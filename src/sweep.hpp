@@ -5,6 +5,7 @@
 // step costs it as much as a product, since its results go through the memory. The rows go through a layer in blocks. While the
 // engine multiplies one of them, the processor does the small steps for others.
 #pragma once
+#include "fleet.hpp"
 #include "recurrence.hpp"
 
 namespace zd {
@@ -12,6 +13,7 @@ namespace {
 struct Sweep {
     using B = Bridge;
     using Sheet = B::Sheet;
+    using Step = B::Step;
     static constexpr int BLOCK = B::BLOCK, SMALL = 256, BRANCHES = Hybrid::BRANCHES,
                          SLOTS = 5, // blocks that are between the first and the last step at the same time
                          SOME = 32; // rows that a thread takes at once
@@ -22,12 +24,6 @@ struct Sweep {
         const Sheet* w = nullptr;
         int parts = 1, columns = 0;
         std::vector<float> scale, bias; // of the columns of the result
-    };
-
-    // Work of the processor for a block. It returns the number of the engine's job that the next step waits for.
-    struct Step {
-        bool serial; // the blocks must come one after the other
-        std::function<int64_t(int)> run;
     };
 
     // Memory in place of experts.
@@ -50,7 +46,6 @@ struct Sweep {
     Scratch& z;
     Bridge& net;
     const int D, n, blocks, rank;
-    const int32_t* const cancel;
     std::vector<const Sheet*> home, input; // of the blocks: the branches, divided by their size, and what a block of the network gets
     std::vector<float> size, after;        // [n][4]: of the branches, and what each gets of a result
     std::vector<float> middle, grow, unit; // [n]: what the inputs of the products were divided by
@@ -61,10 +56,14 @@ struct Sweep {
     std::unique_ptr<Recurrence> river;
 
     Sweep(Hybrid& h, const int32_t* stop)
-        : all(h), part(h.m, h.z), m(h.m), z(h.z), net(*h.m.bridge()), D(h.D), n(h.n), blocks((n + BLOCK - 1) / BLOCK), rank(m.hy.rank),
-          cancel(stop) {}
+        : all(h), part(h.m, h.z), m(h.m), z(h.z), net(*h.m.bridge()), D(h.D), n(h.n), blocks((n + BLOCK - 1) / BLOCK), rank(m.hy.rank) {
+        net.cancel = stop;
+    }
 
-    ~Sweep() { net.settle(); } // before its memory goes
+    ~Sweep() { // before its memory goes
+        net.settle();
+        net.cancel = nullptr;
+    }
 
     // Bytes for a row, and for all that does not depend on their number.
     static size_t line(const Hybrid& h) { return size_t(h.D) * (2 * BRANCHES + 2 + 4) + size_t(h.slots) * 8 + 512; }
@@ -77,7 +76,7 @@ struct Sweep {
             w = std::max(w, u);
         }
         return w + size_t(BLOCK) * (SLOTS * 2 * (size_t(BRANCHES * D4) + size_t(BRANCHES * h.D) + wide + h.wb + size_t(h.D)) + (wide + h.wb + size_t(BRANCHES * h.D)) * 4) +
-               Decoder::FLEET * (size_t(Decoder::MANY) * size_t(h.D) * 4 + size_t(h.D) * size_t(h.M) * 6);
+               Fleet::bytes(size_t(h.D), size_t(h.M));
     }
     static constexpr int D4 = 512;       // more than the columns of a small product
 
@@ -388,39 +387,6 @@ struct Sweep {
     }
 
     // ------------------------------------------------------------------------------------------------ the way through a layer
-    // All blocks take all steps. The oldest one that need not wait goes on.
-    void chain(const std::vector<Step>& step) {
-        struct Way {
-            size_t at = 0;
-            int64_t job = 0;
-        };
-        std::vector<Way> way(static_cast<size_t>(blocks));
-        std::vector<int> next(step.size(), 0); // which block a serial step takes now
-        for (int first = 0; first < blocks;) {
-            need(!(cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED)), "cancelled");
-            int now = -1;
-            int64_t soon = std::numeric_limits<int64_t>::max();
-            for (int b = first; b < std::min(blocks, first + SLOTS) && now < 0; b++) {
-                const Way& w = way[size_t(b)];
-                if (w.at == step.size() || (step[w.at].serial && next[w.at] != b)) continue;
-                if (net.ready(w.job))
-                    now = b;
-                else
-                    soon = std::min(soon, w.job);
-            }
-            if (now < 0) {
-                net.finish(soon);
-                continue;
-            }
-            Way& w = way[size_t(now)];
-            next[w.at]++;
-            w.job = step[w.at].run(now);
-            w.at++;
-            while (first < blocks && way[size_t(first)].at == step.size()) first++;
-        }
-        need(net.good(), "the neural engine failed");
-    }
-
     void layer(int l, bool last) {
         HybridLayer& f = m.hybrid[size_t(l)];
         std::vector<Step> step;
@@ -458,7 +424,7 @@ struct Sweep {
             step.push_back({false, [&](int b) { return blend(b, f.gate[1], t[6], t[7], sheet(DOWN, b, t[7]), l); }});
             step.push_back({false, [&](int b) { return route(b, l, t[7]); }});
         }
-        chain(step);
+        net.chain(blocks, SLOTS, step);
     }
 
     void experts(int l) {

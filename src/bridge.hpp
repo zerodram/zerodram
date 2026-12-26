@@ -8,8 +8,10 @@
 #include <cstdlib>
 #include <deque>
 #include <dlfcn.h>
+#include <limits>
 #include <map>
 #include <mutex>
+#include <pthread.h>
 #include <thread>
 #include <tuple>
 
@@ -19,7 +21,7 @@ public:
     using Sheet = Neural::Sheet;
     static constexpr int BLOCK = 1024, INNER = 2048, OUTER = 129; // most rows, inputs and panels of a product
     static constexpr int LEAST = 256;                             // rows of a pass that are worth it
-    enum Role { INPUTS, WEIGHTS, RESULTS, ROWS, FIRST, BACK, SCALE, SHIFT, MEAN, SECOND, SUMS };
+    enum Role { INPUTS, ROWS, FIRST, RESULTS, UNITS, SECOND, SUMS }; // of the sheets for experts, see fleet.hpp
 
     // Null if there is none.
     static std::shared_ptr<Bridge> make() {
@@ -84,6 +86,50 @@ public:
         return !wrong;
     }
 
+    // Work of the processor for a block of rows. It returns the number of the engine's job that the next step waits for.
+    struct Step {
+        bool serial; // the blocks must come one after the other
+        std::function<int64_t(int)> run;
+        std::function<bool(int)> free = nullptr; // could it begin now, or would it wait for the disk?
+    };
+
+    // All blocks take all steps, and `slots` of them are on their way at the same time. The oldest one that need not wait goes on.
+    void chain(int blocks, int slots, const std::vector<Step>& step) {
+        struct Way {
+            size_t at = 0;
+            int64_t job = 0;
+        };
+        std::vector<Way> way(static_cast<size_t>(blocks));
+        std::vector<int> next(step.size(), 0); // which block a serial step takes now
+        for (int first = 0; first < blocks;) {
+            need(!(cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED)), "cancelled");
+            int now = -1, late = -1;
+            int64_t soon = std::numeric_limits<int64_t>::max();
+            for (int b = first; b < std::min(blocks, first + slots) && now < 0; b++) {
+                const Way& w = way[size_t(b)];
+                if (w.at == step.size() || (step[w.at].serial && next[w.at] != b)) continue;
+                if (!ready(w.job))
+                    soon = std::min(soon, w.job);
+                else if (const auto& free = step[w.at].free; free && !free(b))
+                    late = late < 0 ? b : late;
+                else
+                    now = b;
+            }
+            if (now < 0 && soon != std::numeric_limits<int64_t>::max()) {
+                finish(soon);
+                continue;
+            }
+            if (now < 0) now = late;
+            Way& w = way[size_t(now)];
+            next[w.at]++;
+            w.job = step[w.at].run(now);
+            w.at++;
+            while (first < blocks && way[size_t(first)].at == step.size()) first++;
+        }
+        need(good(), "the neural engine failed");
+    }
+    const int32_t* cancel = nullptr;
+
     // Gives the memory of all sheets back.
     void clear() {
         settle();
@@ -93,16 +139,6 @@ public:
         x.clear();
     }
 
-    // The inputs of the next product, [n][k].
-    void inputs(int n, int k) {
-        inner = k;
-        parts = (k + INNER - 1) / INNER;
-        grow.resize(size_t(n));
-        x.clear();
-        for (int r = 0; r < n; r += BLOCK)
-            for (int j = 0; j < parts; j++)
-                x.push_back(&sheet(INPUTS, int(x.size()), height(std::max(LEAST, std::min(BLOCK, n - r))), std::min(INNER, k - j * INNER)));
-    }
     // Half precision ends at 65504, and some rows have larger numbers. So every one is multiplied with a power of two that makes
     // its largest number 4 to 8, and what comes out is divided by it.
     static float size(const float* v, int count) {
@@ -113,18 +149,27 @@ public:
         return std::ldexp(1.f, e - 3);
     }
     static void half(const float* v, int count, float by, float16_t* o) {
-        for (int d = 0; d < count; d += 8)
-            vst1q_f16(o + d, vcombine_f16(vcvt_f16_f32(vmulq_n_f32(vld1q_f32(v + d), by)), vcvt_f16_f32(vmulq_n_f32(vld1q_f32(v + d + 4), by))));
+        const auto two = [&](const float* p) { return vcombine_f16(vcvt_f16_f32(vmulq_n_f32(vld1q_f32(p), by)), vcvt_f16_f32(vmulq_n_f32(vld1q_f32(p + 4), by))); };
+        for (int d = 0; d < count; d += 16) past(o + d, two(v + d), two(v + d + 8));
     }
-    void put(int r, const float* v) {
-        const float s = grow[size_t(r)] = size(v, inner);
-        for (int j = 0; j < parts; j++)
-            half(v + j * INNER, std::min(INNER, inner - j * INNER), 1 / s, row(*x[size_t(r / BLOCK * parts + j)], r % BLOCK));
+
+    // Writes to the memory without taking the place into the cache first. The neural engine reads it from there anyway, and
+    // the memory has less to do: that is what limits both.
+    static void past(float16_t* o, float16x8_t a, float16x8_t b) {
+        struct Place {
+            float16_t v[16];
+        };
+        __asm__("stnp %q1, %q2, %0" : "=Q"(*reinterpret_cast<Place*>(o)) : "w"(a), "w"(b));
     }
-    // Row r of them once more.
-    void get(int r, float16_t* o) const {
-        for (int j = 0; j < parts; j++)
-            std::memcpy(o + j * INNER, row(*x[size_t(r / BLOCK * parts + j)], r % BLOCK), size_t(std::min(INNER, inner - j * INNER)) * 2);
+    static void copy(float16_t* o, const float16_t* v, int count) {
+        for (int d = 0; d < count; d += 16) past(o + d, vld1q_f16(v + d), vld1q_f16(v + d + 8));
+    }
+    // A row that is needed soon.
+    static void soon(const void* p, size_t bytes, bool change = false) {
+        for (size_t i = 0; i < bytes; i += 128) {
+            const char* const at = static_cast<const char*>(p) + i;
+            change ? __builtin_prefetch(at, 1) : __builtin_prefetch(at);
+        }
     }
 
     static constexpr float DIGITS = 4096; // weights are divided by it
@@ -171,8 +216,7 @@ public:
                         lo = vaddq_s16(lo, vshll_n_s8(vget_low_s8(u.val[j]), 7));
                         hi = vaddq_s16(hi, vshll_n_s8(vget_high_s8(u.val[j]), 7));
                     }
-                    vst1q_f16(o[j][h], vmulq_f16(vcvtq_n_f16_s16(lo, 12), f[2 * h]));
-                    vst1q_f16(o[j][h] + 8, vmulq_f16(vcvtq_n_f16_s16(hi, 12), f[2 * h + 1]));
+                    past(o[j][h], vmulq_f16(vcvtq_n_f16_s16(lo, 12), f[2 * h]), vmulq_f16(vcvtq_n_f16_s16(hi, 12), f[2 * h + 1]));
                 }
             }
         };
@@ -180,13 +224,15 @@ public:
         for (int i = 0; i < a.two; i++) group(a.list[i], a.second + size_t(i) * 128); // in any order
     }
 
-    int inner = 0, parts = 0;
-    std::vector<const Sheet*> x;
+    std::vector<const Sheet*> x; // the inputs of the experts, in blocks of BLOCK rows
     std::vector<float> grow; // what the rows were divided by
     std::unique_ptr<Neural> engine;
 
 private:
     void serve() {
+#ifdef __APPLE__
+        pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0); // it only gives orders, and the engine waits for them
+#endif
         std::unique_lock<std::mutex> g(lock);
         for (;;) {
             change.wait(g, [&] { return over || !queue.empty(); });

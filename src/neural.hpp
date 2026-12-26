@@ -22,9 +22,6 @@ public:
     // y = x w. The processor must not touch the sheets meanwhile, except for w, which it may read. parts: so many products at
     // once, and each has its part of the rows of all three.
     virtual const char* product(const Sheet& x, const Sheet& w, const Sheet& y, int parts = 1) = 0;
-    // t = x w r s + b, [g, u] = t, h = silu(g) u - m, y = h v. r has one column, s, b and m have one row.
-    virtual const char* expert(const Sheet& x, const Sheet& w, const Sheet& r, const Sheet& s, const Sheet& b, const Sheet& m, const Sheet& v,
-                               const Sheet& y) = 0;
 };
 } // namespace zd
 

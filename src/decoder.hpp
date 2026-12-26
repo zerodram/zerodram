@@ -456,17 +456,19 @@ struct Decoder {
             const User* const its = &user[size_t(job[i].first)];
             vague[i] = std::all_of(its, its + job[i].count, [&](const User& u) { return u.share < faint; });
         }
-        m.store->plan(order.data(), crew.data(), int(order.size()), vague.data());
-        for (Job& j : job) j.away = m.aide && m.store->far(j.expert);
-        if (net) {
+        if (net) { // see fleet.hpp
             fleet();
             return;
         }
+        m.store->plan(order.data(), crew.data(), int(order.size()), vague.data());
+        for (Job& j : job) j.away = m.aide && m.store->far(j.expert);
         if (direct)
             couple(more);
         else
             crowd();
     }
+
+    void fleet();
 
     std::vector<int> seen, order, crew; // crew: rows of every expert
     std::vector<uint8_t> vague;         // is it good enough without its last bits, see zd_rough?
@@ -593,113 +595,6 @@ struct Decoder {
             broken = true;
             return nullptr;
         }
-    }
-
-    // The experts on the neural engine. Every thread prepares one, waits until it is its turn, and adds the results. Every row gets
-    // them in the order of the experts, so the sums do not depend on the threads.
-    static constexpr int FLEET = 6, MANY = 2048; // jobs whose memory is in use, most rows of one
-
-    void fleet() {
-        using B = Bridge;
-        static constexpr int SHARDS = 16; // the rows are shared out to this many queues
-        struct Task {
-            int job, at, count;
-        };
-        std::vector<Task> task;
-        for (int i = 0; i < int(job.size()); i++)
-            for (int k = 0; k < job[size_t(i)].count; k += MANY) task.push_back({i, k, std::min(MANY, job[size_t(i)].count - k)});
-        // The gates need their true size: the factors of the rows, divided by this power of two, and those of the columns, times it.
-        const float middle = *std::max_element(net->grow.begin(), net->grow.end()) / 16;
-        std::atomic<int> turn{0}, due[SHARDS]{};
-        std::atomic<const char*> wrong{nullptr};
-        const auto pass = [&](std::atomic<int>& v) {
-            v.fetch_add(1, std::memory_order_release);
-            v.notify_all();
-        };
-        const auto wait = [&](std::atomic<int>& v, int i) {
-            for (Moment moment;;) {
-                const int now = v.load(std::memory_order_acquire);
-                if (now >= i) return;
-                if (!moment.over())
-                    doze(v, now);
-                else
-                    v.wait(now, std::memory_order_acquire);
-            }
-        };
-        z.pool.run(int(task.size()), [&](int i, int id) {
-            Arena& a = z.arena[size_t(id)];
-            const Task& t = task[size_t(i)];
-            const Job& j = job[size_t(t.job)];
-            const User* const u = &user[size_t(j.first + t.at)];
-            const int slot = i % FLEET, high = B::height(t.count);
-            wait(due[SHARDS - 1], i - FLEET + 1);
-            const uint8_t* const p = broken ? nullptr : ask(j.expert, t.at);
-            const B::Sheet &in = net->sheet(B::ROWS, slot, high, D), &first = net->sheet(B::FIRST, slot, D, 2 * M), &back = net->sheet(B::BACK, slot, high, 1),
-                           &size = net->sheet(B::SCALE, slot, 1, 2 * M), &offset = net->sheet(B::SHIFT, slot, 1, 2 * M), &mean = net->sheet(B::MEAN, slot, 1, M),
-                           &second = net->sheet(B::SECOND, slot, M, D), &sums = net->sheet(B::SUMS, slot, high, D);
-            float *const by = a.row, *const plus = by + D; // of the columns of the result
-            if (p) {
-                const Expert e = expert(p);
-                float16_t level[R];
-                for (int q = 0; q < e.t[0].panels; q++) { // every panel has the gates of 16 hidden units, and what they multiply
-                    a.unfold(e.t[0], q);
-                    B::levels(a, D, level);
-                    B::spread(a, D, level, [&](int k, float16_t** to) {
-                        to[0] = B::row(first, k) + 16 * q;
-                        to[1] = to[0] + M;
-                    });
-                    const Columns o = e.columns(0, q, nullptr);
-                    for (int d = 0; d < 16; d++) {
-                        const int c = 16 * q + d;
-                        B::row(size, 0)[c] = float16_t(float(o.scale[d]) * o.unit * B::DIGITS * middle / float(level[d]));
-                        B::row(offset, 0)[c] = float16_t(float(o.bias[d]) * o.base);
-                        by[c] = float(o.scale[16 + d]) * o.unit * B::DIGITS * middle / float(level[16 + d]), plus[c] = float(o.bias[16 + d]) * o.base;
-                    }
-                }
-                // The hidden units can have any size. Divided by a power of two their largest mean is 4 to 8.
-                float most = 0;
-                for (int k = 0; k < M; k++) most = std::max(most, std::abs(e.mean[k]));
-                int ups = 0;
-                std::frexp(most > 0 ? most / 8 : *std::max_element(by, by + M), &ups);
-                const float less = std::ldexp(1.f, -ups);
-                for (int k = 0; k < M; k++) {
-                    B::row(size, 0)[M + k] = float16_t(by[k] * less);
-                    B::row(offset, 0)[M + k] = float16_t(plus[k] * less);
-                    B::row(mean, 0)[k] = float16_t(e.mean[k] * less);
-                }
-                for (int q = 0; q < e.t[1].panels; q++) {
-                    a.unfold(e.t[1], q);
-                    B::levels(a, M, level);
-                    B::spread(a, M, level, [&](int k, float16_t** to) {
-                        to[0] = B::row(second, k) + R * q;
-                        to[1] = to[0] + 16;
-                    });
-                    const Columns o = e.columns(1, q, nullptr);
-                    for (int d = 0; d < R; d++) by[R * q + d] = float(o.scale[d]) * o.unit * B::DIGITS / (less * float(level[d])), plus[R * q + d] = float(o.bias[d]) * o.base;
-                }
-                for (int k = 0; k < t.count; k++) {
-                    std::memcpy(B::row(in, k), B::row(*net->x[size_t(u[k].row / B::BLOCK)], u[k].row % B::BLOCK), size_t(D) * 2);
-                    *B::row(back, k) = float16_t(std::max(net->grow[size_t(u[k].row)] / middle, 0x1p-14f));
-                }
-                m.store->drop(j.expert, t.at + t.count < j.count);
-            }
-            wait(turn, i);
-            const char* const bad = p ? net->engine->expert(in, first, back, size, offset, mean, second, sums) : nullptr;
-            pass(turn);
-            if (bad) wrong = bad;
-            for (int k = 0, s = 0; s < SHARDS; s++) { // the users of an expert are in the order of their rows
-                wait(due[s], i);
-                for (const int end = s + 1 == SHARDS ? n : int(int64_t(n) * (s + 1) / SHARDS); k < t.count && u[k].row < end; k++) {
-                    if (!p || bad) continue;
-                    const float16_t* const from = B::row(sums, k);
-                    float* const o = x + size_t(u[k].row) * size_t(D);
-                    for (int d = 0; d < D; d += 4)
-                        vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vfmaq_f32(vld1q_f32(plus + d), vcvt_f32_f16(vld1_f16(from + d)), vld1q_f32(by + d)), u[k].share));
-                }
-                pass(due[s]);
-            }
-        });
-        if (wrong) fail(wrong);
     }
 
     // Up to CHUNKS rows of an expert.
