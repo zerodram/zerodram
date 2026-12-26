@@ -377,6 +377,7 @@ struct Scratch {
 
 namespace zd {
 class Bridge;
+std::string beside(const char* name); // the path of a library that lies beside this one
 }
 
 struct zd_model {
@@ -413,7 +414,8 @@ struct zd_model {
     std::unique_ptr<zd::Aide> aide;   // some of the experts, on a GPU
     std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts
     bool asked = false;               // whether there is one
-    zd::Bridge* bridge();
+    std::atomic<int64_t> helped{0};   // tokens
+    zd::Bridge* bridge(); // null: there is none, or the caller did not want it, see ZD_NEURAL
     std::unique_ptr<zd::Store> store; // the experts
     std::unique_ptr<zd::Codes> codes;
     zd::GuessFile guesses{};

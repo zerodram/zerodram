@@ -61,6 +61,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
                   Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
                   no pauses, and the answers are the same
+--no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
+                  answers have the same bits as on every other computer
 --threads N       threads that work on a pass (4 to 8, by the cores and the memory)
 --context N       longest conversation in tokens (what the model allows)
 --system TEXT     instruction for the model
@@ -163,6 +165,10 @@ struct Arguments {
             }
             if (k == "--local") {
                 settings.local = true;
+                continue;
+            }
+            if (k == "--no-neural") {
+                settings.neural = false;
                 continue;
             }
             std::string x;

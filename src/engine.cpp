@@ -1053,7 +1053,7 @@ const char* zd_error(void) { return message.c_str(); }
 zd_model* open_model(const char* path, int threads, int flags, int64_t memory, int talks, int gpu, int64_t gpu_memory) {
     zd_model* out = nullptr;
     guard([&] {
-        need(path && threads >= 0 && threads <= 64 && !(flags & ~63) && memory >= 0 && gpu_memory >= 0,
+        need(path && threads >= 0 && threads <= 64 && !(flags & ~127) && memory >= 0 && gpu_memory >= 0,
              "invalid arguments");
         need(gpu < 0 || !(flags & ZD_DISK), "conversations cannot be on the disk and on a GPU");
         std::unique_ptr<zd_model> m(new zd_model);
@@ -1208,6 +1208,12 @@ static std::unique_ptr<Branched> branched(zd_model& m, Scratch& z) {
     return std::make_unique<Deep>(m, z);
 }
 
+bool zd_session::whole(int tokens) {
+    if (!past || !(m->flags & ZD_NEURAL)) return false;
+    Lease z(m);
+    return branched(*m, *z)->most(tokens) > m->batch;
+}
+
 int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, const int32_t* cancel) {
     return guard([&] {
         need(s && ids && hidden && n > 0 && (domain == ZD_ROW || domain == ZD_PROMPT), "invalid arguments");
@@ -1221,7 +1227,11 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
         try {
             Lease z(s->m);
             if (s->past)
-                branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
+                try {
+                    branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
+                } catch (const Bridge::Failure&) { // nobody asks the neural engine again: the processor computes all of it
+                    branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
+                }
             else {
                 Decoder d(*s->m, *z);
                 if (domain == ZD_PROMPT && n > 1)
@@ -1453,7 +1463,7 @@ int zd_names(const zd_model* m, uint32_t* token, float* scale) {
 }
 
 zd::Bridge* zd_model::bridge() {
-    if (!std::exchange(asked, true)) way = Bridge::make();
+    if (!std::exchange(asked, true) && flags & ZD_NEURAL) way = Bridge::make();
     return way.get();
 }
 
@@ -1560,6 +1570,8 @@ int64_t zd_chat(const zd_model* m, const char* const* roles, const char* const* 
 const char* zd_note(const zd_model* m) { return m->note.c_str(); }
 
 int64_t zd_moved(const zd_model* m) { return (m->store ? m->store->moved.load() : 0) + (m->feed ? m->feed->moved() : 0); }
+
+int64_t zd_helped(const zd_model* m) { return m->helped; }
 
 int zd_stats(zd_model* m, int64_t* o) {
     std::fill_n(o, 12, 0);

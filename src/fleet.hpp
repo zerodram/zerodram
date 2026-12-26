@@ -8,6 +8,7 @@
 
 namespace zd {
 namespace {
+#ifdef __aarch64__
 struct Fleet {
     using B = Bridge;
     using Sheet = B::Sheet;
@@ -284,5 +285,8 @@ struct Fleet {
 };
 
 void Decoder::fleet() { Fleet(*this).run(); }
+#else
+void Decoder::fleet() {}
+#endif
 } // namespace
 } // namespace zd

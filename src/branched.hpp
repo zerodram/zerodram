@@ -147,8 +147,8 @@ struct Branched : Decoder {
         Guard guard{{&s}};
         past.token.insert(past.token.end(), ids, ids + count);
         const int end = goal = s.n + count;
-        for (int c; past.done < end;) {
-            c = std::min(most(end - past.done) - past.done % R, end - past.done);
+        while (past.done < end) {
+            const int from = past.done, c = std::min(most(end - from) - from % R, end - from);
             line.clear();
             for (int i = past.done; i < past.done + c; i++)
                 line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i});

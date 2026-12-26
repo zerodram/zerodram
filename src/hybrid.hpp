@@ -27,6 +27,7 @@ inline F silu(F v) { return vmulq_f32(v, sigmoid(v)); }
 struct Hybrid : Branched {
     static constexpr int UNIT = FlowShape::UNIT, KEEP = FlowShape::KEEP, RING = FlowShape::RING, GRAMS = FlowShape::GRAMS,
                          LONG = FlowShape::LONG, GROUP = FlowShape::GROUP, TAPS = 4,
+                         LAST = 512,   // the question at the end of a long text is mostly shorter
                          SHEET = 4096; // bytes of a page of the table of n-grams
 
     // The rows of a session follow each other.
@@ -34,7 +35,9 @@ struct Hybrid : Branched {
         zd_session* s;
         int first, count;
         std::vector<Flow::State> state; // the one before these rows, and those that the pass makes, every 32 tokens
-        int keep = 0;                   // the position of the one that stays for later prompts, 0: none
+        int keep = 0, early = 0;        // the positions of those that stay for later prompts, 0: none
+
+        bool keeps(int at) const { return at && (at == keep || at == early); }
     };
 
     // Tokens whose vectors lie one after the other.
@@ -1101,12 +1104,15 @@ struct Hybrid : Branched {
             // differ there. Guesses, which want the results of all rows, keep none.
             const bool tries = count > 1 && line[size_t(r)].hidden;
             if (goal > past.done + 1 || (count > 1 && !tries)) p.keep = std::max(0, std::max(goal, end) - RING) / R * R;
-            if (p.keep > past.state.at && p.keep < end) past.shrink();
+            // A text that goes through the layers as a whole has another one, in case that the question at its end changes.
+            if (count > m.batch) p.early = std::max(0, std::max(goal, end) - LAST) / R * R;
+            for (const int i : {p.early, p.keep})
+                if (i > past.state.at && i < end) past.shrink();
             Shared to;
             for (int f = past.state.at + R; f < end; f += R) {
                 if ((count == 1 || (tries && f <= past.done + 1)) && past.state.data.use_count() == 2) // only the session and p have it
                     to = past.state.data;
-                else if (!to || p.state.back().at == p.keep)
+                else if (!to || p.keeps(p.state.back().at))
                     to = block();
                 p.state.push_back({f, to});
             }
@@ -1128,7 +1134,7 @@ struct Hybrid : Branched {
             Flow& past = flow(p.s);
             past.lost = Flow::WHOLE;
             for (const Flow::State& i : p.state)
-                if (p.keep && i.at == p.keep) past.add(i);
+                if (p.keeps(i.at)) past.add(i);
             past.state = std::move(p.state.back());
             past.done += p.count;
         }

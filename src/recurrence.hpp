@@ -8,6 +8,7 @@
 #pragma once
 #include "hybrid.hpp"
 
+#ifdef __aarch64__
 namespace zd {
 namespace {
 struct Recurrence {
@@ -164,7 +165,7 @@ struct Recurrence {
             next = r + end - from;
             const Flow::State& now = q.state[size_t((pos - from - first.at) / R)];
             const bool old = now.at;
-            if (!from && now.at > first.at && (now.at == last.at || now.at == q.keep)) store(j, now, o);
+            if (!from && now.at > first.at && (now.at == last.at || q.keeps(now.at))) store(j, now, o);
             const auto vectors = [&](int i, float* v) {
                 unit(number(j, i), y, r, end - from, &o.tail[size_t(i * KEEP * UNIT)], o, reinterpret_cast<float(*)[UNIT]>(v) + from);
             };
@@ -272,3 +273,4 @@ struct Recurrence {
 };
 } // namespace
 } // namespace zd
+#endif

@@ -10,6 +10,7 @@
 
 namespace zd {
 namespace {
+#ifdef __aarch64__
 struct Sweep {
     using B = Bridge;
     using Sheet = B::Sheet;
@@ -28,15 +29,11 @@ struct Sweep {
 
     // Memory in place of experts.
     struct Loan {
-        Store* const store;
-        size_t bytes = 0;
-        explicit Loan(Store* s) : store(s) {}
-        void more(size_t count) {
-            need(!store || store->lend(count, Store::ROWS), "no memory for a long text");
-            bytes += count;
-        }
+        Store* store;
+        const size_t bytes;
+        Loan(Store* s, size_t count) : store(s && s->lend(count, Store::ROWS) ? s : nullptr), bytes(count) {}
         ~Loan() {
-            if (store && bytes) store->give(bytes, Store::ROWS);
+            if (store) store->give(bytes, Store::ROWS);
         }
     };
 
@@ -96,11 +93,12 @@ struct Sweep {
     }
 
     // ------------------------------------------------------------------------------------------------ products
-    // g: the inputs are not yet v n - z, so this becomes a part of the weights.
+    // g: the inputs are not yet v n - z, so this becomes a part of the weights. The matrices that look at the branches have a part
+    // for each.
     Table table(Matrix& t, int number, const Gate* g = nullptr) {
         Table o;
         const int K = t.t.k;
-        o.parts = (K + B::INNER - 1) / B::INNER;
+        o.parts = number == 1 || number == 5 ? BRANCHES : (K + B::INNER - 1) / B::INNER;
         o.columns = t.t.panels * R;
         o.w = &net.sheet(TABLE, number, K, o.columns);
         o.scale.resize(size_t(o.columns));
@@ -347,9 +345,16 @@ struct Sweep {
     int64_t route(int b, int l, const Table& router) {
         const Sheet& y = sheet(DOWN, b, router);
         const int E = int(m.h.experts), T = all.slots;
+        std::atomic<bool> bad{false};
         each(b, [&](int r, int i) {
             float score[1024 + 2 * R];
             fetch(router, y, i, grow[size_t(r)], score);
+            F most = vdupq_n_f32(0);
+            for (int e = 0; e < router.columns; e += 4) most = vmaxq_f32(most, vabsq_f32(vld1q_f32(score + e)));
+            if (!(vmaxvq_f32(most) < 1e30f)) {
+                bad = true;
+                return;
+            }
             int* const e = &pick[size_t(r) * size_t(T)];
             float* const s = &share[size_t(r) * size_t(T)];
             all.choose(score, 1, m.without(l), e, s);
@@ -357,6 +362,7 @@ struct Sweep {
             s[T - 1] = vgetq_lane_f32(sigmoid(vdupq_n_f32(score[E])), 0);
             std::fill_n(results(r), D, 0.f);
         });
+        if (bad) net.stop("the neural engine has returned what is not a number");
         return 0;
     }
 
@@ -440,8 +446,8 @@ struct Sweep {
     void run() {
         z.work = Map(); // the rows of a pass before
         if (z.lent) m.store->give(std::exchange(z.lent, 0), Store::ROWS);
-        Loan loan(m.feed ? m.store.get() : nullptr);
-        loan.more(fixed(all) + size_t(n) * line(all));
+        const Loan loan(m.feed ? m.store.get() : nullptr, fixed(all) + size_t(n) * line(all));
+        if (m.feed && !loan.store) net.stop("there is no memory for a long text");
         struct Quiet { // nothing may use the memory any more when it goes
             Bridge& net;
             ~Quiet() { net.clear(); }
@@ -474,7 +480,9 @@ struct Sweep {
             }
             layer(l, l + 1 == L);
             if (l + 1 < L) experts(l);
+            if (auto* const seen = all.line[0].s->seen) seen->store(all.line[0].pos + int(int64_t(n) * (l + 1) / (L + 1)), std::memory_order_relaxed);
         }
+        m.helped += n;
         all.line.resize(size_t(kept));
         all.count();
     }
@@ -487,12 +495,16 @@ void Hybrid::sweep(const int32_t* cancel) {
 
 int Hybrid::most(int left) {
     static constexpr int LEAST = 2 * Bridge::BLOCK;
-    if (left < LEAST || D > Bridge::INNER || D % 16 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return m.batch;
+    if (left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return m.batch;
     if (!m.feed) return left;
     // The conversation needs memory for these tokens, too.
     const size_t have = m.store->spare() + z.lent, base = Sweep::fixed(*this) + size_t(4 << 20), each = Sweep::line(*this) + m.shape->bytes / R + 1;
     const int64_t fit = have > base ? int64_t((have - base) / each) / Bridge::BLOCK * Bridge::BLOCK : 0;
     return fit < LEAST ? m.batch : int(std::min<int64_t>(left, fit));
 }
+#else
+void Hybrid::sweep(const int32_t*) {}
+int Hybrid::most(int) { return m.batch; }
+#endif
 } // namespace
 } // namespace zd

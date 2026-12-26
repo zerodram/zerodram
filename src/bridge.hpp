@@ -1,5 +1,7 @@
 // The way from the passes to the neural engine: memory for inputs, weights and results that both share, and a thread that waits for
 // the engine while the others prepare the next product. Products are cut into pieces that suit it.
+//
+// Only ARM processors have such a neighbour. On the others this and the files that use it are empty.
 #pragma once
 #include "model.hpp"
 #include "neural.hpp"
@@ -16,17 +18,27 @@
 #include <tuple>
 
 namespace zd {
+#ifdef __aarch64__
 class Bridge {
 public:
     using Sheet = Neural::Sheet;
-    static constexpr int BLOCK = 1024, INNER = 2048, OUTER = 129; // most rows, inputs and panels of a product
-    static constexpr int LEAST = 256;                             // rows of a pass that are worth it
-    enum Role { INPUTS, ROWS, FIRST, RESULTS, UNITS, SECOND, SUMS }; // of the sheets for experts, see fleet.hpp
+    static constexpr int BLOCK = 1024, INNER = 2048;          // most rows and inputs of a product, see sweep.hpp
+    enum Role { ROWS, FIRST, RESULTS, UNITS, SECOND, SUMS }; // of the sheets for experts, see fleet.hpp
+
+    // Whoever catches it can do the same without the neural engine, which nobody asks again.
+    struct Failure : std::runtime_error {
+        using std::runtime_error::runtime_error;
+    };
 
     // Null if there is none.
     static std::shared_ptr<Bridge> make() {
-        const char* path = std::getenv("ZERODRAM_NEURAL");
+        const char* const path = std::getenv("ZERODRAM_NEURAL");
+#ifdef __APPLE__
+        setenv("OS_ACTIVITY_DT_MODE", "NO", 0); // else Core ML writes hundreds of lines to the terminal
+        void* const p = dlopen(path ? path : beside("libzerodram_neural.dylib").c_str(), RTLD_NOW | RTLD_LOCAL);
+#else
         void* const p = path ? dlopen(path, RTLD_NOW | RTLD_LOCAL) : nullptr;
+#endif
         const auto f = p ? reinterpret_cast<decltype(zd_neural)*>(dlsym(p, "zd_neural")) : nullptr;
         Neural* const n = f ? f() : nullptr;
         return n ? std::make_shared<Bridge>(n) : nullptr;
@@ -47,15 +59,8 @@ public:
     const Sheet& sheet(int role, int index, int high, int wide) {
         std::lock_guard<std::mutex> g(memory);
         Sheet& s = sheets[{role, index, high, wide}];
-        if (const char* const e = s.p ? nullptr : engine->sheet(high, wide, s)) fail(e);
+        if (const char* const e = s.p ? nullptr : engine->sheet(high, wide, s)) stop(e);
         return s;
-    }
-
-    // Rows of a program for so many.
-    static int height(int count) {
-        int r = 64;
-        while (r < count) r *= 2;
-        return r;
     }
 
     static float16_t* row(const Sheet& s, int r) { return static_cast<float16_t*>(s.p) + size_t(r) * s.stride; }
@@ -70,7 +75,14 @@ public:
     void finish(int64_t number) {
         std::unique_lock<std::mutex> g(lock);
         change.wait(g, [&] { return done >= number; });
-        if (wrong) fail(wrong);
+        if (wrong) throw Failure(wrong);
+    }
+    [[noreturn]] void stop(const char* why) {
+        {
+            std::lock_guard<std::mutex> g(lock);
+            if (!wrong) wrong = why;
+        }
+        throw Failure(why);
     }
     bool ready(int64_t number) {
         std::lock_guard<std::mutex> g(lock);
@@ -126,7 +138,7 @@ public:
             w.at++;
             while (first < blocks && way[size_t(first)].at == step.size()) first++;
         }
-        need(good(), "the neural engine failed");
+        if (!good()) throw Failure("the neural engine failed");
     }
     const int32_t* cancel = nullptr;
 
@@ -257,4 +269,13 @@ private:
     bool over = false;
     std::thread thread;
 };
+#else
+class Bridge {
+public:
+    struct Failure : std::runtime_error {
+        using std::runtime_error::runtime_error;
+    };
+    static std::shared_ptr<Bridge> make() { return nullptr; }
+};
+#endif
 } // namespace zd

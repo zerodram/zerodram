@@ -576,18 +576,20 @@ void Scheduler::pass() {
     // A long prompt that is alone.
     if (writers.empty() && readers.size() == 1 && readers[0]->due() > ROWS / 4) {
         Seat& s = *readers[0];
-        // Passes of the same size. All but the last one end where the memory of a conversation has a new block.
-        // Its passes have the same size. All but the last one end where the memory of a conversation has a new block.
+        // The neural engine takes all of it at once. Else its passes have the same size, and all but the last one end where the
+        // memory of a conversation has a new block.
         const auto part = [](int fed, int due) {
             const int parts = (due + fed % R + LONG - 1) / LONG;
             return parts < 2 ? due : std::min((fed + due / parts + R - 1) / R * R, fed / R * R + LONG) - fed;
         };
-        const int due = int(s.due()), n = part(int(s.fed), due);
+        const int due = int(s.due()), n = s.session->whole(due) ? due : part(int(s.fed), due);
         piece.push_back({&s, 0, n, n, nullptr});
         arrange();
         const auto from = s.tokens.begin() + ptrdiff_t(s.fed) + n;
         s.session->soon.assign(from, from + part(int(s.fed) + n, due - n));
+        s.session->seen = &s.answer->fed;
         const int wrong = zd_append(s.session, s.tokens.data() + s.fed, n, ZD_ROW, states.data(), &s.answer->quit);
+        s.session->seen = nullptr;
         s.session->soon.clear();
         if (wrong) {
             if (less()) return;
