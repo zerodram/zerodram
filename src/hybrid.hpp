@@ -478,15 +478,15 @@ struct Hybrid : Branched {
             for (int j = 0; j < 4; j++) vst1q_f32(o + d + 4 * j, load(v + d + 4 * j));
     }
 
-    // See Isa::state and Isa::renew.
-    static void state4(const float* s, const float* x, int columns, float* o) {
-        for (int from = 0; from < columns; from += 4)
-            for (int d = 0; d < UNIT; d += 16) {
+    // See Isa::sums.
+    static void sums4(const float* x, size_t xs, int rows, const float* s, size_t ss, int columns, int inner, float* o, size_t os, bool add) {
+        for (int from = 0; from < rows; from += 4)
+            for (int d = 0; d < columns; d += 16) {
                 F v[4][4];
-                for (auto& u : v)
-                    for (F& w : u) w = vdupq_n_f32(0);
-                for (int i = 0; i < UNIT; i++) {
-                    const float *a = s + i * UNIT + d, *b = x + i * 2 * R + from;
+                for (int c = 0; c < 4; c++)
+                    for (int j = 0; j < 4; j++) v[c][j] = add ? vld1q_f32(o + size_t(from + c) * os + d + 4 * j) : vdupq_n_f32(0);
+                for (int i = 0; i < inner; i++) {
+                    const float *a = s + size_t(i) * ss + d, *b = x + size_t(i) * xs + from;
                     UNROLL
                     for (int j = 0; j < 4; j++) {
                         const F w = vld1q_f32(a + 4 * j);
@@ -494,22 +494,8 @@ struct Hybrid : Branched {
                         for (int c = 0; c < 4; c++) v[c][j] = vfmaq_n_f32(v[c][j], w, b[c]);
                     }
                 }
-                for (int c = 0; c < std::min(4, columns - from); c++)
-                    for (int j = 0; j < 4; j++) vst1q_f32(o + (from + c) * UNIT + d + 4 * j, v[c][j]);
-            }
-    }
-
-    static void renew4(float* v, const float* key, const float* x) {
-        for (int i = 0; i < UNIT; i++, v += UNIT)
-            for (int d = 0; d < UNIT; d += 32) {
-                F s[8];
-                for (int j = 0; j < 8; j++) s[j] = vld1q_f32(v + d + 4 * j);
-                for (int p = 0; p < R; p++) {
-                    const F k = vdupq_n_f32(key[p * UNIT + i]);
-                    UNROLL
-                    for (int j = 0; j < 8; j++) s[j] = vfmaq_f32(s[j], vld1q_f32(x + p * UNIT + d + 4 * j), k);
-                }
-                for (int j = 0; j < 8; j++) vst1q_f32(v + d + 4 * j, s[j]);
+                for (int c = 0; c < 4; c++)
+                    for (int j = 0; j < 4; j++) vst1q_f32(o + size_t(from + c) * os + d + 4 * j, v[c][j]);
             }
     }
 
@@ -530,7 +516,7 @@ struct Hybrid : Branched {
         for (int p = 0; p < R; p++)
             for (int d = 0; d < UNIT; d += 4) vst1q_f32(o.news + p * UNIT + d, vmulq_n_f32(load(news + p * UNIT + d), left[p]));
         for (int d = 0; d < UNIT * UNIT; d += 4) vst1q_f32(o.state + d, vmulq_n_f32(load(s + d), all));
-        (m.isa->renew ? m.isa->renew : renew4)(o.state, o.key, o.news);
+        (m.isa->sums ? m.isa->sums : sums4)(o.key, UNIT, UNIT, o.news, UNIT, UNIT, R, o.state, UNIT, true);
         for (int d = 0; d < UNIT * UNIT; d += 4) save(to + d, vld1q_f32(o.state + d));
     }
 
@@ -573,7 +559,7 @@ struct Hybrid : Branched {
             for (int h = j * twins; h < (j + 1) * twins; h++) {
                 if (old) {
                     wider(Flow::matrix(p, q.state[now].p(), h), UNIT * UNIT, o.state);
-                    (m.isa->state && count > 3 ? m.isa->state : state4)(o.state, o.turned, 2 * count, o.found);
+                    (m.isa->sums && count > 3 ? m.isa->sums : sums4)(o.turned, 2 * R, 2 * count, o.state, UNIT, UNIT, UNIT, o.found, UNIT, false);
                 }
                 float* sum = past.sums(p, h);
                 float16_t* news = past.news(p, h);

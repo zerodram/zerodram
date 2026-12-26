@@ -5,7 +5,7 @@
 // step costs it as much as a product, since its results go through the memory. The rows go through a layer in blocks. While the
 // engine multiplies one of them, the processor does the small steps for others.
 #pragma once
-#include "hybrid.hpp"
+#include "recurrence.hpp"
 
 namespace zd {
 namespace {
@@ -58,6 +58,7 @@ struct Sweep {
     std::vector<float> share;
     Map sums, room, copy; // [n][D]: what the experts return. Rows of `part`. Its branches
     int kept = 0;         // rows with a result
+    std::unique_ptr<Recurrence> river;
 
     Sweep(Hybrid& h, const int32_t* stop)
         : all(h), part(h.m, h.z), m(h.m), z(h.z), net(*h.m.bridge()), D(h.D), n(h.n), blocks((n + BLOCK - 1) / BLOCK), rank(m.hy.rank),
@@ -79,7 +80,6 @@ struct Sweep {
                Decoder::FLEET * (size_t(Decoder::MANY) * size_t(h.D) * 4 + size_t(h.D) * size_t(h.M) * 6);
     }
     static constexpr int D4 = 512;       // more than the columns of a small product
-    static constexpr float SIZE = 1024; // of the numbers n of a gate, about
 
     int rows(int b) const { return std::min(BLOCK, n - b * BLOCK); }
     int high(int b) const { return rows(b) > SMALL ? BLOCK : SMALL; }
@@ -112,7 +112,7 @@ struct Sweep {
                 Arena& a = z.arena[size_t(id)];
                 a.unfold(t.t, p);
                 float16_t level[R];
-                float less[R] = {}, square[R] = {};
+                float less[R] = {}, much[R];
                 if (g)
                     std::fill_n(level, R, float16_t(1));
                 else
@@ -122,23 +122,25 @@ struct Sweep {
                     to[0] = at(k);
                     to[1] = to[0] + 16;
                 });
-                for (int k = 0; k < K && g; k++) {
-                    float16_t* const w = at(k);
-                    const F by = vdupq_n_f32(float(g->n[k]) / SIZE), zero = vdupq_n_f32(float(g->z[k]));
-                    for (int d = 0; d < R; d += 4) {
-                        const F v = load(w + d), u = vmulq_f32(v, by);
-                        vst1q_f32(less + d, vfmaq_f32(vld1q_f32(less + d), v, zero));
-                        vst1q_f32(square + d, vfmaq_f32(vld1q_f32(square + d), u, u));
-                        save(w + d, u);
+                if (g) {
+                    float square[R] = {};
+                    for (int k = 0; k < K; k++) {
+                        const F by = vdupq_n_f32(float(g->n[k])), zero = vdupq_n_f32(float(g->z[k]));
+                        for (int d = 0; d < R; d += 4) {
+                            const F v = load(at(k) + d), u = vmulq_f32(v, by);
+                            vst1q_f32(less + d, vfmaq_f32(vld1q_f32(less + d), v, zero));
+                            vst1q_f32(square + d, vfmaq_f32(vld1q_f32(square + d), u, u));
+                        }
                     }
-                }
-                for (int d = 0; d < R && g; d++) level[d] = float16_t(B::level(square[d] / float(o.parts)));
-                for (int k = 0; k < K && g; k++)
-                    for (int d = 0; d < R; d += 8) vst1q_f16(at(k) + d, vmulq_f16(vld1q_f16(at(k) + d), vld1q_f16(level + d)));
+                    for (int d = 0; d < R; d++) much[d] = B::level(square[d] / float(o.parts));
+                    for (int k = 0; k < K; k++)
+                        for (int d = 0; d < R; d += 4) save(at(k) + d, vmulq_f32(load(at(k) + d), vmulq_n_f32(vld1q_f32(much + d), float(g->n[k]))));
+                } else
+                    for (int d = 0; d < R; d++) much[d] = float(level[d]);
                 const Columns c = t.columns(p, nullptr);
                 for (int d = 0; d < R; d++) {
                     const float by = float(c.scale[d]) * c.unit * B::DIGITS;
-                    o.scale[size_t(p * R + d)] = by * (g ? SIZE : 1.f) / float(level[d]);
+                    o.scale[size_t(p * R + d)] = by / much[d];
                     o.bias[size_t(p * R + d)] = float(c.bias[d]) * c.base - less[d] * by;
                 }
             });
@@ -285,6 +287,16 @@ struct Sweep {
         });
     }
 
+    // The recurrence of a block, see recurrence.hpp.
+    int64_t recur(int b, const Table& in, const Table& out) {
+        const Sheet &y = sheet(RAW, b, in), &to = net.sheet(MIXED, b % SLOTS, out.parts * high(b), out.w->rows / out.parts);
+        const int from = b * BLOCK, at = all.line[size_t(from)].pos;
+        const Recurrence::Results x{y, in.scale.data(), in.bias.data(), &grow[size_t(from)]};
+        z.pool.run(all.K, [&](int j, int) { river->head(j, at, rows(b), x, to, high(b)); });
+        std::fill_n(&unit[size_t(from)], rows(b), 1.f);
+        return start(out, to, sheet(OUT, b, out));
+    }
+
     // What the text before a row says: this is what the processor computes alone.
     int64_t memory(int b, int l, const Table& in, const Table* out) {
         const Sheet& y = sheet(RAW, b, in);
@@ -416,7 +428,13 @@ struct Sweep {
         const bool grams = f.m[0].t.panels;
         if (grams) t[0] = table(f.m[0], 0);
         t[1] = table(f.m[1], 1, &f.gate[0]);
-        for (int i = 2; i < (last ? 4 : HybridLayerFile::COUNT); i++) t[i] = table(f.m[i], i, i == 5 ? &f.gate[1] : nullptr);
+        const bool recurs = !f.looks && !last;
+        const Gate behind{f.ao, f.zo, nullptr, nullptr};
+        for (int i = 2; i < (last ? 4 : HybridLayerFile::COUNT); i++) t[i] = table(f.m[i], i, i == 5 ? &f.gate[1] : i == 4 && recurs ? &behind : nullptr);
+        if (recurs) {
+            if (!river) river = std::make_unique<Recurrence>(all);
+            river->start(l);
+        }
         if (grams) {
             step.push_back({false, [&](int b) {
                                 gather(b, l);
@@ -433,7 +451,7 @@ struct Sweep {
                             }});
         step.push_back({false, [&](int b) { return decide(b, t[1], t[2]); }});
         step.push_back({false, [&](int b) { return blend(b, f.gate[0], t[2], t[3], sheet(RAW, b, t[3])); }});
-        step.push_back({true, [&](int b) { return memory(b, l, t[3], last ? nullptr : &t[4]); }});
+        step.push_back({true, [&](int b) { return recurs ? recur(b, t[3], t[4]) : memory(b, l, t[3], last ? nullptr : &t[4]); }});
         if (!last) {
             step.push_back({false, [&](int b) { return merge(b, t[4], t[5]); }});
             step.push_back({false, [&](int b) { return decide(b, t[5], t[6]); }});
