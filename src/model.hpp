@@ -375,6 +375,10 @@ struct Scratch {
 };
 } // namespace zd
 
+namespace zd {
+class Bridge;
+}
+
 struct zd_model {
     zd::Map file;                  // the whole file, or with a memory limit its last part
     zd::Map distant;               // then on a Mac the whole file for the experts, see Store
@@ -407,6 +411,9 @@ struct zd_model {
     zd::Index seat;
     int hd = zd::HD;                  // dimensions of a head
     std::unique_ptr<zd::Aide> aide;   // some of the experts, on a GPU
+    std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts
+    bool asked = false;               // whether there is one
+    zd::Bridge* bridge();
     std::unique_ptr<zd::Store> store; // the experts
     std::unique_ptr<zd::Codes> codes;
     zd::GuessFile guesses{};

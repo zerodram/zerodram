@@ -1452,6 +1452,11 @@ int zd_names(const zd_model* m, uint32_t* token, float* scale) {
     });
 }
 
+zd::Bridge* zd_model::bridge() {
+    if (!std::exchange(asked, true)) way = Bridge::make();
+    return way.get();
+}
+
 int zd_unfold(zd_model* m, int l, int i, int16_t* o) {
     return guard([&] {
         need(m, "no model");

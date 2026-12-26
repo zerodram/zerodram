@@ -66,6 +66,7 @@ echo "$out/zerodram $out/libzerodram.$ext"
 # Reads documents and pictures for the server.
 if [[ $(uname) = Darwin ]]; then
     apple=(-std=c++20 -fobjc-arc -O2 -Wall -Wextra -arch "$arch")
+    "$cxx" "${apple[@]}" "$@" -dynamiclib src/neural.mm -framework CoreML -framework CoreVideo -framework Foundation -o "$out/libzerodram_neural.dylib"
     "$cxx" "${apple[@]}" "$@" src/reader.mm -framework AppKit -framework PDFKit -framework Vision -framework ImageIO -o "$out/zerodram-reader"
 else
     install -m 755 src/reader.sh "$out/zerodram-reader"

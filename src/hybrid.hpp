@@ -73,6 +73,10 @@ struct Hybrid : Branched {
 
     // Results of a matrix for all rows.
     void multiply(Matrix& t, float* out, size_t stride) {
+        if (net) {
+            distant(t, out, stride);
+            return;
+        }
         if (direct && t.t.grid && t.t.k > 4 * SECTION * 4 && t.t.panels < 2 * z.pool.size()) {
             across(t, out, stride);
             return;
@@ -1043,7 +1047,10 @@ struct Hybrid : Branched {
             remember(l);
         else
             recurrence(l);
-        if (last) results();
+        if (last) {
+            results();
+            net = nullptr;
+        }
         if (!n) return;
         if (f.looks) attend(l);
         const int wide4 = f.looks ? A : V * UNIT;
@@ -1141,7 +1148,9 @@ struct Hybrid : Branched {
                         : p.state.size() > 1 || p.count > RING - KEEP           ? Flow::OPEN
                                                                                 : Flow::WHOLE;
         }
+        net = n >= Bridge::LEAST && !line[0].hidden ? m.bridge() : nullptr;
         pass(cancel);
+        net = nullptr;
         for (Part& p : part) {
             Flow& past = flow(p.s);
             past.lost = Flow::WHOLE;
