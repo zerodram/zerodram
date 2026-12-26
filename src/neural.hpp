@@ -20,8 +20,9 @@ public:
     virtual const char* sheet(int rows, int columns, Sheet& o) = 0;
     // y = x w. The processor must not touch the sheets meanwhile, except for w, which it may read.
     virtual const char* product(const Sheet& x, const Sheet& w, const Sheet& y) = 0;
-    // [g, u] = x w + b, y = (silu(g) u) v + c. b and c have one row.
-    virtual const char* expert(const Sheet& x, const Sheet& w, const Sheet& b, const Sheet& v, const Sheet& c, const Sheet& y) = 0;
+    // t = x w r s + b, [g, u] = t, h = silu(g) u - m, y = h v. r has one column, s, b and m have one row.
+    virtual const char* expert(const Sheet& x, const Sheet& w, const Sheet& r, const Sheet& s, const Sheet& b, const Sheet& m, const Sheet& v,
+                               const Sheet& y) = 0;
 };
 } // namespace zd
 

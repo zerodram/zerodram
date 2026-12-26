@@ -125,8 +125,9 @@ public:
         return run({0, x.rows, x.columns, w.columns}, {{"x", &x}, {"w", &w}}, y);
     }
 
-    const char* expert(const Sheet& x, const Sheet& w, const Sheet& b, const Sheet& v, const Sheet& c, const Sheet& y) override {
-        return run({1, x.rows, x.columns, w.columns}, {{"x", &x}, {"w", &w}, {"b", &b}, {"v", &v}, {"c", &c}}, y);
+    const char* expert(const Sheet& x, const Sheet& w, const Sheet& r, const Sheet& s, const Sheet& b, const Sheet& m, const Sheet& v,
+                       const Sheet& y) override {
+        return run({1, x.rows, x.columns, w.columns}, {{"x", &x}, {"w", &w}, {"r", &r}, {"s", &s}, {"b", &b}, {"m", &m}, {"v", &v}}, y);
     }
 
 private:
@@ -141,15 +142,17 @@ private:
         if (!k[0])
             p.product("x", "w", {rows, k[3]}, "y");
         else {
-            const std::string t = p.call("add", {{"x", p.product("x", "w", {rows, k[3]})}, {"y", "b"}}, {rows, k[3]}),
-                              size = p.ints({1, 1, rows, units}),
-                              gate = p.call("slice_by_size", {{"x", t}, {"begin", p.ints({0, 0, 0, 0})}, {"size", size}}, {rows, units}),
-                              up = p.call("slice_by_size", {{"x", t}, {"begin", p.ints({0, 0, 0, units})}, {"size", size}}, {rows, units}),
+            const Shape both{rows, k[3]}, one{rows, units};
+            const std::string size = p.ints({1, 1, rows, units}),
+                              q = p.call("mul", {{"x", p.call("mul", {{"x", p.product("x", "w", both)}, {"y", "r"}}, both)}, {"y", "s"}}, both),
+                              t = p.call("add", {{"x", q}, {"y", "b"}}, both),
+                              gate = p.call("slice_by_size", {{"x", t}, {"begin", p.ints({0, 0, 0, 0})}, {"size", size}}, one),
+                              up = p.call("slice_by_size", {{"x", t}, {"begin", p.ints({0, 0, 0, units})}, {"size", size}}, one),
                               // silu(g) = g/2 (1 + tanh(g/2)): the engine's own functions for it are three times less exact.
-                              g = p.call("mul", {{"x", gate}, {"y", p.half(.5f)}}, {rows, units}),
-                              one = p.call("add", {{"x", p.call("tanh", {{"x", g}}, {rows, units})}, {"y", p.half(1)}}, {rows, units}),
-                              h = p.call("mul", {{"x", p.call("mul", {{"x", g}, {"y", one}}, {rows, units})}, {"y", up}}, {rows, units});
-            p.call("add", {{"x", p.product(h, "v", {rows, y.columns})}, {"y", "c"}}, {rows, y.columns}, "y");
+                              half = p.call("mul", {{"x", gate}, {"y", p.half(.5f)}}, one),
+                              open = p.call("add", {{"x", p.call("tanh", {{"x", half}}, one)}, {"y", p.half(1)}}, one),
+                              h = p.call("mul", {{"x", p.call("mul", {{"x", half}, {"y", open}}, one)}, {"y", up}}, one);
+            p.product(p.call("sub", {{"x", h}, {"y", "m"}}, one), "v", {rows, y.columns}, "y");
         }
         std::vector<std::pair<const char*, Shape>> shapes;
         for (const auto& [name, s] : in) shapes.push_back({name, {s->rows, s->columns}});

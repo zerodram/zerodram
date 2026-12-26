@@ -26,7 +26,7 @@ if [[ $(uname) = Darwin ]]; then
     flags+=(-arch "$arch") # a Mac can make programs for both kinds
     kind=(-dynamiclib -install_name @rpath/libzerodram.dylib) ext=dylib
     if [[ $arch = arm64 ]]; then
-        wide=(-march=armv8.4-a+dotprod+sha3) # three-way logic, in every Apple chip
+        wide=(-march=armv8.4-a+dotprod+sha3+fp16) # three-way logic and numbers of 16 bits, in every Apple chip
         matrix=(-march=armv8.6-a+sme2)       # used only if the CPU has the matrix unit
     else
         wide=("${base[@]}") matrix=("${base[@]}")

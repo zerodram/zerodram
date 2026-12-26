@@ -241,9 +241,11 @@ struct Decoder {
                         const float16_t* v = B::row(*o.y, r) + (p - first) * R;
                         float* const to = out + size_t(from + r) * stride + p * R;
                         const Columns& c = of[size_t(p)];
+                        const float by = net->grow[size_t(from + r)] * c.unit * B::DIGITS;
                         for (int d = 0; d < R; d += 4) {
-                            const F e = vcvt_f32_f16(vld1_f16(v + d));
-                            vst1q_f32(to + d, o.part ? vaddq_f32(vld1q_f32(to + d), e) : vfmaq_n_f32(e, vcvt_f32_f16(vld1_f16(c.bias + d)), c.base));
+                            const F s = vmulq_n_f32(vcvt_f32_f16(vld1_f16(c.scale + d)), by),
+                                    old = o.part ? vld1q_f32(to + d) : vmulq_n_f32(vcvt_f32_f16(vld1_f16(c.bias + d)), c.base);
+                            vst1q_f32(to + d, vfmaq_f32(old, vcvt_f32_f16(vld1_f16(v + d)), s));
                         }
                     }
             }, true);
@@ -272,7 +274,7 @@ struct Decoder {
                     const int p = first + i;
                     a.unfold(t.t, p);
                     of[size_t(p)] = t.columns(p, nullptr);
-                    B::spread(a, K, of[size_t(p)], [&](int k, float16_t** o) {
+                    B::spread(a, K, [&](int k, float16_t** o) {
                         o[0] = B::row(*into[k / B::INNER], k % B::INNER) + (p - tile * per) * R;
                         o[1] = o[0] + 16;
                     });
@@ -694,6 +696,8 @@ struct Decoder {
         std::vector<Task> task;
         for (int i = 0; i < int(job.size()); i++)
             for (int k = 0; k < job[size_t(i)].count; k += MOST) task.push_back({i, k, std::min(MOST, job[size_t(i)].count - k)});
+        // The gates need their true size: the factors of the rows, divided by this power of two, and those of the columns, times it.
+        const float middle = *std::max_element(net->grow.begin(), net->grow.end()) / 16;
         std::mutex door;
         std::condition_variable next;
         int turn = 0, due = 0;
@@ -717,40 +721,54 @@ struct Decoder {
             const int slot = i % SLOTS, high = B::height(t.count);
             wait(due, i - SLOTS + 1);
             const uint8_t* const p = broken ? nullptr : ask(j.expert, t.at);
-            const B::Sheet &in = net->sheet(B::ROWS, slot, high, D), &first = net->sheet(B::FIRST, slot, D, 2 * M), &off = net->sheet(B::SHIFT, slot, 1, 2 * M),
-                           &second = net->sheet(B::SECOND, slot, M, D), &off2 = net->sheet(B::SHIFT2, slot, 1, D), &sums = net->sheet(B::SUMS, slot, high, D);
+            const B::Sheet &in = net->sheet(B::ROWS, slot, high, D), &first = net->sheet(B::FIRST, slot, D, 2 * M), &back = net->sheet(B::BACK, slot, high, 1),
+                           &size = net->sheet(B::SCALE, slot, 1, 2 * M), &offset = net->sheet(B::SHIFT, slot, 1, 2 * M), &mean = net->sheet(B::MEAN, slot, 1, M),
+                           &second = net->sheet(B::SECOND, slot, M, D), &sums = net->sheet(B::SUMS, slot, high, D);
+            float *const by = a.row, *const plus = by + D; // of the columns of the result
             if (p) {
                 const Expert e = expert(p);
                 for (int q = 0; q < e.t[0].panels; q++) { // every panel has the gates of 16 hidden units, and what they multiply
                     a.unfold(e.t[0], q);
-                    const Columns o = e.columns(0, q, nullptr);
-                    B::spread(a, D, o, [&](int k, float16_t** to) {
+                    B::spread(a, D, [&](int k, float16_t** to) {
                         to[0] = B::row(first, k) + 16 * q;
                         to[1] = to[0] + M;
                     });
+                    const Columns o = e.columns(0, q, nullptr);
                     for (int d = 0; d < 16; d++) {
-                        B::row(off, 0)[16 * q + d] = float16_t(float(o.bias[d]) * o.base);
-                        B::row(off, 0)[M + 16 * q + d] = float16_t(float(o.bias[16 + d]) * o.base);
+                        const int c = 16 * q + d;
+                        B::row(size, 0)[c] = float16_t(float(o.scale[d]) * o.unit * B::DIGITS * middle);
+                        B::row(offset, 0)[c] = float16_t(float(o.bias[d]) * o.base);
+                        by[c] = float(o.scale[16 + d]) * o.unit * B::DIGITS * middle, plus[c] = float(o.bias[16 + d]) * o.base;
                     }
+                }
+                // The hidden units can have any size. Divided by a power of two their largest mean is 4 to 8.
+                float most = 0;
+                for (int k = 0; k < M; k++) most = std::max(most, std::abs(e.mean[k]));
+                int ups = 0;
+                std::frexp(most > 0 ? most / 8 : *std::max_element(by, by + M), &ups);
+                const float less = std::ldexp(1.f, -ups);
+                for (int k = 0; k < M; k++) {
+                    B::row(size, 0)[M + k] = float16_t(by[k] * less);
+                    B::row(offset, 0)[M + k] = float16_t(plus[k] * less);
+                    B::row(mean, 0)[k] = float16_t(e.mean[k] * less);
                 }
                 for (int q = 0; q < e.t[1].panels; q++) {
                     a.unfold(e.t[1], q);
-                    const Columns o = e.columns(1, q, nullptr);
-                    B::spread(a, M, o, [&](int k, float16_t** to) {
+                    B::spread(a, M, [&](int k, float16_t** to) {
                         to[0] = B::row(second, k) + R * q;
                         to[1] = to[0] + 16;
                     });
-                    float less[R] = {};
-                    for (int k = 0; k < M; k++)
-                        for (int d = 0; d < R; d += 4)
-                            vst1q_f32(less + d, vfmaq_n_f32(vld1q_f32(less + d), vcvt_f32_f16(vld1_f16(B::row(second, k) + R * q + d)), float(e.mean[k])));
-                    for (int d = 0; d < R; d++) B::row(off2, 0)[R * q + d] = float16_t(float(o.bias[d]) * o.base - less[d]);
+                    const Columns o = e.columns(1, q, nullptr);
+                    for (int d = 0; d < R; d++) by[R * q + d] = float(o.scale[d]) * o.unit * B::DIGITS / less, plus[R * q + d] = float(o.bias[d]) * o.base;
                 }
-                for (int k = 0; k < t.count; k++) net->get(u[k].row, B::row(in, k));
+                for (int k = 0; k < t.count; k++) {
+                    std::memcpy(B::row(in, k), B::row(*net->x[size_t(u[k].row / B::BLOCK)], u[k].row % B::BLOCK), size_t(D) * 2);
+                    *B::row(back, k) = float16_t(std::max(net->grow[size_t(u[k].row)] / middle, 0x1p-14f));
+                }
                 m.store->drop(j.expert, t.at + t.count < j.count);
             }
             wait(turn, i);
-            const char* const bad = p ? net->engine->expert(in, first, off, second, off2, sums) : nullptr;
+            const char* const bad = p ? net->engine->expert(in, first, back, size, offset, mean, second, sums) : nullptr;
             if (bad) {
                 std::lock_guard<std::mutex> g(door);
                 wrong = bad;
@@ -762,7 +780,7 @@ struct Decoder {
                     const float16_t* const from = B::row(sums, k);
                     float* const o = x + size_t(u[k].row) * size_t(D);
                     for (int d = 0; d < D; d += 4)
-                        vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vcvt_f32_f16(vld1_f16(from + d)), u[k].share));
+                        vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vfmaq_f32(vld1q_f32(plus + d), vcvt_f32_f16(vld1_f16(from + d)), vld1q_f32(by + d)), u[k].share));
                 }
             pass(due);
         });

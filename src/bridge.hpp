@@ -3,6 +3,7 @@
 #pragma once
 #include "model.hpp"
 #include "neural.hpp"
+#include <cmath>
 #include <condition_variable>
 #include <cstdlib>
 #include <deque>
@@ -18,7 +19,7 @@ public:
     using Sheet = Neural::Sheet;
     static constexpr int BLOCK = 1024, INNER = 2048, OUTER = 129; // most rows, inputs and panels of a product
     static constexpr int LEAST = 256;                             // rows of a pass that are worth it
-    enum Role { INPUTS, WEIGHTS, RESULTS, ROWS, FIRST, SHIFT, SECOND, SHIFT2, SUMS };
+    enum Role { INPUTS, WEIGHTS, RESULTS, ROWS, FIRST, BACK, SCALE, SHIFT, MEAN, SECOND, SUMS };
 
     // Null if there is none.
     static std::shared_ptr<Bridge> make() {
@@ -74,17 +75,26 @@ public:
     void inputs(int n, int k) {
         inner = k;
         parts = (k + INNER - 1) / INNER;
+        grow.resize(size_t(n));
         x.clear();
         for (int r = 0; r < n; r += BLOCK)
             for (int j = 0; j < parts; j++)
                 x.push_back(&sheet(INPUTS, int(x.size()), height(std::max(LEAST, std::min(BLOCK, n - r))), std::min(INNER, k - j * INNER)));
     }
+    // Half precision ends at 65504, and some rows have larger numbers. So every one is multiplied with a power of two that makes
+    // its largest number 4 to 8, and what comes out is divided by it.
     void put(int r, const float* v) {
+        float32x4_t m = vdupq_n_f32(0);
+        for (int d = 0; d < inner; d += 4) m = vmaxnmq_f32(m, vabsq_f32(vld1q_f32(v + d)));
+        int e = 3;
+        if (const float most = vmaxnmvq_f32(m); most > 0) std::frexp(most, &e);
+        const float by = std::ldexp(1.f, 3 - e);
+        grow[size_t(r)] = std::ldexp(1.f, e - 3);
         for (int j = 0; j < parts; j++) {
             float16_t* const o = row(*x[size_t(r / BLOCK * parts + j)], r % BLOCK);
             const float* const from = v + j * INNER;
             for (int d = 0; d < std::min(INNER, inner - j * INNER); d += 8)
-                vst1q_f16(o + d, vcombine_f16(vcvt_f16_f32(vld1q_f32(from + d)), vcvt_f16_f32(vld1q_f32(from + d + 4))));
+                vst1q_f16(o + d, vcombine_f16(vcvt_f16_f32(vmulq_n_f32(vld1q_f32(from + d), by)), vcvt_f16_f32(vmulq_n_f32(vld1q_f32(from + d + 4), by))));
         }
     }
     // Row r of them once more.
@@ -93,10 +103,10 @@ public:
             std::memcpy(o + j * INNER, row(*x[size_t(r / BLOCK * parts + j)], r % BLOCK), size_t(std::min(INNER, inner - j * INNER)) * 2);
     }
 
-    // The unfolded panel of a, times the scales of its columns. to(input, o): where its 32 numbers go, two times 16.
-    template <class To> static void spread(const Arena& a, int k, const Columns& c, To&& to) {
-        float32x4_t s[8];
-        for (int i = 0; i < 8; i++) s[i] = vmulq_n_f32(vcvt_f32_f16(vld1_f16(c.scale + 4 * i)), c.unit);
+    static constexpr float DIGITS = 4096; // weights are divided by it
+
+    // The unfolded panel of a. to(input, o): where its 32 numbers go, two times 16.
+    template <class To> static void spread(const Arena& a, int k, To&& to) {
         const auto group = [&](int g, const int8_t* more) {
             float16_t* o[4][2];
             for (int j = 0; j < 4; j++) to(4 * g + j, o[j]);
@@ -108,9 +118,8 @@ public:
                         lo = vaddq_s16(lo, vshll_n_s8(vget_low_s8(u.val[j]), 7));
                         hi = vaddq_s16(hi, vshll_n_s8(vget_high_s8(u.val[j]), 7));
                     }
-                    const auto f = [&](int16x4_t e, int i) { return vcvt_f16_f32(vmulq_f32(vcvtq_f32_s32(vmovl_s16(e)), s[4 * h + i])); };
-                    vst1q_f16(o[j][h], vcombine_f16(f(vget_low_s16(lo), 0), f(vget_high_s16(lo), 1)));
-                    vst1q_f16(o[j][h] + 8, vcombine_f16(f(vget_low_s16(hi), 2), f(vget_high_s16(hi), 3)));
+                    vst1q_f16(o[j][h], vcvtq_n_f16_s16(lo, 12));
+                    vst1q_f16(o[j][h] + 8, vcvtq_n_f16_s16(hi, 12));
                 }
             }
         };
@@ -120,6 +129,7 @@ public:
 
     int inner = 0, parts = 0;
     std::vector<const Sheet*> x;
+    std::vector<float> grow; // what the rows were divided by
     std::unique_ptr<Neural> engine;
 
 private:
