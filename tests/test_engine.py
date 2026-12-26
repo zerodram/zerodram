@@ -552,14 +552,18 @@ class Engine(Tools):
                 held = lambda: (s.rewind(0), self.assertTrue(same(s.append(ids), want)), m.stats()['weights_held'])[-1]
                 whole = held()
                 press(1 << 30, 200)
-                sizes = [held()]
-                # The engine's own look at the system goes on meanwhile. On a slow machine it takes back some of these steps.
+                sizes, slow = [held()], [False]
+                # Two seconds without a lack of memory are enough for the engine to take free memory back. Most of that time is
+                # feigned, but on a slow machine a step may last so long.
                 while len(sizes) < 21 or len(sizes) < 90 and sizes[-1] >= .7 * whole:
+                    start = time.monotonic()
                     press(1 << 30, 1100)
                     sizes.append(held())
+                    slow.append(time.monotonic() - start > .8)
                 self.assertLess(sizes[2], whole)  # at first a Mac may take pages that the buffer has held
                 self.assertLess(sizes[-1], .7 * whole)
-                self.assertEqual(sizes, sorted(sizes, reverse=True))
+                for i in range(1, len(sizes)):
+                    self.assertTrue(sizes[i] <= sizes[i - 1] or slow[i] or slow[i - 1], (i, sizes, slow))
                 press(0, 40_000_000)  # a quiet time
                 sizes = []
                 while len(sizes) < 90 and (not sizes or sizes[-1] < whole):
