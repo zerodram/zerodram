@@ -16,10 +16,12 @@ public:
     };
 
     virtual ~Neural() = default;
-    // Memory for both, for as long as this object lives. All functions return null, or what went wrong.
+    // Memory for both, until forget() or the end of this object. The functions return null, or what went wrong.
     virtual const char* sheet(int rows, int columns, Sheet& o) = 0;
-    // y = x w. The processor must not touch the sheets meanwhile, except for w, which it may read.
-    virtual const char* product(const Sheet& x, const Sheet& w, const Sheet& y) = 0;
+    virtual void forget(Sheet& o) = 0;
+    // y = x w. The processor must not touch the sheets meanwhile, except for w, which it may read. parts: so many products at
+    // once, and each has its part of the rows of all three.
+    virtual const char* product(const Sheet& x, const Sheet& w, const Sheet& y, int parts = 1) = 0;
     // t = x w r s + b, [g, u] = t, h = silu(g) u - m, y = h v. r has one column, s, b and m have one row.
     virtual const char* expert(const Sheet& x, const Sheet& w, const Sheet& r, const Sheet& s, const Sheet& b, const Sheet& m, const Sheet& v,
                                const Sheet& y) = 0;

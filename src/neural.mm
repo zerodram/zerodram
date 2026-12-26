@@ -6,6 +6,7 @@
 #include <array>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -23,7 +24,7 @@ std::string part(int field, const std::string& b) { return varint(uint64_t(field
 std::string item(int field, const std::string& key, const std::string& value) { return part(field, part(1, key) + part(2, value)); }
 
 // ---------------------------------------------------------------------------------------------- programs
-using Shape = std::array<int, 2>; // rows, columns
+using Shape = std::array<int, 3>; // products at once, rows, columns
 enum Type { BOOL = 1, STRING = 2, HALF = 10, INT = 23 };
 
 std::string tensor(Type t, const std::vector<int>& shape) {
@@ -51,7 +52,7 @@ public:
     std::string call(const char* kind, const std::vector<std::pair<const char*, std::string>>& in, Shape s, const char* name = nullptr) {
         std::string o;
         for (const auto& [k, v] : in) o += item(2, k, part(1, part(1, v)));
-        return add(kind, o, HALF, {1, 1, s[0], s[1]}, "", name);
+        return add(kind, o, HALF, {1, s[0], s[1], s[2]}, "", name);
     }
     std::string product(const std::string& x, const std::string& w, Shape s, const char* name = nullptr) {
         const std::string f = no();
@@ -60,7 +61,7 @@ public:
 
     // The whole model.
     std::string model(const std::vector<std::pair<const char*, Shape>>& in, Shape out) const {
-        const auto shape = [](Shape s) { return std::vector<int>{1, 1, s[0], s[1]}; };
+        const auto shape = [](Shape s) { return std::vector<int>{1, s[0], s[1], s[2]}; };
         const auto feature = [&](const char* name, Shape s) {
             std::string o;
             for (int n : shape(s)) o += varint(uint64_t(n));
@@ -90,17 +91,13 @@ private:
 // ---------------------------------------------------------------------------------------------- the engine
 struct Room {
     CVPixelBufferRef buffer;
-    MLMultiArray* array;
+    std::map<int, MLMultiArray*> view; // for so many products at once
 };
 
 class API_AVAILABLE(macos(15.0)) Engine : public Neural {
 public:
     ~Engine() override {
-        for (Room* r : rooms) {
-            CVPixelBufferUnlockBaseAddress(r->buffer, 0);
-            CVPixelBufferRelease(r->buffer);
-            delete r;
-        }
+        for (Room* r : rooms) free(r);
     }
 
     const char* sheet(int rows, int columns, Sheet& o) override {
@@ -109,40 +106,64 @@ public:
             CVPixelBufferCreate(nullptr, size_t(columns), size_t(rows), kCVPixelFormatType_OneComponent16Half,
                                 (__bridge CFDictionaryRef) @{(id)kCVPixelBufferIOSurfacePropertiesKey : @{}}, &b);
             if (!b) return "no memory for the neural engine";
-            MLMultiArray* const a = [[MLMultiArray alloc] initWithPixelBuffer:b shape:@[ @1, @1, @(rows), @(columns) ]];
-            if (!a || CVPixelBufferLockBaseAddress(b, 0)) return "no memory for the neural engine";
-            Room* const r = new Room{b, a};
+            if (CVPixelBufferLockBaseAddress(b, 0)) return "no memory for the neural engine";
+            Room* const r = new Room{b, {}};
             {
                 std::lock_guard<std::mutex> g(lock);
-                rooms.push_back(r);
+                rooms.insert(r);
             }
             o = {CVPixelBufferGetBaseAddress(b), CVPixelBufferGetBytesPerRow(b) / 2, rows, columns, r};
             return nullptr;
         }
     }
 
-    const char* product(const Sheet& x, const Sheet& w, const Sheet& y) override {
-        return run({0, x.rows, x.columns, w.columns}, {{"x", &x}, {"w", &w}}, y);
+    void forget(Sheet& o) override {
+        Room* const r = static_cast<Room*>(o.own);
+        o = {};
+        if (!r) return;
+        {
+            std::lock_guard<std::mutex> g(lock);
+            rooms.erase(r);
+        }
+        free(r);
+    }
+
+    const char* product(const Sheet& x, const Sheet& w, const Sheet& y, int parts) override {
+        return run({0, x.rows, x.columns, w.columns, parts}, {{"x", &x}, {"w", &w}}, y);
     }
 
     const char* expert(const Sheet& x, const Sheet& w, const Sheet& r, const Sheet& s, const Sheet& b, const Sheet& m, const Sheet& v,
                        const Sheet& y) override {
-        return run({1, x.rows, x.columns, w.columns}, {{"x", &x}, {"w", &w}, {"r", &r}, {"s", &s}, {"b", &b}, {"m", &m}, {"v", &v}}, y);
+        return run({1, x.rows, x.columns, w.columns, 1}, {{"x", &x}, {"w", &w}, {"r", &r}, {"s", &s}, {"b", &b}, {"m", &m}, {"v", &v}}, y);
     }
 
 private:
-    using Key = std::array<int, 4>;
+    using Key = std::array<int, 5>;
+
+    static void free(Room* r) {
+        CVPixelBufferUnlockBaseAddress(r->buffer, 0);
+        CVPixelBufferRelease(r->buffer);
+        delete r;
+    }
+
+    MLMultiArray* view(const Sheet& s, int parts) {
+        Room* const r = static_cast<Room*>(s.own);
+        std::lock_guard<std::mutex> g(lock);
+        MLMultiArray* __strong& a = r->view[parts];
+        if (!a) a = [[MLMultiArray alloc] initWithPixelBuffer:r->buffer shape:@[ @1, @(parts), @(s.rows / parts), @(s.columns) ]];
+        return a;
+    }
 
     MLModel* program(const Key& k, const std::vector<std::pair<const char*, const Sheet*>>& in, const Sheet& y) {
         std::lock_guard<std::mutex> g(lock);
         const auto i = programs.find(k);
         if (i != programs.end()) return i->second;
         Program p;
-        const int rows = k[1], units = k[3] / 2;
+        const int rows = k[1], units = k[3] / 2, parts = k[4];
         if (!k[0])
-            p.product("x", "w", {rows, k[3]}, "y");
+            p.product("x", "w", {parts, rows / parts, k[3]}, "y");
         else {
-            const Shape both{rows, k[3]}, one{rows, units};
+            const Shape both{1, rows, k[3]}, one{1, rows, units};
             const std::string size = p.ints({1, 1, rows, units}),
                               q = p.call("mul", {{"x", p.call("mul", {{"x", p.product("x", "w", both)}, {"y", "r"}}, both)}, {"y", "s"}}, both),
                               t = p.call("add", {{"x", q}, {"y", "b"}}, both),
@@ -152,11 +173,11 @@ private:
                               half = p.call("mul", {{"x", gate}, {"y", p.half(.5f)}}, one),
                               open = p.call("add", {{"x", p.call("tanh", {{"x", half}}, one)}, {"y", p.half(1)}}, one),
                               h = p.call("mul", {{"x", p.call("mul", {{"x", half}, {"y", open}}, one)}, {"y", up}}, one);
-            p.product(p.call("sub", {{"x", h}, {"y", "m"}}, one), "v", {rows, y.columns}, "y");
+            p.product(p.call("sub", {{"x", h}, {"y", "m"}}, one), "v", {1, rows, y.columns}, "y");
         }
         std::vector<std::pair<const char*, Shape>> shapes;
-        for (const auto& [name, s] : in) shapes.push_back({name, {s->rows, s->columns}});
-        const std::string text = p.model(shapes, {y.rows, y.columns});
+        for (const auto& [name, s] : in) shapes.push_back({name, {parts, s->rows / parts, s->columns}});
+        const std::string text = p.model(shapes, {parts, y.rows / parts, y.columns});
         NSError* e = nil;
         MLModelAsset* const asset = [MLModelAsset modelAssetWithSpecificationData:[NSData dataWithBytes:text.data() length:text.size()] error:&e];
         MLModelConfiguration* const c = [MLModelConfiguration new];
@@ -192,18 +213,18 @@ private:
             if (!m) return "the neural engine cannot compute this";
             NSMutableDictionary* const d = [NSMutableDictionary new];
             for (const auto& [name, s] : in) {
-                Room* const r = static_cast<Room*>(s->own);
-                CVPixelBufferUnlockBaseAddress(r->buffer, 0);
-                d[@(name)] = r->array;
+                CVPixelBufferUnlockBaseAddress(static_cast<Room*>(s->own)->buffer, 0);
+                d[@(name)] = view(*s, k[4]);
             }
             Room* const to = static_cast<Room*>(y.own);
+            MLMultiArray* const back = view(y, k[4]);
             CVPixelBufferUnlockBaseAddress(to->buffer, 0);
             NSError* e = nil;
             MLPredictionOptions* const o = [MLPredictionOptions new];
-            o.outputBackings = @{@"y" : to->array};
+            o.outputBackings = @{@"y" : back};
             const id<MLFeatureProvider> f = [[MLDictionaryFeatureProvider alloc] initWithDictionary:d error:&e],
                                         got = f ? [m predictionFromFeatures:f options:o error:&e] : nil;
-            const bool good = got && [got featureValueForName:@"y"].multiArrayValue == to->array;
+            const bool good = got && [got featureValueForName:@"y"].multiArrayValue == back;
             for (const auto& [name, s] : in) CVPixelBufferLockBaseAddress(static_cast<Room*>(s->own)->buffer, 0);
             CVPixelBufferLockBaseAddress(to->buffer, 0);
             return good ? nullptr : "the neural engine failed";
@@ -212,7 +233,7 @@ private:
 
     std::mutex lock;
     std::map<Key, MLModel*> programs;
-    std::vector<Room*> rooms;
+    std::set<Room*> rooms;
 };
 } // namespace
 

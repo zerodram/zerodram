@@ -1,6 +1,6 @@
 // The forward pass, opening of weight files, sessions, and the C interface.
 #include "deep.hpp"
-#include "hybrid.hpp"
+#include "sweep.hpp"
 #include "sha.hpp"
 #include <sys/stat.h>
 #if defined(__APPLE__)

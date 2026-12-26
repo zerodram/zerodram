@@ -42,7 +42,7 @@ public:
     }
 
     // The same memory for the same question.
-    const Sheet& sheet(Role role, int index, int high, int wide) {
+    const Sheet& sheet(int role, int index, int high, int wide) {
         std::lock_guard<std::mutex> g(memory);
         Sheet& s = sheets[{role, index, high, wide}];
         if (const char* const e = s.p ? nullptr : engine->sheet(high, wide, s)) fail(e);
@@ -70,6 +70,28 @@ public:
         change.wait(g, [&] { return done >= number; });
         if (wrong) fail(wrong);
     }
+    bool ready(int64_t number) {
+        std::lock_guard<std::mutex> g(lock);
+        return done >= number;
+    }
+    // Waits for all jobs. After a failure the next text goes another way.
+    void settle() {
+        std::unique_lock<std::mutex> g(lock);
+        change.wait(g, [&] { return done == asked; });
+    }
+    bool good() {
+        std::lock_guard<std::mutex> g(lock);
+        return !wrong;
+    }
+
+    // Gives the memory of all sheets back.
+    void clear() {
+        settle();
+        std::lock_guard<std::mutex> g(memory);
+        for (auto& i : sheets) engine->forget(i.second);
+        sheets.clear();
+        x.clear();
+    }
 
     // The inputs of the next product, [n][k].
     void inputs(int n, int k) {
@@ -83,19 +105,21 @@ public:
     }
     // Half precision ends at 65504, and some rows have larger numbers. So every one is multiplied with a power of two that makes
     // its largest number 4 to 8, and what comes out is divided by it.
-    void put(int r, const float* v) {
+    static float size(const float* v, int count) {
         float32x4_t m = vdupq_n_f32(0);
-        for (int d = 0; d < inner; d += 4) m = vmaxnmq_f32(m, vabsq_f32(vld1q_f32(v + d)));
+        for (int d = 0; d < count; d += 4) m = vmaxnmq_f32(m, vabsq_f32(vld1q_f32(v + d)));
         int e = 3;
         if (const float most = vmaxnmvq_f32(m); most > 0) std::frexp(most, &e);
-        const float by = std::ldexp(1.f, 3 - e);
-        grow[size_t(r)] = std::ldexp(1.f, e - 3);
-        for (int j = 0; j < parts; j++) {
-            float16_t* const o = row(*x[size_t(r / BLOCK * parts + j)], r % BLOCK);
-            const float* const from = v + j * INNER;
-            for (int d = 0; d < std::min(INNER, inner - j * INNER); d += 8)
-                vst1q_f16(o + d, vcombine_f16(vcvt_f16_f32(vmulq_n_f32(vld1q_f32(from + d), by)), vcvt_f16_f32(vmulq_n_f32(vld1q_f32(from + d + 4), by))));
-        }
+        return std::ldexp(1.f, e - 3);
+    }
+    static void half(const float* v, int count, float by, float16_t* o) {
+        for (int d = 0; d < count; d += 8)
+            vst1q_f16(o + d, vcombine_f16(vcvt_f16_f32(vmulq_n_f32(vld1q_f32(v + d), by)), vcvt_f16_f32(vmulq_n_f32(vld1q_f32(v + d + 4), by))));
+    }
+    void put(int r, const float* v) {
+        const float s = grow[size_t(r)] = size(v, inner);
+        for (int j = 0; j < parts; j++)
+            half(v + j * INNER, std::min(INNER, inner - j * INNER), 1 / s, row(*x[size_t(r / BLOCK * parts + j)], r % BLOCK));
     }
     // Row r of them once more.
     void get(int r, float16_t* o) const {
@@ -105,8 +129,37 @@ public:
 
     static constexpr float DIGITS = 4096; // weights are divided by it
 
-    // The unfolded panel of a. to(input, o): where its 32 numbers go, two times 16.
-    template <class To> static void spread(const Arena& a, int k, To&& to) {
+    // A power of two for a column whose weights have this sum of squares. Times it the sum is 16 to 64. So no result is too large
+    // for half precision, with inputs up to 8, and none is so small that it loses digits.
+    static float level(float squares) {
+        int e;
+        std::frexp(squares, &e);
+        return squares > 0 ? std::ldexp(1.f, (6 - e) >> 1) : 1.f;
+    }
+    // The same for the columns of the unfolded panel of a, whose weights are divided by DIGITS.
+    static void levels(const Arena& a, int k, float16_t* by) {
+        for (int c = 0; c < R; c += 4) {
+            int32x4_t one = vdupq_n_s32(0), both = one, two = one;
+            for (int g = 0; g < k / 4; g++) {
+                const int8x16_t v = vld1q_s8(a.panel + 128 * g + 4 * c);
+                one = vdotq_s32(one, v, v);
+            }
+            for (int i = 0; i < a.two; i++) {
+                const int8x16_t v = vld1q_s8(a.panel + 128 * a.list[i] + 4 * c), u = vld1q_s8(a.second + size_t(i) * 128 + 4 * c);
+                both = vdotq_s32(both, v, u);
+                two = vdotq_s32(two, u, u);
+            }
+            float32x4_t s = vfmaq_n_f32(vfmaq_n_f32(vcvtq_f32_s32(one), vcvtq_f32_s32(both), 256), vcvtq_f32_s32(two), 16384);
+            float o[4];
+            vst1q_f32(o, vmulq_n_f32(s, 1 / (DIGITS * DIGITS)));
+            for (int j = 0; j < 4; j++) by[c + j] = float16_t(level(o[j]));
+        }
+    }
+
+    // The unfolded panel of a, its columns times `by`. to(input, o): where the 32 numbers go, two times 16.
+    template <class To> static void spread(const Arena& a, int k, const float16_t* by, To&& to) {
+        float16x8_t f[4];
+        for (int i = 0; i < 4; i++) f[i] = vld1q_f16(by + 8 * i);
         const auto group = [&](int g, const int8_t* more) {
             float16_t* o[4][2];
             for (int j = 0; j < 4; j++) to(4 * g + j, o[j]);
@@ -118,8 +171,8 @@ public:
                         lo = vaddq_s16(lo, vshll_n_s8(vget_low_s8(u.val[j]), 7));
                         hi = vaddq_s16(hi, vshll_n_s8(vget_high_s8(u.val[j]), 7));
                     }
-                    vst1q_f16(o[j][h], vcvtq_n_f16_s16(lo, 12));
-                    vst1q_f16(o[j][h] + 8, vcvtq_n_f16_s16(hi, 12));
+                    vst1q_f16(o[j][h], vmulq_f16(vcvtq_n_f16_s16(lo, 12), f[2 * h]));
+                    vst1q_f16(o[j][h] + 8, vmulq_f16(vcvtq_n_f16_s16(hi, 12), f[2 * h + 1]));
                 }
             }
         };

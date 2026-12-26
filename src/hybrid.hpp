@@ -73,10 +73,6 @@ struct Hybrid : Branched {
 
     // Results of a matrix for all rows.
     void multiply(Matrix& t, float* out, size_t stride) {
-        if (net) {
-            distant(t, out, stride);
-            return;
-        }
         if (direct && t.t.grid && t.t.k > 4 * SECTION * 4 && t.t.panels < 2 * z.pool.size()) {
             across(t, out, stride);
             return;
@@ -304,20 +300,20 @@ struct Hybrid : Branched {
         }
     }
 
-    // Adds to the branches what the table knows.
-    void lexical(HybridLayer& f) {
+    // What the table knows about the rows, to b. from: so many rows of the text are before these, if a pass takes it in blocks.
+    void grams(int from) {
         const int many = m.hy.grams;
-        if (!direct && m.feed && part.size() == 1) {
+        if ((!direct || from >= 0) && m.feed && part.size() == 1) {
             z.pool.run(z.pool.size(), [&](int, int) {
                 while (z.errands->help()) {}
             });
             need(z.errands->wait(), "the weight file is damaged or cannot be read");
             single([&](int r, Arena&) {
-                for (int i = 0; i < many; i++) read(z.errands->at(size_t(r * many + i)), second(r) + i * m.hy.size);
+                for (int i = 0; i < many; i++) read(z.errands->at(size_t((std::max(from, 0) + r) * many + i)), second(r) + i * m.hy.size);
             });
             // Those of the next pass can come during this one.
             const Part& p = part[0];
-            if (const int next = std::min(follow(p), m.batch); next >= R) {
+            if (const int next = std::min(follow(p), m.batch); from < 0 && next >= R) {
                 list(flow(p.s), flow(p.s).done + p.count, next, p.s->soon, entry);
                 z.errands->want(entry);
             }
@@ -336,12 +332,22 @@ struct Hybrid : Branched {
             });
             need(!broken, "the weight file is damaged or cannot be read");
         }
+    }
+
+    // Adds it to the branches.
+    void lexical(HybridLayer& f) {
+        grams(-1);
         const int size4 = m.hy.grams * m.hy.size;
         encode(size4, int(wb), [&](int r, int c, Arena&, Range* v) {
             for (int i = 0; i < c; i++) v[i] = span(second(r + i), size4);
             return second(r);
         });
         multiply(f.m[0], a, wa);
+        spell(f);
+    }
+
+    // The same after the product with matrix 0.
+    void spell(const HybridLayer& f) {
         // How well the key for a branch fits to it says how much it gets. Then the values have the size 1 for the
         // convolution, in half precision, and take the place of the keys. second: how much a branch gets.
         single([&](int r, Arena&) {
@@ -983,9 +989,8 @@ struct Hybrid : Branched {
     }
 
     // What the gate before the experts has let through for the last row, for foresee().
-    void notice(int l) {
+    void notice(int l, const float* u) {
         if (!m.ways.n) return;
-        const float* u = first(n - 1);
         const float16_t* w = m.hybrid[size_t(l)].gate[1].w;
         float* const o = through(l);
         for (int d = 0; d < BRANCHES * D; d += 4) {
@@ -998,7 +1003,7 @@ struct Hybrid : Branched {
         HybridLayer& f = m.hybrid[size_t(l)];
         const int E = int(m.h.experts), T = slots;
         gate(f.gate[1], f.m[5], f.m[6], true);
-        notice(l);
+        notice(l, first(n - 1));
         int* pick = reinterpret_cast<int*>(extra);
         float* share = reinterpret_cast<float*>(pick + n * T);
         multiply(f.m[7], b, wb);
@@ -1037,7 +1042,8 @@ struct Hybrid : Branched {
         count();
     }
 
-    void memory(int l, bool last) {
+    // The first half of a layer up to what later tokens need, and the rest.
+    void learn(int l) {
         HybridLayer& f = m.hybrid[size_t(l)];
         if (f.m[0].t.panels) lexical(f);
         foresee(l);
@@ -1047,11 +1053,9 @@ struct Hybrid : Branched {
             remember(l);
         else
             recurrence(l);
-        if (last) {
-            results();
-            net = nullptr;
-        }
-        if (!n) return;
+    }
+    void rest(int l) {
+        HybridLayer& f = m.hybrid[size_t(l)];
         if (f.looks) attend(l);
         const int wide4 = f.looks ? A : V * UNIT;
         encode(wide4, int(wb), [&](int r, int c, Arena&, Range* v) {
@@ -1075,10 +1079,21 @@ struct Hybrid : Branched {
         for (int l = 0; l < L; l++) {
             need(!(cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED)), "cancelled");
             need(l != 1 || !m.fault.exchange(false, std::memory_order_relaxed), "interrupted");
-            memory(l, l + 1 == L);
-            if (!n) return;
+            learn(l);
+            if (l + 1 == L) break;
+            rest(l);
             experts(l);
         }
+        results();
+        end();
+    }
+
+    // The second half of the last layer, and the gate behind it.
+    void end() {
+        if (!n) return;
+        const int l = int(m.h.layers) - 1;
+        rest(l);
+        experts(l);
         look(m.tail.g, m.tail.m[0], m.tail.m[1], false);
         single([&](int r, Arena&) { mix(r, m.at<float>(m.h.norm), nullptr, line[size_t(r)].hidden); });
     }
@@ -1117,8 +1132,35 @@ struct Hybrid : Branched {
             part.push_back(std::move(p));
         }
         count();
-        borrow(m, z, n, direct);
-        const size_t N = size_t(n), floats = N * (size_t(BRANCHES * D) + 2 * BRANCHES + wa + wb + size_t(D)) * 4 + 6 * 64,
+        const bool whole = n > m.batch;
+        if (!whole) room(n);
+        const Turn turn(m.store.get(), n, part.size() == 1 && follow(part[0]) > 0);
+        for (const Part& p : part) {
+            Flow& past = flow(p.s);
+            // What cannot be used any more if this pass fails.
+            past.lost = p.state.size() > 1 && p.state[1].data == p.state[0].data ? Flow::ALL
+                        : p.state.size() > 1 || p.count > RING - KEEP           ? Flow::OPEN
+                                                                                : Flow::WHOLE;
+        }
+        whole ? sweep(cancel) : pass(cancel);
+        for (Part& p : part) {
+            Flow& past = flow(p.s);
+            past.lost = Flow::WHOLE;
+            for (const Flow::State& i : p.state)
+                if (p.keep && i.at == p.keep) past.add(i);
+            past.state = std::move(p.state.back());
+            past.done += p.count;
+        }
+    }
+
+    // A long text goes through every layer as a whole, see sweep.hpp. most(): so many rows of `left` can do that.
+    void sweep(const int32_t* cancel);
+    int most(int left) override;
+
+    // Memory for so many rows.
+    void room(int rows) {
+        borrow(m, z, rows, direct);
+        const size_t N = size_t(rows), floats = N * (size_t(BRANCHES * D) + 2 * BRANCHES + wa + wb + size_t(D)) * 4 + 6 * 64,
                      packed = direct ? 0 : (N + R - 1) / R * R * inputs, also = direct ? 0 : N * size_t(D),
                      all = floats + packed + also + spare(N) + 64;
         if (z.work.n < all) z.work = Map(all);
@@ -1140,25 +1182,6 @@ struct Hybrid : Branched {
         shelf = b;
         shelves = N * wb / size_t(D);
         angle.resize(N * 3 * PAIRS);
-        const Turn turn(m.store.get(), n, part.size() == 1 && follow(part[0]) > 0);
-        for (const Part& p : part) {
-            Flow& past = flow(p.s);
-            // What cannot be used any more if this pass fails.
-            past.lost = p.state.size() > 1 && p.state[1].data == p.state[0].data ? Flow::ALL
-                        : p.state.size() > 1 || p.count > RING - KEEP           ? Flow::OPEN
-                                                                                : Flow::WHOLE;
-        }
-        net = n >= Bridge::LEAST && !line[0].hidden ? m.bridge() : nullptr;
-        pass(cancel);
-        net = nullptr;
-        for (Part& p : part) {
-            Flow& past = flow(p.s);
-            past.lost = Flow::WHOLE;
-            for (const Flow::State& i : p.state)
-                if (p.keep && i.at == p.keep) past.add(i);
-            past.state = std::move(p.state.back());
-            past.done += p.count;
-        }
     }
 };
 } // namespace

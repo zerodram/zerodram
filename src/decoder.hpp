@@ -152,15 +152,6 @@ struct Decoder {
     // their ranges. In the prompt domain all rows share one scale: the ranges come first, and the values are made a
     // second time.
     template <class Fn> void encode(int k, int stride, Fn&& make) {
-        if (net) {
-            net->inputs(n, k);
-            rows([&](int r, int c, Arena& a) {
-                Range own[R];
-                const float* v = make(r, c, a, own);
-                for (int i = 0; i < c; i++) net->put(r + i, v + size_t(i) * size_t(stride));
-            });
-            return;
-        }
         if (total) {
             rows([&](int r, int c, Arena& a) { make(r, c, a, &range[size_t(r)]); });
             Range u;
@@ -213,87 +204,6 @@ struct Decoder {
             vst1q_s32(sum + j / 4, vpaddlq_s16(vpaddq_s16(e, d)));
         }
         return {reinterpret_cast<int8_t*>(x), rest, sum};
-    }
-
-    // The product of the encoded inputs and a matrix, by the neural engine. While it computes, the threads unpack the next
-    // weights and move the last results.
-    void distant(Matrix& t, float* out, size_t stride) {
-        using B = Bridge;
-        const int K = t.t.k, P = t.t.panels, tiles = (P + B::OUTER - 1) / B::OUTER, per = (P + tiles - 1) / tiles, parts = net->parts,
-                  blocks = int(net->x.size()) / parts;
-        struct Open {
-            int64_t number;
-            int tile, block, part;
-            const B::Sheet* y;
-        };
-        std::deque<Open> open;
-        int64_t count = 0;
-        const Columns none{};
-        std::vector<Columns> of(size_t(P), none);
-        const auto close = [&] {
-            const Open o = open.front();
-            net->finish(o.number);
-            open.pop_front();
-            const int from = o.block * B::BLOCK, some = std::min(B::BLOCK, n - from), first = o.tile * per, last = std::min(P, first + per);
-            z.pool.run((some + 15) / 16, [&](int i, int) {
-                for (int r = i * 16; r < std::min(some, (i + 1) * 16); r++)
-                    for (int p = first; p < last; p++) {
-                        const float16_t* v = B::row(*o.y, r) + (p - first) * R;
-                        float* const to = out + size_t(from + r) * stride + p * R;
-                        const Columns& c = of[size_t(p)];
-                        const float by = net->grow[size_t(from + r)] * c.unit * B::DIGITS;
-                        for (int d = 0; d < R; d += 4) {
-                            const F s = vmulq_n_f32(vcvt_f32_f16(vld1_f16(c.scale + d)), by),
-                                    old = o.part ? vld1q_f32(to + d) : vmulq_n_f32(vcvt_f32_f16(vld1_f16(c.bias + d)), c.base);
-                            vst1q_f32(to + d, vfmaq_f32(old, vcvt_f32_f16(vld1_f16(v + d)), s));
-                        }
-                    }
-            }, true);
-        };
-        const auto weights = [&](int tile, int part) -> const B::Sheet& {
-            return net->sheet(B::WEIGHTS, tile % 2 * 8 + part, std::min(B::INNER, K - part * B::INNER), per * R);
-        };
-        const auto send = [&](int tile) {
-            for (int b = 0; b < blocks; b++)
-                for (int j = 0; j < parts; j++) {
-                    if (open.size() == 3) close();
-                    const B::Sheet &from = *net->x[size_t(b * parts + j)], &by = weights(tile, j),
-                                   &to = net->sheet(B::RESULTS, int(count++ % 3), from.rows, per * R);
-                    open.push_back({net->start([&from, &by, &to](Neural& e) { return e.product(from, by, to); }), tile, b, j, &to});
-                }
-        };
-        int filled = 0; // panels
-        const auto fill = [&](int first, int last) { // these are in memory
-            while (first < last) {
-                const int tile = first / per, stop = std::min(last, (tile + 1) * per);
-                while (!open.empty() && open.front().tile <= tile - 2) close(); // its weights are no longer in use
-                const B::Sheet* into[8];
-                for (int j = 0; j < parts; j++) into[j] = &weights(tile, j);
-                z.pool.run(stop - first, [&](int i, int id) {
-                    Arena& a = z.arena[size_t(id)];
-                    const int p = first + i;
-                    a.unfold(t.t, p);
-                    of[size_t(p)] = t.columns(p, nullptr);
-                    B::spread(a, K, [&](int k, float16_t** o) {
-                        o[0] = B::row(*into[k / B::INNER], k % B::INNER) + (p - tile * per) * R;
-                        o[1] = o[0] + 16;
-                    });
-                });
-                filled += stop - first;
-                first = stop;
-                if (filled == P || filled == (tile + 1) * per) send(tile);
-            }
-        };
-        if (!m.feed)
-            fill(0, P);
-        else
-            for (const Part& p : t.part) {
-                t.t.base = m.feed->take(p.piece);
-                fill(p.first, p.last);
-                while (!open.empty()) close(); // the scales of the columns lie there, too
-                m.feed->drop(p.piece);
-            }
-        while (!open.empty()) close();
     }
 
     // f(panel, scratch, first row, rows) for all panels. Weights that are not in memory come in pieces, one after the
@@ -685,41 +595,44 @@ struct Decoder {
         }
     }
 
-    // The experts on the neural engine. Every thread prepares one, waits until it is its turn, and adds the results in the order
-    // of the experts.
+    // The experts on the neural engine. Every thread prepares one, waits until it is its turn, and adds the results. Every row gets
+    // them in the order of the experts, so the sums do not depend on the threads.
+    static constexpr int FLEET = 6, MANY = 2048; // jobs whose memory is in use, most rows of one
+
     void fleet() {
         using B = Bridge;
-        constexpr int MOST = 2048, SLOTS = 6;
+        static constexpr int SHARDS = 16; // the rows are shared out to this many queues
         struct Task {
             int job, at, count;
         };
         std::vector<Task> task;
         for (int i = 0; i < int(job.size()); i++)
-            for (int k = 0; k < job[size_t(i)].count; k += MOST) task.push_back({i, k, std::min(MOST, job[size_t(i)].count - k)});
+            for (int k = 0; k < job[size_t(i)].count; k += MANY) task.push_back({i, k, std::min(MANY, job[size_t(i)].count - k)});
         // The gates need their true size: the factors of the rows, divided by this power of two, and those of the columns, times it.
         const float middle = *std::max_element(net->grow.begin(), net->grow.end()) / 16;
-        std::mutex door;
-        std::condition_variable next;
-        int turn = 0, due = 0;
-        const char* wrong = nullptr;
-        const auto pass = [&](int& v) {
-            {
-                std::lock_guard<std::mutex> g(door);
-                v++;
-            }
-            next.notify_all();
+        std::atomic<int> turn{0}, due[SHARDS]{};
+        std::atomic<const char*> wrong{nullptr};
+        const auto pass = [&](std::atomic<int>& v) {
+            v.fetch_add(1, std::memory_order_release);
+            v.notify_all();
         };
-        const auto wait = [&](const int& v, int i) {
-            std::unique_lock<std::mutex> g(door);
-            next.wait(g, [&] { return v >= i; });
+        const auto wait = [&](std::atomic<int>& v, int i) {
+            for (Moment moment;;) {
+                const int now = v.load(std::memory_order_acquire);
+                if (now >= i) return;
+                if (!moment.over())
+                    doze(v, now);
+                else
+                    v.wait(now, std::memory_order_acquire);
+            }
         };
         z.pool.run(int(task.size()), [&](int i, int id) {
             Arena& a = z.arena[size_t(id)];
             const Task& t = task[size_t(i)];
             const Job& j = job[size_t(t.job)];
             const User* const u = &user[size_t(j.first + t.at)];
-            const int slot = i % SLOTS, high = B::height(t.count);
-            wait(due, i - SLOTS + 1);
+            const int slot = i % FLEET, high = B::height(t.count);
+            wait(due[SHARDS - 1], i - FLEET + 1);
             const uint8_t* const p = broken ? nullptr : ask(j.expert, t.at);
             const B::Sheet &in = net->sheet(B::ROWS, slot, high, D), &first = net->sheet(B::FIRST, slot, D, 2 * M), &back = net->sheet(B::BACK, slot, high, 1),
                            &size = net->sheet(B::SCALE, slot, 1, 2 * M), &offset = net->sheet(B::SHIFT, slot, 1, 2 * M), &mean = net->sheet(B::MEAN, slot, 1, M),
@@ -727,18 +640,20 @@ struct Decoder {
             float *const by = a.row, *const plus = by + D; // of the columns of the result
             if (p) {
                 const Expert e = expert(p);
+                float16_t level[R];
                 for (int q = 0; q < e.t[0].panels; q++) { // every panel has the gates of 16 hidden units, and what they multiply
                     a.unfold(e.t[0], q);
-                    B::spread(a, D, [&](int k, float16_t** to) {
+                    B::levels(a, D, level);
+                    B::spread(a, D, level, [&](int k, float16_t** to) {
                         to[0] = B::row(first, k) + 16 * q;
                         to[1] = to[0] + M;
                     });
                     const Columns o = e.columns(0, q, nullptr);
                     for (int d = 0; d < 16; d++) {
                         const int c = 16 * q + d;
-                        B::row(size, 0)[c] = float16_t(float(o.scale[d]) * o.unit * B::DIGITS * middle);
+                        B::row(size, 0)[c] = float16_t(float(o.scale[d]) * o.unit * B::DIGITS * middle / float(level[d]));
                         B::row(offset, 0)[c] = float16_t(float(o.bias[d]) * o.base);
-                        by[c] = float(o.scale[16 + d]) * o.unit * B::DIGITS * middle, plus[c] = float(o.bias[16 + d]) * o.base;
+                        by[c] = float(o.scale[16 + d]) * o.unit * B::DIGITS * middle / float(level[16 + d]), plus[c] = float(o.bias[16 + d]) * o.base;
                     }
                 }
                 // The hidden units can have any size. Divided by a power of two their largest mean is 4 to 8.
@@ -754,12 +669,13 @@ struct Decoder {
                 }
                 for (int q = 0; q < e.t[1].panels; q++) {
                     a.unfold(e.t[1], q);
-                    B::spread(a, M, [&](int k, float16_t** to) {
+                    B::levels(a, M, level);
+                    B::spread(a, M, level, [&](int k, float16_t** to) {
                         to[0] = B::row(second, k) + R * q;
                         to[1] = to[0] + 16;
                     });
                     const Columns o = e.columns(1, q, nullptr);
-                    for (int d = 0; d < R; d++) by[R * q + d] = float(o.scale[d]) * o.unit * B::DIGITS / less, plus[R * q + d] = float(o.bias[d]) * o.base;
+                    for (int d = 0; d < R; d++) by[R * q + d] = float(o.scale[d]) * o.unit * B::DIGITS / (less * float(level[d])), plus[R * q + d] = float(o.bias[d]) * o.base;
                 }
                 for (int k = 0; k < t.count; k++) {
                     std::memcpy(B::row(in, k), B::row(*net->x[size_t(u[k].row / B::BLOCK)], u[k].row % B::BLOCK), size_t(D) * 2);
@@ -769,20 +685,19 @@ struct Decoder {
             }
             wait(turn, i);
             const char* const bad = p ? net->engine->expert(in, first, back, size, offset, mean, second, sums) : nullptr;
-            if (bad) {
-                std::lock_guard<std::mutex> g(door);
-                wrong = bad;
-            }
             pass(turn);
-            wait(due, i);
-            if (p && !bad)
-                for (int k = 0; k < t.count; k++) {
+            if (bad) wrong = bad;
+            for (int k = 0, s = 0; s < SHARDS; s++) { // the users of an expert are in the order of their rows
+                wait(due[s], i);
+                for (const int end = s + 1 == SHARDS ? n : int(int64_t(n) * (s + 1) / SHARDS); k < t.count && u[k].row < end; k++) {
+                    if (!p || bad) continue;
                     const float16_t* const from = B::row(sums, k);
                     float* const o = x + size_t(u[k].row) * size_t(D);
                     for (int d = 0; d < D; d += 4)
                         vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vfmaq_f32(vld1q_f32(plus + d), vcvt_f32_f16(vld1_f16(from + d)), vld1q_f32(by + d)), u[k].share));
                 }
-            pass(due);
+                pass(due[s]);
+            }
         });
         if (wrong) fail(wrong);
     }

@@ -31,6 +31,8 @@ struct Branched : Decoder {
 
     // Runs the rows in `line`, and the sessions get longer.
     virtual void go(const int32_t* cancel) = 0;
+    // Rows of a pass, if so many of a text are left.
+    virtual int most(int) { return m.batch; }
 
     float* state(int r) const { return h + size_t(r) * size_t(BRANCHES * D); }
 
@@ -140,7 +142,7 @@ struct Branched : Decoder {
         past.token.insert(past.token.end(), ids, ids + count);
         const int end = goal = s.n + count;
         for (int c; past.done < end;) {
-            c = std::min(m.batch - past.done % R, end - past.done);
+            c = std::min(most(end - past.done) - past.done % R, end - past.done);
             line.clear();
             for (int i = past.done; i < past.done + c; i++)
                 line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i});
