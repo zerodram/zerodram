@@ -27,16 +27,6 @@ struct Sweep {
         std::vector<float> scale, bias; // of the columns of the result
     };
 
-    // Memory in place of experts.
-    struct Loan {
-        Store* store;
-        const size_t bytes;
-        Loan(Store* s, size_t count) : store(s && s->lend(count, Store::ROWS) ? s : nullptr), bytes(count) {}
-        ~Loan() {
-            if (store) store->give(bytes, Store::ROWS);
-        }
-    };
-
     Hybrid& all;
     Hybrid part; // the rows of a block, for what the processor computes alone
     zd_model& m;
@@ -52,28 +42,32 @@ struct Sweep {
     int kept = 0;         // rows with a result
     std::unique_ptr<Recurrence> river;
 
-    Sweep(Hybrid& h, const int32_t* stop)
-        : all(h), part(h.m, h.z), m(h.m), z(h.z), net(*h.m.bridge()), D(h.D), n(h.n), blocks((n + BLOCK - 1) / BLOCK), rank(m.hy.rank) {
-        net.cancel = stop;
-    }
+    const Bridge::Text text; // the first one to go: it waits for the engine
 
-    ~Sweep() { // before its memory goes
-        net.settle();
-        net.cancel = nullptr;
-    }
+    Sweep(Hybrid& h, const int32_t* stop)
+        : all(h), part(h.m, h.z), m(h.m), z(h.z), net(*h.m.bridge()), D(h.D), n(h.n), blocks((n + BLOCK - 1) / BLOCK), rank(m.hy.rank),
+          text(net, m.feed ? m.store.get() : nullptr, fixed(h) + size_t(blocks * BLOCK) * line(h), stop) {}
+
+    // The matrices that look at the branches have a part for each, the others as many as their inputs need.
+    static int parts(const Matrix& t, int number) { return number == 1 || number == 5 ? BRANCHES : (t.t.k + B::INNER - 1) / B::INNER; }
 
     // Bytes for a row, and for all that does not depend on their number.
     static size_t line(const Hybrid& h) { return size_t(h.D) * (2 * BRANCHES + 2 + 4) + size_t(h.slots) * 8 + 512; }
     static size_t fixed(const Hybrid& h) {
-        const size_t wide = std::max(h.wa, size_t(BRANCHES * h.D));
-        size_t w = 0;
-        for (const HybridLayer& l : h.m.hybrid) {
-            size_t u = 0;
-            for (const Matrix& t : l.m) u += size_t(t.t.k) * size_t(t.t.panels) * R * 2;
-            w = std::max(w, u);
-        }
-        return w + size_t(BLOCK) * (SLOTS * 2 * (size_t(BRANCHES * D4) + size_t(BRANCHES * h.D) + wide + h.wb + size_t(h.D)) + (wide + h.wb + size_t(BRANCHES * h.D)) * 4) +
-               Fleet::bytes(size_t(h.D), size_t(h.M));
+        constexpr int RESULT[] = {RAW, DOWN, UP, RAW, OUT, DOWN, UP, DOWN};
+        std::map<std::array<int, 3>, size_t> sheet; // of a block, and tables: the layers do not all have the same sizes
+        const size_t branches = size_t(BRANCHES * h.D), high = SLOTS * BLOCK + SMALL;
+        for (const HybridLayer& l : h.m.hybrid)
+            for (int i = 0; i < HybridLayerFile::COUNT; i++) {
+                const int K = l.m[i].t.k, columns = l.m[i].t.panels * R, some = parts(l.m[i], i);
+                if (!columns) continue;
+                sheet[{TABLE, i, K * 65536 + columns}] = size_t(K) * size_t(columns);
+                sheet[{RESULT[i], some, columns}] = high * size_t(some) * size_t(columns);
+                if (i == 0 || i == 4) sheet[{i ? MIXED : WORDS, some, K}] = high * size_t(K);
+            }
+        size_t all = high * size_t(h.m.hy.rank);
+        for (const auto& i : sheet) all += i.second;
+        return all * 2 + size_t(BLOCK) * (h.wa + h.wb + branches) * 4 + size_t(h.V * Hybrid::UNIT * Hybrid::UNIT) * 4 + Fleet::bytes(size_t(h.D), size_t(h.M));
     }
     static constexpr int D4 = 512;       // more than the columns of a small product
 
@@ -93,12 +87,11 @@ struct Sweep {
     }
 
     // ------------------------------------------------------------------------------------------------ products
-    // g: the inputs are not yet v n - z, so this becomes a part of the weights. The matrices that look at the branches have a part
-    // for each.
+    // g: the inputs are not yet v n - z, so this becomes a part of the weights.
     Table table(Matrix& t, int number, const Gate* g = nullptr) {
         Table o;
         const int K = t.t.k;
-        o.parts = number == 1 || number == 5 ? BRANCHES : (K + B::INNER - 1) / B::INNER;
+        o.parts = parts(t, number);
         o.columns = t.t.panels * R;
         o.w = &net.sheet(TABLE, number, K, o.columns);
         o.scale.resize(size_t(o.columns));
@@ -446,12 +439,7 @@ struct Sweep {
     void run() {
         z.work = Map(); // the rows of a pass before
         if (z.lent) m.store->give(std::exchange(z.lent, 0), Store::ROWS);
-        const Loan loan(m.feed ? m.store.get() : nullptr, fixed(all) + size_t(n) * line(all));
-        if (m.feed && !loan.store) net.stop("there is no memory for a long text");
-        struct Quiet { // nothing may use the memory any more when it goes
-            Bridge& net;
-            ~Quiet() { net.clear(); }
-        } quiet{net};
+        for (const int i : {HOME, INPUT}) net.forget(i, blocks); // of a longer text
         const size_t N = size_t(n);
         for (int b = 0; b < blocks; b++) {
             home.push_back(&net.sheet(HOME, b, BRANCHES * high(b), D));
@@ -495,10 +483,10 @@ void Hybrid::sweep(const int32_t* cancel) {
 
 int Hybrid::most(int left) {
     static constexpr int LEAST = 2 * Bridge::BLOCK;
-    if (left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return m.batch;
+    if (alone || left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return m.batch;
     if (!m.feed) return left;
     // The conversation needs memory for these tokens, too.
-    const size_t have = m.store->spare() + z.lent, base = Sweep::fixed(*this) + size_t(4 << 20), each = Sweep::line(*this) + m.shape->bytes / R + 1;
+    const size_t have = m.store->spare() + m.bridge()->kept(), base = Sweep::fixed(*this) + size_t(4 << 20), each = Sweep::line(*this) + m.shape->bytes / R + 1;
     const int64_t fit = have > base ? int64_t((have - base) / each) / Bridge::BLOCK * Bridge::BLOCK : 0;
     return fit < LEAST ? m.batch : int(std::min<int64_t>(left, fit));
 }

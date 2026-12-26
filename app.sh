@@ -25,6 +25,11 @@ cd "$work"
 join /app "$here/MacOS/ZeroDRAM"
 join /zerodram "$here/Helpers/zerodram"
 join /zerodram-reader "$here/Helpers/zerodram-reader"
+parts=(Helpers/zerodram Helpers/zerodram-reader)
+if [[ -e arm64/libzerodram_neural.dylib ]]; then # Intel Macs have no neural engine
+    cp arm64/libzerodram_neural.dylib "$here/Helpers/"
+    parts=(Helpers/libzerodram_neural.dylib "${parts[@]}")
+fi
 "$here/MacOS/ZeroDRAM" --icon "$work/icon.iconset"
 iconutil -c icns "$work/icon.iconset" -o "$here/Resources/icon.icns"
 cd - >/dev/null
@@ -49,6 +54,13 @@ cat >Info.plist <<PLIST
 </dict></plist>
 PLIST
 plutil -lint -s Info.plist
-for f in Helpers/zerodram Helpers/zerodram-reader ../../ZeroDRAM.app; do codesign --force --options runtime --timestamp=none -s "${SIGN:--}" "$f" 2>/dev/null; done
+sign() { codesign --force --options runtime --timestamp=none -s "${SIGN:--}" "$@" 2>/dev/null; }
+for f in "${parts[@]}"; do sign "$f"; done
+if [[ -e Helpers/libzerodram_neural.dylib ]]; then # without a certificate macOS sees no connection between the two files
+    may=$work/may.plist
+    echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>' >"$may"
+    sign --entitlements "$may" Helpers/zerodram
+fi
+sign ../../ZeroDRAM.app
 codesign --verify --deep --strict ../../ZeroDRAM.app
 echo "$out/ZeroDRAM.app $version ${archs[*]}"

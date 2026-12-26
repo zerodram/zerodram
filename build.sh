@@ -40,7 +40,7 @@ fi
 obj=$(mktemp -d)
 trap 'rm -rf "$obj"' EXIT
 mkdir -p "$out"
-rm -f "$out"/libzerodram.* "$out"/libzerodram_cuda.* "$out"/zerodram "$out"/zerodram-reader
+rm -f "$out"/libzerodram.* "$out"/libzerodram_{cuda,neural}.* "$out"/zerodram "$out"/zerodram-reader
 jobs=()
 compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
@@ -66,7 +66,8 @@ echo "$out/zerodram $out/libzerodram.$ext"
 # Reads documents and pictures for the server.
 if [[ $(uname) = Darwin ]]; then
     apple=(-std=c++20 -fobjc-arc -O2 -Wall -Wextra -arch "$arch")
-    "$cxx" "${apple[@]}" "$@" -dynamiclib src/neural.mm -framework CoreML -framework CoreVideo -framework Foundation -o "$out/libzerodram_neural.dylib"
+    [[ $arch != arm64 ]] || # the neural engine reads long texts, see src/sweep.hpp
+        "$cxx" "${apple[@]}" "$@" -dynamiclib src/neural.mm -framework CoreML -framework CoreVideo -framework Foundation -o "$out/libzerodram_neural.dylib"
     "$cxx" "${apple[@]}" "$@" src/reader.mm -framework AppKit -framework PDFKit -framework Vision -framework ImageIO -o "$out/zerodram-reader"
 else
     install -m 755 src/reader.sh "$out/zerodram-reader"

@@ -1229,8 +1229,10 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
             if (s->past)
                 try {
                     branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
-                } catch (const Bridge::Failure&) { // nobody asks the neural engine again: the processor computes all of it
-                    branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
+                } catch (const Bridge::Failure&) { // the processor computes all of it
+                    const auto pass = branched(*s->m, *z);
+                    pass->alone = true;
+                    pass->append(*s, ids, n, hidden, cancel);
                 }
             else {
                 Decoder d(*s->m, *z);

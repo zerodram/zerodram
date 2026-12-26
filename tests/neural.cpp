@@ -45,6 +45,7 @@ public:
         }
         return nullptr;
     }
+    void rest() override {}
 };
 } // namespace
 

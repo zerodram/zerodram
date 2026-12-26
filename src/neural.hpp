@@ -22,6 +22,8 @@ public:
     // y = x w. The processor must not touch the sheets meanwhile, except for w, which it may read. parts: so many products at
     // once, and each has its part of the rows of all three.
     virtual const char* product(const Sheet& x, const Sheet& w, const Sheet& y, int parts = 1) = 0;
+    // No more products for a while. The next ones begin some milliseconds later, but nothing takes memory until then.
+    virtual void rest() = 0;
 };
 } // namespace zd
 

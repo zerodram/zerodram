@@ -412,11 +412,11 @@ struct zd_model {
     zd::Index seat;
     int hd = zd::HD;                  // dimensions of a head
     std::unique_ptr<zd::Aide> aide;   // some of the experts, on a GPU
-    std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts
+    std::unique_ptr<zd::Store> store; // the experts
+    std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts. It goes before the store
     bool asked = false;               // whether there is one
     std::atomic<int64_t> helped{0};   // tokens
     zd::Bridge* bridge(); // null: there is none, or the caller did not want it, see ZD_NEURAL
-    std::unique_ptr<zd::Store> store; // the experts
     std::unique_ptr<zd::Codes> codes;
     zd::GuessFile guesses{};
     const uint8_t* hint = nullptr; // the table of likely next tokens, if it is in memory

@@ -111,6 +111,13 @@ public:
         }
     }
 
+    void rest() override {
+        @autoreleasepool {
+            std::lock_guard<std::mutex> g(lock);
+            programs.clear();
+        }
+    }
+
 private:
     using Key = std::array<int, 4>; // rows, inputs and columns, parts
 

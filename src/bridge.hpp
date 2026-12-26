@@ -3,8 +3,11 @@
 //
 // Only ARM processors have such a neighbour. On the others this and the files that use it are empty.
 #pragma once
+#include "experts.hpp"
 #include "model.hpp"
 #include "neural.hpp"
+#include "system.hpp"
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
@@ -34,7 +37,7 @@ public:
     static std::shared_ptr<Bridge> make() {
         const char* const path = std::getenv("ZERODRAM_NEURAL");
 #ifdef __APPLE__
-        setenv("OS_ACTIVITY_DT_MODE", "NO", 0); // else Core ML writes hundreds of lines to the terminal
+        setenv("CFLOG_FORCE_DISABLE_STDERR", "YES", 0); // else Core ML writes hundreds of lines to the terminal of Python
         void* const p = dlopen(path ? path : beside("libzerodram_neural.dylib").c_str(), RTLD_NOW | RTLD_LOCAL);
 #else
         void* const p = path ? dlopen(path, RTLD_NOW | RTLD_LOCAL) : nullptr;
@@ -55,12 +58,54 @@ public:
         thread.join();
     }
 
+    // A text that uses the engine, one at a time. It needs so many bytes in place of experts, for sheets and for the rest. They stay
+    // here for a moment after it, because its next part may follow, and because the system needs a second to take the memory of
+    // the sheets back.
+    class Text {
+    public:
+        Text(Bridge& b, Store* from, size_t bytes, const int32_t* cancel) : way(b), alone(b.text) {
+            std::unique_lock<std::mutex> g(way.lock);
+            way.change.wait(g, [&] { return way.stage != LEAVES; });
+            if (from && bytes > way.owed) {
+                if (!from->lend(bytes - way.owed)) throw Failure("there is no memory for a long text");
+                way.lender = from;
+                way.owed = bytes;
+            }
+            way.stage = WORKS;
+            way.cancel = cancel;
+        }
+        ~Text() {
+            way.settle();
+            way.x.clear();
+            way.cancel = nullptr;
+            std::lock_guard<std::mutex> g(way.lock);
+            way.stage = RESTS;
+            way.since = std::chrono::steady_clock::now();
+            way.change.notify_all();
+        }
+        Text(const Text&) = delete;
+
+    private:
+        Bridge& way;
+        const std::lock_guard<std::mutex> alone;
+    };
+    // Bytes that are still here from the last one.
+    size_t kept() {
+        std::lock_guard<std::mutex> g(lock);
+        return stage == LEAVES ? 0 : owed;
+    }
+
     // The same memory for the same question.
     const Sheet& sheet(int role, int index, int high, int wide) {
         std::lock_guard<std::mutex> g(memory);
         Sheet& s = sheets[{role, index, high, wide}];
         if (const char* const e = s.p ? nullptr : engine->sheet(high, wide, s)) stop(e);
         return s;
+    }
+    // Forgets the sheets of a role from this one on.
+    void forget(int role, int index) {
+        std::lock_guard<std::mutex> g(memory);
+        for (auto i = sheets.lower_bound({role, index, 0, 0}); i != sheets.end() && std::get<0>(i->first) == role; i = sheets.erase(i)) engine->forget(i->second);
     }
 
     static float16_t* row(const Sheet& s, int r) { return static_cast<float16_t*>(s.p) + size_t(r) * s.stride; }
@@ -80,7 +125,7 @@ public:
     [[noreturn]] void stop(const char* why) {
         {
             std::lock_guard<std::mutex> g(lock);
-            if (!wrong) wrong = why;
+            broken(why);
         }
         throw Failure(why);
     }
@@ -88,13 +133,15 @@ public:
         std::lock_guard<std::mutex> g(lock);
         return done >= number;
     }
-    // Waits for all jobs. After a failure the next text goes another way.
+    // Waits for all jobs.
     void settle() {
         std::unique_lock<std::mutex> g(lock);
         change.wait(g, [&] { return done == asked; });
     }
+    // After a failure the processor computes alone, for some minutes.
     bool good() {
         std::lock_guard<std::mutex> g(lock);
+        if (wrong && done == asked && std::chrono::steady_clock::now() > again) wrong = nullptr;
         return !wrong;
     }
 
@@ -141,15 +188,6 @@ public:
         if (!good()) throw Failure("the neural engine failed");
     }
     const int32_t* cancel = nullptr;
-
-    // Gives the memory of all sheets back.
-    void clear() {
-        settle();
-        std::lock_guard<std::mutex> g(memory);
-        for (auto& i : sheets) engine->forget(i.second);
-        sheets.clear();
-        x.clear();
-    }
 
     // Half precision ends at 65504, and some rows have larger numbers. So every one is multiplied with a power of two that makes
     // its largest number 4 to 8, and what comes out is divided by it.
@@ -241,20 +279,55 @@ public:
     std::unique_ptr<Neural> engine;
 
 private:
+    void broken(const char* why) {
+        if (wrong) return;
+        wrong = why;
+        again = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+    }
+
+    // Forgets all sheets, and gives the memory back as soon as the system has it.
+    void leave(std::unique_lock<std::mutex>& g) {
+        stage = LEAVES;
+        g.unlock();
+        const int64_t before = footprint();
+        int64_t bytes = 0;
+        {
+            std::lock_guard<std::mutex> h(memory);
+            for (auto& i : sheets) {
+                bytes += int64_t(i.second.stride) * i.second.rows * 2;
+                engine->forget(i.second);
+            }
+            sheets.clear();
+            engine->rest();
+        }
+        for (int i = 0; lender && i < 150 && !over && footprint() > before - bytes * 3 / 4; i++) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        const size_t stays = std::min(owed, OWN);
+        if (lender && !over) lender->give(owed - stays);
+        g.lock();
+        owed = stays;
+        stage = FREE;
+        change.notify_all();
+    }
+
     void serve() {
 #ifdef __APPLE__
         pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0); // it only gives orders, and the engine waits for them
 #endif
         std::unique_lock<std::mutex> g(lock);
         for (;;) {
-            change.wait(g, [&] { return over || !queue.empty(); });
+            const auto news = [&, now = stage] { return over || !queue.empty() || stage != now; };
+            if (stage != RESTS)
+                change.wait(g, news);
+            else if (!change.wait_until(g, since + std::chrono::milliseconds(50), news))
+                leave(g);
             if (over) return;
+            if (queue.empty()) continue;
             const auto f = std::move(queue.front());
             queue.pop_front();
             g.unlock();
             const char* const e = f(*engine);
             g.lock();
-            if (e && !wrong) wrong = e;
+            if (e) broken(e);
             done++;
             change.notify_all();
         }
@@ -266,7 +339,13 @@ private:
     std::deque<std::function<const char*(Neural&)>> queue;
     int64_t asked = 0, done = 0;
     const char* wrong = nullptr;
-    bool over = false;
+    std::chrono::steady_clock::time_point again, since; // when it may work after a failure, when the last text was done
+    enum { FREE, WORKS, RESTS, LEAVES } stage = FREE;
+    std::mutex text;
+    static constexpr size_t OWN = 40 << 20; // the system's libraries need this from the first text on
+    Store* lender = nullptr;
+    size_t owed = 0;
+    std::atomic<bool> over{false};
     std::thread thread;
 };
 #else
