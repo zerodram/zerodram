@@ -232,9 +232,9 @@ struct Hybrid : Branched {
             const Part& p = part[0];
             list(flow(p.s), line[size_t(p.first)].pos, p.count, p.s->soon, entry);
             if (!z.errands)
-                z.errands = std::make_unique<Errands>(size_t(packed()), [this_ = &m, bytes = packed(), each = rows4()](int64_t row, uint8_t* to) {
-                    copy(*this_, row, bytes, each, to);
-                });
+                z.errands = std::make_unique<Errands>(
+                    size_t(packed()), rows4(),
+                    [&m = m](int64_t first, int count, uint8_t* to) { m.read(m.hy.gram + first * SHEET, size_t(count) * SHEET, to); }, whole);
             if (!z.errands->wanted(entry)) z.errands->want(entry);
             return;
         }
@@ -273,14 +273,19 @@ struct Hybrid : Branched {
         }
     }
 
+    // Is the check sum of a sheet of the table right?
+    static bool whole(const uint8_t* p) {
+        uint32_t sum;
+        std::memcpy(&sum, p + SHEET - 4, 4);
+        return crc32c(p, SHEET - 4) == sum;
+    }
+
     // The bytes of a row. known: its page is in memory.
     static void copy(const zd_model& m, int64_t row, int bytes, int each, uint8_t* to, bool known = false) {
         alignas(64) uint8_t room[SHEET];
         const int64_t at = m.hy.gram + row / each * SHEET;
         const uint8_t* p = known ? m.distant.p + at : m.sheet(at, room);
-        uint32_t sum;
-        std::memcpy(&sum, p + SHEET - 4, 4);
-        need(crc32c(p, SHEET - 4) == sum, "the table of the weight file is damaged");
+        need(whole(p), "the table of the weight file is damaged");
         std::memcpy(to, p + row % each * bytes, size_t(bytes));
     }
 
@@ -706,30 +711,37 @@ struct Hybrid : Branched {
             }
             thread_local std::vector<float> score;
             thread_local std::vector<int> best;
-            thread_local std::vector<int8_t> code;
-            score.assign(size_t(all), 0.f);
-            code.resize(size_t(UNIT));
+            thread_local Best find;
+            constexpr int EIGHT = R / GROUP;
+            static_assert(EIGHT == 8 && UNIT == 128);
+            score.resize(size_t(all + EIGHT));
             const Flow& past = flow(q.s);
             const float* t = turn(r);
-            for (int j = 0; j < asks; j++) {
-                float v[UNIT];
-                unit(first(r) + 2 * A + 2 * G * hd + j * UNIT, f.iq, v, UNIT, m.h.eps);
-                rope(v, v, t, t + PAIRS, 16, 2 * PAIRS);
-                const float own = narrow(v, UNIT, code.data());
-                for (int g = 0; g < all;) {
-                    const Bytes x = past.index(p, g * GROUP / R);
-                    for (int i = 0; i < R / GROUP && g < all; i++, g++)
-                        if (const int32_t s = dot(code.data(), x.row(i), UNIT); s > 0) score[size_t(g)] += float(s) * (own * x.scale[i]);
+            for (int j = 0; j < asks; j += 4) {
+                int8_t code[4 * UNIT] = {};
+                float own[4] = {};
+                for (int i = j; i < std::min(asks, j + 4); i++) {
+                    float v[UNIT];
+                    unit(first(r) + 2 * A + 2 * G * hd + i * UNIT, f.iq, v, UNIT, m.h.eps);
+                    rope(v, v, t, t + PAIRS, 16, 2 * PAIRS);
+                    own[i - j] = narrow(v, UNIT, code + (i - j) * UNIT);
+                }
+                for (int g = 0; g < all; g += EIGHT) {
+                    const Bytes x = past.index(p, g / EIGHT);
+                    int32_t s[4 * EIGHT];
+                    eight_scores<4>(x.x, code, s);
+                    for (int d = 0; d < EIGHT; d += 4) {
+                        const F scale = vld1q_f32(x.scale + d);
+                        F v = j ? vld1q_f32(&score[size_t(g + d)]) : vdupq_n_f32(0);
+                        for (int i = 0; i < 4; i++)
+                            v = vaddq_f32(v, vmulq_f32(vcvtq_f32_s32(vmaxq_s32(vld1q_s32(s + i * EIGHT + d), vdupq_n_s32(0))), vmulq_n_f32(scale, own[i])));
+                        vst1q_f32(&score[size_t(g + d)], v);
+                    }
                 }
             }
-            best.resize(size_t(all));
-            std::iota(best.begin(), best.end(), 0);
-            const auto good = best.begin() + reach;
-            std::nth_element(best.begin(), good, best.end(), [&](int u, int v) {
-                return score[size_t(u)] != score[size_t(v)] ? score[size_t(u)] > score[size_t(v)] : u < v;
-            });
-            std::sort(best.begin(), good);
-            for (auto i = best.begin(); i < good; ++i) see(*i * GROUP, GROUP);
+            best.resize(size_t(reach));
+            find(score.data(), all, reach, best.data());
+            for (const int g : best) see(g * GROUP, GROUP);
             const int tail = all * GROUP;
             if (tail <= q.pos) see(tail, q.pos + 1 - tail);
             seen4[size_t(r)] = reach * GROUP + q.pos + 1 - tail;
@@ -739,10 +751,10 @@ struct Hybrid : Branched {
     // Some heads of a row that have the same keys and values.
     void heads(const HybridLayer& f, const FlowPlace& p, int r, int from, int to) {
         struct Room {
-            std::vector<const int8_t*> key, value, some;
+            std::vector<const int8_t*> key, value;
             std::vector<float> unit, scale, score;
-            std::vector<int32_t> w;
-            std::vector<QuadWeights> weight;
+            std::vector<int16_t> w;
+            QuadSums sums;
         };
         thread_local Room o;
         const Flow& past = flow(line[size_t(r)].s);
@@ -783,36 +795,19 @@ struct Hybrid : Branched {
                 if (i + 1 < groups || count == four) top[j] = vmaxq_f32(top[j], v);
             }
         }
-        o.w.resize(four);
-        o.weight.clear();
-        o.some.clear();
+        const size_t step = (four + 15) / 16 * 16;
+        o.w.resize(size_t(many) * step);
         int32_t sum[8 * 512];
-        size_t part4[9] = {};
         float by[8];
-        std::fill_n(sum, many * hd, 0);
         for (int j = 0; j < many; j++) {
             float* v = &o.score[size_t(j) * four];
             float most = vmaxvq_f32(top[j]);
             for (size_t t = count / GROUP * GROUP; t < count; t++) most = std::max(most, v[t]);
-            by[j] = shares(v, o.scale.data(), count, most, 0, o.w.data());
-            for (i = 0; i < groups; i++) {
-                const int32_t* w = &o.w[i * GROUP];
-                if (!(w[0] | w[1] | w[2] | w[3])) continue;
-                o.weight.emplace_back(w);
-                o.some.push_back(o.value[i]);
-                for (int t = 0; t < GROUP; t++)
-                    if (const int32_t more = QuadWeights::rest(w[t]))
-                        for (int d = 0; d < hd; d++) sum[j * hd + d] += more * o.value[i][value_place(d, t)];
-            }
-            part4[j + 1] = o.some.size();
+            int16_t* const w = &o.w[size_t(j) * step];
+            by[j] = shares(v, o.scale.data(), count, most, 0, w);
+            std::fill(w + four, w + step, int16_t(0));
         }
-        // The same numbers of all heads one after the other: their values are in the fastest memory then.
-        for (int d = 0; d < hd; d += 32)
-            for (int j = 0; j < many; j++) {
-                int32_t some[32];
-                quad_sums(o.some.data() + part4[j], o.weight.data() + part4[j], int(part4[j + 1] - part4[j]), d, some);
-                for (int k = 0; k < 32; k++) sum[j * hd + d + k] += some[k];
-            }
+        o.sums(o.value, int(groups), o.w.data(), step, many, hd, sum);
         for (int j = 0; j < many; j++) {
             const int h4 = from + j;
             for (int d = 0; d < hd; d += 4) vst1q_f32(q + d, vcvtq_f32_s32(vld1q_s32(sum + j * hd + d)));

@@ -108,7 +108,7 @@ struct Branched : Decoder {
     // The softmax of `count` scores, the largest is top, times the scales of the values, as whole numbers: the sum with
     // values in bytes fits into 32 bits. rest: what else the sum of the softmax has, relative to the largest one.
     // Returns the unit. The arrays have room for a multiple of four, and the scales are zero there.
-    static float shares(float* score, const float* scale, size_t count, float top, float rest, int32_t* w) {
+    template <class W> static float shares(float* score, const float* scale, size_t count, float top, float rest, W* w) {
         const F high = vdupq_n_f32(top), e = vdupq_n_f32(LOG2E);
         const size_t four = (count + 3) / 4 * 4;
         F all = vdupq_n_f32(0), most = all;
@@ -121,7 +121,13 @@ struct Branched : Decoder {
         }
         const float peak = std::max(1e-30f, vmaxvq_f32(most)), unit = peak / std::min(32767.f, float(1 << 24) / float(count));
         const F back = vdupq_n_f32(1.f / unit);
-        for (size_t i = 0; i < four; i += 4) vst1q_s32(w + i, vcvtnq_s32_f32(vmulq_f32(vld1q_f32(score + i), back)));
+        for (size_t i = 0; i < four; i += 4) {
+            const int32x4_t v = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(score + i), back));
+            if constexpr (sizeof(W) == 2)
+                vst1_s16(w + i, vqmovn_s32(v));
+            else
+                vst1q_s32(w + i, v);
+        }
         return unit / (vaddvq_f32(all) + rest);
     }
 
