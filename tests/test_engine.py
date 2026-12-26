@@ -559,7 +559,7 @@ class Engine(Tools):
                     start = time.monotonic()
                     press(1 << 30, 1100)
                     sizes.append(held())
-                    slow.append(time.monotonic() - start > .8)
+                    slow.append(time.monotonic() - start > .4)
                 self.assertLess(sizes[2], whole)  # at first a Mac may take pages that the buffer has held
                 self.assertLess(sizes[-1], .7 * whole)
                 for i in range(1, len(sizes)):
