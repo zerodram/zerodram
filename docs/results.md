@@ -625,6 +625,60 @@ Version 3.1 reads long texts faster. The same text on one night, 3.0.1 and 3.1 w
 The speed of writing is the same: with the eight questions of `bench/open.py` 26.8 tokens per second with 8 GB and 15.1 with 4 GB, and 27.0 and
 14.9 with 3.0.1 ([large-open-v3.1.0.jsonl](../results/raw/large-open-v3.1.0.jsonl)).
 
+## Pictures
+
+The part of Qwen4 that sees pictures has 893 MB. For ZeroDRAM it is a file of 287 MB ([how it was made](large.md)). All measurements are in
+[mac-eyes-v3.7.0.txt](../results/raw/mac-eyes-v3.7.0.txt), and the pictures and scripts in the branch `lab`, folder `v370`.
+
+**Small print.** Pictures of texts that we wrote, with letters of 13 to 17 pixels in seven fonts, and the request to copy the text. How much does the right text surprise the model, token by token? A
+token that gets less than half of all chances counts as wrong.
+
+| | loss | wrong tokens |
+| --- | --- | --- |
+| **four texts that had no part in the rounding** | | |
+| original weights | 0.077 | 10 of 500 |
+| ZeroDRAM | 0.081 | 12 of 500 |
+| the model without the picture | 1.997 | 238 of 500 |
+| **four others, three of which had a part in it** | | |
+| original weights | 0.040 | 5 of 709 |
+| ZeroDRAM | 0.043 | 5 of 709 |
+
+**Drawings.** 40 questions with a short answer about 28 drawings of our own: molecules, charts, clocks, dots to count, a table, a graph, a plan of work. Without chance and without thoughts. The original decides by itself how many tokens a
+picture gets, 324 here, ZeroDRAM takes 256:
+
+| | right |
+| --- | --- |
+| original weights, 324 tokens | 32 of 40 |
+| original weights, 256 tokens | 31 of 40 |
+| ZeroDRAM, 256 tokens | 33 of 40 |
+
+All three make mostly the same mistakes. Qwen4 takes *p*-xylene for toluene, benzoic acid for salicylic acid and cyclohexane for benzene, adds up four numbers of a chart wrongly, and counts one of 5 or 9 dots too few. It answers all questions
+about clocks, tables, graphs and curves.
+
+**How large must letters be?** The same four others from pictures with a high resolution, which the engine made smaller. The size is that of the font in the picture that the model gets:
+
+| pixels | 11 | 12 | 14 | 17 | 20 | 26 |
+| --- | --- | --- | --- | --- | --- | --- |
+| loss | 0.066 | 0.043 | 0.056 | 0.023 | 0.029 | 0.027 |
+| wrong, of 709 | 10 | 8 | 6 | 2 | 5 | 3 |
+
+So a page with letters of 12 pixels or more can be read. The engine takes as many tokens as that needs, up to 1,024, and says when it is not enough.
+
+**Time.** Own drawings through the server of the app on a MacBook Air with 16 GB, automatic power, no thoughts. The memory limit was that of the app, 8.59 GB. Looking happens once, while somebody writes the question:
+
+| picture | tokens | looking, s | first word after that, s | next question, s |
+| --- | --- | --- | --- | --- |
+| four shapes, 640 × 640 | 256 | 0.84 | 2.1 | 0.23 |
+| a bar chart, 640 × 640 | 256 | 0.68 | 1.6 | 0.22 |
+| a receipt, 640 × 640 | 256 | 0.68 | 1.7 | 0.28 |
+| a molecule, 640 × 640 | 256 | 0.70 | 1.7 | 0.25 |
+| a timetable, 479 × 202 | 90 | 0.25 | 1.3 | 0.26 |
+| a recipe, 705 × 182 | 132 | 0.37 | 2.0 | 0.25 |
+| a screen full of small print, 2940 × 1912 | 748 | 2.59 | 3.1 | 0.32 |
+
+What it says about pictures is not always right. In our tests it called a violin that was photographed from close by a cello, and it read a receipt as something else in 8% of the attempts when chance had a say (temperature 0.6). That is why
+the page takes 0.3 at most for pictures if the model does not think first.
+
 ## gpt-oss-20b
 
 gpt-oss-20b by OpenAI has 20.9 billion weights: 24 layers with 32 experts each, of which a token asks four. Its experts have 4 bits in the original, and

@@ -129,9 +129,11 @@ button.file:hover { border-color: var(--dim); }
 }
 .busy { display: inline-flex; align-items: center; gap: 11px; padding: 5px 0; }
 .busy > span:last-child { animation: come .5s 1.2s both; }
+#go.soon { opacity: .6; animation: wait .8s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: .3; } }
 @keyframes come { from { opacity: 0; } }
 @keyframes slide { from { transform: translateX(-20%); } to { transform: translateX(215%); } }
-@media (prefers-reduced-motion: reduce) { *, .spin i, .track.busy i, .busy > span:last-child { animation: none; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, .spin i, .track.busy i, .busy > span:last-child, #go.soon { animation: none; transition: none !important; } }
 
 details.thoughts { border-left: 2px solid var(--line); padding: 1px 0 1px 14px; margin: 4px 0 12px; color: var(--dim); }
 details.thoughts .text { font: 14.5px/1.6 var(--sans); }

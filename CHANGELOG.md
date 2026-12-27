@@ -3,6 +3,19 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.7.0
+
+* **Qwen4 sees pictures**: photos, charts, drawings, screens and handwriting, in the chat, on the command line (`--image FILE`) and through the server (`image_url`). Its part for pictures is a small file
+  beside the model, 287 MB instead of 893. In a test with small print it makes as few mistakes as the original. A MacBook Air looks at a picture for 0.7 to 3 seconds, while you write the question, and the
+  memory limit stays what it was: the layers of this part come from the file one after the other, and nothing of them stays in memory. The page loads the file with a click for those who have the model
+  already. [Pictures](docs/server.md#pictures), [results](docs/results.md#pictures), [how it was made](docs/large.md).
+* **Figures in a PDF.** A question about a figure, or about "page 5", brings the page itself as a picture, not only its text. With a scientific PDF of 198 MB and 229 pages the answer begins after 4.7
+  seconds. After other answers a click on *Look at the figures, too* does the same.
+* **Only as many tokens as the details of a picture need**: 256 for most photos, up to 1,024 for a screen full of small print. The text that was recognised comes along if letters are too small for the model.
+* Corrected: a question with the number of a page, "explain page 5", often did not bring this page to the model.
+* **Fewer words in other alphabets by mistake.** Models that know many languages sometimes put a Chinese word into a sentence in another language. The page now takes letters of a script that is new in the chat
+  only where the model is sure of them, `"foreign": false` for the server.
+
 ## 3.6.1
 
 * **Files are there at once, and nobody waits for the last page.** The page keeps the pages of a file apart, the model reads ahead while you write, and a question gets

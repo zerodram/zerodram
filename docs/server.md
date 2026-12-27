@@ -29,6 +29,8 @@ Qwen4 comes with a second, small file, `qwen4-35b.scout` with 240 MB, which gues
 ([how](architecture.md#5-many-tokens-one-pass)). It is loaded together with the model and deleted with it. For a model that is there without it, the page
 offers it, and so does `zerodram get qwen4-35b`. Any other model works in the same way if a file with its name and the ending `.scout` lies beside it.
 
+A third file, `qwen4-35b.eyes` with 287 MB, lets Qwen4 [see pictures](#pictures). It comes and goes in the same way.
+
 ### A part of a model is enough
 
 Models with experts work before their file is complete. First comes what every token needs, then the experts, the ones that are used most
@@ -75,12 +77,10 @@ Up to 256 MB each: click on the paper clip, drop them on the page, or paste a pi
 | 7z, rar, xz, bz2, zst, cab | on a Mac `zerodram-reader`, with the system's own library for archives. The page then reads the files inside |
 | epub, ipynb, eml, Pages, Numbers, Keynote | the page: chapters, notes with their code and results, letters. Of a file from Pages, Numbers or Keynote the PDF inside, if there is one, else its words (not the numbers in tables) |
 | PDF | `zerodram-reader`. Pages that are only pictures are recognised |
-| PNG, JPEG, TIFF, WebP, on a Mac also HEIC | `zerodram-reader`: text recognition, and on a Mac also codes and a few words about what the picture shows |
+| PNG, JPEG, TIFF, WebP, on a Mac also HEIC | the model itself, if it can see. For the others `zerodram-reader`: text recognition, and on a Mac also codes and a few words about what the picture shows |
 | doc, rtf | `zerodram-reader`, only on a Mac |
 
-**The models cannot see.** They get the words that were recognised, marked as such, and nothing else of the picture. Click on a file to see what
-the model gets. A chart, a drawing or handwriting that is hard to read stays unknown to it, and the model may guess: ask it only for what is
-written there.
+Click on a file to see what the model gets of it.
 
 `zerodram-reader` is a program of its own beside `zerodram`. On a Mac it uses the text recognition of the system. macOS prepares it once for
 every computer, which can take half a minute. The server lets it do that when it starts, and a picture then takes a third of a second. On Linux it
@@ -108,6 +108,25 @@ and the passages that together say most about the rest: each of them brings word
 text. The line below the answer says so, and a click there answers again with all of it. The model has gone on reading by then.
 
 All of this happens on the page, without another model and without an index on the disk.
+
+## Pictures
+
+**Qwen4 sees them**, with the small file `qwen4-35b.eyes` beside its own. It gets the picture itself, not a description of it: a photo, a chart, a drawing, a
+screen, handwriting, several of them to compare. A picture takes the room of 64 to 1,024 tokens, only as many as its details need, and a MacBook Air looks at it for 0.7 to 3 seconds
+while you write your question. The next questions about it take no longer than others: the model remembers it. If letters are too small even for the largest size, the
+page says so, and the model also gets the words that the computer has recognised.
+
+**Figures in a PDF.** Of a PDF the model reads the text. A question about a figure, a drawing or a chart, or about a page with its number ("explain page 5"), also brings the pages themselves, as
+pictures: the two that have most to do with it, or up to four that you name. After any other answer from a PDF a click on *Look at the figures, too* does the same. The page needs the file
+itself for that. If the page was closed in the meantime, attach the file again.
+
+**The other models cannot see.** They get the words that were recognised, marked as such, and nothing else of the picture. A chart, a drawing or handwriting that is
+hard to read stays unknown to them, and they may guess: ask them only for what is written there. A chat with pictures can go on with another model at any time, and the page gives each one what it can use.
+
+What a model says about a picture can be wrong, like everything else. It mixes up things that look alike, such as drawn formulas of similar molecules, miscounts, and may invent what it cannot read. Without thoughts the page lets it
+draw its words about pictures with a temperature of 0.3 at most, because chance does more harm there.
+
+The page keeps the pictures of a chat in the browser, next to the chat, and deletes them with it. The server keeps only what the model has seen of the last ones, in memory.
 
 ## Read once
 
@@ -216,6 +235,8 @@ them. A temporary chat is forgotten when the page is closed. What the model has 
 | `reasoning_effort` | for models that leave the choice: `none`, or nothing, answers at once, every other value begins with thoughts. With `low` thoughts are shorter: gpt-oss is told so, and the thoughts of the others begin with the intention to write every step only once. Thoughts come as `reasoning_content`, apart from `content` |
 | `thinking_budget` | after so many tokens of thoughts the engine ends them, at the end of a line if one comes soon, and the model writes its answer. 0: no limit |
 | `emoji` | `false`: the engine leaves out tokens with emojis, except for those that the messages of the user have |
+| `foreign` | `false`: letters of a script that the messages do not have, for example a Chinese word in an English sentence, come only where the model is sure of them: if such letters have more than half of all chances together |
+| `content` of a message | a text, or a list of `{"type": "text", "text": "…"}` and `{"type": "image_url", "image_url": {"url": "data:image/png;base64,…"}}`, for a model that sees. With `"detail": "low"` in `image_url` the picture has at most 256 tokens. Instead of the data the address can be a name from `POST /see`. Addresses in the internet are refused |
 | `stream_options.include_progress` | while a prompt is read: pieces with `"progress": {"done": 512, "total": 2048}` in tokens |
 | `stream_options.include_usage` | the last piece has `usage`, and `zerodram` with the time to the first token and in total, passes, experts used and read, and bytes read |
 | `user` | only requests with the same value use each other's cache |
@@ -233,6 +254,8 @@ And there is the engine itself:
 | `POST /library` | `{"get": "qwen3-30b"}` begins a download or goes on with it, with `"disk"` at most so many bytes stay on the disk. `{"light": "deepseek-v4-flash", "bytes": 104000000000}` makes a [packed or lighter copy](large.md#lighter-copies), with `"kinds": ["it", "code"]` for these texts. `{"stop": …}` stops both, `{"remove": "qwen3-30b.zdram"}` deletes the file. `scout` in the list is the small file that belongs to a model, with its own `state` |
 | `GET /view` | the empty frame for previews |
 | `POST /read` | the text of the document or picture in the body. The header `X-Name` has the name of the file, encoded as in an address. The answer is a line of JSON for each page, as soon as it is read: `{"page": 1, "pages": 3, "text": "…", "seen": true}`, with `seen` if the text was recognised in a picture. Pages whose text is in the file come first, so the numbers may not be in order. For an archive there is a line for each file inside: `{"name": "…", "size": 1874, "bytes": "…"}`, in base64, without `bytes` if the file is too large. `X-Read` gives the reading a name, for the next row. A text that had to be recognised is kept for the next time together with the conversation in `X-User`; `X-Keep: no` forbids that |
+| `POST /read/page` | a page of the PDF in the body, as a picture (JPEG). Its number is in the header `X-Page` |
+| `POST /see` | shows the picture in the body to the model, and keeps what it has seen: `{"name": "zerodram:18x24-…", "rows": 18, "columns": 24, "tokens": 434, "fine": false}`. The name can stand for the picture in messages. If it is not known any more, the answer to such a message is an error 409 with the code `unknown_picture`. `fine`: it has details that are lost. The header `X-Most` allows fewer tokens, 64 to 1,024 |
 | `POST /web` | opens a public page: `{"link": "https://…", "language": "it", "seconds": 8}`. The answer is what the site has sent, unchanged, with its status, type and final address in `X-Status`, `X-Type` and `X-Link` |
 | `POST /read/first` | `{"read": "…", "pages": [12, 13]}`: these pages are needed before the others |
 | `POST /engine/readings` | deletes the readings of a chat and what was recognised in its files, `{"user": "…"}`, or all, `{"all": true}` |

@@ -209,6 +209,14 @@ what the model has computed for a token, and from the token that was chosen afte
 the gates, 256 experts and the one for all tokens. After `HybridFile` follows `ScoutFile` (`src/model.hpp`, 48 bytes): a matrix for the four branches that the model has after its last
 layer, one for the vector of the next token, what the inputs of both are multiplied with and what is then taken away, and the numbers that its 65,536 tokens have in the model.
 
+## The eye
+
+`NAME.eyes` beside the file of a model lets it see pictures. The first 16,384 bytes are `EyeFile` in `src/eye.hpp`: the magic number `ZDEYES01`, the size of the file, the shape of the network, the three
+tokens of the model around a picture, the digest of the model's file that it belongs to, its own digest, and where the parts are. The parts come one behind the other, aligned to 16,384 bytes, and the
+engine reads them in this order while it looks at a picture: the matrix for the squares of pixels with the table of places, then for each of the 27 layers one part for the attention and one for the rest, and the
+one that joins four squares. A part has one or two matrices of whole numbers in the [blocks](#panels-and-blocks) of the large models, with a factor for each input and each output, and the numbers of its
+normalisation. The columns are sorted by size, since then a panel needs fewer bits, and a table says where a result belongs. Each part has a CRC-32C.
+
 ## Lighter copies, and files next to a model
 
 A copy that this program has made lighter ([large.md](large.md#lighter-copies)) is a file like any other. At byte 3072, which is empty in

@@ -192,6 +192,20 @@ takes longer than the work. `--no-neural` and the flag `ZD_NEURAL` in the C inte
 
 DeepSeek V4 goes the same way, tested with small random models and with a random one that has layers of the real size. The real one was not at hand.
 
+## 9. Pictures
+
+**A picture is a stretch of tokens.** The eye turns 32 × 32 pixels into one vector, and in the model these vectors take the places of tokens, each with its row and its column. In a session they have numbers below zero, made
+from a checksum of the pixels. So the cache of conversations, the readings on the disk and the check whether two chats begin alike need to know nothing about pictures: the same picture has the
+same numbers everywhere, and the vectors are only needed while the model reads them.
+
+**The eye is not in memory.** Its layers come from the file one after the other while they work. A picture of 1,024 tokens takes about 110 MB for a moment, for which the buffer of the experts makes room, and nothing once it has been
+seen. Its products use the same kernels and the same blocks of whole numbers as the experts of the model, so all processors see the same, bit for bit.
+
+**Only as many tokens as the details need.** The original sees every picture with as many tokens as its pixels allow. But a photo from a telephone has twelve million of them and hardly more to say than a small one. The engine makes the
+picture smaller, looks which places lose more than 30% of their contrast, and takes the first of the sizes 256, 400, 576, 784 and 1,024 with fewer than three such places in a thousand. Most photos need 256.
+
+**Others go on meanwhile.** The eye works in short steps, and answers that are being written take turns with it.
+
 ## Source files
 
 | file | content |
@@ -206,6 +220,7 @@ DeepSeek V4 goes the same way, tested with small random models and with a random
 | `src/neural.mm`, `neural.hpp`, `bridge.hpp`, `blocks.hpp` | the neural engine: a library that is loaded only when it is needed, the way to it, blocks of rows |
 | `src/sweep.hpp`, `recurrence.hpp`, `whole.hpp`, `gaze.hpp`, `soft.hpp`, `dive.hpp`, `fleet.hpp` | long texts in one sweep: Qwen4, the models with attention, DeepSeek V4, experts |
 | `src/shelf.cpp` | texts that have been read, on the disk |
+| `src/eye.cpp`, `picture.hpp`, `pixels.cpp` | what a model sees: the network for pictures, their places in a conversation, pictures from files |
 | `src/web.cpp`, `reader.mm` | opening public pages for the chat page, reading PDFs and pictures |
 | `src/exact.cpp` | the cache of exact files |
 | `src/head.cpp` | token selection |
