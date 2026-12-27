@@ -210,6 +210,28 @@ void zd_session::hold(int positions) {
     held = std::max(held, panels);
 }
 
+void zd_session::begin(int tokens) {
+    if (file < 0) return;
+    stamp.resize(size_t(tokens / R));
+    hold(tokens);
+    for (int p = held; p < tokens / R; p++) stamp[size_t(p)] = m->spill->fresh();
+}
+
+void zd_session::accept(int panel, const uint8_t* records) {
+    std::vector<uint8_t> room;
+    for (int l = 0; l < int(m->h.layers); l++) {
+        const uint8_t* const p = records + m->place[size_t(l)];
+        const size_t bytes = m->width(l);
+        if (file < 0 || panel < held) {
+            std::memcpy(among(file < 0 ? kv : ram, l, panel), p, bytes);
+            continue;
+        }
+        room.resize(bytes);
+        m->spill->cipher.apply(stamp[size_t(panel)], uint64_t(l) << 32, p, room.data(), bytes);
+        transfer(file, true, room.data(), bytes, region(l) + int64_t(spot(l, panel)), NO_FILE);
+    }
+}
+
 size_t zd_session::filed() const {
     if (file < 0) return 0;
     if (m->compact) return size_t(std::max(0, stored / R - held)) * m->segment;

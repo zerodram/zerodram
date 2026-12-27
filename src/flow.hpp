@@ -71,6 +71,7 @@ struct FlowShape : HistoryShape {
 
     // The state, one that is being made, and those of two prompts.
     size_t room(int tokens) const override { return size_t(tokens / R + 1) * bytes + 4 * state + open; }
+    size_t state_bytes() const override { return state; }
 };
 
 struct Flow : History {
@@ -163,6 +164,32 @@ struct Flow : History {
     // The state after the next token must be the last one that the pass makes.
     int back() const override {
         return int(token.size()) > done ? 0 : std::min(Shape::RING - Shape::KEEP, R - (done + 1) % R);
+    }
+
+    std::vector<int> places(int n) const override {
+        std::vector<int> v;
+        for (const State& s : mark)
+            if (s.at && s.at <= std::min(n, done)) v.push_back(s.at);
+        if (lost != ALL && state.data && state.at > (v.empty() ? 0 : v.back()) && state.at <= std::min(n, done)) v.push_back(state.at);
+        return v;
+    }
+    uint8_t* state_at(int place) override {
+        for (const State& s : mark)
+            if (s.at == place) return s.p();
+        return state.p();
+    }
+    uint8_t* records(int number) override { return block[size_t(number)]->data.p; }
+
+    void begin(int place, const int32_t* text, Store* store) override {
+        token.assign(text, text + place);
+        block.clear();
+        while (int(block.size()) * R < place) block.push_back(std::make_shared<Block>(shape->bytes, store));
+        state = {place, std::make_shared<Block>(shape->state, store)};
+        mark = {state};
+        open = nullptr;
+        reach = done = place;
+        stale = true;
+        lost = WHOLE;
     }
 
     // The last two stay.

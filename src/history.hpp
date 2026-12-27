@@ -60,6 +60,15 @@ struct History {
     virtual int left(int n) const = 0;            // so many need not be computed again after that
     virtual int back() const { return 0; }        // so many that follow the next one in its pass can be forgotten for free
     virtual void follow(const History& other) = 0; // becomes a copy
+
+    // For files, see shelf.hpp. The places up to n where the text can go on, in order, the state of one of them, and the records
+    // of 32 tokens.
+    virtual std::vector<int> places(int n) const = 0;
+    virtual uint8_t* state_at(int place) = 0;
+    virtual uint8_t* records(int number) = 0;
+    // Becomes a conversation of the tokens before a place. Its state and its records are filled afterwards, then it has begun.
+    virtual void begin(int place, const int32_t* text, Store*) = 0;
+    virtual void begun() {}
 };
 
 struct HistoryShape {
@@ -68,5 +77,6 @@ struct HistoryShape {
     virtual ~HistoryShape() = default;
     virtual std::unique_ptr<History> make() const = 0;
     virtual size_t room(int tokens) const = 0; // that a conversation of this length can need
+    virtual size_t state_bytes() const = 0;
 };
 } // namespace zd

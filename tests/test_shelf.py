@@ -1,0 +1,136 @@
+"""Long texts that have been read stay on the disk. The answers after them are the same in another conversation and in another
+program, and what a conversation has left there goes with it."""
+import contextlib
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+import hybrids
+import synthetic
+import test_server
+import zerodram as zd
+from test_deep import text
+from test_program import write_model
+
+LINE, LEAST = 'Tell me more. ', 2048
+
+
+class Shelf(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        at = Path(cls.folder.name)
+        write_model(at / 'compact.zdram', positions=4096)
+        synthetic.large(at / 'large.zdram', seed=3, positions=4096, calm=True, text=synthetic.tokenizer(np.random.default_rng(3))[0])
+        synthetic.deep(at / 'deep.zdram', seed=4, positions=4096, text=text(4))
+        hybrids.hybrid(at / 'hybrid.zdram', seed=6, positions=4096, text=text(6))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    @contextlib.contextmanager
+    def server(self, kind, cache, *options):
+        """Asks for the continuation of a text: the answer, and how much of the text did not have to be read."""
+        class Server(test_server.Server):
+            model = str(Path(self.folder.name) / f'{kind}.zdram')
+        process = Server.start('--no-neural', '--readings', '200', *options, env=dict(ZERODRAM_CACHE=str(cache)))
+
+        def ask(prompt, **k):
+            r = Server.json(dict(prompt=prompt, max_tokens=12, temperature=0) | k, '/v1/completions')
+            return r['choices'][0]['text'], r['usage']['prompt_tokens_details']['cached_tokens']
+        ask.server = Server
+        try:
+            yield ask
+        finally:
+            process.terminate()
+            log = process.communicate(timeout=20)[1].decode()
+            self.assertEqual(process.returncode, 0, log[-4000:])
+
+    def long(self, kind, count=2600):
+        with zd.Model(Path(self.folder.name) / f'{kind}.zdram', 1) as m:
+            return LINE * (count // len(m.encode(LINE)))
+
+    def test_same_answers(self):
+        for kind in 'compact', 'large', 'deep', 'hybrid':
+            begin, ends = self.long(kind), ('?', '!', 'Tell me why.')
+            with tempfile.TemporaryDirectory() as cache, zd.Model(Path(self.folder.name) / f'{kind}.zdram', 1, 0, 1) as m:
+                least = str(m.stats()['least'] // 1_000_000 + 1)
+                with self.server(kind, cache, '--readings', '0') as ask:
+                    want = [ask(begin + e)[0] for e in ends]
+                self.assertEqual(list(Path(cache).iterdir()), [])
+                for options in (), ('--memory', least):
+                    with self.subTest(kind=kind, options=options):
+                        with self.server(kind, cache, *options) as ask:
+                            text, cached = ask(begin + ends[0])
+                            self.assertEqual(text, want[0])
+                            self.assertEqual(cached >= LEAST, options != ())  # from the program before
+                        self.assertEqual(len(list(Path(cache).iterdir())), 1)
+                        with self.server(kind, cache, *options) as ask:
+                            for e, w in list(zip(ends, want))[1:]:
+                                text, cached = ask(begin + e)
+                                self.assertEqual(text, w)
+                                self.assertGreaterEqual(cached, LEAST)
+
+    def test_whose(self):
+        """Another user cannot notice what is there, and a conversation takes what it has left with it."""
+        begin = self.long('compact')
+        with tempfile.TemporaryDirectory() as cache:
+            files = lambda: len(list(Path(cache).iterdir()))
+            with self.server('compact', cache) as ask:
+                ask(begin + '?', user='one', store=False)
+            self.assertEqual(files(), 0)
+            with self.server('compact', cache) as ask:
+                ask('More. ' + begin + '?', user='one')
+                ask('Less. ' + begin + '?', user='two')
+            self.assertEqual(files(), 2)
+            with self.server('compact', cache) as ask:
+                self.assertEqual(ask('More. ' + begin + '!', user='two', store=False)[1], 0)
+                self.assertGreaterEqual(ask('More. ' + begin + '!', user='one')[1], LEAST)
+                self.assertGreater(ask.server.get('/engine')['readings'], 0)
+                for what, left in ((dict(user='three'), 2), (dict(user='one'), 1), (dict(all=True), 0)):
+                    ask.server.json(what, '/engine/readings')
+                    self.assertEqual(files(), left)
+                self.assertEqual(ask.server.call({}, '/engine/readings')[0], 400)
+                self.assertGreaterEqual(ask('Less. ' + begin + '.', user='two', store=False)[1], 0)  # the file is gone
+
+    def test_damaged(self):
+        """A damaged file is not used, and does not stay."""
+        begin = self.long('hybrid')
+        with tempfile.TemporaryDirectory() as cache:
+            with self.server('hybrid', cache) as ask:
+                want = ask(begin + '?')[0]
+            file, = Path(cache).iterdir()
+            good = file.read_bytes()
+            # The beginning, the checksum of the first part, a token (now it is another text), a record, the end.
+            for at, stays in (0, False), (120, False), (160, True), (len(good) * 3 // 4, False), (len(good) - 1, False):
+                bad = bytearray(good)
+                bad[at] ^= 16
+                file.write_bytes(bad)
+                with self.server('hybrid', cache) as ask:
+                    self.assertEqual(ask(begin + '?', store=False), (want, 0), at)
+                self.assertEqual(file.exists(), stays, at)
+            file.write_bytes(good[:len(good) // 2])
+            with self.server('hybrid', cache) as ask:
+                self.assertEqual(ask(begin + '?'), (want, 0))
+            self.assertTrue(file.exists())  # a new one
+
+    def test_room(self):
+        """The files that were not used for the longest time go first."""
+        begin = self.long('compact')
+        with tempfile.TemporaryDirectory() as cache:
+            with self.server('compact', cache) as ask:
+                ask('1' + begin)
+            file, = Path(cache).iterdir()
+            limit = f'{3.5 * file.stat().st_size / 1e6:.3f}'
+            with self.server('compact', cache, '--readings', limit, '--sessions', '1') as ask:
+                for i in '2', '3', '1', '4':
+                    ask(i + begin)
+                self.assertEqual([ask(i + begin, store=False)[1] >= LEAST for i in '1234'], [True, False, True, True])
+                self.assertEqual(len(list(Path(cache).iterdir())), 3)
+
+
+if __name__ == '__main__':
+    unittest.main()

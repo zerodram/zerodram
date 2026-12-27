@@ -1,0 +1,55 @@
+// Long texts that a model has read. What it knows after them stays in files, so nobody waits for the same document twice: not in
+// another conversation, and not after the program has been started again.
+//
+// A file has the tokens of a text, the records of all of them, and the states at one or two places where a conversation can go on
+// from there. It belongs to one weight file. The files that were not used for the longest time go when there are too many, and
+// all that came from a conversation go when it is deleted.
+#pragma once
+#include "session.hpp"
+#include <string>
+#include <vector>
+
+namespace zd {
+class Shelf {
+public:
+    static constexpr int LEAST = 2048; // shorter texts are read again
+
+    // bytes: for all files in the folder, those of other models too.
+    Shelf(zd_model&, std::string folder, int64_t bytes);
+
+    struct Found {
+        int tokens = 0; // so many of the first ones need not be read
+        size_t text = 0;
+    };
+
+    // who: only texts from there, or null.
+    Found find(const std::vector<int64_t>& token, const std::string* who);
+    // A new conversation continues from there. Otherwise it cannot be used: the file is gone or damaged, or there is no memory.
+    enum Result { DONE, GONE, NO_MEMORY };
+    Result fetch(zd_session&, const Found&);
+    // Keeps what a conversation knows after its first `count` tokens, or a few less. who: the name of the conversation.
+    void keep(zd_session&, const std::vector<int64_t>& token, int count, const std::string& who);
+
+    // For all models: removes the texts that came from there, or all of them, and tells how many bytes there are.
+    static void forget(const std::string& folder, const std::string* who);
+    static int64_t size(const std::string& folder);
+    static std::string usual(); // the folder
+
+private:
+    struct Text {
+        std::string path;
+        std::vector<int32_t> token;
+        std::vector<int> place; // of the states. None: everywhere
+        std::string who;        // see head()
+    };
+
+    void drop(size_t);
+    size_t state() const;  // bytes of one
+    size_t record() const; // bytes for 32 tokens
+
+    zd_model& m;
+    std::string folder;
+    int64_t limit;
+    std::vector<Text> text; // of this model
+};
+} // namespace zd

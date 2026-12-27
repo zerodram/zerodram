@@ -16,6 +16,7 @@
 #include "experts.hpp"
 #include "json.hpp"
 #include "sha.hpp"
+#include "shelf.hpp"
 #include <arpa/inet.h>
 #include <csignal>
 #include <fcntl.h>
@@ -509,11 +510,12 @@ private:
         if (at == "/engine" && post) change(body(r));
         if (at == "/engine" && (get || post)) return json(engine());
         if (at == "/engine/models" && get) return json(models());
+        if (at == "/engine/readings" && post) return forget(body(r)), json(engine());
         if (at == "/library" && post) fetch(body(r));
         if (at == "/library" && (get || post)) return json(house.library.describe());
         if (at == "/read" && post) return read(r);
         const bool tokens = at == "/engine/tokens";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/library" || at == "/read" ||
+        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && at != "/health" && at != "/v1/models" && at != "/engine/experts")
@@ -533,6 +535,18 @@ private:
         }
         if (tokens) return json(count(*h, j));
         return answer(*h, j, chat, keep);
+    }
+
+    // Long texts that stay on the disk, see shelf.hpp: those of a conversation go, or all.
+    void forget(const Json& j) {
+        if (house.fixed) throw Refusal{403, "other computers can reach this server, so its settings are fixed"};
+        const Json *user = j.get("user"), *all = j.get("all");
+        if (user && user->type == Json::TEXT)
+            Shelf::forget(house.wanted().limits.folder, &user->text);
+        else if (all && all->yes)
+            Shelf::forget(house.wanted().limits.folder, nullptr);
+        else
+            throw Refusal{400, "whose texts?"};
     }
 
     // The messages of a request.
@@ -590,8 +604,9 @@ private:
                ",\"power\":" + quote(Power::works() ? POWER_NAME[Power::mode()] : "") + ",\"cool\":" + yes(Power::low()) +
                "," + n("context", h ? h->scheduler->context() : s.limits.context) + "," +
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
+               "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
                ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"kernels\":" +
-               quote(h ? h->model->isa->name : "") + "}," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
+               quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
                (h ? describe(*h->model, file.substr(file.rfind('/') + 1)) + "," + memory_and_work(*h) : "null") + "}";
     }
 
@@ -746,9 +761,10 @@ private:
             if (const Json* v = j.get(k);
                 v && !(v->type == Json::BOOL && !v->yes) && !(v->type == Json::LIST && v->list.empty()))
                 throw Refusal{400, std::string(k) + " is not supported"};
-        const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji");
+        const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji"), *store = j.get("store");
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
+        o.keep = !store || store->type != Json::BOOL || store->yes;
         if (emoji && emoji->type == Json::BOOL) emoji->yes ? o.plain.reset() : void(o.plain.emplace());
         const bool stream = yes(j.get("stream")), usage = so && yes(so->get("include_usage")),
                    progress = so && yes(so->get("include_progress")), think = thinks(j);

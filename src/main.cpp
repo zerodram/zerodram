@@ -1,6 +1,7 @@
 // The zerodram program.
 #include "json.hpp"
 #include "server.hpp"
+#include "shelf.hpp"
 #include "slim.hpp"
 #include <csignal>
 #include <cstdio>
@@ -74,6 +75,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --raw             run: continue the text instead of answering
 --port N (8080)   --host ADDRESS (127.0.0.1)          --sessions N (8)  --cache MB (1024)
                   serve: conversations at once, memory for all of them. ZERODRAM_KEY: key that clients must send
+--readings MB     serve: long texts that have been read stay on the disk, up to so many MB in all, so nobody waits for the same
+                  one again (0, with --tied 4000)
 --open            serve: opens the page in the browser
 --tied            serve: ends when its standard input ends, for programs that start it
 --json            run, bench, info: for programs
@@ -201,6 +204,8 @@ struct Arguments {
                 settings.power = power_named(x);
             else if (k == "--threads")
                 settings.threads = int(number(k, x, 1, 64));
+            else if (k == "--readings")
+                settings.limits.shelf = int64_t(number(k, x, 0, 1e8) * 1e6);
             else if (k == "--context")
                 settings.limits.context = int(number(k, x, 16, 1 << 20));
             else if (k == "--system")
@@ -668,6 +673,11 @@ int light(const Arguments& a) {
 }
 
 int server(Arguments& a) {
+    if (Scheduler::Limits& l = a.settings.limits; true) {
+        l.alone = a.tied;
+        if (l.shelf < 0) l.shelf = a.tied ? 4000000000 : 0;
+        l.folder = Shelf::usual();
+    }
     if (const char* k = std::getenv("ZERODRAM_KEY")) a.site.key = k;
     a.site.defaults = a.o;
     std::string &path = a.settings.model, folder;

@@ -104,6 +104,9 @@ struct zd_session {
     int claim(int panels);
     void hold(int positions);
     size_t filed() const; // bytes of the records that are not in memory
+    // An empty conversation gets the records of so many tokens, all layers of 32 of them at a time. Large and compact files.
+    void begin(int tokens);
+    void accept(int panel, const uint8_t* records);
 private:
     size_t pages(int panels) const {
         return (size_t(panels) * m->segment + size_t(zd::PAGE) - 1) / size_t(zd::PAGE) * size_t(zd::PAGE);

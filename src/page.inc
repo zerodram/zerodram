@@ -346,7 +346,7 @@ dialog form > .main { justify-self: end; }
 const WORDS = {
   en: {
     chats: 'Chats', new: 'New chat', find: 'Search chats', today: 'Today', week: 'Last 7 days', older: 'Older', rename: 'Rename',
-    remove: 'Delete', export: 'Save as Markdown', look: 'Light or dark', wipe: 'Delete all chats', side: 'Chat list', motor: 'Engine',
+    remove: 'Delete', export: 'Save as Markdown', look: 'Light or dark', wipe: 'Delete all chats', shelf: 'Texts that have been read, on the disk', shelve: 'Long texts that have been read stay on the disk, so they open at once', empty: 'Empty', side: 'Chat list', motor: 'Engine',
     temporary: 'Temporary chat: it is not kept', write: 'Write a message', send: 'Send', stop: 'Stop', broken: 'This document cannot be opened.', attach: 'Add files',
     settings: 'Settings of the answers', think: 'Think first', briefly: 'Think: briefly', deeply: 'Think: in depth', variants: 'Answers at once', hint: 'Everything stays on this computer. Answers can be wrong.',
     waits: 'Waits for the end of the answer', line: 'Send after this answer', copy: 'Copy', copied: 'Copied', again: 'Another answer', aloud: 'Read aloud', edit: 'Edit', before: 'Previous version', next: 'Next version',
@@ -420,7 +420,7 @@ const WORDS = {
   },
   it: {
     chats: 'Conversazioni', new: 'Nuova chat', find: 'Cerca nelle chat', today: 'Oggi', week: 'Ultimi 7 giorni', older: 'Prima', rename: 'Rinomina',
-    remove: 'Elimina', export: 'Salva in Markdown', look: 'Chiaro o scuro', wipe: 'Elimina tutte le chat', side: 'Elenco delle chat', motor: 'Motore',
+    remove: 'Elimina', export: 'Salva in Markdown', look: 'Chiaro o scuro', wipe: 'Elimina tutte le chat', shelf: 'Testi già letti, sul disco', shelve: 'I testi lunghi già letti restano sul disco, così si riaprono subito', empty: 'Svuota', side: 'Elenco delle chat', motor: 'Motore',
     temporary: 'Chat temporanea: non viene conservata', write: 'Scrivi un messaggio', send: 'Invia', stop: 'Ferma', broken: 'Non riesco ad aprire questo documento.', attach: 'Aggiungi file',
     settings: 'Impostazioni delle risposte', think: 'Ragiona prima', briefly: 'Ragiona: breve', deeply: 'Ragiona: a fondo', variants: 'Risposte insieme', hint: 'Tutto resta su questo computer. Le risposte possono essere sbagliate.',
     waits: 'Aspetta la fine della risposta', line: 'Invia dopo questa risposta', copy: 'Copia', copied: 'Copiato', again: 'Un\'altra risposta', aloud: 'Leggi ad alta voce', edit: 'Modifica', before: 'Versione precedente', next: 'Versione successiva',
@@ -1001,7 +1001,7 @@ function recall(old, question, most, given) { // the passages of them that have 
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, count: 1, look: '', side: true, panel: false, // the two panels
+const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, count: 1, look: '', side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!settings.since) Object.assign(settings, {since: 3.3, max_tokens: settings.max_tokens === 4096 ? 0 : settings.max_tokens}); // this was the limit before, thoughts included
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -1018,6 +1018,9 @@ async function call(path, body, signal) {
   if (!r.ok) throw failure((await r.json().catch(() => null))?.error || {message: r.statusText});
   return r;
 }
+// Long texts that the engine has read stay in files. They go with their chat.
+const whose = x => ({user: x.id, store: settings.shelf && !x.temporary});
+const forget = what => call('/engine/readings', what).then(poll, () => {}); // a server for others does not allow it
 const failure = ({message, code}) => Object.assign(new Error(message), {code});
 const reason = e => e.name === 'TypeError' ? t('offline') : e.code === 'context_length_exceeded' ? t('full') : e.message; // TypeError: nobody answers
 
@@ -1108,7 +1111,7 @@ async function seek(x, n, signal) { // the passages of all this that go with a q
   // The model knows other words for the same thing, and those of another language.
   if (looks && engine.model.thoughts !== 'own' && stems(n.text).some(w => !VAGUE.has(w))) try {
     const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `A text begins like this:\n"""\n${[...own, ...old].filter(long)[0].text.slice(0, 600)}\n"""\n\n${last ? `A question about it was: ${last.slice(0, 300)}\n\nThe next question` : 'A question about it'
-      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, user: x.id, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, signal);
+      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, ...whose(x), ...(engine.model.thoughts && {reasoning_effort: 'none'})}, signal);
     words = (await r.json()).choices[0].message.content;
   } catch {
     signal.throwIfAborted();
@@ -1171,7 +1174,7 @@ function press(x, up = x.at) { // resolves to whether there is less to read now
       const own = new AbortController();
       me.stop.signal.addEventListener('abort', () => own.abort());
       const r = await call('/v1/chat/completions', {messages: [...history(x, at), {role: 'user', content: BRIEF.replace('{0}', words)}], max_tokens: Math.floor(most - total(x, at) - task),
-        temperature: 0, stream: true, user: x.id, ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none'})}, own.signal);
+        temperature: 0, stream: true, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none'})}, own.signal);
       let text = '';
       for await (const j of events(r)) {
         text += j.choices?.[0]?.delta?.content || '';
@@ -1241,7 +1244,7 @@ function foresee() {
   me.over = false;
   me.end = (async () => {
     await last;
-    const r = await call('/v1/chat/completions', {messages: JSON.parse(text), max_tokens: 0, stream: true, stream_options: {include_progress: true}, user: talk.id, ...effort()}, me.stop.signal);
+    const r = await call('/v1/chat/completions', {messages: JSON.parse(text), max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(talk), ...effort()}, me.stop.signal);
     for await (const j of events(r)) if (j.progress) (me.progress = j.progress, me.show ? me.show() : tell());
     me.read = true;
   })().catch(() => {}).finally(() => {
@@ -1298,7 +1301,7 @@ async function answer(x, up, first, more) { // more: this answer goes on
     await catchUp(JSON.stringify(messages), me, n);
     const r = await call('/v1/chat/completions', {
       messages: more ? [...messages, {role: 'assistant', content: n.text}] : messages, continue_final_message: !!more,
-      stream: true, stream_options: {include_usage: true, include_progress: true}, user: x.id, temperature: settings.temperature, top_p: settings.top_p,
+      stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: settings.temperature, top_p: settings.top_p,
       top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...seed, ...effort(),
     }, stop.signal);
     for await (const j of events(r)) {
@@ -1783,6 +1786,7 @@ function list() {
       if (pressing?.talk === x) pressing.stop.abort();
       talks.delete(x.id);
       if (store) shelf().delete(x.id);
+      forget({user: x.id});
       x.temporary = true;
       x === talk ? select(fresh()) : list();
     })));
@@ -1975,6 +1979,7 @@ function panel(all) {
   if (w.guessed) facts.push([t('guesses'), number(100 * w.right / w.guessed) + '%']);
   facts.push([t('kept'), bytes(e.memory.conversations)]);
   if (e.memory.conversations_on_disk) facts.push([t('filed'), bytes(e.memory.conversations_on_disk)]);
+  if (e.readings) facts.push([t('shelf'), h('button', {type: 'button', class: 'link', title: t('empty'), onclick: () => forget({all: true})}, bytes(e.readings))]);
   if (e.memory.returned) facts.push([t('returned'), bytes(e.memory.returned)]);
   if (e.memory.gpu) facts.push(['GPU', bytes(e.memory.gpu)]);
   compare($('start'));
@@ -2280,12 +2285,14 @@ function options() {
   show(t('settings'), h('form', {class: 'in', onsubmit: e => {
     e.preventDefault();
     const f = e.target.elements;
-    Object.assign(settings, {system: f.system.value, temperature: +f.temperature.value, top_p: +f.top_p.value, top_k: Math.max(1, +f.top_k.value || 40), max_tokens: Math.max(0, +f.max_tokens.value || 0), emoji: f.emoji.checked, seed: f.seed.value === '' ? '' : +f.seed.value, count: Math.min(4, Math.max(1, +f.count.value || 1))});
+    Object.assign(settings, {system: f.system.value, temperature: +f.temperature.value, top_p: +f.top_p.value, top_k: Math.max(1, +f.top_k.value || 40), max_tokens: Math.max(0, +f.max_tokens.value || 0), emoji: f.emoji.checked, shelf: f.shelf.checked, seed: f.seed.value === '' ? '' : +f.seed.value, count: Math.min(4, Math.max(1, +f.count.value || 1))});
+    if (!settings.shelf) forget({all: true});
     keep();
     $('box').close();
     buttons();
   }}, h('label', {}, h('span', {}, t('system')), system), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05),
-    field('top_k', t('candidates'), {min: 1, max: 1000}), field('max_tokens', t('length'), {min: 1, max: 1048576}), field('count', t('variants'), {min: 1, max: 4}), field('seed', t('seed'), {min: 0, max: 4294967295})), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'emoji', checked: settings.emoji}), t('emoji')), h('button', {class: 'main'}, t('save'))));
+    field('top_k', t('candidates'), {min: 1, max: 1000}), field('max_tokens', t('length'), {min: 1, max: 1048576}), field('count', t('variants'), {min: 1, max: 4}), field('seed', t('seed'), {min: 0, max: 4294967295})), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'emoji', checked: settings.emoji}), t('emoji')),
+    h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'shelf', checked: settings.shelf}), t('shelve')), h('button', {class: 'main'}, t('save'))));
 }
 
 // --------------------------------------------------------------------------------------------------------------- start
@@ -2314,6 +2321,7 @@ $('side').append(h('header', {}, logo(), h('b', {class: 'grow'}, 'ZeroDRAM'), to
   h('button', {id: 'new', type: 'button', class: 'entry', onclick: () => select(fresh())}, icon('add'), t('new')), h('button', {id: 'shop', type: 'button', class: 'entry', onclick: () => go('models')}, icon('shelf'), t('models'), h('span', {id: 'loading', class: 'num'})), h('input', {id: 'find', type: 'search', placeholder: t('find'), 'aria-label': t('find'), oninput: list}), h('div', {id: 'talks'}),
   h('footer', {}, tool('sun', t('look'), () => look(true)), tool('bin', t('wipe'), () => show(t('wipe'), h('div', {class: 'in'}, h('p', {}, t('sure')), h('button', {type: 'button', class: 'main', onclick: () => {
     if (store) shelf().clear();
+    forget({all: true});
     talks.forEach(x => x.temporary = true);
     talks.clear();
     $('box').close();
