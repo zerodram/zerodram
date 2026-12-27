@@ -53,7 +53,11 @@ public:
     // Rows and columns of the vectors for a picture with this size in pixels, `most` of them.
     std::array<int, 2> size(int height, int width, int most) const;
 
-    // The vectors of a picture with this size. rgb: [height][width][3]. Passes of others go in between.
+    // The same for this picture: only as many as its details need. And whether some of them are lost all the same.
+    // rgb: [height][width][3]
+    std::array<int, 3> size(zd_model&, const uint8_t* rgb, int height, int width, int most) const;
+
+    // The vectors of a picture with this size. Passes of others go in between.
     std::shared_ptr<const Picture> see(zd_model&, const uint8_t* rgb, int height, int width, std::array<int, 2> size, const int32_t* cancel) const;
 
 private:

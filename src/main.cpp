@@ -328,9 +328,9 @@ std::vector<Message::Part> shown(zd_model* m, const std::vector<std::string>& fi
         std::stringstream all;
         if (!f || !(all << f.rdbuf())) throw std::invalid_argument("cannot read " + path);
         const Pixels x = pixels(all.str(), reader_program(), [] { return stopped.load(); });
-        int size[2];
+        int size[3];
         std::vector<int64_t> id(1024);
-        need(!zd_see(m, x.rgb.data(), x.height, x.width, int(id.size()), size, id.data(), nullptr), zd_error());
+        need(!zd_see(m, x.rgb.data(), x.height, x.width, 0, size, id.data(), nullptr), zd_error());
         const auto p = m->gallery.find(int32_t(id[0]));
         need(p != nullptr, UNSEEN);
         o.push_back({0, m->framed(*p)});

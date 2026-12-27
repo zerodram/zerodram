@@ -1348,11 +1348,10 @@ int zd_see(zd_model* m, const uint8_t* rgb, int height, int width, int most, int
             eye = m->eye;
         }
         need(eye != nullptr, "this model has no eye");
-        const auto wanted = eye->size(height, width, most);
-        size[0] = wanted[0];
-        size[1] = wanted[1];
+        const auto wanted = eye->size(*m, rgb, height, width, most);
+        std::copy_n(wanted.begin(), 3, size);
         if (!ids) return;
-        const auto p = eye->see(*m, rgb, height, width, wanted, cancel);
+        const auto p = eye->see(*m, rgb, height, width, {wanted[0], wanted[1]}, cancel);
         for (int i = 0; i < p->size(); i++) ids[i] = p->id(i);
     });
 }

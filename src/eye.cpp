@@ -493,6 +493,51 @@ std::array<int, 2> Eye::size(int height, int width, int most) const {
     return {r, c};
 }
 
+// What is lost when a picture gets this size: the share of its places, 32 x 32 pixels each, in which a third of what can be seen is
+// gone, and in which nearly half of it is. Letters of at least 17 pixels keep more than that, and the model reads larger ones no better.
+// What is hardly visible does not count.
+static std::array<double, 2> lost(const uint8_t* rgb, int height, int width, int to_height, int to_width, Pool& pool) {
+    constexpr int PLACE = 32;
+    const int rows = height / PLACE, columns = width / PLACE;
+    if (!rows || !columns) return {};
+    const std::vector<uint8_t> back = fit(fit(rgb, height, width, to_height, to_width, pool).data(), to_height, to_width, height, width, pool);
+    std::atomic<int> count[2] = {};
+    pool.run(rows, [&](int r, int) {
+        const auto light = [](const uint8_t* v) { return .299f * float(v[0]) + .587f * float(v[1]) + .114f * float(v[2]); };
+        for (int c = 0; c < columns; c++) {
+            float sum = 0, squares = 0, error = 0;
+            for (int y = r * PLACE; y < (r + 1) * PLACE; y++)
+                for (size_t i = (size_t(y) * size_t(width) + size_t(c * PLACE)) * 3, end = i + PLACE * 3; i < end; i += 3) {
+                    const float v = light(rgb + i), d = v - light(&back[i]);
+                    sum += v;
+                    squares += v * v;
+                    error += d * d;
+                }
+            constexpr float N = PLACE * PLACE;
+            const float gone = error / N, share = gone / (squares / N - sum / N * (sum / N) + 50);
+            if (gone > 200 && share > .3f) count[0].fetch_add(1, std::memory_order_relaxed);
+            if (gone > 200 && share > .4f) count[1].fetch_add(1, std::memory_order_relaxed);
+        }
+    });
+    return {double(count[0]) / (rows * columns), double(count[1]) / (rows * columns)};
+}
+
+std::array<int, 3> Eye::size(zd_model& m, const uint8_t* rgb, int height, int width, int most) const {
+    const int unit = h.patch * h.side;
+    std::array<int, 2> o{};
+    std::array<double, 2> gone{};
+    Lease z(&m);
+    most = most > 0 ? std::min(most, h.most) : h.most;
+    for (const int n : {256, 400, 576, 784, most}) {
+        o = size(height, width, std::min(n, most));
+        gone = {};
+        if (double(o[0]) * o[1] * unit * unit > .95 * height * width) break; // hardly smaller than it is
+        gone = lost(rgb, height, width, o[0] * unit, o[1] * unit, z->pool);
+        if (n >= most || gone[0] < .003) break;
+    }
+    return {o[0], o[1], gone[1] > .01};
+}
+
 std::shared_ptr<const Picture> Eye::see(zd_model& m, const uint8_t* rgb, int height, int width, std::array<int, 2> size, const int32_t* cancel) const {
     const int last = 2 * h.layers + 1, unit = h.patch * h.side;
     Lease z(&m);

@@ -11,7 +11,8 @@
 //   POST /see             shows the picture in the body to the model, before somebody asks about it. The answer has its name: in a message
 //                         {"type": "image_url", "image_url": {"url": name}} stands for it, as long as the model remembers it. After that
 //                         a question with this name ends with the error unknown_picture, and somebody must show it again. Formats:
-//                         PPM, and with the reader many others
+//                         PPM, and with the reader many others. The header X-Most has the most tokens that it may take, 64 to 1024.
+//                         "fine" in the answer: it has details that are too small for the model
 //   POST /library         {"get": id}: begins a download or goes on with it. With "disk": at most so many bytes stay on the
 //                         disk, also of a complete file. {"stop": id}. {"remove": file}: deletes it
 // One thread per connection; the scheduler does the work.
@@ -553,9 +554,9 @@ private:
         }
         if (tokens) return json(count(*h, j));
         if (see) {
-            const auto p = show(*h, r.body);
+            const auto [p, fine] = show(*h, r.body, std::atoi(std::string(r.get("x-most")).c_str()));
             return json("{\"name\":" + quote("zerodram:" + p->name()) + ",\"rows\":" + std::to_string(p->rows) + ",\"columns\":" +
-                        std::to_string(p->columns) + ",\"tokens\":" + std::to_string(h->model->framed(*p).size()) + "}");
+                        std::to_string(p->columns) + ",\"tokens\":" + std::to_string(h->model->framed(*p).size()) + (fine ? ",\"fine\":true}" : ",\"fine\":false}"));
         }
         return answer(*h, j, chat, keep);
     }
@@ -572,23 +573,23 @@ private:
             throw Refusal{400, "whose texts?"};
     }
 
-    // Shows a picture to the model. file: as it came
-    std::shared_ptr<const Picture> show(Host& host, std::string_view file) {
+    // Shows a picture to the model. file: as it came. most: tokens, 0 for as many as it needs. Returns whether it has details that are lost, too
+    std::pair<std::shared_ptr<const Picture>, bool> show(Host& host, std::string_view file, int most) {
         zd_model* const m = host.model.get();
         if (!m->eye) throw Refusal{400, BLIND};
         const Pixels x = pixels(file, house.reader, [&] { return line.gone(); });
         std::lock_guard<std::mutex> g(house.sight);
-        int size[2];
+        int size[3];
         std::vector<int64_t> id(SIGHT);
         Power::hurry(3);
-        if (zd_see(m, x.rgb.data(), x.height, x.width, SIGHT, size, id.data(), nullptr)) throw std::runtime_error(zd_error());
+        if (zd_see(m, x.rgb.data(), x.height, x.width, std::clamp(most, 0, SIGHT), size, id.data(), nullptr)) throw std::runtime_error(zd_error());
         const auto p = m->gallery.find(int32_t(id[0]));
         if (!p) throw Unseen(UNSEEN);
-        return p;
+        return {p, size[2] != 0};
     }
 
-    // What a message has for a picture. link: a name from /see, or the picture itself.
-    std::vector<int64_t> picture(Host& host, std::string_view link) {
+    // What a message has for a picture. link: a name from /see, or the picture itself. detail: low, high or auto, for the latter.
+    std::vector<int64_t> picture(Host& host, std::string_view link, std::string_view detail) {
         constexpr std::string_view OWN = "zerodram:";
         if (!host.model->eye) throw Refusal{400, BLIND};
         if (link.substr(0, OWN.size()) == OWN) {
@@ -599,7 +600,7 @@ private:
         const size_t comma = std::min(link.size(), link.find(','));
         if (link.substr(0, 5) != "data:" || link.substr(0, comma).find(";base64") == link.npos)
             throw Refusal{400, "a picture must be in the message itself: data:image/png;base64,.."};
-        return host.model->framed(*show(host, from_base64(link.substr(comma + 1))));
+        return host.model->framed(*show(host, from_base64(link.substr(comma + 1)), detail == "low" ? 256 : detail == "high" ? SIGHT : 0).first);
     }
 
     // The messages of a request. Their content is a text, or a list of texts and pictures.
@@ -617,12 +618,15 @@ private:
                 throw Refusal{400, "content must be text"};
             else if (c)
                 for (auto& p : c->list) {
-                    const Json *t = p.get("type"), *s = p.get("text"), *link = p.get("image_url");
-                    if (link && link->type == Json::MAP) link = link->get("url");
+                    const Json *t = p.get("type"), *s = p.get("text"), *link = p.get("image_url"), *detail = nullptr;
+                    if (link && link->type == Json::MAP) {
+                        detail = link->get("detail");
+                        link = link->get("url");
+                    }
                     if (t && t->text == "text" && s && s->type == Json::TEXT)
                         o.text += s->text;
                     else if (t && t->text == "image_url" && link && link->type == Json::TEXT)
-                        o.shown.push_back({o.text.size(), picture(host, link->text)});
+                        o.shown.push_back({o.text.size(), picture(host, link->text, detail ? detail->text : "")});
                     else
                         throw Refusal{400, "only texts and pictures are supported"};
                 }

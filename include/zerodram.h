@@ -140,7 +140,8 @@ int zd_run_tree(const zd_lane*, const int32_t* parent, int n);
 int zd_eye(zd_model*, const char* file);
 
 /* Shows a picture to a model with an eye: rgb [height][width][3]. Its parts take the places of tokens in a conversation, size[0] rows
-   with size[1] of them each, and `most` of them at most. ids [size[0] * size[1]]: their numbers, which are below zero, for zd_append, zd_run
+   with size[1] of them each: as many as its details need, 256 or more if it is not small, and `most` of them at most. most = 0: 1024.
+   size[2] is 1 if it has details, such as tiny letters, that are lost all the same. ids [most, or 1024]: their numbers, which are below zero, for zd_append, zd_run
    and the functions like them. They are made from what the picture shows: the same one has the same ids at any time and on any computer.
    A part of the numbers of a picture is no picture: all of them must follow each other. Without ids only the size is computed. The
    last pictures stay in memory, and others as long as a session needs them. Passes of other threads go in between.
