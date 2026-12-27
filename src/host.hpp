@@ -13,6 +13,7 @@ struct Settings {
     bool local = false;                 // see ZD_LOCAL
     bool learn = true;                  // see ZD_LEARN
     bool neural = true;                 // see ZD_NEURAL
+    bool scout = true;                  // the file MODEL.scout beside MODEL.zdram guesses for it, see zd_scout
     int power = 0;                      // see zd_power
     Scheduler::Limits limits;
 };

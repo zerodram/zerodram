@@ -31,7 +31,7 @@ struct FlowShape : HistoryShape {
     int keys, values, wide, kv, head, dim; // heads of a recurrence, inputs of its convolution; those of an attention;
                                            // numbers of the four branches
     size_t state = 0, open = 0;            // bytes
-    bool grams;                            // a layer has n-grams
+    bool grams, flows = false;             // a layer has n-grams, a recurrence
     size_t words = 0, recent = 0;          // where state and open have the inputs of their convolution
 
     explicit FlowShape(const zd_model& m)
@@ -58,6 +58,7 @@ struct FlowShape : HistoryShape {
             layer.push_back(p);
         }
         grams = m.hy.grams > 0;
+        for (const FlowPlace& p : layer) flows |= !p.looks;
         if (grams) {
             words = take(state, size_t(GRAMS * dim) * half);
             recent = take(open, size_t(LONG * dim) * half);
@@ -130,9 +131,9 @@ struct Flow : History {
         stale = false;
     }
 
-    // The last inputs of the convolutions are still those before the token n.
+    // The last inputs of the convolutions are still those before the token n. A scout has no layer that needs the state.
     bool near_end(int n) const {
-        return lost == WHOLE && n >= state.at && n >= std::max(reach, done) - (Shape::RING - Shape::KEEP);
+        return lost == WHOLE && (n >= state.at || !shape->flows) && n >= std::max(reach, done) - (Shape::RING - Shape::KEEP);
     }
 
     int left(int n) const override {

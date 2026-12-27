@@ -29,7 +29,7 @@ FUNCTIONS = dict(
     error='s', open='psiil', open_gpu='psiilil', close='-p', skip='ipf', prefer='ipf', rough='ipf', info='ipp', tier='sp', names='ippp',
     note='sp', stats='ipp', moved='lp', helped='lp',
     session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp', filed='lp', truncate='ipi',
-    append='ippiipp', run='ipi', run_tree='ippi', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
+    append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi', scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
     encode='lpslipl', decode='lpplpl', chat='lpppipl',
     unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', power='ii', warm='-df', round='-piipppip')
 KINDS = {'p': C.c_void_p, 'i': C.c_int, 'u': C.c_uint32, 'l': C.c_int64, 'f': C.c_float, 'd': C.c_double, 's': C.c_char_p, '-': None}
@@ -94,15 +94,18 @@ class Model:
     def __init__(self, path, threads=None, flags=0, memory=0, gpu=None, gpu_memory=0, skip=0, prefer=0, rough=0):
         self.path = Path(path)
         self.dll = library()
-        self.h = self.dll.zd_open_gpu(str(path).encode(), threads or 0, flags, int(memory), -1 if gpu is None else gpu,
-                                      int(gpu_memory))
-        if not self.h:
-            raise Error(last_error())
+        self._opened(self.dll.zd_open_gpu(str(path).encode(), threads or 0, flags, int(memory), -1 if gpu is None else gpu,
+                                          int(gpu_memory)))
         if (skip and self.dll.zd_skip(self.h, skip) or prefer and self.dll.zd_prefer(self.h, prefer)
                 or rough and self.dll.zd_rough(self.h, rough)):
             message = last_error()
             self.close()
             raise Error(message)
+
+    def _opened(self, handle):
+        self.h = handle
+        if not self.h:
+            raise Error(last_error())
         a = np.zeros(13, 'i8')
         self.dll.zd_info(self.h, a.ctypes.data)
         (self.layers, self.dim, self.hidden, self.kv_heads, self.heads, self.vocab, self.positions, self.bytes, kind,
@@ -113,6 +116,14 @@ class Model:
 
     def session(self, capacity=2048, domain='row'):
         return Session(self, capacity, domain)
+
+    def scout(self, path, flags=0, memory=0):
+        """The model in a small file that guesses for this one, the token after the next one, see `run`. It has fewer tokens
+        than this model, and `select` returns their numbers in this model."""
+        s = Model.__new__(Model)
+        s.path, s.dll = Path(path), self.dll
+        s._opened(self.dll.zd_scout(str(path).encode(), self.h, flags, int(memory)))
+        return s
 
     def select(self, hidden, k=1, exact=True):
         """The k best tokens and scores of each row, identical to scoring the whole vocabulary.
@@ -225,8 +236,9 @@ class Session:
             self._live()
             return self.dll.zd_length(self.h)
 
-    def append(self, ids, cancel=None):
-        """Append tokens and return the hidden state of the last one. A failed or cancelled call changes nothing."""
+    def append(self, ids, cancel=None, states=0):
+        """Append tokens and return the hidden state of the last one. A failed or cancelled call changes nothing. states: return
+        what a scout needs of so many of the last ones, too, see `run`."""
         a = np.asarray(ids)
         if a.ndim != 1 or a.dtype.kind not in 'iu' or not len(a):
             raise Error('expected a list of token numbers')
@@ -234,8 +246,13 @@ class Session:
         flag = C.addressof(cancel.flag) if cancel else None
         with self.lock:
             self._live()
-            check(self.dll.zd_append(self.h, a.ctypes.data, len(a), self.domain == 'prompt', x.ctypes.data, flag))
-        return x
+            if not states:
+                check(self.dll.zd_append(self.h, a.ctypes.data, len(a), self.domain == 'prompt', x.ctypes.data, flag))
+                return x
+            y = np.empty((states, 4 * self.model.dim), 'f')
+            check(self.dll.zd_append_states(self.h, a.ctypes.data, len(a), self.domain == 'prompt', x.ctypes.data, y.ctypes.data, states,
+                                            flag))
+            return x, y
 
     def tree(self, ids, parents):
         """The states after tokens with alternatives, [tokens, dim], from one pass.
@@ -310,15 +327,23 @@ class Session:
             pass
 
 
-def run(jobs):
+def run(jobs, states=None):
     """One pass over the weights for the tokens of several sessions, at most 256 in total. jobs: [(session, tokens)].
 
     Returns one [tokens, dim] array per job, equal to appending the tokens one at a time. A session may appear once. A
-    job (session, tokens, parents) does not append, see Session.tree."""
+    job (session, tokens, parents) does not append, see Session.tree. states=True, for hybrid models: returns a pair per job,
+    with the states [tokens, 4 dim] after the last layer. For the sessions of a scout, states has one such array per job: a token
+    starts from the state after the one before it, and the result is a guess for the one after it. The pairs have the states after
+    its own layer then, from which it can go on with a token that it has guessed."""
     n = sum(len(job[1]) for job in jobs)
     if not 0 < n <= 256 or any(not len(job[1]) for job in jobs) or len({id(job[0]) for job in jobs}) != len(jobs):
         raise Error('expected 1 to 256 tokens and distinct sessions')
     lanes, before, out, held, i = (Lane * n)(), np.arange(-1, n - 1, dtype='i4'), [], [], 0
+    shapes = [(len(job[1]), 4 * job[0].model.dim) for job in jobs]
+    states = [np.empty(x, 'f') for x in shapes] if states is True else states and [np.array(y, 'f') for y in states]
+    if states and [y.shape for y in states] != shapes:
+        raise Error('expected a state for every token')
+    rows = states and (C.c_void_p * n)(*[y[j:].ctypes.data for y in states for j in range(len(y))])
     try:
         for session in sorted((job[0] for job in jobs), key=id):  # one global order: no deadlock
             session.lock.acquire()
@@ -336,8 +361,8 @@ def run(jobs):
             for j, token in enumerate(ids):
                 lanes[i] = Lane(session.h, int(token), x[j:].ctypes.data)
                 i += 1
-        check(held[0].dll.zd_run_tree(lanes, before.ctypes.data, n))
-        return out
+        check(held[0].dll.zd_run_states(lanes, before.ctypes.data, rows, n) if rows else held[0].dll.zd_run_tree(lanes, before.ctypes.data, n))
+        return list(zip(out, states)) if states else out
     finally:
         for session in held:
             session.lock.release()

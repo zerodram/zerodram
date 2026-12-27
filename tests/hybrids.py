@@ -13,10 +13,12 @@ def up(n):
 
 
 def hybrid(path, seed=0, dim=128, hidden=64, looks=(0, 1, 0, 1), vocab=1024, positions=1024, kv=1, heads=2, head=128, experts=32,
-           top=3, rank=32, keys=2, twins=2, asks=2, reach=6, grams=4, place=1, code=(3, 2, 8), text=None, calm=False, share=0):
+           top=3, rank=32, keys=2, twins=2, asks=2, reach=6, grams=4, place=1, code=(3, 2, 8), text=None, calm=False, share=0,
+           idle=False, guide=None):
     """Writes a random hybrid model and returns it. looks: 1 for every layer with an attention. code: every so many bits
-    of a row of n-grams are so many numbers, which so many bits choose. The other names are those of synthetic.large and of
-    write_large."""
+    of a row of n-grams are so many numbers, which so many bits choose. idle: the layers change nothing (with grams=0), so the next
+    token depends on the last one only. guide: file and contents of the model that this one guesses for, see `scout`. The other names are those
+    of synthetic.large and of write_large."""
     rng = np.random.default_rng(seed)
     noise = lambda *s: rng.normal(size=s).astype('f')
     length = lambda q: np.sqrt((q.astype('d')**2).sum(0) + 1)
@@ -28,13 +30,17 @@ def hybrid(path, seed=0, dim=128, hidden=64, looks=(0, 1, 0, 1), vocab=1024, pos
         w, kind = grid(rng, k, n, wide=0 if calm else .02)
         return w, kind, half(size * (.3 if calm else 1) * np.exp(.3 * noise(n)) / length(w)), half(.1 * noise(n))
 
+    def nothing(k, n):
+        return np.zeros((k, n), 'i2'), np.zeros((k // 4, n // 32), 'u1'), np.ones(n, 'f'), np.zeros(n, 'f')
+
     gate = lambda: [vector(B * dim), small(B * dim), vector(B * dim) / 2, small(dim)]
 
     def layer(i, look):
         wide = heads * head if look else keys * twins * UNIT
         main = (2 * (heads + kv) * head + (asks + 1) * UNIT if look else
                 2 * (keys * UNIT + wide) + 2 * up(keys * twins))
-        m = [None, matrix(B * dim, up(rank + B), 2), matrix(rank, B * dim, 2), matrix(dim, main, 2), matrix(wide, dim, 1),
+        m = [None, matrix(B * dim, up(rank + B), 2), matrix(rank, B * dim, 2), matrix(dim, main, 2),
+             nothing(wide, dim) if idle else matrix(wide, dim, 1),
              matrix(B * dim, up(rank + B), 2), matrix(rank, B * dim, 2), matrix(dim, up(experts + 1), 3)]
         v = [*gate(), *gate(), vector(wide), small(wide)]
         v += [vector(kv, head), vector(kv, head), vector(UNIT), vector(UNIT)] if look else \
@@ -58,13 +64,37 @@ def hybrid(path, seed=0, dim=128, hidden=64, looks=(0, 1, 0, 1), vocab=1024, pos
                  rows=lambda a, b: data[a:b])
     last = [matrix(B * dim, rank, 2), matrix(rank, B * dim, 2), vector(B * dim), small(B * dim)]
     m = dict(kv=kv, heads=heads, head=head, hidden=hidden, eps=1e-6, top=top, count=experts, share=share, theta=1e5,
-             speed=speeds(1e5, 64), norm=vector(B * dim) / 2, input=np.exp(.2 * noise(dim)) * 3, table=table(), first=table(),
+             speed=speeds(1e5, 64), norm=vector(B * dim) / 2, input=np.exp(.2 * noise(dim)) * 3, table=table(),
+             first=None if guide else table(),
              often=np.c_[np.random.default_rng(seed + 1).random((len(looks), experts))**4, np.ones(len(looks))],
              layers=[layer(i, x) for i, x in enumerate(looks)],
              hybrid=dict(rank=rank, keys=keys, twins=twins, asks=asks, reach=reach, last=last, grams=g))
-    m['experts'] = [(matrix(dim, 2 * hidden, 2), matrix(hidden, dim, 1), small(hidden)) for _ in range(len(looks) * (experts + 1))]
+    m['experts'] = [(matrix(dim, 2 * hidden, 2), nothing(hidden, dim) if idle else matrix(hidden, dim, 1), small(hidden))
+                    for _ in range(len(looks) * (experts + 1))]
+    if guide:
+        file, own = guide
+        words = np.sort(rng.permutation(own['table'][0].shape[1])[:vocab])
+        front, vectors = [matrix(dim, dim, 1), matrix(dim, dim, 1)], [vector(B * dim), small(dim), vector(dim), small(dim)]
+        if idle:  # it repeats the vector of the token
+            w = np.where(np.eye(dim), 2 * (2 * 2044 + 1), 2).astype('i2')
+            front = nothing(dim, dim), (w, np.full((dim // 4, dim // 32), 12, 'u1'), np.full(dim, 1e-4, 'f'), np.zeros(dim, 'f'))
+            vectors[2:] = np.ones(dim, 'f'), np.zeros(dim, 'f')
+            w, kind, scale, order = own['table']
+            some = np.sort(rng.permutation(kind.shape[1])[:vocab // 32])
+            columns = (some[:, None] * 32 + np.arange(32)).ravel()
+            words = np.sort(order[columns])
+            m['table'] = w[:, columns], kind[:, some], scale[columns], np.searchsorted(words, order[columns])
+            m['hybrid']['last'], m['norm'] = own['hybrid']['last'], own['norm']
+        m['scout'] = dict(front=front, half=vectors, words=words, model=file)
     write_large(path, m, (expert(*e) for e in m['experts']), positions, text)
     return m
+
+
+def scout(path, guide, m, vocab=512, **shape):
+    """Writes a random file that guesses for the model m, which is in the file guide, and returns it. It has only some of the
+    tokens."""
+    same = dict(dim=len(m['input']), hidden=m['hidden'], kv=m['kv'], heads=m['heads'], head=m['head'])
+    return hybrid(path, looks=(1,), grams=0, keys=1, twins=1, vocab=vocab, guide=(guide, m), **same, **shape)
 
 
 def silu(x):
@@ -191,14 +221,21 @@ class HybridReference(LargeReference):
         old.append(rounded(g * value / np.sqrt(g * g * (value * value).mean() + self.m['eps'])))
         return H + g * value + silu(sum(w.reshape(H.shape) * old[i] for w, i in zip(pc.astype('d'), (-10, -7, -4, -1))))
 
+    def vector(self, token):
+        """What a token gives to the first layer."""
+        w, _, scale, order = self.m['first']
+        at = np.flatnonzero(order == token)[0]
+        return w[:, at] * self.m['input'].astype('d') * scale[at]
+
+    def start(self, ids, t):
+        return np.tile(self.vector(ids[t]), (B, 1))
+
     def run(self, ids):
-        m = self.m
-        w, _, scale, order = m['first']
-        place = np.empty(len(order), int)
-        place[order] = np.arange(len(order))
+        """The results for all tokens. `states` has what the last layer leaves."""
+        m, self.states = self.m, []
         past, out, last = [{} for _ in m['layers']], [], m['hybrid']['last']
         for t, token in enumerate(ids):
-            H = np.tile(w[:, place[token]] * m['input'].astype('d') * scale[place[token]], (B, 1))
+            H = self.start(ids, t)
             for i, l in enumerate(m['layers']):
                 if l['m'][0]:
                     H = self.lexical(l, H, self.words(ids, t), past[i])
@@ -208,6 +245,22 @@ class HybridReference(LargeReference):
                 H = H + share * self.product(y * v - z, l['m'][4])
                 x, share = self.gate(H, l, 1)
                 H = H + share * self.crowd(i, l, x)
+            self.states.append(H)
             x, _ = self.look(H, *last[2:], *last[:2])
             out.append((x * m['norm']).reshape(H.shape).sum(0))
         return np.array(out)
+
+
+class ScoutReference(HybridReference):
+    """The same for a file that guesses for another model. given: the states that its tokens start from. Tokens after these start from
+    its own."""
+
+    def __init__(self, m, guide, given):
+        super().__init__(m)
+        self.guide, self.given = guide, given
+
+    def start(self, ids, t):
+        a, b, (nh, zh, ne, ze) = *self.m['scout']['front'], self.m['scout']['half']
+        state = self.given[t] if t < len(self.given) else self.states[-1]
+        word = self.product(self.unit(self.guide.vector(ids[t])) * ne - ze, b)
+        return np.array([self.product(self.unit(h) * n - zh, a) for h, n in zip(state, nh.reshape(B, -1))]) + word

@@ -326,6 +326,8 @@ extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int stric
             }
             m->selections += c;
         }
+        if (m->guide)
+            for (int i = 0; i < rows * k; i++) ids[i] = m->scout.words[ids[i]];
         return 0;
     } catch (const std::exception& e) {
         zd::report(e.what());

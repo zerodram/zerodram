@@ -4,7 +4,8 @@
 // position. This also holds for guesses. The large model checks them all in the pass that also computes the next token.
 // They come from what followed the same words earlier in the conversation, from the table of likely next tokens in the
 // weight file, or from a draft model, which chooses with the random numbers that the large model will use, so it is
-// right more often.
+// right more often. A draft model can be a scout (see ScoutFile): it starts from what the large model has thought already,
+// and one token costs it a twentieth of a pass.
 #pragma once
 #include "model.hpp"
 #include "plain.hpp"
@@ -109,12 +110,12 @@ public:
 
     struct Totals {
         int64_t answers = 0, written = 0, passes = 0, guessed = 0, right = 0, reused = 0;
-        int64_t drafted = 0, drafted_right = 0; // the guesses of the draft model
+        int64_t drafted = 0, drafted_right = 0; // the guesses of the draft model or of the scout
         int sessions = 0, active = 0, waiting = 0;
         int64_t cache = 0, filed = 0; // bytes of the conversations, and of what is in temporary files
     };
 
-    // draft: a smaller model with the same tokens that writes ahead.
+    // draft: a smaller model with the same tokens that writes ahead, or a scout of this one.
     Scheduler(zd_model*, Limits, zd_model* draft = nullptr);
 
     ~Scheduler();
@@ -145,12 +146,22 @@ private:
         uint64_t used = 0;              // when it was used
         std::shared_ptr<Answer> answer; // the one that is being written, if any
         bool waits = false;             // until the others have finished, as there is no room beside them
-        zd_session* aid = nullptr;      // the session of the draft model
-        size_t aided = 0;               // and its tokens
-        // Guesses are copies from the conversation (kind 0), tokens of the draft model (1) or of the table (2). ease:
+        zd_session* aid = nullptr;      // the session of the draft model or of the scout
+        size_t aided = 0;               // and the tokens of the draft model
+        // For the scout: the states after the tokens from number `seen` on, which it has not read yet. Its guesses for the next
+        // tokens, each with the chance that it is right if those before it are.
+        struct Idea {
+            int64_t token;
+            double chance;
+        };
+        std::vector<float> trail;
+        size_t seen = 0;
+        int told = 0; // tokens of its session, without guesses
+        std::vector<Idea> idea;
+        // Guesses are copies from the conversation (kind 0), tokens of the draft model or of the scout (1) or of the table (2). ease:
         // how much more often than expected those of a kind were right lately, as an addition to the log odds.
         Echo echo;
-        double ease[3] = {};
+        double ease[4] = {}; // [3]: guesses of the scout that come from its own state
 
         void push(int64_t token) {
             tokens.push_back(token);
@@ -162,6 +173,15 @@ private:
 
         double chance(int kind, double expected) const;
         double expected(int kind, double chance) const; // the other way round
+
+        // The state after token i.
+        void note(size_t i, const float* state, size_t size) {
+            if (seen + trail.size() / size != i) {
+                trail.clear();
+                seen = i;
+            }
+            trail.insert(trail.end(), state, state + size);
+        }
 
         // The draft model forgets all tokens after the first n.
         void keep(size_t n) {
@@ -213,6 +233,8 @@ private:
     void foresee(Plan&) const;
     void weigh(std::vector<Plan>&, int others);
     void write_ahead(std::vector<Plan>&);
+    void look_ahead(const std::vector<Plan>&);
+    void alone(const char* error); // goes on without a draft model or a scout
     double cost(int rows) const;
     void learn(int rows, double seconds);
 
@@ -225,14 +247,14 @@ private:
     std::vector<std::unique_ptr<Seat>> seat;
     bool less();
     uint64_t clock = 0;
-    zd_model* draft;
+    zd_model *draft, *scout = nullptr;
     // Seconds of a pass with 1, 2, 3, 4, up to 6, 8, 12, 16, .. 256 rows, of a pass of the draft model, and for the choice
     // of a token. The last one is in `pace` if the table of all tokens comes from the disk.
     double pace[16] = {}, step = 0, glance = 0;
     int wide = 7; // look for so many guesses for an answer, more than were worth a try lately
     double levelled = 0; // when the memory was compared with the limit
     // Results of a pass, and the best tokens after its rows. Kept, so the heap stays small.
-    std::vector<float> states, asked, scores;
+    std::vector<float> states, asked, scores, branches;
     std::vector<uint32_t> found;
     std::mutex lock;
     std::condition_variable wake;

@@ -18,6 +18,9 @@ constexpr int LONG = 1024; // tokens of a prompt that is alone in a pass
 constexpr double SOON = .35; // a row whose token is needed with this chance is looked up together with others
 constexpr double MORE = .2;  // time for another row of a pass in memory, against the first one, before it is measured
 constexpr int MOST = 1024;   // tokens to choose from
+constexpr int TRAIL = 64;    // the scout starts with so many tokens of a prompt
+constexpr int SPAN = 4096;   // and forgets a longer answer, a file with fewer positions sooner
+constexpr double NEXT = .75; // chance that another guess of the scout is right after good ones, before it is asked
 
 double uniform(uint64_t seed, uint64_t n) {
     uint64_t z = seed + 0x9E3779B97F4A7C15ull * (n + 1);
@@ -111,6 +114,11 @@ Scheduler::Scheduler(zd_model* model, Limits l, zd_model* small) : m(model), lim
     fits = int(v[6]);
     need(limits.sessions > 0 && limits.sessions <= ROWS / 2 && (!l.context || l.context >= 16) && limits.queue > 0,
          "invalid limits");
+    if (draft && draft->guide) {
+        need(draft->guide == m, "this scout belongs to another model");
+        need(draft->h.positions >= 2 * ROWS, "this scout has too few positions");
+        scout = std::exchange(draft, nullptr);
+    }
     if (draft) {
         zd_info(draft, v);
         unit += v[9];
@@ -323,12 +331,15 @@ void Scheduler::admit() {
         s->keep(same);
         s->tokens.clear();
         s->echo.clear();
-        std::fill_n(s->ease, 3, 0.);
+        std::fill(std::begin(s->ease), std::end(s->ease), 0.);
         for (int64_t t : a->tokens) s->push(t);
         a->tokens.clear();
         a->numbers.reused = int(same);
         a->fed.store(int(same), std::memory_order_relaxed);
         s->answer = a;
+        s->trail.clear();
+        s->idea.clear();
+        s->told = 0; // its text would have a gap here
         s->waits = std::any_of(seat.begin(), seat.end(), [&](auto& o) { return o->answer && o->waits; });
         if (!ok) finish(*s, Answer::FAILED, zd_error());
         // Idle conversations are forgotten, the oldest first, when all together are too large. Those of files of kinds 3
@@ -411,6 +422,14 @@ void Scheduler::foresee(Plan& p) const {
     const auto later = [](const Next& a, const Next& b) { return a.g.all < b.g.all; };
     int64_t text[DEEP];
 
+    // What the scout says after so many guesses, if these are what it said, too.
+    const auto said = [&](int depth) -> int64_t {
+        if (size_t(depth) >= s.idea.size()) return -1;
+        for (int i = 0; i < depth; i++)
+            if (size_t(i) >= p.guess.size() || p.guess[size_t(i)].token != s.idea[size_t(i)].token) return -1;
+        return s.idea[size_t(depth)].token;
+    };
+
     const auto follow = [&](int after, double chance, size_t at, int match, int depth) {
         // The last tokens before the place.
         int64_t* const end = text + DEEP;
@@ -431,10 +450,21 @@ void Scheduler::foresee(Plan& p) const {
             std::push_heap(next.begin(), next.end(), later);
         };
         double copy = 0;
-        if (at && at < n) {
-            copy = s.chance(0, copied(match));
+        if (at && at < n) copy = s.chance(0, copied(match));
+        const int64_t idea = said(depth);
+        if (idea >= 0) { // the copy and the scout judge each other
+            const bool same = copy > 0 && all[at] == idea;
+            double own = s.idea[size_t(depth)].chance;
+            const double both = copy * (same ? own : 1 - own), none = (1 - copy) * (same ? 1 - own : own);
+            if (copy > 0) copy = both / (both + none);
+            if (!same) {
+                own = copy > 0 ? 1 - copy : own;
+                add(idea, depth ? 3 : 1, own, 0);
+            }
+            if (copy > 0) add(all[at], 0, copy, at + 1);
+            copy = same ? copy : copy + own;
+        } else if (copy > 0)
             add(all[at], 0, copy, at + 1);
-        }
         // The table may be on the disk. It is not asked if enough better guesses are waiting.
         const size_t open = size_t(p.most) - p.guess.size();
         double least = LEAST;
@@ -449,7 +479,7 @@ void Scheduler::foresee(Plan& p) const {
         Likely list[8];
         const int k = m->likely(end, std::min(3, size), list, 8, float(s.expected(2, least / share)));
         for (int i = 0; i < k; i++)
-            if (!copy || list[i].token != all[at])
+            if ((!copy || !at || at >= n || list[i].token != all[at]) && list[i].token != idea)
                 add(list[i].token, 2, (1 - copy) * s.chance(2, std::min(double(list[i].chance), SURE)), 0);
     };
 
@@ -574,6 +604,90 @@ void Scheduler::write_ahead(std::vector<Plan>& plan) {
     }
 }
 
+// The scout reads what the last pass has found out, and guesses the token after the last one. Then it goes on from its own state,
+// as long as another guess is worth more than the time for it.
+void Scheduler::look_ahead(const std::vector<Plan>& plan) {
+    static constexpr int K = 16;
+    const size_t D = size_t(m->h.dim), size = m->state();
+    const int span = int(std::min<int64_t>(SPAN, scout->h.positions));
+    std::vector<const Plan*> on;
+    std::vector<zd_lane> lane;
+    std::vector<float*> from;
+    for (const Plan& p : plan) {
+        Seat& s = *p.s;
+        s.idea.clear();
+        const size_t n = s.trail.size() / size;
+        if (!p.most || !n || s.seen + n != s.fed || lane.size() + n > size_t(ROWS)) continue;
+        if (!s.aid) need(s.aid = zd_session_open(scout, span), zd_error());
+        if (s.told + int(n) + DEEP > span) s.told = 0;
+        need(!zd_truncate(s.aid, s.told), zd_error());
+        for (size_t i = 0; i < n; i++) {
+            lane.push_back({s.aid, s.tokens[s.seen + i + 1], nullptr});
+            from.push_back(&s.trail[i * size]);
+        }
+        s.told += int(n);
+        s.seen += n;
+        on.push_back(&p);
+    }
+    std::vector<float> h(on.size() * D), score(on.size() * K);
+    std::vector<uint32_t> id(score.size());
+    const std::vector<const Plan*> all = on;
+    for (int depth = 0; !on.empty(); depth++) {
+        for (size_t i = 0, k = 0; i < lane.size(); i++)
+            if (i + 1 == lane.size() || lane[i + 1].session != lane[i].session) lane[i].hidden = &h[k++ * D];
+        const double start = now();
+        need(!zd_run_states(lane.data(), nullptr, from.data(), int(lane.size())), zd_error());
+        need(!zd_select(scout, h.data(), int(on.size()), K, 0, id.data(), score.data()), zd_error());
+        if (lane.size() <= size_t(FEW)) {
+            const double t = now() - start;
+            step = step > 0 ? step + .1 * (t - step) : t;
+        }
+        size_t left = 0;
+        std::vector<float*> state;
+        for (size_t i = 0, row = 0; i < on.size(); i++) {
+            const Plan& p = *on[i];
+            Seat& s = *p.s;
+            while (lane[row].session != s.aid || !lane[row].hidden) row++;
+            const uint32_t* const token = &id[i * K];
+            const float* const v = &score[i * K];
+            const int64_t t = choose(token, v, std::min(K, s.answer->o.top_k), s.answer->o, s.tokens.size() + s.idea.size());
+            double weight = 0, own = 0;
+            for (int k = 0; k < K; k++) {
+                const double w = std::exp(double(v[k]) - double(v[0]));
+                weight += w;
+                if (token[k] == t) own = w;
+            }
+            if (m->text.special(t)) continue;
+            s.idea.push_back({t, s.chance(depth ? 3 : 1, std::clamp(own / weight, .01, .97))});
+            // Another row, and another step of the scout, against the tokens per second without them.
+            double tokens = 1, chance = 1;
+            for (const auto& x : s.idea) tokens += chance *= x.chance;
+            const int rows = int(s.idea.size()) + 1;
+            const double time = cost(rows) + double(depth + 1) * step, more = cost(rows + 1) - cost(rows) + step;
+            if (rows > std::min(p.most, p.deep) || chance * NEXT * time < tokens * more) continue;
+            on[left++] = &p;
+            state.push_back(from[row]);
+        }
+        on.resize(left);
+        lane.clear();
+        for (const Plan* p : on) lane.push_back({p->s->aid, p->s->idea.back().token, nullptr});
+        from = std::move(state);
+    }
+    for (const Plan* p : all) p->s->trail.clear();
+}
+
+void Scheduler::alone(const char* error) {
+    std::fprintf(stderr, "zerodram: the %s failed: %s\n", scout ? "scout" : "draft model", error);
+    draft = scout = nullptr;
+    for (auto& s : seat) {
+        zd_session_close(s->aid);
+        s->aid = nullptr;
+        s->aided = 0;
+        s->idea.clear();
+        s->trail = {};
+    }
+}
+
 void Scheduler::pass() {
     // Lanes of a seat: tokens of the conversation, then guesses.
     struct Share {
@@ -586,6 +700,7 @@ void Scheduler::pass() {
         bool greedy = false;
         std::vector<int32_t> way{0}; // the last token, then the numbers of the guesses that were right, from 1 on
         std::vector<int> spot{};     // where the best tokens after a row are in `found`, -1: they were not looked up
+        std::vector<const float*> after{}; // for the scout: the states after its guesses
     };
 
     Seat* turn = nullptr;
@@ -647,7 +762,10 @@ void Scheduler::pass() {
         const auto from = s.tokens.begin() + ptrdiff_t(s.fed) + n;
         s.session->soon.assign(from, from + part(int(s.fed) + n, due - n));
         s.session->seen = &s.answer->fed;
-        const int wrong = zd_append(s.session, s.tokens.data() + s.fed, n, ZD_ROW, states.data(), &s.answer->quit);
+        const int trail = scout && s.answer->o.limit && n == due ? std::min(n, TRAIL) : 0;
+        s.trail.resize(size_t(trail) * m->state());
+        s.seen = s.fed + size_t(n - trail);
+        const int wrong = zd_append_states(s.session, s.tokens.data() + s.fed, n, ZD_ROW, states.data(), s.trail.data(), trail, &s.answer->quit);
         s.session->seen = nullptr;
         s.session->soon.clear();
         if (wrong) {
@@ -672,26 +790,28 @@ void Scheduler::pass() {
                                  ? 0
                                  : std::max(0, std::min({back, wide, room / int(writers.size()) - 1,
                                                          limits.context - int(s->tokens.size())}));
-            Plan p{s, most, deep, 0, m->shape != nullptr, {}};
+            plan.push_back({s, most, deep, 0, m->shape != nullptr, {}});
+        }
+        if (scout) try {
+                look_ahead(plan);
+            } catch (const std::exception& e) {
+                alone(e.what());
+            }
+        for (auto& p : plan) {
+            const Seat* const s = p.s;
+            const int most = p.most, deep = p.deep;
             if (most) foresee(p);
             if (draft && (p.guess.empty() || p.guess[0].right < s->chance(1, .7) - .1))
                 p.write = std::min({most, deep, AHEAD});
-            plan.push_back(std::move(p));
         }
         weigh(plan, int(std::min<size_t>(others, ROWS)));
         // Go on without it.
         if (draft) try {
                 write_ahead(plan);
             } catch (const std::exception& e) {
-                std::fprintf(stderr, "zerodram: the draft model failed: %s\n", e.what());
-                draft = nullptr;
+                alone(e.what());
                 for (auto& p : plan)
                     if (p.write) p.guess.clear();
-                for (auto& s : seat) {
-                    zd_session_close(s->aid);
-                    s->aid = nullptr;
-                    s->aided = 0;
-                }
             }
         for (auto& p : plan) {
             piece.push_back({p.s, int(feed.size()), 1 + int(p.guess.size()), 1, &p});
@@ -720,8 +840,19 @@ void Scheduler::pass() {
                                                      : int32_t(j) - 1;
             }
         }
+        // The scout starts from the state after every token of an answer, and after the last ones of a prompt.
+        const size_t size = m->state();
+        std::vector<float*> state(scout ? feed.size() : 0);
+        if (scout) {
+            std::vector<size_t> wanted;
+            for (auto& p : piece)
+                for (int i = 0; i < p.count; i++)
+                    if (p.s->answer->o.limit && p.s->fed + size_t(i + TRAIL) >= p.s->tokens.size()) wanted.push_back(size_t(p.first + i));
+            branches.resize(wanted.size() * size);
+            for (size_t i = 0; i < wanted.size(); i++) state[wanted[i]] = &branches[i * size];
+        }
         const double start = now();
-        if (zd_run_tree(lane.data(), parent.data(), int(lane.size()))) {
+        if (zd_run_states(lane.data(), parent.data(), scout ? state.data() : nullptr, int(lane.size()))) {
             if (less()) return;
             const std::string e = zd_error();
             for (auto& p : piece) finish(*p.s, Answer::FAILED, e.c_str());
@@ -730,13 +861,16 @@ void Scheduler::pass() {
         spent = now() - start;
         for (auto& p : piece) {
             p.s->answer->numbers.passes++;
+            for (int i = 0; i < p.given && scout; i++)
+                if (const float* const x = state[size_t(p.first + i)]) p.s->note(p.s->fed + size_t(i), x, size);
+            for (int i = p.given; i < p.count && scout; i++) p.after.push_back(state[size_t(p.first + i)]);
             p.s->fed += size_t(p.given);
             if (p.s->answer) p.s->answer->fed.store(int(p.s->fed), std::memory_order_relaxed);
         }
     }
     // The next tokens. If the table of all tokens comes from the disk, one look at it serves all rows. In memory every row
     // takes time, so a look is for the rows that are needed, and for those that probably will be.
-    int64_t guessed[2] = {}, right[2] = {}, written = 0; // [1]: guesses of the draft model
+    int64_t guessed[2] = {}, right[2] = {}, written = 0; // [1]: guesses of the draft model or of the scout
     double looked = 0;
     std::vector<int> ask;
     while (!open.empty()) {
@@ -806,6 +940,7 @@ void Scheduler::pass() {
                 more = hit && s.answer && s.tokens.size() == had + 1; // or its thoughts are over
                 if (!more) break;
                 p->way.push_back(hit);
+                if (scout) s.note(s.fed, p->after[size_t(hit) - 1], m->state());
                 s.fed++;
             }
             if (more) {
@@ -813,9 +948,8 @@ void Scheduler::pass() {
                 continue;
             }
             const int used = int(p->way.size()) - 1;
-            const bool drafted = tried && p->plan->guess[0].kind == 1; // then all of them are
-            guessed[drafted] += tried;
-            right[drafted] += used;
+            for (int g = 0; g < tried; g++) guessed[p->plan->guess[size_t(g)].kind & 1]++;
+            for (int g = 1; g <= used; g++) right[p->plan->guess[size_t(p->way[size_t(g)]) - 1].kind & 1]++;
             if (p->tree ? zd_keep(s.session, p->way.data(), used + 1)
                         : tried > used && zd_truncate(s.session, int(s.fed))) {
                 if (s.answer)

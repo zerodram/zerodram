@@ -64,6 +64,7 @@ struct Decoder {
         float* hidden;
         int place;                // in the cache, the same as pos if there are no branches
         const int* way = nullptr; // with branches: the places of the rows that it follows, and its own
+        float* state = nullptr;   // kind 4: where its state after the last layer goes. A scout starts from what is there
     };
 
     // A session whose rows do not simply follow each other. Its cache stays as it is. In every layer the records from
@@ -247,7 +248,10 @@ struct Decoder {
     }
 
     // The row of the input table for a token, compact files.
-    void token(int64_t id, float* y, const uint8_t* from = nullptr) {
+    void token(int64_t id, float* y, const uint8_t* from = nullptr) const { token(m, id, y, from); }
+
+    static void token(const zd_model& m, int64_t id, float* y, const uint8_t* from = nullptr) {
+        const int D = int(m.h.dim);
         alignas(16) int16_t e[8192];
         const F u = vdupq_n_f32(m.first.t.panels ? m.column(m.first, int(m.seat[id]), e, from)
                                                  : m.column(m.table, int(m.where[id]), e, from));

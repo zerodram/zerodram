@@ -124,6 +124,14 @@ struct HybridFile {
     int64_t front;       // its vectors
 };
 
+// Files of kind 4 and version 11 guess for another model, the token after the next one: a scout. Its only layer starts from the
+// four branches that the model has after its last layer, and from the vector of the next token there. This follows HybridFile.
+struct ScoutFile {
+    MatrixFile m[2]; // for each branch, and for the vector [dim][dim]. Their sums are the branches of the scout
+    int64_t front;   // in half precision, what the inputs are multiplied with and what is then taken away: [4 dim] [dim], [dim] [dim]
+    int64_t words;   // [vocab] uint32: its tokens have other numbers in the model
+};
+
 struct HybridLayerFile {
     static constexpr int COUNT = 8;
     MatrixFile m[COUNT]; // see HybridLayer
@@ -196,7 +204,7 @@ struct CopyFile {
 };
 static_assert(sizeof(Header) == 320 && sizeof(LayerFile) == 112 && sizeof(Side) == 128 && sizeof(Names) == 256 &&
               sizeof(ExpertFile) == 16 && sizeof(ExpertHead) == 16 && sizeof(DeepFile) == 88 &&
-              sizeof(DeepLayerFile) == 224 && sizeof(HybridFile) == 168 && sizeof(HybridLayerFile) == 136);
+              sizeof(DeepLayerFile) == 224 && sizeof(HybridFile) == 168 && sizeof(ScoutFile) == 48 && sizeof(HybridLayerFile) == 136);
 class Spill;
 class Store;
 struct HistoryShape;
@@ -405,6 +413,16 @@ struct zd_model {
         zd::Matrix m[2];
         zd::Gate g;
     } tail{};                       // the gate after their last layer
+    zd_model* guide = nullptr;      // a scout: the model that it guesses for, see ScoutFile
+    std::atomic<int64_t> beside{0}; // bytes of its own scouts. They stay in memory, and the system does not count them
+    struct {
+        zd::Matrix m[2];
+        const float16_t *n[2], *z[2];
+        const uint32_t* words;
+    } scout{};
+    size_t state() const { return size_t(4 * h.dim); } // numbers of what a scout starts from: the four branches
+    // Tokens have numbers below this one.
+    int64_t words() const { return guide ? guide->h.vocab : h.vocab; }
     int shared = 0;                 // kinds 3 and 4: experts that every token uses, after the others of a layer
     std::unique_ptr<zd::HistoryShape> shape; // of their conversations
     zd::Matrix table{};
@@ -516,7 +534,7 @@ struct zd_model {
 // zd_open_gpu is this for one conversation at a time. gpu -1: none.
 inline constexpr const char* NO_ROOM = "the conversation does not fit into the memory limit";
 zd_model* open_model(const char* path, int threads, int flags, int64_t memory, int talks, int gpu = -1,
-                     int64_t gpu_memory = 0);
+                     int64_t gpu_memory = 0, zd_model* guide = nullptr);
 // The smallest possible limit, without reading the weights.
 int64_t least_memory(const char* path, int threads, int flags, int talks);
 
@@ -529,16 +547,18 @@ inline size_t loan(const zd_model& m, int n) {
     return (all + size_t(PAGE) - 1) / size_t(PAGE) * size_t(PAGE);
 }
 
-// Scratch memory for one pass over the weights.
+// Scratch memory for one pass over the weights. A scout has the same shape as its model and uses the memory and the threads of
+// that one.
 class Lease {
     Power::Guest guest;
     zd_model* m;
-    std::unique_lock<std::mutex> turn;
+    std::unique_lock<std::mutex> turn, own;
     std::unique_ptr<Scratch> s;
 
 public:
-    explicit Lease(zd_model* model) : m(model) {
+    explicit Lease(zd_model* model) : m(model->guide ? model->guide : model) {
         if (m->feed || m->spill || m->store || m->card) turn = std::unique_lock<std::mutex>(m->pass);
+        if (model != m) own = std::unique_lock<std::mutex>(model->pass);
         {
             std::lock_guard<std::mutex> g(m->lock);
             if (!m->idle.empty()) {

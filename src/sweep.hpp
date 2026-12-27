@@ -182,7 +182,7 @@ struct Sweep : Blocks {
             part.recurrence(l);
         if (!out) {
             for (int i = 0; i < part.n; i++)
-                if (part.line[size_t(i)].hidden) stay(b * BLOCK + i, i);
+                if (Hybrid::wanted(part.line[size_t(i)])) stay(b * BLOCK + i, i);
             return 0;
         }
         if (f.looks) part.attend(l);
@@ -363,7 +363,7 @@ struct Sweep : Blocks {
         for (int l = 0; l < L; l++) {
             need(l != 1 || !m.fault.exchange(false, std::memory_order_relaxed), "interrupted");
             if (l + 1 == L) {
-                const int wanted = int(std::count_if(all.line.begin(), all.line.end(), [](const auto& i) { return i.hidden; }));
+                const int wanted = int(std::count_if(all.line.begin(), all.line.end(), Hybrid::wanted));
                 all.direct = wanted <= FEW && !(m.flags & ZD_SCALAR);
                 all.room(std::max(wanted, 1));
             }

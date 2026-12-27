@@ -135,6 +135,19 @@ int zd_run(const zd_lane*, int n);
    first lane has the parent -2 gets its lanes appended as by zd_run. */
 int zd_run_tree(const zd_lane*, const int32_t* parent, int n);
 
+/* A small file beside a model of kind 4 that guesses the token after the next one: a scout. Its sessions start every token from the
+   state [4 dim] that the model has after its last layer for the token before it. So a guess for the token that follows t[i + 1]
+   is the best one for the result of the lane {session of the scout, t[i + 1], hidden} with the state after t[i]. memory: as for
+   zd_open. The model stays open until its scout is closed. */
+zd_model* zd_scout(const char* file, zd_model* model, int flags, int64_t memory);
+
+/* zd_run_tree and zd_append with states. states[i]: where that of lane i goes, or NULL. For a scout: the state that the lane starts
+   from. If the lane has a result, that after the scout's own layer replaces it: with the token that was guessed, the next lane can
+   start from this one. zd_append_states keeps those of the last `count` tokens, one after the other. */
+int zd_run_states(const zd_lane*, const int32_t* parent, float* const* states, int n);
+int zd_append_states(zd_session*, const int64_t* tokens, int n, int domain, float* hidden, float* states, int count,
+                     const int32_t* cancel);
+
 /* Appends what the last call of zd_run_tree computed for count lanes of a session, without another pass. lane: their
    numbers, counted from the first lane of the session. The first one is 0, and each must be the parent of the next. Any
    other call for the session forgets the branches. */
@@ -172,7 +185,8 @@ int zd_export_kv(const zd_session*, int layer, int value, float* out);
 /* Token and scale of every column of the token table. */
 int zd_names(const zd_model*, uint32_t* token, float* scale);
 /* The integers of a matrix, [panels][inputs/4][32 columns][4 inputs]. matrix: 0 to 3, and in layers of experts 4+2*e and
-   5+2*e for expert e. layer -1: the token table, matrix 1 is that of the input if there are two. */
+   5+2*e for expert e. layer -1: the token table, matrix 1 is that of the input if there are two. Files of kind 4 have 2 and 3 there,
+   the last gate, and scouts 4 and 5, which make their input. */
 int zd_unfold(zd_model*, int layer, int matrix, int16_t* out);
 /* Used by the compressor, see src/round.cpp. */
 void zd_round(float* w, int k, int n, const float* u, const float* a, const float* c, int threads, int16_t* q);

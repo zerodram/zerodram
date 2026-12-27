@@ -143,7 +143,8 @@ struct Branched : Decoder {
         }
     };
 
-    void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel) {
+    // states: where those of the last tokens go, so many.
+    void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel, float* states = nullptr, int kept = 0) {
         History& past = *s.past;
         Guard guard{{&s}};
         past.token.insert(past.token.end(), ids, ids + count);
@@ -154,7 +155,8 @@ struct Branched : Decoder {
             sweeps = many;
             line.clear();
             for (int i = past.done; i < past.done + c; i++)
-                line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i});
+                line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i, nullptr,
+                                i < end - kept ? nullptr : states + size_t(i - end + kept) * size_t(BRANCHES * D)});
             try {
                 go(cancel);
             } catch (const Bridge::Full&) {
@@ -167,15 +169,16 @@ struct Branched : Decoder {
         guard.good = true;
     }
 
-    void lanes(const zd_lane* v, int count) {
+    void lanes(const zd_lane* v, int count, float* const* states) {
         Guard guard;
         line.clear();
         for (int i = 0, e; i < count; i = e) {
             zd_session& s = *v[i].session;
             History& past = *s.past;
+            need(past.done == s.n || !m.guide, "a scout cannot go back so far");
             for (int t = past.done; t < s.n; t++) line.push_back({&s, t, past.token[size_t(t)], nullptr, t});
             for (e = i; e < count && v[e].session == &s; e++) {
-                line.push_back({&s, s.n + e - i, v[e].token, v[e].hidden, s.n + e - i});
+                line.push_back({&s, s.n + e - i, v[e].token, v[e].hidden, s.n + e - i, nullptr, states ? states[e] : nullptr});
                 past.token.push_back(int32_t(v[e].token));
             }
             guard.s.push_back(&s);

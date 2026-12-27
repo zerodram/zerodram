@@ -23,6 +23,11 @@ int64_t file_size(const std::string& path) {
     return Source::look(path, now) && now.ready() ? now.bytes : 0;
 }
 
+std::string scout_of(const std::string& model) {
+    const size_t n = model.size();
+    return (n > 6 && !model.compare(n - 6, 6, ".zdram") ? model.substr(0, n - 6) : model) + ".scout";
+}
+
 // Do all weights go to a GPU? Only those of large models do, the newer ones leave it a part of their experts.
 bool travels(const std::string& path) {
     Header h{};
@@ -66,6 +71,10 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         small = y + std::max<int64_t>(0, std::min<int64_t>(large - x - y, file_size(a.draft)));
         large = std::max<int64_t>(1, large - small);
     }
+    // All of a scout stays in memory.
+    const std::string scout = a.scout && a.draft.empty() && a.gpu < 0 ? scout_of(a.model) : "";
+    const int64_t own = scout.empty() ? 0 : file_size(scout);
+    if (large && own) large = std::max<int64_t>(1, large - own);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
         Handle h(open_model(path.c_str(), a.threads, flags, limit, talks, gpu, a.gpu_memory), zd_close);
         need(h != nullptr, zd_error());
@@ -78,7 +87,11 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     if (a.prefer > 0) need(!zd_prefer(model.get(), float(a.prefer)), zd_error());
     if (a.rough > 0) need(!zd_rough(model.get(), float(a.rough)), zd_error());
     if (!a.draft.empty()) draft = load(a.draft, small, -1); // a small model computes on the CPU
-    least = OWN + model->least + (draft ? draft->least : 0);
+    if (own) {
+        draft.reset(zd_scout(scout.c_str(), model.get(), 0, 0));
+        if (!draft) std::fprintf(stderr, "zerodram: %s is of no use: %s\n", scout.c_str(), zd_error());
+    }
+    least = OWN + model->least + (draft ? draft->guide ? own : draft->least : 0);
     if (a.memory && model->feed) a.memory = std::max(a.memory, least);
     const size_t slash = a.model.rfind('/');
     name = slash == std::string::npos ? a.model : a.model.substr(slash + 1);
@@ -116,13 +129,13 @@ double weights(const zd_model& m) {
            double(h.layers) * double(h.dim) * (2 * heads + 3 * double(h.hidden) * (E > 0 ? E : 1) + E);
 }
 
-int64_t footprint(const zd_model* m) { return footprint() + (m->store ? int64_t(m->store->outside()) : 0); }
+int64_t footprint(const zd_model* m) { return footprint() + (m->store ? int64_t(m->store->outside()) : 0) + m->beside; }
 
 int64_t footprint_peak(const zd_model* m) {
 #ifndef __APPLE__
     if (!m->feed) return -1; // it counts what is in memory of the weight file, too
 #endif
-    return std::max(footprint_peak(), m->store ? m->store->mostly() : 0);
+    return std::max(footprint_peak(), m->store ? m->store->mostly() : 0) + m->beside;
 }
 
 static std::string number(const char* key, int64_t x) { return std::string("\"") + key + "\":" + std::to_string(x); }
