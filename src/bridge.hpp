@@ -251,6 +251,18 @@ public:
         }
     }
 
+    // v / 4096 * f, rounded to half precision after each step.
+    static float16x8_t scaled(int16x8_t v, float16x8_t f) {
+#if defined(__APPLE__) || defined(__ARM_FEATURE_FP16_VECTOR_ARITHMETIC)
+        return vmulq_f16(vcvtq_n_f16_s16(v, 12), f);
+#else // a product of two such numbers is exact in single precision, so the bits are the same
+        const auto half = [](int16x4_t v, float16x4_t f) {
+            return vcvt_f16_f32(vmulq_f32(vcvt_f32_f16(vcvt_f16_f32(vcvtq_n_f32_s32(vmovl_s16(v), 12))), vcvt_f32_f16(f)));
+        };
+        return vcombine_f16(half(vget_low_s16(v), vget_low_f16(f)), half(vget_high_s16(v), vget_high_f16(f)));
+#endif
+    }
+
     // The unfolded panel of a, its columns times `by`. to(input, o): where the 32 numbers go, two times 16.
     template <class To> static void spread(const Arena& a, int k, const float16_t* by, To&& to) {
         float16x8_t f[4];
@@ -266,7 +278,7 @@ public:
                         lo = vaddq_s16(lo, vshll_n_s8(vget_low_s8(u.val[j]), 7));
                         hi = vaddq_s16(hi, vshll_n_s8(vget_high_s8(u.val[j]), 7));
                     }
-                    past(o[j][h], vmulq_f16(vcvtq_n_f16_s16(lo, 12), f[2 * h]), vmulq_f16(vcvtq_n_f16_s16(hi, 12), f[2 * h + 1]));
+                    past(o[j][h], scaled(lo, f[2 * h]), scaled(hi, f[2 * h + 1]));
                 }
             }
         };
