@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -197,10 +198,15 @@ class Scout(unittest.TestCase):
             env.update(os.environ, ZERODRAM_MODELS=str(folder / 'list.json'), ZERODRAM_FOLDER=str(models))
             return subprocess.run([PROGRAM, *words], capture_output=True, text=True, env=env, timeout=60)
 
+        def again(i):  # each into a folder of its own
+            return subprocess.run([PROGRAM, 'get', 'm'], capture_output=True, text=True, env=dict(env, ZERODRAM_FOLDER=str(folder / f'try{i}')), timeout=60)
+
         r = program('get', 'm', sha256='0' * 64)  # the model works without it
         self.assertEqual((r.returncode, r.stdout.strip()), (0, str(models / 'm.zdram')), r.stderr)
         self.assertIn('has not arrived', r.stderr)
         self.assertEqual(here(), {'m.zdram': whole['m.zdram']})
+        with ThreadPoolExecutor(6) as crew:  # what is damaged comes again. One in eight waited for ever
+            self.assertEqual({r.returncode for r in crew.map(again, range(18))}, {0})
         Shelf.asked.clear()
         self.assertEqual(program('get', 'm').returncode, 0)
         self.assertEqual(here(), whole)

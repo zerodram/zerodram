@@ -83,6 +83,7 @@ private:
 
     struct Task {
         int64_t from = 0, to = 0; // units
+        int64_t next = 0;         // the first one that has not arrived
         int item = -1;            // -1: a part that every pass needs
         bool idle = true;         // no pass has asked for it, or will soon
         uint64_t pass = 0;        // that was running
@@ -103,8 +104,8 @@ private:
     bool room(int64_t units, bool others);
     bool asked(const Task& t) const { return t.item >= 0 && item[size_t(t.item)].asked; }
     bool pick(Task& t);
-    void arrived(const Task& t, int64_t from, int64_t to);
-    bool fetch(const Task& t, std::string& why);
+    void arrived(Task& t, int64_t from, int64_t to);
+    bool fetch(Task& t, std::string& why);
     void again();
     void seal(std::unique_lock<std::mutex>& g);
     bool mend();

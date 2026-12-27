@@ -517,7 +517,7 @@ bool Source::pick(Task& t) {
     t = {};
     t.pass = passes;
     const auto begin = [&] {
-        coming += t.to - t.from;
+        coming += t.to - (t.next = t.from);
         if (t.item >= 0) item[size_t(t.item)].busy = true;
         return true;
     };
@@ -572,9 +572,10 @@ bool Source::pick(Task& t) {
 }
 
 // These units of a task are there. Called with the lock.
-void Source::arrived(const Task& t, int64_t from, int64_t to) {
+void Source::arrived(Task& t, int64_t from, int64_t to) {
+    coming -= to - from;
+    t.next = to;
     for (int64_t u = from; u < to; u++) {
-        coming--;
         if (bit(u)) continue;
         map[u >> 3] |= uint8_t(1 << (u & 7));
         there++;
@@ -594,7 +595,7 @@ void Source::arrived(const Task& t, int64_t from, int64_t to) {
 }
 
 // Gets the units of a task. False: this has failed, or nobody wants them any more.
-bool Source::fetch(const Task& t, std::string& why) {
+bool Source::fetch(Task& t, std::string& why) {
     int64_t at = t.from * UNIT;
     const int64_t end = std::min(t.to * UNIT, bytes);
     const auto go = [&] { // what a pass waits for comes first: everything else has to wait
@@ -717,7 +718,7 @@ void Source::work() {
         } catch (const std::exception& e) { why = e.what(); }
         g.lock();
         calm -= other;
-        for (int64_t u = t.from; !whole && u < t.to; u++) coming -= !bit(u);
+        coming -= t.to - t.next; // not those that arrived and that mend() may have thrown away already
         const bool urgent = asked(t);
         if (t.item >= 0)
             item[size_t(t.item)].busy = false;
