@@ -159,14 +159,18 @@ std::shared_ptr<Answer> Scheduler::ask(std::vector<int64_t> prompt, Options o, s
     if (prompt.size() >= size_t(limits.context))
         throw TooLong("the prompt has " + std::to_string(prompt.size()) + " tokens, the context holds " +
                       std::to_string(limits.context));
-    for (int64_t t : prompt)
-        if (t < 0 || t >= m->h.vocab) throw std::invalid_argument("invalid token");
+    bool shown = false; // there are pictures
+    for (int64_t t : prompt) {
+        if (t >= m->h.vocab || t < (m->h.kind == 4 ? INT32_MIN : 0)) throw std::invalid_argument("invalid token");
+        shown |= t < 0;
+    }
     if (!(o.temperature >= 0 && o.temperature <= 100 && o.top_p >= 0 && o.top_p <= 1) || o.limit < 0)
         throw std::invalid_argument("invalid sampling options");
     o.top_k = o.top_k <= 0 ? MOST : std::min(o.top_k, MOST);
     o.top_k = int(std::min<int64_t>(o.top_k, m->h.vocab));
     std::erase_if(o.stop, [](const std::string& s) { return s.empty(); });
     auto a = std::make_shared<Answer>();
+    if (shown && !o.look && !a->sights.look(prompt, m->gallery)) throw Unseen(UNSEEN);
     a->numbers.prompt = int(prompt.size());
     a->place = m->text.place(prompt);
     a->musing = m->text.musing(prompt);
@@ -462,7 +466,7 @@ void Scheduler::foresee(Plan& p) const {
         }
         const auto add = [&](int64_t token, int kind, double right, size_t go_on) {
             // The end needs no guess: the row before it shows it.
-            if (chance * right < LEAST || m->text.special(token)) return;
+            if (chance * right < LEAST || token < 0 || m->text.special(token)) return;
             next.push_back({{token, kind, after, right, chance * right}, go_on, match + 1, depth + 1});
             std::push_heap(next.begin(), next.end(), later);
         };
@@ -638,15 +642,17 @@ void Scheduler::look_ahead(const std::vector<Plan>& plan) {
         const size_t n = s.trail.size() / size;
         if (!p.most || !n || s.seen + n != s.fed || lane.size() + n > size_t(ROWS)) continue;
         if (!s.aid) need(s.aid = zd_session_open(scout, span), zd_error());
-        if (s.told + int(n) + DEEP > span) s.told = 0;
+        size_t first = n; // it has learned from texts only, so it begins after a picture
+        while (first && s.tokens[s.seen + first] >= 0) first--;
+        if (first || s.tokens[s.seen] < 0 || s.told + int(n) + DEEP > span) s.told = 0;
         need(!zd_truncate(s.aid, s.told), zd_error());
-        for (size_t i = 0; i < n; i++) {
+        for (size_t i = first; i < n; i++) {
             lane.push_back({s.aid, s.tokens[s.seen + i + 1], nullptr});
             from.push_back(&s.trail[i * size]);
         }
-        s.told += int(n);
+        s.told += int(n - first);
         s.seen += n;
-        on.push_back(&p);
+        if (first < n) on.push_back(&p);
     }
     std::vector<float> h(on.size() * D), score(on.size() * K);
     std::vector<uint32_t> id(score.size());

@@ -21,6 +21,11 @@ struct TooLong : std::invalid_argument {
     using std::invalid_argument::invalid_argument;
 };
 
+// The model has never seen a picture of this prompt, or does not remember it.
+struct Unseen : std::invalid_argument {
+    using std::invalid_argument::invalid_argument;
+};
+
 struct Options {
     double temperature = .2, top_p = .9; // temperature 0: always the best token
     int top_k = 40;
@@ -58,6 +63,7 @@ public:
 private:
     friend class Scheduler;
     std::vector<int64_t> tokens;
+    Sights sights; // its pictures stay as long as it needs them
     Options o;
     std::string owner, name, text, ready; // name: of its conversation
     size_t sent = 0;

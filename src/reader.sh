@@ -11,6 +11,21 @@ refuse() {
     printf '{"error": "%s"}\n' "$1"
     exit 1
 }
+if [ "$1" = --pixels ]; then
+    command -v convert >/dev/null 2>&1 || refuse 'the program convert is not installed (package imagemagick)'
+    case $(head -c 12 "$file" | od -An -tx1 | tr -d ' \n') in # it would also open formats that are programs
+    89504e47*) kind=png ;;
+    ffd8ff*) kind=jpeg ;;
+    47494638*) kind=gif ;;
+    52494646????????57454250) kind=webp ;;
+    49492a00* | 4d4d002a*) kind=tiff ;;
+    424d*) kind=bmp ;;
+    *) refuse 'this file cannot be read' ;;
+    esac
+    convert "$kind:$file[0]" -auto-orient -background white -alpha remove -alpha off -colorspace sRGB -resize "$2@>" -depth 8 ppm:- 2>/dev/null ||
+        refuse 'this picture cannot be read'
+    exit
+fi
 need() { command -v "$1" >/dev/null 2>&1 || refuse "the program $1 is not installed (package $2)"; }
 # PAGE PAGES SEEN < TEXT. Characters that JSON does not allow are left out.
 say() {

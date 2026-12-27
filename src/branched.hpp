@@ -42,12 +42,20 @@ struct Branched : Decoder {
         z.pool.run(n, [&](int r, int id) { f(r, z.arena[size_t(id)]); });
     }
 
+    // What a row starts with: the vector of its token, or that of its part of a picture.
+    void word(const Line& i, float* o) const {
+        if (i.token >= 0) return token(m.guide ? *m.guide : m, i.token, o);
+        const float16_t* const v = i.s->past->sights.vector(i.pos, size_t(D));
+        need(v, "invalid token");
+        for (int d = 0; d < D; d += 4) vst1q_f32(o + d, load(v + d));
+    }
+
     // The branches of all rows, from the tokens.
     void begin() {
         single([&](int r, Arena&) {
             float* o = state(r);
             try {
-                token(line[size_t(r)].token, o);
+                word(line[size_t(r)], o);
             } catch (...) {
                 broken = true;
                 return;
@@ -143,11 +151,15 @@ struct Branched : Decoder {
         }
     };
 
+    // Finds the pictures among the new tokens.
+    void look(History& past) const { need(past.sights.look(past.token, (m.guide ? m.guide : &m)->gallery), UNSEEN); }
+
     // states: where those of the last tokens go, so many.
     void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel, float* states = nullptr, int kept = 0) {
         History& past = *s.past;
         Guard guard{{&s}};
         past.token.insert(past.token.end(), ids, ids + count);
+        look(past);
         const int end = goal = s.n + count;
         int bound = end - past.done; // so many may go together with the neural engine
         while (past.done < end) {
@@ -163,6 +175,7 @@ struct Branched : Decoder {
                 const std::vector<int32_t> rest(past.token.begin() + from, past.token.end());
                 past.cut(from);
                 past.token.insert(past.token.end(), rest.begin(), rest.end());
+                look(past);
                 bound = many > m.batch ? many / 2 / R * R : 0;
             }
         }
@@ -182,6 +195,7 @@ struct Branched : Decoder {
                 past.token.push_back(int32_t(v[e].token));
             }
             guard.s.push_back(&s);
+            look(past);
         }
         go(nullptr);
         guard.good = true;

@@ -275,6 +275,27 @@ inline void rescale(const int32_t* x, const float* s, float* y, int n) {
     for (int i = 0; i < n; i += 4) vst1q_f32(y + i, vmulq_f32(vcvtq_f32_s32(vld1q_s32(x + i)), vld1q_f32(s + i)));
 }
 
+// See Isa::sums. rows: a multiple of four.
+inline void sums4(const float* x, size_t xs, int rows, const float* s, size_t ss, int columns, int inner, float* o, size_t os, bool add) {
+    for (int from = 0; from < rows; from += 4)
+        for (int d = 0; d < columns; d += 16) {
+            F v[4][4];
+            for (int c = 0; c < 4; c++)
+                for (int j = 0; j < 4; j++) v[c][j] = add ? vld1q_f32(o + size_t(from + c) * os + d + 4 * j) : vdupq_n_f32(0);
+            for (int i = 0; i < inner; i++) {
+                const float *a = s + size_t(i) * ss + d, *b = x + size_t(i) * xs + from;
+                UNROLL
+                for (int j = 0; j < 4; j++) {
+                    const F w = vld1q_f32(a + 4 * j);
+                    UNROLL
+                    for (int c = 0; c < 4; c++) v[c][j] = vfmaq_n_f32(v[c][j], w, b[c]);
+                }
+            }
+            for (int c = 0; c < 4; c++)
+                for (int j = 0; j < 4; j++) vst1q_f32(o + size_t(from + c) * os + d + 4 * j, v[c][j]);
+        }
+}
+
 // 2^v for v up to 0. The relative error is below 3e-6, and 0 gives exactly 1.
 inline F power(F v) {
     v = vmaxq_f32(v, vdupq_n_f32(-100));

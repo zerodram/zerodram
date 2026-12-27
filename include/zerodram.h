@@ -135,6 +135,23 @@ int zd_run(const zd_lane*, int n);
    first lane has the parent -2 gets its lanes appended as by zd_run. */
 int zd_run_tree(const zd_lane*, const int32_t* parent, int n);
 
+/* Models of kind 4 can see with a small file beside them, their eye. It stays on the disk, and what it needs while it works comes from
+   the memory of the experts. Nobody else uses the model during zd_eye. */
+int zd_eye(zd_model*, const char* file);
+
+/* Shows a picture to a model with an eye: rgb [height][width][3]. Its parts take the places of tokens in a conversation, size[0] rows
+   with size[1] of them each, and `most` of them at most. ids [size[0] * size[1]]: their numbers, which are below zero, for zd_append, zd_run
+   and the functions like them. They are made from what the picture shows: the same one has the same ids at any time and on any computer.
+   A part of the numbers of a picture is no picture: all of them must follow each other. Without ids only the size is computed. The
+   last pictures stay in memory, and others as long as a session needs them. Passes of other threads go in between.
+   *cancel: as for zd_append. */
+int zd_see(zd_model*, const uint8_t* rgb, int height, int width, int most, int* size, int64_t* ids, const int32_t* cancel);
+
+/* The same for a picture that another eye has seen: vectors [rows * columns][dim] in place of those of the token table. */
+int zd_picture(zd_model*, int rows, int columns, const float* vectors, int64_t* ids);
+/* And what the model has got: the vectors of the picture whose first token has this number. */
+int zd_seen(zd_model*, int64_t id, float* vectors);
+
 /* A small file beside a model of kind 4 that guesses the token after the next one: a scout. Its sessions start every token from the
    state [4 dim] that the model has after its last layer for the token before it. So a guess for the token that follows t[i + 1]
    is the best one for the result of the lane {session of the scout, t[i + 1], hidden} with the state after t[i]. memory: as for
@@ -177,6 +194,10 @@ int64_t zd_decode(const zd_model*, const int64_t* ids, int64_t n, char* text, in
 /* The prompt for the next answer after n messages. roles: system, user or assistant. */
 int64_t zd_chat(const zd_model*, const char* const* roles, const char* const* texts, int n, int64_t* ids,
                 int64_t capacity);
+/* The same for messages with pictures. A part without a role belongs to the message before it. pictures[i]: null, or the sizes[i] ids of a
+   picture that stands after texts[i], which can be null. */
+int64_t zd_chat_parts(const zd_model*, const char* const* roles, const char* const* texts, const int64_t* const* pictures, const int* sizes,
+                      int n, int64_t* ids, int64_t capacity);
 
 /* For tests and for the Python side: the numbers behind a model */
 

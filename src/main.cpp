@@ -1,10 +1,12 @@
 // The zerodram program.
 #include "json.hpp"
+#include "pixels.hpp"
 #include "server.hpp"
 #include "shelf.hpp"
 #include "slim.hpp"
 #include <csignal>
 #include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <random>
 #include <sstream>
@@ -64,6 +66,9 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   no pauses, and the answers are the same
 --no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
                   less time. This leaves it out
+--no-eyes         a file MODEL.eyes beside MODEL.zdram lets it see pictures. This leaves it out
+--image FILE      run and chat: a picture that the question is about, for models with this file. It can come more than once. On a Mac all
+                  usual formats, on other computers those that ImageMagick knows, and PPM
 --no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
                   answers have the same bits as on every other computer
 --threads N       threads that work on a pass (4 to 8, by the cores and the memory)
@@ -94,6 +99,7 @@ struct Usage {
 
 struct Arguments {
     std::string command, system, text, folder;
+    std::vector<std::string> images; // files
     Settings settings;
     Options o;
     Site site;
@@ -181,6 +187,10 @@ struct Arguments {
                 settings.scout = false;
                 continue;
             }
+            if (k == "--no-eyes") {
+                settings.eyes = false;
+                continue;
+            }
             if (k == "--no-neural") {
                 settings.neural = false;
                 continue;
@@ -223,6 +233,8 @@ struct Arguments {
                 system = x;
             else if (k == "--draft")
                 settings.draft = x;
+            else if (k == "--image")
+                images.push_back(x);
             else if (k == "--temperature")
                 o.temperature = number(k, x, 0, 2);
             else if (k == "--top-p")
@@ -264,6 +276,8 @@ struct Arguments {
         for (size_t i = 2; i < free.size(); i++) text += (i > 2 ? " " : "") + free[i];
         if (!text.empty() && command != "run") throw Usage{"unexpected " + free[2]};
         if (disk && command != "get") throw Usage{"--disk is for get"};
+        if (!images.empty() && command != "run" && command != "chat") throw Usage{"--image is for run and chat"};
+        if (!images.empty() && raw) throw Usage{"--image or --raw"};
         if (command == "light" && (folder.empty() || !wish.bytes)) throw Usage{"light needs a model, the name of the copy and --size"};
         if (wish.bytes && command != "get" && command != "light") throw Usage{"--light is for get"};
         if (wish.bytes && disk) throw Usage{"--light or --disk"};
@@ -303,6 +317,25 @@ std::string size(int64_t b) {
 std::vector<int64_t> prompt(const zd_model* m, const Arguments& a, std::vector<Message> talk) {
     if (!a.system.empty()) talk.insert(talk.begin(), {"system", a.system});
     return m->text.prompt(talk, a.think, false, a.brief);
+}
+
+// Shows pictures to the model. They stand before the question.
+std::vector<Message::Part> shown(zd_model* m, const std::vector<std::string>& files) {
+    std::vector<Message::Part> o;
+    for (const std::string& path : files) {
+        if (!m->eye) throw std::invalid_argument("this model cannot see pictures: there is no file MODEL.eyes beside it");
+        std::ifstream f(path, std::ios::binary);
+        std::stringstream all;
+        if (!f || !(all << f.rdbuf())) throw std::invalid_argument("cannot read " + path);
+        const Pixels x = pixels(all.str(), reader_program(), [] { return stopped.load(); });
+        int size[2];
+        std::vector<int64_t> id(1024);
+        need(!zd_see(m, x.rgb.data(), x.height, x.width, int(id.size()), size, id.data(), nullptr), zd_error());
+        const auto p = m->gallery.find(int32_t(id[0]));
+        need(p != nullptr, UNSEEN);
+        o.push_back({0, m->framed(*p)});
+    }
+    return o;
 }
 
 // Writes an answer to standard output, until it ends or the user interrupts it. A person sees thoughts in grey.
@@ -351,8 +384,9 @@ int chat(Host& h, Arguments& a) {
     const bool person = isatty(0);
     if (person)
         std::fprintf(stderr,
-                     "%s\nCtrl-C stops an answer. /reset starts again, /memory shows the memory, /exit leaves.\n",
-                     h.name.c_str());
+                     "%s\nCtrl-C stops an answer. /reset starts again, /memory shows the memory, /exit leaves.%s\n",
+                     h.name.c_str(), m->eye ? " /image FILE shows a picture for the next question." : "");
+    std::vector<Message::Part> next = shown(m, a.images);
     for (std::string line;;) {
         if (person) {
             std::fputs("\n> ", stderr);
@@ -372,7 +406,13 @@ int chat(Host& h, Arguments& a) {
             memory(m, s, stderr);
             continue;
         }
-        talk.push_back({"user", line});
+        if (line.compare(0, 7, "/image ") == 0) {
+            try {
+                for (auto& x : shown(m, {line.substr(7)})) next.push_back(std::move(x));
+            } catch (const std::exception& e) { std::fprintf(stderr, "%s\n", e.what()); }
+            continue;
+        }
+        talk.push_back({"user", line, std::exchange(next, {})});
         std::vector<int64_t> p;
         // Forget the oldest question and answer.
         while ((p = prompt(m, a, talk)).size() + size_t(std::min(a.o.limit, s.context() / 4)) >= size_t(s.context()) &&
@@ -419,7 +459,7 @@ int run(Host& h, Arguments& a) {
     if (a.raw)
         m->text.encode(valid(a.text), false, p);
     else
-        p = prompt(m, a, {{"user", valid(a.text)}});
+        p = prompt(m, a, {{"user", valid(a.text), shown(m, a.images)}});
     Options o = a.o;
     if (!a.seeded) o.seed = std::random_device{}();
     if (o.plain) o.plain->allow(a.text);
@@ -672,10 +712,10 @@ int get(const Arguments& a) {
     library.get(a.settings.model, a.disk);
     const Offer& o = *library.find(a.settings.model);
     if (const int code = arrive(library, o)) return code;
-    if (o.scout) try { // the model also works without it
-            if (const int code = arrive(library, *o.scout)) return code;
+    for (const Offer* const other : o.others()) try { // the model also works without them
+            if (const int code = other ? arrive(library, *other) : 0) return code;
         } catch (const std::exception& e) {
-            std::fprintf(stderr, "zerodram: the file that makes this model faster has not arrived: %s\n", e.what());
+            std::fprintf(stderr, "zerodram: the file that %s has not arrived: %s\n", other == o.scout.get() ? "makes this model faster" : "lets this model see pictures", e.what());
         }
     std::printf("%s/%s\n", library.folder.c_str(), o.file.c_str());
     return 0;

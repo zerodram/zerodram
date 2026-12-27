@@ -3,6 +3,7 @@
 //
 //   zerodram-reader NAME < FILE
 //   zerodram-reader --ready     prepares the text recognition, which takes a while after an update
+//   zerodram-reader --pixels N < FILE     a picture as PPM, for models that can see. It becomes smaller if it has more than N pixels
 //
 // NAME tells the kind of the file. Every page becomes a line of JSON:
 //   {"page": 1, "pages": 3, "text": "..", "seen": true}      seen: the text comes from a picture of the page
@@ -353,6 +354,36 @@ NSString* seen(CGImageSourceRef source, size_t i, int most) {
     return s;
 }
 
+// The picture upright, on white, with the colours of a screen.
+int pixels(NSData* data, double most) {
+    CGImageSourceRef const source = CGImageSourceCreateWithData((__bridge CFDataRef)data, nil);
+    NSDictionary* const about = source ? CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, nil)) : nil;
+    const double wide = [about[(id)kCGImagePropertyPixelWidth] doubleValue], high = [about[(id)kCGImagePropertyPixelHeight] doubleValue];
+    if (!(wide >= 1 && high >= 1)) return refuse(@"this file cannot be read");
+    const double by = MIN(1, sqrt(most / (wide * high)));
+    NSDictionary* const how = @{
+        (id)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
+        (id)kCGImageSourceCreateThumbnailWithTransform : @YES,
+        (id)kCGImageSourceThumbnailMaxPixelSize : @(MAX(1, floor(MAX(wide, high) * by)))
+    };
+    CGImageRef const image = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)how);
+    if (!image) return refuse(@"this picture cannot be read");
+    const size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
+    CGColorSpaceRef const space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef const to = CGBitmapContextCreate(nil, w, h, 8, 4 * w, space, uint32_t(kCGImageAlphaNoneSkipLast) | uint32_t(kCGBitmapByteOrder32Big));
+    if (!to) return refuse(@"this picture is too large");
+    const CGRect all = CGRectMake(0, 0, double(w), double(h));
+    CGContextSetRGBFillColor(to, 1, 1, 1, 1);
+    CGContextFillRect(to, all);
+    CGContextDrawImage(to, all, image);
+    const uint8_t* const v = static_cast<const uint8_t*>(CGBitmapContextGetData(to));
+    std::vector<uint8_t> o(3 * w * h);
+    for (size_t i = 0; i < w * h; i++)
+        for (size_t c = 0; c < 3; c++) o[3 * i + c] = v[4 * i + c];
+    fprintf(out, "P6\n%zu %zu\n255\n", w, h);
+    return fwrite(o.data(), 1, o.size(), out) == o.size() && !fflush(out) ? 0 : 1;
+}
+
 int picture(NSData* data) {
     CGImageSourceRef const source = CGImageSourceCreateWithData((__bridge CFDataRef)data, nil);
     const size_t pages = source ? MIN(CGImageSourceGetCount(source), PAGES) : 0;
@@ -637,7 +668,7 @@ int unpack(NSData* data, NSString* name) {
 
 int main(int n, char** v) {
     @autoreleasepool {
-        if (n != 2) {
+        if (n != 2 && !(n == 3 && !strcmp(v[1], "--pixels") && atof(v[2]) >= 1)) {
             fputs("zerodram-reader NAME < FILE\n", stderr);
             return 2;
         }
@@ -671,6 +702,7 @@ int main(int n, char** v) {
         void* const p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_PRIVATE, 0, 0);
         if (p == MAP_FAILED) return refuse(@"the file cannot be read");
         NSData* const data = [NSData dataWithBytesNoCopy:p length:size_t(s.st_size) freeWhenDone:NO];
+        if (n == 3) return pixels(data, atof(v[2]));
         NSString* const ending = (@(v[1]) ?: @"").pathExtension.lowercaseString;
         const auto begins = [&](const char* with) { return size_t(s.st_size) >= strlen(with) && !memcmp(p, with, strlen(with)); };
         if (begins("%PDF") || [ending isEqualToString:@"pdf"]) return pdf(data);

@@ -23,9 +23,10 @@ int64_t file_size(const std::string& path) {
     return Source::look(path, now) && now.ready() ? now.bytes : 0;
 }
 
-std::string scout_of(const std::string& model) {
+// The name of a file that belongs to the one of a model.
+std::string with(const std::string& model, const char* ending) {
     const size_t n = model.size();
-    return (n > 6 && !model.compare(n - 6, 6, ".zdram") ? model.substr(0, n - 6) : model) + ".scout";
+    return (n > 6 && !model.compare(n - 6, 6, ".zdram") ? model.substr(0, n - 6) : model) + ending;
 }
 
 int64_t whole_file(const std::string& path) {
@@ -77,7 +78,7 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         large = std::max<int64_t>(1, large - small);
     }
     // All of a scout stays in memory.
-    const std::string scout = a.scout && a.draft.empty() && a.gpu < 0 ? scout_of(a.model) : "";
+    const std::string scout = a.scout && a.draft.empty() && a.gpu < 0 ? with(a.model, ".scout") : "";
     const int64_t own = scout.empty() ? 0 : whole_file(scout);
     if (large && own) large = std::max<int64_t>(1, large - own);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
@@ -96,6 +97,8 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         draft.reset(zd_scout(scout.c_str(), model.get(), 0, 0));
         if (!draft) std::fprintf(stderr, "zerodram: %s is of no use: %s\n", scout.c_str(), zd_error());
     }
+    if (const std::string eyes = with(a.model, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str()))
+        std::fprintf(stderr, "zerodram: %s is of no use: %s\n", eyes.c_str(), zd_error());
     least = OWN + model->least + (draft ? draft->guide ? own : draft->least : 0);
     if (a.memory && model->feed) a.memory = std::max(a.memory, least);
     const size_t slash = a.model.rfind('/');

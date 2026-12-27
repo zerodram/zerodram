@@ -684,15 +684,26 @@ void Text::decode(int64_t t, std::string& out) const {
 std::vector<int64_t> Text::prompt(const std::vector<Message>& talk, bool think, bool more, bool brief) const {
     std::vector<int64_t> out = opening[think && choice() && !(brief && begins >= 0)]; // those with channels say it at the beginning
     const auto add = [&](const std::vector<int64_t>& v) { out.insert(out.end(), v.begin(), v.end()); };
-    const auto message = [&](const Frame& f, std::string_view text) {
+    const auto message = [&](const Frame& f, std::string_view text, const std::vector<Message::Part>& shown, bool whole) {
         add(f.before);
-        encode(f.head + std::string(text) + f.tail, false, out);
-        add(f.after);
+        std::string s = f.head;
+        size_t from = 0;
+        for (auto& o : shown) {
+            s += text.substr(from, o.at - from);
+            encode(s, false, out);
+            add(o.token);
+            s.clear();
+            from = o.at;
+        }
+        s += text.substr(from);
+        encode(whole ? s + f.tail : s, false, out);
+        if (whole) add(f.after);
     };
-    if (!usual.empty() && (talk.empty() || talk[0].role != "system")) message(frame[0], usual);
+    if (!usual.empty() && (talk.empty() || talk[0].role != "system")) message(frame[0], usual, {}, true);
     for (auto& m : talk) {
         const int who = m.role == "system" ? 0 : m.role == "user" ? 1 : m.role == "assistant" ? 2 : -1;
         if (who < 0) throw std::invalid_argument("the role must be system, user or assistant");
+        if (who == 2 && !m.shown.empty()) throw std::invalid_argument("an answer has no pictures");
         std::string_view text = m.text;
         if (const size_t end = who == 2 && thoughts ? text.rfind(THOUGHT) : text.npos; end != text.npos) {
             text.remove_prefix(end + THOUGHT.size());
@@ -700,8 +711,7 @@ std::vector<int64_t> Text::prompt(const std::vector<Message>& talk, bool think, 
         }
         if (more && &m == &talk.back()) {
             if (who != 2) {
-                add(frame[who].before);
-                encode(frame[who].head + std::string(text), false, out);
+                message(frame[who], text, m.shown, false);
                 return out;
             }
             add(before[think && choice() && begins < 0]);
@@ -709,7 +719,7 @@ std::vector<int64_t> Text::prompt(const std::vector<Message>& talk, bool think, 
             encode(text, false, out);
             return out;
         }
-        message(frame[who], text);
+        message(frame[who], text, m.shown, true);
     }
     add(before[think && choice()]);
     if (brief && inside(think)) add(quick);

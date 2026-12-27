@@ -60,13 +60,26 @@ struct Blocks {
         const bool first = m.first.t.panels;
         const Matrix& w = first ? m.first : m.table;
         const Index& place = first ? m.seat : m.where;
-        std::vector<std::pair<uint32_t, int>> row(static_cast<size_t>(n)); // the place in the table
-        for (int r = 0; r < n; r++) row[size_t(r)] = {place[all.line[size_t(r)].token], r};
+        std::vector<std::pair<uint32_t, int>> row; // the place in the table
+        std::vector<int> other;                    // these belong to pictures, see Sights::look()
+        for (int r = 0; r < n; r++)
+            if (all.line[size_t(r)].token < 0)
+                other.push_back(r);
+            else
+                row.push_back({place[all.line[size_t(r)].token], r});
+        z.pool.run(int(other.size()), [&](int i, int) {
+            const auto& o = all.line[size_t(other[size_t(i)])];
+            const float16_t* const x = o.s->past->sights.vector(o.pos, size_t(all.D));
+            float v[8192];
+            for (int d = 0; d < all.D; d += 4) vst1q_f32(v + d, load(x + d));
+            f(other[size_t(i)], v);
+        });
+        const int words = int(row.size());
         std::sort(row.begin(), row.end());
         std::vector<int> panel; // where its rows begin
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < words; i++)
             if (!i || row[size_t(i)].first / R != row[size_t(i - 1)].first / R) panel.push_back(i);
-        panel.push_back(n);
+        panel.push_back(words);
         z.pool.run(int(panel.size()) - 1, [&](int i, int) {
             const int from = panel[size_t(i)], to = panel[size_t(i + 1)];
             float v[8192];
