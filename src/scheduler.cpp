@@ -166,6 +166,15 @@ std::shared_ptr<Answer> Scheduler::ask(std::vector<int64_t> prompt, Options o, s
     return a;
 }
 
+int Scheduler::known(std::vector<int64_t> prompt, std::string owner) {
+    if (prompt.empty() || prompt.size() >= size_t(limits.context)) return 0;
+    Options o;
+    o.look = true;
+    const auto a = ask(std::move(prompt), o, std::move(owner));
+    for (std::string text; a->read(text, 1000) == Answer::OPEN;) {}
+    return a->numbers.reused;
+}
+
 Scheduler::Totals Scheduler::totals() {
     std::lock_guard<std::mutex> g(lock);
     Totals t = sum;
@@ -239,6 +248,18 @@ void Scheduler::admit() {
                 best = s.get();
             }
         }
+        if (a->o.look) {
+            {
+                std::lock_guard<std::mutex> g(lock);
+                queue.pop_front();
+            }
+            a->numbers.reused = int(same);
+            if (shelf) a->numbers.reused = std::max(a->numbers.reused, shelf->find(a->tokens, limits.alone ? nullptr : &a->name).tokens);
+            std::lock_guard<std::mutex> g(a->lock);
+            a->state = Answer::LENGTH;
+            a->more.notify_all();
+            continue;
+        }
         // All are busy.
         bool room = seat.size() < size_t(limits.sessions);
         if (!room && !old) return;
@@ -269,6 +290,8 @@ void Scheduler::admit() {
                 best = nullptr;
             }
         }
+        const size_t saved = copy ? same : best ? std::min(best->saved, same) : 0;
+        const bool owes = best && best->owes;
         // Go on in the same session if little of it would be lost. Otherwise copy the common beginning: both share its
         // memory.
         if (best && !best->answer && (best->fed - same <= 64 || (!room && old == best)))
@@ -292,6 +315,8 @@ void Scheduler::admit() {
         }
         const bool ok = s->session && !zd_truncate(s->session, int(same));
         s->owner = a->owner;
+        s->saved = saved;
+        s->owes = owes;
         s->fed = same;
         s->keep(same);
         s->tokens.clear();
@@ -916,7 +941,8 @@ void Scheduler::restart(Seat& s) {
     zd_session_close(s.session);
     s.session = zd_session_open(m, limits.context);
     s.tokens.clear();
-    s.fed = 0;
+    s.fed = s.saved = 0;
+    s.owes = false;
     s.keep(0);
 }
 
@@ -941,7 +967,13 @@ void Scheduler::finish(Seat& s, Answer::State state, const char* error) {
         a->state = state;
     }
     a->more.notify_all();
-    if (shelf && a->o.keep && state != Answer::FAILED && int(s.fed) >= a->numbers.prompt && a->numbers.prompt - a->numbers.reused >= Shelf::LEAST)
-        shelf->keep(*s.session, s.tokens, std::min(int(s.fed), a->numbers.prompt), a->name);
+    // A long text goes to a file when it has been read, bit by bit perhaps. All of it is written each time, so not for a few more.
+    const int read = std::min(int(s.fed), a->numbers.prompt);
+    if (!shelf || state == Answer::FAILED) return;
+    s.owes |= read - a->numbers.reused >= Shelf::LEAST;
+    if (!a->o.keep || !s.owes || int(s.fed) < a->numbers.prompt || read - int(s.saved) < std::max(Shelf::LEAST, read / 4)) return;
+    shelf->keep(*s.session, s.tokens, read, a->name);
+    s.saved = size_t(read);
+    s.owes = false;
 }
 } // namespace zd

@@ -104,6 +104,7 @@ struct Decoder {
     float faint = 0;           // experts with smaller shares do without their last bits, also only then, see zd_rough
     std::atomic<bool> broken{false};
     Bridge* net = nullptr; // the neural engine computes the products of this pass
+    float* apart = nullptr; // [n][D]: working space, if the processor shall compute experts beside it. Then `plain` must be filled
     Row few[FEW] = {};
     float* x = nullptr;       // [n][D]: residual stream
     float* w = nullptr;       // [n][..]: queries, keys and values, then what attention returns, then hidden units

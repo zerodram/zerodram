@@ -73,15 +73,22 @@ public:
         thread.join();
     }
 
-    // A text that uses the engine, one at a time. It needs so many bytes in place of experts, for sheets and for the rest. They stay
-    // here for a moment after it, because its next part may follow, and because the system needs a second to take the memory of
-    // the sheets back.
+    // The sheets of a text have room for so many rows of it at once: a short one leaves more memory to the experts.
+    static constexpr int FULL = 4096;
+    static int roomy(int rows) { return rows <= BLOCK ? BLOCK : rows <= 2 * BLOCK ? 2 * BLOCK : FULL; }
+
+    // A text that uses the engine, one at a time. It needs bytes(room) in place of experts, for sheets with this room and for the
+    // rest. They stay here for a moment after it, because its next part may follow, and because the system needs a second to take
+    // the memory of the sheets back. So a short text uses the ones of a long one that are still here.
     class Text {
     public:
-        Text(Bridge& b, Purse* from, size_t bytes, const int32_t* cancel) : way(b), alone(b.text) {
+        template <class Fn> Text(Bridge& b, Purse* from, int rows, Fn&& need, const int32_t* cancel) : way(b), alone(b.text) {
             std::unique_lock<std::mutex> g(way.lock);
             way.change.wait(g, [&] { return way.stage < GOES; });
-            bytes += BUSY;
+            const int before = way.owed > OWN ? way.room : 0;
+            way.room = std::max(before, roomy(rows));
+            size_t bytes = need(way.room) + BUSY;
+            if (before && way.room > before) bytes += way.owed; // they have other sizes
             if (from && bytes > way.owed) {
                 if (!from->lend(bytes - way.owed)) throw Full("there is no memory for a long text");
                 way.lender = from;
@@ -183,7 +190,8 @@ public:
     };
 
     // All blocks take all steps, and `slots` of them are on their way at the same time. The oldest one that need not wait goes on.
-    void chain(int blocks, int slots, const std::vector<Step>& step) {
+    // fill: does some other work instead of waiting. False: there is none now.
+    void chain(int blocks, int slots, const std::vector<Step>& step, const std::function<bool()>& fill = nullptr) {
         struct Way {
             size_t at = 0;
             int64_t job = 0;
@@ -204,6 +212,7 @@ public:
                 else
                     now = b;
             }
+            if (now < 0 && fill && fill()) continue;
             if (now < 0 && soon != std::numeric_limits<int64_t>::max()) {
                 finish(soon);
                 continue;
@@ -316,6 +325,7 @@ public:
         for (int i = 0; i < a.two; i++) group(a.list[i], a.second + size_t(i) * 128); // in any order
     }
 
+    int room = FULL;             // see Text
     std::vector<const Sheet*> x; // the inputs of the experts, in blocks of BLOCK rows
     std::vector<float> grow; // what the rows were divided by
     std::unique_ptr<Neural> engine;

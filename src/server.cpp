@@ -576,8 +576,13 @@ private:
     std::string count(Host& host, const Json& j) {
         const Text& t = host.model->text;
         std::string o = "{";
-        if (j.get("messages"))
-            o += "\"prompt_tokens\":" + std::to_string(t.prompt(conversation(j), thinks(j), false, brief(j)).size()) + ",";
+        if (j.get("messages")) {
+            const Json *known = j.get("known"), *more = j.get("continue_final_message"), *user = j.get("user");
+            std::vector<int64_t> prompt = t.prompt(conversation(j), thinks(j), more && more->yes, brief(j));
+            o += "\"prompt_tokens\":" + std::to_string(prompt.size()) + ",";
+            if (known && known->yes)
+                o += "\"known\":" + std::to_string(host.scheduler->known(std::move(prompt), user && user->type == Json::TEXT ? user->text : "")) + ",";
+        }
         o += "\"tokens\":[";
         if (const Json* v = j.get("texts")) {
             if (v->type != Json::LIST) throw Refusal{400, "texts must be a list"};
@@ -795,11 +800,11 @@ private:
         if (emoji && emoji->type == Json::BOOL) emoji->yes ? o.plain.reset() : void(o.plain.emplace());
         const bool stream = yes(j.get("stream")), usage = so && yes(so->get("include_usage")),
                    progress = so && yes(so->get("include_progress")), think = thinks(j);
-        bool more = chat && yes(j.get("continue_final_message"));
+        bool more = chat && yes(j.get("continue_final_message")); // the last message has no end yet
         std::vector<int64_t> prompt;
         if (chat) {
             const std::vector<Message> talk = conversation(j);
-            more = more && talk.back().role == "assistant";
+            more = more && (talk.back().role == "assistant" || !o.limit);
             for (const Message& x : talk)
                 if (o.plain && x.role != "assistant") o.plain->allow(x.text);
             prompt = m->text.prompt(talk, think, more, brief(j));
@@ -958,6 +963,9 @@ void serve(std::unique_ptr<Host> host, const Settings& settings, const Site& sit
 #endif
     }
     House house(std::move(host), settings, site, library, !loop);
+#if defined(__APPLE__)
+    if (!house.reader.empty()) launch({house.reader, "--ready"}); // so that nobody waits for its preparation, see reader.mm
+#endif
     std::mutex lock;
     std::condition_variable empty;
     int open = 0;

@@ -53,7 +53,7 @@ struct Dive : Blocks {
     Dive(Deep& d, const int32_t* stop)
         : Blocks(d.m, d.z, d.n, SLOTS), all(d), part(d.m, d.z), D(d.D), Q(d.Q), K(d.K), H(d.H), A(d.A),
           origin(d.line[0].pos), choice(m.d.choice),
-          text(net, m.feed ? &m.purse : nullptr, fixed(d) + size_t(blocks * BLOCK) * line(d) + size_t(origin) * past(d), stop) {}
+          text(net, m.feed ? &m.purse : nullptr, B::FULL, [&](int) { return fixed(d) + size_t(blocks * BLOCK) * line(d) + size_t(origin) * past(d); }, stop) {}
 
     // Bytes for a row, for a token before the text, and for all that does not depend on their number.
     static size_t line(const Deep& d) { return size_t(d.D) * (2 * BRANCHES + 4 + 2) + size_t(d.slots) * 8 + (GROUPS + 4 + 2 * BRANCHES) * 4 + 2 * WIDE + 16 + past(d); }
@@ -567,17 +567,16 @@ int Deep::most(int left) {
     static constexpr int LEAST = 2 * Bridge::BLOCK;
     if (unaided || left < LEAST || D > 8192 || D % 64 || Q > Bridge::INNER || P != DeepLayerFile::PARTS || K > 8192 || P * rank > 16384 || int(m.h.experts) > 1024 ||
         m.flags & ZD_SCALAR || !m.bridge() || !m.bridge()->good())
-        return m.batch;
+        return 0;
     if (!m.feed) return left;
     // The conversation needs memory for these tokens, too, and for the first ones of an answer.
     const size_t kept = m.bridge()->kept(), fixed = Dive::fixed(*this) + m.shape->room(ROWS) + size_t(4 << 20),
                  talk = m.shape->bytes / R + m.shape->state_bytes() / Past::EVERY + 1;
-    const int rows = Bridge::part(kept + m.store->spare(), fixed, Dive::line(*this), talk, left, LEAST);
-    return rows ? rows : m.batch;
+    return Bridge::part(kept + m.store->spare(), fixed, Dive::line(*this), talk, left, LEAST);
 }
 #else
 void Deep::sweep(const int32_t*) {}
-int Deep::most(int) { return m.batch; }
+int Deep::most(int) { return 0; }
 #endif
 } // namespace
 } // namespace zd

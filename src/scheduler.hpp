@@ -30,6 +30,7 @@ struct Options {
     int thoughts = 0;  // most tokens of the thoughts, 0: no limit. Then the answer begins at the end of the line
     std::optional<Plain> plain; // no emojis, except for these
     bool keep = true;           // a long text may stay in a file, see shelf.hpp
+    bool look = false;          // nothing is read: only how much of the prompt is known already
 };
 
 class Answer {
@@ -121,6 +122,8 @@ public:
     // Conversations with the same owner may continue from each other's cache. Different owners cannot notice each
     // other's prompts, unless there is only one person.
     std::shared_ptr<Answer> ask(std::vector<int64_t> prompt, Options, std::string owner = {});
+    // So many tokens of this prompt need not be read, because a conversation or a file knows them.
+    int known(std::vector<int64_t> prompt, std::string owner = {});
     Totals totals();
     // Cancels all answers. No others are possible afterwards.
     void end();
@@ -137,6 +140,8 @@ private:
         std::string owner;
         std::vector<int64_t> tokens;
         size_t fed = 0;                 // so many tokens are in the cache
+        size_t saved = 0;               // so many are in a file, see shelf.hpp
+        bool owes = false;              // there is a long text among the others
         uint64_t used = 0;              // when it was used
         std::shared_ptr<Answer> answer; // the one that is being written, if any
         bool waits = false;             // until the others have finished, as there is no room beside them

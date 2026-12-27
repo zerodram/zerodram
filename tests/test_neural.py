@@ -102,6 +102,23 @@ class Neural(unittest.TestCase):
                     again, _ = self.read(name, ids, memory=memory, library=self.loops)
                     self.assertTrue(np.array_equal(got, again))
 
+    def test_short(self):
+        """Texts of a page or two. The processor computes the experts that few of their tokens need, and reads still shorter texts alone."""
+        for name in HYBRIDS:
+            for n in 600, 710, 1024, 1100, 2047:
+                ids = tokens(5, n + 8)
+                want, _ = self.read(name, ids, 0, library=self.loops)
+                for memory in 0, 1 << 30:
+                    with self.subTest(name=name, n=n, memory=memory):
+                        got, rows = self.read(name, ids, memory=memory, library=self.loops)
+                        self.assertEqual(rows >= n, n > 600)
+                        if not rows:
+                            self.assertTrue(np.array_equal(got, want))
+                            continue
+                        self.assertLess(np.median(largest_error(got, want)), .1)
+                        again, _ = self.read(name, ids, memory=memory, library=self.loops)
+                        self.assertTrue(np.array_equal(got, again))
+
     def test_exact(self):
         """The engine is closer to numbers without any rounding than the processor is."""
         lengths = range(2048, 2150, 20)

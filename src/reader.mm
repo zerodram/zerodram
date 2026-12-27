@@ -2,13 +2,17 @@
 // what macOS brings along: PDFKit, the text recognition of the Vision framework, and the readers for office files.
 //
 //   zerodram-reader NAME < FILE
+//   zerodram-reader --ready     prepares the text recognition, which takes a while after an update
 //
 // NAME tells the kind of the file. Every page becomes a line of JSON:
 //   {"page": 1, "pages": 3, "text": "..", "seen": true}      seen: the text comes from a picture of the page
-// or, if nothing can be read, {"error": ".."}.
+// or, if nothing can be read, {"error": ".."}. The pages of a PDF whose text is in the file come first: they take no time. The
+// others follow as soon as they are recognised, mostly in their order.
 #import <AppKit/AppKit.h>
 #import <PDFKit/PDFKit.h>
 #import <Vision/Vision.h>
+#include <mach-o/dyld.h>
+#include <pthread.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -236,79 +240,62 @@ CGImageRef drawn(CGPDFDocumentRef d, size_t number) {
     return image;
 }
 
-// The pages in their order. Those that are scans are recognised several at a time.
+// The pages with a text at once, and those that are scans when they have been recognised, several at a time.
 int pdf(NSData* data) {
     PDFDocument* const d = [[PDFDocument alloc] initWithData:data];
     if (!d) return refuse(@"this PDF is damaged");
     if (d.isLocked && ![d unlockWithPassword:@""]) return refuse(@"this PDF asks for a password");
     const size_t pages = MIN(d.pageCount, PAGES);
     if (!pages) return refuse(@"this PDF has no pages");
-    std::mutex lock;
+    std::mutex lock, voice;
     std::condition_variable change;
-    std::vector<NSString*> text(pages, nil), seen(pages, nil); // of the pages that PDFKit has looked at, and what the recognition has found
-    std::deque<size_t> scans;
+    std::deque<std::pair<size_t, NSString*>> scans; // with what little text they have
     bool over = false;
+    const auto tell = [&](size_t i, NSString* s, bool seen) {
+        NSDictionary* const line = @{@"page" : @(i + 1), @"pages" : @(pages), @"text" : flowing(s), @"seen" : @(seen)};
+        std::lock_guard<std::mutex> g(voice);
+        say(line);
+    };
     const auto recognise = [&] {
         CGDataProviderRef const source = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
         CGPDFDocumentRef const own = CGPDFDocumentCreateWithProvider(source);
         CGDataProviderRelease(source);
-        std::unique_lock<std::mutex> g(lock);
         for (;;) {
+            std::unique_lock<std::mutex> g(lock);
             change.wait(g, [&] { return over || !scans.empty(); });
             if (scans.empty()) break;
-            const size_t i = scans.front();
+            const auto [i, little] = scans.front();
             scans.pop_front();
             g.unlock();
-            NSString* t = nil;
             @autoreleasepool {
+                NSString* t = nil;
                 if (CGImageRef const c = own ? drawn(own, i + 1) : nil) {
                     t = look(c, false);
                     CGImageRelease(c);
                 }
+                const bool better = useful(t ?: @"") > useful(little);
+                tell(i, better ? t : little, better);
             }
-            g.lock();
-            seen[i] = t ?: @"";
-            change.notify_all();
         }
-        g.unlock();
         CGPDFDocumentRelease(own);
     };
     std::vector<std::thread> crew;
-    size_t told = 0;
-    // Tells the pages that are ready. wait: also the others.
-    const auto tell = [&](bool wait) {
-        std::unique_lock<std::mutex> g(lock);
-        for (; told < pages && text[told]; told++) {
-            const bool scan = useful(text[told]) < FEW;
-            if (scan && !seen[told] && !wait) return;
-            change.wait(g, [&] { return !scan || seen[told]; });
-            const bool better = scan && useful(seen[told]) > useful(text[told]);
-            NSString* const s = better ? seen[told] : text[told];
-            g.unlock();
-            say(@{@"page" : @(told + 1), @"pages" : @(pages), @"text" : flowing(s), @"seen" : @(better)});
-            g.lock();
-            text[told] = seen[told] = @"";
-        }
-    };
     for (size_t i = 0; i < pages; i++) @autoreleasepool {
             NSString* const s = [d pageAtIndex:i].string ?: @"";
-            {
-                std::lock_guard<std::mutex> g(lock);
-                text[i] = s;
-                if (useful(s) < FEW) {
-                    scans.push_back(i);
-                    if (crew.size() < CREW && crew.size() < scans.size()) crew.emplace_back(recognise);
-                    change.notify_all();
-                }
+            if (useful(s) >= FEW) {
+                tell(i, s, false);
+                continue;
             }
-            tell(false);
+            std::lock_guard<std::mutex> g(lock);
+            scans.push_back({i, s});
+            if (crew.size() < CREW && crew.size() < scans.size()) crew.emplace_back(recognise);
+            change.notify_one();
         }
     {
         std::lock_guard<std::mutex> g(lock);
         over = true;
-        change.notify_all();
     }
-    tell(true);
+    change.notify_all();
     for (auto& t : crew) t.join();
     return 0;
 }
@@ -330,6 +317,36 @@ int office(NSData* data, NSString* ending) {
     NSString* const plain = [s.string stringByReplacingOccurrencesOfString:@"\uFFFC" withString:@""]; // pictures
     say(@{@"page" : @1, @"pages" : @1, @"text" : plain, @"seen" : @NO});
     return 0;
+}
+// The system translates the text recognition for the neural engine once for every program that uses it. After an update of this one
+// that takes 20 seconds, and somebody would wait for them. A file says that it has been done.
+int prepare(NSString* cache) {
+    pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
+    char own[PATH_MAX];
+    uint32_t room = sizeof own;
+    struct stat s;
+    if (_NSGetExecutablePath(own, &room) || stat(own, &s)) return 1;
+    const NSOperatingSystemVersion system = NSProcessInfo.processInfo.operatingSystemVersion;
+    NSString* const name = [NSString stringWithFormat:@"ready-%lld-%ld-%ld.%ld.%ld", int64_t(s.st_size), s.st_mtimespec.tv_sec, long(system.majorVersion),
+                                                      long(system.minorVersion), long(system.patchVersion)];
+    NSFileManager* const files = NSFileManager.defaultManager;
+    NSArray<NSString*>* const old = [[files contentsOfDirectoryAtPath:cache error:nil] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"self beginswith 'ready-'"]];
+    if ([old containsObject:name]) return 0;
+    CGColorSpaceRef const colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef const c = CGBitmapContextCreate(nil, 800, 400, 8, 0, colors, CGBitmapInfo(kCGImageAlphaNoneSkipFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little));
+    CGColorSpaceRelease(colors);
+    if (!c) return 1;
+    CGContextSetRGBFillColor(c, 1, 1, 1, 1);
+    CGContextFillRect(c, CGRectMake(0, 0, 800, 400));
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:c flipped:NO];
+    [@"The bridge is 312 metres long" drawAtPoint:NSMakePoint(40, 200) withAttributes:@{NSFontAttributeName : [NSFont systemFontOfSize:48]}];
+    CGImageRef const image = CGBitmapContextCreateImage(c);
+    CGContextRelease(c);
+    const bool good = look(image, false).length && look(image, true).length;
+    CGImageRelease(image);
+    if (!good) return 1;
+    for (NSString* o in old) [files removeItemAtPath:[cache stringByAppendingPathComponent:o] error:nil];
+    return [files createFileAtPath:[cache stringByAppendingPathComponent:name] contents:nil attributes:nil] ? 0 : 1;
 }
 } // namespace
 
@@ -356,6 +373,7 @@ int main(int n, char** v) {
                                          "(allow file-write* (subpath (param \"CACHE\")))", 0, more, &problem);
         const rlimit seconds{1800, 1800};
         setrlimit(RLIMIT_CPU, &seconds);
+        if (!strcmp(v[1], "--ready")) return prepare(cache);
         struct stat s;
         if (fstat(0, &s) || !S_ISREG(s.st_mode) || s.st_size <= 0) return refuse(@"the file is empty");
         void* const p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_PRIVATE, 0, 0);

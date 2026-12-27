@@ -3,7 +3,8 @@
 // The weights of an expert cost the engine as much time as some hundred rows, and it is fastest with a few thousand rows at once.
 // So the rows of an expert are cut into pieces of 128, 256, 512 ... rows, and pieces of the same size go to the engine together.
 // Large experts go alone, and their pieces one after the other, so the weights are unpacked once.
-// The processor unpacks the weights, computes the hidden units between the two products, and adds the results.
+// The processor unpacks the weights, computes the hidden units between the two products, and adds the results. An expert with a few
+// rows takes it less time than its weights would for the engine, so it computes these itself while it waits.
 #pragma once
 #include "decoder.hpp"
 
@@ -17,13 +18,16 @@ struct Fleet {
                          LEAST = 128,   // rows of a piece
                          TOGETHER = 4,  // most pieces of a group
                          WEIGHTS = 256, // the weights of a piece cost as much as so many rows
-                         SOME = 32;     // rows that a thread takes at once
+                         SOME = 32,     // rows that a thread takes at once
+                         FEWER = 64,    // experts with fewer rows stay with the processor
+                         SLICE = 12;    // so many of them at once
     struct Sizes {
         int most = 4096, together = TOGETHER; // rows and pieces that go to the engine at once
         int slots = 4;                        // groups that are between the first and the last step at the same time
         int parts = 1;                        // of the second product
 
-        Sizes(size_t dim, size_t hidden) {
+        Sizes(size_t dim, size_t hidden, int room) {
+            most = std::min(most, room);
             if (dim * hidden > size_t(4 << 20)) most = 1024, together = 1;
             if (hidden > 1024) parts = PARTS;
         }
@@ -52,10 +56,43 @@ struct Fleet {
     std::vector<Group> group;
     std::vector<Bed> bed;
     std::vector<std::vector<float>> less; // [pieces][rows] of the groups on their way: what the hidden units of a row were divided by
+    std::vector<Decoder::Job> few;        // the processor computes these itself
+    std::vector<uint8_t> rough;           // are they good enough without their last bits?
+    size_t made = 0;                      // so many of them are done
 
     explicit Fleet(Decoder& o)
-        : d(o), net(*o.net), D(o.D), M(o.M), size(size_t(D), size_t(M)), bed(size_t(size.slots)), less(size_t(size.slots)) {
+        : d(o), net(*o.net), D(o.D), M(o.M), size(size_t(D), size_t(M), net.room), bed(size_t(size.slots)), less(size_t(size.slots)) {
+        if (d.apart) {
+            size_t k = 0;
+            for (size_t i = 0; i < d.job.size(); i++) {
+                if (d.job[i].count < FEWER) {
+                    few.push_back(d.job[i]);
+                    rough.push_back(d.vague[i]);
+                } else {
+                    d.job[k] = d.job[i];
+                    d.vague[k++] = d.vague[i];
+                }
+            }
+            d.job.resize(k);
+            d.vague.resize(k);
+        }
         arrange();
+    }
+
+    // Computes some of the experts with a few rows, or all that are left. False: there is nothing to do now.
+    bool fill(bool rest) {
+        size_t e = made;
+        while (e < few.size() && (rest || (e < made + SLICE && d.m.store->ready(few[e].expert)))) e++;
+        if (e == made) return false;
+        std::vector<Decoder::Job> some(few.begin() + ptrdiff_t(made), few.begin() + ptrdiff_t(e));
+        some.swap(d.job);
+        float* const x = d.x;
+        if (!group.empty()) d.x = d.apart; // else nobody adds to it at the same time
+        d.crowd();
+        d.x = x;
+        some.swap(d.job);
+        made = e;
+        return true;
     }
 
     // The rows of the products for the next piece of an expert that has c rows left. price: of all pieces that they need.
@@ -122,17 +159,21 @@ struct Fleet {
         piece = std::move(all);
         d.job = std::move(job);
         d.vague = std::move(vague);
-        for (size_t i = 0; i < d.job.size(); i++) d.order[i] = d.job[i].expert, d.crew[i] = d.job[i].count;
+        d.order.clear();
+        d.crew.clear();
+        for (const auto* from : {&d.job, &few})
+            for (const Decoder::Job& j : *from) d.order.push_back(j.expert), d.crew.push_back(j.count);
+        d.vague.insert(d.vague.end(), rough.begin(), rough.end());
     }
 
-    // Bytes that this can need.
-    static size_t bytes(size_t dim, size_t hidden) {
-        const Sizes s(dim, hidden);
+    // Bytes that this can need, for texts with so many rows.
+    static size_t bytes(size_t dim, size_t hidden, int room = B::FULL) {
+        const Sizes s(dim, hidden, room);
         size_t rows = 0, pieces = 0;
         for (int r = LEAST; r <= s.most; r *= 2) {
-            const int room = std::min(s.together, s.most / r);
-            if (room * 2 > s.together) rows += size_t(room * r); // else others need the same memory
-            if (r * s.together >= s.most) pieces += size_t(room);
+            const int fits = std::min(s.together, s.most / r);
+            if (fits * 2 > s.together) rows += size_t(fits * r); // else others need the same memory
+            if (r * s.together >= s.most) pieces += size_t(fits);
         }
         return size_t(s.slots) * 2 * (rows * (dim + size_t(PARTS) * 2 * hidden + hidden + size_t(s.parts) * dim) + pieces * 3 * dim * hidden);
     }
@@ -311,10 +352,20 @@ struct Fleet {
     }
 
     void run() {
+        const size_t some = size_t(d.n) * size_t(D);
+        const bool both = !few.empty() && !group.empty();
+        const auto all = [&](auto&& f) { // f(first number, count) for all rows
+            d.z.pool.run((d.n + SOME - 1) / SOME, [&](int i, int) { f(size_t(i * SOME) * size_t(D), std::min(some - size_t(i * SOME) * size_t(D), size_t(SOME * D))); });
+        };
+        if (both) all([&](size_t at, size_t count) { std::fill_n(d.apart + at, count, 0.f); });
         d.m.store->plan(d.order.data(), d.crew.data(), int(d.order.size()), d.vague.data());
         net.chain(int(group.size()), size.slots, {{false, [&](int i) { return load(i); }, [&](int i) { return there(i); }},
                                              {false, [&](int i) { return units(i); }},
-                                             {true, [&](int i) { return add(i); }}});
+                                             {true, [&](int i) { return add(i); }}}, [&] { return fill(false); });
+        fill(true);
+        if (both) all([&](size_t at, size_t count) {
+            for (size_t i = at; i < at + count; i += 4) vst1q_f32(d.x + i, vaddq_f32(vld1q_f32(d.x + i), vld1q_f32(d.apart + i)));
+        });
     }
 };
 

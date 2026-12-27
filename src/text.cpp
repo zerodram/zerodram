@@ -698,7 +698,12 @@ std::vector<int64_t> Text::prompt(const std::vector<Message>& talk, bool think, 
             text.remove_prefix(end + THOUGHT.size());
             while (!text.empty() && text[0] == '\n') text.remove_prefix(1);
         }
-        if (more && who == 2 && &m == &talk.back()) {
+        if (more && &m == &talk.back()) {
+            if (who != 2) {
+                add(frame[who].before);
+                encode(frame[who].head + std::string(text), false, out);
+                return out;
+            }
             add(before[think && choice() && begins < 0]);
             if (inside(think) && begins < 0) encode("\n" + std::string(THOUGHT) + "\n\n", true, out); // the thoughts are over
             encode(text, false, out);

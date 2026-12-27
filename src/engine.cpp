@@ -1281,7 +1281,7 @@ static std::unique_ptr<Branched> branched(zd_model& m, Scratch& z) {
 bool zd_session::whole(int tokens) {
     if (!(m->flags & ZD_NEURAL)) return false;
     Lease z(m);
-    return past ? branched(*m, *z)->most(tokens) > m->batch : Decoder(*m, *z).most(*this, n, tokens) > 0;
+    return (past ? branched(*m, *z)->most(tokens) : Decoder(*m, *z).most(*this, n, tokens)) > 0;
 }
 
 int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, const int32_t* cancel) {

@@ -29,11 +29,16 @@ console.log(JSON.stringify({answers, words: Object.fromEntries(Object.entries(WO
   [k, [...new Set([x].flat().join().match(/\{\d\}/g))].sort().join()]))]))}));
 '''
 EXTRACTS = r'''
-const {file, plain} = JSON.parse(require('fs').readFileSync(0)), bare = s => s.replace(/\[page \d+\]|\s/g, '');
-const [first] = extracts([file], 'What was the name of the lighthouse keeper?', 6000), given = new Set(first.keys);
-console.log(JSON.stringify({parts: [first, extracts([file], 'How many goats did the keeper of the lighthouse have?', 2500, true, given)[0] || {text: '', keys: []},
-  extracts([file], 'Quanto pesa la lampada?', 6000)[0], extracts([file], 'Riassumi il documento', 6000)[0], extracts([plain], 'And the lighthouse?', 6000)[0]],
-  lost: [file, plain].filter(f => bare(passages(f).map(p => p.text).join('')) !== bare(f.text)).length}));
+(async () => {
+  const {file, plain} = JSON.parse(require('fs').readFileSync(0)), look = async (f, question, most, more) => {
+    const [p] = await extracts([f], question, most, more);
+    return p ? {ids: p.ids, text: script(f, p.ids)[0], where: passages(f).filter(i => p.ids.includes(i.id)).map(i => i.title)} : {ids: [], text: '', where: []};
+  };
+  const first = await look(file, 'What was the name of the lighthouse keeper?', 6000), ids = passages(file).map(p => p.id), parts = [0, 7, 8, 40, ids.length].map(n => script(file, ids.slice(0, n))[0]);
+  console.log(JSON.stringify({parts: [first, await look(file, 'How many goats did the keeper of the lighthouse have?', 2500, {later: true, given: new Map([[file, new Set(first.ids)]])}),
+    await look(file, 'Quanto pesa la lampada?', 6000), await look(file, 'Riassumi il documento', 6000), await look(plain, 'And the lighthouse?', 6000), await look(file, 'What is on pages 33-35?', 6000)],
+    same: [file, plain].every(f => entire(f) === f.text), grows: parts.every((s, i) => !i || s.startsWith(parts[i - 1]))}));
+})();
 '''
 # Conversations without a browser and without a model: the server is a stand-in that writes the same notes every time.
 AROUND = r'''
@@ -80,9 +85,9 @@ COMPRESS = r'''
     out.others.push(n.parts?.map(p => p.text) ?? null);
   }
   engine.settings.context = 16384; // there is room for a whole file
-  const file = {name: 'a.txt', pages: 1, text: 'Something else. '.repeat(500)}, both = put(x, q.up, 'user', question(x, q.up, 'What does it say about the Bellerophon?', [file]));
+  const file = {name: 'a.txt', pages: 1, list: [['', 'Something else. '.repeat(400).trim()]]}, both = put(x, q.up, 'user', question(x, q.up, 'What does it say about the Bellerophon?', [file]));
   await seek(x, both, new AbortController().signal);
-  out.both = [both.parts.map(p => p.name), said(both).startsWith('<file name="a.txt">'), far(x, both.id, []).looks];
+  out.both = [both.parts.map(p => p.file?.name || p.name), said(both).startsWith('<file name="a.txt">\nSomething'), unread(books(x, both.id), seen(x, both.id)).length];
   x.at = up(3); // another branch, from before the notes
   out.branch = see().length;
   console.log(JSON.stringify(out));
@@ -186,19 +191,21 @@ class Page(unittest.TestCase):
         pages[240][1] = 'Nel faro c\'è una lampada che pesa quarantadue chili. ' + pages[240][1]
         text = '\n\n'.join(f'[page {i + 1}]\n' + '\n\n'.join(p) for i, p in enumerate(pages))
         out = self.run_script(EXTRACTS, dict(file=dict(name='a.pdf', pages=300, text=text), plain=dict(name='b.txt', text='x' * 5000 + '\n\n' + text)))
-        first, later, italian, whole, plain = out['parts']
-        self.assertEqual(out['lost'], 0)  # the passages are the text
+        first, later, italian, whole, plain, named = out['parts']
+        self.assertTrue(out['same'])  # the passages are the text
+        self.assertTrue(out['grows'])  # what the model has read stays the beginning of what it gets later
         for part, most in (first, 6000), (later, 2500), (italian, 6000), (whole, 6000), (plain, 6000):
             self.assertLess(len(part['text']) / 3.4, most * 1.1)
         self.assertIn('Ambrose Tully', first['text'])
         self.assertIn('page 187', first['where'])
         self.assertTrue(first['text'].startswith('[page 1]\n' + pages[0][0]))  # how the file begins
-        self.assertEqual(set(first['keys']) & set(later['keys']), set())
+        self.assertEqual(set(first['ids']) & set(later['ids']), set())
         self.assertNotIn('Ambrose Tully', later['text'])  # it was given before
         self.assertIn('quarantadue', italian['text'])
         self.assertGreater(len(whole['where']), 15)  # nothing to look for: a little from everywhere
         self.assertGreater(int(whole['where'][-1].split()[1]), 280)
         self.assertIn('Ambrose Tully', plain['text'])
+        self.assertEqual({w for w in named['where']}, {'page 1', 'page 33', 'page 34', 'page 35'})  # somebody asks for them
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_compression(self):
@@ -231,7 +238,7 @@ class Page(unittest.TestCase):
         nothing, (said,) = out['others']
         self.assertIsNone(nothing)
         self.assertIn('harbour of Leith', said)
-        self.assertEqual(out['both'], [['a.txt', ''], True, False])  # the file first, whole, so nobody needs to look into it later
+        self.assertEqual(out['both'], [['a.txt', ''], True, 0])  # the file first, whole, so nobody needs to look into it later
         self.assertEqual(out['branch'], 4)
         # More than the model can read at once, for instance after a change of the model: several times, always with room to write.
         out = self.run_script(COMPRESS, dict(talk=talk, notes=notes, context=1024), True)

@@ -114,13 +114,17 @@ class Reader(unittest.TestCase):
             self.assertIn(line.replace(' ', ''), page['text'].replace(' ', ''))
 
     def test_scan(self):
-        pages = self.read('scan.pdf', pdf([[], []], (self.picture, 1190, 1684)))
+        pages = sorted(self.read('scan.pdf', pdf([[], []], (self.picture, 1190, 1684))), key=lambda p: p['page'])
         self.assertEqual([(p['page'], p['pages'], p['seen']) for p in pages], [(1, 2, True), (2, 2, True)])
         self.assertSeen(pages[1])
 
     def test_scans_between_pages(self):
+        """Pages with a text do not wait for those that must be recognised."""
         pages = self.read('mixed.pdf', pdf([[], LINES, [], [], LINES, [], LINES, []], (self.picture, 1190, 1684)))
-        self.assertEqual([(p['page'], p['seen']) for p in pages], [(i + 1, x == 's') for i, x in enumerate('stsststs')])
+        self.assertEqual(sorted((p['page'], p['seen']) for p in pages), [(i + 1, x == 's') for i, x in enumerate('stsststs')])
+        if MAC:
+            self.assertEqual([p['page'] for p in pages if not p['seen']], [2, 5, 7])
+            self.assertFalse(any(p['seen'] for p in pages[:2]), pages)
         for p in pages:
             self.assertSeen(p)
 

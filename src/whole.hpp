@@ -39,7 +39,7 @@ struct Whole : Blocks {
     Whole(Decoder& d, const int32_t* stop)
         : Blocks(d.m, d.z, d.n, steps(d)), all(d), part(d.m, d.z), s(*d.line[0].s), D(d.D), M(d.M), G(d.G), E(int(m.h.experts)), hd(d.hd), A(d.A),
           W(d.width),
-          text(net, m.feed ? &m.purse : nullptr, fixed(d) + size_t(blocks * BLOCK) * line(d) + size_t(d.line[0].pos) * unpacked(d), stop) {}
+          text(net, m.feed ? &m.purse : nullptr, B::FULL, [&](int) { return fixed(d) + size_t(blocks * BLOCK) * line(d) + size_t(d.line[0].pos) * unpacked(d); }, stop) {}
 
     // Blocks on their way at the same time. Those of a large feed-forward network need much memory.
     static int steps(const Decoder& d) { return d.m.h.experts ? 4 : 3; }
