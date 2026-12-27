@@ -4,12 +4,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 import hybrids
 import synthetic
+import test_server
+from test_deep import text
 from test_engine import largest_error, tokens
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,6 +122,29 @@ class Neural(unittest.TestCase):
                     got, rows = self.read(name, ids, library=self.loops, NEURAL_FAILS=str(after))
                     self.assertEqual(rows, 0)
                     self.assertTrue(np.array_equal(got, want))
+
+    def test_several_at_once(self):
+        """Long texts that come at the same time are read one after the other, each of them as a whole."""
+        hybrids.hybrid(self.path / 'spoken.zdram', seed=6, positions=4096, text=text(6))
+
+        class Server(test_server.Server):
+            model = str(self.path / 'spoken.zdram')
+        ask = [f'{i} ' + 'Tell me more. ' * 250 for i in range(3)]
+        run = lambda prompt: Server.json(dict(prompt=prompt, max_tokens=1, temperature=0), '/v1/completions')
+        out = []
+        for at_once in False, True:
+            process = Server.start('--sessions', '4', env=dict(ZERODRAM_NEURAL=str(self.loops)))
+            try:
+                with ThreadPoolExecutor(3 if at_once else 1) as pool:
+                    got = list(pool.map(run, ask))
+            finally:
+                process.terminate()
+                process.communicate(timeout=20)
+            out.append([(g['choices'][0]['text'], g['usage']['prompt_tokens'], g['zerodram']['passes']) for g in got])
+        self.assertEqual(out[0], out[1])
+        for _, n, passes in out[1]:
+            self.assertGreater(n, 2048)
+            self.assertLess(passes, 3)
 
     @unittest.skipUnless(sys.platform == 'darwin', 'only a Mac has one')
     def test_real_one(self):

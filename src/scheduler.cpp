@@ -599,8 +599,9 @@ void Scheduler::pass() {
             }
         states.resize(std::max<size_t>(1, all) * D);
     };
-    // A long prompt that is alone.
-    if (writers.empty() && readers.size() == 1 && readers[0]->due() > ROWS / 4) {
+    // A long prompt that is alone, or several that the neural engine reads one after the other.
+    if (writers.empty() && readers[0]->due() > ROWS / 4 &&
+        (readers.size() == 1 || std::all_of(readers.begin(), readers.end(), [](Seat* s) { return s->session->whole(int(s->due())); }))) {
         Seat& s = *readers[0];
         // The neural engine takes all of it at once. Else its passes have the same size, and all but the last one end where the
         // memory of a conversation has a new block.
