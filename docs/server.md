@@ -67,6 +67,9 @@ Up to 256 MB each: click on the paper clip, drop them on the page, or paste a pi
 | --- | --- |
 | text, code, CSV, Markdown, JSON | the page |
 | docx, xlsx, pptx, odt, ods, odp | the page: text, tables with their cells, slides |
+| zip, tar, tar.gz, a folder that you drop on the page | the page: every file inside, also PDF files, pictures and other archives, with a list of all names in front |
+| 7z, rar, xz, bz2, zst, cab | on a Mac `zerodram-reader`, with the system's own library for archives. The page then reads the files inside |
+| epub, ipynb, eml, Pages, Numbers, Keynote | the page: chapters, notes with their code and results, letters. Of a file from Pages, Numbers or Keynote the PDF inside, if there is one, else its words (not the numbers in tables) |
 | PDF | `zerodram-reader`. Pages that are only pictures are recognised |
 | PNG, JPEG, TIFF, WebP, on a Mac also HEIC | `zerodram-reader`: text recognition, and on a Mac also codes and a few words about what the picture shows |
 | doc, rtf | `zerodram-reader`, only on a Mac |
@@ -213,7 +216,7 @@ And there is the engine itself:
 | `GET /library` | the models that can be downloaded, the folder, its free space, and how far the downloads are. `copy`: this is a lighter copy with so many bytes, and `kinds` is what it is for |
 | `POST /library` | `{"get": "qwen3-30b"}` begins a download or goes on with it, with `"disk"` at most so many bytes stay on the disk. `{"light": "deepseek-v4-flash", "bytes": 104000000000}` makes a [packed or lighter copy](large.md#lighter-copies), with `"kinds": ["it", "code"]` for these texts. `{"stop": …}` stops both, `{"remove": "qwen3-30b.zdram"}` deletes the file |
 | `GET /view` | the empty frame for previews |
-| `POST /read` | the text of the document or picture in the body. The header `X-Name` has the name of the file, encoded as in an address. The answer is a line of JSON for each page, as soon as it is read: `{"page": 1, "pages": 3, "text": "…", "seen": true}`, with `seen` if the text was recognised in a picture. Pages whose text is in the file come first, so the numbers may not be in order |
+| `POST /read` | the text of the document or picture in the body. The header `X-Name` has the name of the file, encoded as in an address. The answer is a line of JSON for each page, as soon as it is read: `{"page": 1, "pages": 3, "text": "…", "seen": true}`, with `seen` if the text was recognised in a picture. Pages whose text is in the file come first, so the numbers may not be in order. For an archive there is a line for each file inside: `{"name": "…", "size": 1874, "bytes": "…"}`, in base64, without `bytes` if the file is too large |
 | `POST /web` | opens a public page: `{"link": "https://…", "language": "it", "seconds": 8}`. The answer is what the site has sent, unchanged, with its status, type and final address in `X-Status`, `X-Type` and `X-Link` |
 | `POST /engine/readings` | deletes the readings of a chat, `{"user": "…"}`, or all, `{"all": true}` |
 | `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it |

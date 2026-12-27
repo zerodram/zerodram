@@ -351,7 +351,7 @@ const WORDS = {
   en: {
     chats: 'Chats', new: 'New chat', find: 'Search chats', today: 'Today', week: 'Last 7 days', older: 'Older', rename: 'Rename',
     remove: 'Delete', export: 'Save as Markdown', look: 'Light or dark', wipe: 'Delete all chats', shelf: 'Texts that have been read, on the disk', shelve: 'Long texts that have been read stay on the disk, so they open at once', empty: 'Empty', side: 'Chat list', motor: 'Engine',
-    temporary: 'Temporary chat: it is not kept', write: 'Write a message', send: 'Send', stop: 'Stop', broken: 'This document cannot be opened.', attach: 'Add files',
+    temporary: 'Temporary chat: it is not kept', write: 'Write a message', send: 'Send', stop: 'Stop', broken: 'This document cannot be opened.', locked: 'A password is needed to open this file.', attach: 'Add files',
     settings: 'Settings of the answers', think: 'Think first', briefly: 'Think: briefly', deeply: 'Think: in depth', variants: 'Answers at once', hint: 'Everything stays on this computer. Answers can be wrong.',
     web: 'Search the internet', online: 'Searches go to DuckDuckGo or Wikipedia, and pages are opened. The rest stays on this computer. Answers can be wrong.', wonder: 'Thinking about what to search for', surf: 'Searching: {0}', visit: 'Reading {0} pages', searched: 'Searched: {0}', looked: '{0} sources', lookedone: '1 source', nothing: 'nothing found', foundhint: 'These passages of the internet went with the question. Only the searches and the addresses of the pages have left this computer.', sources: 'Sources',
     waits: 'Waits for the end of the answer', line: 'Send after this answer', copy: 'Copy', copied: 'Copied', again: 'Another answer', aloud: 'Read aloud', edit: 'Edit', before: 'Previous version', next: 'Next version',
@@ -427,7 +427,7 @@ const WORDS = {
   it: {
     chats: 'Conversazioni', new: 'Nuova chat', find: 'Cerca nelle chat', today: 'Oggi', week: 'Ultimi 7 giorni', older: 'Prima', rename: 'Rinomina',
     remove: 'Elimina', export: 'Salva in Markdown', look: 'Chiaro o scuro', wipe: 'Elimina tutte le chat', shelf: 'Testi già letti, sul disco', shelve: 'I testi lunghi già letti restano sul disco, così si riaprono subito', empty: 'Svuota', side: 'Elenco delle chat', motor: 'Motore',
-    temporary: 'Chat temporanea: non viene conservata', write: 'Scrivi un messaggio', send: 'Invia', stop: 'Ferma', broken: 'Non riesco ad aprire questo documento.', attach: 'Aggiungi file',
+    temporary: 'Chat temporanea: non viene conservata', write: 'Scrivi un messaggio', send: 'Invia', stop: 'Ferma', broken: 'Non riesco ad aprire questo documento.', locked: 'Per aprire questo file serve una password.', attach: 'Aggiungi file',
     settings: 'Impostazioni delle risposte', think: 'Ragiona prima', briefly: 'Ragiona: breve', deeply: 'Ragiona: a fondo', variants: 'Risposte insieme', hint: 'Tutto resta su questo computer. Le risposte possono essere sbagliate.',
     web: 'Cerca su internet', online: 'Le ricerche vanno a DuckDuckGo o Wikipedia, e si aprono le pagine trovate. Il resto resta su questo computer. Le risposte possono essere sbagliate.', wonder: 'Penso a cosa cercare', surf: 'Cerco: {0}', visit: 'Leggo {0} pagine', searched: 'Cercato: {0}', looked: '{0} fonti', lookedone: '1 fonte', nothing: 'non ho trovato nulla', foundhint: 'Questi passi di internet sono andati al modello con la domanda. Da questo computer sono uscite solo le ricerche e gli indirizzi delle pagine.', sources: 'Fonti',
     waits: 'Aspetta la fine della risposta', line: 'Invia dopo questa risposta', copy: 'Copia', copied: 'Copiato', again: 'Un\'altra risposta', aloud: 'Leggi ad alta voce', edit: 'Modifica', before: 'Versione precedente', next: 'Versione successiva',
@@ -2430,27 +2430,60 @@ const small = async file => { // a picture of the picture
   c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', .7);
 };
-// Office files are zip archives with XML inside. Their text comes out here, so it needs nothing else on any computer.
-async function archive(file) {
-  const raw = new Uint8Array(await file.arrayBuffer()), v = new DataView(raw.buffer), two = i => v.getUint16(i, true), four = i => v.getUint32(i, true), parts = new Map();
-  let end = raw.length - 22, room = 2e8; // bytes of XML, against files that pretend to be small
-  while (four(end) !== 0x06054b50) end--;
-  for (let n = two(end + 10), p = four(end + 16); n--; p += 46 + two(p + 28) + two(p + 30) + two(p + 32)) parts.set(new TextDecoder().decode(raw.subarray(p + 46, p + 46 + two(p + 28))), p);
-  return async name => {
-    const p = parts.get(name), out = [];
-    if (p === undefined) return null;
-    const at = four(p + 42), from = at + 30 + two(at + 26) + two(at + 28);
-    let s = new Blob([raw.subarray(from, from + four(p + 20))]).stream();
-    if (two(p + 10)) s = s.pipeThrough(new DecompressionStream('deflate-raw'));
-    for (const r = s.getReader(); ;) {
-      const {done, value} = await r.read();
-      if (done) break;
-      if ((room -= value.length) < 0) throw new Error(t('broken'));
-      out.push(value);
-    }
-    return new DOMParser().parseFromString(await new Blob(out).text(), 'text/xml').documentElement;
-  };
+// Archives and the files that are archives inside, such as those of office programs, are opened here, so it needs nothing else on
+// any computer. What is in them is unpacked one after the other, with a limit against files that pretend to be small.
+const lettered = raw => {
+  try {
+    return new TextDecoder('utf-8', {fatal: true}).decode(raw);
+  } catch {
+    return new TextDecoder('windows-1252').decode(raw);
+  }
+};
+async function unpacked(raw, how, room) {
+  const out = [];
+  let size = 0;
+  for (const r = new Blob([raw]).stream().pipeThrough(new DecompressionStream(how)).getReader(); ;) {
+    const {done, value} = await r.read();
+    if (done) return new Blob(out);
+    if ((size += value.length) > room) throw new Error(t('broken'));
+    out.push(value);
+  }
 }
+function unzip(raw) { // [{name, size, open}]
+  const v = new DataView(raw.buffer, raw.byteOffset, raw.length), two = i => v.getUint16(i, true), four = i => v.getUint32(i, true), out = [];
+  let end = raw.length - 22, room = 1e9;
+  while (four(end) !== 0x06054b50) end--;
+  if (two(end + 10) === 0xffff || four(end + 16) === 0xffffffff) throw new Error(t('broken'));
+  for (let n = two(end + 10), p = four(end + 16); n--; p += 46 + two(p + 28) + two(p + 30) + two(p + 32)) {
+    const [way, secret, packed, size, at] = [two(p + 10), two(p + 8) & 1, four(p + 20), four(p + 24), four(p + 42)], name = lettered(raw.subarray(p + 46, p + 46 + two(p + 28)));
+    out.push({name, size, open: async () => {
+      if (secret) throw new Error(t('locked'));
+      if (way && way !== 8) throw new Error(t('broken'));
+      const from = at + 30 + two(at + 26) + two(at + 28), part = raw.subarray(from, from + packed), b = way ? await unpacked(part, 'deflate-raw', Math.min(room, 3e8)) : new Blob([part]);
+      room -= b.size;
+      return b;
+    }});
+  }
+  return out;
+}
+function untar(raw) {
+  const out = [], text = (a, n) => lettered(raw.subarray(a, a + n)).replace(/\0[^]*$/, '');
+  let long = '';
+  for (let p = 0; p + 512 <= raw.length && raw[p];) {
+    const size = parseInt(text(p + 124, 12), 8) || 0, kind = text(p + 156, 1) || '0', body = raw.subarray(p + 512, p + 512 + size), before = text(p + 257, 5) === 'ustar' && raw[p + 262] === 0 ? text(p + 345, 155) : '';
+    if (kind === 'L') long = text(p + 512, size);
+    else if (kind === 'x') long = /^\d+ path=(.*)$/m.exec(lettered(body))?.[1] || '';
+    else {
+      if (kind === '0') out.push({name: long || (before && before + '/') + text(p, 100), size, open: async () => new Blob([body])});
+      long = '';
+    }
+    p += 512 + Math.ceil(size / 512) * 512;
+  }
+  return out;
+}
+const xml = async e => e ? new DOMParser().parseFromString(await (await e.open()).text(), 'text/xml').documentElement : null;
+const inside = async file => new Uint8Array(await file.arrayBuffer());
+const within = all => name => all.find(e => e.name === name);
 const every = (x, name) => x ? [...x.getElementsByTagNameNS('*', name)] : [];
 const attribute = (x, name) => [...x?.attributes || []].find(a => a.localName === name)?.value;
 const SILENT = new Set(['del', 'moveFrom', 'instrText', 'delText', 'Fallback', 'tracked-changes', 'annotation', 'pPr', 'rPr', 'notes', 'forms']);
@@ -2472,8 +2505,8 @@ function written(x) { // the text of a part of a document, with # for headings a
   }
   return s;
 }
-async function office(file) { // [title, text] of every sheet, slide or document
-  const get = await archive(file), content = await get('content.xml');
+async function office(all) { // [title, text] of every sheet, slide or document
+  const own = within(all), get = name => xml(own(name)), content = await get('content.xml');
   if (content) { // LibreOffice
     const body = every(content, 'body')[0].firstElementChild, tables = body.localName === 'spreadsheet';
     if (!tables && body.localName !== 'presentation') return [['', written(body)]];
@@ -2490,10 +2523,10 @@ async function office(file) { // [title, text] of every sheet, slide or document
     return out;
   }
   const words = every(await get('xl/sharedStrings.xml'), 'si').map(s => every(s, 't').filter(x => x.parentNode.localName !== 'rPh').map(x => x.textContent).join('')), styles = await get('xl/styles.xml');
-  const own = new Map(every(styles, 'numFmt').map(x => [attribute(x, 'numFmtId'), attribute(x, 'formatCode').replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')]));
+  const forms = new Map(every(styles, 'numFmt').map(x => [attribute(x, 'numFmtId'), attribute(x, 'formatCode').replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')]));
   const dates = [...every(styles, 'cellXfs')[0]?.children || []].map(x => {
     const n = attribute(x, 'numFmtId');
-    return n >= 14 && n <= 22 || /[dy]/i.test(own.get(n) || '');
+    return n >= 14 && n <= 22 || /[dy]/i.test(forms.get(n) || '');
   });
   const value = c => {
     const kind = attribute(c, 't') || 'n', v = every(c, 'v')[0]?.textContent ?? '';
@@ -2510,29 +2543,214 @@ async function office(file) { // [title, text] of every sheet, slide or document
   }).join('\n')]);
   return out;
 }
+async function epub(all) {
+  const own = within(all), at = attribute(every(await xml(own('META-INF/container.xml')), 'rootfile')[0], 'full-path'), book = await xml(own(at)), out = [];
+  const items = new Map(every(book, 'item').map(x => [attribute(x, 'id'), at.replace(/[^/]*$/, '') + decodeURIComponent(attribute(x, 'href'))]));
+  for (const x of every(book, 'itemref')) {
+    const e = own(items.get(attribute(x, 'idref')));
+    if (e) out.push(['part ' + (out.length + 1), prose(await (await e.open()).text()).text]);
+  }
+  return out;
+}
+// Pages, Numbers and Keynote: often there is a PDF of the document inside. Otherwise the words are in messages of Protocol Buffers,
+// packed with Snappy.
+function snappy(raw) {
+  const out = [];
+  let i = 0;
+  while (raw[i++] > 127);
+  while (i < raw.length) {
+    const tag = raw[i++], kind = tag & 3, take = n => {
+      let x = 0;
+      for (let k = 0; k < n; k++) x += raw[i++] * 2 ** (8 * k);
+      return x;
+    };
+    if (!kind) {
+      const n = tag >> 2, size = 1 + (n < 60 ? n : take(n - 59));
+      for (let k = 0; k < size; k++) out.push(raw[i++]);
+      continue;
+    }
+    const size = kind === 1 ? (tag >> 2 & 7) + 4 : (tag >> 2) + 1, back = kind === 1 ? (tag >> 5) * 256 + take(1) : take(kind === 2 ? 2 : 4);
+    if (!back || back > out.length) throw new Error(t('broken'));
+    for (let k = 0; k < size; k++) out.push(out[out.length - back]);
+  }
+  return out;
+}
+function fields(raw) { // [number, value]: a number, or the bytes of a text or of another message
+  const out = [];
+  let i = 0;
+  const number = () => {
+    let x = 0;
+    for (let m = 1; ; m *= 128) {
+      const b = raw[i++];
+      x += (b & 127) * m;
+      if (!(b > 127)) return x;
+    }
+  };
+  while (i < raw.length) {
+    const key = number(), kind = key % 8, n = kind === 0 ? number() : kind === 1 ? 8 : kind === 2 ? number() : kind === 5 ? 4 : NaN;
+    if (!(n >= 0)) break;
+    out.push([Math.floor(key / 8), kind ? raw.subarray(i, i += n) : n]);
+  }
+  return out;
+}
+const field = (raw, number) => fields(raw).filter(([n]) => n === number).map(([, x]) => x);
+async function apple(all, f) {
+  const seen = within(all)('QuickLook/Preview.pdf') || within(all)('preview.pdf'), index = within(all)('Index.zip');
+  if (seen && engine?.reader) return void await read(new File([await seen.open()], 'x.pdf'), f);
+  const out = [];
+  for (const e of index ? unzip(await inside(await index.open())) : all) {
+    if (!/\.iwa$/.test(e.name)) continue;
+    const raw = await inside(await e.open()), some = [], words = [];
+    for (let i = 0; i + 4 <= raw.length;) {
+      const n = raw[i + 1] + 256 * raw[i + 2] + 65536 * raw[i + 3];
+      for (const b of snappy(raw.subarray(i + 4, i + 4 + n))) some.push(b);
+      i += 4 + n;
+    }
+    const flat = Uint8Array.from(some);
+    for (let i = 0; i < flat.length;) {
+      let n = 0, m = 1;
+      do n += (flat[i] & 127) * m, m *= 128; while (flat[i++] > 127);
+      const parts = field(flat.subarray(i, i += n), 2);
+      for (const p of parts) {
+        const kind = field(p, 1)[0], body = flat.subarray(i, i += field(p, 3)[0] || 0);
+        if (kind === 2001) words.push(...field(body, 3).map(x => lettered(x))); // a text
+        if (kind === 6005) words.push(...field(body, 3).flatMap(x => field(x, 3)).filter(x => x.length).map(x => lettered(x))); // the words in the cells of a table
+      }
+    }
+    const text = words.map(s => s.replace(/[\ufffc\x00-\x08\x0e-\x1f]/g, '').replace(/[\u2028\u2029\x0b\x0c]/g, '\n').trim()).filter(Boolean).join('\n');
+    if (text) out.push(['', text]);
+  }
+  return out;
+}
+const notebook = j => j.cells.map(c => {
+  const s = x => [x ?? ''].flat().join(''), shown = (c.outputs || []).map(o => s(o.text || o.data?.['text/plain'] || o.ename && `${o.ename}: ${o.evalue}`).slice(0, 4000)).filter(Boolean).join('\n');
+  return c.cell_type === 'code' ? '```\n' + s(c.source) + '\n```' + (shown ? '\nResult:\n' + shown : '') : s(c.source);
+}).join('\n\n');
+function mail(raw) { // a message with its parts. Every letter of the text is a byte at first
+  const plain = (s, way, set) => {
+    if (/base64/i.test(way)) s = atob(s.replace(/[^A-Za-z0-9+/]/g, ''));
+    else if (/quoted/i.test(way)) s = s.replace(/=\r?\n/g, '').replace(/=([0-9a-f]{2})/gi, (_, x) => String.fromCharCode(parseInt(x, 16)));
+    const b = Uint8Array.from(s, c => c.charCodeAt(0) & 255);
+    try {
+      return set ? new TextDecoder(set).decode(b) : lettered(b);
+    } catch {
+      return lettered(b);
+    }
+  };
+  const name = s => plain(s.replace(/\?=\s+=\?/g, '?==?').replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi, (_, set, way, x) => unescape(encodeURIComponent(plain(way.toLowerCase() === 'b' ? x : x.replace(/_/g, ' '), way.toLowerCase() === 'b' ? 'base64' : 'quoted', set)))));
+  const part = s => {
+    const cut = /\r?\n\r?\n/.exec(s), head = (cut ? s.slice(0, cut.index) : s).replace(/\r?\n[ \t]+/g, ' '), body = cut ? s.slice(cut.index + cut[0].length) : '';
+    const get = n => new RegExp(`^${n}:[ \\t]*(.*)$`, 'im').exec(head)?.[1].trim() || '', kind = get('Content-Type') || 'text/plain', edge = /boundary="?([^";]+)/i.exec(kind)?.[1];
+    if (edge) {
+      const all = ('\n' + body).split(new RegExp(`\\r?\\n--${edge.replace(/[^\w]/g, '\\$&')}`)).slice(1).filter(x => !x.startsWith('--')).map(x => part(x.replace(/^[ \t]*\r?\n/, '')));
+      return {get, html: false, text: /^multipart\/alternative/i.test(kind) ? (all.find(p => !p.html && p.text.trim()) || all[0])?.text || '' : all.map(p => p.text).filter(Boolean).join('\n\n')};
+    }
+    const file = /name="?([^";]+)/i.exec(get('Content-Disposition') + ';' + kind)?.[1], html = /^text\/html/i.test(kind);
+    if (file || !/^text\//i.test(kind)) return {get, html, text: file ? `(attached: ${name(file)})` : ''};
+    const text = plain(body, get('Content-Transfer-Encoding'), /charset="?([^";\s]+)/i.exec(kind)?.[1]);
+    return {get, html, text: html ? prose(text).text : text};
+  };
+  const all = part(raw);
+  return ['From', 'To', 'Cc', 'Date', 'Subject'].map(n => all.get(n) && `${n}: ${name(all.get(n))}`).filter(Boolean).join('\n') + '\n\n' + all.text;
+}
+
+// What an archive or a folder holds becomes one file with a part for each of its files. What needs no help is read first.
+const HIDDEN = /(^|\/)(__MACOSX|\.[^/]+|Thumbs\.db|desktop\.ini|node_modules|__pycache__)(\/|$)|\/$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|bmp|tiff?|hei[cf]|avif)$/i;
+const PAPER = /\.(pdf|docx?|odt|rtf|rar|7z|xz|bz2|zst|cab)$/i;
+const MUTE = /\.(exe|dll|so|dylib|o|a|lib|obj|class|jar|pyc|wasm|bin|dat|iso|dmg|pkg|msi|apk|ttf|otf|woff2?|eot|mp3|m4a|aac|wav|aiff?|flac|ogg|mp4|m4v|mov|avi|mkv|webm|psd|ai|blend|sqlite3?|db|zdram|gguf|safetensors|onnx|pth?|ckpt|np[yz]|parquet|pkl)$/i;
+async function gather(f, all) { // all: [{name, size, open}]
+  all = all.filter(e => !HIDDEN.test(e.name));
+  if (!all.length) throw new Error(t('nothing'));
+  const top = /^[^/]+\//.exec(all[0].name)?.[0], bare = top && all.every(e => e.name.startsWith(top)) ? top.length : 0;
+  all = all.map(e => ({...e, name: e.name.slice(bare).replace(/[[\]\s]+/g, ' ')})).sort((a, b) => /^readme/i.test(b.name) - /^readme/i.test(a.name) || a.name.localeCompare(b.name, 'en', {numeric: true}));
+  const use = all.filter(e => !MUTE.test(e.name)).slice(0, 3000), later = e => PICTURE.test(e.name) || PAPER.test(e.name);
+  f.files = all.length;
+  f.pages = 1 + use.length;
+  f.list = [['', `Files in it: ${all.length}\n` + all.slice(0, 400).map(e => `${e.name} (${e.size < 1e5 ? Math.ceil(e.size / 1e3) + ' kB' : (e.size / 1e6).toFixed(1) + ' MB'})`).join('\n') + (all.length > 400 ? `\nand ${all.length - 400} more` : '')]];
+  let room = 3e7, shown = 0; // letters
+  for (const e of [...use.filter(e => !later(e)), ...use.filter(later)]) {
+    const p = {name: e.name.split('/').at(-1), list: [], picture: PICTURE.test(e.name), stop: f.stop, depth: (f.depth || 0) + 1};
+    let text = '';
+    if (room > 0) try {
+      await read(new File([await e.open()], p.name), p);
+      text = p.list.map(([title, s]) => title ? `[${title}]\n${s}` : s).join('\n\n');
+    } catch {}
+    f.stop.signal.throwIfAborted();
+    room -= text.length;
+    f.list[1 + use.indexOf(e)] = [e.name, text];
+    if (performance.now() - shown > 150) {
+      shown = performance.now();
+      chosen();
+      buttons();
+      await new Promise(done => setTimeout(done)); // somebody may be writing
+    }
+  }
+}
+// A folder that was dropped here.
+async function holds(folder, path = '') {
+  const out = [], from = folder.createReader();
+  for (let some; (some = await new Promise((done, no) => from.readEntries(done, no))).length;) for (const e of some) {
+    if (HIDDEN.test(e.name) || out.length > 20000) continue;
+    if (e.isDirectory) out.push(...await holds(e, path + e.name + '/'));
+    else {
+      const file = await new Promise((done, no) => e.file(done, no));
+      out.push({name: path + e.name, size: file.size, open: async () => file});
+    }
+  }
+  return out;
+}
 
 const READER = {it: {'the file is empty': 'il file è vuoto', 'the file cannot be read': 'non riesco a leggere questo file', 'this file cannot be read': 'non riesco a leggere questo file', 'this picture cannot be read': 'non riesco a leggere questa immagine', 'this PDF asks for a password': 'questo PDF chiede una password',
   'this PDF is damaged': 'questo PDF è danneggiato', 'this PDF has no pages': 'questo PDF non ha pagine', 'this document cannot be opened': 'non riesco ad aprire questo documento'}}; // what zerodram-reader may answer
 const tidy = x => x.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 async function read(file, f) {
-  if (f.picture) f.thumb = await small(file).catch(() => '');
+  if (file.holds) return gather(f, await file.holds);
+  if (f.picture && !f.depth) f.thumb = await small(file).catch(() => '');
   const finish = all => {
     f.list = all.map(([title, x]) => [title, tidy(x)]);
     f.pages = all.length;
     if (!usable(f)) throw new Error(t('nothing'));
   };
-  if (/\.(doc|xls|ppt)[xm]$|\.od[tsp]$/i.test(file.name) && window.DecompressionStream) return finish(await office(file).catch(() => {
-    throw new Error(t('broken'));
-  }));
-  if (!f.picture && !/\.(pdf|docx?|odt|rtf)$/i.test(file.name) && file.size < 2e7) {
+  const head = new Uint8Array(await file.slice(0, 512).arrayBuffer()), begins = (...x) => x.every((b, i) => head[i] === b), tar = () => lettered(head.subarray(257, 262)) === 'ustar';
+  if (window.DecompressionStream && !f.picture && (f.depth || 0) < 3) {
+    if (begins(0x50, 0x4b, 3, 4)) {
+      let all = null;
+      try {
+        all = unzip(await inside(file));
+      } catch {} // the reader may know it
+      if (all) {
+        const has = within(all), kind = ['content.xml', 'word/document.xml', 'xl/workbook.xml', 'ppt/presentation.xml'].some(has) ? office : has('META-INF/container.xml') && has('mimetype') ? epub
+          : has('Index.zip') || has('Index/Document.iwa') ? apple : null;
+        if (!kind) return gather(f, all);
+        const out = await kind(all, f).catch(e => {
+          f.stop.signal.throwIfAborted();
+          throw new Error(e.message === t('locked') ? e.message : t('broken'));
+        });
+        return out && finish(out);
+      }
+      if (/\.(doc|xls|ppt)[xm]$|\.od[tsp]$/i.test(file.name)) throw new Error(t('broken'));
+    }
+    if (tar()) return gather(f, untar(await inside(file)));
+    if (begins(0x1f, 0x8b)) return read(new File([await unpacked(await inside(file), 'gzip', 1e9)], file.name.replace(/\.tgz$/i, '.tar').replace(/\.gz$/i, '')), Object.assign(f, {depth: (f.depth || 0) + 1}));
+  }
+  if (!f.picture && !PAPER.test(file.name) && file.size < 2e7) {
     const raw = await file.arrayBuffer();
     for (const kind of ['utf-8', 'utf-16', 'windows-1252']) try {
-      const text = new TextDecoder(kind, {fatal: true}).decode(raw);
-      if (!/[\0-\x08\x0e-\x1a]/.test(text) && !(kind === 'utf-16' && /[\ue000-\uf8ff\ufffe]/.test(text))) return void (f.list = [['', text.trim()]]);
+      let text = new TextDecoder(kind, {fatal: true}).decode(raw);
+      if (/[\0-\x08\x0e-\x1a]/.test(text) || kind === 'utf-16' && /[\ue000-\uf8ff\ufffe]/.test(text)) continue;
+      if (/\.ipynb$/i.test(file.name)) try {
+        text = notebook(JSON.parse(text));
+      } catch {}
+      if (/\.eml$/i.test(file.name)) text = mail(new Uint8Array(raw).reduce((s, b) => s + String.fromCharCode(b), ''));
+      if (/\.x?html?$/i.test(file.name) && text.length > 3e4) text = prose(text).text || text; // a page that was saved, not one that somebody writes
+      return void (f.list = [['', text.trim()]]);
     } catch {}
   }
+  if (f.depth && !f.picture && !PAPER.test(file.name)) throw new Error(t('nothing'));
   if (!engine?.reader) throw new Error(t('noreader', file.name));
   const r = await call('/read', file, f.stop.signal), from = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  const all = []; // the files of an archive
   let shown = 0;
   for (let rest = ''; ;) {
     const {done, value} = await from.read();
@@ -2541,17 +2759,25 @@ async function read(file, f) {
     for (let i; (i = rest.indexOf('\n')) >= 0; rest = rest.slice(i + 1)) { // pages with a text come first, then those that have to be recognised
       const p = JSON.parse(rest.slice(0, i));
       if (p.error) throw new Error(READER[LANG]?.[p.error] || p.error);
+      if (p.name) {
+        all.push({name: p.name, size: p.size, open: async () => {
+          if (!p.bytes && p.size) throw new Error(t('broken'));
+          return new Blob([Uint8Array.from(atob(p.bytes), c => c.charCodeAt(0))]);
+        }});
+        continue;
+      }
       f.list[p.page - 1] = ['page ' + p.page, tidy(p.text)];
       f.pages = p.pages;
     }
     if (performance.now() - shown > 150) (shown = performance.now(), chosen(), buttons());
   }
+  if (all.length) return gather(f, all);
   if (!usable(f)) throw new Error(t('nothing'));
 }
 function take(from) {
   if (shopping()) view = 'talk', draw();
   for (const file of from) {
-    const f = {name: file.name, list: [], picture: /^image\/(?!svg)/.test(file.type) || /\.(heic|heif|tiff?)$/i.test(file.name), stop: new AbortController()};
+    const f = {name: file.name, list: [], picture: !file.holds && (/^image\/(?!svg)/.test(file.type) || PICTURE.test(file.name)), stop: new AbortController()};
     files = [...files, f];
     f.end = read(file, f).catch(e => f.error = usable(f) ? '' : reason(e)).finally(() => {
       f.ready = true;
@@ -2773,7 +2999,8 @@ document.ondragleave = e => e.relatedTarget || $('ask').classList.remove('drop')
 document.ondrop = e => {
   e.preventDefault();
   $('ask').classList.remove('drop');
-  take(e.dataTransfer.files);
+  const all = [...e.dataTransfer.items].map(x => [x.webkitGetAsEntry?.(), x.getAsFile()]);
+  take(all.map(([entry, file]) => entry?.isDirectory ? {name: entry.name, holds: holds(entry)} : file).filter(Boolean));
 };
 document.onkeydown = e => {
   const command = e.metaKey || e.ctrlKey;

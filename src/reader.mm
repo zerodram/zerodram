@@ -25,8 +25,36 @@
 #include <thread>
 #include <vector>
 
-// In the system, but not in its headers.
-extern "C" __attribute__((weak_import)) int sandbox_init_with_parameters(const char* rules, uint64_t flags, const char* const* more, char** problem);
+// In the system, but not in its headers: libarchive among them.
+struct archive;
+struct archive_entry;
+extern "C" {
+__attribute__((weak_import)) int sandbox_init_with_parameters(const char* rules, uint64_t flags, const char* const* more, char** problem);
+archive* archive_read_new();
+int archive_read_free(archive*);
+int archive_read_open_memory(archive*, const void*, size_t);
+int archive_read_next_header(archive*, archive_entry**);
+ssize_t archive_read_data(archive*, void*, size_t);
+int archive_format(archive*);
+const char* archive_entry_pathname_utf8(archive_entry*);
+const char* archive_entry_pathname(archive_entry*);
+int64_t archive_entry_size(archive_entry*);
+int archive_entry_size_is_set(archive_entry*);
+mode_t archive_entry_filetype(archive_entry*);
+int archive_read_support_filter_gzip(archive*);
+int archive_read_support_filter_bzip2(archive*);
+int archive_read_support_filter_xz(archive*);
+int archive_read_support_filter_lzma(archive*);
+int archive_read_support_filter_zstd(archive*) __attribute__((weak_import));
+int archive_read_support_filter_lz4(archive*) __attribute__((weak_import));
+int archive_read_support_format_zip(archive*);
+int archive_read_support_format_7zip(archive*);
+int archive_read_support_format_rar(archive*);
+int archive_read_support_format_rar5(archive*) __attribute__((weak_import));
+int archive_read_support_format_tar(archive*);
+int archive_read_support_format_cab(archive*);
+int archive_read_support_format_raw(archive*);
+}
 
 namespace {
 constexpr NSUInteger PAGES = 2000;
@@ -388,6 +416,51 @@ int office(NSData* data, NSString* ending) {
     say(@{@"page" : @1, @"pages" : @1, @"text" : plain, @"seen" : @NO});
     return 0;
 }
+// The files in an archive, one line for each. The page opens the common kinds itself, see src/page.inc. This process has no way to
+// the network and writes nowhere, so a damaged archive can do no harm.
+int unpack(NSData* data, NSString* name) {
+    constexpr int64_t MOST = 100 << 20, ALL = 400 << 20; // bytes of one file, and of all of them. Of larger ones only the name is said
+    constexpr int RAW = 0x90000;
+    archive* const a = archive_read_new();
+    for (const auto f : {archive_read_support_filter_gzip, archive_read_support_filter_bzip2, archive_read_support_filter_xz, archive_read_support_filter_lzma,
+                         archive_read_support_filter_zstd, archive_read_support_filter_lz4, archive_read_support_format_zip, archive_read_support_format_7zip,
+                         archive_read_support_format_rar, archive_read_support_format_rar5, archive_read_support_format_tar, archive_read_support_format_cab,
+                         archive_read_support_format_raw}) // a single file that is only compressed
+        if (f) f(a);
+    if (archive_read_open_memory(a, data.bytes, data.length)) return refuse(@"this archive cannot be opened");
+    int64_t all = 0;
+    int count = 0;
+    bool bad = false;
+    for (archive_entry* e; !bad && count < 20000;) @autoreleasepool {
+            const int r = archive_read_next_header(a, &e);
+            if (r == 1) break;           // the end
+            if (r < -20) bad = true;     // damaged
+            if (bad || archive_entry_filetype(e) != S_IFREG) continue;
+            const char* const path = archive_entry_pathname_utf8(e) ?: archive_entry_pathname(e);
+            NSString* const called = archive_format(a) == RAW ? name.stringByDeletingPathExtension : path ? @(path) : nil;
+            int64_t size = archive_entry_size_is_set(e) ? archive_entry_size(e) : 0;
+            NSMutableData* const content = [NSMutableData data];
+            bool whole = size <= MOST && all + size <= ALL;
+            static char block[1 << 16];
+            while (whole) {
+                const ssize_t n = archive_read_data(a, block, sizeof block);
+                if (n <= 0) {
+                    whole = !n;
+                    break;
+                }
+                [content appendBytes:block length:size_t(n)];
+                whole = int64_t(content.length) <= MOST && all + int64_t(content.length) <= ALL;
+            }
+            if (whole) size = int64_t(content.length), all += size;
+            if (!called.length) continue;
+            count++;
+            NSMutableDictionary* const line = [@{@"name" : called, @"size" : @(size)} mutableCopy];
+            if (whole) line[@"bytes"] = [content base64EncodedStringWithOptions:0];
+            say(line);
+        }
+    archive_read_free(a);
+    return count ? 0 : refuse(@"this archive cannot be opened");
+}
 } // namespace
 
 int main(int n, char** v) {
@@ -422,6 +495,8 @@ int main(int n, char** v) {
         NSString* const ending = (@(v[1]) ?: @"").pathExtension.lowercaseString;
         const auto begins = [&](const char* with) { return size_t(s.st_size) >= strlen(with) && !memcmp(p, with, strlen(with)); };
         if (begins("%PDF") || [ending isEqualToString:@"pdf"]) return pdf(data);
+        for (const char* const x : {"Rar!\x1a\x07", "7z\xbc\xaf\x27\x1c", "\xfd" "7zXZ", "BZh", "\x28\xb5\x2f\xfd", "\x04\x22\x4d\x18", "MSCF", "PK\x03\x04", "\x1f\x8b"})
+            if (begins(x) && ![ending isEqualToString:@"docx"] && ![ending isEqualToString:@"odt"]) return unpack(data, @(v[1]) ?: @"");
         if ([@[ @"rtf", @"doc", @"docx", @"odt" ] containsObject:ending]) return office(data, ending);
         return picture(data);
     }
