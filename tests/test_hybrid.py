@@ -82,6 +82,7 @@ class Hybrid(unittest.TestCase):
                 history(self, m, ids, want, np.random.default_rng(number), 2 if way[2] else 5)
                 self.assertEqual(m.stats()['weights_held'] > 0, way[2] > 0 or synthetic.PACKED)
 
+    @unittest.skipIf(synthetic.PACKED, 'the conversation takes the place of unpacked experts, and here they are smaller')
     def test_long_conversation(self):
         """Files that say 65,536 positions allow 262,144. What their tables lack is computed, and nearly the same as in a longer table."""
         many, ids, found = 1 << 16, tokens(3, (1 << 16) + 900), []

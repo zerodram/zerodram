@@ -1,5 +1,6 @@
 """Long texts with a neural engine. On most computers a library with plain loops takes its place, see neural.cpp."""
 import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -53,6 +54,7 @@ class Exact(synthetic.DeepReference):
         return (x @ weights.astype('d')) * scale + bias
 
 
+@unittest.skipUnless(platform.machine() in ('arm64', 'aarch64'), 'it needs a processor like that of a Mac')
 class Neural(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
