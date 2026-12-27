@@ -4,7 +4,10 @@
 #import <CoreVideo/CoreVideo.h>
 #import <Foundation/Foundation.h>
 #include <array>
+#include <chrono>
+#include <condition_variable>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <string>
@@ -94,7 +97,14 @@ public:
 
     const char* product(const Sheet& x, const Sheet& w, const Sheet& y, int parts) override {
         @autoreleasepool {
-            MLModel* const m = program({x.rows, x.columns, w.columns, parts});
+            MLModel* m = nil;
+            {
+                std::unique_lock<std::mutex> g(desk->lock);
+                const std::shared_ptr<Program> p = program({x.rows, x.columns, w.columns, parts});
+                p->idle = 0;
+                if (!desk->change.wait_for(g, std::chrono::duration<double>(PATIENCE), [&] { return p->state != Program::LOADS; })) return LATE;
+                m = p->model;
+            }
             if (!m) return "the neural engine cannot compute this";
             Room* const all[] = {static_cast<Room*>(x.own), static_cast<Room*>(w.own), static_cast<Room*>(y.own)};
             NSDictionary* const in = @{@"x" : view(x, parts), @"w" : view(w, parts)};
@@ -112,10 +122,22 @@ public:
     }
 
     void rest() override {
-        @autoreleasepool {
-            std::lock_guard<std::mutex> g(lock);
-            programs.clear();
-        }
+        std::vector<MLModel*> old; // they go when nobody waits for the lock
+        std::lock_guard<std::mutex> g(desk->lock);
+        for (auto& [k, p] : desk->programs)
+            if (p->state == Program::READY) {
+                old.push_back(std::exchange(p->model, nil));
+                p->state = Program::RESTS;
+                p->idle++;
+            }
+    }
+
+    void wake() override {
+        std::vector<Key> usual;
+        std::lock_guard<std::mutex> g(desk->lock);
+        for (auto& [k, p] : desk->programs)
+            if (p->state == Program::RESTS && p->idle <= 3) usual.push_back(k); // one of the last three texts has used it
+        for (const Key& k : usual) program(k);
     }
 
 private:
@@ -135,43 +157,60 @@ private:
         return a;
     }
 
-    MLModel* program(const Key& k) {
-        std::lock_guard<std::mutex> g(lock);
-        const auto i = programs.find(k);
-        if (i != programs.end()) return i->second;
+    struct Program {
+        enum State { RESTS, LOADS, READY, NEVER } state = RESTS;
+        MLModel* model = nil;
+        bool sure = false; // the neural engine can compute it
+        int idle = 0;      // so many texts have not used it
+    };
+    struct Desk { // stays as long as something loads
+        std::mutex lock;
+        std::condition_variable change;
+        std::map<Key, std::shared_ptr<Program>> programs;
+    };
+    static constexpr double PATIENCE = 1.5; // seconds. Mostly it takes 20 milliseconds, and 100 for the first time
+
+    // The lock of the desk is taken. Several programs load at the same time: that takes a third of the time.
+    std::shared_ptr<Program> program(const Key& k) {
+        std::shared_ptr<Program>& p = desk->programs[k];
+        if (!p) p = std::make_shared<Program>();
+        if (p->state == Program::RESTS) {
+            p->state = Program::LOADS;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), [desk = desk, p, k, sure = p->sure] { load(desk, p, k, sure); });
+        }
+        return p;
+    }
+
+    static void load(std::shared_ptr<Desk> desk, std::shared_ptr<Program> p, const Key& k, bool sure) {
         const auto [rows, inputs, columns, parts] = k;
         const std::string text = write({parts, rows / parts, inputs}, {parts, inputs, columns}, {parts, rows / parts, columns});
-        NSError* e = nil;
-        MLModelAsset* const asset = [MLModelAsset modelAssetWithSpecificationData:[NSData dataWithBytes:text.data() length:text.size()] error:&e];
+        const auto end = [desk, p](MLModel* m) {
+            std::lock_guard<std::mutex> g(desk->lock);
+            p->model = m;
+            p->sure = m;
+            p->state = m ? Program::READY : Program::NEVER;
+            desk->change.notify_all();
+        };
+        MLModelAsset* const asset = [MLModelAsset modelAssetWithSpecificationData:[NSData dataWithBytes:text.data() length:text.size()] error:nil];
+        if (!asset) return end(nil);
         MLModelConfiguration* const c = [MLModelConfiguration new];
         c.computeUnits = MLComputeUnitsCPUAndNeuralEngine;
-        __block MLModel* model = nil;
-        __block bool there = false;
-        dispatch_semaphore_t done = dispatch_semaphore_create(0);
-        if (asset) {
-            [MLModel loadModelAsset:asset configuration:c completionHandler:^(MLModel* m, NSError*) {
-                model = m;
-                dispatch_semaphore_signal(done);
-            }];
-            dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
-        }
-        // The system decides who computes it. The processor would be less exact, and slower than the engine's own code.
-        if (model) {
+        [MLModel loadModelAsset:asset configuration:c completionHandler:^(MLModel* m, NSError*) {
+            if (!m || sure) return end(m);
+            // The system decides who computes it. The processor would be less exact, and slower than the engine's own code.
             [MLComputePlan loadModelAsset:asset configuration:c completionHandler:^(MLComputePlan* plan, NSError*) {
-                there = plan;
+                bool there = plan;
                 for (MLModelStructureProgramOperation* o in plan.modelStructure.program.functions[@"main"].block.operations) {
                     MLComputePlanDeviceUsage* const u = [plan computeDeviceUsageForMLProgramOperation:o];
                     if (u && ![o.operatorName containsString:@"const"] && ![u.preferredComputeDevice isKindOfClass:MLNeuralEngineComputeDevice.class]) there = false;
                 }
-                dispatch_semaphore_signal(done);
+                end(there ? m : nil);
             }];
-            dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
-        }
-        return programs[k] = there ? model : nil;
+        }];
     }
 
-    std::mutex lock;
-    std::map<Key, MLModel*> programs;
+    const std::shared_ptr<Desk> desk = std::make_shared<Desk>();
+    std::mutex lock; // of the rooms
     std::set<Room*> rooms;
 };
 } // namespace

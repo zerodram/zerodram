@@ -15,7 +15,8 @@
 namespace zd {
 namespace {
 constexpr size_t PART = 1 << 20; // a state is read and written in pieces of this size
-constexpr const char* END = ".read";
+constexpr const char *END = ".read", *SEEN = ".seen"; // how the names of the files end
+constexpr int64_t ALL_SEEN = 64 << 20;               // bytes for all texts that were recognised
 
 struct Head {
     char magic[8];
@@ -74,13 +75,13 @@ struct Entry {
     double used;
 };
 
-std::vector<Entry> entries(const std::string& folder) {
+std::vector<Entry> entries(const std::string& folder, const char* end = END) {
     std::vector<Entry> v;
     if (DIR* const d = opendir(folder.c_str())) {
         while (const dirent* e = readdir(d)) {
             const std::string name = e->d_name;
             struct stat s;
-            if (name.size() <= std::strlen(END) || name.compare(name.size() - std::strlen(END), std::string::npos, END)) continue;
+            if (name.size() <= std::strlen(end) || name.compare(name.size() - std::strlen(end), std::string::npos, end)) continue;
             const std::string path = folder + "/" + name;
             if (stat(path.c_str(), &s) || !S_ISREG(s.st_mode)) continue;
 #if defined(__APPLE__)
@@ -101,6 +102,19 @@ bool make_folder(const std::string& path) {
         mkdir(path.substr(0, at).c_str(), 0700); // it may be there already
     }
     return !access(path.c_str(), W_OK);
+}
+
+// A file with a text that was recognised.
+struct Seen {
+    char magic[8];
+    uint8_t who[32], sum[32]; // of the text
+};
+constexpr char MAGIC_SEEN[9] = "ZDSEEN01";
+
+std::string hex(const std::string& digest) {
+    char o[33];
+    for (size_t i = 0; i < 16; i++) std::snprintf(o + 2 * i, 3, "%02x", uint8_t(digest[i]));
+    return o;
 }
 
 int64_t room(const std::string& folder) {
@@ -268,9 +282,7 @@ void Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, co
             x.add(m.h.digest, 32);
             x.add(reinterpret_cast<const uint8_t*>(t.token.data()), t.token.size() * 4);
         });
-        char hex[33];
-        for (size_t i = 0; i < 16; i++) std::snprintf(hex + 2 * i, 3, "%02x", uint8_t(name[i]));
-        t.path = folder + "/" + hex + END;
+        t.path = folder + "/" + hex(name) + END;
         path = t.path + ".new";
         const File file(open(path.c_str(), O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600));
         need(file.f >= 0, "no file");
@@ -330,11 +342,56 @@ void Shelf::forget(const std::string& folder, const std::string* who) {
         }
         unlink(e.path.c_str());
     }
+    for (const Entry& e : entries(folder, SEEN)) {
+        const File file(open(e.path.c_str(), O_RDONLY | O_CLOEXEC));
+        Seen h;
+        if (!who || file.f < 0 || pread(file.f, &h, sizeof h, 0) != ssize_t(sizeof h) || !std::memcmp(h.who, from.data(), 32)) unlink(e.path.c_str());
+    }
 }
 
 int64_t Shelf::size(const std::string& folder) {
     int64_t n = 0;
-    for (const Entry& e : entries(folder)) n += e.bytes;
+    for (const char* const end : {END, SEEN})
+        for (const Entry& e : entries(folder, end)) n += e.bytes;
     return n;
+}
+
+std::string Shelf::recognised(const std::string& folder, const std::string& key) {
+    const std::string path = folder + "/" + hex(known_as(key)) + SEEN;
+    const File file(open(path.c_str(), O_RDONLY | O_CLOEXEC));
+    struct stat s;
+    Seen h;
+    if (file.f < 0 || fstat(file.f, &s) || s.st_size <= off_t(sizeof h) || s.st_size > ALL_SEEN) return "";
+    std::string text(size_t(s.st_size) - sizeof h, '\0');
+    try {
+        transfer(file.f, false, reinterpret_cast<uint8_t*>(&h), sizeof h, 0, "damaged");
+        transfer(file.f, false, reinterpret_cast<uint8_t*>(text.data()), text.size(), sizeof h, "damaged");
+    } catch (const std::exception&) { return ""; }
+    if (std::memcmp(h.magic, MAGIC_SEEN, 8) || std::memcmp(h.sum, known_as(text).data(), 32)) return "";
+    utimes(path.c_str(), nullptr); // it was used now
+    return text;
+}
+
+void Shelf::recognised(const std::string& folder, const std::string& key, const std::string& who, const std::string& text) {
+    if (folder.empty() || int64_t(text.size()) > ALL_SEEN / 4 || !make_folder(folder)) return;
+    std::vector<Entry> there = entries(folder, SEEN);
+    int64_t used = int64_t(text.size());
+    for (const Entry& e : there) used += e.bytes;
+    for (size_t i = 0; i < there.size() && used > ALL_SEEN; i++) {
+        used -= there[i].bytes;
+        unlink(there[i].path.c_str());
+    }
+    Seen h;
+    std::memcpy(h.magic, MAGIC_SEEN, 8);
+    std::memcpy(h.who, known_as(who).data(), 32);
+    std::memcpy(h.sum, known_as(text).data(), 32);
+    const std::string path = folder + "/" + hex(known_as(key)) + SEEN, part = path + ".new";
+    try {
+        const File file(open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600));
+        need(file.f >= 0, "no file");
+        transfer(file.f, true, reinterpret_cast<uint8_t*>(&h), sizeof h, 0, "no room");
+        transfer(file.f, true, reinterpret_cast<uint8_t*>(const_cast<char*>(text.data())), text.size(), sizeof h, "no room");
+        need(!std::rename(part.c_str(), path.c_str()), "no file");
+    } catch (const std::exception&) { unlink(part.c_str()); }
 }
 } // namespace zd

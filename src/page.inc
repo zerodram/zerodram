@@ -1042,13 +1042,13 @@ if (!settings.since) Object.assign(settings, {since: 3.3, max_tokens: settings.m
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
 const app = window.webkit?.messageHandlers?.app; // the app for the Mac does what a page cannot do itself
 
-async function call(path, body, signal) {
+async function call(path, body, signal, more) { // more: headers
   const file = body instanceof Blob;
   const r = await fetch(path, {method: body ? 'POST' : 'GET', signal, body: file ? body : body && JSON.stringify(body),
-    headers: {...(body && {'Content-Type': file ? 'application/octet-stream' : 'application/json'}), ...(file && {'X-Name': encodeURIComponent(body.name)}), ...(key && {Authorization: 'Bearer ' + key})}});
+    headers: {...(body && {'Content-Type': file ? 'application/octet-stream' : 'application/json'}), ...(file && {'X-Name': encodeURIComponent(body.name)}), ...more, ...(key && {Authorization: 'Bearer ' + key})}});
   if (r.status === 401) {
     await login();
-    return call(path, body, signal);
+    return call(path, body, signal, more);
   }
   if (!r.ok) throw failure((await r.json().catch(() => null))?.error || {message: r.statusText});
   return r;
@@ -1561,6 +1561,7 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   if (!me.read && before.length && JSON.stringify(before).length > 2500) {} // the chat comes first
   else if (words && words !== me.words && !(me.rounds > 2) && (open.length || gone.length)) {
     me.words = words;
+    await Promise.all(mine.map(f => !f.ready && f.end && enough(f, text, f, 1.5, run.stop.signal)));
     if (open.length) parts = (await extracts(all, text, Math.min(1200, room, .2 * engine.settings.context), {later: me.parts.length > 0 || !mine.length, given: have})).map(p => ({...p, best: true}));
     parts.push(...await recall(gone, text, few, new Set([...back, ...me.parts.flatMap(p => p.earlier ? p.keys : [])])));
     run.best = parts.length > 0;
@@ -1636,7 +1637,7 @@ async function answer(x, up, first, more) { // more: this answer goes on
     if (total(x, up.id) > .4 * engine?.settings?.context) await count(x, up.id).catch(() => {}); // near the end an estimate is not enough
     if (pressing || narrow(x, up)) await clear(x, up, me, n);
     if (up.seek) {
-      await Promise.race([Promise.all((up.files || []).map(f => arriving.get(f))), new Promise(done => setTimeout(done, 4000))]); // pages that are still being recognised
+      await Promise.all((up.files || []).map(f => arriving.has(f) && enough(f, up.text, arriving.get(f), f.files ? 2 : 4, stop.signal)));
       await seek(x, up, stop.signal);
       me.seeks = false;
       if (talk === x) draw();
@@ -1699,7 +1700,33 @@ async function ask(x, up) { // as many answers as wanted. The others start when 
   if (talk === x) draw();
 }
 
-const arriving = new WeakMap(); // a file of a message -> the end of its reading
+const arriving = new WeakMap(); // a file of a message -> {end: of its reading, key: its name for the reader}
+const glimpses = new WeakMap(); // f.list -> what a quick look has found on pages that are still being recognised
+// A question need not wait until all pages have been recognised, only for those that have to do with it. They come first then.
+async function enough(f, text, {end, key}, seconds, signal) {
+  const faint = glimpses.get(f.list) || [], late = performance.now() + 1000 * seconds, aim = wish(text);
+  let over = false;
+  end.then(() => over = true);
+  const until = async test => {
+    while (!over && !test() && performance.now() < late) {
+      await Promise.race([end, new Promise(done => setTimeout(done, 20))]);
+      signal.throwIfAborted();
+    }
+    return !over && performance.now() < late;
+  };
+  const all = () => Array.from({length: f.pages || 0}, (_, i) => f.list[i] || faint[i]);
+  if (!await until(() => f.pages && (f.whole || aim?.all ? false : all().every(Boolean)))) return;
+  let pages = [], size = 0;
+  if (aim) for (const [i, [, s]] of all().entries()) { // it begins at the beginning
+    if ((size += s.length / 3) > 1.5 * aim.parts) break;
+    pages.push(i);
+  }
+  else pages = (await extracts([{name: f.name, pages: f.pages, list: all()}], text, PASSAGES)).flatMap(p => p.ids.map(id => Math.floor(id / 1e5)));
+  pages = [...new Set(pages)].filter(i => !f.list[i]);
+  if (!pages.length) return;
+  call('/read/first', {read: key, pages: pages.map(i => i + 1)}, signal).catch(() => {});
+  await until(() => pages.every(i => f.list[i]));
+}
 const lines = new Map(); // conversation -> messages that wait for the end of the answer that is being written
 function send() {
   if (!ready()) return;
@@ -1708,7 +1735,7 @@ function send() {
   const soon = run?.text && along(run) > (run.best ? .4 : .55), read = early?.x === talk && early.id === placed(talk) ? soon ? run.parts : early.parts : [];
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
-  for (const [f, copy] of same) if (!f.ready) (arriving.set(copy, f.end), f.copy = copy);
+  for (const [f, copy] of same) if (!f.ready) (arriving.set(copy, f), f.copy = copy);
   files = [];
   $('text').value = '';
   size();
@@ -2749,7 +2776,9 @@ async function read(file, f) {
   }
   if (f.depth && !f.picture && !PAPER.test(file.name)) throw new Error(t('nothing'));
   if (!engine?.reader) throw new Error(t('noreader', file.name));
-  const r = await call('/read', file, f.stop.signal), from = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  f.key = `${Date.now()}-${Math.random()}`;
+  const r = await call('/read', file, f.stop.signal, {'X-Read': f.key, ...(talk && {'X-User': talk.id}), ...((!settings.shelf || talk?.temporary) && {'X-Keep': 'no'})}), from = r.body.pipeThrough(new TextDecoderStream()).getReader(), faint = [];
+  glimpses.set(f.list, faint);
   const all = []; // the files of an archive
   let shown = 0;
   for (let rest = ''; ;) {
@@ -2766,7 +2795,7 @@ async function read(file, f) {
         }});
         continue;
       }
-      f.list[p.page - 1] = ['page ' + p.page, tidy(p.text)];
+      (p.rough ? faint : f.list)[p.page - 1] = ['page ' + p.page, tidy(p.text)];
       f.pages = p.pages;
     }
     if (performance.now() - shown > 150) (shown = performance.now(), chosen(), buttons());

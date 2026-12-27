@@ -22,8 +22,14 @@ public:
     // y = x w. The processor must not touch the sheets meanwhile, except for w, which it may read. parts: so many products at
     // once, and each has its part of the rows of all three.
     virtual const char* product(const Sheet& x, const Sheet& w, const Sheet& y, int parts = 1) = 0;
-    // No more products for a while. The next ones begin some milliseconds later, but nothing takes memory until then.
+    // No more products for a while: nothing takes memory until then. wake(): there will be some soon, most likely like the ones
+    // before. It returns at once.
     virtual void rest() = 0;
+    virtual void wake() = 0;
+
+    // After an installation or an update the system may need half a minute until it has prepared everything, and others may wait
+    // for the same service. product() says this instead of waiting for it. Later it may be ready.
+    static constexpr const char* LATE = "the neural engine is not ready yet";
 };
 } // namespace zd
 

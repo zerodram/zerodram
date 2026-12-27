@@ -26,6 +26,7 @@
 #include <poll.h>
 #include <random>
 #include <sys/socket.h>
+#include <sys/utsname.h>
 
 namespace zd {
 namespace {
@@ -431,6 +432,11 @@ public:
         return access(path.c_str(), X_OK) ? std::string() : path;
     }();
     std::timed_mutex desk; // one document at a time
+    struct {
+        std::mutex lock;
+        std::string name; // of the reading, see Desk::first
+        int wishes = -1;  // a pipe to the reader
+    } now;
     const bool fixed; // other computers can reach the server, so its settings stay as they are
 
 private:
@@ -515,9 +521,10 @@ private:
         if (at == "/library" && post) fetch(body(r));
         if (at == "/library" && (get || post)) return json(house.library.describe());
         if (at == "/read" && post) return read(r);
+        if (at == "/read/first" && post) return first(body(r)), json("{}");
         if (at == "/web" && post) return web(body(r), keep);
         const bool tokens = at == "/engine/tokens";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/web" ||
+        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/web" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && at != "/health" && at != "/v1/models" && at != "/engine/experts")
@@ -676,23 +683,75 @@ private:
         std::unique_lock<std::timed_mutex> turn(house.desk, std::defer_lock);
         while (!turn.try_lock_for(std::chrono::milliseconds(200)))
             if (line.gone()) return false;
-        lseek(r.file->n, 0, SEEK_SET);
-        Child reader({house.reader, "./" + name.substr(name.rfind('/') + 1)}, r.file->n);
         if (!line.send("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nCache-Control: no-store\r\n"
                        "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"))
             return false;
-        std::string part(65536, '\0');
+        // Has it been recognised before? A new system may do it better.
+        const std::string folder = house.wanted().limits.shelf > 0 && r.get("x-keep") != "no" ? house.wanted().limits.folder : "";
+        std::string key;
+        if (!folder.empty()) {
+            Sha sha;
+            std::vector<uint8_t> some(4 << 20);
+            lseek(r.file->n, 0, SEEK_SET);
+            for (ssize_t k; (k = ::read(r.file->n, some.data(), some.size())) > 0;) sha.add(some.data(), size_t(k));
+            uint8_t sum[32];
+            sha.end(sum);
+            utsname system{};
+            uname(&system);
+            key = std::string(reinterpret_cast<const char*>(sum), 32) + system.release + "/1"; // of the way to recognise it
+            if (const std::string known = Shelf::recognised(folder, key); !known.empty()) return line.send(known), false;
+        }
+        lseek(r.file->n, 0, SEEK_SET);
+        int pipe_[2];
+        if (pipe(pipe_)) throw std::runtime_error("no pipe");
+        for (int f : pipe_) fcntl(f, F_SETFD, FD_CLOEXEC);
+        fcntl(pipe_[1], F_SETFL, O_NONBLOCK);
+        const std::unique_ptr<int, void (*)(int*)> listening(&pipe_[0], [](int* f) { close(*f); });
+        const auto wishes = [&](const std::string& name, int f) {
+            std::lock_guard<std::mutex> g(house.now.lock);
+            house.now.name = name;
+            if (house.now.wishes >= 0) close(house.now.wishes);
+            house.now.wishes = f;
+        };
+        wishes(std::string(r.get("x-read")), pipe_[1]);
+        const std::unique_ptr<const decltype(wishes), void (*)(const decltype(wishes)*)> end(&wishes, [](const auto* w) { (*w)("", -1); });
+        const auto start = std::chrono::steady_clock::now();
+        Child reader({house.reader, "./" + name.substr(name.rfind('/') + 1)}, r.file->n, pipe_[0]);
+        std::string part(65536, '\0'), all;
         bool any = false, broken = false;
         for (ssize_t k; (k = reader.read(part.data(), part.size(), .2)) != 0;) {
             if (line.gone() || (k > 0 && !line.send(std::string_view(part).substr(0, size_t(k))))) return false;
             if (k > 0) {
                 any = true;
                 broken = part[size_t(k) - 1] != '\n';
+                if (!key.empty()) all.append(part, 0, size_t(k));
             }
         }
         if (const int e = reader.wait(); e < 0 || !any || broken) // it has crashed
             line.send((broken ? "\n" : "") + std::string("{\"error\":\"this file cannot be read\"}\n"));
+        else if (!e && all.find("\"seen\":true") != all.npos && std::chrono::steady_clock::now() - start > std::chrono::seconds(1)) {
+            std::string sure; // without what was only a quick look
+            for (size_t a = 0, b; a < all.size(); a = b + 1) {
+                b = all.find('\n', a);
+                if (const std::string_view one = std::string_view(all).substr(a, b + 1 - a); one.find("\"rough\":true") == one.npos) sure += one;
+            }
+            Shelf::recognised(folder, key, std::string(r.get("x-user")), sure);
+        }
         return false;
+    }
+
+    // Some pages of the document that is being read are needed before the others.
+    void first(const Json& j) {
+        const Json *name = j.get("read"), *pages = j.get("pages");
+        if (!name || name->type != Json::TEXT || !pages || pages->type != Json::LIST || pages->list.size() > 1000) throw Refusal{400, "which pages?"};
+        std::string wish;
+        for (const Json& p : pages->list) {
+            if (p.type != Json::NUMBER || !(p.number >= 1 && p.number < 1e6)) throw Refusal{400, "a page is a number"};
+            wish += std::to_string(int(p.number)) + " ";
+        }
+        wish += "\n";
+        std::lock_guard<std::mutex> g(house.now.lock);
+        if (house.now.wishes >= 0 && house.now.name == name->text && ::write(house.now.wishes, wish.data(), wish.size()) < 0) {} // it has ended
     }
 
     // A page of the internet, as it came, for somebody at this computer. The browser would not let our page have it.

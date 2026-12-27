@@ -20,8 +20,8 @@ extern char** environ;
 
 namespace zd {
 namespace {
-// Its files, in the order of the numbers 0, 1, 2. -1: nothing.
-pid_t start(const std::vector<std::string>& words, const int (&files)[3]) {
+// Its files, in the order of the numbers 0, 1, 2. -1: nothing. more: number 3, or -1.
+pid_t start(const std::vector<std::string>& words, const int (&files)[3], int more = -1) {
     std::vector<char*> v;
     for (auto& w : words) v.push_back(const_cast<char*>(w.c_str()));
     v.push_back(nullptr);
@@ -34,6 +34,7 @@ pid_t start(const std::vector<std::string>& words, const int (&files)[3]) {
             posix_spawn_file_actions_addopen(&todo, i, "/dev/null", i ? O_WRONLY : O_RDONLY, 0);
         else
             posix_spawn_file_actions_adddup2(&todo, files[i], i);
+    if (more >= 0) posix_spawn_file_actions_adddup2(&todo, more, 3);
     // It starts with the usual signals, and with none of the other open files.
     sigset_t all, none;
     sigfillset(&all);
@@ -70,7 +71,7 @@ int ended(pid_t id, int how) {
 }
 } // namespace
 
-Child::Child(const std::vector<std::string>& v, int input) {
+Child::Child(const std::vector<std::string>& v, int input, int more) {
     int a[2], b[2];
     if (pipe(a)) throw std::runtime_error("no pipe");
     if (pipe(b)) {
@@ -81,7 +82,7 @@ Child::Child(const std::vector<std::string>& v, int input) {
     for (int f : {a[0], a[1], b[0], b[1]}) close_later(f);
     out = a[0];
     error = b[0];
-    id = start(v, {input, a[1], b[1]});
+    id = start(v, {input, a[1], b[1]}, more);
     close(a[1]);
     close(b[1]);
     if (id < 0) {

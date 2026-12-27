@@ -7,17 +7,22 @@
 // NAME tells the kind of the file. Every page becomes a line of JSON:
 //   {"page": 1, "pages": 3, "text": "..", "seen": true}      seen: the text comes from a picture of the page
 // or, if nothing can be read, {"error": ".."}. The pages of a PDF whose text is in the file come first: they take no time. The
-// others follow as soon as they are recognised, mostly in their order.
+// others follow as soon as they are recognised, mostly in their order. If there are many, a quick look at them comes first, with
+// "rough": true: it finds about two thirds of the words, enough to know which pages a question is about. The program that started
+// this one can then ask for some pages first: their numbers in a line on file 3, if that is a pipe.
 #import <AppKit/AppKit.h>
 #import <PDFKit/PDFKit.h>
 #import <Vision/Vision.h>
 #include <mach-o/dyld.h>
+#include <poll.h>
 #include <signal.h>
 #include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -29,6 +34,7 @@
 struct archive;
 struct archive_entry;
 extern "C" {
+__attribute__((weak_import)) bool _set_user_dir_suffix(const char* name);
 __attribute__((weak_import)) int sandbox_init_with_parameters(const char* rules, uint64_t flags, const char* const* more, char** problem);
 archive* archive_read_new();
 int archive_read_free(archive*);
@@ -61,7 +67,11 @@ constexpr NSUInteger PAGES = 2000;
 constexpr double SIDE = 2000;  // longest side in pixels of a page that is recognised. More takes longer, and finds nothing more
 constexpr NSUInteger FEW = 24; // a page with fewer letters is a scan
 constexpr size_t CREW = 3;     // pages that are recognised at the same time. The neural engine has enough to do then
+constexpr size_t MANY = 12;    // more pages than this get a quick look first, by so many threads:
+constexpr int LOOKS = 4;
+constexpr double PAUSE = 3; // so many seconds the others wait meanwhile: together both would take much longer
 
+bool wishes; // somebody may ask for pages on file 3
 FILE* out; // The frameworks print messages now and then. They go to the errors, not between these lines.
 
 void say(NSDictionary* d) {
@@ -181,30 +191,59 @@ NSString* lines(NSArray<VNRecognizedTextObservation*>* all) {
     return s;
 }
 
+// Those of the user first: the first one decides when a text is short.
+NSArray<NSString*>* languages(VNRecognizeTextRequest* r) {
+    static NSArray<NSString*>* const all = [&] {
+        NSArray<NSString*>* const known = [r supportedRecognitionLanguagesAndReturnError:nil];
+        NSMutableOrderedSet<NSString*>* const wanted = [NSMutableOrderedSet orderedSet];
+        for (NSString* mine in [NSLocale.preferredLanguages arrayByAddingObject:@"en-US"])
+            for (NSString* k in known)
+                if ([[k substringToIndex:2] isEqualToString:[mine substringToIndex:MIN(2u, mine.length)]]) [wanted addObject:k];
+        return wanted.array;
+    }();
+    return all;
+}
+
 // What is written in a picture. about: also codes, and what it shows.
 NSString* look(CGImageRef image, bool about) {
-    VNRecognizeTextRequest* const text = [VNRecognizeTextRequest new];
-    text.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
-    text.usesLanguageCorrection = about; // on scans it finds nothing more, but takes a third of the time and most of the work
-    if (@available(macOS 13.0, *)) text.automaticallyDetectsLanguage = YES;
-    // The language of the user first: it decides when a text is short.
-    NSError* e = nil;
-    NSArray<NSString*>* const known = [text supportedRecognitionLanguagesAndReturnError:&e];
-    NSMutableOrderedSet<NSString*>* const wanted = [NSMutableOrderedSet orderedSet];
-    for (NSString* mine in [NSLocale.preferredLanguages arrayByAddingObject:@"en-US"])
-        for (NSString* k in known)
-            if ([[k substringToIndex:2] isEqualToString:[mine substringToIndex:MIN(2u, mine.length)]]) [wanted addObject:k];
-    if (wanted.count) text.recognitionLanguages = wanted.array;
-    VNDetectBarcodesRequest* const codes = [VNDetectBarcodesRequest new];
-    VNClassifyImageRequest* const kinds = [VNClassifyImageRequest new];
     VNImageRequestHandler* const h = [[VNImageRequestHandler alloc] initWithCGImage:image options:@{}];
-    for (int i = 0; ![h performRequests:@[ text ] error:&e]; i++) {
-        NSLog(@"%@", e);
-        if (i == 2) return nil;
-        sleep(1);
+    // Which script is it? The system can find out line by line, but then it takes drawings and formulas for Arabic or Hindi, and what
+    // it needs for every script takes a quarter of a minute the first time. So it looks for the languages of the user and English
+    // first, and for others only if it finds nothing that it is sure of, and if the pages before had no such text either.
+    static std::atomic<int> known{0}; // so many pages with a text in these languages
+    static std::atomic<bool> other{false};
+    VNRecognizeTextRequest* text = nil;
+    NSUInteger sure = 0, unsure = 0; // letters
+    for (int any = other; any < 2; any++) {
+        VNRecognizeTextRequest* const now = [VNRecognizeTextRequest new];
+        now.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
+        now.usesLanguageCorrection = about; // on scans it finds nothing more, but takes a third of the time and most of the work
+        now.recognitionLanguages = languages(now);
+        if (@available(macOS 13.0, *)) now.automaticallyDetectsLanguage = any;
+        NSError* e = nil;
+        for (int i = 0; ![h performRequests:@[ now ] error:&e]; i++) {
+            NSLog(@"%@", e);
+            if (i == 2) return nil;
+            sleep(1);
+        }
+        NSUInteger better = 0;
+        for (VNRecognizedTextObservation* o in now.results) {
+            VNRecognizedText* const t = [o topCandidates:1].firstObject;
+            if (t.confidence >= .5f)
+                better += t.string.length;
+            else if (!any)
+                unsure += t.string.length;
+        }
+        if (!text || better > sure) text = now;
+        if (any && better > sure && better > 40) other = true;
+        sure = std::max(sure, better);
+        if (!any && sure > 40) known++;
+        if (sure > 10 || (known > 2 && unsure < 40)) break;
     }
     NSMutableString* const s = [lines(text.results) mutableCopy];
     if (!about) return s;
+    VNDetectBarcodesRequest* const codes = [VNDetectBarcodesRequest new];
+    VNClassifyImageRequest* const kinds = [VNClassifyImageRequest new];
     [h performRequests:@[ codes ] error:nil];
     for (VNBarcodeObservation* c in codes.results)
         if (c.payloadStringValue.length) [s appendFormat:@"%@[code in the picture: %@]", s.length ? @"\n" : @"", c.payloadStringValue];
@@ -241,6 +280,15 @@ bool unfinished() {
     return some;
 }
 
+// What a quick look finds: the old way of recognition, without the neural engine.
+NSString* glance(CGImageRef image) {
+    VNRecognizeTextRequest* const text = [VNRecognizeTextRequest new];
+    text.recognitionLevel = VNRequestTextRecognitionLevelFast;
+    text.usesLanguageCorrection = NO;
+    [[[VNImageRequestHandler alloc] initWithCGImage:image options:@{}] performRequests:@[ text ] error:nil];
+    return lines(text.results);
+}
+
 bool prepare() {
     char own[PATH_MAX];
     uint32_t room = sizeof own;
@@ -257,16 +305,24 @@ bool prepare() {
     bool good = !flock(turn, LOCK_EX);
     if (good && ![files fileExistsAtPath:done]) @autoreleasepool {
             unfinished();
+            // A whole page with lines of all sizes and lengths: the system prepares other parts for them than for a few words.
+            constexpr int WIDE = 1414, HIGH = 2000;
             CGColorSpaceRef const colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-            CGContextRef const c = CGBitmapContextCreate(nil, 800, 400, 8, 0, colors, CGBitmapInfo(kCGImageAlphaNoneSkipFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little));
+            CGContextRef const c = CGBitmapContextCreate(nil, WIDE, HIGH, 8, 0, colors, CGBitmapInfo(kCGImageAlphaNoneSkipFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little));
             CGColorSpaceRelease(colors);
             CGContextSetRGBFillColor(c, 1, 1, 1, 1);
-            CGContextFillRect(c, CGRectMake(0, 0, 800, 400));
+            CGContextFillRect(c, CGRectMake(0, 0, WIDE, HIGH));
             NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:c flipped:NO];
-            [@"The bridge is 312 metres long" drawAtPoint:NSMakePoint(40, 200) withAttributes:@{NSFontAttributeName : [NSFont systemFontOfSize:48]}];
+            NSString* const words = @"The bridge is 312 metres long, and in 1874 somebody counted 26 lamps on it: 13 on every side. ";
+            double y = HIGH - 90;
+            for (int i = 0; y > 60; i++) {
+                const double size = i == 0 ? 64 : i % 7 == 3 ? 40 : 18 + i % 5 * 3;
+                [[words substringToIndex:MIN(words.length, NSUInteger(12 + i * 37 % 85))] drawAtPoint:NSMakePoint(70 + i % 4 * 30, y) withAttributes:@{NSFontAttributeName : [NSFont systemFontOfSize:size]}];
+                y -= size * 1.7;
+            }
             CGImageRef const image = CGBitmapContextCreateImage(c);
             CGContextRelease(c);
-            good = look(image, false).length && look(image, true).length;
+            good = look(image, false).length && look(image, true).length && glance(image).length;
             CGImageRelease(image);
             for (int i = 0; good && i < 300 && unfinished(); i++) usleep(200000); // the system stores some of it later
             for (NSString* old in good ? [files contentsOfDirectoryAtPath:cache error:nil] : @[])
@@ -343,27 +399,38 @@ int pdf(NSData* data) {
     if (d.isLocked && ![d unlockWithPassword:@""]) return refuse(@"this PDF asks for a password");
     const size_t pages = MIN(d.pageCount, PAGES);
     if (!pages) return refuse(@"this PDF has no pages");
+    struct Scan {
+        size_t page;
+        NSString* little; // what little text it has
+    };
     std::mutex lock, voice;
     std::condition_variable change;
-    std::deque<std::pair<size_t, NSString*>> scans; // with what little text they have
-    bool over = false;
-    const auto tell = [&](size_t i, NSString* s, bool seen) {
-        NSDictionary* const line = @{@"page" : @(i + 1), @"pages" : @(pages), @"text" : flowing(s), @"seen" : @(seen)};
+    std::deque<Scan> scans;
+    bool over = false, looking = false;
+    size_t urgent = 0; // so many at the front are waited for
+    const auto tell = [&](size_t i, NSString* s, bool seen, bool rough) {
+        NSMutableDictionary* const line = [@{@"page" : @(i + 1), @"pages" : @(pages), @"text" : flowing(s), @"seen" : @(seen)} mutableCopy];
+        if (rough) line[@"rough"] = @YES;
         std::lock_guard<std::mutex> g(voice);
         say(line);
+    };
+    const auto book = [&] { // every thread needs its own
+        CGDataProviderRef const source = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
+        CGPDFDocumentRef const own = CGPDFDocumentCreateWithProvider(source);
+        CGDataProviderRelease(source);
+        return own;
     };
     std::once_flag ready;
     const auto recognise = [&] {
         std::call_once(ready, prepare);
-        CGDataProviderRef const source = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
-        CGPDFDocumentRef const own = CGPDFDocumentCreateWithProvider(source);
-        CGDataProviderRelease(source);
+        CGPDFDocumentRef const own = book();
         for (;;) {
             std::unique_lock<std::mutex> g(lock);
-            change.wait(g, [&] { return over || !scans.empty(); });
+            change.wait(g, [&] { return (over || !scans.empty()) && (!looking || urgent); });
             if (scans.empty()) break;
             const auto [i, little] = scans.front();
             scans.pop_front();
+            if (urgent) urgent--;
             g.unlock();
             @autoreleasepool {
                 NSString* t = nil;
@@ -372,7 +439,7 @@ int pdf(NSData* data) {
                     CGImageRelease(c);
                 }
                 const bool better = useful(t ?: @"") > useful(little);
-                tell(i, better ? t : little, better);
+                tell(i, better ? t : little, better, false);
             }
         }
         CGPDFDocumentRelease(own);
@@ -381,7 +448,7 @@ int pdf(NSData* data) {
     for (size_t i = 0; i < pages; i++) @autoreleasepool {
             NSString* const s = [d pageAtIndex:i].string ?: @"";
             if (useful(s) >= FEW) {
-                tell(i, s, false);
+                tell(i, s, false, false);
                 continue;
             }
             std::lock_guard<std::mutex> g(lock);
@@ -389,12 +456,73 @@ int pdf(NSData* data) {
             if (crew.size() < CREW && crew.size() < scans.size()) crew.emplace_back(recognise);
             change.notify_one();
         }
+    std::vector<size_t> many;
     {
         std::lock_guard<std::mutex> g(lock);
         over = true;
+        if (scans.size() > MANY)
+            for (auto& s : scans) many.push_back(s.page);
+        looking = !many.empty();
     }
     change.notify_all();
+    std::atomic<size_t> next{0};
+    const auto start = std::chrono::steady_clock::now();
+    if (!many.empty())
+        for (int k = 0; k < LOOKS; k++)
+            crew.emplace_back([&] {
+                CGPDFDocumentRef const own = book();
+                for (size_t i; own && (i = next++) < many.size();) @autoreleasepool {
+                        {
+                            std::lock_guard<std::mutex> g(lock);
+                            if (looking && std::chrono::steady_clock::now() - start > std::chrono::duration<double>(PAUSE)) {
+                                looking = false;
+                                change.notify_all();
+                            }
+                            // Is there something better already, or soon?
+                            if (std::none_of(scans.begin(), scans.end(), [&](const Scan& s) { return s.page == many[i]; })) continue;
+                        }
+                        CGImageRef const c = drawn(own, many[i] + 1);
+                        tell(many[i], c ? glance(c) : @"", true, true);
+                        CGImageRelease(c);
+                    }
+                CGPDFDocumentRelease(own);
+                std::lock_guard<std::mutex> g(lock);
+                looking = false;
+                change.notify_all();
+            });
+    // Pages that somebody waits for.
+    int bell[2] = {-1, -1};
+    std::thread listener;
+    if (wishes && !pipe(bell)) listener = std::thread([&] {
+        std::string line;
+        for (char part[4096];;) {
+            pollfd p[2] = {{3, POLLIN, 0}, {bell[0], POLLIN, 0}};
+            if (poll(p, 2, -1) < 0 && errno != EINTR) return;
+            if (p[1].revents) return;
+            if (!p[0].revents) continue;
+            const ssize_t n = read(3, part, sizeof part);
+            if (n <= 0) return;
+            line.append(part, size_t(n));
+            for (size_t end; (end = line.find('\n')) != line.npos; line.erase(0, end + 1)) {
+                std::vector<size_t> wanted;
+                for (const char* s = line.c_str(); s < line.c_str() + end;) {
+                    char* rest;
+                    const unsigned long page = strtoul(s, &rest, 10);
+                    if (rest == s) break;
+                    wanted.push_back(page);
+                    s = rest;
+                }
+                std::lock_guard<std::mutex> g(lock);
+                urgent = size_t(std::stable_partition(scans.begin(), scans.end(), [&](const Scan& s) { return std::find(wanted.begin(), wanted.end(), s.page + 1) != wanted.end(); }) - scans.begin());
+                change.notify_all();
+            }
+        }
+    });
     for (auto& t : crew) t.join();
+    if (listener.joinable()) {
+        close(bell[1]);
+        listener.join();
+    }
     return 0;
 }
 
@@ -469,21 +597,28 @@ int main(int n, char** v) {
             fputs("zerodram-reader NAME < FILE\n", stderr);
             return 2;
         }
+        struct stat three;
+        wishes = !fstat(3, &three) && S_ISFIFO(three.st_mode);
         const int own = dup(1);
         if (own < 0 || dup2(2, 1) < 0 || !(out = fdopen(own, "w"))) return 1;
         // The recognition asks for the working folder. It might be one that macOS lets a program open only with the user's
         // permission (the desktop, the documents), and this one needs none of them.
         chdir("/");
         // A file may come from anywhere: this process cannot use the network, and does not live long. It can write only to
-        // its own cache, where the system puts the text recognition when it has prepared it for this computer.
+        // its own caches, where the system puts the text recognition when it has prepared it for this computer. One of them is for
+        // Metal, which would compile some 250 functions again for every document. This name gives the process its own folder there.
+        if (_set_user_dir_suffix) _set_user_dir_suffix("zerodram-reader");
+        char metal[PATH_MAX] = "", there[PATH_MAX];
+        confstr(_CS_DARWIN_USER_CACHE_DIR, metal, sizeof metal);
+        const bool apart = strstr(metal, "/zerodram-reader") && realpath(metal, there);
         char* problem = nullptr;
         cache = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/zerodram-reader"];
         [NSFileManager.defaultManager createDirectoryAtPath:cache withIntermediateDirectories:YES attributes:nil error:nil];
         char real[PATH_MAX];
-        const char* const more[] = {"CACHE", realpath(cache.fileSystemRepresentation, real) ? real : "/dev/null", nullptr};
+        const char* const more[] = {"CACHE", realpath(cache.fileSystemRepresentation, real) ? real : "/dev/null", "METAL", apart ? there : "/dev/null", nullptr};
         if (sandbox_init_with_parameters)
             sandbox_init_with_parameters("(version 1)(allow default)(deny network*)(deny file-write*)"
-                                         "(allow file-write* (subpath (param \"CACHE\")))", 0, more, &problem);
+                                         "(allow file-write* (subpath (param \"CACHE\")) (subpath (param \"METAL\")))", 0, more, &problem);
         const rlimit seconds{1800, 1800};
         setrlimit(RLIMIT_CPU, &seconds);
         if (!strcmp(v[1], "--ready")) return prepare() ? 0 : 1; // before somebody has to wait for it

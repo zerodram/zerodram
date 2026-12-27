@@ -12,6 +12,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <dlfcn.h>
 #include <limits>
@@ -97,6 +98,7 @@ public:
             }
             way.stage = WORKS;
             way.cancel = cancel;
+            way.engine->wake();
         }
         ~Text() {
             way.settle();
@@ -336,7 +338,7 @@ private:
     void broken(const char* why) {
         if (wrong) return;
         wrong = why;
-        again = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+        again = std::chrono::steady_clock::now() + std::chrono::seconds(std::strcmp(why, Neural::LATE) ? 300 : 6);
     }
 
     // Forgets all sheets, and gives the memory back piece by piece, as the system gets it.
