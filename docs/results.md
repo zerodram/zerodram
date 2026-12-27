@@ -554,8 +554,41 @@ read the same texts, which no decision has used:
 * The divergence is about four times that of Qwen3 30B, although the file has more bits for a weight. The original itself is less sure of
   these texts, and small errors move more of its probabilities. The loss says how much worse it predicts the texts: 1% on average.
 
-On the MacBook Air a server of version 3.0 that stays open answers the eight questions of `bench/open.py`. Version 3.2 writes 28.7 tokens per second
-with 8 GB, see [power and heat](#power-and-heat)
+On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each. Version 3.6.1, at full power, with the small file that
+[guesses the next tokens](architecture.md#5-many-tokens-one-pass) and without it. The rows with 8 GB ran in the order with, without, before its training, with, without
+([mac-qwen4-v3.6.1.jsonl](../results/raw/mac-qwen4-v3.6.1.jsonl), rows from 19:09 on. Those before are from the afternoon, with the file before its training and on battery):
+
+|   | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+|  | 8 GB | 35.8 (33.6 to 37.8) | 0.8 (0.4 to 1.0) | 8.0 GB | 8.01 GB | 1.80 | 24 | 29 |
+|  | 8 GB | 36.0 (33.8 to 37.2) | 0.8 (0.4 to 1.0) | 8.0 GB | 8.01 GB | 1.86 | 24 | 28 |
+| the file before its training | 8 GB | 34.1 (32.0 to 35.7) | 0.8 (0.5 to 1.0) | 8.0 GB | 8.01 GB | 1.74 | 24 | 29 |
+| `--no-scout` | 8 GB | 29.3 (25.4 to 31.7) | 0.7 (0.4 to 0.9) | 8.2 GB | 8.00 GB | 1.03 | 22 | 26 |
+| `--no-scout` | 8 GB | 28.8 (22.7 to 31.5) | 0.7 (0.4 to 0.9) | 8.2 GB | 8.00 GB | 1.03 | 22 | 26 |
+|  | 6 GB | 29.2 (25.8 to 31.2) | 1.2 (1.0 to 1.4) | 6.0 GB | 6.01 GB | 1.72 | 43 | 54 |
+| `--no-scout` | 6 GB | 25.1 (21.1 to 27.5) | 1.2 (1.0 to 1.4) | 6.2 GB | 6.00 GB | 1.02 | 40 | 50 |
+|  | 4 GB | 17.2 (15.5 to 21.4) | 1.6 (1.4 to 1.7) | 4.0 GB | 4.01 GB | 1.60 | 88 | 114 |
+| `--no-scout` | 4 GB | 16.6 (13.5 to 20.6) | 1.5 (1.3 to 1.7) | 3.0 GB | 4.00 GB | 1.02 | 81 | 106 |
+|  | 3 GB | 11.9 (10.8 to 14.2) | 1.7 (1.5 to 1.8) | 3.0 GB | 3.01 GB | 1.66 | 136 | 180 |
+| `--no-scout` | 3 GB | 12.0 (10.3 to 14.9) | 1.6 (1.5 to 1.8) | 3.2 GB | 3.00 GB | 1.02 | 124 | 162 |
+
+* With 8 GB the guesses make answers 23% faster, before the file was [trained further](large.md) 17%. The answers are the same with and without it, letter by letter: `bench/open.py` compares them.
+* Two tokens in a pass want more experts than one. So a guess helps where the experts are in memory: with 6 GB answers are 16% faster, and with 4 GB or less, where the disk decides, about as fast as before.
+* The small file takes 240 MB of the limit, and the first token comes a tenth of a second later, because there is less room for experts.
+
+Five other questions, with answers of 150 tokens, one after the other without a pause, at full power
+([mac-scout-v3.6.1.txt](../results/raw/mac-scout-v3.6.1.txt), the second run). The energy is that of the processor cores:
+
+| answer | tokens per second | with guesses | guesses that were right | energy per token |
+| --- | --- | --- | --- | --- |
+| about photography, Italian | 29.5 | 39.7 | 68 of 92 | 0.47 → 0.35 J |
+| a program | 28.3 | 36.1 | 66 of 74 | 0.44 → 0.36 J |
+| a table, Italian | 27.7 | 39.0 | 79 of 99 | 0.45 → 0.34 J |
+| a story | 30.1 | 31.3 | 51 of 82 | 0.40 → 0.40 J |
+| a summary, Italian | 30.4 | 35.3 | 45 of 58 | 0.39 → 0.34 J |
+| all | 29.2 | 36.0 | 309 of 405 | 0.43 → 0.36 J |
+
+Version 3.2 wrote 28.7 tokens per second with 8 GB, see [power and heat](#power-and-heat), and version 3.0
 ([mac-qwen4-v3.0.0.jsonl](../results/raw/mac-qwen4-v3.0.0.jsonl)):
 
 |   | limit | tokens per second | first token, s | memory | reported for the process | experts used per token | read per token | read per token, MB |
@@ -634,16 +667,24 @@ computer does not get hot ([mac-gptoss-v3.3.0.jsonl](../results/raw/mac-gptoss-v
 
 A MacBook Air has no fan, so what the processor draws makes it warm. With `--power auto` or `cool` the engine asks the 24 sensors of the chip once per
 second, reads from macOS how much energy its own threads have used, and chooses how many fast and slow cores the next passes get. It wants the hottest
-sensor at 58 °C (`auto`) or 52 °C (`cool`). It does not wait between the passes. A slow core needs about a third of the energy for the same work.
+sensor at 58 °C (`auto`, after the first seconds of an answer) or 52 °C (`cool`). It does not wait between the passes. A slow core needs about a third of the energy for the same work.
 
-Qwen4 35B read a text for two minutes, one token after the other as in an answer, with a limit of 8 GB, version 3.2 on battery
-([mac-power-v3.2.0.jsonl](../results/raw/mac-power-v3.2.0.jsonl), `bench/power.py`). Every mode began after a minute of rest:
+One answer of 1,500 tokens by Qwen4 35B, a story, with a limit of 8.59 GB, version 3.6.1 ([mac-long-v3.6.1.jsonl](../results/raw/mac-long-v3.6.1.jsonl), `bench/long.py`).
+Every row began after a minute of rest. For the first ten seconds of an answer `auto` allows all of the power, as long as no sensor has more than 75 °C:
 
-| `--power` | tokens per second, first 10 s | after one minute | on average | processor cores | energy per token | hottest sensor after one minute | hottest of all |
+| `--power` | tokens per second, first 10 s | later | on average | processor cores, later | energy per token | hottest sensor, later | hottest of all |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `auto` | 26.2 | 15 to 18 | 17.6 | 6.7 W | 0.38 J | 55 to 58 °C | 57.9 °C |
-| `cool` | 22.2 | 12 to 14 | 14.4 | 4.4 W | 0.31 J | 50 to 54 °C | 53.6 °C |
-| `full` | 32.4 | 29 to 30 | 30.3 | 12.9 W | 0.42 J | 75 to 76 °C | 75.7 °C |
+| `auto` | 32.5 | 19 to 23 | 22.7 | 6.1 W | 0.34 J | 58 to 60 °C | 70 °C |
+| `auto`, again | 34.5 | 17 to 21 | 21.1 | 6.7 W | 0.38 J | 56 to 59 °C | 70 °C |
+| `auto --no-scout` | 30.9 | 19 to 21 | 21.7 | 6.2 W | 0.36 J | 58 to 60 °C | 72 °C |
+| `auto`, version 3.6.0 | 26.9 | 15 to 19 | 18.2 | 6.8 W | 0.42 J | 55 to 59 °C | 62 °C |
+| `cool` | 19.1 | 13 to 16 | 14.8 | 4.1 W | 0.30 J | 50 to 54 °C | 60 °C |
+| `full` | 33.1 | 37 to 39 | 37.0 | 15.5 W | 0.42 J | 73 to 77 °C | 78 °C |
+
+A story is the hardest text for the file that [guesses the next tokens](#qwen4-35b): in the five answers above it wins 4% there, and 16 to 41% in the four others.
+
+Version 3.2 read a text for two minutes, one token after the other as in an answer, on battery ([mac-power-v3.2.0.jsonl](../results/raw/mac-power-v3.2.0.jsonl), `bench/power.py`):
+`auto` had 26.2 tokens per second in the first 10 seconds, 15 to 18 after a minute and 17.6 on average, `cool` 14.4, and `full` 30.3.
 
 The eight questions of `bench/open.py`, one right after the other, with 1,120 tokens in all
 ([mac-qwen4-v3.2.0.jsonl](../results/raw/mac-qwen4-v3.2.0.jsonl)). The modes ran in this order, so `cool` began on a hot chip:

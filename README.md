@@ -3,8 +3,8 @@
 Large language models on computers with little memory. *([Italiano](README.it.md))*
 
 **Qwen4 35B, a chat model with 35 billion weights, in 4 GB of memory, or in 2. DeepSeek V4 Flash, with 284 billion, in 4 GB.** On your own
-computer, without a graphics card, without the internet after the download. On a MacBook Air, Qwen4 writes 29 tokens per second in 8 GB, 15 in 4 GB
-and 5.5 in 2 GB, or 16 to 26 with the chip kept near 60 °C, and it reads a document of 50 pages in less than a minute. DeepSeek V4 is slow in so
+computer, without a graphics card, without the internet after the download. On a MacBook Air, Qwen4 writes 36 tokens per second in 8 GB, 17 in 4 GB
+and 5.5 in 2 GB, or about 20 in long answers with the chip kept near 60 °C, and it reads a document of 50 pages in less than a minute. DeepSeek V4 is slow in so
 little memory: 1.3 tokens per second in 8 GB.
 
 **[App for the Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
@@ -50,20 +50,20 @@ python/zerodram/zerodram serve --open
 `get` alone lists the models. A download that was interrupted goes on where it stopped, and every file is checked. On Linux there is also
 a program that is ready to run, in the [releases](https://github.com/zerodram/zerodram/releases/latest).
 
-**Files.** Drop a PDF, a scan, a photo, or a file from Word, Excel, PowerPoint or LibreOffice on the page. These models read only text, so ZeroDRAM
+**Files.** Drop PDFs, scans, photos, ZIP files and other archives, whole folders, or files from Word, Excel, PowerPoint, LibreOffice, Pages and Keynote on
+the page, several at once if you like, and ask. Nobody waits for the last page: the model reads while you write your question, and of what it has not read yet
+it gets the passages that have to do with the question. The page shows which ones. With one click it reads all of the file. It reads it only once: what it has
+understood stays on the disk, so a chat about a long document goes on in less than a second, even the next day. These models read only text, so ZeroDRAM
 reads the file for them, with the text recognition of macOS, or with Tesseract on Linux. That also happens on your computer. A model does not see
-the picture itself: it knows the words in it, and on a Mac a few words about what it shows. It reads the file while you write your question, and it
-reads it once: what it has understood stays on the disk, so a chat about a long document goes on in less than a second, even the next day. Of a
-very long file, such as a book, it gets the passages that have to do with the question, and the page shows them. With one click it reads all of the
-file.
+the picture itself: it knows the words in it, and on a Mac a few words about what it shows.
 
 **The internet, if you want it.** At first nothing leaves your computer. With the globe below the text the model may look something up: it writes
 what to search for, the page asks DuckDuckGo or Wikipedia, opens the best results, and gives the passages that matter to the model. The answer names
 its sources. The search engine and these sites see the search and your address, and nothing else of the chat.
 
-**A cool Mac.** On a notebook the app keeps the chip at 55 to 60 °C. It asks the sensors, and uses as many fast and slow cores as that allows,
-without pauses. A MacBook Air without a fan then writes 26 tokens per second with Qwen4 35B at first and about 17 in long answers. At full power it is
-30, at 76 °C ([power and heat](docs/results.md#power-and-heat)). In the panel you can also choose *full* or *cool*, in the terminal with `--power`. The answers are the same.
+**A cool Mac.** On a notebook the app keeps the chip at 55 to 60 °C. Only the first ten seconds of an answer may be hotter, up to 75 °C. It asks the sensors, and uses as many fast and slow cores as that allows,
+without pauses. A MacBook Air without a fan then writes 33 tokens per second with Qwen4 35B at first and about 20 in long answers. At full power it is
+37, at 77 °C ([power and heat](docs/results.md#power-and-heat)). In the panel you can also choose *full* or *cool*, in the terminal with `--power`. The answers are the same.
 
 **Little room on the disk.** With `--disk MB`, or the size that you choose in the page, only the experts of a large model that you use most stay
 on the disk. The others come from the network when an answer needs them, so it is the same answer. And DeepSeek V4 can have 104 instead
@@ -80,17 +80,21 @@ Qwen4 35B on a MacBook Air (M4, 16 GB, no fan), at full power:
 
 | limit | memory it takes | tokens per second | first token after | read from the SSD per token |
 | --- | --- | --- | --- | --- |
-| 8 GB | 8.2 GB | 25 to 31 | 0.4 to 0.9 s | 27 MB |
-| 6 GB | 6.3 GB | 21 | 1.2 s | 59 MB |
-| 4 GB | 4.1 GB | 15 | 1.5 s | 116 MB |
-| 3 GB | 3.3 GB | 11 | 1.6 s | 173 MB |
+| 8 GB | 8.0 GB | 34 to 38, mostly 36 | 0.4 to 1.0 s | 29 MB |
+| 6 GB | 6.0 GB | 29 | 1.2 s | 54 MB |
+| 4 GB | 4.0 GB | 17 | 1.6 s | 114 MB |
+| 3 GB | 3.1 GB | 12 | 1.7 s | 180 MB |
 | 2 GB | 2.1 GB | 5.5 | 1.7 s | 401 MB |
 | 1 GB | 1.2 GB | 1.5 | 2.3 s | 1405 MB |
 
-A server that stays open answers eight questions, with 8 GB in version 3.2 and with the other limits in 3.0. The memory is what the computer gets back when the program ends, with everything: weights,
+A server that stays open answers eight questions, in version 3.6.1, and in 3.0 with the two smallest limits. The memory is what the computer gets back when the program ends, with everything: weights,
 conversations, tokenizer, program. The Activity Monitor shows less, because macOS does not count the experts in memory for the program:
 they are pages of the file. If other programs need memory, ZeroDRAM gives some of its own back and gets slower. While another program read
 large files at 2 GB per second, as a backup may do, Qwen4 wrote 7 tokens per second with 8 GB, and Qwen3 30B 16 to 31.
+
+**It guesses its own next words.** Beside Qwen4 lies a small file, 240 MB, with a layer of the original network that guesses the next token from what the model has just
+thought, trained further with answers of the smaller model: three of four guesses are right. The model checks every guess, two or more tokens in one pass, so the answers stay the same. With 8 GB that is 36 tokens per second instead of 29, with 6 GB 29 instead of 25
+([measured](docs/results.md#qwen4-35b)). With 4 GB or less the SSD decides, and it hardly helps.
 
 **Long texts are read on the neural engine** of Macs with an Apple chip, from macOS 15 on. It multiplies five times as fast as the processor, and a
 long text takes little more than a third of the energy. All of the text goes through one layer after the other, so every weight comes from the disk
@@ -237,9 +241,11 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --for KINDS       with --light and for light: what the copy is for, for example it,en,code. The other kinds of texts lose
                   more. it Italian, en English, eu other languages of western Europe, ru Slavic ones, zh Chinese,
                   Japanese and Korean, ar other ones, code, math
---power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
-                  Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
+--power X         on a Mac with an Apple chip: full (as without this option), auto (full in the first seconds of an answer,
+                  then as much as keeps the chip at 58 degrees Celsius) or cool (52 degrees all the time). There are
                   no pauses, and the answers are the same
+--no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
+                  less time. This leaves it out
 --no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
                   answers have the same bits as on every other computer
 --threads N       threads that work on a pass (4 to 8, by the cores and the memory)

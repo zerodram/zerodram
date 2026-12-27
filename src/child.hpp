@@ -7,9 +7,9 @@
 namespace zd {
 class Child {
 public:
-    // words: the program and its arguments, without a shell. input: a file that it reads as its standard input, or -1.
-    // Throws if there is no such program.
-    explicit Child(const std::vector<std::string>& words, int input = -1);
+    // words: the program and its arguments, without a shell. input: a file that it reads as its standard input, or -1. more: a file
+    // that it gets with the number 3, or -1. Throws if there is no such program.
+    explicit Child(const std::vector<std::string>& words, int input = -1, int more = -1);
     ~Child(); // ends it, and what it has started
 
     Child(const Child&) = delete;

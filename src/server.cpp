@@ -21,11 +21,15 @@
 #include <arpa/inet.h>
 #include <csignal>
 #include <fcntl.h>
+#include <functional>
+#include <list>
+#include <map>
 #include <netdb.h>
 #include <netinet/tcp.h>
 #include <poll.h>
 #include <random>
 #include <sys/socket.h>
+#include <sys/utsname.h>
 
 namespace zd {
 namespace {
@@ -430,7 +434,36 @@ public:
         const std::string path = own_folder() + "/zerodram-reader";
         return access(path.c_str(), X_OK) ? std::string() : path;
     }();
-    std::timed_mutex desk; // one document at a time
+    // Three documents at the same time, and a large one counts twice. Who came first is first.
+    struct {
+        std::mutex lock;
+        std::condition_variable news;
+        std::list<int> line;
+        int busy = 0;
+
+        bool enter(int size, const std::function<bool()>& gone) {
+            std::unique_lock<std::mutex> g(lock);
+            const auto me = line.insert(line.end(), size);
+            bool here = true;
+            while (here && (line.begin() != me || busy + size > 3)) {
+                news.wait_for(g, std::chrono::milliseconds(200));
+                here = !gone();
+            }
+            line.erase(me);
+            if (here) busy += size;
+            news.notify_all();
+            return here;
+        }
+        void leave(int size) {
+            std::lock_guard<std::mutex> g(lock);
+            busy -= size;
+            news.notify_all();
+        }
+    } desk;
+    struct {
+        std::mutex lock;
+        std::map<std::string, int, std::less<>> wishes; // name of the reading, see Desk::first -> a pipe to the reader
+    } now;
     const bool fixed; // other computers can reach the server, so its settings stay as they are
 
 private:
@@ -515,9 +548,10 @@ private:
         if (at == "/library" && post) fetch(body(r));
         if (at == "/library" && (get || post)) return json(house.library.describe());
         if (at == "/read" && post) return read(r);
+        if (at == "/read/first" && post) return first(body(r)), json("{}");
         if (at == "/web" && post) return web(body(r), keep);
         const bool tokens = at == "/engine/tokens";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/web" ||
+        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/web" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && at != "/health" && at != "/v1/models" && at != "/engine/experts")
@@ -576,8 +610,13 @@ private:
     std::string count(Host& host, const Json& j) {
         const Text& t = host.model->text;
         std::string o = "{";
-        if (j.get("messages"))
-            o += "\"prompt_tokens\":" + std::to_string(t.prompt(conversation(j), thinks(j), false, brief(j)).size()) + ",";
+        if (j.get("messages")) {
+            const Json *known = j.get("known"), *more = j.get("continue_final_message"), *user = j.get("user");
+            std::vector<int64_t> prompt = t.prompt(conversation(j), thinks(j), more && more->yes, brief(j));
+            o += "\"prompt_tokens\":" + std::to_string(prompt.size()) + ",";
+            if (known && known->yes)
+                o += "\"known\":" + std::to_string(host.scheduler->known(std::move(prompt), user && user->type == Json::TEXT ? user->text : "")) + ",";
+        }
         o += "\"tokens\":[";
         if (const Json* v = j.get("texts")) {
             if (v->type != Json::LIST) throw Refusal{400, "texts must be a list"};
@@ -611,7 +650,8 @@ private:
                "," + n("context", h ? h->scheduler->context() : s.limits.context) + "," +
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
                "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
-               ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"kernels\":" +
+               ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"scout\":" +
+               yes(h && h->draft && h->draft->guide) + ",\"kernels\":" +
                quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
                (h ? describe(*h->model, file.substr(file.rfind('/') + 1)) + "," + memory_and_work(*h) : "null") + "}";
     }
@@ -668,26 +708,80 @@ private:
                 name += from[i];
         }
         if (name.empty() || name.find('\0') != name.npos || !r.file) throw Refusal{400, "the file has no name"};
-        std::unique_lock<std::timed_mutex> turn(house.desk, std::defer_lock);
-        while (!turn.try_lock_for(std::chrono::milliseconds(200)))
-            if (line.gone()) return false;
-        lseek(r.file->n, 0, SEEK_SET);
-        Child reader({house.reader, "./" + name.substr(name.rfind('/') + 1)}, r.file->n);
+        const int size = 1 + (lseek(r.file->n, 0, SEEK_END) > (32 << 20));
+        if (!house.desk.enter(size, [&] { return line.gone(); })) return false;
+        const std::unique_ptr<const int, std::function<void(const int*)>> turn(&size, [&](const int* s) { house.desk.leave(*s); });
         if (!line.send("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nCache-Control: no-store\r\n"
                        "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"))
             return false;
-        std::string part(65536, '\0');
+        // Has it been recognised before? A new system may do it better.
+        const std::string folder = house.wanted().limits.shelf > 0 && r.get("x-keep") != "no" ? house.wanted().limits.folder : "";
+        std::string key;
+        if (!folder.empty()) {
+            Sha sha;
+            std::vector<uint8_t> some(4 << 20);
+            lseek(r.file->n, 0, SEEK_SET);
+            for (ssize_t k; (k = ::read(r.file->n, some.data(), some.size())) > 0;) sha.add(some.data(), size_t(k));
+            uint8_t sum[32];
+            sha.end(sum);
+            utsname system{};
+            uname(&system);
+            key = std::string(reinterpret_cast<const char*>(sum), 32) + system.release + "/1"; // of the way to recognise it
+            if (const std::string known = Shelf::recognised(folder, key); !known.empty()) return line.send(known), false;
+        }
+        lseek(r.file->n, 0, SEEK_SET);
+        int pipe_[2];
+        if (pipe(pipe_)) throw std::runtime_error("no pipe");
+        for (int f : pipe_) fcntl(f, F_SETFD, FD_CLOEXEC);
+        fcntl(pipe_[1], F_SETFL, O_NONBLOCK);
+        const std::string id(r.get("x-read"));
+        {
+            std::lock_guard<std::mutex> g(house.now.lock);
+            if (!id.empty()) house.now.wishes[id] = pipe_[1];
+        }
+        const std::unique_ptr<int, std::function<void(int*)>> listening(pipe_, [&](int* f) {
+            std::lock_guard<std::mutex> g(house.now.lock); // nobody writes to it now
+            if (const auto i = house.now.wishes.find(id); i != house.now.wishes.end() && i->second == f[1]) house.now.wishes.erase(i);
+            for (int k = 0; k < 2; k++) close(f[k]);
+        });
+        const auto start = std::chrono::steady_clock::now();
+        Child reader({house.reader, "./" + name.substr(name.rfind('/') + 1)}, r.file->n, pipe_[0]);
+        std::string part(65536, '\0'), all;
         bool any = false, broken = false;
         for (ssize_t k; (k = reader.read(part.data(), part.size(), .2)) != 0;) {
             if (line.gone() || (k > 0 && !line.send(std::string_view(part).substr(0, size_t(k))))) return false;
             if (k > 0) {
                 any = true;
                 broken = part[size_t(k) - 1] != '\n';
+                if (!key.empty()) all.append(part, 0, size_t(k));
             }
         }
         if (const int e = reader.wait(); e < 0 || !any || broken) // it has crashed
             line.send((broken ? "\n" : "") + std::string("{\"error\":\"this file cannot be read\"}\n"));
+        else if (!e && all.find("\"seen\":true") != all.npos && std::chrono::steady_clock::now() - start > std::chrono::seconds(1)) {
+            std::string sure; // without what was only a quick look
+            for (size_t a = 0, b; a < all.size(); a = b + 1) {
+                b = all.find('\n', a);
+                if (const std::string_view one = std::string_view(all).substr(a, b + 1 - a); one.find("\"rough\":true") == one.npos) sure += one;
+            }
+            Shelf::recognised(folder, key, std::string(r.get("x-user")), sure);
+        }
         return false;
+    }
+
+    // Some pages of the document that is being read are needed before the others.
+    void first(const Json& j) {
+        const Json *name = j.get("read"), *pages = j.get("pages");
+        if (!name || name->type != Json::TEXT || !pages || pages->type != Json::LIST || pages->list.size() > 1000) throw Refusal{400, "which pages?"};
+        std::string wish;
+        for (const Json& p : pages->list) {
+            if (p.type != Json::NUMBER || !(p.number >= 1 && p.number < 1e6)) throw Refusal{400, "a page is a number"};
+            wish += std::to_string(int(p.number)) + " ";
+        }
+        wish += "\n";
+        std::lock_guard<std::mutex> g(house.now.lock);
+        const auto to = house.now.wishes.find(name->text);
+        if (to != house.now.wishes.end() && ::write(to->second, wish.data(), wish.size()) < 0) {} // it has ended
     }
 
     // A page of the internet, as it came, for somebody at this computer. The browser would not let our page have it.
@@ -795,11 +889,11 @@ private:
         if (emoji && emoji->type == Json::BOOL) emoji->yes ? o.plain.reset() : void(o.plain.emplace());
         const bool stream = yes(j.get("stream")), usage = so && yes(so->get("include_usage")),
                    progress = so && yes(so->get("include_progress")), think = thinks(j);
-        bool more = chat && yes(j.get("continue_final_message"));
+        bool more = chat && yes(j.get("continue_final_message")); // the last message has no end yet
         std::vector<int64_t> prompt;
         if (chat) {
             const std::vector<Message> talk = conversation(j);
-            more = more && talk.back().role == "assistant";
+            more = more && (talk.back().role == "assistant" || !o.limit);
             for (const Message& x : talk)
                 if (o.plain && x.role != "assistant") o.plain->allow(x.text);
             prompt = m->text.prompt(talk, think, more, brief(j));
@@ -958,6 +1052,9 @@ void serve(std::unique_ptr<Host> host, const Settings& settings, const Site& sit
 #endif
     }
     House house(std::move(host), settings, site, library, !loop);
+#if defined(__APPLE__)
+    if (!house.reader.empty()) launch({house.reader, "--ready"}); // so that nobody waits for its preparation, see reader.mm
+#endif
     std::mutex lock;
     std::condition_variable empty;
     int open = 0;

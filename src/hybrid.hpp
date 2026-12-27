@@ -1006,10 +1006,13 @@ struct Hybrid : Branched {
 
     // ------------------------------------------------------------------------------------------------ a pass
     // Nothing follows the last layer: only rows with a result go on.
-    void results() {
+    static bool wanted(const Line& i) { return i.hidden || i.state; }
+    void results() { only(wanted); }
+
+    template <class Fn> void only(Fn&& these) {
         size_t k = 0;
         for (size_t r = 0; r < line.size(); r++)
-            if (line[r].hidden) {
+            if (these(line[r])) {
                 if (k < r) {
                     line[k] = line[r];
                     std::memcpy(state(int(k)), state(int(r)), size_t(BRANCHES * D) * 4);
@@ -1048,13 +1051,45 @@ struct Hybrid : Branched {
         join();
     }
 
+    // The branches of a scout, from those of its model and from the vector that a token has there.
+    void start() {
+        single([&](int r, Arena&) {
+            try {
+                token(*m.guide, line[size_t(r)].token, first(r));
+            } catch (...) {
+                broken = true;
+            }
+        });
+        need(!broken, "the weight file is damaged or cannot be read");
+        for (int k = 0; k <= BRANCHES; k++) {
+            const bool word = k == BRANCHES;
+            const float16_t *more = word ? m.scout.n[1] : m.scout.n[0] + k * D, *less = m.scout.z[word];
+            encode(D, D, [&](int r, int c, Arena&, Range* v) {
+                for (int i = r; i < r + c; i++) {
+                    const float* s = word ? first(i) : line[size_t(i)].state + k * D;
+                    float* o = y + size_t(i) * size_t(D);
+                    const float q = inverse(s, D, 1.f / float(D));
+                    for (int d = 0; d < D; d += 4)
+                        vst1q_f32(o + d, vsubq_f32(vmulq_f32(vmulq_n_f32(vld1q_f32(s + d), q), load(more + d)), load(less + d)));
+                    v[i - r] = span(o, D);
+                }
+                return y + size_t(r) * size_t(D);
+            });
+            multiply(m.scout.m[word], word ? y : h + k * D, size_t(word ? D : BRANCHES * D));
+        }
+        std::fill_n(after, n * BRANCHES, 1.f);
+        join();
+        for (Line& i : line)
+            if (!i.hidden) i.state = nullptr;
+    }
+
     void pass(const int32_t* cancel) {
         loose = m.prefer > 0 && direct;
         faint = direct ? m.rough : 0;
         const int L = int(m.h.layers);
         if (m.feed) m.feed->start(0);
         announce();
-        begin();
+        m.guide ? start() : begin();
         single([&](int r, Arena&) {
             turned(m.cosines(), m.sines(), line[size_t(r)].pos, &angle[size_t(r) * 3 * PAIRS]);
         });
@@ -1076,6 +1111,13 @@ struct Hybrid : Branched {
         const int l = int(m.h.layers) - 1;
         rest(l);
         experts(l);
+        if (std::any_of(line.begin(), line.end(), [](const Line& i) { return i.state; })) {
+            single([&](int r, Arena&) {
+                if (float* const to = line[size_t(r)].state) std::memcpy(to, state(r), size_t(BRANCHES * D) * 4);
+            });
+            only([](const Line& i) { return i.hidden; });
+            if (!n) return;
+        }
         look(m.tail.g, m.tail.m[0], m.tail.m[1], false);
         single([&](int r, Arena&) { mix(r, m.at<float>(m.h.norm), nullptr, line[size_t(r)].hidden); });
     }
@@ -1143,7 +1185,7 @@ struct Hybrid : Branched {
 
     // Memory for so many rows.
     void room(int rows) {
-        borrow(m, z, rows, direct);
+        borrow(m.guide ? *m.guide : m, z, rows, direct);
         const size_t N = size_t(rows), floats = N * (size_t(BRANCHES * D) + 2 * BRANCHES + wa + wb + size_t(D)) * 4 + 6 * 64,
                      packed = direct ? 0 : (N + R - 1) / R * R * inputs, also = direct ? 0 : N * size_t(D),
                      all = floats + packed + also + spare(N) + 64;

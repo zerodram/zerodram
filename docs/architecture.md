@@ -74,7 +74,7 @@ a pass, the text of an answer does not depend on who else is served, and the sam
 
 **Guesses.** A pass with ten tokens reads the weights once, like a pass with one. So it pays to guess the next tokens and to put them
 into the same pass. The model checks them: a guess is used only if it is the token that would have been chosen anyway. This changes
-the speed, never the text. There are three sources:
+the speed, never the text. There are four sources:
 
 * *The text itself.* If the last tokens already occurred in the conversation, the tokens that followed them there are tried again. This
   costs nothing and helps where text repeats, such as quotes, code or tables.
@@ -83,12 +83,18 @@ the speed, never the text. There are three sources:
   not loaded: a question reads 4 or 8 KB from the file, so it costs no memory. If the limit leaves room for it, it stays in memory,
   because there it saves more time than the same amount of weights.
 * *A draft model* (`--draft`), a smaller model with the same tokens, which writes ahead. With sampling, two models usually disagree
-  even if their probabilities are almost equal, because each one rolls its own dice. Here the random number of a token depends only
-  on the seed and on its position, so the draft model chooses with the same number as the large one and agrees more often.
+  even if their probabilities are almost equal, because each one rolls its own dice. Here every token draws a time of its own, which depends only
+  on the seed, the position and the token, and is the shorter the larger its probability. The first one wins. That gives every token exactly its
+  probability, and a draft model that draws with the same dice agrees unless it really sees the text in another way.
+* *A small file beside the model*, for Qwen4. This network was trained together with a layer that guesses. It takes what the model has just computed for the last
+  token, and the token that was chosen after it, and says what may follow. A guess costs 2 milliseconds, a fifteenth of a pass, because the layer starts from what the
+  model has thought already. `qwen4-35b.scout` has this layer in 240 MB, with the 65,536 most useful of the 248,320 tokens, trained further with answers of the rounded model, and is right in 3 of 4 cases. It
+  draws with the dice that the model will use, like a draft model, but with half the temperature, because it is less sure of the best token than the model will be. For a second guess it goes on from its own result.
 
-Every guess has a chance to be right: from the length of the repeated text, from the table, or from the draft model, corrected by
-how often the guesses of that source were right lately in this conversation. The scheduler also measures how long passes with 1, 2, 4,
-8, .. tokens and the choice of a token take on this machine at this moment. From all this it takes the number of guesses that gives
+Every guess has a chance to be right: from the length of the repeated text, from the table, or from the model that made it, corrected by
+how often the guesses of that source were right lately in this conversation. The scheduler also measures how long passes with 1, 2, 3, 4, 6,
+8, .. tokens and the choice of a token take on this machine at this moment. Passes with one token show how fast the computer is now, the others only what
+their size costs against that, as one pass may have waited for the disk. From all this it takes the number of guesses that gives
 the most tokens per second. A pass whose weights come from the disk takes almost the same time with 1 and with 8 tokens, so there
 are more guesses. With weights in the cache of the system there are one or two, or none. The next token is then only looked up
 for the rows that are needed, or probably will be, because it takes more than a quarter of the time of a pass.
@@ -106,6 +112,10 @@ draft model in a similar way. Here no second model is needed, and the results ar
 The recurrences of hybrid models have one memory for the whole text, which cannot show a tree. But what the last tokens add to it
 is kept token by token until 32 of them are complete, so a few can be taken back without computing anything again. There the guesses
 form a line of up to five, which ends where the next 32 tokens are complete. DeepSeek V4 has no guesses.
+
+**A second token for a third more.** Three quarters of the work for one token are not its products, but unpacking the weights from 2 to 4 bits. A second one in the same pass
+uses the same numbers, if they do not have to wait in memory. The sums of both, 16 registers, and a block of weights fit into the 32 registers of a core. So every
+block is unpacked once and multiplied twice. A pass with two tokens takes 1.33 times as long as one with a single token, before it was about 1.55.
 
 If there is a memory limit, both models share it. What is left after the smallest needs of both goes to the draft model first,
 because it reads its weights once per guessed token and the large model only once per pass. The draft model writes only where this
@@ -146,6 +156,11 @@ with 64 columns at a time, are what the matrix unit of Apple chips is made for; 
 instructions of a core. The powers of the softmax are shared as well. Only their sum, whose order matters, belongs to one thread. This
 way Qwen3-30B-A3B writes a token after 4,096 others in 28 ms instead of 35, with the same bits.
 
+**One step of power for all.** macOS chooses the clock of a core by the class of the threads on it. All fast cores share one clock, so a single thread in a higher
+class made all of them run at the most expensive speed. With `--power auto` and `cool` all threads now change their class together: some passes at one step, some at the
+next one, so that the hottest sensor stays where it should. For the same temperature that is 15% less energy per token (0.36 joules instead of 0.42 in a story of 1,500 tokens). Who waits for the first words
+of an answer gets all of the power, and the control begins after them.
+
 ## 8. Long texts: one sweep, on the neural engine
 
 A text of thousands of tokens used to go through the model in blocks of 256 or 512 rows, and with a memory limit every block read the experts from the disk
@@ -165,6 +180,11 @@ a millisecond, and its numbers end at 65,504. So the work is divided:
 * **The attention of the other models** compares every token with all earlier ones: 134 million comparisons for each head and 16,384 tokens. Its keys and
   values are bytes. Queries get two digits, and weights of the sum the second one only where it matters: 3 to 5 of 100. So the matrix unit of the processor
   does it with whole numbers, several times as exactly as before.
+
+**Shorter texts** of about 700 to 2,000 tokens, such as a question with some passages of a file, take the same sweep, but most of the experts are wanted by a few of
+their tokens only. For those the way to the neural engine takes longer than the work. So the processor computes the experts with few rows, the neural engine
+those with many, both at the same time, and whoever is done first takes the next one of the other. The programs for the neural engine, which macOS prepares
+once for every computer, load when a model is opened. If the system is still busy with that, the processor begins without them.
 
 The results are not those of the processor bit by bit, because half precision rounds at other places. The neural engine is at least as close to exact numbers
 as the processor ([results](results.md#long-texts)). Short prompts and the writing of answers stay on the processor: for one token the way to the neural engine

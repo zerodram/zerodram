@@ -59,9 +59,11 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --for KINDS       with --light and for light: what the copy is for, for example it,en,code. The other kinds of texts lose
                   more. it Italian, en English, eu other languages of western Europe, ru Slavic ones, zh Chinese,
                   Japanese and Korean, ar other ones, code, math
---power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
-                  Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
+--power X         on a Mac with an Apple chip: full (as without this option), auto (full in the first seconds of an answer,
+                  then as much as keeps the chip at 58 degrees Celsius) or cool (52 degrees all the time). There are
                   no pauses, and the answers are the same
+--no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
+                  less time. This leaves it out
 --no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
                   answers have the same bits as on every other computer
 --threads N       threads that work on a pass (4 to 8, by the cores and the memory)
@@ -173,6 +175,10 @@ struct Arguments {
             }
             if (k == "--local") {
                 settings.local = true;
+                continue;
+            }
+            if (k == "--no-scout") {
+                settings.scout = false;
                 continue;
             }
             if (k == "--no-neural") {
@@ -595,6 +601,38 @@ void find(std::string& model, bool local) {
     model = library.folder + "/" + o->file;
 }
 
+// Waits for a download. Not 0: the person has stopped it.
+int arrive(Library& library, const Offer& o) {
+    const bool person = isatty(2);
+    for (;; std::this_thread::sleep_for(std::chrono::milliseconds(200))) {
+        const auto n = library.now(o);
+        if (person) std::fputs("\r\033[K", stderr);
+        if (n.state == Library::HERE && n.error.empty()) break;
+        if (n.state == Library::PART && n.ready && n.limit) {
+            std::fprintf(stderr, "%s of %s are on this computer. What is missing comes from the network when it is needed.\n",
+                         Library::size(n.done).c_str(), Library::size(o.bytes).c_str());
+            break;
+        }
+        if (!n.error.empty()) throw std::runtime_error(n.error);
+        if (stopped) {
+            library.stop(o.id);
+            std::fputs("zerodram: stopped. The same command goes on from here\n", stderr);
+            return 130;
+        }
+        if (!person) continue;
+        const int64_t all = n.limit ? std::min(n.limit, o.bytes) : o.bytes;
+        std::fprintf(stderr, "%s %3.0f%%  %.2f of %.2f GB", n.state == Library::CHECKING ? "checking" : "downloading",
+                     100. * double(n.done) / double(all), double(n.done) / 1e9, double(all) / 1e9);
+        if (n.speed > 0) {
+            const int64_t left = int64_t(double(all - n.done) / n.speed);
+            std::fprintf(stderr, "  %.1f MB/s  %lld:%02lld left", n.speed / 1e6, (long long)left / 60, (long long)left % 60);
+        } else if (n.dry)
+            std::fputs(DRY, stderr);
+        if (n.ready) std::fputs("  can be used", stderr);
+    }
+    return 0;
+}
+
 // Downloads a model, or shows the list.
 int get(const Arguments& a) {
     Library library(a.folder.empty() ? Library::usual_folder() : a.folder);
@@ -633,33 +671,12 @@ int get(const Arguments& a) {
     }
     library.get(a.settings.model, a.disk);
     const Offer& o = *library.find(a.settings.model);
-    const bool person = isatty(2);
-    for (;; std::this_thread::sleep_for(std::chrono::milliseconds(200))) {
-        const auto n = library.now(o);
-        if (person) std::fputs("\r\033[K", stderr);
-        if (n.state == Library::HERE && n.error.empty()) break;
-        if (n.state == Library::PART && n.ready && n.limit) {
-            std::fprintf(stderr, "%s of %s are on this computer. What is missing comes from the network when it is needed.\n",
-                         Library::size(n.done).c_str(), Library::size(o.bytes).c_str());
-            break;
+    if (const int code = arrive(library, o)) return code;
+    if (o.scout) try { // the model also works without it
+            if (const int code = arrive(library, *o.scout)) return code;
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "zerodram: the file that makes this model faster has not arrived: %s\n", e.what());
         }
-        if (!n.error.empty()) throw std::runtime_error(n.error);
-        if (stopped) {
-            library.stop(o.id);
-            std::fputs("zerodram: stopped. The same command goes on from here\n", stderr);
-            return 130;
-        }
-        if (!person) continue;
-        const int64_t all = n.limit ? std::min(n.limit, o.bytes) : o.bytes;
-        std::fprintf(stderr, "%s %3.0f%%  %.2f of %.2f GB", n.state == Library::CHECKING ? "checking" : "downloading",
-                     100. * double(n.done) / double(all), double(n.done) / 1e9, double(all) / 1e9);
-        if (n.speed > 0) {
-            const int64_t left = int64_t(double(all - n.done) / n.speed);
-            std::fprintf(stderr, "  %.1f MB/s  %lld:%02lld left", n.speed / 1e6, (long long)left / 60, (long long)left % 60);
-        } else if (n.dry)
-            std::fputs(DRY, stderr);
-        if (n.ready) std::fputs("  can be used", stderr);
-    }
     std::printf("%s/%s\n", library.folder.c_str(), o.file.c_str());
     return 0;
 }

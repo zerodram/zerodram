@@ -409,8 +409,9 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
          "cannot read the weight file");
     std::memcpy(&h, top, sizeof h);
     const bool deep4 = h.kind == 3, mixed = h.kind == 4, large = h.kind >= 2;
+    need(guide || !mixed || h.version != 11 || std::memcmp(h.magic, "ZDARBOR", 8), "this file only guesses for another model");
     need(!std::memcmp(h.magic, "ZDARBOR", 8) && h.kind >= 0 && h.kind <= 4 &&
-             (mixed    ? h.version == 9
+             (mixed    ? h.version == (guide ? 11 : 9)
               : deep4 ? h.version == 8
               : large ? h.version == 6 || h.version == 7 || h.version == 10
                       : h.version == 5) &&
@@ -451,13 +452,21 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     const auto padded = [](int64_t n) { return (n + R - 1) / R * R; };
     // Hybrid models: numbers of the four branches, those of a recurrence and of an attention.
     constexpr int64_t UNIT = FlowShape::UNIT;
-    int64_t four = 4 * h.dim, flows = 0, looks = 0;
+    int64_t four = 4 * h.dim, flows = 0, looks = 0, limit = 0;
+    ScoutFile ahead{};
+    if (guide) {
+        std::memcpy(&ahead, top + sizeof h + sizeof hy, sizeof ahead);
+        need(mixed && guide->h.kind == 4 && !guide->guide && guide->h.dim == h.dim && guide->h.hidden == h.hidden &&
+                 guide->h.kv == h.kv && guide->h.heads == h.heads && guide->h.experts >= h.experts && guide->hd == hd,
+             "the file with the guesses belongs to another model");
+    }
     if (mixed) {
         std::memcpy(&hy, top + sizeof h, sizeof hy);
         need(h.experts && four <= GROUPS * 4 && hy.rank > 0 && hy.rank <= GROUPS * 4 && hy.rank % R == 0 && hy.keys > 0 &&
                  hy.keys <= 128 && hy.twins > 0 && hy.twins <= 128 && hy.keys * hy.twins * UNIT <= GROUPS * 4 && hy.asks > 0 &&
                  hy.asks <= 64 && hy.reach > 0 && hy.grams >= 0 && hy.grams <= 64 && hy.grams % 2 == 0,
              "unsupported geometry");
+        need(!guide || (h.layers == 1 && !hy.grams), "unsupported geometry");
         need(!hy.grams || (hy.place >= 0 && hy.place < h.layers && hy.size > 0 && hy.size % R == 0 &&
                           hy.grams * int64_t(hy.size) <= GROUPS * 4 && hy.count > 0 && hy.count <= 16 && hy.size % hy.count == 0 &&
                           hy.window > 0 && hy.window <= 16 && hy.step > 0 && hy.step <= hy.window &&
@@ -745,6 +754,17 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         tail.m[1] = matrix(hy.last[1], hy.rank, four, 0, lead);
         spot = hy.front;
         for (auto* v : {&tail.g.n, &tail.g.z}) *v = half(four);
+        if (guide) {
+            spot = ahead.front;
+            for (int i = 0; i < 2; i++) {
+                scout.m[i] = matrix(ahead.m[i], D, D, 0, lead);
+                scout.n[i] = half(i ? D : four);
+                scout.z[i] = half(D);
+            }
+            inside(ahead.words, h.vocab * 4, 4);
+            scout.words = at<uint32_t>(ahead.words);
+            for (int64_t i = 0; i < h.vocab; i++) need(scout.words[i] < guide->h.vocab, DAMAGED);
+        }
         if (hy.grams) {
             floats(hy.book, int64_t(hy.count) << hy.window);
             inside(hy.prime, hy.grams * 16, 8);
@@ -843,6 +863,8 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             if (w.t.panels) all.push_back(&w);
     for (auto& w : tail.m)
         if (w.t.panels) all.push_back(&w);
+    for (auto& w : scout.m)
+        if (w.t.panels) all.push_back(&w);
     const size_t each = E ? 3 : 4; // matrices of a layer, not of kinds 3 and 4
     const auto router = [&](size_t i) {
         for (auto& y : deep)
@@ -913,6 +935,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
                                                              : h.layers * ((int64_t(usual) + PAGE - 1) / PAGE * PAGE));
         }
         if (memory < 0) return;
+        limit = std::max(memory, least);
         // A megabyte of the table of guesses saves more time than one of the weights.
         if (h.guess && memory - least >= stop - last) {
             memory -= stop - last;
@@ -1074,8 +1097,19 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         resident = room(rest) + vectors + held.n + hints.n;
         feed.reset(new Feed(f.n, piece, slots));
         f.n = -1;
-        purse.fill(unused, store.get());
+        purse.fill(unused, store.get(), limit);
     }
+}
+
+void zd_model::level() {
+    static constexpr int64_t STEP = 4 << 20;
+    if (way && !way->idle()) return; // it lends and gives back by itself
+    const int64_t under = purse.under();
+    if (under < 0) {
+        const size_t more = size_t((-under / STEP + 1) * STEP);
+        if (purse.spare() > 8 * more && purse.lend(more)) extra += more; // else conversations need it
+    } else if (extra && under > 8 * STEP)
+        purse.give(std::exchange(extra, 0));
 }
 
 // Is this expert with so many bytes what the converter has written, and do its kernels stay inside of it? The checksums of a
@@ -1108,7 +1142,7 @@ extern "C" {
 const char* zd_error(void) { return message.c_str(); }
 }
 
-zd_model* open_model(const char* path, int threads, int flags, int64_t memory, int talks, int gpu, int64_t gpu_memory) {
+zd_model* open_model(const char* path, int threads, int flags, int64_t memory, int talks, int gpu, int64_t gpu_memory, zd_model* guide) {
     zd_model* out = nullptr;
     guard([&] {
         need(path && threads >= 0 && threads <= 64 && !(flags & ~127) && memory >= 0 && gpu_memory >= 0,
@@ -1118,6 +1152,7 @@ zd_model* open_model(const char* path, int threads, int flags, int64_t memory, i
         m->threads = threads;
         m->flags = flags;
         m->talks = talks;
+        m->guide = guide;
         m->fault = flags & ZD_FAULT;
         m->isa = flags & ZD_SCALAR ? scalar_isa() : flags & ZD_NEON || !sme_isa() ? neon_isa() : sme_isa();
         m->open(path, memory, gpu >= 0);
@@ -1133,6 +1168,11 @@ zd_model* open_model(const char* path, int threads, int flags, int64_t memory, i
         if (m->flags & ZD_DISK) {
             need(Cipher::usable(), "conversations on the disk need a CPU with AES instructions");
             m->spill.reset(new Spill(*m));
+        }
+        if (guide) {
+            if (!m->feed) madvise(const_cast<uint8_t*>(m->base), size_t(m->h.bytes), MADV_WILLNEED); // it will need all of them
+            guide->beside += m->h.bytes;
+            guide->refs.fetch_add(1, std::memory_order_relaxed);
         }
         out = m.release();
     });
@@ -1162,8 +1202,17 @@ zd_model* zd_open_gpu(const char* path, int threads, int flags, int64_t memory, 
     return open_model(path, threads, flags, memory, gpu < 0 ? 1 : 8, gpu, gpu_memory); // eight conversations at once
 }
 
+zd_model* zd_scout(const char* path, zd_model* guide, int flags, int64_t memory) {
+    if (guard([&] { need(guide && !guide->card && !guide->aide, "a model on a GPU has no scout"); })) return nullptr;
+    return open_model(path, guide->threads, flags, memory, guide->talks, -1, 0, guide);
+}
+
 void zd_close(zd_model* m) {
-    if (m && m->refs.fetch_sub(1, std::memory_order_acq_rel) == 1) delete m;
+    if (!m || m->refs.fetch_sub(1, std::memory_order_acq_rel) != 1) return;
+    zd_model* const guide = m->guide;
+    if (guide) guide->beside -= m->h.bytes;
+    delete m;
+    zd_close(guide);
 }
 
 int zd_skip(zd_model* m, float least) {
@@ -1269,12 +1318,17 @@ static std::unique_ptr<Branched> branched(zd_model& m, Scratch& z) {
 bool zd_session::whole(int tokens) {
     if (!(m->flags & ZD_NEURAL)) return false;
     Lease z(m);
-    return past ? branched(*m, *z)->most(tokens) > m->batch : Decoder(*m, *z).most(*this, n, tokens) > 0;
+    return (past ? branched(*m, *z)->most(tokens) : Decoder(*m, *z).most(*this, n, tokens)) > 0;
 }
 
 int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, const int32_t* cancel) {
+    return zd_append_states(s, ids, n, domain, hidden, nullptr, 0, cancel);
+}
+
+int zd_append_states(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, float* states, int count, const int32_t* cancel) {
     return guard([&] {
         need(s && ids && hidden && n > 0 && (domain == ZD_ROW || domain == ZD_PROMPT), "invalid arguments");
+        need(count >= 0 && count <= n && (!count || (states && s->m->h.kind == 4)) && !s->m->guide, "there are no such states");
         Busy b;
         b.take(s);
         need(n <= s->limit - s->n, "the session is full");
@@ -1286,11 +1340,11 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
             Lease z(s->m);
             if (s->past)
                 try {
-                    branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
+                    branched(*s->m, *z)->append(*s, ids, n, hidden, cancel, states, count);
                 } catch (const Bridge::Failure&) { // the processor computes all of it
                     const auto pass = branched(*s->m, *z);
                     pass->unaided = true;
-                    pass->append(*s, ids, n, hidden, cancel);
+                    pass->append(*s, ids, n, hidden, cancel, states, count);
                 }
             else {
                 Decoder d(*s->m, *z);
@@ -1323,13 +1377,16 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
 
 int zd_run(const zd_lane* v, int n) { return zd_run_tree(v, nullptr, n); }
 
-int zd_run_tree(const zd_lane* v, const int32_t* parent, int n) {
+int zd_run_tree(const zd_lane* v, const int32_t* parent, int n) { return zd_run_states(v, parent, nullptr, n); }
+
+int zd_run_states(const zd_lane* v, const int32_t* parent, float* const* states, int n) {
     return guard([&] {
         need(v && n > 0 && n <= ROWS, "invalid lanes");
         Busy b;
         for (int i = 0; i < n; i++) {
             need(v[i].session && v[i].session->m == v[0].session->m, "invalid lane");
-            need(v[i].token >= 0 && v[i].token < v[0].session->m->h.vocab, "invalid token");
+            need(v[i].token >= 0 && v[i].token < v[0].session->m->words(), "invalid token");
+            need(v[0].session->m->guide ? states && states[i] : !states || !states[i] || v[0].session->m->h.kind == 4, "there are no such states");
             if (!i || v[i - 1].session != v[i].session) {
                 b.take(v[i].session);
                 int e = i;
@@ -1347,7 +1404,7 @@ int zd_run_tree(const zd_lane* v, const int32_t* parent, int n) {
         try {
             Lease z(m);
             if (m->shape)
-                branched(*m, *z)->lanes(v, n);
+                branched(*m, *z)->lanes(v, n, states);
             else
                 Decoder(*m, *z).lanes(v, parent, n);
             for (int i = 0; i < n; i++)
@@ -1540,7 +1597,7 @@ int zd_unfold(zd_model* m, int l, int i, int16_t* o) {
         const int kind = int(m->h.kind), E = int(m->h.experts) + m->shared,
                   first = kind == 4 ? HybridLayerFile::COUNT : kind == 3 ? DeepLayerFile::COUNT : 4; // then the experts
         need(l >= -1 && l < m->h.layers && i >= 0 &&
-                 (l < 0 ? i < 1 + (m->first.t.panels > 0) + (kind == 4 ? 2 : 0) : i < first + 2 * E),
+                 (l < 0 ? i < (m->guide ? 6 : kind == 4 ? 4 : 2) && (i != 1 || m->first.t.panels) : i < first + 2 * E),
              "invalid matrix");
         const auto some = [&](const Tree& t, int from, int to) {
             const size_t n = size_t(t.k) * R;
@@ -1568,7 +1625,7 @@ int zd_unfold(zd_model* m, int l, int i, int16_t* o) {
             m->store->rest();
             return;
         }
-        const Matrix& x = l < 0        ? (!i ? m->table : i == 1 && m->first.t.panels ? m->first : m->tail.m[i & 1])
+        const Matrix& x = l < 0        ? (!i ? m->table : i == 1 ? m->first : i < 4 ? m->tail.m[i & 1] : m->scout.m[i & 1])
                           : kind == 4 ? m->hybrid[size_t(l)].m[i]
                           : kind == 3 ? m->deep[size_t(l)].m[i]
                                       : m->l[size_t(l)].m[i];

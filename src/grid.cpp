@@ -106,6 +106,99 @@ void one(const Tree& t, int panel, const Row& x, int32_t* acc, int from, int to)
     close(sum, fix, acc);
 }
 
+// Four inputs, for products by element.
+inline int8x8_t word(const int8_t* x) {
+    int32x2_t v;
+    __asm__("ldr %s0, %1" : "=w"(v) : "m"(*reinterpret_cast<const int32_t*>(x)));
+    return vreinterpret_s8_s32(v);
+}
+
+// Blocks times two rows, for sums [2][8]. HIGH: the second digit of numbers with more than 8 bits. All sums and a block fit into the
+// registers, so nothing waits in memory: two rows need a quarter more time than one. A lane gets its bit in place and is used at once.
+// The parities need only the lowest bits, which stay, and all but the last one are made from lanes that nothing has changed yet: the
+// small cores do not look far ahead.
+template <int B, bool HIGH>
+__attribute__((noinline)) void both(const uint8_t* p, const uint8_t* group, int n, int first, const Row* x, int32x4_t (*sum)[8]) {
+    constexpr int L = B > 8 ? 6 : B - 1;
+    int32x4_t a[2][8];
+    std::memcpy(a, sum, sizeof a);
+    const int8_t *x0 = x[0].x + 4 * first, *x1 = x[1].x + 4 * first, *z0 = x[0].rest + 4 * first, *z1 = x[1].rest + 4 * first;
+    const uint8x16_t low = vdupq_n_u8(1);
+    if constexpr (HIGH) p += 16 * L;
+    for (int i = 0; i < n; i++, p += 16 * (B - 1)) {
+        const size_t g = group[i];
+        const int8x8_t v0 = word(x0 + 4 * g), v1 = word(x1 + 4 * g);
+        uint8x16_t o[8];
+        const auto use = [&](int j) {
+            a[0][j] = vdotq_lane_s32(a[0][j], vreinterpretq_s8_u8(o[j]), v0, 0);
+            a[1][j] = vdotq_lane_s32(a[1][j], vreinterpretq_s8_u8(o[j]), v1, 0);
+        };
+        if constexpr (HIGH || B == 2) {
+            if constexpr (HIGH)
+                unpack<B - 7>(p, o);
+            else
+                lanes<B>(p, o, o);
+            UNROLL
+            for (int j = 0; j < 8; j++) use(j);
+        } else {
+            unpack<L>(p, o);
+            const auto fill = [&](int j, uint8x16_t bit) {
+                o[j] = vsliq_n_u8(o[j], choice(low, bit, o[j]), 1);
+                if constexpr (B == 8) o[j] = veorq_u8(o[j], vdupq_n_u8(128));
+                use(j);
+            };
+            const uint8x16_t r0 = vextq_u8(o[0], o[0], 4), r1 = vextq_u8(o[1], o[1], 4), r2 = vextq_u8(o[2], o[2], 4),
+                             b7 = parity(o[6], r1, r2), b6 = parity(o[5], r0, r1), b5 = parity(o[4], o[7], r0), b4 = parity(o[3], o[6], o[7]);
+            fill(7, b7);
+            const uint8x16_t b3 = parity(o[2], o[5], o[6]);
+            fill(6, b6);
+            const uint8x16_t b2 = parity(o[1], o[4], o[5]);
+            fill(5, b5);
+            const uint8x16_t b1 = parity(o[0], o[3], o[4]);
+            fill(4, b4);
+            const uint8x16_t b0 = parity(vextq_u8(o[7], o[7], 12), o[2], o[3]);
+            fill(3, b3);
+            fill(2, b2);
+            fill(1, b1);
+            fill(0, b0);
+        }
+        uint32_t e0, e1;
+        std::memcpy(&e0, z0 + 4 * g, 4);
+        std::memcpy(&e1, z1 + 4 * g, 4);
+        if (__builtin_expect((e0 | e1) != 0, 0)) {
+            const int8x8_t u0 = word(z0 + 4 * g), u1 = word(z1 + 4 * g);
+            UNROLL
+            for (int j = 0; j < 8; j++) {
+                a[0][j] = vdotq_lane_s32(a[0][j], vreinterpretq_s8_u8(o[j]), u0, 0);
+                a[1][j] = vdotq_lane_s32(a[1][j], vreinterpretq_s8_u8(o[j]), u1, 0);
+            }
+        }
+    }
+    std::memcpy(sum, a, sizeof a);
+}
+
+void two(const Tree& t, int panel, const Row* x, int32_t* acc, int from, int to) {
+    int32x4_t sum[3][2][8] = {};
+    int64_t fix[2] = {};
+    blocks(t, panel, [&]<int B, int T>(int first, const uint8_t* group, int n, const uint8_t* p) {
+        both<B, false>(p, group, n, first, x, sum[T - 2]);
+        if constexpr (B > 8) both<B, true>(p, group, n, first, x, sum[2]);
+        const int32_t *all0 = x[0].sum + first, *all1 = x[1].sum + first;
+        int64_t s0 = 0, s1 = 0;
+        for (int i = 0; i < n; i++) {
+            s0 += all0[group[i]];
+            s1 += all1[group[i]];
+        }
+        fix[0] += s0 * REST<B, T>;
+        fix[1] += s1 * REST<B, T>;
+    }, from, to);
+    for (int r = 0; r < 2; r++) {
+        int32x4_t own[3][8];
+        for (int i = 0; i < 3; i++) std::memcpy(own[i], sum[i][r], sizeof own[i]);
+        close(own, fix[r], acc + R * r);
+    }
+}
+
 // Unpacked blocks times two rows (or one), into sum [rows][8].
 template <int N> void use(const uint8_t* w, const uint8_t* group, int n, int first, const Row* x, int32x4_t (*sum)[8]) {
     int32x4_t a[N][8];
@@ -137,6 +230,10 @@ template <int N> void use(const uint8_t* w, const uint8_t* group, int n, int fir
 void grid_dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, int from, int to) {
     if (rows == 1) {
         one(t, panel, *x, acc, from, to);
+        return;
+    }
+    if (rows == 2) {
+        two(t, panel, x, acc, from, to);
         return;
     }
     // Some blocks at a time are unpacked into the first level cache and serve all rows.

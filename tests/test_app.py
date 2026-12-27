@@ -1,14 +1,18 @@
 """ZeroDRAM.app: the page in the window of the app, and the files that the page reads itself. ZERODRAM_APP: the folder ZeroDRAM.app"""
 import base64
+import gzip
 import io
 import json
 import os
 import pathlib
+import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
+import zlib
 
 import test_reader
 import test_web
@@ -71,7 +75,7 @@ def open_document(kind, inner):
 
 FILES = [
     ('contract.docx', word(), 1, '# Rent\nPaid monthly\t640 €\nby bank\n- keys\nkept\nName | Sum\nZoë & Co | 1.920'),
-    ('costs.xlsx', excel(), 2, '[sheet Costs 2026]\nDay\t\tAmount\n2026-12-24\t2026-12-25\t0.3\t4.5\n2026-12-24 18:00\tin line\tTRUE' + '\t' * 24 + 'far\n\n[sheet Empty]\n'),
+    ('costs.xlsx', excel(), 2, '[sheet Costs 2026]\nDay\t\tAmount\n2026-12-24\t2026-12-25\t0.3\t4.5\n2026-12-24 18:00\tin line\tTRUE' + '\t' * 24 + 'far'),
     ('talk.pptx', slides(), 2, '[page 1]\nFirst\nTwo lines\n\n[page 2]\nSecond\nEnds here'),
     ('letter.odt', open_document('text', '<text:h text:outline-level="2">Dear  \n Zoë</text:h><text:p>two<text:s text:c="3"/>gaps<text:line-break/><text:span>and a line</text:span></text:p>'), 1,
      '## Dear Zoë\ntwo   gaps\nand a line'),
@@ -83,9 +87,120 @@ FILES = [
     ('broken.docx', b'PK\x03\x04 nothing', None, None),
     ('hollow.docx', pack({'word/document.xml': f'<w:document xmlns:w="{OFFICE}wordprocessingml/2006/main"/>'}), None, None),
 ]
+
+
+# Archives, and files that are archives inside.
+def bag(parts, kind=zipfile.ZIP_DEFLATED):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w', kind) as z:
+        for name, data in parts.items():
+            z.writestr(name, data)
+    return out.getvalue()
+
+
+def tape(parts, zipped):
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode='w:gz' if zipped else 'w', format=tarfile.GNU_FORMAT) as t:
+        for name, data in parts.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+    return out.getvalue()
+
+
+def rar(name, data):  # the oldest form of this format, without compression
+    def block(kind, flags, body, size=0):
+        rest = struct.pack('<BHH', kind, flags, 7 + len(body)) + body
+        return struct.pack('<H', zlib.crc32(rest) & 0xffff) + rest
+    head = struct.pack('<IIBIIBBHI', len(data), len(data), 3, zlib.crc32(data), 0x5d99a000, 20, 0x30, len(name), 0o100644) + name.encode()
+    return b'Rar!\x1a\x07\x00' + block(0x73, 0, bytes(6)) + block(0x74, 0x8000, head) + data + block(0x7b, 0x4000, b'')
+
+
+def seven(parts):  # written by the system
+    with tempfile.TemporaryDirectory() as d:
+        for name, data in parts.items():
+            pathlib.Path(d, name).write_bytes(data)
+        return subprocess.run(['tar', '--format', '7zip', '-cf', '-', *parts], cwd=d, capture_output=True, check=True).stdout if sys.platform == 'darwin' else b''
+
+
+def keynote(*slides):
+    def varint(n):
+        out = bytearray()
+        while n > 127:
+            out.append(n & 127 | 128)
+            n >>= 7
+        return bytes(out + bytes([n]))
+    field = lambda number, x: varint(number << 3 | 2) + varint(len(x)) + x if isinstance(x, bytes) else varint(number << 3) + varint(x)
+
+    def iwa(text):
+        body = field(1, 0) + field(3, text.encode())
+        info = field(1, 7) + field(2, field(1, 2001) + field(3, len(body)))
+        raw = varint(len(info)) + info + body
+        half, twice = len(raw) - 8, raw[-8:-4] == raw[-4:]  # the last four letters are a copy of those before
+        packed = varint(len(raw)) + bytes([61 << 2]) + struct.pack('<H', len(raw) - 5) + raw[:-4] + bytes([0 << 2 | 1, 4])
+        assert twice, half
+        return b'\0' + struct.pack('<I', len(packed))[:3] + packed
+    return bag({'Index/Document.iwa': iwa('Notes notenote'), **{f'Index/Slide-{i}.iwa': iwa(s) for i, s in enumerate(slides)}, 'Metadata/Properties.plist': b'bplist00\0'}, zipfile.ZIP_STORED)
+
+
+MAIL = """From: =?utf-8?Q?Zo=C3=AB_Rossi?= <zoe@example.org>
+To: me@example.org
+Subject: =?utf-8?B?TGEgY2FzYSDDqCBwcm9udGE=?=
+Content-Type: multipart/mixed; boundary="a.b"
+
+--a.b
+Content-Type: multipart/alternative; boundary=c
+
+--c
+Content-Type: text/plain; charset=iso-8859-1
+Content-Transfer-Encoding: quoted-printable
+
+La citt=E0 =
+=E8 bella
+--c
+Content-Type: text/html
+
+<p>no</p>
+--c--
+--a.b
+Content-Type: application/pdf; name="plan.pdf"
+Content-Transfer-Encoding: base64
+
+AAAA
+--a.b--
+""".replace('\n', '\r\n').encode()
+NOTEBOOK = json.dumps({'cells': [{'cell_type': 'markdown', 'source': ['# Data\n', 'of 2026']},
+                                 {'cell_type': 'code', 'source': 'print(6 * 7)', 'outputs': [{'output_type': 'stream', 'text': ['42\n']}, {'data': {'image/png': 'AAAA'}}]}]}).encode()
+BOOK = bag({'mimetype': b'application/epub+zip', 'META-INF/container.xml': b'<container xmlns="c"><rootfiles><rootfile full-path="in/book.opf"/></rootfiles></container>',
+            'in/book.opf': b'<package xmlns="p"><manifest><item id="a" href="one%20a.xhtml"/><item id="b" href="two.xhtml"/></manifest><spine><itemref idref="b"/><itemref idref="a"/></spine></package>',
+            'in/one a.xhtml': b'<html><body><h1>The end</h1><p>It was over.</p></body></html>', 'in/two.xhtml': b'<html><body><p>It began.</p></body></html>'})
+PROJECT = {'proj/src/main.py': b'print("hi")\n', 'proj/README.md': b'# Tower\n', 'proj/plan.pdf': test_reader.pdf([['The plan of the tower of Zed', 'It stands on 16 feet of iron'], ['The second page of the plan of Zed']]),
+           '__MACOSX/proj/._README.md': b'\0\5', 'proj/.git/config': b'[core]', 'proj/tool.exe': b'MZ\0\0', 'proj/odd': bytes(range(256)), 'proj/more.zip': bag({'x/deep.txt': 'più'.encode(), 'x/b.txt': b'B'})}
+LONG = 'a/' + 'long folder name/' * 9 + 'note.txt'
+ARCHIVES = [
+    ('project.zip', bag(PROJECT), 6, ['README.md\n# Tower', 'more.zip\nFiles in it: 2\nb.txt (1 kB)\ndeep.txt (1 kB)\n\n[b.txt]\nB\n\n[deep.txt]\npiù', 'odd\n',
+                                      'plan.pdf\n[page 1]\nThe plan of the tower of Zed\nIt stands on 16 feet of iron\n\n[page 2]\nThe second page of the plan of Zed', 'src/main.py\nprint("hi")']),
+    ('logs.tar.gz', tape({'a/1.log': b'one', LONG: b'far'}, True), 2, ['1.log\none', LONG[2:] + '\nfar']),
+    ('logs.tar', tape({'1.log': b'one', '10.log': b'ten', '2.log': b'two'}, False), 3, ['1.log\none', '2.log\ntwo', '10.log\nten']),
+    ('list.txt.gz', gzip.compress(b'only one'), None, 'only one'),
+    ('work.ipynb', NOTEBOOK, None, '# Data\nof 2026\n\n```\nprint(6 * 7)\n```\nResult:\n42'),
+    ('letter.eml', MAIL, None, 'From: Zoë Rossi <zoe@example.org>\nTo: me@example.org\nSubject: La casa è pronta\n\nLa città è bella\n\n(attached: plan.pdf)'),
+    ('book.epub', BOOK, 2, None),
+    ('talk.key', keynote('Mitosis\u2028and meiosis abab' + 'cdcdcdcd', 'Second slide: 1212' + 'abcdabcd'), 3, None),
+    ('old.rar', rar('dir\\note.txt', b'kept for years'), 1, ['note.txt\nkept for years']),
+    ('data.7z', seven({'a.txt': b'seven' * 99, 'b.csv': b'1;2'}), 2, ['a.txt\n' + 'seven' * 99, 'b.csv\n1;2']),
+    ('list.txt.xz', __import__('lzma').compress(b'only one, but small'), 1, ['list.txt\nonly one, but small']),
+    ('saved.html', ('<html><head><title>x</title><style>p{}</style></head><body><nav>Menu</nav><p>Hello you</p><script>' + 'let a = 1;' * 4000 + '</script></body></html>').encode(), None, 'Hello you'),
+    ('small.html', b'<p>Hello</p>', None, '<p>Hello</p>'),
+    ('empty.zip', bag({'.DS_Store': b'x'}), None, None),
+    ('damaged.zip', b'PK\x03\x04' + bytes(99), None, None),
+]
+PARTS = '''const all = %s; take(all.map(([name, data]) => new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], name)));
+while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
+return JSON.stringify(files.map(f => ({name: f.name, list: f.list, files: f.files, pages: f.pages, error: f.error, sent: begun(f)})));'''
 SCRIPT = '''const all = %s; take(all.map(([name, data]) => new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], name)));
 while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
-return JSON.stringify({files: files.map(f => ({name: f.name, text: f.text, pages: f.pages, error: f.error})), engine: engine.version, model: engine.model, cards: document.querySelectorAll('.card').length});'''
+return JSON.stringify({files: files.map(f => ({name: f.name, text: f.error ? '' : entire(f), pages: f.pages, error: f.error})), engine: engine.version, model: engine.model, cards: document.querySelectorAll('.card').length});'''
 
 # What the page makes of the internet. The websites are those of test_web.py, and nobody writes the searches.
 TOWER = """<!doctype html><html><head><title>The tower of Zed</title><script>document.title = 'no'</script></head><body class="has-sidebar"><nav>Home <a href="/">Shop</a></nav>
@@ -124,12 +239,12 @@ await browse(x, thanks, s => said.push(s), go);
 settings.web = false;
 return JSON.stringify({wanted, said, links, found: n.found, sent: history(x, x.at), refs, text: box.querySelector('.text').textContent, below: box.querySelector('.sources').textContent, thanks, offered: question(x, 0, 'x', [])});""" % (test_web.SITE, test_web.OTHER)
 
-# A file that takes most of a conversation: the model gets passages of it, or all of it after a click.
+# A long file: the model gets passages of it, or all of it after a click.
 CLICK = """await poll();
 clearTimeout(poll.timer);
 poll = async () => {};
-engine = {...engine, model: {file: 'x'}, settings: {...engine.settings, context: 8192}};
-const out = [], text = Array.from({length: 360}, (_, i) => `Room ${i} of the tower has ${i % 13} windows and ${i % 5} doors.`).join('\\n');
+engine = {...engine, model: {file: 'x'}, settings: {...engine.settings, context: 65536}};
+const out = [], text = Array.from({length: 2200}, (_, i) => `Room ${i} of the tower has ${i % 13} windows and ${i % 5} doors.`).join('\\n');
 let sent;
 submit = (x, m) => sent = m;
 for (const all of [false, true]) {
@@ -140,7 +255,7 @@ for (const all of [false, true]) {
   if (all) button.click();
   const now = $('hint').textContent;
   send();
-  out.push([button.textContent, now.length > 80, sent.own[0].text === text, !!question(talk, talk.at, 'How many?', sent.own).seek]);
+  out.push([button.textContent, now.length > 80, entire(sent.own[0]) === text, !!sent.own[0].whole]);
 }
 return JSON.stringify(out);"""
 
@@ -175,7 +290,7 @@ class App(unittest.TestCase):
             r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', CLICK, '-AppleLanguages', '(en)'], capture_output=True, text=True, timeout=90,
                                env={**os.environ, 'ZERODRAM_FOLDER': d + '/models'})
             self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertEqual(json.loads(r.stdout), [['Read all of it', True, True, True], ['Read all of it', False, True, False]])
+        self.assertEqual(json.loads(r.stdout), [['Read all of it', True, True, False], ['Read all of it', False, True, True]])
 
     def test_page_and_files(self):
         with tempfile.TemporaryDirectory() as d:
@@ -193,8 +308,32 @@ class App(unittest.TestCase):
                     self.assertTrue(f['error'])
                 else:
                     self.assertEqual((f.get('error'), f.get('pages'), f['text'].strip()), (None, pages, text.strip()))
-        left = subprocess.run(['pgrep', '-f', f'{APP}/Contents/Helpers/zerodram'], capture_output=True, text=True).stdout
+        left = subprocess.run(['pgrep', '-f', f'{APP}/Contents/Helpers/zerodram serve'], capture_output=True, text=True).stdout
         self.assertEqual(left, '')  # the engine has ended with the app
+
+    def test_archives(self):
+        """What is in an archive, whichever kind it is. Files that nobody can read are named, and what the system adds is left out."""
+        with tempfile.TemporaryDirectory() as d:
+            script = PARTS % json.dumps([(name, base64.b64encode(data).decode()) for name, data, *_ in ARCHIVES])
+            r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', script], capture_output=True, text=True, timeout=90, env={**os.environ, 'ZERODRAM_FOLDER': d + '/models'})
+            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        got = {f['name']: f for f in json.loads(r.stdout)}
+        for name, _, count, parts in ARCHIVES:
+            f = got[name]
+            with self.subTest(name):
+                if parts is None and count is None:
+                    self.assertTrue(f['error'])
+                    continue
+                self.assertIsNone(f.get('error'))
+                if isinstance(parts, str):
+                    self.assertEqual(f['list'], [['', parts]])
+                elif parts:
+                    self.assertEqual([f['files'], f['pages'], ['\n'.join(p) for p in f['list'][1:]]], [count, len(parts) + 1, parts])
+                    self.assertTrue(f['list'][0][1].startswith(f'Files in it: {count}\n'))
+        self.assertIn('tool.exe (1 kB)', got['project.zip']['list'][0][1])
+        self.assertIn('files="6"', got['project.zip']['sent'])
+        self.assertEqual(got['book.epub']['list'], [['part 1', 'It began.'], ['part 2', 'The end\nIt was over.']])
+        self.assertEqual([x for _, x in got['talk.key']['list']], ['Notes notenote', 'Mitosis\nand meiosis ababcdcdcdcd', 'Second slide: 1212abcdabcd'])
 
 
 if __name__ == '__main__':

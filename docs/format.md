@@ -1,7 +1,7 @@
 # Weight file
 
 Files of small models have format 5, files of large ones format 7, or 6 if they come from version 2.0. DeepSeek V4 has format 8,
-Qwen4 has format 9, and gpt-oss has format 10. The first part is about all of them, and the sections [large models](#large-models), [DeepSeek V4](#deepseek-v4) and
+Qwen4 has format 9, gpt-oss has format 10, and the small file that guesses for Qwen4 has format 11. The first part is about all of them, and the sections [large models](#large-models), [DeepSeek V4](#deepseek-v4) and
 [Qwen4](#qwen4) say what is different there.
 
 One file holds everything: weights, tokenizer, chat format, origin and licence, and optionally a table of likely next tokens. It
@@ -203,6 +203,11 @@ the large models. The rest follows the network:
   192 bits. Every two numbers are one of 1,024 pairs that a book in the file lists. Ten bits say which one, and those for the next pair begin
   three bits later, so neighbours share seven bits. The encoder finds the ring with the smallest error by dynamic programming. A row takes 24
   bytes in place of 256.
+
+**The file that guesses for it**, `MODEL.scout` beside `MODEL.zdram`, has kind 4 and format 11. It has no tokenizer and no token vectors of its own and cannot answer: from
+what the model has computed for a token, and from the token that was chosen after it, it guesses the one after that. It has a single layer, built like those of the model: an attention,
+the gates, 256 experts and the one for all tokens. After `HybridFile` follows `ScoutFile` (`src/model.hpp`, 48 bytes): a matrix for the four branches that the model has after its last
+layer, one for the vector of the next token, what the inputs of both are multiplied with and what is then taken away, and the numbers that its 65,536 tokens have in the model.
 
 ## Lighter copies, and files next to a model
 

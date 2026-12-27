@@ -20,6 +20,7 @@ struct Sweep : Blocks {
     std::vector<int> pick;
     std::vector<float> share;
     Map sums, room, copy; // [n][D]: what the experts return. Rows of `part`. Its branches
+    Map aside;            // what the processor needs for experts of its own, see fleet.hpp
     int kept = 0;         // rows with a result
     std::unique_ptr<Recurrence> river;
 
@@ -27,17 +28,17 @@ struct Sweep : Blocks {
 
     Sweep(Hybrid& h, const int32_t* stop)
         : Blocks(h.m, h.z, h.n, SLOTS), all(h), part(h.m, h.z), D(h.D), rank(m.hy.rank),
-          text(net, m.feed ? &m.purse : nullptr, fixed(h) + size_t(blocks * BLOCK) * line(h), stop) {}
+          text(net, m.feed ? &m.purse : nullptr, h.n, [&](int most) { return fixed(h, most) + size_t(blocks * BLOCK) * line(h) + beside(h, h.n); }, stop) {}
 
     // The matrices that look at the branches have a part for each, the others as many as their inputs need.
     static int parts(const Matrix& t, int number) { return number == 1 || number == 5 ? BRANCHES : pieces(t.t.k); }
 
     // Bytes for a row, and for all that does not depend on their number.
     static size_t line(const Hybrid& h) { return size_t(h.D) * (2 * BRANCHES + 2 + 4) + size_t(h.slots) * 8 + 512; }
-    static size_t fixed(const Hybrid& h) {
+    static size_t fixed(const Hybrid& h, int most) {
         constexpr int RESULT[] = {RAW, DOWN, UP, RAW, OUT, DOWN, UP, DOWN};
         std::map<std::array<int, 3>, size_t> sheet; // of a block, and tables: the layers do not all have the same sizes
-        const size_t branches = size_t(BRANCHES * h.D), high = SLOTS * BLOCK + SMALL;
+        const size_t branches = size_t(BRANCHES * h.D), high = most == BLOCK ? BLOCK : size_t(std::min(most / BLOCK + (most == B::FULL), SLOTS) * BLOCK + SMALL);
         for (const HybridLayer& l : h.m.hybrid)
             for (int i = 0; i < HybridLayerFile::COUNT; i++) {
                 const int K = l.m[i].t.k, columns = l.m[i].t.panels * R, some = parts(l.m[i], i);
@@ -48,8 +49,11 @@ struct Sweep : Blocks {
             }
         size_t all = high * size_t(h.m.hy.rank);
         for (const auto& i : sheet) all += i.second;
-        return all * 2 + size_t(BLOCK) * (h.wa + h.wb + branches) * 4 + size_t(h.V * Hybrid::UNIT * Hybrid::UNIT) * 4 + Fleet::bytes(size_t(h.D), size_t(h.M));
+        return all * 2 + size_t(BLOCK) * (h.wa + h.wb + branches) * 4 + size_t(h.V * Hybrid::UNIT * Hybrid::UNIT) * 4 + Fleet::bytes(size_t(h.D), size_t(h.M), most);
     }
+    // For experts that the processor computes: the codes of the inputs, results that wait for their turn, and the sums of these.
+    static constexpr int SHORT = 8192, WAIT = 1024; // rows of a text, and of such results
+    static size_t beside(const Hybrid& h, int rows) { return rows > SHORT ? 0 : (size_t(rows) * 5 + size_t(WAIT) * 4) * size_t(h.D); }
     static constexpr int D4 = 512;       // more than the columns of a small product
 
     float16_t* state(int r, int k) const {
@@ -178,7 +182,7 @@ struct Sweep : Blocks {
             part.recurrence(l);
         if (!out) {
             for (int i = 0; i < part.n; i++)
-                if (part.line[size_t(i)].hidden) stay(b * BLOCK + i, i);
+                if (Hybrid::wanted(part.line[size_t(i)])) stay(b * BLOCK + i, i);
             return 0;
         }
         if (f.looks) part.attend(l);
@@ -308,8 +312,24 @@ struct Sweep : Blocks {
         net.grow = grow;
         all.x = results(0);
         all.net = &net;
+        if (aside.n) {
+            all.plain = aside.p;
+            all.shelf = reinterpret_cast<float*>(aside.p + size_t(n) * size_t(D));
+            all.shelves = WAIT;
+            all.apart = all.shelf + size_t(WAIT) * size_t(D);
+            for (int b = 0; b < blocks; b++) each(b, [&](int r, int i) {
+                float v[B::INNER];
+                const float16_t* const x = B::row(*input[size_t(b)], i);
+                for (int d = 0; d < D; d += 4) vst1q_f32(v + d, vmulq_n_f32(load(x + d), grow[size_t(r)]));
+                const Quant q = quant(span(v, D));
+                all.scale[size_t(r)] = q.scale;
+                all.shift[size_t(r)] = m.isa->bias - q.zero;
+                zd::encode<false>(v, all.plain + size_t(r) * size_t(D), size_t(D), q);
+            });
+        }
         all.mixture(l, int(m.h.experts) + 1, pick.data(), share.data(), nullptr);
         all.net = nullptr;
+        all.apart = nullptr;
         m.store->sure(!all.broken);
     }
 
@@ -328,6 +348,7 @@ struct Sweep : Blocks {
         pick.resize(N * size_t(all.slots));
         share.resize(N * size_t(all.slots));
         sums = Map(N * size_t(D) * 4);
+        if (const size_t bytes = beside(all, n)) aside = Map(bytes);
         room = Map(size_t(BLOCK) * (all.wa + all.wb) * 4);
         part.a = reinterpret_cast<float*>(room.p);
         part.b = part.a + size_t(BLOCK) * all.wa;
@@ -342,7 +363,7 @@ struct Sweep : Blocks {
         for (int l = 0; l < L; l++) {
             need(l != 1 || !m.fault.exchange(false, std::memory_order_relaxed), "interrupted");
             if (l + 1 == L) {
-                const int wanted = int(std::count_if(all.line.begin(), all.line.end(), [](const auto& i) { return i.hidden; }));
+                const int wanted = int(std::count_if(all.line.begin(), all.line.end(), Hybrid::wanted));
                 all.direct = wanted <= FEW && !(m.flags & ZD_SCALAR);
                 all.room(std::max(wanted, 1));
             }
@@ -362,17 +383,16 @@ void Hybrid::sweep(const int32_t* cancel) {
 }
 
 int Hybrid::most(int left) {
-    static constexpr int LEAST = 2 * Bridge::BLOCK;
-    if (unaided || left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return m.batch;
+    static constexpr int LEAST = 704; // the processor alone reads shorter texts as fast
+    if (unaided || left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return 0;
     if (!m.feed) return left;
     // The conversation needs memory for these tokens, too, and for the first ones of an answer.
-    const size_t kept = m.bridge()->kept(), fixed = Sweep::fixed(*this) + m.shape->room(ROWS) + size_t(4 << 20);
-    const int rows = Bridge::part(kept + m.store->spare(), fixed, Sweep::line(*this), m.shape->bytes / R + 1, left, LEAST);
-    return rows ? rows : m.batch;
+    const size_t kept = m.bridge()->kept(), fixed = Sweep::fixed(*this, Bridge::roomy(left)) + Sweep::beside(*this, std::min(left, Sweep::SHORT)) + m.shape->room(ROWS) + size_t(4 << 20);
+    return Bridge::part(kept + m.store->spare(), fixed, Sweep::line(*this), m.shape->bytes / R + 1, left, LEAST);
 }
 #else
 void Hybrid::sweep(const int32_t*) {}
-int Hybrid::most(int) { return m.batch; }
+int Hybrid::most(int) { return 0; }
 #endif
 } // namespace
 } // namespace zd

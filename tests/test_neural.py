@@ -102,6 +102,23 @@ class Neural(unittest.TestCase):
                     again, _ = self.read(name, ids, memory=memory, library=self.loops)
                     self.assertTrue(np.array_equal(got, again))
 
+    def test_short(self):
+        """Texts of a page or two. The processor computes the experts that few of their tokens need, and reads still shorter texts alone."""
+        for name in HYBRIDS:
+            for n in 600, 710, 1024, 1100, 2047:
+                ids = tokens(5, n + 8)
+                want, _ = self.read(name, ids, 0, library=self.loops)
+                for memory in 0, 1 << 30:
+                    with self.subTest(name=name, n=n, memory=memory):
+                        got, rows = self.read(name, ids, memory=memory, library=self.loops)
+                        self.assertEqual(rows >= n, n > 600)
+                        if not rows:
+                            self.assertTrue(np.array_equal(got, want))
+                            continue
+                        self.assertLess(np.median(largest_error(got, want)), .1)
+                        again, _ = self.read(name, ids, memory=memory, library=self.loops)
+                        self.assertTrue(np.array_equal(got, again))
+
     def test_exact(self):
         """The engine is closer to numbers without any rounding than the processor is."""
         lengths = range(2048, 2150, 20)
@@ -119,7 +136,7 @@ class Neural(unittest.TestCase):
         """If the memory limit has no room for a whole text, it goes through the layers in parts, each of them after the tokens before it."""
         many = 12000
         ids = tokens(5, many + 8)
-        for make, shape, first in ((hybrids.hybrid, HYBRIDS['mixed'], 170), (synthetic.large, LARGE['experts'], 165), (synthetic.deep, DEEP['older'], 280)):
+        for make, shape, first in ((hybrids.hybrid, HYBRIDS['mixed'], 234), (synthetic.large, LARGE['experts'], 229), (synthetic.deep, DEEP['older'], 344)):
             with self.subTest(kind=make.__name__):
                 make(self.path / 'parts.zdram', 60, calm=True, positions=1 << 14, **shape)
                 with zd.Model(self.path / 'parts.zdram', 1, 0, 1) as m:
@@ -144,6 +161,32 @@ class Neural(unittest.TestCase):
                     got, rows = self.read(name, ids, library=self.loops, NEURAL_FAILS=str(after))
                     self.assertEqual(rows, 0)
                     self.assertTrue(np.array_equal(got, want))
+
+    def test_late(self):
+        """An engine that is not ready yet: the processor reads this text, and the engine one that comes some seconds later."""
+        ids = tokens(6, LONG)
+        (self.path / 'late.py').write_text('''
+import sys, time, numpy as np, zerodram as zd
+ids = np.load(sys.argv[2]).tolist()
+with zd.Model(sys.argv[1], 3, int(sys.argv[4])) as m:
+    out = []
+    for pause in 0, 0, 6.5:
+        time.sleep(pause)
+        with m.session(len(ids)) as s: out.append(s.append(ids))
+        print(m.stats()['neural'])
+    np.save(sys.argv[3], np.array(out))
+''')
+        np.save(self.path / 'ids.npy', ids)
+        got = []
+        for flags in 0, NEURAL:
+            r = subprocess.run([sys.executable, self.path / 'late.py', self.path / 'mixed.zdram', self.path / 'ids.npy', self.path / 'out.npy', str(flags)],
+                               env=dict(os.environ, ZERODRAM_NEURAL=str(self.loops), NEURAL_LATE='30'), capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            got.append((np.load(self.path / 'out.npy'), [int(n) for n in r.stdout.split()]))
+        (want, none), (out, rows) = got
+        self.assertEqual((none, rows), ([0] * 3, [0, 0, LONG]))
+        self.assertTrue(np.array_equal(out[:2], want[:2]))
+        self.assertFalse(np.array_equal(out[2], want[2]))
 
     def test_several_at_once(self):
         """Long texts that come at the same time are read one after the other, each of them as a whole."""

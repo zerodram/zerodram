@@ -1,5 +1,5 @@
 // A neural engine for tests on every computer: the interface of src/neural.hpp with plain loops. ZERODRAM_NEURAL names this library.
-// It fails after NEURAL_FAILS products, or does not fail without this variable.
+// It fails after NEURAL_FAILS products, or does not fail without this variable. One product comes too late: the one after NEURAL_LATE.
 #include "../src/neural.hpp"
 #include <cmath>
 #include <cstdlib>
@@ -10,7 +10,8 @@ namespace {
 using Half = _Float16;
 
 class Loops : public zd::Neural {
-    int left = std::getenv("NEURAL_FAILS") ? std::atoi(std::getenv("NEURAL_FAILS")) : -1;
+    static int number(const char* name) { return std::getenv(name) ? std::atoi(std::getenv(name)) : -1; }
+    int left = number("NEURAL_FAILS"), late = number("NEURAL_LATE");
 
 public:
     const char* sheet(int rows, int columns, Sheet& o) override {
@@ -28,6 +29,7 @@ public:
     const char* product(const Sheet& x, const Sheet& w, const Sheet& y, int parts) override {
         if (!left) return "the engine of the tests fails";
         if (left > 0) left--;
+        if (late >= 0 && !late--) return LATE;
         const int rows = x.rows / parts, inputs = x.columns, columns = w.columns;
         if (w.rows != parts * inputs || y.rows != x.rows || y.columns != columns || x.rows % parts) return "these sheets do not fit";
         const auto at = [](const Sheet& s, int r) { return static_cast<Half*>(s.p) + size_t(r) * s.stride; };
@@ -47,6 +49,7 @@ public:
         return nullptr;
     }
     void rest() override {}
+    void wake() override {}
 };
 } // namespace
 

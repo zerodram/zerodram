@@ -19,7 +19,7 @@ bool Pull::operator()(int64_t& at, int64_t end, const std::function<bool()>& go,
     for (int tries = 0;;) {
         const int64_t before = at;
         Child curl({"curl", "-q", "--fail", "--location", "--max-redirs", "8", "--silent", "--show-error", "--include",
-                    "--suppress-connect-headers", "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", "60", "--proto",
+                    "--suppress-connect-headers", "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", "30", "--proto",
                     begins(url, "https:") ? "=https" : "=http", "--user-agent", "zerodram/" ZD_VERSION, "--range",
                     std::to_string(at) + "-" + std::to_string(end - 1), "--output", "-", "--url", url});
         std::string head;

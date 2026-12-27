@@ -31,8 +31,9 @@ struct Branched : Decoder {
 
     // Runs the rows in `line`, and the sessions get longer.
     virtual void go(const int32_t* cancel) = 0;
-    // Rows of a pass, if so many of a text are left. More than m.batch: the pass goes through every layer as a whole.
-    virtual int most(int) { return m.batch; }
+    // If so many tokens of a text are left: how many of them go through the layers as a whole, with the neural engine. 0: none, the
+    // processor reads the next ones.
+    virtual int most(int) { return 0; }
 
     float* state(int r) const { return h + size_t(r) * size_t(BRANCHES * D); }
 
@@ -142,39 +143,42 @@ struct Branched : Decoder {
         }
     };
 
-    void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel) {
+    // states: where those of the last tokens go, so many.
+    void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel, float* states = nullptr, int kept = 0) {
         History& past = *s.past;
         Guard guard{{&s}};
         past.token.insert(past.token.end(), ids, ids + count);
         const int end = goal = s.n + count;
-        int bound = count; // so many may go together
+        int bound = end - past.done; // so many may go together with the neural engine
         while (past.done < end) {
-            const int from = past.done, rows = std::min(most(end - from), std::max(bound, m.batch)), c = std::min(rows - from % R, end - from);
-            sweeps = rows > m.batch;
+            const int from = past.done, many = std::min(most(end - from), bound), c = std::min((many ? many : m.batch) - from % R, end - from);
+            sweeps = many;
             line.clear();
             for (int i = past.done; i < past.done + c; i++)
-                line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i});
+                line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i, nullptr,
+                                i < end - kept ? nullptr : states + size_t(i - end + kept) * size_t(BRANCHES * D)});
             try {
                 go(cancel);
             } catch (const Bridge::Full&) {
                 const std::vector<int32_t> rest(past.token.begin() + from, past.token.end());
                 past.cut(from);
                 past.token.insert(past.token.end(), rest.begin(), rest.end());
-                bound = rows / 2 / R * R;
+                bound = many > m.batch ? many / 2 / R * R : 0;
             }
         }
         guard.good = true;
     }
 
-    void lanes(const zd_lane* v, int count) {
+    void lanes(const zd_lane* v, int count, float* const* states) {
         Guard guard;
         line.clear();
         for (int i = 0, e; i < count; i = e) {
             zd_session& s = *v[i].session;
             History& past = *s.past;
+            need(past.done == s.n || !m.guide, "a scout cannot go back so far");
             for (int t = past.done; t < s.n; t++) line.push_back({&s, t, past.token[size_t(t)], nullptr, t});
             for (e = i; e < count && v[e].session == &s; e++) {
-                line.push_back({&s, s.n + e - i, v[e].token, v[e].hidden, s.n + e - i});
+                line.push_back({&s, s.n + e - i, v[e].token, v[e].hidden, s.n + e - i, nullptr, states ? states[e] : nullptr});
                 past.token.push_back(int32_t(v[e].token));
             }
             guard.s.push_back(&s);

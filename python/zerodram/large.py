@@ -24,6 +24,7 @@ DEEP_MORE = '<2q4f2q4i2f4i'  # and what it has in files of kind 3
 DEEP_LAYER = '<' + 'q2f' * 12 + '3q2i'
 HYBRID_MORE = '<q2Q12i', '<6q' + 'q2f' * 2 + 'q'  # the same for files of kind 4, with the place of the n-grams between them
 HYBRID_LAYER = '<' + 'q2f' * 8 + 'q'
+SCOUT, SCOUT_VERSION = '<' + 'q2f' * 2 + '2q', 11  # what follows in files that guess for another model of kind 4
 PAGE = 16384  # experts start at multiples of this
 SHEET = 4096  # bytes of a page with rows of n-grams
 VECTORS = 'n1', 'z1', 'n2', 'z2', 'ao', 'zo', 'zd', 'nq', 'nk', 'sink'  # of a layer, in the order of the file
@@ -201,6 +202,8 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
     last gate and its vectors n and z. grams: None or place, count, step, window, stop, factor, prime [grams], begin [grams],
     book [2^window, count] and rows(a, b), the bytes of these rows. The layers have looks, 8 matrices (None: there is none)
     and half, all vectors in the order of zd_model::open.
+    scout: files of kind 4 that guess for another model, see ScoutFile in src/model.hpp. front: the matrices for its branches and
+    for the vector of a token, half: n and z of both, words: the numbers that the tokens have in that model, model: its file.
     experts: results of `expert` for all experts of the first layer, then those of the next one."""
     path = Path(path)
     temporary = path.with_suffix('.tmp')
@@ -213,6 +216,12 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
         up = lift(*hybrid['last'][2:])
         close, (down,) = larger(up, hybrid['last'][2:], hybrid['last'][0])
         layers.append(dict(m=[down, hybrid['last'][1]]))
+    scout = m.get('scout')
+    if scout:
+        front, half = list(scout['front']), list(scout['half'])
+        for i in 0, 1:
+            half[2 * i:2 * i + 2], (front[i],) = larger(lift(*half[2 * i:2 * i + 2]), half[2 * i:2 * i + 2], front[i])
+        layers.append(dict(m=front, front=half))
     need(vocab % 32 == 0 and dim % 32 == 0, 'unsupported geometry')
 
     def places(tokens):
@@ -253,6 +262,9 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
             if hybrid:
                 if 'looks' in l:
                     b += struct.pack(HYBRID_LAYER, *(x for y in matrices for x in y), f.put(flat(l['half'], '<f2')))
+                elif 'front' in l:
+                    ahead = struct.pack(SCOUT, *matrices[0], *matrices[1], f.put(flat(l['front'], '<f2')),
+                                        f.put(np.asarray(scout['words'], '<u4')))
                 else:
                     close = *matrices[0], *matrices[1], f.put(flat(close, '<f2'))
                 continue
@@ -326,12 +338,13 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
             start = f.at = (f.at + PAGE - 1) // PAGE * PAGE
             for x in sheets(g['rows'], int(max(np.add(g['prime'], g['begin']))), size // g['count'] * g['step'] // 8) if g else ():
                 f.put(x, SHEET)
-            tail = tail[0] + struct.pack('<q', start if g else 0) + tail[1]
+            tail = tail[0] + struct.pack('<q', start if g else 0) + tail[1] + (ahead if scout else b'')
         size = max(far, (f.at + 1024 + PAGE - 1) // PAGE * PAGE if m['top'] else f.at)
         f.f.truncate(size)
         items = 'codes', 'place', 'norm', 'input', 'cos', 'sin', 'turn', 'layer', 'text', 'note'
         f.f.seek(0)
-        f.f.write(struct.pack(HEADER, MAGIC, 10 if ways else VERSION[kind4], kind4, 0, len(m['layers']), dim, m['hidden'], m['kv'], m['heads'], vocab,
+        version = SCOUT_VERSION if scout else 10 if ways else VERSION[kind4]
+        f.f.write(struct.pack(HEADER, MAGIC, version, kind4, 0, len(m['layers']), dim, m['hidden'], m['kv'], m['heads'], vocab,
                               positions, size, f.small, *head['table'], *(head.get(k, 0) for k in items), 1., m['eps'], 0,
                               0, bytes(32)) + struct.pack('<' + MORE, m['head'], count, m['top'], far, *first, seat,
                                                           directory, m.get('share', 0), ways)
@@ -553,12 +566,17 @@ def verify(path, m):
     """Opens a file, which checks all numbers, and compares its matrices, except those of the experts, with the source.
     The packer has read back every matrix already."""
     dll = library()
-    h = dll.zd_open(str(path).encode(), 0, 0, 0)
+    name, scout = str(path).encode(), m.get('scout')
+    guide = scout and dll.zd_open(str(scout['model']).encode(), 0, 0, 1)
+    h = dll.zd_scout(name, guide, 0, 0) if scout else dll.zd_open(name, 0, 0, 0)
+    if guide:
+        dll.zd_close(guide)
     if not h:
         raise Error('verification: ' + last_error())
     try:
         jobs = [(-1, 0, m['table'][0])] + ([(-1, 1, m['first'][0])] if m.get('first') else [])
         jobs += [(-1, 2 + i, x[0]) for i, x in enumerate(m['hybrid']['last'][:2])] if m.get('hybrid') else []
+        jobs += [(-1, 4 + i, x[0]) for i, x in enumerate(scout['front'])] if scout else []
         for layer, i, w in jobs + [(l, i, x[0]) for l, y in enumerate(m['layers']) for i, x in enumerate(y['m']) if x]:
             k, n = w.shape
             o = np.empty((n // 32, k // 4, 32, 4), 'i2')

@@ -29,11 +29,16 @@ console.log(JSON.stringify({answers, words: Object.fromEntries(Object.entries(WO
   [k, [...new Set([x].flat().join().match(/\{\d\}/g))].sort().join()]))]))}));
 '''
 EXTRACTS = r'''
-const {file, plain} = JSON.parse(require('fs').readFileSync(0)), bare = s => s.replace(/\[page \d+\]|\s/g, '');
-const [first] = extracts([file], 'What was the name of the lighthouse keeper?', 6000), given = new Set(first.keys);
-console.log(JSON.stringify({parts: [first, extracts([file], 'How many goats did the keeper of the lighthouse have?', 2500, true, given)[0] || {text: '', keys: []},
-  extracts([file], 'Quanto pesa la lampada?', 6000)[0], extracts([file], 'Riassumi il documento', 6000)[0], extracts([plain], 'And the lighthouse?', 6000)[0]],
-  lost: [file, plain].filter(f => bare(passages(f).map(p => p.text).join('')) !== bare(f.text)).length}));
+(async () => {
+  const {file, plain} = JSON.parse(require('fs').readFileSync(0)), look = async (f, question, most, more) => {
+    const [p] = await extracts([f], question, most, more);
+    return p ? {ids: p.ids, text: script(f, p.ids)[0], where: passages(f).filter(i => p.ids.includes(i.id)).map(i => i.title)} : {ids: [], text: '', where: []};
+  };
+  const first = await look(file, 'What was the name of the lighthouse keeper?', 6000), ids = passages(file).map(p => p.id), parts = [0, 7, 8, 40, ids.length].map(n => script(file, ids.slice(0, n))[0]);
+  console.log(JSON.stringify({parts: [first, await look(file, 'How many goats did the keeper of the lighthouse have?', 2500, {later: true, given: new Map([[file, new Set(first.ids)]])}),
+    await look(file, 'Quanto pesa la lampada?', 6000), await look(file, 'Riassumi il documento', 6000), await look(plain, 'And the lighthouse?', 6000), await look(file, 'What is on pages 33-35?', 6000)],
+    same: [file, plain].every(f => entire(f) === f.text), grows: parts.every((s, i) => !i || s.startsWith(parts[i - 1]))}));
+})();
 '''
 # Conversations without a browser and without a model: the server is a stand-in that writes the same notes every time.
 AROUND = r'''
@@ -80,12 +85,49 @@ COMPRESS = r'''
     out.others.push(n.parts?.map(p => p.text) ?? null);
   }
   engine.settings.context = 16384; // there is room for a whole file
-  const file = {name: 'a.txt', pages: 1, text: 'Something else. '.repeat(500)}, both = put(x, q.up, 'user', question(x, q.up, 'What does it say about the Bellerophon?', [file]));
+  const file = {name: 'a.txt', pages: 1, list: [['', 'Something else. '.repeat(400).trim()]]}, both = put(x, q.up, 'user', question(x, q.up, 'What does it say about the Bellerophon?', [file]));
   await seek(x, both, new AbortController().signal);
-  out.both = [both.parts.map(p => p.name), said(both).startsWith('<file name="a.txt">'), far(x, both.id, []).looks];
+  out.both = [both.parts.map(p => p.file?.name || p.name), said(both).startsWith('<file name="a.txt">\nSomething'), unread(books(x, both.id), seen(x, both.id)).length];
   x.at = up(3); // another branch, from before the notes
   out.branch = see().length;
   console.log(JSON.stringify(out));
+})();
+'''
+# Files and a question: what goes with it, and what is done bit by bit.
+READ = r'''
+(async () => {
+  const {file, little, wishes} = JSON.parse(require('fs').readFileSync(0)), out = {wishes: wishes.map(wish)}, all = passages(file).map(p => p.id), none = new AbortController().signal;
+  globalThis.fetch = async path => new Response(JSON.stringify({choices: [{message: {content: 'lamp, chilos'}}]}));
+  engine = {settings: {context: 65536}, model: {file: 'a', thoughts: 'choice'}};
+  const ask = async (text, own, parts) => {
+    const x = fresh(), n = put(x, x.at, 'user', question(x, x.at, text, own, parts));
+    await seek(x, n, none);
+    return {x, n, ids: (n.parts || []).flatMap(p => p.ids), size: load(n.parts || []), text: (n.parts || []).map(p => script(p.file, p.ids)[0]).join('')};
+  };
+  const {x, n} = await ask('Riassumi il documento', [file]), rounds = [];
+  for (let o = n;;) {
+    const a = put(x, o.id, 'assistant', {text: 'a'}), next = portion(x, a.id, n.task, seen(x, a.id));
+    rounds.push({ids: o.portion.flatMap(p => p.ids), size: load(o.portion), given: (o.parts || []).flatMap(p => p.ids), end: !next});
+    if (!next) break;
+    o = put(x, a.id, 'user', {hidden: true, parts: next.parts, portion: next.portion, task: n.task});
+  }
+  const keeper = 'What was the name of the lighthouse keeper?', found = await ask(keeper, [file]), begin = grouped(passages(file).slice(0, 12).map(p => ({f: file, p}))), short = f => ({ids: f.ids, size: f.size, text: f.text});
+  const read = await ask(keeper, [file], [...begin, ...found.n.parts.map(p => ({...p, ids: p.ids.filter(i => !begin[0].ids.includes(i))}))]), other = await ask(keeper, [file], begin);
+  const need = (parts, text = keeper) => lacks([file], text, seen(x, 0, parts), parts);
+  const five = async () => { // a short summary, at once and then again with everything
+    const {x, n, ids, size} = await ask('Riassumi in 5 punti', [file], begin), after = put(x, n.id, 'assistant', {text: 'a'}), words = {}, best = new Set(ids);
+    for (const p of passages(file)) for (const w of p.count.keys()) words[w] = (words[w] || 0) + 1;
+    const often = Object.keys(words).filter(w => words[w] > 3 && w.length > 3), share = list => often.filter(w => list.some(p => p.count.has(w))).length / often.length;
+    const even = passages(file).filter((_, i, a) => i % Math.ceil(a.length / ids.length) === 0), out = {ids, size, short: n.short, own: share(passages(file).filter(p => best.has(p.id))), even: share(even), said: said(n).includes('that say most about it')};
+    file.whole = true;
+    const again = put(x, after.id, 'user', question(x, after.id, 'Ora leggi tutto', []));
+    await seek(x, again, none);
+    file.whole = false;
+    return {...out, rest: again.parts.flatMap(p => p.ids)};
+  };
+  console.log(JSON.stringify({...out, all, rounds, found: short(found), again: read.n.parts.length - begin.length - found.n.parts.length, other: short(other), begin: begin[0].ids,
+    little: [(await ask('What does it say?', [little])).ids.length, passages(little).length], both: (await ask(keeper, [little, file])).n.parts.map(p => p.file.name),
+    needs: [need([]), need(found.n.parts), need([], 'Riassumi il documento'), need([], 'Riassumi in 5 punti')], five: await five()}));
 })();
 '''
 SOBER = r'''
@@ -186,19 +228,57 @@ class Page(unittest.TestCase):
         pages[240][1] = 'Nel faro c\'è una lampada che pesa quarantadue chili. ' + pages[240][1]
         text = '\n\n'.join(f'[page {i + 1}]\n' + '\n\n'.join(p) for i, p in enumerate(pages))
         out = self.run_script(EXTRACTS, dict(file=dict(name='a.pdf', pages=300, text=text), plain=dict(name='b.txt', text='x' * 5000 + '\n\n' + text)))
-        first, later, italian, whole, plain = out['parts']
-        self.assertEqual(out['lost'], 0)  # the passages are the text
+        first, later, italian, whole, plain, named = out['parts']
+        self.assertTrue(out['same'])  # the passages are the text
+        self.assertTrue(out['grows'])  # what the model has read stays the beginning of what it gets later
         for part, most in (first, 6000), (later, 2500), (italian, 6000), (whole, 6000), (plain, 6000):
             self.assertLess(len(part['text']) / 3.4, most * 1.1)
         self.assertIn('Ambrose Tully', first['text'])
         self.assertIn('page 187', first['where'])
         self.assertTrue(first['text'].startswith('[page 1]\n' + pages[0][0]))  # how the file begins
-        self.assertEqual(set(first['keys']) & set(later['keys']), set())
+        self.assertEqual(set(first['ids']) & set(later['ids']), set())
         self.assertNotIn('Ambrose Tully', later['text'])  # it was given before
         self.assertIn('quarantadue', italian['text'])
         self.assertGreater(len(whole['where']), 15)  # nothing to look for: a little from everywhere
         self.assertGreater(int(whole['where'][-1].split()[1]), 280)
         self.assertIn('Ambrose Tully', plain['text'])
+        self.assertEqual({w for w in named['where']}, {'page 1', 'page 33', 'page 34', 'page 35'})  # somebody asks for them
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_files_of_a_question(self):
+        """What was read while the question was written is not looked for again, and a whole document is done bit by bit."""
+        rng = random.Random(3)
+        words = [''.join(rng.choice('bcdfglmnprst') + rng.choice('aeiou') for _ in range(rng.randint(2, 4))) for _ in range(900)]
+        line = lambda: ' '.join(rng.choice(words) for _ in range(rng.randint(6, 16))).capitalize() + '.'
+        pages = ['\n\n'.join(' '.join(line() for _ in range(rng.randint(3, 9))) for _ in range(4)) for _ in range(60)]
+        pages[41] += ' The keeper of the lighthouse was called Ambrose Tully.'
+        document = lambda name, pages: dict(name=name, pages=len(pages), list=[[f'page {i + 1}', p] for i, p in enumerate(pages)])
+        bits, whole, none = [('Riassumi il documento', 8000), ('Traduci tutto in inglese', 2500), ('Make an outline', 8000)], ['Riassumi in una frase', 'Fammi 10 domande'], [
+            'Riassumi il capitolo 3', 'What is on page 3?', 'Chi era il guardiano?', 'Translate page 7']
+        out = self.run_script(READ, dict(file=document('a.pdf', pages), little=document('b.pdf', ['A short text about a lamp.', 'And its end.']), wishes=[t for t, _ in bits] + whole + none), True)
+        self.assertEqual(out['wishes'], [dict(parts=n) for _, n in bits] + [dict(all=True)] * len(whole) + [None] * len(none))
+        rounds = out['rounds']
+        self.assertEqual([i for r in rounds for i in r['ids']], out['all'])  # all of it, in order, and nothing twice
+        self.assertEqual([r['ids'] for r in rounds], [r['given'] for r in rounds])
+        self.assertGreater(len(rounds), 2)
+        self.assertLess(max(r['size'] for r in rounds), 1.4 * 8000)
+        self.assertEqual([r['end'] for r in rounds], [False] * (len(rounds) - 1) + [True])
+        self.assertIn('Ambrose Tully', out['found']['text'])
+        self.assertLess(out['found']['size'], 2200)
+        self.assertEqual(out['again'], 0)
+        self.assertEqual(out['other']['ids'][:len(out['begin'])], out['begin'])  # the model has read them, so they stay first
+        self.assertEqual(len(set(out['other']['ids'])), len(out['other']['ids']))
+        self.assertIn('Ambrose Tully', out['other']['text'])
+        self.assertEqual(*out['little'])
+        self.assertIn('a.pdf', out['both'])
+        more, nothing, much, few = out['needs']
+        self.assertTrue(0 < more < 2200 and nothing == 0 and much == 8000 and 4900 < few < 5100, out['needs'])
+        five = out['five']  # in short: at once, from the passages that say most. The rest comes when somebody wants it
+        self.assertEqual(five['ids'][:len(out['begin'])], out['begin'])
+        self.assertTrue(4000 < five['size'] < 5000 + sum(r['size'] for r in rounds) * len(out['begin']) / len(out['all']) * 1.1, five['size'])
+        self.assertTrue(five['short'] and five['said'])
+        self.assertGreater(five['own'], five['even'])
+        self.assertEqual(sorted(five['ids'] + five['rest']), out['all'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_compression(self):
@@ -231,7 +311,7 @@ class Page(unittest.TestCase):
         nothing, (said,) = out['others']
         self.assertIsNone(nothing)
         self.assertIn('harbour of Leith', said)
-        self.assertEqual(out['both'], [['a.txt', ''], True, False])  # the file first, whole, so nobody needs to look into it later
+        self.assertEqual(out['both'], [['a.txt', ''], True, 0])  # the file first, whole, so nobody needs to look into it later
         self.assertEqual(out['branch'], 4)
         # More than the model can read at once, for instance after a change of the model: several times, always with room to write.
         out = self.run_script(COMPRESS, dict(talk=talk, notes=notes, context=1024), True)

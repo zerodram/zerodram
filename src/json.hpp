@@ -24,13 +24,21 @@ inline void append(std::string& o, uint32_t c) {
     }
 }
 
-// Broken bytes become the replacement character.
+// The character at i. A character that does not go on becomes one replacement character, however many bytes it has, as in browsers
+// and in Python, and so does every other byte that belongs to none.
+inline uint32_t readable(std::string_view s, size_t& i) {
+    const uint8_t b = uint8_t(s[i]);
+    const uint32_t c = character(s, i);
+    if (c != BROKEN) return c;
+    int more = b < 0xC2 || b > 0xF4 ? 0 : b < 0xE0 ? 1 : b < 0xF0 ? 2 : 3;
+    uint8_t least = b == 0xE0 ? 0xA0 : b == 0xF0 ? 0x90 : 0x80, most = b == 0xED ? 0x9F : b == 0xF4 ? 0x8F : 0xBF; // of the second byte
+    for (; more-- && i < s.size() && uint8_t(s[i]) >= least && uint8_t(s[i]) <= most; i++) least = 0x80, most = 0xBF;
+    return 0xFFFD;
+}
+
 inline std::string valid(std::string_view s) {
     std::string o;
-    for (size_t i = 0; i < s.size();) {
-        const uint32_t c = character(s, i);
-        append(o, c == BROKEN ? 0xFFFD : c);
-    }
+    for (size_t i = 0; i < s.size();) append(o, readable(s, i));
     return o;
 }
 
@@ -38,7 +46,7 @@ inline std::string quote(std::string_view s) {
     std::string o = "\"";
     static constexpr char hex[] = "0123456789abcdef";
     for (size_t i = 0; i < s.size();) {
-        const uint32_t c = character(s, i);
+        const uint32_t c = readable(s, i);
         if (c == '"' || c == '\\') {
             o += '\\';
             o += char(c);
@@ -53,7 +61,7 @@ inline std::string quote(std::string_view s) {
             o += hex[c >> 4];
             o += hex[c & 15];
         } else
-            append(o, c == BROKEN ? 0xFFFD : c);
+            append(o, c);
     }
     return o + '"';
 }

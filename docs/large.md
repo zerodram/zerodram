@@ -240,7 +240,13 @@ rounded here was rounded before.
   say 65,536, because that was the longest when they were made; the program computes the missing positions from the ones that they have.
 * **A table knows about the last two and three tokens.** It has 160 million rows and more than half of all weights, but a token needs only 16
   rows. They are read from the disk as soon as the token is known, while the first layers work.
-* **Left out:** the part that sees pictures, and the one that guesses several tokens at once.
+* **The layer that guesses** the next token is a file of its own with 240 MB. The original has 1.7 GB for it and uses the table of the model with all 248,320 tokens. The file has
+  65,536 of them. The model's own answers chose them: every token counts that was among its best 64 anywhere. Of what it writes about other subjects they cover 98% in programs, 96% in English and
+  97% in Italian. Then the layer was trained further, on this Mac, in six minutes: with 67,000 tokens, answers of the rounded model and other texts, it learned to guess what the *rounded* model
+  thinks, up to three tokens in a line. At last every matrix was fitted and rounded. In five other answers the guesses are right in 77.3% of the cases, with the original weights and all
+  tokens in 77%, and before the training, with a table made from the texts of macOS, in 71.5%. [How they are used](architecture.md#5-many-tokens-one-pass). The scripts are in the branch
+  `lab`, folders `v361/scout` and `v361/again`.
+* **Left out:** the part that sees pictures.
 
 The compressor works like that for DeepSeek V4, with less memory: an L4 with 24 GB needs 2.5 minutes for each of the 40 layers, and the
 processor makes the table in the same time.

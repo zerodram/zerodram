@@ -11,6 +11,7 @@ disk_mb_s: the speed of the disk just before, with pieces as large as experts. A
 the same texts, except those with other options."""
 import argparse
 import fcntl
+import hashlib
 import http.client
 import json
 import os
@@ -134,14 +135,14 @@ def main():
             s.close()
         time.sleep(1.5)
         written = [r[0] for r in rows]
-        if '--prefer' not in more and texts.setdefault((path, *more), written) != written:
+        if '--prefer' not in more and texts.setdefault((path, *(x for x in more if x != '--no-scout')), written) != written:
             raise SystemExit('the answers differ: ' + config)
         speeds, starts = [(n - 1) / t for _, n, _, t, _ in rows], [1000 * a for _, _, a, _, _ in rows]
         line = dict(first, name=name, limit_mb=float(memory), options=more, **{'other_program_reads': True} if o.busy else {}, program=output(program or PROGRAM, 'version'),
-                    ended=time.strftime('%H:%M'), wait_s=o.wait, **{'pause_s': o.pause} if o.pause else {}, answers=len(rows), tokens=sum(r[1] for r in rows),
+                    ended=time.strftime('%H:%M'), wait_s=o.wait, **{'pause_s': o.pause} if o.pause else {}, answers=len(rows), texts=hashlib.sha256('\0'.join(written).encode()).hexdigest()[:16], tokens=sum(r[1] for r in rows),
                     tokens_per_second=middle(speeds), tokens_per_second_all=[round(x, 2) for x in speeds],
                     first_ms=middle(starts), first_ms_all=[round(x) for x in starts],
-                    **{k: sum(r[4][k] for r in rows) for k in ('experts', 'experts_read', 'bytes_read') if k in rows[0][4]},
+                    **{k: sum(r[4][k] for r in rows) for k in ('passes', 'guessed', 'right', 'experts', 'experts_read', 'bytes_read') if k in rows[0][4]},
                     process_peak=state['memory']['process_peak'], process_resident=counters.get('resident'),
                     system_bytes=full - held(),
                     disk_mb_s=speed, in_cache=before)

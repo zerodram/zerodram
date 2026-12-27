@@ -164,7 +164,7 @@ class Hybrid(unittest.TestCase):
             one = len(m.encode('Tell me more. '))
         begin, more, long = ('Tell me more. ' * (n // one) for n in (600, 100, 500))
         Server.model = str(path)
-        process = Server.start()
+        process = Server.start('--no-neural')  # texts for the neural engine have one more state
         try:
             def ask(end, **k):
                 r = Server.json(dict(prompt=begin + end, max_tokens=5, temperature=0, **k), '/v1/completions')

@@ -4,7 +4,8 @@
 //   ZeroDRAM                      the app
 //   ZeroDRAM --icon FOLDER        draws the icon in all sizes
 //   ZeroDRAM --picture FILE.png [SCRIPT [WIDTH HEIGHT]]   for tests: starts everything, runs a script in the page (or takes its
-//                                 text), writes the result, saves a picture and ends
+//                                 text), writes the result, saves a picture and ends. The files of ZERODRAM_OPEN, one in every
+//                                 line, are what somebody has chosen when the page asks for them
 #import <Cocoa/Cocoa.h>
 #import <IOKit/ps/IOPSKeys.h>
 #import <IOKit/ps/IOPowerSources.h>
@@ -109,6 +110,7 @@ int icon(NSString* folder) {
     NSPipe* life; // the program ends when nobody holds the other end any more, also if this app crashes
     NSString *key, *address, *log;
     id<NSObject> work; // answers and downloads: the computer does not fall asleep
+    NSOpenPanel *next, *open; // the one for the next time, and the one that somebody sees
     int port;
     bool leaving;
 }
@@ -310,14 +312,40 @@ int icon(NSString* folder) {
 - (void)outside:(NSURL*)u { // links open in the browser
     if ([u.scheme isEqual:@"https"] || [u.scheme isEqual:@"http"]) [NSWorkspace.sharedWorkspace openURL:u];
 }
+// To make a panel takes macOS 100 ms, and 600 the first time, and this app stands still meanwhile. So there is one before somebody
+// wants it. As a window of its own it is there in 20 ms: a sheet takes 300 to roll out.
+- (void)prepare {
+    if (!self.picture && !next && !leaving) next = [NSOpenPanel openPanel];
+}
+- (void)prepareLater:(double)seconds {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self prepare]; });
+}
 - (void)webView:(WKWebView*)__unused w
     runOpenPanelWithParameters:(WKOpenPanelParameters*)p
               initiatedByFrame:(WKFrameInfo*)__unused f
              completionHandler:(void (^)(NSArray<NSURL*>*))done {
-    NSOpenPanel* const o = [NSOpenPanel openPanel];
-    o.allowsMultipleSelection = p.allowsMultipleSelection;
-    [o beginSheetModalForWindow:window completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
+    if (const char* const own = self.picture ? getenv("ZERODRAM_OPEN") : nullptr) { // for tests: one path in every line
+        NSMutableArray<NSURL*>* const all = [NSMutableArray array];
+        for (NSString* path in [@(own) componentsSeparatedByString:@"\n"]) [all addObject:[NSURL fileURLWithPath:path]];
+        return done(all);
+    }
+    if (open) { // it is there already
+        [open makeKeyAndOrderFront:nil];
+        return done(nil);
+    }
+    [self prepare];
+    open = next;
+    next = nil;
+    open.allowsMultipleSelection = p.allowsMultipleSelection;
+    [open beginWithCompletionHandler:^(NSModalResponse r) {
+        NSArray<NSURL*>* const chosen = r == NSModalResponseOK ? self->open.URLs : nil;
+        self->open = nil;
+        [self->window makeKeyAndOrderFront:nil];
+        done(chosen);
+        [self prepareLater:1];
+    }];
 }
+- (void)windowWillClose:(NSNotification*)__unused n { [open cancel:nil]; }
 - (void)webView:(WKWebView*)__unused w navigationAction:(WKNavigationAction*)__unused a didBecomeDownload:(WKDownload*)d { d.delegate = self; }
 - (void)download:(WKDownload*)__unused d
     decideDestinationUsingResponse:(NSURLResponse*)__unused r
@@ -333,7 +361,7 @@ int icon(NSString* folder) {
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView*)__unused w { [self show]; }
 - (void)webView:(WKWebView*)__unused w didFinishNavigation:(WKNavigation*)__unused n {
-    if (!self.picture) return;
+    if (!self.picture) return [self prepareLater:.3];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         [view callAsyncJavaScript:self.script ?: @"return document.body.innerText"
                         arguments:nil

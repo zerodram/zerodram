@@ -72,11 +72,11 @@ class Reader(unittest.TestCase):
         cls.picture = (folder / 'x.jpg').read_bytes()
 
     @classmethod
-    def start(cls, **env):
+    def start(cls, *options, **env):
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             port = s.getsockname()[1]
-        p = subprocess.Popen([PROGRAM, 'serve', cls.box.name, '--port', str(port)], env=dict(os.environ, **env), stderr=subprocess.PIPE)
+        p = subprocess.Popen([PROGRAM, 'serve', cls.box.name, '--port', str(port), *options], env=dict(os.environ, **env), stderr=subprocess.PIPE)
         for _ in range(200):
             try:
                 socket.create_connection(('127.0.0.1', port), 1).close()
@@ -92,13 +92,26 @@ class Reader(unittest.TestCase):
         cls.box.cleanup()
         assert cls.process.returncode == 0
 
-    def read(self, name, content):
-        status, text = self.call(raw=content, path='/read', head={'X-Name': urllib.parse.quote(name)})
+    def read(self, name, content, **head):
+        status, text = self.call(raw=content, path='/read', head={'X-Name': urllib.parse.quote(name)} | {f'X-{k}': v for k, v in head.items()})
         self.assertEqual(status, 200, text)
         try:
             return [json.loads(line) for line in text.splitlines()]
         except ValueError:
             self.fail(text)
+
+    @unittest.skipUnless(MAC, 'only Apple prepares its recognition')
+    def test_ready(self):
+        """The system prepares its recognition once. Who needs it at the same time waits, and nothing unfinished stays behind."""
+        reader = Path(PROGRAM).with_name('zerodram-reader')
+        with tempfile.TemporaryDirectory() as home:
+            env, cache = dict(os.environ, CFFIXED_USER_HOME=home), Path(home) / 'Library/Caches/zerodram-reader'
+            others = [subprocess.Popen([reader, '--ready'], env=env) for _ in range(2)]
+            with open(Path(self.box.name) / 'x.jpg', 'rb') as f:
+                r = subprocess.run([reader, 'x.jpg'], stdin=f, env=env, stdout=subprocess.PIPE)
+            self.assertEqual([r.returncode] + [p.wait() for p in others], [0, 0, 0])
+            self.assertIn('1874', json.loads(r.stdout)['text'])
+            self.assertEqual((len(list(cache.glob('ready-*'))), list(cache.rglob('*.tmp.*'))), (1, []))
 
     def test_pdf(self):
         self.assertTrue(self.get('/engine')['reader'])
@@ -114,15 +127,71 @@ class Reader(unittest.TestCase):
             self.assertIn(line.replace(' ', ''), page['text'].replace(' ', ''))
 
     def test_scan(self):
-        pages = self.read('scan.pdf', pdf([[], []], (self.picture, 1190, 1684)))
+        pages = sorted(self.read('scan.pdf', pdf([[], []], (self.picture, 1190, 1684))), key=lambda p: p['page'])
         self.assertEqual([(p['page'], p['pages'], p['seen']) for p in pages], [(1, 2, True), (2, 2, True)])
         self.assertSeen(pages[1])
 
     def test_scans_between_pages(self):
+        """Pages with a text do not wait for those that must be recognised."""
         pages = self.read('mixed.pdf', pdf([[], LINES, [], [], LINES, [], LINES, []], (self.picture, 1190, 1684)))
-        self.assertEqual([(p['page'], p['seen']) for p in pages], [(i + 1, x == 's') for i, x in enumerate('stsststs')])
+        self.assertEqual(sorted((p['page'], p['seen']) for p in pages), [(i + 1, x == 's') for i, x in enumerate('stsststs')])
+        if MAC:
+            self.assertEqual([p['page'] for p in pages if not p['seen']], [2, 5, 7])
+            self.assertFalse(any(p['seen'] for p in pages[:2]), pages)
         for p in pages:
             self.assertSeen(p)
+
+    @unittest.skipUnless(MAC, 'only Apple has a quick way to look')
+    def test_quick_look(self):
+        """Many scans: first some words of every page, then all of them, and those before the others that somebody waits for."""
+        content, lines = pdf([[]] * 40, (self.picture, 1190, 1684)), []
+        with socket.create_connection(('127.0.0.1', self.port), 60) as s:
+            s.sendall(b'POST /read HTTP/1.1\r\nHost: localhost\r\nX-Name: x.pdf\r\nX-Read: this\r\nContent-Length: %d\r\n\r\n%b' % (len(content), content))
+            with s.makefile('rb') as f:
+                while f.readline().strip():
+                    pass
+                for line in f:
+                    lines.append(json.loads(line))
+                    if len(lines) == 1:
+                        self.json(dict(read='this', pages=[38, 39]), '/read/first')
+        sure = [p['page'] for p in lines if not p.get('rough')]
+        self.assertEqual(sorted(sure), list(range(1, 41)))
+        # The first pages are recognised while the others are still being counted, so one of them may come before the quick looks.
+        self.assertGreater(sum(p.get('rough', False) for p in lines[:20]), 10, [(p['page'], p.get('rough')) for p in lines])
+        self.assertLess(max(map(sure.index, (38, 39))), 12, sure)
+        last = {p['page']: p for p in lines}
+        self.assertFalse(any(p.get('rough') for p in last.values()))  # nothing worse comes after something better
+        for p in last.values():
+            self.assertSeen(p)
+        for bad in dict(read='this'), dict(read=1, pages=[1]), dict(read='this', pages=['x']), dict(read='this', pages=[0]):
+            self.assertEqual(self.call(bad, '/read/first')[0], 400, bad)
+        self.json(dict(read='another', pages=[1]), '/read/first')  # it has ended, or never began
+
+    @unittest.skipUnless(MAC, 'elsewhere a page takes less than a second or more, as it likes')
+    def test_kept(self):
+        """What was recognised once is there at once the next time, until its chat is deleted."""
+        content = pdf([[]] * 24, (self.picture, 1190, 1684))
+        with tempfile.TemporaryDirectory() as cache:
+            kept = lambda: list(Path(cache).rglob('*.seen'))
+            process, port = self.start('--readings', '100', ZERODRAM_CACHE=cache)
+            old, type(self).port = self.port, port
+            try:
+                self.read('x.pdf', content, Keep='no', User='a')
+                self.assertEqual(kept(), [])
+                first = self.read('x.pdf', content, User='a')
+                self.assertEqual(len(kept()), 1)
+                self.assertEqual(kept()[0].stat().st_mode & 0o777, 0o600)
+                begin = time.time()
+                again = self.read('y.pdf', content, User='b')
+                self.assertLess(time.time() - begin, .5)
+                self.assertEqual(sorted(p['page'] for p in again), list(range(1, 25)))
+                self.assertEqual({p['page']: p for p in again}, {p['page']: p for p in first if not p.get('rough')})
+                self.json(dict(user='a'), '/engine/readings')
+                self.assertEqual(kept(), [])
+            finally:
+                type(self).port = old
+                process.terminate()
+                process.communicate(timeout=20)
 
     @unittest.skipUnless(MAC, 'pdftotext does it in its own way')
     def test_lines_of_a_paragraph(self):

@@ -35,6 +35,10 @@ public:
     static int64_t size(const std::string& folder);
     static std::string usual(); // the folder
 
+    // What was recognised in a document stays there, too, for the next time. key: the document. Nothing: "".
+    static std::string recognised(const std::string& folder, const std::string& key);
+    static void recognised(const std::string& folder, const std::string& key, const std::string& who, const std::string& text);
+
 private:
     struct Text {
         std::string path;

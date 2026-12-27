@@ -6,11 +6,13 @@
 #include "experts.hpp"
 #include "model.hpp"
 #include "neural.hpp"
+#include "power.hpp"
 #include "system.hpp"
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <dlfcn.h>
 #include <limits>
@@ -40,7 +42,7 @@ public:
     // How many of `left` rows go through the layers together, or 0: all of them, or a part that leaves enough for the next one.
     // The memory is for `fixed` bytes, for `each` of these rows, and for what the conversation keeps of all that are left.
     static int part(size_t have, size_t fixed, size_t each, size_t keeps, int left, int least) {
-        fixed += size_t(left) * keeps;
+        fixed += size_t(left) * keeps + BUSY;
         int64_t fit = have > fixed ? int64_t((have - fixed) / each) : 0;
         if (fit >= left) return left;
         if (left >= 2 * least) fit = std::min<int64_t>(fit, left - least);
@@ -73,14 +75,22 @@ public:
         thread.join();
     }
 
-    // A text that uses the engine, one at a time. It needs so many bytes in place of experts, for sheets and for the rest. They stay
-    // here for a moment after it, because its next part may follow, and because the system needs a second to take the memory of
-    // the sheets back.
+    // The sheets of a text have room for so many rows of it at once: a short one leaves more memory to the experts.
+    static constexpr int FULL = 4096;
+    static int roomy(int rows) { return rows <= BLOCK ? BLOCK : rows <= 2 * BLOCK ? 2 * BLOCK : FULL; }
+
+    // A text that uses the engine, one at a time. It needs bytes(room) in place of experts, for sheets with this room and for the
+    // rest. They stay here for a moment after it, because its next part may follow, and because the system needs a second to take
+    // the memory of the sheets back. So a short text uses the ones of a long one that are still here.
     class Text {
     public:
-        Text(Bridge& b, Purse* from, size_t bytes, const int32_t* cancel) : way(b), alone(b.text) {
+        template <class Fn> Text(Bridge& b, Purse* from, int rows, Fn&& need, const int32_t* cancel) : way(b), alone(b.text) {
             std::unique_lock<std::mutex> g(way.lock);
             way.change.wait(g, [&] { return way.stage < GOES; });
+            const int before = way.owed > OWN ? way.room : 0;
+            way.room = std::max(before, roomy(rows));
+            size_t bytes = need(way.room) + BUSY;
+            if (before && way.room > before) bytes += way.owed; // they have other sizes
             if (from && bytes > way.owed) {
                 if (!from->lend(bytes - way.owed)) throw Full("there is no memory for a long text");
                 way.lender = from;
@@ -88,6 +98,7 @@ public:
             }
             way.stage = WORKS;
             way.cancel = cancel;
+            way.engine->wake();
         }
         ~Text() {
             way.settle();
@@ -103,7 +114,12 @@ public:
     private:
         Bridge& way;
         const std::lock_guard<std::mutex> alone;
+        const Power::Neural neural;
     };
+    bool idle() {
+        std::lock_guard<std::mutex> g(lock);
+        return stage == FREE;
+    }
     // Bytes that are still here from the last one. If they are on their way back, it waits for that.
     size_t kept() {
         std::unique_lock<std::mutex> g(lock);
@@ -178,7 +194,8 @@ public:
     };
 
     // All blocks take all steps, and `slots` of them are on their way at the same time. The oldest one that need not wait goes on.
-    void chain(int blocks, int slots, const std::vector<Step>& step) {
+    // fill: does some other work instead of waiting. False: there is none now.
+    void chain(int blocks, int slots, const std::vector<Step>& step, const std::function<bool()>& fill = nullptr) {
         struct Way {
             size_t at = 0;
             int64_t job = 0;
@@ -199,6 +216,7 @@ public:
                 else
                     now = b;
             }
+            if (now < 0 && fill && fill()) continue;
             if (now < 0 && soon != std::numeric_limits<int64_t>::max()) {
                 finish(soon);
                 continue;
@@ -311,6 +329,7 @@ public:
         for (int i = 0; i < a.two; i++) group(a.list[i], a.second + size_t(i) * 128); // in any order
     }
 
+    int room = FULL;             // see Text
     std::vector<const Sheet*> x; // the inputs of the experts, in blocks of BLOCK rows
     std::vector<float> grow; // what the rows were divided by
     std::unique_ptr<Neural> engine;
@@ -319,27 +338,30 @@ private:
     void broken(const char* why) {
         if (wrong) return;
         wrong = why;
-        again = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+        again = std::chrono::steady_clock::now() + std::chrono::seconds(std::strcmp(why, Neural::LATE) ? 300 : 6);
     }
 
-    // Forgets all sheets, and gives the memory back as soon as the system has it.
+    // Forgets all sheets, and gives the memory back piece by piece, as the system gets it.
     void leave(std::unique_lock<std::mutex>& g) {
         stage = LEAVES;
         g.unlock();
-        const int64_t before = footprint();
-        int64_t bytes = 0;
         {
             std::lock_guard<std::mutex> h(memory);
-            for (auto& i : sheets) {
-                bytes += int64_t(i.second.stride) * i.second.rows * 2;
-                engine->forget(i.second);
-            }
+            for (auto& i : sheets) engine->forget(i.second);
             sheets.clear();
             engine->rest();
         }
-        for (int i = 0; lender && i < 150 && !over && footprint() > before - bytes * 3 / 4; i++) std::this_thread::sleep_for(std::chrono::milliseconds(20));
         const size_t stays = std::min(owed, OWN);
-        if (lender && !over) lender->give(owed - stays);
+        const int64_t all = int64_t(owed - stays);
+        int64_t back = 0, least = std::numeric_limits<int64_t>::max();
+        for (int quiet = 0; lender && !over && back < all;) { // until it gets nothing more for a while
+            const int64_t own = footprint();
+            quiet = own < least ? 0 : quiet + 1;
+            least = std::min(least, own);
+            const int64_t now = std::min(all, back + std::max<int64_t>(0, lender->under())), next = quiet > 100 ? all : now < all ? now >> 20 << 20 : all;
+            if (next > back) lender->give(size_t(next - std::exchange(back, next)));
+            if (back < all) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
         g.lock();
         owed = stays;
         stage = FREE;
@@ -381,7 +403,8 @@ private:
     std::chrono::steady_clock::time_point again, since; // when it may work after a failure, when the last text was done
     enum Stage { FREE, WORKS, RESTS, GOES, LEAVES } stage = FREE;
     std::mutex text;
-    static constexpr size_t OWN = 40 << 20; // the system's libraries need this from the first text on
+    static constexpr size_t OWN = 40 << 20;  // the system's libraries need this from the first text on,
+    static constexpr size_t BUSY = 64 << 20; // and this as long as there is one, in place of it
     Purse* lender = nullptr;
     size_t owed = 0;
     std::atomic<bool> over{false};
@@ -396,6 +419,7 @@ public:
     struct Full : Failure {
         using Failure::Failure;
     };
+    bool idle() { return true; }
     static constexpr int BLOCK = 1024;
     static std::shared_ptr<Bridge> make() { return nullptr; }
     bool leaves() { return false; }

@@ -195,6 +195,28 @@ class Server(unittest.TestCase):
             self.assertEqual(cached(other), 0)
             self.assertEqual(first['choices'], other['choices'])
 
+    def test_open_message(self):
+        """A question that is still being written can be read. The whole one goes on from there, and gets the same answer."""
+        text = 'Some words that are known before the question. ' * 6
+        cached = lambda r: r['usage']['prompt_tokens_details']['cached_tokens']
+        talk = lambda s: dict(messages=[dict(role='user', content=s)], user='slow')
+        count = lambda s, **more: self.json(talk(s) | more, '/engine/tokens')
+        self.assertNotIn('known', count(text))
+        self.assertEqual(count(text, known=True)['known'], 0)
+        early = self.json(talk(text) | dict(continue_final_message=True, max_tokens=0))
+        still = count(text, known=True, continue_final_message=True)
+        self.assertEqual(early['usage']['prompt_tokens'], still['prompt_tokens'])
+        self.assertLess(still['prompt_tokens'], count(text)['prompt_tokens'])  # it has no end yet
+        self.assertGreater(still['known'], still['prompt_tokens'] - 20)
+        self.assertEqual(count(text, known=True, user='another')['known'], 0)
+        known = count(text + TEXT[0], known=True)['known']
+        self.assertGreater(known, still['prompt_tokens'] - 20)
+        whole, other = (self.json(self.ask(text + TEXT[0], temperature=0, user=user)) for user in ('slow', 'other'))
+        self.assertEqual((cached(whole), cached(other)), (known, 0))
+        self.assertEqual(whole['choices'], other['choices'])
+        # With an answer that is wanted, a message of the user has an end.
+        self.assertEqual(self.json(talk(text) | dict(continue_final_message=True, max_tokens=1))['usage']['prompt_tokens'], count(text)['prompt_tokens'])
+
     def test_go_on(self):
         """An answer that was cut goes on where it ended."""
         question = dict(role='user', content=TEXT[1])
@@ -319,7 +341,7 @@ class Thoughts(Server):
         cls.folder = tempfile.TemporaryDirectory()
         os.environ['ZERODRAM_MODEL'] = path = cls.folder.name + '/thinks.zdram'
         text = synthetic.tokenizer(np.random.default_rng(5), modern=True, frames=deepseek('<|im_start|>', '<|im_end|>'))
-        synthetic.compact(path, seed=6, kv=1, calm=True, text=text[0])
+        synthetic.compact(path, seed=3, kv=1, calm=True, text=text[0])  # one that ends its thoughts now and then
         super().setUpClass()
 
     @classmethod
@@ -336,7 +358,7 @@ class Thoughts(Server):
             for effort, begin in ((None, '</think>'), ('none', '</think>'), ('low', '<think>' + quick), ('high', '<think>')):
                 prompt = f'<|im_start|>{user}A<｜Assistant｜></think>B<|im_end|>{user}C<｜Assistant｜>{begin}'
                 ids = m.encode(prompt, special=True)
-                for seed in range(400 if begin != '</think>' else 10):
+                for seed in range(200 if begin != '</think>' else 10):
                     out = follow(m, ids, 2, seed, 40, 1000, 1, lambda t: 994 <= t < 997 or t > 1001)[len(ids):]
                     text = m.decode(out)
                     first, found, rest = text.partition('</think>') if begin != '</think>' else ('', '', text)

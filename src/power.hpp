@@ -2,18 +2,27 @@
 //
 // Somebody waits for the answer, so the threads of the engine ask the system for the fast cores. On a Mac with an Apple chip
 // these draw about 15 watts together, and a notebook without a fan is hot after a minute or two. The slow cores of such a chip
-// need less than half of the energy for the same work. So there are steps between full power and the slow cores alone: how many
-// of the threads may use fast cores. The results are the same, and the step can change at any time.
+// need less than half of the energy for the same work, and so do the fast ones with a lower clock. The system lets nobody choose
+// a clock, but it chooses a low one if none of the threads says that somebody waits: with all of them in the class of long tasks
+// the engine writes two thirds of the words with less than half of the power. One thread in a higher class is enough to raise the
+// clock of all fast cores, and they share the work with it, so the power doubles and little is gained. So there are three steps,
+// and all threads take them together: full power, the low clock, and the slow cores alone. The results are the same, and the step
+// can change at any time.
 //
-// The system lets nobody choose the clock of a core, and the same step draws 3 watts or 14, by what the system thinks of the
-// computer at that time. So the engine looks ten times a second at the energy that it has used, and goes to another step until
-// the power is the right one. Between two steps it changes back and forth. It never pauses.
+// The same step draws 3 watts or 9, by what the system thinks of the computer at that time. So the engine looks ten times a
+// second at the energy that it has used, and goes to another step until the power is the right one. Between two steps it changes
+// back and forth. It never pauses.
 //
 // The right one is what keeps the chip at a temperature, a lower one for ZD_COOL than for ZD_AUTO. Once a second the engine
 // asks the sensors of the chip. While it is cooler than that, more power is allowed, all of it at the beginning of ZD_AUTO. So a
 // short answer comes at full speed, a long one gets slower little by little, and in a cool room, or in a case with a fan, everything is
 // faster. If the sensors tell nothing there is an account of the heat: what this process draws goes in, what a case gives
 // away goes out, and as long as there is room more power is allowed.
+//
+// ZD_AUTO also asks who waits. Nobody does for a text that is read ahead: that stays a little cooler. For the first words of an
+// answer somebody does, so for some seconds all of the power is allowed, up to a higher temperature. In that time the chip gets
+// warm, but not the computer. While the neural engine works, the hottest place is there, and the cores cannot change that: the same
+// text takes the same energy at every step, and with a lower one only more time. So the temperature may be higher then.
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -54,6 +63,18 @@ public:
         if (mode()) steer();
     }
 
+    // Somebody waits for the first words from now on, for so many seconds.
+    static void hurry(int seconds);
+    // Does nobody wait for the next pass?
+    static void ahead(bool yes) { later.store(yes, std::memory_order_relaxed); }
+
+    // While there is one, the neural engine works for a pass.
+    struct Neural {
+        Neural() { neural.fetch_add(1, std::memory_order_relaxed); }
+        ~Neural() { neural.fetch_sub(1, std::memory_order_relaxed); }
+        Neural(const Neural&) = delete;
+    };
+
     // Is this thread on one of the slow cores now?
     static bool slow();
 
@@ -64,17 +85,14 @@ public:
     static void warm(double joules, float degrees);
 
 private:
-    // Classes of a thread, and the steps: in the first ones the caller has the class SLOW, LOW and USUAL, then more and more
-    // of the others leave SLOW, in the last one all are FAST.
-    enum Place { SLOW, LOW, USUAL, FAST };
-    static constexpr int TOP = 6, BEGIN = 2, HELP[TOP] = {0, 0, 0, 1, 3, 1 << 20}; // ZD_COOL begins at BEGIN
+    // Classes of a thread. The steps have the same numbers.
+    enum Place { SLOW, LOW, FAST };
+    static constexpr int TOP = FAST;
 
-    static int place(int id) {
-        const int s = step.load(std::memory_order_relaxed);
-        return s == TOP ? FAST : id == READER ? LOW : !id ? std::min(s, int(USUAL)) : id <= HELP[s] ? LOW : SLOW;
-    }
+    static int place(int id) { return std::max(step.load(std::memory_order_relaxed), int(id == READER ? LOW : SLOW)); }
 
-    static std::atomic<int> wish, step;
+    static std::atomic<int> wish, step, neural;
+    static std::atomic<bool> later;
     static thread_local Guest* guest;
     static void steer();
     static void enter(int place);

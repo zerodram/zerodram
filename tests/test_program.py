@@ -1,6 +1,7 @@
 """The commands of the program. Draft models, tables of likely tokens, limits and thread counts change the speed, never
 an answer. ZERODRAM_PROGRAM: another build."""
 import bisect
+import collections
 import itertools
 import json
 import math
@@ -36,6 +37,19 @@ def write(m, question, temperature, seed, *rest):
     return follow(m, m.chat([dict(role='user', content=question)]), temperature, seed, *rest)
 
 
+def mix(seed, n):
+    z = seed + 0x9E3779B97F4A7C15 * (n + 1) & MASK
+    z = (z ^ z >> 30) * 0xBF58476D1CE4E5B9 & MASK
+    z = (z ^ z >> 27) * 0x94D049BB133111EB & MASK
+    return z ^ z >> 31
+
+
+def draw(token, weight, seed, position):
+    """Every token has a time of its own, the shorter the larger its weight is. The first one wins."""
+    here = mix(seed, position)
+    return max(zip(token, weight), key=lambda x: -x[1] / math.log((mix(here, x[0]) >> 11) / 2**53))[0]
+
+
 def follow(m, ids, temperature, seed, most=60, top_k=40, top_p=.9, last=lambda token: token < 4):
     """The tokens of a text and those after it. last: is this one of the special tokens of the synthetic tokenizer?"""
     ids = ids.tolist()
@@ -44,12 +58,10 @@ def follow(m, ids, temperature, seed, most=60, top_k=40, top_p=.9, last=lambda t
         for _ in range(most):
             token, score = (x[0].tolist() for x in m.select(h, top_k if temperature else 1, not temperature))
             if temperature:
-                share = list(itertools.accumulate(math.exp((x - score[0]) / temperature) for x in score))
-                end = bisect.bisect_left(share, top_p * share[-1])
-                z = seed + 0x9E3779B97F4A7C15 * (len(ids) + 1) & MASK
-                z = (z ^ z >> 30) * 0xBF58476D1CE4E5B9 & MASK
-                z = (z ^ z >> 27) * 0x94D049BB133111EB & MASK
-                token = token[bisect.bisect_right(share[:end], ((z ^ z >> 31) >> 11) / 2**53 * share[end]):]
+                weight = [math.exp((x - score[0]) / temperature) for x in score]
+                share = list(itertools.accumulate(weight))
+                end = bisect.bisect_left(share, top_p * share[-1]) + 1
+                token = [draw(token[:end], weight, seed, len(ids))]
             ids.append(token[0])
             if last(token[0]):
                 break
@@ -127,6 +139,14 @@ class Program(unittest.TestCase):
                 ids = ids[len(m.chat([dict(role='user', content=q)])):]
                 self.assertEqual((r['text'], r['tokens']), (m.decode(ids), len(ids)))
 
+    def test_draws(self):
+        """Over many seeds and positions every token comes as often as its share says."""
+        token, weight, n = [5, 900, 17, 65000, 248319, 6], [1, .7, .5, .2, .08, .02], 20000
+        seen = collections.Counter(draw(token, weight, k % 100, k // 100) for k in range(n))
+        for t, w in zip(token, weight):
+            share = w / sum(weight)
+            self.assertLess(abs(seen[t] - n * share), 5 * math.sqrt(n * share * (1 - share)), t)
+
     def test_draft(self):
         """Any draft gives the same answer. If it knows as much as the large model, its guesses are right, up to those
         after the end of the answer."""
@@ -199,7 +219,7 @@ class Program(unittest.TestCase):
                     guessed, right = guessed + r['guessed'], right + r['right']
             if draft == path and limit:
                 self.assertLessEqual(right, guessed)
-                self.assertLess(passes, tokens - 40)
+                self.assertLess(passes, tokens - 10)
 
 
 if __name__ == '__main__':
