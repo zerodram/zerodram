@@ -161,13 +161,15 @@ void Power::steer() {
     const float feign = shown.load(std::memory_order_relaxed), t = feign ? std::max(feign, 0.f) : measured.load(std::memory_order_relaxed);
     const bool news = n != heard;
     heard = n;
-    if (news && t > 0) warmth = rested || !warmth ? t : warmth + .3 * (t - warmth);
+    // The hottest place cools down in a second or two. An average that still knows the first words of an answer would slow it down too much.
+    const Clock::time_point full = until.load(std::memory_order_relaxed);
+    if (news && t > 0) warmth = rested || !warmth || now < full + std::chrono::seconds(4) ? t : warmth + .3 * (t - warmth);
     spent = t > 0 && (t > HOT || (spent && t > HOT - 5));
     if (other) {
         level = m == ZD_COOL ? LOW : TOP;
         away = AWAY;
         heat = 0;
-    } else if (m == ZD_AUTO && !gentle && !spent && now < until.load(std::memory_order_relaxed)) {
+    } else if (m == ZD_AUTO && !gentle && !spent && now < full) {
         level = TOP;
     } else if (!all) { // the energy is unknown. In a lower class the system decides
         level = gentle ? TOP - 1 : TOP;
