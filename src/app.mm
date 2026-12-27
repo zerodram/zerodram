@@ -4,8 +4,8 @@
 //   ZeroDRAM                      the app
 //   ZeroDRAM --icon FOLDER        draws the icon in all sizes
 //   ZeroDRAM --picture FILE.png [SCRIPT [WIDTH HEIGHT]]   for tests: starts everything, runs a script in the page (or takes its
-//                                 text), writes the result, saves a picture and ends. The file ZERODRAM_OPEN is what somebody
-//                                 has chosen when the page asks for one
+//                                 text), writes the result, saves a picture and ends. The files of ZERODRAM_OPEN, one in every
+//                                 line, are what somebody has chosen when the page asks for them
 #import <Cocoa/Cocoa.h>
 #import <IOKit/ps/IOPSKeys.h>
 #import <IOKit/ps/IOPowerSources.h>
@@ -324,7 +324,11 @@ int icon(NSString* folder) {
     runOpenPanelWithParameters:(WKOpenPanelParameters*)p
               initiatedByFrame:(WKFrameInfo*)__unused f
              completionHandler:(void (^)(NSArray<NSURL*>*))done {
-    if (const char* const own = self.picture ? getenv("ZERODRAM_OPEN") : nullptr) return done(@[[NSURL fileURLWithPath:@(own)]]); // for tests
+    if (const char* const own = self.picture ? getenv("ZERODRAM_OPEN") : nullptr) { // for tests: one path in every line
+        NSMutableArray<NSURL*>* const all = [NSMutableArray array];
+        for (NSString* path in [@(own) componentsSeparatedByString:@"\n"]) [all addObject:[NSURL fileURLWithPath:path]];
+        return done(all);
+    }
     if (open) { // it is there already
         [open makeKeyAndOrderFront:nil];
         return done(nil);

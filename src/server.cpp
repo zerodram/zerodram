@@ -21,6 +21,9 @@
 #include <arpa/inet.h>
 #include <csignal>
 #include <fcntl.h>
+#include <functional>
+#include <list>
+#include <map>
 #include <netdb.h>
 #include <netinet/tcp.h>
 #include <poll.h>
@@ -431,11 +434,35 @@ public:
         const std::string path = own_folder() + "/zerodram-reader";
         return access(path.c_str(), X_OK) ? std::string() : path;
     }();
-    std::timed_mutex desk; // one document at a time
+    // Three documents at the same time, and a large one counts twice. Who came first is first.
     struct {
         std::mutex lock;
-        std::string name; // of the reading, see Desk::first
-        int wishes = -1;  // a pipe to the reader
+        std::condition_variable news;
+        std::list<int> line;
+        int busy = 0;
+
+        bool enter(int size, const std::function<bool()>& gone) {
+            std::unique_lock<std::mutex> g(lock);
+            const auto me = line.insert(line.end(), size);
+            bool here = true;
+            while (here && (line.begin() != me || busy + size > 3)) {
+                news.wait_for(g, std::chrono::milliseconds(200));
+                here = !gone();
+            }
+            line.erase(me);
+            if (here) busy += size;
+            news.notify_all();
+            return here;
+        }
+        void leave(int size) {
+            std::lock_guard<std::mutex> g(lock);
+            busy -= size;
+            news.notify_all();
+        }
+    } desk;
+    struct {
+        std::mutex lock;
+        std::map<std::string, int, std::less<>> wishes; // name of the reading, see Desk::first -> a pipe to the reader
     } now;
     const bool fixed; // other computers can reach the server, so its settings stay as they are
 
@@ -680,9 +707,9 @@ private:
                 name += from[i];
         }
         if (name.empty() || name.find('\0') != name.npos || !r.file) throw Refusal{400, "the file has no name"};
-        std::unique_lock<std::timed_mutex> turn(house.desk, std::defer_lock);
-        while (!turn.try_lock_for(std::chrono::milliseconds(200)))
-            if (line.gone()) return false;
+        const int size = 1 + (lseek(r.file->n, 0, SEEK_END) > (32 << 20));
+        if (!house.desk.enter(size, [&] { return line.gone(); })) return false;
+        const std::unique_ptr<const int, std::function<void(const int*)>> turn(&size, [&](const int* s) { house.desk.leave(*s); });
         if (!line.send("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nCache-Control: no-store\r\n"
                        "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"))
             return false;
@@ -706,15 +733,16 @@ private:
         if (pipe(pipe_)) throw std::runtime_error("no pipe");
         for (int f : pipe_) fcntl(f, F_SETFD, FD_CLOEXEC);
         fcntl(pipe_[1], F_SETFL, O_NONBLOCK);
-        const std::unique_ptr<int, void (*)(int*)> listening(&pipe_[0], [](int* f) { close(*f); });
-        const auto wishes = [&](const std::string& name, int f) {
+        const std::string id(r.get("x-read"));
+        {
             std::lock_guard<std::mutex> g(house.now.lock);
-            house.now.name = name;
-            if (house.now.wishes >= 0) close(house.now.wishes);
-            house.now.wishes = f;
-        };
-        wishes(std::string(r.get("x-read")), pipe_[1]);
-        const std::unique_ptr<const decltype(wishes), void (*)(const decltype(wishes)*)> end(&wishes, [](const auto* w) { (*w)("", -1); });
+            if (!id.empty()) house.now.wishes[id] = pipe_[1];
+        }
+        const std::unique_ptr<int, std::function<void(int*)>> listening(pipe_, [&](int* f) {
+            std::lock_guard<std::mutex> g(house.now.lock); // nobody writes to it now
+            if (const auto i = house.now.wishes.find(id); i != house.now.wishes.end() && i->second == f[1]) house.now.wishes.erase(i);
+            for (int k = 0; k < 2; k++) close(f[k]);
+        });
         const auto start = std::chrono::steady_clock::now();
         Child reader({house.reader, "./" + name.substr(name.rfind('/') + 1)}, r.file->n, pipe_[0]);
         std::string part(65536, '\0'), all;
@@ -751,7 +779,8 @@ private:
         }
         wish += "\n";
         std::lock_guard<std::mutex> g(house.now.lock);
-        if (house.now.wishes >= 0 && house.now.name == name->text && ::write(house.now.wishes, wish.data(), wish.size()) < 0) {} // it has ended
+        const auto to = house.now.wishes.find(name->text);
+        if (to != house.now.wishes.end() && ::write(to->second, wish.data(), wish.size()) < 0) {} // it has ended
     }
 
     // A page of the internet, as it came, for somebody at this computer. The browser would not let our page have it.

@@ -239,6 +239,10 @@ NSString* look(CGImageRef image, bool about) {
         sure = std::max(sure, better);
         if (!any && sure > 40) known++;
         if (sure > 10 || (known > 2 && unsure < 40)) break;
+        if (!any && !sure && !unsure) { // is there anything written at all?
+            VNDetectTextRectanglesRequest* const some = [VNDetectTextRectanglesRequest new];
+            if ([h performRequests:@[ some ] error:nil] && !some.results.count) break;
+        }
     }
     NSMutableString* const s = [lines(text.results) mutableCopy];
     if (!about) return s;
@@ -335,6 +339,20 @@ bool prepare() {
     return good;
 }
 
+// What one of the pictures in a file says. Turned as the camera was held, and not larger than useful.
+NSString* seen(CGImageSourceRef source, size_t i, int most) {
+    NSDictionary* const how = @{
+        (id)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
+        (id)kCGImageSourceCreateThumbnailWithTransform : @YES,
+        (id)kCGImageSourceThumbnailMaxPixelSize : @(most)
+    };
+    CGImageRef const image = CGImageSourceCreateThumbnailAtIndex(source, i, (__bridge CFDictionaryRef)how);
+    if (!image) return nil;
+    NSString* const s = MIN(CGImageGetWidth(image), CGImageGetHeight(image)) < 24 ? @"" : look(image, true); // an icon
+    CGImageRelease(image);
+    return s;
+}
+
 int picture(NSData* data) {
     CGImageSourceRef const source = CGImageSourceCreateWithData((__bridge CFDataRef)data, nil);
     const size_t pages = source ? MIN(CGImageSourceGetCount(source), PAGES) : 0;
@@ -343,19 +361,45 @@ int picture(NSData* data) {
     if (!pages) return refuse(@"this file cannot be read");
     prepare();
     for (size_t i = 0; i < (many ? pages : 1); i++) @autoreleasepool {
-            // Turned as the camera was held, and not larger than useful.
-            NSDictionary* const how = @{
-                (id)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
-                (id)kCGImageSourceCreateThumbnailWithTransform : @YES,
-                (id)kCGImageSourceThumbnailMaxPixelSize : @4000
-            };
-            CGImageRef const image = CGImageSourceCreateThumbnailAtIndex(source, i, (__bridge CFDictionaryRef)how);
-            NSString* const s = image ? look(image, true) : nil;
-            if (image) CGImageRelease(image);
+            NSString* const s = seen(source, i, 4000);
             if (!s) return refuse(@"this picture cannot be read");
             say(@{@"page" : @(i + 1), @"pages" : @(many ? pages : 1), @"text" : s, @"seen" : @YES});
         }
     CFRelease(source);
+    return 0;
+}
+
+// Pictures one behind the other, and before them a line with their sizes. Those of an archive come like this: to start for every one
+// of them would take longer than to read it.
+int album(NSData* data) {
+    const char *const all = static_cast<const char*>(data.bytes), *const end = static_cast<const char*>(memchr(all, '\n', MIN(data.length, 65536u)));
+    std::vector<std::pair<size_t, size_t>> part; // where it begins, bytes
+    size_t at = end ? size_t(end + 1 - all) : 0;
+    for (const char* p = all; end && p < end;) {
+        char* next;
+        const size_t size = strtoul(p, &next, 10);
+        if (next == p || size > data.length - at) return refuse(@"this file cannot be read");
+        part.emplace_back(at, size);
+        at += size;
+        p = next;
+    }
+    if (part.empty() || at != data.length) return refuse(@"this file cannot be read");
+    prepare();
+    std::atomic<size_t> next{0};
+    std::mutex one;
+    std::vector<std::thread> crew;
+    while (crew.size() < size_t(CREW))
+        crew.emplace_back([&] {
+            for (size_t i; (i = next++) < part.size();) @autoreleasepool {
+                    NSData* const own = [NSData dataWithBytesNoCopy:const_cast<char*>(all) + part[i].first length:part[i].second freeWhenDone:NO];
+                    CGImageSourceRef const source = own.length ? CGImageSourceCreateWithData((__bridge CFDataRef)own, nil) : nil;
+                    NSString* const s = source && CGImageSourceGetCount(source) ? seen(source, 0, 2600) : nil;
+                    if (source) CFRelease(source);
+                    std::lock_guard<std::mutex> g(one);
+                    say(@{@"page" : @(i + 1), @"pages" : @(part.size()), @"text" : s ?: @"", @"seen" : @YES});
+                }
+        });
+    for (std::thread& t : crew) t.join();
     return 0;
 }
 
@@ -633,6 +677,7 @@ int main(int n, char** v) {
         for (const char* const x : {"Rar!\x1a\x07", "7z\xbc\xaf\x27\x1c", "\xfd" "7zXZ", "BZh", "\x28\xb5\x2f\xfd", "\x04\x22\x4d\x18", "MSCF", "PK\x03\x04", "\x1f\x8b"})
             if (begins(x) && ![ending isEqualToString:@"docx"] && ![ending isEqualToString:@"odt"]) return unpack(data, @(v[1]) ?: @"");
         if ([@[ @"rtf", @"doc", @"docx", @"odt" ] containsObject:ending]) return office(data, ending);
+        if ([ending isEqualToString:@"pictures"]) return album(data);
         return picture(data);
     }
 }

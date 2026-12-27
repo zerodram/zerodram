@@ -935,13 +935,16 @@ const passages = f => sections(f).flatMap((part, s) => { // about 900 characters
   }
   return cuts.get(part);
 });
-async function index(all) { // the words of passages
+const spell = p => { // the words of a passage
+  const words = stems(p.text.slice(p.a, p.b));
+  p.words = words.length;
+  p.count = new Map();
+  for (const w of words) p.count.set(w, (p.count.get(w) || 0) + 1);
+};
+async function index(all) {
   let until = performance.now() + 8;
   for (const p of all) if (!p.count) {
-    const words = stems(p.text.slice(p.a, p.b));
-    p.words = words.length;
-    p.count = new Map();
-    for (const w of words) p.count.set(w, (p.count.get(w) || 0) + 1);
+    spell(p);
     if (performance.now() > until) (await breathe(), until = performance.now() + 8);
   }
 }
@@ -961,9 +964,13 @@ const entire = f => script(f, passages(f).map(p => p.id))[0];
 const PAGES = /\b(?:pag(?:in[ae]|es?|\.)?|pp?\.|slides?|fogli[oa]?|seiten?|p[aá]ginas?)\s*(\d{1,4})(?:\s*(?:-|–|—|al?|to|fino a)\s*(\d{1,4}))?/gi;
 // The best ones for a question, at most so many tokens. later: only if they have clearly to do with it. given: file -> those that
 // the model has. Returns {file, ids}, in the order of the files.
-async function extracts(files, question, most, {later, given = new Map(), each = most} = {}) { // each: at most so many of one file
+// The passages that have most to do with a question, together so many tokens, without those that the model has got already (given).
+async function extracts(files, question, most, how) {
+  await index(files.flatMap(passages));
+  return pick(files, question, most, how);
+}
+function pick(files, question, most, {later, given = new Map(), each = most} = {}) { // each: at most so many of one file
   const all = files.flatMap(f => passages(f).map(p => ({f, p}))), taken = new Set(), words = [...new Set(stems(question))].filter(w => !VAGUE.has(w));
-  await index(all.map(x => x.p));
   const mean = all.reduce((n, {p}) => n + p.words, 0) / all.length, rare = words.map(w => Math.log(1 + all.length / (1 + all.reduce((n, {p}) => n + p.count.has(w), 0)))), named = new Set();
   for (const [, a, b] of question.matchAll(PAGES)) for (let i = +a; i <= Math.min(+a + 60, +b || +a); i++) named.add('page ' + i);
   const score = all.map(({p}) => words.reduce((n, w, i) => {
@@ -975,7 +982,7 @@ async function extracts(files, question, most, {later, given = new Map(), each =
   let left = most;
   const take = i => {
     const {f, p} = all[i], own = spent.get(f) || 0;
-    if (given.get(f)?.has(p.id) || taken.has(i) || p.size > left || own + p.size > each) return;
+    if (taken.has(i) || p.size > left || own + p.size > each) return;
     taken.add(i);
     spent.set(f, own + p.size);
     left -= p.size + 5;
@@ -986,7 +993,7 @@ async function extracts(files, question, most, {later, given = new Map(), each =
   if (top) all.map((_, i) => i).filter(i => value[i] > (later ? .4 : .25) * top).sort((a, b) => value[b] - value[a]).forEach(take);
   const even = later || named.size || left < most / 2 ? 0 : Math.floor(left / (all.reduce((n, {p}) => n + p.size, 0) / all.length * 1.1 + 5)); // few of them fit: some from everywhere
   for (let i = 0; i < even; i++) take(Math.floor((i + .5) * all.length / even));
-  return files.map(f => ({file: f, ids: [...taken].sort((a, b) => a - b).filter(i => all[i].f === f).map(i => all[i].p.id)})).filter(p => p.ids.length);
+  return files.map(f => ({file: f, ids: [...taken].sort((a, b) => a - b).filter(i => all[i].f === f && !given.get(f)?.has(all[i].p.id)).map(i => all[i].p.id)})).filter(p => p.ids.length);
 }
 
 // ------------------------------------------------------------------------------------------------ long conversations
@@ -1123,8 +1130,10 @@ const said = n => filed(n) + n.text + (n.note ? `\n\n(${n.note})` : '');
 // {earlier} for passages of the conversation, {keys, text} for passages as they were noted by older versions.
 const papers = (parts, open) => { // open: more will come at the end
   let out = '', now = null, last, best = false;
-  const close = () => {
-    if (now) out += `${now.partial && !best ? '\n\n(The file goes on after this. The rest is not here.)' : ''}\n</${now.tag}>\n\n`;
+  const cut = new Map(), quote = f => `"${f.name.replace(/["\n]/g, ' ')}"`; // file -> is there more of it?
+  const close = end => {
+    if (now) cut.set(now.file, now.partial && !best && !end);
+    if (now) out += `${now.partial && !best && end ? '\n\n(The file goes on after this. The rest is not here.)' : ''}\n</${now.tag}>\n\n`;
     now = null;
   };
   for (const p of parts) {
@@ -1148,8 +1157,11 @@ const papers = (parts, open) => { // open: more will come at the end
     last = end || last;
     now.partial ||= p.partial;
   }
-  if (!open) close();
-  return out;
+  if (open) return out;
+  close(true);
+  // Not where such a file ends: until the message is sent nobody knows whether more of it will come, and the model has read that place.
+  const some = [...cut].filter(([, more]) => more).map(([f]) => quote(f));
+  return out + (some.length ? `(Only the beginning of ${some.join(', ')} is here.)\n\n` : '');
 };
 const begun = f => `<${f.picture ? 'picture' : 'file'} name="${f.name.replace(/["<>\n]/g, ' ')}"${f.files > 1 ? ` files="${f.files}"` : f.pages > 1 ? ` pages="${f.pages}"` : ''}>\n${f.picture ? '(You cannot see this picture. This was recognised in it:)\n' : ''}`;
 const wrap = f => {
@@ -1167,6 +1179,10 @@ const LITTLE = 2500; // or all of them if they have only so many
 const AHEAD = 32000; // shorter files are read while nobody waits. Longer ones only if somebody asks for it
 const BLOCK = 4000; // so much at once,
 const FIRST = 1500; // and at first, or while somebody is writing: then the question comes soon
+const firm = f => { // from this page on some may still be missing
+  const i = f.ready || f.files || !files.includes(f) ? -1 : Array.from({length: f.pages || 0}, (_, i) => !f.list[i]).indexOf(true);
+  return i < 0 ? 1 / 0 : i;
+};
 const usable = f => !f.error && sections(f).some(([, x]) => x.trim());
 const weigh = own => own.reduce((n, f) => n + sized(f), 0);
 const spare = (x, up) => engine.settings.context - (settings.press ? Math.min(4500, total(x, up)) : total(x, up)) - Math.min(4096, .25 * engine.settings.context); // room for files. Old messages may be compressed
@@ -1245,8 +1261,8 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
     } catch {
       signal.throwIfAborted();
     }
-    const most = Math.min(Math.max((aim ? 2 : 1) * PASSAGES - load(parts.filter(p => p.best)), 1000), .3 * engine.settings.context, room);
-    if (most > 200) parts.push(...(await extracts(all, n.text + ' ' + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
+    const most = Math.min((aim ? 2 : 1) * PASSAGES, .3 * engine.settings.context, room);
+    if (most > 200 && !satisfied(all, n.text, have, parts)) parts.push(...(await extracts(all, n.text + ' ' + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
   }
   parts.push(...await recall(gone, n.text, few, back));
   const now = seen(x, n.up, parts);
@@ -1254,6 +1270,24 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
   if (parts.length) n.parts = parts;
   delete n.seek;
 }
+// Has the model most of the best passages for a question, from what was read while it was written, and something about every word of it?
+function satisfied(files, text, have, parts) {
+  if (!parts.some(p => p.best)) return false;
+  const best = pick(files, text, PASSAGES), read = best.map(({file, ids}) => ({file, ids: ids.filter(id => have.get(file)?.has(id))}));
+  if (load(read) < (text.match(PAGES) ? 1 : .6) * load(best)) return false;
+  const all = files.flatMap(passages), own = files.flatMap(f => passages(f).filter(p => have.get(f)?.has(p.id)));
+  return stems(text).every(w => VAGUE.has(w) || own.some(p => p.count.has(w)) || !all.some(p => p.count.has(w)));
+}
+function lacks(files, text, have, parts) { // how many tokens of them this question still needs, about
+  const left = heavy(unread(files, have)), aim = wish(text);
+  if (aim || left <= LITTLE || files.every(f => f.whole)) return Math.min(left, aim?.parts || left);
+  const open = files.flatMap(passages).filter(p => !p.count);
+  if (open.length > 200) return PASSAGES; // it would take too long here
+  open.forEach(spell);
+  return satisfied(files, text, have, parts) ? 0 : load(pick(files, text, PASSAGES, {given: have}));
+}
+const lasts = n => n < 700 ? .45 + n / 300 : .9 + n / 700; // how long the model reads: seconds of a MacBook Air with Qwen 4. Only the relation matters
+const lefts = run => (run.progress ? 0 : .9) + (1 - along(run)) * run.size / 700; // how long it still needs
 function onward(x, up, n) { // after a part of what is done bit by bit. Returns whether there is another one
   const next = up.task && portion(x, n.id, up.task, seen(x, n.id));
   if (next) answer(x, put(x, n.id, 'user', {hidden: true, parts: next.parts, portion: next.portion, task: up.task,
@@ -1432,6 +1466,19 @@ const effort = n => engine?.model?.thoughts && {reasoning_effort: engine.model.t
 const THOUGHTS = {brief: 1000, deep: 8000}; // after so many tokens of thoughts the answer begins
 const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|niente|togli|without|never|not|don.?t|remove)\b[^.!?\n]{0,30}(emoji|emoticon|faccin|smil)/i;
 const sober = (x, up) => !settings.emoji && ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
+async function* replies(r) { // what comes line by line
+  const from = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let rest = ''; ;) {
+    const {done, value} = await from.read();
+    if (done) return;
+    rest += value;
+    for (let i; (i = rest.indexOf('\n')) >= 0; rest = rest.slice(i + 1)) {
+      const p = JSON.parse(rest.slice(0, i));
+      if (p.error) throw new Error(READER[LANG]?.[p.error] || p.error);
+      yield p;
+    }
+  }
+}
 async function* events(r) { // the pieces of a stream
   const from = r.body.pipeThrough(new TextDecoderStream()).getReader();
   for (let rest = ''; ;) {
@@ -1542,7 +1589,7 @@ function foresee() {
   }
   const me = early, run = me.run;
   if (run) { // passages are worth more than the next block
-    if (run.block && !me.words && hurried($('text').value) && along(run) < .5) (me.again = true, run.stop.abort());
+    if (run.block && !me.words && hurried($('text').value) && along(run) < .8) (me.again = true, run.stop.abort());
     return;
   }
   if (me.over) return;
@@ -1562,20 +1609,23 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   else if (words && words !== me.words && !(me.rounds > 2) && (open.length || gone.length)) {
     me.words = words;
     await Promise.all(mine.map(f => !f.ready && f.end && enough(f, text, f, 1.5, run.stop.signal)));
-    if (open.length) parts = (await extracts(all, text, Math.min(1200, room, .2 * engine.settings.context), {later: me.parts.length > 0 || !mine.length, given: have})).map(p => ({...p, best: true}));
+    await index(all.flatMap(passages));
+    if (open.length && !satisfied(all, text, have, me.parts)) parts = (await extracts(all, text, Math.min(PASSAGES, room, .3 * engine.settings.context), {later: me.parts.length > 0 || !mine.length, given: have})).map(p => ({...p, best: true}));
     parts.push(...await recall(gone, text, few, new Set([...back, ...me.parts.flatMap(p => p.earlier ? p.keys : [])])));
     run.best = parts.length > 0;
     me.rounds = (me.rounds || 0) + run.best;
     me.again = true;
   }
-  if (!parts.length && open.length && !(words && !me.words)) {
+  const next = open.filter(({f, p}) => p.s < firm(f));
+  const busy = heavy(open) > 2 * BLOCK && text.trim() && Date.now() - typed < 2500 && !wish(text); // a block would only be in the way of the passages for these words
+  if (!parts.length && next.length && !(words && !me.words) && !(busy && me.parts.length)) {
     const size = weigh(all), most = all.every(f => f.whole) || size <= AHEAD ? 1 / 0 : all.length === 1 ? BLOCK : AHEAD / 4;
     room = Math.min(room, most - (size - heavy(open)));
     if (!me.parts.length && settings.shelf && !x.temporary && room > 1.5 * BLOCK) { // perhaps it is on the disk from another time
-      const list = stretch(open, room), {known, prompt_tokens} = await (await call('/engine/tokens', {messages: [...before, {role: 'user', content: papers(grouped(list), true)}], continue_final_message: true, known: true, user: x.id, ...effort()}, run.stop.signal)).json();
-      if (known > BLOCK) parts = grouped(stretch(open, known > .9 * prompt_tokens ? room : known / prompt_tokens * heavy(list) + .3 * BLOCK));
+      const list = stretch(next, room), {known, prompt_tokens} = await (await call('/engine/tokens', {messages: [...before, {role: 'user', content: papers(grouped(list), true)}], continue_final_message: true, known: true, user: x.id, ...effort()}, run.stop.signal)).json();
+      if (known > BLOCK) parts = grouped(stretch(next, known > .9 * prompt_tokens ? room : known / prompt_tokens * heavy(list) + .3 * BLOCK));
     }
-    if (!parts.length && room > 0) parts = grouped(stretch(open, Math.min(me.parts.length && !(text && Date.now() - typed < 3000) ? BLOCK : FIRST, room)));
+    if (!parts.length && room > 0) parts = grouped(stretch(next, Math.min(me.parts.length && !(text && Date.now() - typed < 3000) ? BLOCK : FIRST, room)));
     run.block = parts.length > 0;
     run.last = heavy(open) <= load(parts) || room - load(parts) < .2 * BLOCK;
   }
@@ -1731,8 +1781,10 @@ const lines = new Map(); // conversation -> messages that wait for the end of th
 function send() {
   if (!ready()) return;
   const same = new Map(files.filter(usable).map(f => [f, (({name, list, pages, files, picture, thumb, whole}) => ({name, list, pages, files, picture, thumb, whole}))(f)])), run = early?.run;
-  // What the model has read of them goes with the question, and what it is reading if that is over soon.
-  const soon = run?.text && along(run) > (run.best ? .4 : .55), read = early?.x === talk && early.id === placed(talk) ? soon ? run.parts : early.parts : [];
+  // What the model has read of them goes with the question, and what it is reading if that is over sooner than reading what is
+  // needed from the beginning.
+  const ours = early?.x === talk && early.id === placed(talk), need = parts => lacks(same.size ? [...same.keys()] : early.old, $('text').value, seen(talk, talk.at, parts), parts) + 30;
+  const soon = ours && run?.text && lefts(run) + lasts(need(run.parts)) < lasts(need(early.parts)), read = ours ? soon ? run.parts : early.parts : [];
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
   for (const [f, copy] of same) if (!f.ready) (arriving.set(copy, f), f.copy = copy);
@@ -2467,12 +2519,19 @@ const lettered = raw => {
   }
 };
 async function unpacked(raw, how, room) {
-  const out = [];
+  const out = [], way = new DecompressionStream(how), to = way.writable.getWriter(), from = way.readable.getReader();
   let size = 0;
-  for (const r = new Blob([raw]).stream().pipeThrough(new DecompressionStream(how)).getReader(); ;) {
-    const {done, value} = await r.read();
+  (async () => { // piece by piece: Safari cannot stream a Blob with more than 128 MB
+    for (let i = 0; i < raw.length; i += 1 << 20) await to.write(raw.subarray(i, i + (1 << 20)));
+    await to.close();
+  })().catch(() => {}); // who reads gets the error, too
+  for (;;) {
+    const {done, value} = await from.read();
     if (done) return new Blob(out);
-    if ((size += value.length) > room) throw new Error(t('broken'));
+    if ((size += value.length) > room) {
+      from.cancel().catch(() => {});
+      throw new Error(t('broken'));
+    }
     out.push(value);
   }
 }
@@ -2696,23 +2755,37 @@ async function gather(f, all) { // all: [{name, size, open}]
   f.pages = 1 + use.length;
   f.list = [['', `Files in it: ${all.length}\n` + all.slice(0, 400).map(e => `${e.name} (${e.size < 1e5 ? Math.ceil(e.size / 1e3) + ' kB' : (e.size / 1e6).toFixed(1) + ' MB'})`).join('\n') + (all.length > 400 ? `\nand ${all.length - 400} more` : '')]];
   let room = 3e7, shown = 0; // letters
-  for (const e of [...use.filter(e => !later(e)), ...use.filter(later)]) {
-    const p = {name: e.name.split('/').at(-1), list: [], picture: PICTURE.test(e.name), stop: f.stop, depth: (f.depth || 0) + 1};
-    let text = '';
+  const place = new Map(use.map((e, i) => [e, i + 1])), found = (e, text) => {
+    room -= text.length;
+    f.list[place.get(e)] = [e.name, text];
+    if (performance.now() - shown > 150) (shown = performance.now(), chosen(), buttons());
+  };
+  const one = async e => {
+    const p = {name: e.name.split('/').at(-1), list: [], stop: f.stop, depth: (f.depth || 0) + 1};
     if (room > 0) try {
       await read(new File([await e.open()], p.name), p);
-      text = p.list.map(([title, s]) => title ? `[${title}]\n${s}` : s).join('\n\n');
     } catch {}
     f.stop.signal.throwIfAborted();
-    room -= text.length;
-    f.list[1 + use.indexOf(e)] = [e.name, text];
-    if (performance.now() - shown > 150) {
-      shown = performance.now();
-      chosen();
-      buttons();
-      await new Promise(done => setTimeout(done)); // somebody may be writing
-    }
+    found(e, p.list.map(([title, s]) => title ? `[${title}]\n${s}` : s).join('\n\n'));
+  };
+  let until = performance.now() + 30;
+  for (const e of use) if (!later(e)) {
+    await one(e);
+    if (performance.now() > until) (await new Promise(done => setTimeout(done)), until = performance.now() + 30); // somebody may be writing
   }
+  if (files.includes(f)) foresee();
+  const work = use.filter(e => PAPER.test(e.name)).map(e => () => one(e)), albums = [];
+  let size = 1 / 0;
+  for (const e of use.filter(e => PICTURE.test(e.name)).slice(0, 500)) {
+    if (size + e.size > 4e7 || albums.at(-1).length === 40) (albums.push([]), size = 0);
+    albums.at(-1).push(e);
+    size += e.size;
+  }
+  work.push(...albums.map(list => () => album(list, f.stop.signal, found).catch(() => f.stop.signal.throwIfAborted())));
+  await Promise.all([0, 1, 2].map(async () => {
+    while (work.length) await work.shift()();
+  }));
+  for (const e of use) f.list[place.get(e)] ||= [e.name, ''];
 }
 // A folder that was dropped here.
 async function holds(folder, path = '') {
@@ -2731,6 +2804,34 @@ async function holds(folder, path = '') {
 const READER = {it: {'the file is empty': 'il file è vuoto', 'the file cannot be read': 'non riesco a leggere questo file', 'this file cannot be read': 'non riesco a leggere questo file', 'this picture cannot be read': 'non riesco a leggere questa immagine', 'this PDF asks for a password': 'questo PDF chiede una password',
   'this PDF is damaged': 'questo PDF è danneggiato', 'this PDF has no pages': 'questo PDF non ha pagine', 'this document cannot be opened': 'non riesco ad aprire questo documento'}}; // what zerodram-reader may answer
 const tidy = x => x.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+// Three documents at the same time: a browser allows six connections, and the model needs some of them.
+let seats = 3;
+const waiting = [];
+async function seat(signal) {
+  if (seats) seats--;
+  else await new Promise(done => waiting.push(done));
+  let over = false;
+  const leave = () => {
+    if (over) return;
+    over = true;
+    waiting.length ? waiting.shift()() : seats++;
+  };
+  if (signal.aborted) leave();
+  signal.throwIfAborted();
+  return leave;
+}
+const keeps = () => ({...(talk && {'X-User': talk.id}), ...((!settings.shelf || talk?.temporary) && {'X-Keep': 'no'})}); // may what was recognised stay on the disk?
+// Pictures of an archive, together: a program that reads one starts for all of them.
+async function album(list, signal, found) {
+  const leave = await seat(signal);
+  try {
+    const all = [];
+    for (const e of list) all.push(await e.open().catch(() => new Blob()));
+    for await (const p of replies(await call('/read', new File([all.map(b => b.size).join(' ') + '\n', ...all], 'x.pictures'), signal, keeps()))) found(list[p.page - 1], tidy(p.text));
+  } finally {
+    leave();
+  }
+}
 async function read(file, f) {
   if (file.holds) return gather(f, await file.holds);
   if (f.picture && !f.depth) f.thumb = await small(file).catch(() => '');
@@ -2776,18 +2877,12 @@ async function read(file, f) {
   }
   if (f.depth && !f.picture && !PAPER.test(file.name)) throw new Error(t('nothing'));
   if (!engine?.reader) throw new Error(t('noreader', file.name));
-  f.key = `${Date.now()}-${Math.random()}`;
-  const r = await call('/read', file, f.stop.signal, {'X-Read': f.key, ...(talk && {'X-User': talk.id}), ...((!settings.shelf || talk?.temporary) && {'X-Keep': 'no'})}), from = r.body.pipeThrough(new TextDecoderStream()).getReader(), faint = [];
-  glimpses.set(f.list, faint);
-  const all = []; // the files of an archive
+  const leave = await seat(f.stop.signal), all = [], faint = []; // all: the files of an archive
   let shown = 0;
-  for (let rest = ''; ;) {
-    const {done, value} = await from.read();
-    if (done) break;
-    rest += value;
-    for (let i; (i = rest.indexOf('\n')) >= 0; rest = rest.slice(i + 1)) { // pages with a text come first, then those that have to be recognised
-      const p = JSON.parse(rest.slice(0, i));
-      if (p.error) throw new Error(READER[LANG]?.[p.error] || p.error);
+  f.key = `${Date.now()}-${Math.random()}`;
+  glimpses.set(f.list, faint);
+  try {
+    for await (const p of replies(await call('/read', file, f.stop.signal, {'X-Read': f.key, ...keeps()}))) { // pages with a text come first, then those that have to be recognised
       if (p.name) {
         all.push({name: p.name, size: p.size, open: async () => {
           if (!p.bytes && p.size) throw new Error(t('broken'));
@@ -2797,8 +2892,11 @@ async function read(file, f) {
       }
       (p.rough ? faint : f.list)[p.page - 1] = ['page ' + p.page, tidy(p.text)];
       f.pages = p.pages;
+      if (performance.now() - shown > 150) (shown = performance.now(), chosen(), buttons());
+      if (!f.early && files.includes(f) && heavy(unread([f], new Map()).filter(({p}) => p.s < firm(f))) > FIRST) (f.early = true, foresee()); // the model can begin with it
     }
-    if (performance.now() - shown > 150) (shown = performance.now(), chosen(), buttons());
+  } finally {
+    leave();
   }
   if (all.length) return gather(f, all);
   if (!usable(f)) throw new Error(t('nothing'));
@@ -3008,7 +3106,8 @@ $('text').oninput = () => {
   typed = Date.now();
   clearTimeout(foresee.wait);
   if (/^.?$|[^\p{L}\p{N}]$/u.test($('text').value)) foresee(); // after every word
-  foresee.wait = setTimeout(() => (foresee(), foresee.wait = setTimeout(foresee, 600)), 400);
+  const later = ([first, ...more]) => foresee.wait = setTimeout(() => (foresee(), more.length && later(more)), first);
+  later([400, 600, 1600]);
 };
 $('text').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
