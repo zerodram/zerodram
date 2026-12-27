@@ -825,7 +825,6 @@ struct Hybrid : Branched {
     std::vector<float> sure, much;    // how sure they are, see Foresight, and their shares
     std::vector<float> chance, heavy; // the largest ones of every expert of a layer
     std::vector<float> forecast;      // [layers][n][..]: scores of the experts, then the inputs of the routers
-    bool foretold = false;
 
     // What foresee() knows of a layer: how much every number of the branches counts on average.
     float* through(int l) const { return reinterpret_cast<float*>(m.ways.p) + size_t(l) * size_t(BRANCHES * D); }
@@ -907,8 +906,7 @@ struct Hybrid : Branched {
                         e.row[j] = halve(code, D, q.zero, code, reinterpret_cast<int8_t*>(code + D), reinterpret_cast<int32_t*>(code + 2 * D));
                         e.unit[j] = q.scale;
                     }
-                    e.ready.store(1, std::memory_order_release);
-                    e.ready.notify_all();
+                    publish(e.ready, 1);
                     return;
                 }
                 const int i = (task - layers) / P, p = (task - layers) % P;
