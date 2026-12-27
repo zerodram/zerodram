@@ -227,6 +227,7 @@ details.brief .text { font: 14.5px/1.6 var(--sans); padding: 8px 0 4px; }
   border-radius: 10px; margin-left: 6px; flex: none; }
 #go:disabled { background: var(--chip); color: var(--dim); opacity: 1; }
 #hint { text-align: center; padding: 7px 16px 10px; margin: 0; font-size: 12px; }
+#hint .link { font-size: inherit; }
 
 .menu { position: fixed; z-index: 6; background: var(--box); border: 1px solid var(--line); border-radius: 14px; padding: 6px;
   box-shadow: var(--shade); width: min(330px, calc(100vw - 24px)); max-height: 60dvh; overflow-y: auto; }
@@ -402,7 +403,7 @@ const WORDS = {
     seen: 'Recognised on this computer. The model reads this text; it does not see the picture itself.',
     nothing: 'No text was found in this file.',
     noreader: '{0}: only text files can be read here.',
-    lengthy: 'These files are long, about {0} tokens. With every question the model reads the passages that have most to do with it.',
+    lengthy: 'These files are long, about {0} tokens. With every question the model reads the passages that have most to do with it.', entire: 'Read all of it', entirely: 'It takes a few minutes, once',
     gave: 'The model read {0} passages', gaveone: 'The model read 1 passage', onpages: 'pages {0}',
     gavehint: 'These are the passages that have most to do with the question. The rest of the file, or of the compressed chat, was not read again.',
     stopped: 'Paused',
@@ -477,7 +478,7 @@ const WORDS = {
     seen: 'Riconosciuto su questo computer. Il modello legge questo testo, non vede l\'immagine.',
     nothing: 'In questo file non c\'è testo riconoscibile.',
     noreader: '{0}: qui si possono leggere solo file di testo.',
-    lengthy: 'I file sono lunghi, circa {0} token. Per ogni domanda il modello legge i passi che c\'entrano di più.',
+    lengthy: 'I file sono lunghi, circa {0} token. Per ogni domanda il modello legge i passi che c\'entrano di più.', entire: 'Leggili tutti', entirely: 'Ci vuole qualche minuto, una volta sola',
     gave: 'Il modello ha letto {0} passi', gaveone: 'Il modello ha letto 1 passo', onpages: 'pagine {0}',
     gavehint: 'Questi sono i passi che c\'entrano di più con la domanda. Il resto del file, o della chat compressa, non è stato riletto.',
     stopped: 'In pausa',
@@ -1105,9 +1106,12 @@ const total = (x, up) => {
   return way.reduce((n, o) => n + weight(o), tokens(settings.system) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
 };
 const PASSAGES = 4500; // so many tokens of files that are too long go with a question
+const PATIENT = 60000; // files with more tokens are read as a whole only if somebody asks for it
+const weigh = own => own.reduce((n, f) => n + tokens(f.text), 0);
+const fitting = (x, up, own) => weigh(own) + (settings.press ? Math.min(4500, total(x, up)) : total(x, up)) <= (engine?.settings?.context || 0) - 2048;
 const late = (x, up, own) => { // are these files too long for the rest of the conversation?
-  const most = engine?.settings?.context || 0, size = own.reduce((n, f) => n + tokens(f.text), 0);
-  return size > .6 * most || size > 1500 && size + (settings.press ? Math.min(4500, total(x, up)) : total(x, up)) > most - 2048;
+  const size = weigh(own);
+  return size > 1500 && (!fitting(x, up, own) || size > Math.min(.6 * engine.settings.context, PATIENT) && own.some(f => long(f) && !f.whole));
 };
 const long = f => tokens(f.text) > 1500;
 const question = (x, up, text, own) => ({text, ...(own.length && {files: own}), ...((late(x, up, own) || rest(x, up).brief || !own.length && path(x, up).some(o => o.parts)) && {seek: true}), ...(settings.web && text && !engine?.fixed && {web: true})}); // a message of the user
@@ -2109,7 +2113,7 @@ function panel(all) {
       cut.onchange = () => change({[by]: +cut.value ? steps[cut.value] : 0});
       const place = location.origin + '/v1', copier = tool('copy', t('copy'), () => copy(place, copier));
       const n = m.note || {}, fact = (k, v) => v && [h('dt', {}, k), h('dd', {}, v)], longest = e.settings.context;
-      const length = h('select', {'aria-label': t('context'), id: 'longest'}, ...[...new Set([10, 11, 12, 13, 14, 15, 16, 17].map(i => 2 ** i).filter(x => x < e.settings.longest).concat(e.settings.longest, longest))]
+      const length = h('select', {'aria-label': t('context'), id: 'longest'}, ...[...new Set([10, 11, 12, 13, 14, 15, 16, 17, 18].map(i => 2 ** i).filter(x => x < e.settings.longest).concat(e.settings.longest, longest))]
         .sort((a, b) => a - b).map(x => h('option', {value: x}, number(x))));
       length.value = longest;
       length.onchange = () => change({context: +length.value});
@@ -2375,7 +2379,12 @@ function buttons() {
   go.replaceChildren(icon(busy ? 'stop' : 'up'));
   go.title = go.ariaLabel = t(busy ? 'stop' : talk && writing(talk).length ? 'line' : 'send');
   go.disabled = !busy && !ready();
-  $('hint').textContent = long ? t('lengthy', number(own.reduce((n, f) => n + tokens(f.text), 0))) : t(settings.web && !engine?.fixed ? 'online' : 'hint');
+  $('hint').textContent = long ? t('lengthy', number(weigh(own))) : t(settings.web && !engine?.fixed ? 'online' : 'hint');
+  if (long && fitting(talk, talk.at, own)) $('hint').append(' ', h('button', {class: 'link', title: t('entirely'), onclick: () => {
+    for (const f of own) f.whole = true;
+    buttons();
+    foresee();
+  }}, t('entire')));
   $('web').hidden = !engine?.model || engine.fixed;
   $('web').setAttribute('aria-pressed', settings.web);
   const choice = engine?.model?.thoughts === 'choice', thinks = settings.think || !choice; // some always do

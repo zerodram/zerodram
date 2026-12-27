@@ -662,7 +662,7 @@ struct Hybrid : Branched {
                         v = vaddq_f32(v, j < at ? load(past.raw(p, j) + d) : rounded(vld1q_f32(first(q.first + j - at) + index + d)));
                     vst1q_f32(mean + d, vmulq_n_f32(v, 1.f / float(GROUP)));
                 }
-                turned(m.at<float>(m.h.cos), m.at<float>(m.h.sin), pos - GROUP + 1, t);
+                turned(m.cosines(), m.sines(), pos - GROUP + 1, t);
                 const Bytes k = past.index(p, pos / R);
                 k.scale[i / GROUP] = vector(mean, f.ik, t, UNIT, k.row(i / GROUP));
             };
@@ -1056,7 +1056,7 @@ struct Hybrid : Branched {
         announce();
         begin();
         single([&](int r, Arena&) {
-            turned(m.at<float>(m.h.cos), m.at<float>(m.h.sin), line[size_t(r)].pos, &angle[size_t(r) * 3 * PAIRS]);
+            turned(m.cosines(), m.sines(), line[size_t(r)].pos, &angle[size_t(r) * 3 * PAIRS]);
         });
         for (int l = 0; l < L; l++) {
             need(!(cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED)), "cancelled");

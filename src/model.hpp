@@ -467,6 +467,11 @@ struct zd_model {
 
     template <class T> const T* at(int64_t o) const { return o ? reinterpret_cast<const T*>(base + o) : nullptr; }
 
+    // Cosines and sines, kinds 3 and 4: of the positions 0 to 127, then of the multiples of 128.
+    const float* cosines() const { return circle.empty() ? at<float>(h.cos) : circle.data(); }
+    const float* sines() const { return circle.empty() ? at<float>(h.sin) : circle.data() + circle.size() / 2; }
+    std::vector<float> circle; // longer tables than those of the file, see stretch()
+
     // A page of 4096 bytes far behind in the file, there or read to `room`.
     const uint8_t* sheet(int64_t at, uint8_t* room) const {
         if (!feed) return base + at;
@@ -496,6 +501,8 @@ struct zd_model {
     void enter(int layer);
     // Makes the sines and cosines of these positions available.
     void reach(int positions);
+    // Allows conversations that are longer than the tables of a file of kind 4.
+    void stretch(int64_t positions);
     // graphics: a GPU will compute. If it has all weights, files of kind 2, only experts stay in memory.
     void open(const char* path, int64_t memory, bool graphics = false);
     zd_model();

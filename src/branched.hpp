@@ -66,7 +66,7 @@ struct Branched : Decoder {
         });
     }
 
-    // Cosines and sines of a position, and the sines with the other sign. c, s: the tables of the file.
+    // Cosines and sines of a position, and the sines with the other sign. c, s: the tables.
     static void turned(const float* c, const float* s, int pos, float* to) {
         const int near = pos % 128 * PAIRS, far = (128 + pos / 128) * PAIRS;
         for (int d = 0; d < PAIRS; d += 4) {

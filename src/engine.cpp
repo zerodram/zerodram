@@ -366,6 +366,25 @@ void zd_model::reach(int positions) {
     turned = to;
 }
 
+// The angle of a position is the sum of two others. So the rest of the tables comes from what they have.
+void zd_model::stretch(int64_t positions) {
+    constexpr size_t P = Branched::PAIRS;
+    const size_t have = size_t(h.positions) / 128, rows = 128 + size_t(positions) / 128;
+    circle.resize(2 * rows * P);
+    float *const c = circle.data(), *const s = c + rows * P;
+    std::copy_n(at<float>(h.cos), (128 + have) * P, c);
+    std::copy_n(at<float>(h.sin), (128 + have) * P, s);
+    for (size_t to = 128 + have; to < rows; to++) {
+        const size_t i = 128 + (to == 128 + have ? have / 2 : have), j = 128 + to - i;
+        for (size_t k = 0; k < P; k++) {
+            const double a = c[i * P + k], b = s[i * P + k], x = c[j * P + k], y = s[j * P + k];
+            c[to * P + k] = float(a * x - b * y);
+            s[to * P + k] = float(b * x + a * y);
+        }
+    }
+    h.positions = positions;
+}
+
 // memory: limit for weights and working space in bytes, 0 for none. Without a limit the file is mapped, so its pages
 // belong to the system and all processes share them. Otherwise some weights stay in memory and the others are read in
 // every pass.
@@ -590,6 +609,8 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         const bool wide = h.vocab > 65536;
         inside(h.place, h.vocab * (wide ? 4 : 2), 64);
         where = {base + h.place, wide};
+        // The files of Qwen4 say 65536, the longest that was tried when they were made. The model itself was made for a million.
+        if (mixed && h.positions == 1 << 16) stretch(1 << 18);
     }
     const ExpertFile* expert = nullptr;
     int64_t largest = 0, packed = 0, area = 0;
@@ -880,7 +901,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             for (size_t c = size_t(4 * h.dim), k = 0; k < c; k++)
                 reinterpret_cast<float*>(ways.p)[i * c + k] = .5f * float(hybrid[i].gate[1].w[k]);
         if (E) foresight.shape(int(h.layers), int(h.experts));
-        least += int64_t(kept + ways.n + foresight.bytes());
+        least += int64_t(kept + ways.n + foresight.bytes() + circle.size() * sizeof(float));
         const size_t routers = kept;
         double sum = 0, seen = 0;
         for (size_t i = 0; i < piece.size(); i++)
