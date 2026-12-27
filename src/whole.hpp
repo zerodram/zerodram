@@ -342,7 +342,7 @@ int Decoder::most(zd_session& s, int from, int left) {
         return 0;
     if (!m.feed) return left;
     // The conversation needs memory for these tokens, too. If it cannot have that for all of them, the rest goes another way, see Spill.
-    const size_t talk = s.file < 0 ? 0 : m.segment / R + 1, each = Whole::line(*this), have = m.purse.spare() + m.bridge()->kept() + s.lent,
+    const size_t kept = m.bridge()->kept(), have = kept + m.purse.spare() + s.lent, talk = s.file < 0 ? 0 : m.segment / R + 1, each = Whole::line(*this),
                  base = Whole::fixed(*this) + size_t(4 << 20) + size_t(from) * (Whole::unpacked(*this) + talk);
     const int rows = Bridge::part(have, base, each, talk, left, LEAST);
     return rows ? rows : Bridge::part(have, base, each + talk, 0, left, LEAST);

@@ -104,10 +104,11 @@ public:
         Bridge& way;
         const std::lock_guard<std::mutex> alone;
     };
-    // Bytes that are still here from the last one.
+    // Bytes that are still here from the last one. If they are on their way back, it waits for that.
     size_t kept() {
-        std::lock_guard<std::mutex> g(lock);
-        return stage < GOES ? owed : 0;
+        std::unique_lock<std::mutex> g(lock);
+        change.wait(g, [&] { return stage < GOES; });
+        return owed;
     }
     // For somebody who needs these bytes: waits until the system has them back. False: there are none.
     bool leaves() {

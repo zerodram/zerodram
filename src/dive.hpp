@@ -570,8 +570,9 @@ int Deep::most(int left) {
         return m.batch;
     if (!m.feed) return left;
     // The conversation needs memory for these tokens, too, and for the first ones of an answer.
-    const int rows = Bridge::part(m.store->spare() + m.bridge()->kept(), Dive::fixed(*this) + m.shape->room(ROWS) + size_t(4 << 20), Dive::line(*this),
-                                  m.shape->bytes / R + m.shape->state_bytes() / Past::EVERY + 1, left, LEAST);
+    const size_t kept = m.bridge()->kept(), fixed = Dive::fixed(*this) + m.shape->room(ROWS) + size_t(4 << 20),
+                 talk = m.shape->bytes / R + m.shape->state_bytes() / Past::EVERY + 1;
+    const int rows = Bridge::part(kept + m.store->spare(), fixed, Dive::line(*this), talk, left, LEAST);
     return rows ? rows : m.batch;
 }
 #else

@@ -366,8 +366,8 @@ int Hybrid::most(int left) {
     if (unaided || left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return m.batch;
     if (!m.feed) return left;
     // The conversation needs memory for these tokens, too, and for the first ones of an answer.
-    const int rows = Bridge::part(m.store->spare() + m.bridge()->kept(), Sweep::fixed(*this) + m.shape->room(ROWS) + size_t(4 << 20), Sweep::line(*this),
-                                  m.shape->bytes / R + 1, left, LEAST);
+    const size_t kept = m.bridge()->kept(), fixed = Sweep::fixed(*this) + m.shape->room(ROWS) + size_t(4 << 20);
+    const int rows = Bridge::part(kept + m.store->spare(), fixed, Sweep::line(*this), m.shape->bytes / R + 1, left, LEAST);
     return rows ? rows : m.batch;
 }
 #else
