@@ -1,6 +1,7 @@
 // A neural engine for tests on every computer: the interface of src/neural.hpp with plain loops. ZERODRAM_NEURAL names this library.
 // It fails after NEURAL_FAILS products, or does not fail without this variable.
 #include "../src/neural.hpp"
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 #include <vector>
@@ -16,7 +17,7 @@ public:
         const size_t wide = (size_t(columns) + 63) / 64 * 64;
         void* const p = std::aligned_alloc(16384, (size_t(rows) * wide * 2 + 16383) / 16384 * 16384);
         if (!p) return "no memory";
-        for (size_t i = 0; i < size_t(rows) * wide; i++) static_cast<Half*>(p)[i] = 0;
+        for (size_t i = 0; i < size_t(rows) * wide; i++) static_cast<Half*>(p)[i] = Half(NAN); // whoever reads what nobody has written notices it
         o = {p, wide, rows, columns, p};
         return nullptr;
     }

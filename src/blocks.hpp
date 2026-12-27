@@ -15,7 +15,7 @@ struct Blocks {
     using Sheet = B::Sheet;
     using Step = B::Step;
     static constexpr int BLOCK = B::BLOCK, SMALL = 256,
-                         WIDEST = 12288, // most columns of a product
+                         WIDEST = 12288, // most columns of a product, if there can be several
                          SOME = 32;      // rows that a thread takes at once
     static constexpr int TABLE = 90;     // the sheets with the weights
 
@@ -52,24 +52,26 @@ struct Blocks {
 
     // number: of the matrix, so tables that are needed at the same time have different ones. g: the inputs are not yet v n - z, so
     // this becomes a part of the weights. times: what the weights are multiplied with.
-    Table table(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1) { return std::move(tables(t, number, parts, g, times)[0]); }
+    Table table(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1) {
+        return std::move(tables(t, number, parts, g, times, t.t.panels * R)[0]);
+    }
 
-    // One for every WIDEST columns.
-    std::vector<Table> tables(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1) {
+    // One for every `widest` columns.
+    std::vector<Table> tables(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1, int widest = WIDEST) {
         const int K = t.t.k, all = t.t.panels * R;
-        std::vector<Table> to(size_t((all + WIDEST - 1) / WIDEST));
+        std::vector<Table> to(size_t((all + widest - 1) / widest));
         for (int i = 0; i < int(to.size()); i++) {
             Table& o = to[size_t(i)];
             o.parts = parts;
-            o.columns = std::min(WIDEST, all - i * WIDEST);
+            o.columns = std::min(widest, all - i * widest);
             o.w = &net.sheet(TABLE + i, number, K, o.columns);
             o.scale.resize(size_t(o.columns));
             o.bias.resize(size_t(o.columns));
         }
         const auto some = [&](int first, int last) {
             z.pool.run(last - first, [&](int i, int id) {
-                Table& o = to[size_t((first + i) / (WIDEST / R))];
-                const int p = (first + i) % (WIDEST / R);
+                Table& o = to[size_t((first + i) / (widest / R))];
+                const int p = (first + i) % (widest / R);
                 Arena& a = z.arena[size_t(id)];
                 a.unfold(t.t, first + i);
                 float16_t level[R];

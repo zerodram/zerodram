@@ -17,7 +17,8 @@ LONG, NEURAL = 2600, 64
 HYBRIDS = dict(
     mixed=dict(looks=(0, 1, 0, 1), dim=128, hidden=64),
     wide=dict(looks=(1, 0, 0), dim=256, hidden=128, heads=4, kv=2, head=64, experts=64),
-    plain=dict(looks=(0, 0, 1), dim=192, hidden=96, twins=3))
+    plain=dict(looks=(0, 0, 1), dim=192, hidden=96, twins=3),
+    broad=dict(looks=(0, 1, 0), dim=128, hidden=64, keys=16))  # one of its tables has 12352 columns, like the one of Qwen4
 FORMS = synthetic.RAW | synthetic.BOUNDED | synthetic.FOURS | synthetic.SINKS
 LARGE = dict(
     dense=dict(experts=0, kv=2, heads=4, hidden=256),
