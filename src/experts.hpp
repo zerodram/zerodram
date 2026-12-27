@@ -77,6 +77,8 @@ public:
     void clear(int tokens, bool more = false);
     // It has come to its end, or not.
     void rest();
+    // Somebody who gives memory back if a conversation has none, see Bridge::leaves(). True: there may be more now.
+    std::function<bool()> debtor;
 
     // So many experts can be in use at the same time.
     int fit() const { return most.load(std::memory_order_relaxed); }

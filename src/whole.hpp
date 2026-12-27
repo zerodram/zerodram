@@ -341,11 +341,11 @@ int Decoder::most(zd_session& s, int from, int left) {
         m.flags & ZD_SCALAR || !m.bridge() || !m.bridge()->good())
         return 0;
     if (!m.feed) return left;
-    // The conversation needs memory for these tokens, too.
-    const size_t talk = s.file < 0 ? 0 : m.segment / R + 1, each = Whole::line(*this) + talk,
-                 have = m.purse.spare() + m.bridge()->kept() + s.lent, base = Whole::fixed(*this) + size_t(4 << 20) + size_t(from) * (Whole::unpacked(*this) + talk);
-    const int64_t fit = have > base ? int64_t((have - base) / each) / Bridge::BLOCK * Bridge::BLOCK : 0;
-    return fit < LEAST ? 0 : int(std::min<int64_t>(left, fit));
+    // The conversation needs memory for these tokens, too. If it cannot have that for all of them, the rest goes another way, see Spill.
+    const size_t talk = s.file < 0 ? 0 : m.segment / R + 1, each = Whole::line(*this), have = m.purse.spare() + m.bridge()->kept() + s.lent,
+                 base = Whole::fixed(*this) + size_t(4 << 20) + size_t(from) * (Whole::unpacked(*this) + talk);
+    const int rows = Bridge::part(have, base, each, talk, left, LEAST);
+    return rows ? rows : Bridge::part(have, base, each + talk, 0, left, LEAST);
 }
 #else
 void Decoder::sweep(Spill*, const int32_t*) {}

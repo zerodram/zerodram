@@ -13,7 +13,7 @@ struct Block {
     Store* store;
 
     Block(size_t bytes, Store* from) : store(from) {
-        need(!store || store->lend(bytes), NO_ROOM);
+        need(!store || store->lend(bytes) || (store->debtor && store->debtor() && store->lend(bytes)), NO_ROOM);
         try {
             data = Map(bytes);
         } catch (...) {

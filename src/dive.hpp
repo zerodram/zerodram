@@ -192,7 +192,7 @@ struct Dive : Blocks {
                 if (p * R < most) Gaze::turn(&v.at[size_t(p * R)], std::min(R, last - p * R), size, v.key + size_t(p * R) * size_t(size), v.val ? v.val + size_t(p * R) * R : nullptr, v.half);
             });
         };
-        take(near, from - base, to - base, 1 << 30, WIDE, [&](int g) { return std::pair(past.tokens(l, (base + g) / R), (base + g) % R); });
+        take(near, std::max(from, base) - base, to - base, 1 << 30, WIDE, [&](int g) { return std::pair(past.tokens(l, (base + g) / R), (base + g) % R); });
         if (!f.ratio) return;
         const int first = from / f.ratio, last = to / f.ratio, each = PastShape::older(f.ratio);
         const auto block = [&](int g) { return ((g + 1) * f.ratio - 1) / R; };
@@ -569,11 +569,10 @@ int Deep::most(int left) {
         m.flags & ZD_SCALAR || !m.bridge() || !m.bridge()->good())
         return m.batch;
     if (!m.feed) return left;
-    // The conversation needs memory for these tokens, too.
-    const size_t have = m.store->spare() + m.bridge()->kept(), base = Dive::fixed(*this) + size_t(4 << 20),
-                 each = Dive::line(*this) + m.shape->bytes / R + m.shape->state_bytes() / Past::EVERY + 1;
-    const int64_t fit = have > base ? int64_t((have - base) / each) / Bridge::BLOCK * Bridge::BLOCK : 0;
-    return fit < LEAST ? m.batch : int(std::min<int64_t>(left, fit));
+    // The conversation needs memory for these tokens, too, and for the first ones of an answer.
+    const int rows = Bridge::part(m.store->spare() + m.bridge()->kept(), Dive::fixed(*this) + m.shape->room(ROWS) + size_t(4 << 20), Dive::line(*this),
+                                  m.shape->bytes / R + m.shape->state_bytes() / Past::EVERY + 1, left, LEAST);
+    return rows ? rows : m.batch;
 }
 #else
 void Deep::sweep(const int32_t*) {}

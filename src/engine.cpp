@@ -1530,7 +1530,7 @@ int zd_names(const zd_model* m, uint32_t* token, float* scale) {
 }
 
 zd::Bridge* zd_model::bridge() {
-    if (!std::exchange(asked, true) && flags & ZD_NEURAL) way = Bridge::make();
+    if (!std::exchange(asked, true) && flags & ZD_NEURAL && (way = Bridge::make()) && store) store->debtor = [b = way.get()] { return b->leaves(); };
     return way.get();
 }
 

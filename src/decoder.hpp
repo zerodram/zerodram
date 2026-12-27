@@ -1921,14 +1921,20 @@ struct Decoder {
 
     void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel) {
         // Ends with a panel of cache rows, except for the last one.
+        int bound = count; // so many may go together on the neural engine
         for (int at = 0, c; at < count; at += c) {
-            const int many = most(s, s.n + at, count - at);
+            const int some = most(s, s.n + at, count - at), many = some <= bound ? some : bound < Bridge::BLOCK ? 0 : bound;
             sweeps = many;
             c = std::min((many ? many : m.batch) - (s.n + at) % R, count - at);
             line.clear();
             for (int i = at; i < at + c; i++)
                 line.push_back({&s, s.n + i, ids[i], i == count - 1 ? hidden : nullptr, s.n + i});
-            go(cancel);
+            try {
+                go(cancel);
+            } catch (const Bridge::Full&) {
+                bound = many / 2 / R * R;
+                c = 0;
+            }
         }
     }
 

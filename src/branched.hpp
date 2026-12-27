@@ -147,13 +147,21 @@ struct Branched : Decoder {
         Guard guard{{&s}};
         past.token.insert(past.token.end(), ids, ids + count);
         const int end = goal = s.n + count;
+        int bound = count; // so many may go together
         while (past.done < end) {
-            const int from = past.done, rows = most(end - from), c = std::min(rows - from % R, end - from);
+            const int from = past.done, rows = std::min(most(end - from), std::max(bound, m.batch)), c = std::min(rows - from % R, end - from);
             sweeps = rows > m.batch;
             line.clear();
             for (int i = past.done; i < past.done + c; i++)
                 line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i});
-            go(cancel);
+            try {
+                go(cancel);
+            } catch (const Bridge::Full&) {
+                const std::vector<int32_t> rest(past.token.begin() + from, past.token.end());
+                past.cut(from);
+                past.token.insert(past.token.end(), rest.begin(), rest.end());
+                bound = rows / 2 / R * R;
+            }
         }
         guard.good = true;
     }

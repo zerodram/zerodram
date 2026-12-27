@@ -32,6 +32,21 @@ public:
     struct Failure : std::runtime_error {
         using std::runtime_error::runtime_error;
     };
+    // There is no memory for so many rows. Nothing has begun yet, and fewer may do.
+    struct Full : Failure {
+        using Failure::Failure;
+    };
+
+    // How many of `left` rows go through the layers together, or 0: all of them, or a part that leaves enough for the next one.
+    // The memory is for `fixed` bytes, for `each` of these rows, and for what the conversation keeps of all that are left.
+    static int part(size_t have, size_t fixed, size_t each, size_t keeps, int left, int least) {
+        fixed += size_t(left) * keeps;
+        int64_t fit = have > fixed ? int64_t((have - fixed) / each) : 0;
+        if (fit >= left) return left;
+        if (left >= 2 * least) fit = std::min<int64_t>(fit, left - least);
+        fit = fit / BLOCK * BLOCK;
+        return fit < least ? 0 : int(fit);
+    }
 
     // Null if there is none.
     static std::shared_ptr<Bridge> make() {
@@ -65,9 +80,9 @@ public:
     public:
         Text(Bridge& b, Purse* from, size_t bytes, const int32_t* cancel) : way(b), alone(b.text) {
             std::unique_lock<std::mutex> g(way.lock);
-            way.change.wait(g, [&] { return way.stage != LEAVES; });
+            way.change.wait(g, [&] { return way.stage < GOES; });
             if (from && bytes > way.owed) {
-                if (!from->lend(bytes - way.owed)) throw Failure("there is no memory for a long text");
+                if (!from->lend(bytes - way.owed)) throw Full("there is no memory for a long text");
                 way.lender = from;
                 way.owed = bytes;
             }
@@ -92,7 +107,16 @@ public:
     // Bytes that are still here from the last one.
     size_t kept() {
         std::lock_guard<std::mutex> g(lock);
-        return stage == LEAVES ? 0 : owed;
+        return stage < GOES ? owed : 0;
+    }
+    // For somebody who needs these bytes: waits until the system has them back. False: there are none.
+    bool leaves() {
+        std::unique_lock<std::mutex> g(lock);
+        if (stage < RESTS || owed <= OWN) return false;
+        stage = std::max(stage, GOES);
+        change.notify_all();
+        change.wait(g, [&] { return stage < GOES; });
+        return true;
     }
 
     // The same memory for the same question.
@@ -328,10 +352,12 @@ private:
         std::unique_lock<std::mutex> g(lock);
         for (;;) {
             const auto news = [&, now = stage] { return over || !queue.empty() || stage != now; };
-            if (stage != RESTS)
+            bool late = stage == GOES;
+            if (stage == RESTS)
+                late = !change.wait_until(g, since + std::chrono::milliseconds(50), news);
+            else if (!late)
                 change.wait(g, news);
-            else if (!change.wait_until(g, since + std::chrono::milliseconds(50), news))
-                leave(g);
+            if (late) leave(g);
             if (over) return;
             if (queue.empty()) continue;
             const auto f = std::move(queue.front());
@@ -352,7 +378,7 @@ private:
     int64_t asked = 0, done = 0;
     const char* wrong = nullptr;
     std::chrono::steady_clock::time_point again, since; // when it may work after a failure, when the last text was done
-    enum { FREE, WORKS, RESTS, LEAVES } stage = FREE;
+    enum Stage { FREE, WORKS, RESTS, GOES, LEAVES } stage = FREE;
     std::mutex text;
     static constexpr size_t OWN = 40 << 20; // the system's libraries need this from the first text on
     Purse* lender = nullptr;
@@ -366,7 +392,12 @@ public:
     struct Failure : std::runtime_error {
         using std::runtime_error::runtime_error;
     };
+    struct Full : Failure {
+        using Failure::Failure;
+    };
+    static constexpr int BLOCK = 1024;
     static std::shared_ptr<Bridge> make() { return nullptr; }
+    bool leaves() { return false; }
 };
 #endif
 } // namespace zd

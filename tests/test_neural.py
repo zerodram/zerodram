@@ -13,6 +13,7 @@ import numpy as np
 import hybrids
 import synthetic
 import test_server
+import zerodram as zd
 from test_deep import text
 from test_engine import largest_error, tokens
 
@@ -113,6 +114,25 @@ class Neural(unittest.TestCase):
                 self.assertEqual(rows, n if flags else 0)
                 all.append(float(largest_error(got[:1], want[n - 1:n])[0]))
         self.assertLess(np.median(far[NEURAL]), min(.03, .5 * np.median(far[0])), far)
+
+    def test_parts(self):
+        """If the memory limit has no room for a whole text, it goes through the layers in parts, each of them after the tokens before it."""
+        many = 12000
+        ids = tokens(5, many + 8)
+        for make, shape, first in ((hybrids.hybrid, HYBRIDS['mixed'], 170), (synthetic.large, LARGE['experts'], 165), (synthetic.deep, DEEP['older'], 280)):
+            with self.subTest(kind=make.__name__):
+                make(self.path / 'parts.zdram', 60, calm=True, positions=1 << 14, **shape)
+                with zd.Model(self.path / 'parts.zdram', 1, 0, 1) as m:
+                    least = m.stats()['least']
+                want, rows = self.read('parts', ids, library=self.loops)
+                self.assertEqual(rows, many)
+                for more in range(first, first + 60, 5):  # megabytes: first too few, then parts, then all of it
+                    got, rows = self.read('parts', ids, memory=least + (more << 20), library=self.loops)
+                    if rows == many:
+                        break
+                self.assertEqual(rows, many)
+                self.assertLess(np.median(largest_error(got, want)), .1)
+                self.assertFalse(np.array_equal(got, want))  # the experts of a part have other rows next to each other
 
     def test_failure(self):
         """If the engine fails, the processor begins again, and the results have the same bits as without it."""

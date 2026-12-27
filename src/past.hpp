@@ -135,7 +135,7 @@ struct Past : History {
 
     void cut(int n) override {
         token.resize(size_t(n));
-        if (n >= done) return;
+        if (n >= done) return block.resize(size_t((done + R - 1) / R));
         while (!mark.empty() && mark.back().at > n) mark.pop_back();
         if (mark.empty())
             clear();
