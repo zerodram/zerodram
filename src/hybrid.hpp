@@ -20,7 +20,6 @@ namespace {
 // What is left of a number in half precision.
 inline F rounded(F v) { return vcvt_f32_f16(vcvt_f16_f32(v)); }
 
-inline void save(float16_t* p, F v) { vst1_f16(p, vcvt_f16_f32(v)); }
 
 inline F silu(F v) { return vmulq_f32(v, sigmoid(v)); }
 

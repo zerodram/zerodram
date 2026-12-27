@@ -63,7 +63,7 @@ public:
     // the sheets back.
     class Text {
     public:
-        Text(Bridge& b, Store* from, size_t bytes, const int32_t* cancel) : way(b), alone(b.text) {
+        Text(Bridge& b, Purse* from, size_t bytes, const int32_t* cancel) : way(b), alone(b.text) {
             std::unique_lock<std::mutex> g(way.lock);
             way.change.wait(g, [&] { return way.stage != LEAVES; });
             if (from && bytes > way.owed) {
@@ -343,7 +343,7 @@ private:
     enum { FREE, WORKS, RESTS, LEAVES } stage = FREE;
     std::mutex text;
     static constexpr size_t OWN = 40 << 20; // the system's libraries need this from the first text on
-    Store* lender = nullptr;
+    Purse* lender = nullptr;
     size_t owed = 0;
     std::atomic<bool> over{false};
     std::thread thread;

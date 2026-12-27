@@ -119,6 +119,7 @@ inline void softmax(float* x, int n, int total, float alpha) {
 }
 
 inline F load(const float16_t* p) { return vcvt_f32_f16(vld1_f16(p)); }
+inline void save(float16_t* p, F v) { vst1_f16(p, vcvt_f16_f32(v)); }
 
 // Of four.
 inline F merged(const F* v, bool most) {

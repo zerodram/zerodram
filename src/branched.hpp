@@ -25,8 +25,6 @@ struct Branched : Decoder {
     float *h = nullptr, *after = nullptr; // [n][4][D], [n][4]: the branches, what each gets of the result of a block
     float* y = nullptr;                   // [n][D]: the input of a block, later its result
     int goal = 0;                         // of append(): the length of the text at the end of all passes
-    bool alone = false;                   // the neural engine does not help
-    bool sweeps = false;                  // it does: this pass has more rows than usual, see most()
 
     using Decoder::Decoder;
     virtual ~Branched() = default;

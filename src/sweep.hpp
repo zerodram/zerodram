@@ -1,38 +1,19 @@
-// A long text on the neural engine and the processor together. engine.cpp includes this after hybrid.hpp.
-//
-// The passes of hybrid.hpp take some hundred rows through all layers. Here all rows go through a layer before the next one
-// begins, so every expert is read and unpacked once, and has hundreds of rows. The neural engine only multiplies: every other
-// step costs it as much as a product, since its results go through the memory. The rows go through a layer in blocks. While the
-// engine multiplies one of them, the processor does the small steps for others.
+// A long text through a hybrid model on the neural engine and the processor together, see blocks.hpp. engine.cpp includes this after
+// hybrid.hpp.
 #pragma once
-#include "fleet.hpp"
+#include "blocks.hpp"
 #include "recurrence.hpp"
 
 namespace zd {
 namespace {
 #ifdef __aarch64__
-struct Sweep {
-    using B = Bridge;
-    using Sheet = B::Sheet;
-    using Step = B::Step;
-    static constexpr int BLOCK = B::BLOCK, SMALL = 256, BRANCHES = Hybrid::BRANCHES,
-                         SLOTS = 5, // blocks that are between the first and the last step at the same time
-                         SOME = 32; // rows that a thread takes at once
-    enum { HOME = 100, INPUT, DOWN, MIDDLE, UP, RAW, MIXED, OUT, TABLE, WORDS }; // what a sheet is for
-
-    // A matrix in the memory of the engine. It multiplies with at most B::INNER inputs at once, so there can be parts.
-    struct Table {
-        const Sheet* w = nullptr;
-        int parts = 1, columns = 0;
-        std::vector<float> scale, bias; // of the columns of the result
-    };
+struct Sweep : Blocks {
+    static constexpr int BRANCHES = Hybrid::BRANCHES, SLOTS = 5;
+    enum { HOME = 100, INPUT, DOWN, MIDDLE, UP, RAW, MIXED, OUT, WORDS }; // what a sheet is for
 
     Hybrid& all;
     Hybrid part; // the rows of a block, for what the processor computes alone
-    zd_model& m;
-    Scratch& z;
-    Bridge& net;
-    const int D, n, blocks, rank;
+    const int D, rank;
     std::vector<const Sheet*> home, input; // of the blocks: the branches, divided by their size, and what a block of the network gets
     std::vector<float> size, after;        // [n][4]: of the branches, and what each gets of a result
     std::vector<float> middle, grow, unit; // [n]: what the inputs of the products were divided by
@@ -45,11 +26,11 @@ struct Sweep {
     const Bridge::Text text; // the first one to go: it waits for the engine
 
     Sweep(Hybrid& h, const int32_t* stop)
-        : all(h), part(h.m, h.z), m(h.m), z(h.z), net(*h.m.bridge()), D(h.D), n(h.n), blocks((n + BLOCK - 1) / BLOCK), rank(m.hy.rank),
-          text(net, m.feed ? m.store.get() : nullptr, fixed(h) + size_t(blocks * BLOCK) * line(h), stop) {}
+        : Blocks(h.m, h.z, h.n, SLOTS), all(h), part(h.m, h.z), D(h.D), rank(m.hy.rank),
+          text(net, m.feed ? &m.purse : nullptr, fixed(h) + size_t(blocks * BLOCK) * line(h), stop) {}
 
     // The matrices that look at the branches have a part for each, the others as many as their inputs need.
-    static int parts(const Matrix& t, int number) { return number == 1 || number == 5 ? BRANCHES : (t.t.k + B::INNER - 1) / B::INNER; }
+    static int parts(const Matrix& t, int number) { return number == 1 || number == 5 ? BRANCHES : pieces(t.t.k); }
 
     // Bytes for a row, and for all that does not depend on their number.
     static size_t line(const Hybrid& h) { return size_t(h.D) * (2 * BRANCHES + 2 + 4) + size_t(h.slots) * 8 + 512; }
@@ -71,97 +52,9 @@ struct Sweep {
     }
     static constexpr int D4 = 512;       // more than the columns of a small product
 
-    int rows(int b) const { return std::min(BLOCK, n - b * BLOCK); }
-    int high(int b) const { return rows(b) > SMALL ? BLOCK : SMALL; }
     float16_t* state(int r, int k) const {
         const Sheet& s = *home[size_t(r / BLOCK)];
         return B::row(s, k * (s.rows / BRANCHES) + r % BLOCK);
-    }
-
-    // f(row of the text, row of the block).
-    template <class Fn> void each(int b, Fn&& f) {
-        const int c = rows(b), from = b * BLOCK;
-        z.pool.run((c + SOME - 1) / SOME, [&](int i, int) {
-            for (int r = i * SOME; r < std::min(c, (i + 1) * SOME); r++) f(from + r, r);
-        });
-    }
-
-    // ------------------------------------------------------------------------------------------------ products
-    // g: the inputs are not yet v n - z, so this becomes a part of the weights.
-    Table table(Matrix& t, int number, const Gate* g = nullptr) {
-        Table o;
-        const int K = t.t.k;
-        o.parts = parts(t, number);
-        o.columns = t.t.panels * R;
-        o.w = &net.sheet(TABLE, number, K, o.columns);
-        o.scale.resize(size_t(o.columns));
-        o.bias.resize(size_t(o.columns));
-        const auto some = [&](int first, int last) {
-            z.pool.run(last - first, [&](int i, int id) {
-                const int p = first + i;
-                Arena& a = z.arena[size_t(id)];
-                a.unfold(t.t, p);
-                float16_t level[R];
-                float less[R] = {}, much[R];
-                if (g)
-                    std::fill_n(level, R, float16_t(1));
-                else
-                    B::levels(a, K, level);
-                const auto at = [&](int k) { return B::row(*o.w, k) + p * R; };
-                B::spread(a, K, level, [&](int k, float16_t** to) {
-                    to[0] = at(k);
-                    to[1] = to[0] + 16;
-                });
-                if (g) {
-                    float square[R] = {};
-                    for (int k = 0; k < K; k++) {
-                        const F by = vdupq_n_f32(float(g->n[k])), zero = vdupq_n_f32(float(g->z[k]));
-                        for (int d = 0; d < R; d += 4) {
-                            const F v = load(at(k) + d), u = vmulq_f32(v, by);
-                            vst1q_f32(less + d, vfmaq_f32(vld1q_f32(less + d), v, zero));
-                            vst1q_f32(square + d, vfmaq_f32(vld1q_f32(square + d), u, u));
-                        }
-                    }
-                    for (int d = 0; d < R; d++) much[d] = B::level(square[d] / float(o.parts));
-                    for (int k = 0; k < K; k++)
-                        for (int d = 0; d < R; d += 4) save(at(k) + d, vmulq_f32(load(at(k) + d), vmulq_n_f32(vld1q_f32(much + d), float(g->n[k]))));
-                } else
-                    for (int d = 0; d < R; d++) much[d] = float(level[d]);
-                const Columns c = t.columns(p, nullptr);
-                for (int d = 0; d < R; d++) {
-                    const float by = float(c.scale[d]) * c.unit * B::DIGITS;
-                    o.scale[size_t(p * R + d)] = by / much[d];
-                    o.bias[size_t(p * R + d)] = float(c.bias[d]) * c.base - less[d] * by;
-                }
-            });
-        };
-        if (!m.feed) {
-            some(0, t.t.panels);
-            return o;
-        }
-        for (const zd::Part& p : t.part) {
-            t.t.base = m.feed->take(p.piece);
-            some(p.first, p.last);
-            m.feed->drop(p.piece);
-        }
-        return o;
-    }
-
-    int64_t start(const Table& t, const Sheet& x, const Sheet& y) {
-        return net.start([w = t.w, &x, &y, parts = t.parts](Neural& e) { return e.product(x, *w, y, parts); });
-    }
-
-    // A sheet of a block that others use after it.
-    const Sheet& sheet(int what, int b, const Table& t) { return net.sheet(what, b % SLOTS, t.parts * high(b), t.columns); }
-
-    // A row of the results. by: what its inputs were divided by.
-    static void fetch(const Table& t, const Sheet& y, int i, float by, float* o) {
-        const int step = y.rows / t.parts;
-        for (int d = 0; d < t.columns; d += 4) {
-            F v = load(B::row(y, i) + d);
-            for (int p = 1; p < t.parts; p++) v = vaddq_f32(v, load(B::row(y, p * step + i) + d));
-            vst1q_f32(o + d, vfmaq_f32(vld1q_f32(&t.bias[size_t(d)]), v, vmulq_n_f32(vld1q_f32(&t.scale[size_t(d)]), by)));
-        }
     }
 
     // ------------------------------------------------------------------------------------------------ steps
@@ -305,10 +198,7 @@ struct Sweep {
         if (f.looks) part.attend(l);
         const int wide = f.looks ? part.A : part.V * Hybrid::UNIT, step = high(b);
         const Sheet& to = net.sheet(MIXED, b % SLOTS, out->parts * step, out->w->rows / out->parts);
-        each(b, [&](int r, int i) {
-            const float *v = part.second(i), u = unit[size_t(r)] = B::size(v, wide);
-            for (int p = 0; p < out->parts; p++) B::half(v + p * to.columns, to.columns, 1 / u, B::row(to, p * step + i));
-        });
+        each(b, [&](int r, int i) { unit[size_t(r)] = send(part.second(i), wide, to, out->parts, i); });
         return start(*out, to, sheet(OUT, b, *out));
     }
 
@@ -391,11 +281,12 @@ struct Sweep {
         std::vector<Step> step;
         Table t[HybridLayerFile::COUNT];
         const bool grams = f.m[0].t.panels;
-        if (grams) t[0] = table(f.m[0], 0);
-        t[1] = table(f.m[1], 1, &f.gate[0]);
+        const auto open = [&](int i, const Gate* g = nullptr) { t[i] = table(f.m[i], i, parts(f.m[i], i), g); };
+        if (grams) open(0);
+        open(1, &f.gate[0]);
         const bool recurs = !f.looks && !last;
         const Gate behind{f.ao, f.zo, nullptr, nullptr};
-        for (int i = 2; i < (last ? 4 : HybridLayerFile::COUNT); i++) t[i] = table(f.m[i], i, i == 5 ? &f.gate[1] : i == 4 && recurs ? &behind : nullptr);
+        for (int i = 2; i < (last ? 4 : HybridLayerFile::COUNT); i++) open(i, i == 5 ? &f.gate[1] : i == 4 && recurs ? &behind : nullptr);
         if (recurs) {
             if (!river) river = std::make_unique<Recurrence>(all);
             river->start(l);
@@ -483,7 +374,7 @@ void Hybrid::sweep(const int32_t* cancel) {
 
 int Hybrid::most(int left) {
     static constexpr int LEAST = 2 * Bridge::BLOCK;
-    if (alone || left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return m.batch;
+    if (unaided || left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return m.batch;
     if (!m.feed) return left;
     // The conversation needs memory for these tokens, too.
     const size_t have = m.store->spare() + m.bridge()->kept(), base = Sweep::fixed(*this) + size_t(4 << 20), each = Sweep::line(*this) + m.shape->bytes / R + 1;

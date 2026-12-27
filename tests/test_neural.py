@@ -9,14 +9,22 @@ from pathlib import Path
 import numpy as np
 
 import hybrids
+import synthetic
 from test_engine import largest_error, tokens
 
 ROOT = Path(__file__).resolve().parents[1]
 LONG, NEURAL = 2600, 64
-SHAPES = dict(
-    mixed=dict(looks=(0, 1, 0, 1), dim=128, hidden=64, positions=4096),
-    wide=dict(looks=(1, 0, 0), dim=256, hidden=128, heads=4, kv=2, head=64, experts=64, positions=4096),
-    plain=dict(looks=(0, 0, 1), dim=192, hidden=96, twins=3, positions=4096))
+HYBRIDS = dict(
+    mixed=dict(looks=(0, 1, 0, 1), dim=128, hidden=64),
+    wide=dict(looks=(1, 0, 0), dim=256, hidden=128, heads=4, kv=2, head=64, experts=64),
+    plain=dict(looks=(0, 0, 1), dim=192, hidden=96, twins=3))
+FORMS = synthetic.RAW | synthetic.BOUNDED | synthetic.FOURS | synthetic.SINKS
+LARGE = dict(
+    dense=dict(experts=0, kv=2, heads=4, hidden=256),
+    experts=dict(experts=64, top=8, kv=2, heads=4, dim=256, two=False),
+    small=dict(head=64, heads=6, kv=3, experts=96, top=2, share=.35),
+    numbers=dict(head=64, heads=8, ways=FORMS, layers=4),
+    near=dict(ways=synthetic.RAW, window=40))
 
 # What a process of its own prints: rows that the engine has helped with. It leaves the states of the last tokens in a file.
 READ = '''
@@ -40,8 +48,10 @@ class Neural(unittest.TestCase):
         cls.loops = cls.path / 'neural.so'
         subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++20', '-O2', '-shared', '-fPIC', ROOT / 'tests/neural.cpp', '-o', cls.loops], check=True)
         (cls.path / 'read.py').write_text(READ)
-        for i, (name, shape) in enumerate(SHAPES.items()):
-            hybrids.hybrid(cls.path / f'{name}.zdram', 60 + i, share=.2, calm=True, **shape)
+        for i, (name, shape) in enumerate(HYBRIDS.items()):
+            hybrids.hybrid(cls.path / f'{name}.zdram', 60 + i, share=.2, calm=True, positions=4096, **shape)
+        for i, (name, shape) in enumerate(LARGE.items()):
+            synthetic.large(cls.path / f'{name}.zdram', 70 + i, calm=True, positions=4096, **shape)
 
     @classmethod
     def tearDownClass(cls):
@@ -61,7 +71,7 @@ class Neural(unittest.TestCase):
 
     def test_close(self):
         """The states are nearly those of the processor, whose inputs have eight bits."""
-        for name in SHAPES:
+        for name in (*HYBRIDS, *LARGE):
             ids = tokens(5, LONG + 8)
             want, none = self.read(name, ids, 0, library=self.loops)
             self.assertEqual(none, 0)
@@ -87,7 +97,7 @@ class Neural(unittest.TestCase):
     def test_real_one(self):
         """The same with the neural engine of this computer. Without one the processor does it."""
         ids = tokens(5, LONG + 8)
-        for name in SHAPES:
+        for name in (*HYBRIDS, *LARGE):
             with self.subTest(name=name):
                 want, _ = self.read(name, ids, library=self.loops)
                 got, rows = self.read(name, ids)

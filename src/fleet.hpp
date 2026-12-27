@@ -2,6 +2,7 @@
 //
 // The weights of an expert cost the engine as much time as some hundred rows, and it is fastest with a few thousand rows at once.
 // So the rows of an expert are cut into pieces of 128, 256, 512 ... rows, and pieces of the same size go to the engine together.
+// Large experts go alone, and their pieces one after the other, so the weights are unpacked once.
 // The processor unpacks the weights, computes the hidden units between the two products, and adds the results.
 #pragma once
 #include "decoder.hpp"
@@ -12,40 +13,55 @@ namespace {
 struct Fleet {
     using B = Bridge;
     using Sheet = B::Sheet;
-    static constexpr int PARTS = 4,               // the first product adds the results of so many parts of its inputs
-                         LEAST = 128, MOST = 4096, // rows of a piece, and of all that go to the engine at once
-                         TOGETHER = 4,             // most pieces
-                         SLOTS = 4,                // groups that are between the first and the last step at the same time
-                         WEIGHTS = 256,            // the weights of a piece cost as much as so many rows
-                         SOME = 32;                // rows that a thread takes at once
+    static constexpr int PARTS = 4,     // products with many inputs add the results of so many parts of them
+                         LEAST = 128,   // rows of a piece
+                         TOGETHER = 4,  // most pieces of a group
+                         WEIGHTS = 256, // the weights of a piece cost as much as so many rows
+                         SOME = 32;     // rows that a thread takes at once
+    struct Sizes {
+        int most = 4096, together = TOGETHER; // rows and pieces that go to the engine at once
+        int slots = 4;                        // groups that are between the first and the last step at the same time
+        int parts = 1;                        // of the second product
+
+        Sizes(size_t dim, size_t hidden) {
+            if (dim * hidden > size_t(4 << 20)) most = 1024, together = 1;
+            if (hidden > 1024) parts = PARTS;
+        }
+    };
 
     struct Piece {
         int job, at, count, rows; // the users at .. at + count - 1 of a job, and rows of the products
     };
     struct Group {
         int first, count, rows, room; // its pieces, and for how many of them the products have room
+        int bed;                      // which weights: groups that follow each other can have the same
     };
 
-    // What the steps of a group leave for each other. Everything but `less` for every piece.
-    struct Slot {
+    // The weights of a group, besides those in the sheets. Everything for every piece.
+    struct Bed {
+        int now = -1;                               // it has these
         std::vector<float> scale, bias, down, plus; // of the columns of both products
         std::vector<float16_t> mean, size;          // of the hidden units
-        std::vector<float> less;                    // [pieces][rows]: what the hidden units of a row were divided by
     };
 
     Decoder& d;
     Bridge& net;
     const int D, M;
+    const Sizes size;
     std::vector<Piece> piece;
     std::vector<Group> group;
-    Slot slot[SLOTS];
+    std::vector<Bed> bed;
+    std::vector<std::vector<float>> less; // [pieces][rows] of the groups on their way: what the hidden units of a row were divided by
 
-    explicit Fleet(Decoder& o) : d(o), net(*o.net), D(o.D), M(o.M) { arrange(); }
+    explicit Fleet(Decoder& o)
+        : d(o), net(*o.net), D(o.D), M(o.M), size(size_t(D), size_t(M)), bed(size_t(size.slots)), less(size_t(size.slots)) {
+        arrange();
+    }
 
     // The rows of the products for the next piece of an expert that has c rows left. price: of all pieces that they need.
-    static int next(int c, int* price = nullptr) {
+    int next(int c, int* price = nullptr) const {
         int all = LEAST;
-        while (all < c && all < MOST) all *= 2;
+        while (all < c && all < size.most) all *= 2;
         int best = all + WEIGHTS, take = all;
         if (c <= all && all > LEAST) { // perhaps two smaller ones
             int rest;
@@ -69,20 +85,25 @@ struct Fleet {
                 at += count;
                 c -= count;
             }
-        std::stable_sort(all.begin(), all.end(), [](const Piece& a, const Piece& b) { return a.rows > b.rows; });
-        for (size_t i = 0; i < all.size();) {
-            const int rows = all[i].rows, room = std::min(TOGETHER, MOST / rows);
+        const bool alone = size.together == 1;
+        for (int i = 0; alone && i < int(all.size()); i++) {
+            const bool same = i && all[size_t(i)].job == all[size_t(i - 1)].job;
+            group.push_back({i, 1, all[size_t(i)].rows, 1, i ? group.back().bed + !same : 0});
+        }
+        if (!alone) std::stable_sort(all.begin(), all.end(), [](const Piece& a, const Piece& b) { return a.rows > b.rows; });
+        for (size_t i = 0; !alone && i < all.size();) {
+            const int rows = all[i].rows, room = std::min(size.together, size.most / rows);
             size_t e = i;
             while (e < all.size() && all[e].rows == rows) e++;
             // The last group may have room for what would be a group of its own.
             size_t more = e;
             while (more < all.size() && all[more].rows * 2 == rows) more++;
-            const size_t free = (size_t(room) - (e - i) % size_t(room)) % size_t(room), rest = (more - e) % size_t(std::min(TOGETHER, MOST / (rows / 2)));
+            const size_t free = (size_t(room) - (e - i) % size_t(room)) % size_t(room), rest = (more - e) % size_t(std::min(size.together, size.most / (rows / 2)));
             if (rest <= free) {
                 for (size_t k = e; k < e + rest; k++) all[k].rows = rows;
                 e += rest;
             }
-            for (; i < e; i += size_t(room)) group.push_back({int(i), int(std::min(size_t(room), e - i)), rows, room});
+            for (; i < e; i += size_t(room)) group.push_back({int(i), int(std::min(size_t(room), e - i)), rows, room, int(group.size())});
             i = e;
         }
         // Whose first piece comes first.
@@ -106,13 +127,14 @@ struct Fleet {
 
     // Bytes that this can need.
     static size_t bytes(size_t dim, size_t hidden) {
+        const Sizes s(dim, hidden);
         size_t rows = 0, pieces = 0;
-        for (int r = LEAST; r <= MOST; r *= 2) {
-            const size_t room = size_t(std::min(TOGETHER, MOST / r));
-            if (room * 2 > size_t(TOGETHER)) rows += room * size_t(r); // else others need the same memory
-            if (r * TOGETHER >= MOST) pieces += room;
+        for (int r = LEAST; r <= s.most; r *= 2) {
+            const int room = std::min(s.together, s.most / r);
+            if (room * 2 > s.together) rows += size_t(room * r); // else others need the same memory
+            if (r * s.together >= s.most) pieces += size_t(room);
         }
-        return SLOTS * 2 * (rows * (2 * dim + size_t(PARTS) * 2 * hidden + hidden) + pieces * 3 * dim * hidden);
+        return size_t(s.slots) * 2 * (rows * (dim + size_t(PARTS) * 2 * hidden + hidden + size_t(s.parts) * dim) + pieces * 3 * dim * hidden);
     }
 
     const Sheet& first(int what, const Group& g, int k, int columns) { return net.sheet(what, k, PARTS * g.room * g.rows, columns); }
@@ -122,31 +144,36 @@ struct Fleet {
     // Are the weights there?
     bool there(int i) const {
         const Group& g = group[size_t(i)];
-        return std::all_of(&piece[size_t(g.first)], &piece[size_t(g.first)] + g.count, [&](const Piece& p) { return d.m.store->ready(d.job[size_t(p.job)].expert); });
+        return bed[size_t(g.bed % size.slots)].now == g.bed || std::all_of(&piece[size_t(g.first)], &piece[size_t(g.first)] + g.count, [&](const Piece& p) { return d.m.store->ready(d.job[size_t(p.job)].expert); });
     }
 
     // The weights and the inputs of a group.
     int64_t load(int i) {
         const Group& g = group[size_t(i)];
-        const int k = i % SLOTS, P1 = 2 * M / R, P2 = D / R;
+        const int k = i % size.slots, place = g.bed % size.slots, P1 = 2 * M / R, P2 = D / R;
         const size_t up = size_t(2 * M), down = size_t(D), units = size_t(M);
-        Slot& s = slot[k];
-        for (auto* v : {&s.scale, &s.bias}) v->resize(size_t(g.count) * up);
-        for (auto* v : {&s.down, &s.plus}) v->resize(size_t(g.count) * down);
-        for (auto* v : {&s.mean, &s.size}) v->resize(size_t(g.count) * units);
-        s.less.resize(size_t(g.count) * size_t(g.rows));
-        const Sheet &in = first(B::ROWS, g, k, D / PARTS), &a = net.sheet(B::FIRST, k, g.room * D, 2 * M), &b = net.sheet(B::SECOND, k, g.room * M, D);
+        Bed& s = bed[size_t(place)];
+        const bool fresh = s.now != g.bed; // else a group before it has unpacked them
+        if (fresh) {
+            s.now = -1;
+            for (auto* v : {&s.scale, &s.bias}) v->resize(size_t(g.count) * up);
+            for (auto* v : {&s.down, &s.plus}) v->resize(size_t(g.count) * down);
+            for (auto* v : {&s.mean, &s.size}) v->resize(size_t(g.count) * units);
+        }
+        less[size_t(k)].resize(size_t(g.count) * size_t(g.rows));
+        const Sheet &in = first(B::ROWS, g, k, D / PARTS), &a = net.sheet(B::FIRST, place, g.room * D, 2 * M), &b = net.sheet(B::SECOND, place, g.room * M, D);
 
         struct Taken { // their weights stay where they are
             Fleet& f;
             const Group& g;
+            const bool once; // for all pieces of an expert
             const uint8_t* at[TOGETHER];
             int count = 0;
-            Taken(Fleet& o, const Group& which) : f(o), g(which) {
+            Taken(Fleet& o, const Group& which, bool some) : f(o), g(which), once(f.size.together == 1) {
                 try {
-                    for (; count < g.count; count++) {
+                    for (; some && count < g.count; count++) {
                         const Piece& p = f.piece[size_t(g.first + count)];
-                        at[count] = f.d.m.store->take(f.d.job[size_t(p.job)].expert, p.at > 0);
+                        at[count] = f.d.m.store->take(f.d.job[size_t(p.job)].expert, !once && p.at > 0);
                     }
                 } catch (...) {
                     drop();
@@ -158,14 +185,14 @@ struct Fleet {
                 while (count) {
                     const Piece& p = f.piece[size_t(g.first + --count)];
                     const Decoder::Job& j = f.d.job[size_t(p.job)];
-                    f.d.m.store->drop(j.expert, p.at + p.count < j.count);
+                    f.d.m.store->drop(j.expert, !once && p.at + p.count < j.count);
                 }
             }
-        } taken(*this, g);
+        } taken(*this, g, fresh);
 
         int bundles[TOGETHER + 1] = {}; // of rows
         for (int q = 0; q < g.count; q++) bundles[q + 1] = bundles[q] + (piece[size_t(g.first + q)].count + SOME - 1) / SOME;
-        const int A = g.count * P1, all = A + g.count * P2;
+        const int A = fresh ? g.count * P1 : 0, all = fresh ? A + g.count * P2 : 0;
         d.z.pool.run(all + bundles[g.count], [&](int t, int id) {
             Arena& w = d.z.arena[size_t(id)];
             if (t >= all) {
@@ -203,6 +230,7 @@ struct Fleet {
                 bias[j] = float(c.bias[j]) * c.base;
             }
         });
+        s.now = g.bed;
         return net.start([&in, &a, &y = first(B::RESULTS, g, k, 2 * M), n = PARTS * g.room](Neural& e) { return e.product(in, a, y, n); });
     }
 
@@ -218,14 +246,15 @@ struct Fleet {
 
     int64_t units(int i) {
         const Group& g = group[size_t(i)];
-        const int k = i % SLOTS;
-        Slot& s = slot[k];
-        const Sheet &y = first(B::RESULTS, g, k, 2 * M), &to = net.sheet(B::UNITS, k, g.room * g.rows, M);
+        const int k = i % size.slots, place = g.bed % size.slots, parts = size.parts, some = M / parts;
+        const Bed& s = bed[size_t(place)];
+        std::vector<float>& units = less[size_t(k)];
+        const Sheet &y = first(B::RESULTS, g, k, 2 * M), &to = net.sheet(B::UNITS, k, g.room * parts * g.rows, some);
         const bool sized = d.m.h.kind == 3;
         rows(g, [&](int q, int from, int end) {
             const Decoder::User* const u = users(piece[size_t(g.first + q)]);
             const float *const scale = &s.scale[size_t(q) * size_t(2 * M)], *const bias = &s.bias[size_t(q) * size_t(2 * M)];
-            const float16_t *const mean = &s.mean[size_t(q) * size_t(M)], *const size = sized ? &s.size[size_t(q) * size_t(M)] : nullptr;
+            const float16_t *const mean = &s.mean[size_t(q) * size_t(M)], *const sizes = sized ? &s.size[size_t(q) * size_t(M)] : nullptr;
             float h[8192];
             for (int r = from; r < end; r++) {
                 const float by = net.grow[size_t(u[r].row)];
@@ -239,13 +268,13 @@ struct Fleet {
                         for (int j = 1; j < PARTS; j++) sum = vaddq_f32(sum, zd::load(v[j] + c + o));
                         vst1q_f32(t + o, vfmaq_f32(vld1q_f32(bias + c + o), sum, vmulq_n_f32(vld1q_f32(scale + c + o), by)));
                     }
-                    d.gate(t, mean + c / 2, size ? size + c / 2 : nullptr, h + c / 2, none);
+                    d.gate(t, mean + c / 2, sizes ? sizes + c / 2 : nullptr, h + c / 2, none);
                 }
-                const float less = s.less[size_t(q * g.rows + r)] = B::size(h, M);
-                B::half(h, M, 1 / less, B::row(to, q * g.rows + r));
+                const float most = units[size_t(q * g.rows + r)] = B::size(h, M);
+                for (int j = 0; j < parts; j++) B::half(h + j * some, some, 1 / most, B::row(to, (q * parts + j) * g.rows + r));
             }
         });
-        return net.start([&to, &w = net.sheet(B::SECOND, k, g.room * M, D), &o = net.sheet(B::SUMS, k, g.room * g.rows, D), n = g.room](Neural& e) {
+        return net.start([&to, &w = net.sheet(B::SECOND, place, g.room * M, D), &o = net.sheet(B::SUMS, k, g.room * parts * g.rows, D), n = g.room * parts](Neural& e) {
             return e.product(to, w, o, n);
         });
     }
@@ -253,9 +282,10 @@ struct Fleet {
     // Every row gets the results in the order of the groups, so the sums do not depend on the threads.
     int64_t add(int i) {
         const Group& g = group[size_t(i)];
-        const int k = i % SLOTS, shards = std::max(1, d.n / 256);
-        const Slot& s = slot[k];
-        const Sheet& y = net.sheet(B::SUMS, k, g.room * g.rows, D);
+        const int k = i % size.slots, parts = size.parts, shards = std::max(1, d.n / 256);
+        const Bed& s = bed[size_t(g.bed % size.slots)];
+        const std::vector<float>& units = less[size_t(k)];
+        const Sheet& y = net.sheet(B::SUMS, k, g.room * parts * g.rows, D);
         d.z.pool.run(shards, [&](int part, int) {
             const int low = int(int64_t(d.n) * part / shards), high = int(int64_t(d.n) * (part + 1) / shards);
             for (int q = 0; q < g.count; q++) {
@@ -264,12 +294,16 @@ struct Fleet {
                 const float *const scale = &s.down[size_t(q) * size_t(D)], *const bias = &s.plus[size_t(q) * size_t(D)];
                 for (const auto* u = std::lower_bound(all, all + p.count, low, [](const auto& a, int row) { return a.row < row; }); u < all + p.count && u->row < high; u++) {
                     const int r = q * g.rows + int(u - all);
-                    const float16_t* const v = B::row(y, r);
+                    const float16_t* v[PARTS];
+                    for (int j = 0; j < parts; j++) v[j] = B::row(y, (q * parts + j) * g.rows + int(u - all));
                     float* const o = d.x + size_t(u->row) * size_t(D);
                     if (u + 1 < all + p.count) B::soon(d.x + size_t(u[1].row) * size_t(D), size_t(D) * 4, true);
-                    const float share = u->share, by = share * s.less[size_t(r)];
-                    for (int c = 0; c < D; c += 4)
-                        vst1q_f32(o + c, vfmaq_f32(vfmaq_n_f32(vld1q_f32(o + c), vld1q_f32(bias + c), share), zd::load(v + c), vmulq_n_f32(vld1q_f32(scale + c), by)));
+                    const float share = u->share, by = share * units[size_t(r)];
+                    for (int c = 0; c < D; c += 4) {
+                        F sum = zd::load(v[0] + c);
+                        for (int j = 1; j < parts; j++) sum = vaddq_f32(sum, zd::load(v[j] + c));
+                        vst1q_f32(o + c, vfmaq_f32(vfmaq_n_f32(vld1q_f32(o + c), vld1q_f32(bias + c), share), sum, vmulq_n_f32(vld1q_f32(scale + c), by)));
+                    }
                 }
             }
         });
@@ -278,7 +312,7 @@ struct Fleet {
 
     void run() {
         d.m.store->plan(d.order.data(), d.crew.data(), int(d.order.size()), d.vague.data());
-        net.chain(int(group.size()), SLOTS, {{false, [&](int i) { return load(i); }, [&](int i) { return there(i); }},
+        net.chain(int(group.size()), size.slots, {{false, [&](int i) { return load(i); }, [&](int i) { return there(i); }},
                                              {false, [&](int i) { return units(i); }},
                                              {true, [&](int i) { return add(i); }}});
     }

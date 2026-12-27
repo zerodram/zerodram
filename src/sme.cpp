@@ -4,6 +4,7 @@
 #if defined(__ARM_FEATURE_SME2) && defined(__APPLE__)
 #include <arm_sme.h>
 #include <sys/sysctl.h>
+#include <utility>
 
 namespace zd {
 namespace {
@@ -48,12 +49,10 @@ template <bool Signed> inline void below(svuint8_t x, svint8_t v, svint8_t w) __
     }
 }
 
-// One panel into the four ZA tiles: rows 0-15 in 0 and 1, rows 16-31 in 2 and 3.
+// Adds a panel to the four ZA tiles: rows 0-15 in 0 and 1, rows 16-31, if there are `both`, in 2 and 3.
 template <bool Signed>
-inline void multiply(const uint8_t* xp, int rows, size_t groups, const int8_t* w) __arm_streaming __arm_inout("za") {
+inline void gather(const uint8_t* xp, bool both, size_t groups, const int8_t* w) __arm_streaming __arm_inout("za") {
     const svcount_t c = svptrue_c8();
-    const bool both = rows > 16;
-    svzero_za();
     size_t g = 0;
     for (; g + 2 <= groups; g += 2) {
         const svuint8x4_t x = svld1_u8_x4(c, xp + g * 128);
@@ -69,6 +68,13 @@ inline void multiply(const uint8_t* xp, int rows, size_t groups, const int8_t* w
         add<Signed>(svget2(x, 0), svget2(v, 0), svget2(v, 1));
         if (both) below<Signed>(svget2(x, 1), svget2(v, 0), svget2(v, 1));
     }
+}
+
+// The same for one panel alone.
+template <bool Signed>
+inline void multiply(const uint8_t* xp, int rows, size_t groups, const int8_t* w) __arm_streaming __arm_inout("za") {
+    svzero_za();
+    gather<Signed>(xp, rows > 16, groups, w);
 }
 
 template <bool Signed>
@@ -314,9 +320,51 @@ __arm_locally_streaming __arm_new("za") void sums(const float* x, size_t xs, int
         }
 }
 
+template <int S>
+__arm_locally_streaming __arm_new("za") void shortened(const uint8_t* xp, size_t k, const int8_t* w, size_t panels, int16_t* o) {
+    const svcount_t q = svptrue_c16();
+    const svbool_t p = svptrue_b32();
+    for (size_t n = 0; n < panels; n++, w += k * R, o += R * R) {
+        multiply<true>(xp, R, k / 4, w);
+        // Two rows of a tile are the digits of one, and both tiles together have its 32 numbers.
+        const auto row = [&](svint32x4_t a, svint32x4_t b, svint32x4_t c, svint32x4_t d, int16_t* to) __arm_streaming __arm_preserves("za") {
+            svst1(q, to, svcreate4(svqrshr_n_s16_s32_x2(svcreate2(both(p, svget4(a, 0), svget4(a, 1)), both(p, svget4(b, 0), svget4(b, 1))), S),
+                                   svqrshr_n_s16_s32_x2(svcreate2(both(p, svget4(a, 2), svget4(a, 3)), both(p, svget4(b, 2), svget4(b, 3))), S),
+                                   svqrshr_n_s16_s32_x2(svcreate2(both(p, svget4(c, 0), svget4(c, 1)), both(p, svget4(d, 0), svget4(d, 1))), S),
+                                   svqrshr_n_s16_s32_x2(svcreate2(both(p, svget4(c, 2), svget4(c, 3)), both(p, svget4(d, 2), svget4(d, 3))), S)));
+        };
+        for (int i = 0; i < 16; i += 8)
+            row(svread_hor_za32_s32_vg4(0, i), svread_hor_za32_s32_vg4(1, i), svread_hor_za32_s32_vg4(0, i + 4), svread_hor_za32_s32_vg4(1, i + 4), o + i / 2 * R);
+        for (int i = 0; i < 16; i += 8)
+            row(svread_hor_za32_s32_vg4(2, i), svread_hor_za32_s32_vg4(3, i), svread_hor_za32_s32_vg4(2, i + 4), svread_hor_za32_s32_vg4(3, i + 4), o + (8 + i / 2) * R);
+    }
+}
+
+template <int... I> void shortest(std::integer_sequence<int, I...>, const uint8_t* xp, size_t k, const int8_t* w, size_t panels, int less, int16_t* o) {
+    static constexpr void (*all[])(const uint8_t*, size_t, const int8_t*, size_t, int16_t*) = {shortened<I + 1>...};
+    all[less - 1](xp, k, w, panels, o);
+}
+
+void match(const uint8_t* xp, size_t k, const int8_t* w, size_t panels, int less, int16_t* o) {
+    shortest(std::make_integer_sequence<int, Isa::SHORTER>(), xp, k, w, panels, less, o);
+}
+
+__arm_locally_streaming __arm_new("za") void blend(const uint8_t* xp, const int8_t* w, const uint16_t* panel, size_t pieces, int32_t* o) {
+    const svcount_t q = svptrue_c32();
+    svzero_za();
+    for (size_t i = 0; i < pieces; i++, xp += R * R) gather<false>(xp, true, 8, w + size_t(panel[i]) * R * R);
+    for (int h = 0; h < R; h += 16)
+        for (int i = 0; i < 16; i += 4, o += 4 * R) {
+            const svint32x4_t a = h ? svread_hor_za32_s32_vg4(2, i) : svread_hor_za32_s32_vg4(0, i),
+                              b = h ? svread_hor_za32_s32_vg4(3, i) : svread_hor_za32_s32_vg4(1, i);
+            svst1(q, o, svcreate4(svget4(a, 0), svget4(b, 0), svget4(a, 1), svget4(b, 1)));
+            svst1(q, o + 2 * R, svcreate4(svget4(a, 2), svget4(b, 2), svget4(a, 3), svget4(b, 3)));
+        }
+}
+
 __arm_locally_streaming uint64_t width() { return svcntb(); }
 
-const Isa isa{"sme2", 0, pack, tiles<false>, tiles<true>, pairs, qk, pv, keys, values, sums};
+const Isa isa{"sme2", 0, pack, tiles<false>, tiles<true>, pairs, qk, pv, keys, values, sums, match, blend};
 } // namespace
 
 const Isa* sme_isa() {

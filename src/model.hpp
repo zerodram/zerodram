@@ -7,6 +7,7 @@
 #include "math.hpp"
 #include "pool.hpp"
 #include "power.hpp"
+#include "purse.hpp"
 #include "text.hpp"
 #include <atomic>
 #include <cstring>
@@ -413,7 +414,8 @@ struct zd_model {
     int hd = zd::HD;                  // dimensions of a head
     std::unique_ptr<zd::Aide> aide;   // some of the experts, on a GPU
     std::unique_ptr<zd::Store> store; // the experts
-    std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts. It goes before the store
+    zd::Purse purse;                  // with a memory limit: what conversations and long texts can use
+    std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts. It goes before these two
     bool asked = false;               // whether there is one
     std::atomic<int64_t> helped{0};   // tokens
     zd::Bridge* bridge(); // null: there is none, or the caller did not want it, see ZD_NEURAL

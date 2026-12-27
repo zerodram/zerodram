@@ -111,6 +111,13 @@ struct Isa {
     // s [inner][columns], one product after the other, each rounded once. columns: a multiple of 32. The unit computes 32 rows
     // at once, and o gets a multiple of four.
     void (*sums)(const float* x, size_t xs, int rows, const float* s, size_t ss, int columns, int inner, float* o, size_t os, bool add) = nullptr;
+    // The attention of a long text, see whole.hpp, or null. 16 queries of two digits times panels of 32 keys, without the last
+    // `less` bits, 1 to SHORTER, into every other [16 rows][32].
+    static constexpr int SHORTER = 14;
+    void (*match)(const uint8_t* xp, size_t k, const int8_t* w, size_t panels, int less, int16_t* o) = nullptr;
+    // Weights of 8 bits without a sign, [pieces][8][32 rows][4], times 32 dimensions of the values at 32 positions each. panel:
+    // which ones. o [32 rows][32].
+    void (*blend)(const uint8_t* xp, const int8_t* w, const uint16_t* panel, size_t pieces, int32_t* o) = nullptr;
 };
 
 // The numbers of one panel. sum null: zeros. scale null: the rows have two scales.

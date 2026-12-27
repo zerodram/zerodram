@@ -11,8 +11,8 @@ out=${1:-python/zerodram}
 shift || true
 arch=${ARCH:-$(uname -m)}
 case $arch in
-arm64 | aarch64) base=(-march=armv8.2-a+dotprod) crypto=(-march=armv8.2-a+dotprod+crypto) ;;
-x86_64) base=(-march=x86-64-v3) crypto=(-march=x86-64-v3 -maes) ;;
+arm64 | aarch64) base=(-march=armv8.2-a+dotprod) crypto=(-march=armv8.2-a+dotprod+crypto) halves=(-march=armv8.2-a+dotprod+fp16) ;;
+x86_64) base=(-march=x86-64-v3) crypto=(-march=x86-64-v3 -maes) halves=("${base[@]}") ;;
 *)
     echo 'ZeroDRAM needs an arm64 CPU with dot product instructions, or an x86-64 CPU with AVX2.' >&2
     exit 2
@@ -48,6 +48,7 @@ compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
 }
 for f in card engine experts power heat pull source lighten slim kinds grid fours tight head neon exact round pack system text scheduler host child library server main; do compile $f "${wide[@]}"; done
 compile sme "${matrix[@]}"
+compile soft "${halves[@]}"
 compile cipher "${crypto[@]}" # used only if the CPU has these instructions
 if [[ $arch = x86_64 ]]; then # the same file for three kinds of CPUs, chosen when the program starts
     compile avx:avx2 "${base[@]}"

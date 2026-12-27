@@ -1,6 +1,7 @@
 // The forward pass, opening of weight files, sessions, and the C interface.
 #include "deep.hpp"
 #include "sweep.hpp"
+#include "whole.hpp"
 #include "sha.hpp"
 #include <sys/stat.h>
 #if defined(__APPLE__)
@@ -132,7 +133,7 @@ zd_session::~zd_session() {
     if (file >= 0) close(file);
     if (lent) {
         ram = Map();
-        m->store->give(lent);
+        m->purse.give(lent);
     }
     if (cache >= 0) {
         std::lock_guard<std::mutex> g(m->pass);
@@ -184,18 +185,18 @@ void zd_session::rewind(int k) {
     const size_t keep = pages(held);
     if (keep < lent) {
         Map::release(ram.p + keep, lent - keep);
-        m->store->give(lent - keep);
+        m->purse.give(lent - keep);
         lent = keep;
     }
 }
 
 int zd_session::claim(int panels) {
-    if (file < 0 || !m->store) return 0;
-    panels = std::max(held, std::min(panels, int((lent + m->store->spare()) / m->segment)));
+    if (file < 0 || !m->compact) return 0;
+    panels = std::max(held, std::min(panels, int((lent + m->purse.spare()) / m->segment)));
     const size_t all = pages(panels);
     if (all <= lent) return panels;
     if (!ram.p) ram = Map(pages(cap / R)); // the same unit as for `lent`
-    if (!m->store->lend(all - lent)) return held;
+    if (!m->purse.lend(all - lent)) return held;
     Map::reuse(ram.p + lent, all - lent);
     lent = all;
     return panels;
@@ -827,6 +828,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     std::vector<bool> keep(piece.size());
     size_t kept = 0, buffer = 0, windows = 0, rows = 0;
+    int64_t unused = 0; // of the limit
     int slots = 3;
     if (!whole && E) {
         buffer = Store::least(size_t(largest), threads, size_t(packed));
@@ -917,11 +919,16 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         if (E) {
             buffer += size_t(std::max<int64_t>(0, memory - least + int64_t(routers) - int64_t(kept))) + windows;
             const size_t talk = flags & ZD_DISK ? size_t(talks * (longest / R)) * segment : 0;
-            if (!shape) buffer = std::min(buffer, size_t(area) + Store::least(size_t(largest), threads, size_t(packed)) + windows + talk);
+            const size_t enough = size_t(area) + Store::least(size_t(largest), threads, size_t(packed)) + windows + talk;
+            if (!shape && buffer > enough) {
+                unused = int64_t(buffer - enough);
+                buffer = enough;
+            }
             // The rows of a long pass have their own part of the limit, which is free most of the time.
             rows = loan(*this, batch);
             buffer += rows;
-        }
+        } else
+            unused = memory - least - int64_t(kept);
     }
     Seal seal(large);
     std::memset(top + offsetof(Header, digest), 0, sizeof h.digest);
@@ -1017,6 +1024,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         resident = room(rest) + vectors + held.n + hints.n;
         feed.reset(new Feed(f.n, piece, slots));
         f.n = -1;
+        purse.fill(unused, store.get());
     }
 }
 
@@ -1209,9 +1217,9 @@ static std::unique_ptr<Branched> branched(zd_model& m, Scratch& z) {
 }
 
 bool zd_session::whole(int tokens) {
-    if (!past || !(m->flags & ZD_NEURAL)) return false;
+    if (!(m->flags & ZD_NEURAL)) return false;
     Lease z(m);
-    return branched(*m, *z)->most(tokens) > m->batch;
+    return past ? branched(*m, *z)->most(tokens) > m->batch : Decoder(*m, *z).most(*this, n, tokens) > 0;
 }
 
 int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, const int32_t* cancel) {
@@ -1231,7 +1239,7 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
                     branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
                 } catch (const Bridge::Failure&) { // the processor computes all of it
                     const auto pass = branched(*s->m, *z);
-                    pass->alone = true;
+                    pass->unaided = true;
                     pass->append(*s, ids, n, hidden, cancel);
                 }
             else {
@@ -1239,7 +1247,14 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
                 if (domain == ZD_PROMPT && n > 1)
                     d.prompt(*s, ids, n, hidden, cancel);
                 else
-                    d.append(*s, ids, n, hidden, cancel);
+                    try {
+                        d.append(*s, ids, n, hidden, cancel);
+                    } catch (const Bridge::Failure&) {
+                        s->rewind(s->n);
+                        Decoder again(*s->m, *z);
+                        again.unaided = true;
+                        again.append(*s, ids, n, hidden, cancel);
+                    }
             }
         }
         // A part of the prompt may be in the file already.
