@@ -1105,7 +1105,7 @@ struct Hybrid : Branched {
             const bool tries = count > 1 && line[size_t(r)].hidden;
             if (goal > past.done + 1 || (count > 1 && !tries)) p.keep = std::max(0, std::max(goal, end) - RING) / R * R;
             // A text that goes through the layers as a whole has another one, in case that the question at its end changes.
-            if (count > m.batch) p.early = std::max(0, std::max(goal, end) - LAST) / R * R;
+            if (sweeps) p.early = std::max(0, std::max(goal, end) - LAST) / R * R;
             for (const int i : {p.early, p.keep})
                 if (i > past.state.at && i < end) past.shrink();
             Shared to;
@@ -1119,8 +1119,7 @@ struct Hybrid : Branched {
             part.push_back(std::move(p));
         }
         count();
-        const bool whole = n > m.batch;
-        if (!whole) room(n);
+        if (!sweeps) room(n);
         const Turn turn(m.store.get(), n, part.size() == 1 && follow(part[0]) > 0);
         for (const Part& p : part) {
             Flow& past = flow(p.s);
@@ -1129,7 +1128,7 @@ struct Hybrid : Branched {
                         : p.state.size() > 1 || p.count > RING - KEEP           ? Flow::OPEN
                                                                                 : Flow::WHOLE;
         }
-        whole ? sweep(cancel) : pass(cancel);
+        sweeps ? sweep(cancel) : pass(cancel);
         for (Part& p : part) {
             Flow& past = flow(p.s);
             past.lost = Flow::WHOLE;

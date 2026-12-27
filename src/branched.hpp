@@ -26,13 +26,14 @@ struct Branched : Decoder {
     float* y = nullptr;                   // [n][D]: the input of a block, later its result
     int goal = 0;                         // of append(): the length of the text at the end of all passes
     bool alone = false;                   // the neural engine does not help
+    bool sweeps = false;                  // it does: this pass has more rows than usual, see most()
 
     using Decoder::Decoder;
     virtual ~Branched() = default;
 
     // Runs the rows in `line`, and the sessions get longer.
     virtual void go(const int32_t* cancel) = 0;
-    // Rows of a pass, if so many of a text are left.
+    // Rows of a pass, if so many of a text are left. More than m.batch: the pass goes through every layer as a whole.
     virtual int most(int) { return m.batch; }
 
     float* state(int r) const { return h + size_t(r) * size_t(BRANCHES * D); }
@@ -149,7 +150,8 @@ struct Branched : Decoder {
         past.token.insert(past.token.end(), ids, ids + count);
         const int end = goal = s.n + count;
         while (past.done < end) {
-            const int from = past.done, c = std::min(most(end - from) - from % R, end - from);
+            const int from = past.done, rows = most(end - from), c = std::min(rows - from % R, end - from);
+            sweeps = rows > m.batch;
             line.clear();
             for (int i = past.done; i < past.done + c; i++)
                 line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i});
