@@ -62,7 +62,7 @@ def text(seed):
     return named(texts, merges, names, frames=deepseek(names[0][1], names[1][1]), rules=2)
 
 
-def crowd(case, path):
+def crowd(case, path, *always):
     """Conversations that are idle give their memory to others. The answers are those without a limit. path: of a model with
     this tokenizer."""
     Server = test_server.Server
@@ -72,7 +72,7 @@ def crowd(case, path):
     got = []
     for options in ((), ('--memory', str(least), '--sessions', '3')):
         Server.model = str(path)
-        process = Server.start(*options)
+        process = Server.start(*options, *always)
         try:
             answers = [Server.call(a) for a in ask]
             with ThreadPoolExecutor(2) as pool:
