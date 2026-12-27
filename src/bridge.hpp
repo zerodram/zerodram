@@ -253,7 +253,7 @@ public:
 
     // v / 4096 * f, rounded to half precision after each step.
     static float16x8_t scaled(int16x8_t v, float16x8_t f) {
-#if defined(__APPLE__) || defined(__ARM_FEATURE_FP16_VECTOR_ARITHMETIC)
+#ifdef __ARM_FEATURE_FP16_VECTOR_ARITHMETIC
         return vmulq_f16(vcvtq_n_f16_s16(v, 12), f);
 #else // a product of two such numbers is exact in single precision, so the bits are the same
         const auto half = [](int16x4_t v, float16x4_t f) {
