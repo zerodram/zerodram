@@ -20,6 +20,9 @@ format with a message.
   reads 46% less from the disk with 8 GB and 31% less with 6 GB. Its answers come 4 to 6% faster. Qwen3-30B has not been measured again.
 * `bench/open.py --pause` waits between the questions, so a computer without a fan does not get hot.
 * Corrected: if a lighter copy was interrupted between its last byte and its new name, the program crashed when it should go on.
+* Corrected: on computers with an Intel or AMD processor the program could stop for ever in the middle of an answer. Two threads missed each other when one began
+  to wait at the very moment in which the other one was done. That was rare: one of 200 runs of a test that does nothing but change threads, on a
+  busy computer.
 
 ## 3.2.0
 

@@ -900,8 +900,7 @@ struct Hybrid : Branched {
                         e.row[j] = halve(code, D, q.zero, code, reinterpret_cast<int8_t*>(code + D), reinterpret_cast<int32_t*>(code + 2 * D));
                         e.unit[j] = q.scale;
                     }
-                    e.ready.store(1, std::memory_order_release);
-                    e.ready.notify_all();
+                    publish(e.ready, 1);
                     return;
                 }
                 const int i = (task - layers) / P, p = (task - layers) % P;

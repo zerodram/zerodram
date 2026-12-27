@@ -39,7 +39,7 @@ public:
 
     ~Pool() {
         stop = true;
-        epoch.fetch_add(1, std::memory_order_release);
+        epoch.fetch_add(1);
         epoch.notify_all();
         for (auto& w : workers) w.join();
     }
@@ -63,8 +63,7 @@ public:
         several.store(small, std::memory_order_relaxed);
         done.store(0, std::memory_order_relaxed);
         ticket.store(uint64_t(e) << 56 | uint64_t(blocks) << 28, std::memory_order_release);
-        epoch.store(e, std::memory_order_release);
-        epoch.notify_all();
+        publish(epoch, e);
         drain(0);
         Moment moment;
         for (int v; (v = done.load(std::memory_order_acquire)) != blocks;) {

@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <type_traits>
 #if defined(__aarch64__)
 #include <arm_acle.h>
 #include <arm_neon.h>
@@ -114,4 +115,12 @@ inline uint32_t crc32c(const uint8_t* p, size_t n, uint32_t before = 0) {
     return ~uint32_t(c);
 }
 #endif
+
+// Changes a, and wakes all threads that wait for that. notify_all() first looks whether there are any. After a store of a
+// weaker kind an x86 processor can look before the others see the change, and one that begins to wait at that moment sleeps
+// forever. That has happened, with the library of GCC 14.
+template <class T> inline void publish(std::atomic<T>& a, std::type_identity_t<T> v) {
+    a.store(v, std::memory_order_seq_cst);
+    a.notify_all();
+}
 } // namespace zd
