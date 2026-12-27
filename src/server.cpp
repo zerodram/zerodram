@@ -17,6 +17,7 @@
 #include "json.hpp"
 #include "sha.hpp"
 #include "shelf.hpp"
+#include "web.hpp"
 #include <arpa/inet.h>
 #include <csignal>
 #include <fcntl.h>
@@ -514,8 +515,9 @@ private:
         if (at == "/library" && post) fetch(body(r));
         if (at == "/library" && (get || post)) return json(house.library.describe());
         if (at == "/read" && post) return read(r);
+        if (at == "/web" && post) return web(body(r), keep);
         const bool tokens = at == "/engine/tokens";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" ||
+        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/web" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && at != "/health" && at != "/v1/models" && at != "/engine/experts")
@@ -682,6 +684,27 @@ private:
         if (const int e = reader.wait(); e < 0 || !any || broken) // it has crashed
             line.send((broken ? "\n" : "") + std::string("{\"error\":\"this file cannot be read\"}\n"));
         return false;
+    }
+
+    // A page of the internet, as it came, for somebody at this computer. The browser would not let our page have it.
+    bool web(const Json& j, bool keep) {
+        if (house.fixed) throw Refusal{403, "other computers can reach this server, so it does not go to others for them"};
+        const Json *link = j.get("link"), *language = j.get("language");
+        if (!link || link->type != Json::TEXT) throw Refusal{400, "which link?"};
+        std::string speaks = language && language->type == Json::TEXT ? language->text : "en";
+        if (speaks.empty() || speaks.size() > 40 || speaks.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-,;=. ") != speaks.npos)
+            throw Refusal{400, "there is no such language"};
+        Page p;
+        try {
+            p = page(link->text, speaks, 12 << 20, number(j, "seconds", 10, 1, 60), [&] { return !line.gone(); });
+        } catch (const std::runtime_error& e) { throw Refusal{502, e.what()}; }
+        if (!p.status) return false;
+        const auto safe = [](std::string s) {
+            std::replace_if(s.begin(), s.end(), [](char c) { return c < ' ' || c > '~'; }, ' ');
+            return s.substr(0, 4000);
+        };
+        return line.reply(200, "application/octet-stream", p.content, keep,
+                          "X-Status: " + std::to_string(p.status) + "\r\nX-Type: " + safe(p.type) + "\r\nX-Link: " + safe(p.link) + "\r\n");
     }
 
     void fetch(const Json& j) {
