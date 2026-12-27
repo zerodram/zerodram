@@ -25,7 +25,7 @@ static std::atomic<float> shown{0}; // for tests, see power.hpp
 
 #ifdef ZD_CLASSES
 static constexpr bool CLASSES = true;
-static constexpr qos_class_t CLASS[] = {QOS_CLASS_BACKGROUND, QOS_CLASS_UTILITY, QOS_CLASS_DEFAULT, QOS_CLASS_USER_INTERACTIVE};
+static constexpr qos_class_t CLASS[] = {QOS_CLASS_BACKGROUND, QOS_CLASS_UTILITY, QOS_CLASS_USER_INTERACTIVE};
 
 void Power::enter(int place) { pthread_set_qos_class_self_np(CLASS[place], 0); }
 
@@ -120,7 +120,7 @@ static void ask() {
 
 // Watts are those of every fast core, measured on a MacBook Air.
 static constexpr double EVERY = .1;        // seconds from one look to the next
-static constexpr double GAIN = .6;         // steps per second for one watt too much or too little
+static constexpr double GAIN = .2;         // steps per second for one watt too much or too little
 static constexpr double AWAY = 1.4;        // watts that a case gives away without getting warm
 static constexpr double WARM = 59, COOL = 52; // degrees of the hottest place in the chip for ZD_AUTO and ZD_COOL,
 static constexpr double AHEAD = 55, HOT = 75; // and for ZD_AUTO when nobody waits, and in the first seconds of an answer
@@ -164,7 +164,7 @@ void Power::steer() {
     if (news && t > 0) warmth = rested || !warmth ? t : warmth + .3 * (t - warmth);
     spent = t > 0 && (t > HOT || (spent && t > HOT - 5));
     if (other) {
-        level = m == ZD_COOL ? BEGIN : TOP;
+        level = m == ZD_COOL ? LOW : TOP;
         away = AWAY;
         heat = 0;
     } else if (m == ZD_AUTO && !gentle && !spent && now < until.load(std::memory_order_relaxed)) {
@@ -209,7 +209,7 @@ void Power::hurry(int seconds) {
 void Power::set(int mode) {
     wish.store(mode, std::memory_order_relaxed);
     if (mode == ZD_FULL) step.store(TOP, std::memory_order_relaxed);
-    else if (CLASSES && mode == ZD_COOL) step.store(BEGIN, std::memory_order_relaxed);
+    else if (CLASSES && mode == ZD_COOL) step.store(LOW, std::memory_order_relaxed);
 }
 
 void Power::warm(double joules, float degrees) {
