@@ -4,36 +4,19 @@
 // The processor computes the attention. It unpacks the keys and values of a layer once for all rows, and every thread sees only
 // some of them at a time, so they do not leave its cache.
 #pragma once
-#include "blocks.hpp"
-#include "soft.hpp"
+#include "gaze.hpp"
 
 namespace zd {
 namespace {
 #ifdef __aarch64__
 struct Whole : Blocks {
     enum { IN = 120, RAW, MIXED, OUT, INPUT, SCORES, UNITS, SUMS, GATES }; // what a sheet is for. The last one: and those that follow
-    static constexpr int SPAN = 1024; // positions that a thread sees at a time
-    // One digit is enough for weights that are no larger than this part of all.
-    static constexpr float FLAT = .04f;
 
     // The keys and values of a head for all positions of a layer. half: from 32 dimensions of the values to the next ones.
     struct Past {
         int8_t *key, *val;
         float *ks, *vs; // the scales of the positions
         float* length;  // of 32 positions: the length of the longest key, as whole numbers
-    };
-
-    // What a thread needs for the attention of up to 32 rows with all heads that share keys and values.
-    struct Desk {
-        uint8_t* query;      // [heads][2][hd/4][16 rows][2 digits][4]
-        int8_t* digit;       // the same before it is packed
-        int16_t* score;      // see soft.hpp
-        int16_t* ks;         // the scales of the positions, relative to the largest ones
-        float16_t* vs;
-        Digits weights;
-        // Of every head and row: the sums, the size of the query, the exponent that all weights so far are relative to, and
-        // the sum of these weights. length: of the longest query of 32 rows.
-        float *sum, *alpha, *top, *weight, *length;
     };
 
     Decoder& all;
@@ -45,8 +28,8 @@ struct Whole : Blocks {
     std::vector<int> pick;
     std::vector<float> share;
     std::vector<Past> past;
-    std::vector<Desk> desk;
-    Map state, room, seen, desks; // [n][D], rows of `part`, `past`, `desk`
+    std::unique_ptr<Gaze> gaze;
+    Map state, room, seen; // [n][D], rows of `part`, `past`
     size_t half = 0;
     std::vector<Decoder::Line> left; // rows with a result: the last layer goes on with these alone
     std::vector<float> x, w;         // their state, and their queries
@@ -72,13 +55,7 @@ struct Whole : Blocks {
             row += E, table += D * E;
         else
             row += D + parts(D) * 2 * M + M + parts(M) * D, table += 3 * D * M;
-        return (high * row + table) * 2 + size_t(BLOCK) * W * 4 + size_t(d.z.pool.size()) * desktop(d) + (E ? Fleet::bytes(D, M) : 0);
-    }
-
-    // Bytes of a Desk.
-    static size_t desktop(const Decoder& d) {
-        const size_t rows = size_t(d.group * R), wide = size_t(d.hd);
-        return 2 * rows * wide + size_t(2 * R) * wide + size_t(SPAN) * (5 * size_t(R) + 4) + size_t(SPAN / R) * 2 + rows * (wide + 4) * 4 + 12 * 64;
+        return (high * row + table) * 2 + size_t(BLOCK) * W * 4 + size_t(d.z.pool.size()) * Gaze::bytes(d.hd, d.group) + (E ? Fleet::bytes(D, M) : 0);
     }
 
     void prepare() {
@@ -100,27 +77,7 @@ struct Whole : Blocks {
             float* const ks = reinterpret_cast<float*>(p + P * size_t(2 * hd));
             past.push_back({key, key + P * size_t(hd), ks, ks + P, ks + 2 * P});
         }
-        const size_t bytes = desktop(all), rows = size_t(all.group * R), wide = size_t(hd);
-        desks = Map(bytes * z.arena.size());
-        for (size_t i = 0; i < z.arena.size(); i++) {
-            uint8_t* p = desks.p + i * bytes;
-            const auto take = [&]<class T>(T*& at, size_t count) {
-                at = reinterpret_cast<T*>(p);
-                p += (count * sizeof(T) + 63) / 64 * 64;
-            };
-            Desk o;
-            take(o.query, 2 * rows * wide);
-            take(o.digit, size_t(2 * R) * wide);
-            take(o.score, size_t(SPAN * R));
-            take(o.ks, size_t(SPAN));
-            take(o.vs, size_t(SPAN));
-            take(o.weights.low, size_t(SPAN * R));
-            take(o.weights.panel, size_t(SPAN / R));
-            take(o.weights.high, size_t(SPAN / 4 * R));
-            take(o.sum, rows * wide);
-            for (float** v : {&o.alpha, &o.top, &o.weight, &o.length}) take(*v, rows);
-            desk.push_back(o);
-        }
+        gaze = std::make_unique<Gaze>(*m.isa, hd, all.group, z.arena.size());
     }
 
     float* row(int r) const { return all.x + size_t(r) * size_t(D); }
@@ -151,145 +108,29 @@ struct Whole : Blocks {
         z.pool.run(panels * G, [&](int i, int) { unpack(l, i % G, low + i / G); });
     }
 
-    // e to the power of v, which is at most 0.
-    static float exp(float v) { return vgetq_lane_f32(power(vdupq_n_f32(v * 1.44269504f)), 0); }
-    static void scaled(float* v, float by, int count) {
-        for (int d = 0; d < count; d += 4) vst1q_f32(v + d, vmulq_n_f32(vld1q_f32(v + d), by));
-    }
-
-    // n scales relative to the largest one, which it returns, and zeros up to `end`.
-    template <class Fn> static float relative(const float* x, int n, int end, Fn&& put) {
-        const float most = std::max(1e-30f, *std::max_element(x, x + n));
-        for (int i = 0; i < end; i += 8) {
-            float in[8];
-            for (int j = 0; j < 8; j++) in[j] = i + j < n ? x[i + j] / most : 0;
-            put(i, vld1q_f32(in), vld1q_f32(in + 4));
-        }
-        return most;
-    }
-
-    // Every group of cores has one matrix unit. That of the slow ones is no faster than two of them without it, so only one
-    // uses it.
-    struct Unit {
-        std::atomic<bool>* taken = nullptr;
-        bool use;
-        Unit(const Isa& isa, std::atomic<bool>& slow) : use(isa.match) {
-            if (!use || !Power::slow()) return;
-            use = !slow.exchange(true, std::memory_order_acquire);
-            if (use) taken = &slow;
-        }
-        ~Unit() {
-            if (taken) taken->store(false, std::memory_order_release);
-        }
-    };
-    mutable std::atomic<bool> slow{false};
-
-    // Rows r .. e-1 of the block, at most 32, with the heads that share the keys and values j. The weights of SPAN positions are
-    // whole numbers relative to the largest one there, so their products are exact. The sums of all these are added as numbers.
+    // Rows r .. e-1 of the block, at most 32, with the heads that share the keys and values j.
     void attention(int l, int r, int e, int j, int id) {
         const Past& q = past[size_t(j)];
-        Desk& o = desk[size_t(id)];
-        int32_t* const acc = z.arena[size_t(id)].acc;
+        Gaze::Desk& o = gaze->desk[size_t(id)];
         const int k = e - r, group = all.group, window = m.sight(l), end = part.line[size_t(e - 1)].pos + 1;
         const float16_t* const sink = m.l[size_t(l)].sink;
         const auto last = [&](int i) { return part.line[size_t(r + i)].pos + 1; };
-        for (int h = 0; h < group; h++) {
-            if (k < R) std::memset(o.digit, 0, size_t(2 * R * hd));
-            float most = 0;
-            for (int i = 0; i < R; i++) {
-                int8_t* const to = o.digit + 2 * i * hd;
-                float& alpha = o.alpha[h * R + i];
-                alpha = 0;
-                if (i >= k) continue;
-                const float* const v = part.head(r + i, j * group + h);
-                const float one = digits(v, to, to + hd, hd);
-                F sum = vdupq_n_f32(0);
-                for (int d = 0; d < hd; d += 4) sum = vfmaq_f32(sum, vld1q_f32(v + d), vld1q_f32(v + d));
-                most = std::max(most, std::sqrt(vaddvq_f32(sum)) / one);
-                alpha = one * all.root;
-            }
-            o.length[h] = most;
-            for (int i = 0; i < 2; i++) m.isa->pack(reinterpret_cast<uint8_t*>(o.digit) + i * R * hd, R, size_t(hd), o.query + size_t((2 * h + i) * R) * size_t(hd));
-        }
-        const int rows = group * R;
-        std::fill_n(o.sum, size_t(rows) * size_t(hd), 0.f);
-        std::fill_n(o.top, rows, -std::numeric_limits<float>::infinity());
-        std::fill_n(o.weight, rows, 0.f);
-        for (int at = window ? std::max(0, last(0) - window) / R * R : 0; at < end; at += SPAN) {
-            const int c = std::min(SPAN, end - at);
+        for (int h = 0; h < group; h++) gaze->ask(o, h, k, all.root, [&](int i) { return part.head(r + i, j * group + h); });
+        gaze->begin(o, group);
+        for (int at = window ? std::max(0, last(0) - window) / R * R : 0; at < end; at += Gaze::SPAN) {
+            const int c = std::min(Gaze::SPAN, end - at);
             Sight see;
             see.panels = (c + R - 1) / R;
             for (int i = 0; i < R; i++) {
                 see.to[i] = i < k ? std::clamp(last(i) - at, 0, c) : 0;
                 see.from[i] = window && i < k ? std::clamp(last(i) - window - at, 0, see.to[i]) : 0;
             }
-            const auto whole = [](F v) { return vqmovn_s32(vcvtnq_s32_f32(vmulq_n_f32(v, 32767.f))); };
-            const float ks = relative(q.ks + at, c, see.panels * R, [&](int i, F a, F b) { vst1q_s16(o.ks + i, vcombine_s16(whole(a), whole(b))); }),
-                        vs = relative(q.vs + at, c, see.panels * R, [&](int i, F a, F b) { vst1q_f16(o.vs + i, vcombine_f16(vcvt_f16_f32(a), vcvt_f16_f32(b))); }),
-                        length = *std::max_element(q.length + at / R, q.length + at / R + see.panels);
-            for (int h = 0; h < group; h++) {
-                int16_t top[R];
-                float16_t by[R];
-                float sum[R], peak[R], worth[R];
-                // No product can be longer than both vectors, so 15 bits are enough for what this leaves of it.
-                const int less = std::clamp(std::ilogb(std::max(1.f, 1.01f * length * o.length[h] / 16383.f)) + 1, 1, Isa::SHORTER);
-                const float step = ks * float(1 << less) * 32768.f / 32767.f;
-                {
-                    const Unit now(*m.isa, slow);
-                    for (int i = 0; i < 2; i++)
-                        (now.use ? m.isa->match : soft_match)(o.query + size_t((2 * h + i) * R) * size_t(hd), size_t(hd), q.key + size_t(at) * size_t(hd), size_t(see.panels), less, o.score + i * R * R / 2);
-                }
-                soft_scores(o.score, o.ks, see, top);
-                for (int i = 0; i < R; i++) by[i] = float16_t(std::min(o.alpha[h * R + i] * step * 1.44269504f, 65504.f)); // the logarithm of e
-                soft_powers(o.score, o.vs, see, top, by, sum, peak);
-                for (int i = 0; i < R; i++) {
-                    worth[i] = by[i] = 0;
-                    if (i >= k || see.from[i] == see.to[i]) continue;
-                    const int row = h * R + i;
-                    const float own = o.alpha[row] * step * float(top[i]);
-                    float &best = o.top[row], &weight = o.weight[row], here = 1;
-                    if (own > best) {
-                        const float fade = exp(best - own);
-                        scaled(o.sum + size_t(row) * size_t(hd), fade, hd);
-                        weight *= fade;
-                        best = own;
-                    } else
-                        here = exp(own - best);
-                    here /= SOFT;
-                    weight += here * sum[i];
-                    // One digit is enough if none of these weights stands out.
-                    by[i] = float16_t(std::min((here * peak[i] < FLAT * weight ? 254.f : 16240.f) / std::max(peak[i], 1e-3f), 65504.f));
-                    worth[i] = here * vs / float(by[i]);
-                }
-                soft_digits(o.score, by, see.panels, o.weights);
-                for (int d = 0; d < 2 * all.S; d++) {
-                    const int8_t* const values = q.val + size_t(d) * half + size_t(at) * R;
-                    {
-                        const Unit now(*m.isa, slow);
-                        (now.use ? m.isa->blend : soft_blend)(o.weights.low, values, o.weights.panel, o.weights.count, acc);
-                    }
-                    for (int i = 0; i < k; i++) {
-                        float* const to = o.sum + size_t(h * R + i) * size_t(hd) + d * R;
-                        for (int f = 0; f < R; f += 4) vst1q_f32(to + f, vfmaq_n_f32(vld1q_f32(to + f), vcvtq_f32_s32(vld1q_s32(acc + i * R + f)), worth[i]));
-                        if (o.weights.highs[i]) soft_highs(o.weights.high + size_t(i) * size_t(8 * see.panels), o.weights.highs[i], values, to, worth[i]);
-                    }
-                }
-            }
+            gaze->look(o, group, k, {q.key + size_t(at) * size_t(hd), q.val + size_t(at) * R, half, q.ks + at, q.vs + at, q.length + at / R}, c, see, z.arena[size_t(id)].acc);
         }
         for (int h = 0; h < group; h++)
             for (int i = 0; i < k; i++) {
-                const int row = h * R + i;
-                float weight = o.weight[row], by = 1;
-                if (sink) { // a vector of zeros with a score of its own
-                    const float own = float(sink[j * group + h]);
-                    if (own > o.top[row])
-                        weight = weight * (by = exp(o.top[row] - own)) + 1;
-                    else
-                        weight += exp(own - o.top[row]);
-                }
-                const float* const v = o.sum + size_t(row) * size_t(hd);
-                float* const to = part.head(r + i, j * group + h);
-                for (int d = 0; d < hd; d += 4) vst1q_f32(to + d, vmulq_n_f32(vld1q_f32(v + d), by / weight));
+                const float own = sink ? float(sink[j * group + h]) : 0;
+                gaze->give(o, h * R + i, sink ? &own : nullptr, part.head(r + i, j * group + h));
             }
     }
 

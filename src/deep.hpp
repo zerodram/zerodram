@@ -380,7 +380,8 @@ struct Deep : Branched {
         rope(q + FREE, q + FREE, t, t + 2 * PAIRS, 16, 2 * PAIRS);
     }
 
-    void attention(int l, bool last) {
+    // The first half of a layer: what a conversation remembers. rest(): everything else before the experts.
+    void learn(int l) {
         DeepLayer& f = m.deep[size_t(l)];
         begin(f, 0);
         product(f.m[0], 1, [&](int p, Arena& s, int r, int c) {
@@ -392,8 +393,9 @@ struct Deep : Branched {
             vector(a + size_t(r) * wa + Q, f.kn, turn(r, f.ratio), past(q.s).tokens(l, q.pos / R), q.pos % R);
         });
         older(l);
-        if (last) results();
-        if (!n) return;
+    }
+    void rest(int l) {
+        DeepLayer& f = m.deep[size_t(l)];
         encode(Q, Q, [&](int r, int c, Arena& s, Range* v) {
             for (int i = 0; i < c; i++)
                 norm(a + size_t(r + i) * wa, f.qn, f.zq, s.row + i * Q, 1, Q, m.h.eps, v + i);
@@ -697,10 +699,21 @@ struct Deep : Branched {
         for (int l = 0; l < L; l++) {
             need(!(cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED)), "cancelled");
             need(l != 1 || !m.fault.exchange(false, std::memory_order_relaxed), "interrupted");
-            attention(l, l + 1 == L);
-            if (!n) return;
+            learn(l);
+            if (l + 1 == L) break;
+            rest(l);
             experts(l);
         }
+        results();
+        end();
+    }
+
+    // The second half of the last layer, and the sum of the branches behind it.
+    void end() {
+        if (!n) return;
+        const int l = int(m.h.layers) - 1;
+        rest(l);
+        experts(l);
         single([&](int r, Arena& s) {
             float g[BRANCHES], w[BRANCHES];
             weights<1>(r, m.at<float16_t>(m.d.mixer), BRANCHES, m.d.base, g);
@@ -730,8 +743,25 @@ struct Deep : Branched {
             part.push_back(std::move(p));
         }
         count();
-        borrow(m, z, n, direct);
-        const size_t N = size_t(n), wide = size_t(P * rank),
+        if (!sweeps) room(n);
+        const Turn turn(m.store.get(), n, more());
+        sweeps ? sweep(cancel) : pass(cancel);
+        for (Part& p : part) {
+            Past& past = this->past(p.s);
+            past.sums = std::move(p.sums);
+            past.done += p.count;
+            for (const Past::Mark& i : p.due) past.add(i);
+        }
+    }
+
+    // A long text goes through every layer as a whole, see dive.hpp. most(): so many rows of `left` can do that.
+    void sweep(const int32_t* cancel);
+    int most(int left) override;
+
+    // Working space of a pass.
+    void room(int rows) {
+        borrow(m, z, rows, direct);
+        const size_t N = size_t(rows), wide = size_t(P * rank),
                      inputs = size_t(std::max({D, Q, K, P * rank})),
                      floats = N * (size_t(BRANCHES * D) + BRANCHES + wa + wb + wide + size_t(D)) * 4 + 6 * 64,
                      packed = direct ? 0 : (N + R - 1) / R * R * inputs, also = direct ? 0 : N * size_t(D),
@@ -755,14 +785,6 @@ struct Deep : Branched {
         shelf = b;
         shelves = N * wb / size_t(D);
         angle.resize(N * 6 * PAIRS);
-        const Turn turn(m.store.get(), n, more());
-        pass(cancel);
-        for (Part& p : part) {
-            Past& past = this->past(p.s);
-            past.sums = std::move(p.sums);
-            past.done += p.count;
-            for (const Past::Mark& i : p.due) past.add(i);
-        }
     }
 };
 } // namespace

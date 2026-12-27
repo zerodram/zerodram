@@ -42,11 +42,15 @@ struct Blocks {
     int rows(int b) const { return std::min(BLOCK, n - b * BLOCK); }
     int high(int b) const { return rows(b) > SMALL ? BLOCK : SMALL; }
 
-    // f(row of the text, row of the block).
+    // f(row of the text, row of the block), and the number of the thread if it wants that.
     template <class Fn> void each(int b, Fn&& f) {
         const int c = rows(b), from = b * BLOCK;
-        z.pool.run((c + SOME - 1) / SOME, [&](int i, int) {
-            for (int r = i * SOME; r < std::min(c, (i + 1) * SOME); r++) f(from + r, r);
+        z.pool.run((c + SOME - 1) / SOME, [&](int i, int id) {
+            for (int r = i * SOME; r < std::min(c, (i + 1) * SOME); r++)
+                if constexpr (std::is_invocable_v<Fn, int, int, int>)
+                    f(from + r, r, id);
+                else
+                    f(from + r, r);
         });
     }
 
@@ -127,10 +131,11 @@ struct Blocks {
     // A sheet of a block that others use after it.
     const Sheet& sheet(int what, int b, const Table& t) { return net.sheet(what, b % slots, t.parts * high(b), t.columns); }
 
-    // A row of the results. by: what its inputs were divided by.
-    static void fetch(const Table& t, const Sheet& y, int i, float by, float* o) {
+    // A row of the results, or the columns from .. to-1 of it. by: what its inputs were divided by.
+    static void fetch(const Table& t, const Sheet& y, int i, float by, float* o) { fetch(t, y, i, by, o, 0, t.columns); }
+    static void fetch(const Table& t, const Sheet& y, int i, float by, float* o, int from, int to) {
         const int step = y.rows / t.parts;
-        for (int d = 0; d < t.columns; d += 4) {
+        for (int d = from; d < to; d += 4) {
             F v = load(B::row(y, i) + d);
             for (int p = 1; p < t.parts; p++) v = vaddq_f32(v, load(B::row(y, p * step + i) + d));
             vst1q_f32(o + d, vfmaq_f32(vld1q_f32(&t.bias[size_t(d)]), v, vmulq_n_f32(vld1q_f32(&t.scale[size_t(d)]), by)));

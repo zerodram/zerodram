@@ -1,5 +1,6 @@
 // The forward pass, opening of weight files, sessions, and the C interface.
 #include "deep.hpp"
+#include "dive.hpp"
 #include "sweep.hpp"
 #include "whole.hpp"
 #include "sha.hpp"
