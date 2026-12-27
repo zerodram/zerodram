@@ -12,13 +12,22 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <algorithm>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
 
 // In the system, but not in its headers.
 extern "C" __attribute__((weak_import)) int sandbox_init_with_parameters(const char* rules, uint64_t flags, const char* const* more, char** problem);
 
 namespace {
 constexpr NSUInteger PAGES = 2000;
-constexpr double SIDE = 2600; // longest side in pixels of a page that is recognised
+constexpr double SIDE = 2000;  // longest side in pixels of a page that is recognised. More takes longer, and finds nothing more
+constexpr NSUInteger FEW = 24; // a page with fewer letters is a scan
+constexpr size_t CREW = 3;     // pages that are recognised at the same time. The neural engine has enough to do then
 
 FILE* out; // The frameworks print messages now and then. They go to the errors, not between these lines.
 
@@ -32,6 +41,90 @@ void say(NSDictionary* d) {
 int refuse(NSString* why) {
     say(@{@"error" : why});
     return 1;
+}
+
+// Letters of other alphabets that look like Latin ones, in words that have Latin letters or digits, too: H3K9 is no Russian word.
+void latin(std::u16string& s) {
+    static constexpr std::u16string_view OTHER = u"\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0417\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0458\u0455\u0442",
+                                       OURS = u"ABEKMHOPCTX3aeopcyxijsm";
+    const auto theirs = [](char16_t c) { return c >= 0x400 && c < 0x500; };
+    const auto word = [&](char16_t c) { return theirs(c) || (c < 128 && isalnum(c)); };
+    if (std::count_if(s.begin(), s.end(), theirs) * 5 > std::ptrdiff_t(s.size())) return; // it is Russian
+    for (size_t i = 0, e; i < s.size(); i = e + 1) {
+        for (e = i; e < s.size() && word(s[e]); e++) {}
+        const auto from = s.begin() + std::ptrdiff_t(i), to = s.begin() + std::ptrdiff_t(e);
+        if (std::all_of(from, to, theirs) || std::none_of(from, to, theirs)) continue;
+        for (auto c = from; c < to; c++)
+            if (const size_t k = OTHER.find(*c); k != OTHER.npos) *c = OURS[k];
+    }
+}
+
+// A page has a line break wherever its paper ends. Here the lines of a paragraph become one again, and letters that a font has
+// joined become two. That is easier to understand for a model, and there is less to read. Lists, tables and programs stay.
+NSString* flowing(NSString* page) {
+    NSString* const composed = page.precomposedStringWithCanonicalMapping;
+    std::u16string s(composed.length, 0), o;
+    [composed getCharacters:reinterpret_cast<unichar*>(s.data()) range:NSMakeRange(0, s.size())];
+    for (const char16_t c : s) {
+        static constexpr std::u16string_view JOINED[] = {u"ff", u"fi", u"fl", u"ffi", u"ffl", u"st", u"st"};
+        if (c >= 0xfb00 && c <= 0xfb06)
+            o += JOINED[c - 0xfb00];
+        else if (c == 0xa0 || c == 0x202f)
+            o += u' ';
+        else if (c != 0xad || o.empty()) // a hyphen that shows only at the end of a line
+            o += c == '\r' || c == 0x2028 || c == 0x2029 ? u'\n' : c;
+    }
+    latin(o);
+    std::vector<std::u16string> line;
+    for (size_t i = 0, e; i <= o.size(); i = e + 1) {
+        e = std::min(o.find(u'\n', i), o.size());
+        std::u16string v = o.substr(i, e - i);
+        while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
+        line.push_back(std::move(v));
+    }
+    std::vector<size_t> length;
+    size_t code = 0;
+    for (const auto& v : line) {
+        if (v.empty()) continue;
+        length.push_back(v.size());
+        code += v.back() == ';' || v.back() == '{' || v.back() == '}' || v[0] == '#' || v.rfind(u"//", 0) == 0;
+    }
+    const auto in = [](std::u16string_view set, char16_t c) { return set.find(c) != set.npos; };
+    std::u16string text;
+    size_t full = 1000;
+    if (length.size() > 4 && code * 10 < length.size()) {
+        std::sort(length.begin(), length.end());
+        full = std::max<size_t>(30, length[length.size() * 9 / 10] * 6 / 10); // a shorter line ends where it wants to
+    }
+    size_t from = 0; // where the last line of `text` begins
+    for (size_t i = 0; i < line.size(); i++) {
+        const std::u16string& v = line[i];
+        const size_t before = text.size() - from;
+        const auto many = [&](char16_t c) { return std::count(text.begin() + std::ptrdiff_t(from), text.end(), c); };
+        if (i && !v.empty() && (before >= full || (full < 1000 && before > 20 && (many('(') > many(')') || many(0xab) > many(0xbb))))) {
+            const char16_t last = text.back(), next = v[0];
+            const bool small = [NSCharacterSet.lowercaseLetterCharacterSet characterIsMember:next];
+            if (last == '-' && small && before > 2) {
+                const auto letter = [&](size_t k) { return bool([NSCharacterSet.lowercaseLetterCharacterSet characterIsMember:text[text.size() - k]]); };
+                if (letter(2) && letter(3)) text.pop_back(); // a word in two parts. Not S-adenosyl
+                text += v;
+                continue;
+            }
+            if (in(u".,;:)]\u00bb\u201d", next)) {
+                text += v;
+                continue;
+            }
+            if (small || (in(u"\u00ab\u201c(", next) && !in(u".!?:;", last)) || in(u"\u00ab(", last)) {
+                if (!in(u"\u00ab(", last)) text += u' ';
+                text += v;
+                continue;
+            }
+        }
+        if (i) text += u'\n';
+        from = text.size();
+        text += v;
+    }
+    return [NSString stringWithCharacters:reinterpret_cast<const unichar*>(text.data()) length:text.size()];
 }
 
 // The lines in reading order. Vision gives them in this order, columns included; an empty line where there is a gap.
@@ -56,10 +149,10 @@ NSString* lines(NSArray<VNRecognizedTextObservation*>* all) {
 }
 
 // What is written in a picture. about: also codes, and what it shows.
-NSString* look(CGImageRef image, CGImagePropertyOrientation way, bool about) {
+NSString* look(CGImageRef image, bool about) {
     VNRecognizeTextRequest* const text = [VNRecognizeTextRequest new];
     text.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
-    text.usesLanguageCorrection = YES;
+    text.usesLanguageCorrection = about; // on scans it finds nothing more, but takes a third of the time and most of the work
     if (@available(macOS 13.0, *)) text.automaticallyDetectsLanguage = YES;
     // The language of the user first: it decides when a text is short.
     NSError* e = nil;
@@ -71,7 +164,7 @@ NSString* look(CGImageRef image, CGImagePropertyOrientation way, bool about) {
     if (wanted.count) text.recognitionLanguages = wanted.array;
     VNDetectBarcodesRequest* const codes = [VNDetectBarcodesRequest new];
     VNClassifyImageRequest* const kinds = [VNClassifyImageRequest new];
-    VNImageRequestHandler* const h = [[VNImageRequestHandler alloc] initWithCGImage:image orientation:way options:@{}];
+    VNImageRequestHandler* const h = [[VNImageRequestHandler alloc] initWithCGImage:image options:@{}];
     if (![h performRequests:@[ text ] error:&e]) return nil;
     NSMutableString* const s = [lines(text.results) mutableCopy];
     if (!about) return s;
@@ -101,7 +194,7 @@ int picture(NSData* data) {
                 (id)kCGImageSourceThumbnailMaxPixelSize : @4000
             };
             CGImageRef const image = CGImageSourceCreateThumbnailAtIndex(source, i, (__bridge CFDictionaryRef)how);
-            NSString* const s = image ? look(image, kCGImagePropertyOrientationUp, true) : nil;
+            NSString* const s = image ? look(image, true) : nil;
             if (image) CGImageRelease(image);
             if (!s) return refuse(@"this picture cannot be read");
             say(@{@"page" : @(i + 1), @"pages" : @(many ? pages : 1), @"text" : s, @"seen" : @YES});
@@ -121,29 +214,102 @@ NSUInteger useful(NSString* s) {
     return n;
 }
 
+// A page as a picture. Every thread has a document of its own.
+CGImageRef drawn(CGPDFDocumentRef d, size_t number) {
+    CGPDFPageRef const p = CGPDFDocumentGetPage(d, number);
+    if (!p) return nil;
+    CGSize box = CGPDFPageGetBoxRect(p, kCGPDFCropBox).size;
+    if (CGPDFPageGetRotationAngle(p) % 180) std::swap(box.width, box.height);
+    const double scale = SIDE / MAX(1, MAX(box.width, box.height));
+    const size_t w = size_t(MAX(1, ceil(box.width * scale))), h = size_t(MAX(1, ceil(box.height * scale)));
+    CGColorSpaceRef const colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); // the recognition refuses shades of gray
+    CGContextRef const c = CGBitmapContextCreate(nil, w, h, 8, 0, colors, CGBitmapInfo(kCGImageAlphaNoneSkipFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little));
+    CGColorSpaceRelease(colors);
+    if (!c) return nil;
+    CGContextSetRGBFillColor(c, 1, 1, 1, 1);
+    CGContextFillRect(c, CGRectMake(0, 0, w, h));
+    CGContextScaleCTM(c, scale, scale);
+    CGContextConcatCTM(c, CGPDFPageGetDrawingTransform(p, kCGPDFCropBox, CGRectMake(0, 0, box.width, box.height), 0, true));
+    CGContextDrawPDFPage(c, p);
+    CGImageRef const image = CGBitmapContextCreateImage(c);
+    CGContextRelease(c);
+    return image;
+}
+
+// The pages in their order. Those that are scans are recognised several at a time.
 int pdf(NSData* data) {
     PDFDocument* const d = [[PDFDocument alloc] initWithData:data];
     if (!d) return refuse(@"this PDF is damaged");
     if (d.isLocked && ![d unlockWithPassword:@""]) return refuse(@"this PDF asks for a password");
-    const NSUInteger pages = MIN(d.pageCount, PAGES);
-    for (NSUInteger i = 0; i < pages; i++) @autoreleasepool {
-            PDFPage* const p = [d pageAtIndex:i];
-            NSString* s = p.string ?: @"";
-            bool seen = false;
-            if (useful(s) < 24) { // a scan
-                const CGRect box = [p boundsForBox:kPDFDisplayBoxCropBox];
-                const double scale = SIDE / MAX(1, MAX(box.size.width, box.size.height));
-                NSImage* const image = [p thumbnailOfSize:NSMakeSize(box.size.width * scale, box.size.height * scale) forBox:kPDFDisplayBoxCropBox];
-                CGImageRef const c = [image CGImageForProposedRect:nil context:nil hints:nil];
-                NSString* const t = c ? look(c, kCGImagePropertyOrientationUp, false) : nil;
-                if (useful(t ?: @"") > useful(s)) {
-                    s = t;
-                    seen = true;
+    const size_t pages = MIN(d.pageCount, PAGES);
+    if (!pages) return refuse(@"this PDF has no pages");
+    std::mutex lock;
+    std::condition_variable change;
+    std::vector<NSString*> text(pages, nil), seen(pages, nil); // of the pages that PDFKit has looked at, and what the recognition has found
+    std::deque<size_t> scans;
+    bool over = false;
+    const auto recognise = [&] {
+        CGDataProviderRef const source = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
+        CGPDFDocumentRef const own = CGPDFDocumentCreateWithProvider(source);
+        CGDataProviderRelease(source);
+        std::unique_lock<std::mutex> g(lock);
+        for (;;) {
+            change.wait(g, [&] { return over || !scans.empty(); });
+            if (scans.empty()) break;
+            const size_t i = scans.front();
+            scans.pop_front();
+            g.unlock();
+            NSString* t = nil;
+            @autoreleasepool {
+                if (CGImageRef const c = own ? drawn(own, i + 1) : nil) {
+                    t = look(c, false);
+                    CGImageRelease(c);
                 }
             }
-            say(@{@"page" : @(i + 1), @"pages" : @(pages), @"text" : s, @"seen" : @(seen)});
+            g.lock();
+            seen[i] = t ?: @"";
+            change.notify_all();
         }
-    if (!pages) return refuse(@"this PDF has no pages");
+        g.unlock();
+        CGPDFDocumentRelease(own);
+    };
+    std::vector<std::thread> crew;
+    size_t told = 0;
+    // Tells the pages that are ready. wait: also the others.
+    const auto tell = [&](bool wait) {
+        std::unique_lock<std::mutex> g(lock);
+        for (; told < pages && text[told]; told++) {
+            const bool scan = useful(text[told]) < FEW;
+            if (scan && !seen[told] && !wait) return;
+            change.wait(g, [&] { return !scan || seen[told]; });
+            const bool better = scan && useful(seen[told]) > useful(text[told]);
+            NSString* const s = better ? seen[told] : text[told];
+            g.unlock();
+            say(@{@"page" : @(told + 1), @"pages" : @(pages), @"text" : flowing(s), @"seen" : @(better)});
+            g.lock();
+            text[told] = seen[told] = @"";
+        }
+    };
+    for (size_t i = 0; i < pages; i++) @autoreleasepool {
+            NSString* const s = [d pageAtIndex:i].string ?: @"";
+            {
+                std::lock_guard<std::mutex> g(lock);
+                text[i] = s;
+                if (useful(s) < FEW) {
+                    scans.push_back(i);
+                    if (crew.size() < CREW && crew.size() < scans.size()) crew.emplace_back(recognise);
+                    change.notify_all();
+                }
+            }
+            tell(false);
+        }
+    {
+        std::lock_guard<std::mutex> g(lock);
+        over = true;
+        change.notify_all();
+    }
+    tell(true);
+    for (auto& t : crew) t.join();
     return 0;
 }
 
