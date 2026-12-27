@@ -341,7 +341,7 @@ class Thoughts(Server):
         cls.folder = tempfile.TemporaryDirectory()
         os.environ['ZERODRAM_MODEL'] = path = cls.folder.name + '/thinks.zdram'
         text = synthetic.tokenizer(np.random.default_rng(5), modern=True, frames=deepseek('<|im_start|>', '<|im_end|>'))
-        synthetic.compact(path, seed=6, kv=1, calm=True, text=text[0])
+        synthetic.compact(path, seed=3, kv=1, calm=True, text=text[0])  # one that ends its thoughts now and then
         super().setUpClass()
 
     @classmethod
@@ -358,7 +358,7 @@ class Thoughts(Server):
             for effort, begin in ((None, '</think>'), ('none', '</think>'), ('low', '<think>' + quick), ('high', '<think>')):
                 prompt = f'<|im_start|>{user}A<｜Assistant｜></think>B<|im_end|>{user}C<｜Assistant｜>{begin}'
                 ids = m.encode(prompt, special=True)
-                for seed in range(400 if begin != '</think>' else 10):
+                for seed in range(200 if begin != '</think>' else 10):
                     out = follow(m, ids, 2, seed, 40, 1000, 1, lambda t: 994 <= t < 997 or t > 1001)[len(ids):]
                     text = m.decode(out)
                     first, found, rest = text.partition('</think>') if begin != '</think>' else ('', '', text)

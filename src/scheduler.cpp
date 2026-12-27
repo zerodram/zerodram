@@ -22,27 +22,35 @@ constexpr int LEAN = 40;     // after so many passes with guesses comes one with
 constexpr int MOST = 1024;   // tokens to choose from
 constexpr int TRAIL = 64;    // the scout starts with so many tokens of a prompt
 constexpr int SPAN = 4096;   // and forgets a longer answer, a file with fewer positions sooner
+constexpr double BOLD = .5;  // it is less sure of a token than the model, so it draws with this part of the temperature
 constexpr double NEXT = .75; // chance that another guess of the scout is right after good ones, before it is asked
 
-double uniform(uint64_t seed, uint64_t n) {
+uint64_t mix(uint64_t seed, uint64_t n) {
     uint64_t z = seed + 0x9E3779B97F4A7C15ull * (n + 1);
     z = (z ^ z >> 30) * 0xBF58476D1CE4E5B9ull;
     z = (z ^ z >> 27) * 0x94D049BB133111EBull;
-    return double((z ^ z >> 31) >> 11) * 0x1p-53;
+    return z ^ z >> 31;
 }
 
-// Draws the next token. id, score: the k best tokens, in order.
-int64_t choose(const uint32_t* id, const float* score, int k, const Options& o, uint64_t position) {
+// Draws the next token. id, score: the k best tokens, in order. Every token draws a time of its own, the shorter the larger its share
+// is, and the first one wins. So a model that guesses chooses the same token as the one that checks, unless they really disagree about
+// it; with one number for all it was enough that they put two tokens into another order. bold: a part of the temperature.
+int64_t choose(const uint32_t* id, const float* score, int k, const Options& o, uint64_t position, double bold = 1) {
     if (o.temperature <= 0) return id[0];
+    const double temperature = o.temperature * bold;
     double w[MOST], sum = 0, part = 0;
     int n = 0;
-    for (int i = 0; i < k; i++) sum += w[i] = std::exp((double(score[i]) - double(score[0])) / o.temperature);
+    for (int i = 0; i < k; i++) sum += w[i] = std::exp((double(score[i]) - double(score[0])) / temperature);
     while (n < k && (!n || part < o.top_p * sum))
         part += w[n++]; // the fewest tokens with this share of the weight
-    double u = uniform(o.seed, position) * part;
-    for (int i = 0; i < n - 1; i++)
-        if ((u -= w[i]) < 0) return id[i];
-    return id[n - 1];
+    const uint64_t here = mix(o.seed, position);
+    double best = -1;
+    int first = 0;
+    for (int i = 0; i < n; i++) {
+        const double speed = w[i] / -std::log(double(mix(here, id[i]) >> 11) * 0x1p-53);
+        if (speed > best) best = speed, first = i;
+    }
+    return id[first];
 }
 
 // The class of a pass: 1, 2, 3, 4, 5 to 6, 7 to 8, 9 to 12, .. rows.
@@ -661,7 +669,7 @@ void Scheduler::look_ahead(const std::vector<Plan>& plan) {
             while (lane[row].session != s.aid || !lane[row].hidden) row++;
             const uint32_t* const token = &id[i * K];
             const float* const v = &score[i * K];
-            const int64_t t = choose(token, v, std::min(K, s.answer->o.top_k), s.answer->o, s.tokens.size() + s.idea.size());
+            const int64_t t = choose(token, v, std::min(K, s.answer->o.top_k), s.answer->o, s.tokens.size() + s.idea.size(), BOLD);
             double weight = 0, own = 0;
             for (int k = 0; k < K; k++) {
                 const double w = std::exp(double(v[k]) - double(v[0]));

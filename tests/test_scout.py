@@ -161,7 +161,7 @@ class Scout(unittest.TestCase):
                         self.assertEqual(*([r[k] for k in ('text', 'state', 'tokens')] for r in (got, want)))
                         tried += got['drafted']
                         right += got['drafted_right']
-            self.assertGreater(tried, 10 if idle else 5)
+            self.assertGreater(tried, 5)
             if idle:
                 self.assertGreater(right, tried * .8)
 

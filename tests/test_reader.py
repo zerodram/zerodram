@@ -156,7 +156,8 @@ class Reader(unittest.TestCase):
                         self.json(dict(read='this', pages=[38, 39]), '/read/first')
         sure = [p['page'] for p in lines if not p.get('rough')]
         self.assertEqual(sorted(sure), list(range(1, 41)))
-        self.assertTrue(lines[0]['rough'])
+        # The first pages are recognised while the others are still being counted, so one of them may come before the quick looks.
+        self.assertGreater(sum(p.get('rough', False) for p in lines[:20]), 10, [(p['page'], p.get('rough')) for p in lines])
         self.assertLess(max(map(sure.index, (38, 39))), 12, sure)
         last = {p['page']: p for p in lines}
         self.assertFalse(any(p.get('rough') for p in last.values()))  # nothing worse comes after something better

@@ -83,12 +83,13 @@ the speed, never the text. There are four sources:
   not loaded: a question reads 4 or 8 KB from the file, so it costs no memory. If the limit leaves room for it, it stays in memory,
   because there it saves more time than the same amount of weights.
 * *A draft model* (`--draft`), a smaller model with the same tokens, which writes ahead. With sampling, two models usually disagree
-  even if their probabilities are almost equal, because each one rolls its own dice. Here the random number of a token depends only
-  on the seed and on its position, so the draft model chooses with the same number as the large one and agrees more often.
+  even if their probabilities are almost equal, because each one rolls its own dice. Here every token draws a time of its own, which depends only
+  on the seed, the position and the token, and is the shorter the larger its probability. The first one wins. That gives every token exactly its
+  probability, and a draft model that draws with the same dice agrees unless it really sees the text in another way.
 * *A small file beside the model*, for Qwen4. This network was trained together with a layer that guesses. It takes what the model has just computed for the last
   token, and the token that was chosen after it, and says what may follow. A guess costs 2 milliseconds, a fifteenth of a pass, because the layer starts from what the
-  model has thought already. `qwen4-35b.scout` has this layer in 240 MB, with the 65,536 most frequent of the 248,320 tokens, and is right in 7 of 10 cases. It
-  chooses with the random number that the model will use, like a draft model. For a second guess it goes on from its own result.
+  model has thought already. `qwen4-35b.scout` has this layer in 240 MB, with the 65,536 most useful of the 248,320 tokens, trained further with answers of the rounded model, and is right in 3 of 4 cases. It
+  draws with the dice that the model will use, like a draft model, but with half the temperature, because it is less sure of the best token than the model will be. For a second guess it goes on from its own result.
 
 Every guess has a chance to be right: from the length of the repeated text, from the table, or from the model that made it, corrected by
 how often the guesses of that source were right lately in this conversation. The scheduler also measures how long passes with 1, 2, 3, 4, 6,

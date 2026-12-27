@@ -82,10 +82,10 @@ Qwen4 35B su un MacBook Air (M4, 16 GB, senza ventola), a piena potenza:
 
 | limite | memoria occupata | token al secondo | primo token dopo | letti dall’SSD per ogni token |
 | --- | --- | --- | --- | --- |
-| 8 GB | 8,1 GB | da 25 a 36, di solito 33 | da 0,4 a 1,2 s | 33 MB |
-| 6 GB | 6,1 GB | 27 | 1,2 s | 58 MB |
-| 4 GB | 4,1 GB | 16 | 1,6 s | 123 MB |
-| 3 GB | 3,1 GB | 12 | 1,7 s | 185 MB |
+| 8 GB | 8,0 GB | da 34 a 38, di solito 36 | da 0,4 a 1,0 s | 29 MB |
+| 6 GB | 6,0 GB | 29 | 1,2 s | 54 MB |
+| 4 GB | 4,0 GB | 17 | 1,6 s | 114 MB |
+| 3 GB | 3,1 GB | 12 | 1,7 s | 180 MB |
 | 2 GB | 2,1 GB | 5,5 | 1,7 s | 401 MB |
 | 1 GB | 1,2 GB | 1,5 | 2,3 s | 1405 MB |
 
@@ -96,8 +96,8 @@ Mentre un altro programma leggeva file grandi a 2 GB al secondo, come può fare 
 da 16 a 31.
 
 **Indovina le sue prossime parole.** Accanto a Qwen4 c'è un piccolo file, 240 MB, con uno strato della rete originale che indovina il prossimo token da ciò che il modello
-ha appena pensato. Il modello controlla ogni tentativo, due o più token in un solo passaggio, quindi le risposte restano le stesse. Con 8 GB sono 33 token al secondo
-invece di 28 ([misure](docs/results.md#qwen4-35b)). Con 4 GB o meno decide l'SSD, e non aiuta né disturba.
+ha appena pensato, riaddestrato con le risposte del modello rimpicciolito: tre tentativi su quattro sono giusti. Il modello controlla ogni tentativo, due o più token in un solo passaggio, quindi le risposte restano le stesse. Con 8 GB sono 36 token al secondo
+invece di 29, con 6 GB 29 invece di 25 ([misure](docs/results.md#qwen4-35b)). Con 4 GB o meno decide l'SSD, e aiuta poco.
 
 **I testi lunghi li legge il motore neurale** dei Mac con chip Apple, da macOS 15 in poi. Moltiplica cinque volte più in fretta del processore, e
 un testo lungo richiede poco più di un terzo dell'energia. Tutto il testo attraversa uno strato dopo l'altro, quindi ogni peso arriva dal disco una

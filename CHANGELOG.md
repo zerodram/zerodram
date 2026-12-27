@@ -12,9 +12,12 @@ format with a message.
 * **Many more kinds of files**: ZIP and other archives, with all documents and pictures inside, whole folders, EPUB, notebooks, e-mails, Pages, Numbers and Keynote.
 * **Scans in half the time again**: 64 pages in 8 seconds instead of 12 to 18. A quick look finds the pages that a question is about, and they come first. What was recognised
   stays, so the same scan is there at once the next time. macOS prepares its text recognition when the program starts, not when the first picture comes.
-* **Qwen4 guesses its own next words.** Its network was trained with a layer for that, which is now a small file beside the model, 240 MB. The page loads it with a click for
-  those who have the model already. The model checks every guess, so the answers are the same, bit for bit. With a limit of 8 GB a MacBook Air writes
-  33 tokens per second instead of 28, and with 4 GB or less, where the disk decides, as many as before. `--no-scout` leaves it out.
+* **Qwen4 guesses its own next words.** Its network was made together with a layer for that. This is now a small file beside the model, 240 MB, trained further with the answers of the
+  rounded model: three of four guesses are right, as many as with the original weights in 1.7 GB. The page loads it with a click for those who have the model already.
+  The model checks every guess, so the answers are the same, bit for bit. With a limit of 8 GB a MacBook Air writes 36 tokens per second instead of 29, with
+  6 GB 29 instead of 25, and with 4 GB or less, where the disk decides, about as many as before. `--no-scout` leaves it out. [How it was made](docs/large.md).
+* **Another way to draw words** when the temperature is not zero: every token has dice of its own. The probabilities are the same, but models that guess and models that check agree more
+  often. A seed gives another answer than in earlier versions.
 * **Two tokens in one pass take a third longer than one**, before it was more than half as long again: their products stay in the registers of the core. That makes all guesses cheaper.
 * **Long answers with a quarter less energy per word** where the heat decides: all cores now take the same step of power together. One of them in a higher class had raised the clock
   of all fast ones. On a MacBook Air without a fan, at 58 °C, that is 18.1 instead of 17.2 tokens per second at the same temperature, before the guesses. While somebody waits for the first

@@ -80,10 +80,10 @@ Qwen4 35B on a MacBook Air (M4, 16 GB, no fan), at full power:
 
 | limit | memory it takes | tokens per second | first token after | read from the SSD per token |
 | --- | --- | --- | --- | --- |
-| 8 GB | 8.1 GB | 25 to 36, mostly 33 | 0.4 to 1.2 s | 33 MB |
-| 6 GB | 6.1 GB | 27 | 1.2 s | 58 MB |
-| 4 GB | 4.1 GB | 16 | 1.6 s | 123 MB |
-| 3 GB | 3.1 GB | 12 | 1.7 s | 185 MB |
+| 8 GB | 8.0 GB | 34 to 38, mostly 36 | 0.4 to 1.0 s | 29 MB |
+| 6 GB | 6.0 GB | 29 | 1.2 s | 54 MB |
+| 4 GB | 4.0 GB | 17 | 1.6 s | 114 MB |
+| 3 GB | 3.1 GB | 12 | 1.7 s | 180 MB |
 | 2 GB | 2.1 GB | 5.5 | 1.7 s | 401 MB |
 | 1 GB | 1.2 GB | 1.5 | 2.3 s | 1405 MB |
 
@@ -93,8 +93,8 @@ they are pages of the file. If other programs need memory, ZeroDRAM gives some o
 large files at 2 GB per second, as a backup may do, Qwen4 wrote 7 tokens per second with 8 GB, and Qwen3 30B 16 to 31.
 
 **It guesses its own next words.** Beside Qwen4 lies a small file, 240 MB, with a layer of the original network that guesses the next token from what the model has just
-thought. The model checks every guess, two or more tokens in one pass, so the answers stay the same. With 8 GB that is 33 tokens per second instead of 28
-([measured](docs/results.md#qwen4-35b)). With 4 GB or less the SSD decides, and it neither helps nor harms.
+thought, trained further with answers of the smaller model: three of four guesses are right. The model checks every guess, two or more tokens in one pass, so the answers stay the same. With 8 GB that is 36 tokens per second instead of 29, with 6 GB 29 instead of 25
+([measured](docs/results.md#qwen4-35b)). With 4 GB or less the SSD decides, and it hardly helps.
 
 **Long texts are read on the neural engine** of Macs with an Apple chip, from macOS 15 on. It multiplies five times as fast as the processor, and a
 long text takes little more than a third of the energy. All of the text goes through one layer after the other, so every weight comes from the disk
