@@ -1,0 +1,1 @@
+grep -v "processor" $S/t/far/parts.log | awk '/limit/{print $1, $3, "helped", $5, $8, $9, a; a=""; next} /FULL/{a = a " FULL"; next} /FAILED/{a = a " " $0; next} {a = a " [" $2 "+" $5 "]"}' | cut -c1-230

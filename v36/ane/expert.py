@@ -1,0 +1,15 @@
+import sys
+from mil import *
+path, E, R, D, M = sys.argv[1], *map(int, sys.argv[2:6])
+p = Package()
+f = p.flag(False)
+t = p.op('matmul', dict(x='x', y='w1', transpose_x=f, transpose_y=f), F16, (1, E, R, 2 * M))
+t = p.op('add', dict(x=t, y='b1'), F16, (1, E, R, 2 * M))
+g = p.op('slice_by_size', dict(x=t, begin=p.ints([0, 0, 0, 0]), size=p.ints([1, E, R, M])), F16, (1, E, R, M))
+u = p.op('slice_by_size', dict(x=t, begin=p.ints([0, 0, 0, M]), size=p.ints([1, E, R, M])), F16, (1, E, R, M))
+g = p.op('silu', dict(x=g), F16, (1, E, R, M))
+t = p.op('mul', dict(x=g, y=u), F16, (1, E, R, M))
+t = p.op('matmul', dict(x=t, y='w2', transpose_x=f, transpose_y=f), F16, (1, E, R, D))
+t = p.op('add', dict(x=t, y='b2'), F16, (1, E, R, D), name='y')
+p.save(path, {'x': (1, E, R, D), 'w1': (1, E, D, 2 * M), 'b1': (1, E, 1, 2 * M), 'w2': (1, E, M, D), 'b2': (1, E, 1, D)}, {'y': (1, E, R, D)})
+print(path, E * R * 3 * D * M / 1e9)

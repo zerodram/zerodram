@@ -715,3 +715,40 @@ Ideas of the user: a "fingerprint" of every expert, prediction of whole groups 5
 * **The same file on a free Colab machine** without a GPU (2 cores, 12 GB): `colab.sh`, 15 minutes and the same SHA-256; on the MacBook Air 2.3 minutes. `hf download --include A B` takes B for a file name: write
   `--include` before every pattern. A `git pull` in the terminal is quick, but tmux still shows its name while the next command runs.
 * The tests on GitHub took 46 minutes on the Mac with an Intel processor, 2,380 seconds of them tests. In shares (`tests/share.py`) three machines need about 20.
+
+## 3.6: the neural engine (Dec 26, 22:40 to Dec 27, 07:30; scripts in `v36/`, branch neural)
+
+What is in the program stands in `docs/architecture.md`, section 8, and the numbers in `docs/results.md`. Here is what else was tried, and what went wrong.
+
+**The engine itself (M4, Core ML, macOS 27; `ane/run.mm`, `many.cpp`, `dyn.py`, `forms*.py`)**
+* 6.5 to 6.8 TMAC/s for products of 1,024 x 2,048 x 2,048 in half precision, against 1.25 on the GPU and about .9 on all cores (SME2, 4-bit weights). The best form is a `matmul` or a 1x1
+  convolution whose weights are an *input*: nothing has to be compiled for a file. More than 2,048 inputs or 12,288 results per product get slow or go to the processor without saying so: cut.
+* A call takes .1 to .3 ms, so it helps from about 200 rows on. For one token it can never help this way. Compiled layers with fixed weights could, but a file of 17 GB would need a second copy.
+* Input and output are IOSurfaces, the columns of the stride are padded to 64 bytes. Handing over a surface instead of copying saves 1.5 ms for each block.
+* The heat is a third of the processor's for the same work: 17 W instead of 14 W, for a quarter of the time.
+* Core ML writes to the error stream; `CFLOG_FORCE_DISABLE_STDERR=YES` before the first call ends that. An app with a signature needs `disable-library-validation` to load our library.
+* While a text is read, Core ML holds 110 MB of small allocations (the list of all operators of its language), found with `MallocStackLogging=lite` and `heap -s`. They go with the last program.
+
+**Errors of the night, in the order in which they were found. None was published.**
+1. Groups of more than 1,024 rows for one expert wrote beyond a sheet.
+2. A table of Qwen4 with 12,352 columns was cut at 12,288. All numeric tests passed, because small models have small tables. **Reading one real answer about a real document showed it.**
+3. A text too long for the memory went the old way without a word. Since then `stats()['neural']` says how many rows were helped, and the tests ask for it.
+4. The count of the memory forgot 100 MB of states, so texts of 130,000 tokens never went to the neural engine. Too low a count only showed when it was made wrong on purpose.
+5. V4's kind wrote outside its memory when a long text began in the middle of a block.
+6. On Linux with ARM processors the branch did not compile: `float16_t` in a header without the flag for it.
+7. A click on *Read all of it* was lost if the model was still loading.
+8. `/web` took an address in octal numbers for a public one.
+
+**Wrong diagnoses.** Three times I named a cause for a slow step before I had measured the whole program: too few threads, 3.6 ms per product, lost pages. The real one was the first layer, which
+reads its experts from the disk while nothing else can begin. A processor that is busy for 40 % says nothing without the clock of each core. Measure in the whole program, and change one thing.
+
+**Thoughts (`think/`)**: 14 questions with a known answer, Qwen4, 1,000 tokens at most. Without a first sentence 7 of 7 and 843 tokens on average; "write every step only once, check the result
+once" 14 of 14 and 572; a more drastic one 387, but only 11 of 14. So the careful one is in.
+
+**Quality (`quality2.py`, `oss/answer.py`)**: the way of the neural engine is at least as close to exact numbers as the one of the processor, because it adds up in half precision but
+multiplies unrounded weights and inputs, while the processor rounds inputs to 8 bits. gpt-oss was compared with the original of OpenAI in FP32: .0115 for both ways in answers of 743 tokens.
+
+**Other things that brought nothing**: starting the temperature regulator earlier; slow cores beside the neural engine (2 to 3 %); the GPU beside it (same memory, more heat).
+
+**GitHub**: a job on a Mac with an Intel processor stood still for 40 minutes and did not even react to its end; no log. The commit before had passed there 40 minutes earlier, and only
+texts and the version were new. From 3.6.1 on every file of tests has a time limit and shows where it waits.
