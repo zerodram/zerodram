@@ -32,6 +32,7 @@ void Paper::add(std::string_view s) {
     }
 }
 
+// False: it has another format.
 static bool ppm(std::string_view s, Pixels& o) {
     if (s.substr(0, 2) != "P6") return false;
     int64_t v[3] = {}; // width, height, the largest number
@@ -45,7 +46,8 @@ static bool ppm(std::string_view s, Pixels& o) {
     }
     at++; // one space
     const int64_t bytes = 3 * v[0] * v[1];
-    if (v[2] != 255 || v[0] < 1 || v[1] < 1 || v[0] > 1 << 16 || v[1] > 1 << 16 || at > s.size() || int64_t(s.size() - at) < bytes) return false;
+    if (v[2] != 255) return false;
+    if (v[0] < 1 || v[1] < 1 || v[0] > 1 << 16 || v[1] > 1 << 16 || at > s.size() || int64_t(s.size() - at) < bytes) throw std::invalid_argument(NONE);
     o.width = int(v[0]);
     o.height = int(v[1]);
     o.rgb.assign(s.begin() + int64_t(at), s.begin() + int64_t(at) + bytes);

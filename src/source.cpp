@@ -64,6 +64,11 @@ void put(int file, const char* p, int64_t n, int64_t at) {
 
 // How many experts a file has, and where their table is.
 std::pair<int64_t, int64_t> outline(int file, int64_t bytes) {
+    struct {
+        char magic[8];
+        int64_t bytes;
+    } eye; // see eye.hpp. It has no experts
+    if (pread(file, &eye, sizeof eye, 0) == ssize_t(sizeof eye) && !std::memcmp(eye.magic, "ZDEYES01", 8) && eye.bytes == bytes) return {0, 0};
     Header h;
     const bool good = pread(file, &h, sizeof h, 0) == ssize_t(sizeof h) && !std::memcmp(h.magic, "ZDARBOR", 8) && h.bytes == bytes;
     const bool large = good && h.kind >= 2 && h.experts > 0;

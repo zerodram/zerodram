@@ -1360,7 +1360,7 @@ int zd_picture(zd_model* m, int rows, int columns, const float* vectors, int64_t
     return guard([&] {
         need(m && vectors && ids && !m->guide && m->h.kind == 4 && rows > 0 && columns > 0 && rows <= 4096 / columns, "invalid arguments");
         const size_t n = size_t(rows * columns) * size_t(m->h.dim);
-        finite(vectors, int64_t(n));
+        for (size_t i = 0; i < n; i++) need(std::fabs(vectors[i]) < 65520, "a vector has numbers that do not fit into half precision");
         auto p = std::make_shared<zd::Picture>();
         p->rows = rows;
         p->columns = columns;

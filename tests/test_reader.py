@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,10 @@ import time
 import unittest
 import urllib.parse
 import zipfile
+import zlib
 from pathlib import Path
+
+import numpy as np
 
 import test_server
 from test_program import PROGRAM
@@ -210,6 +214,42 @@ class Reader(unittest.TestCase):
         self.assertSeen(page)
 
     @unittest.skipUnless(MAC, 'only macOS brings a reader for office files along')
+    def pixels(self, data, most):
+        with tempfile.TemporaryFile() as f:
+            f.write(data)
+            f.seek(0)
+            out = subprocess.run([READER, '--pixels', str(most)], stdin=f, capture_output=True, timeout=60).stdout
+        head, width, height, steps, rest = *out.split(maxsplit=4)[:4], out[out.index(b'255') + 4:]
+        self.assertEqual((head, steps, len(rest)), (b'P6', b'255', 3 * int(width) * int(height)))
+        return np.frombuffer(rest, 'u1').reshape(int(height), int(width), 3)
+
+    def test_pixels(self):
+        """What a model sees: upright, on white, and not larger than needed."""
+        page = self.pixels(self.picture, 1e7)
+        self.assertEqual(page.shape, (1684, 1190, 3))
+        self.assertGreater((page > 240).mean(), .9)
+        small = self.pixels(self.picture, 500000)
+        self.assertLessEqual(small.shape[0] * small.shape[1], 500000)
+        self.assertGreater(small.shape[0] * small.shape[1], 480000)
+        self.assertAlmostEqual(small.shape[0] / small.shape[1], 1684 / 1190, 2)
+        # a camera that was turned says so in its files
+        turned = b'Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0'
+        rotated = self.pixels(b'\xff\xd8\xff\xe1' + struct.pack('>H', len(turned) + 2) + turned + self.picture[2:], 1e7)
+        self.assertEqual(rotated.shape, (1190, 1684, 3))
+        self.assertLess(np.abs(rotated.astype('f') - np.rot90(page, -1)).mean(), 3)
+        # red, green, blue, and nothing at all, which is as white as the page
+        colours = np.array([[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [9, 9, 9, 0]], 'u1').reshape(2, 2, 4).repeat(40, 0).repeat(40, 1)
+        lines = b''.join(b'\0' + row.tobytes() for row in colours)
+        part = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+        png = b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', 80, 80, 8, 6, 0, 0, 0)) + part(b'IDAT', zlib.compress(lines)) + part(b'IEND', b'')
+        seen = self.pixels(png, 1e6)[20::40, 20::40].reshape(4, 3).astype(int)
+        self.assertLess(np.abs(seen - [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]]).max(), 12, seen)
+        with tempfile.TemporaryFile() as f:
+            f.write(b'this is no picture')
+            f.seek(0)
+            r = subprocess.run([READER, '--pixels', '1000'], stdin=f, capture_output=True, timeout=60)
+        self.assertNotEqual(r.stdout[:2], b'P6')
+
     def test_office(self):
         page, = self.read('letter.docx', docx(LINES))
         self.assertEqual(page['text'].split('\n')[:3], LINES)

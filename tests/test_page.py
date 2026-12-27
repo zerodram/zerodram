@@ -43,7 +43,7 @@ EXTRACTS = r'''
 # Conversations without a browser and without a model: the server is a stand-in that writes the same notes every time.
 AROUND = r'''
 const window = {}, document = {documentElement: {}}, sessionStorage = {getItem: () => ''}, localStorage = {getItem: () => null, setItem() {}}, indexedDB = {open: () => ({})}, log = {};
-const [foresee, awake, folded] = Array(3).fill(() => {});
+const [foresee, awake, folded] = Array(3).fill(() => {}), printed = async x => x;
 let early = null;
 '''
 COMPRESS = r'''
@@ -94,6 +94,28 @@ COMPRESS = r'''
 })();
 '''
 # Files and a question: what goes with it, and what is done bit by bit.
+SIGHT = r'''
+(async () => {
+  const {names, picture, note} = JSON.parse(require('fs').readFileSync(0)), calls = [], none = new AbortController().signal, x = fresh();
+  let known = false;
+  globalThis.fetch = async (path, o) => {
+    calls.push(path);
+    if (path === '/see') return (known = true), new Response(JSON.stringify({name: names[1], fine: false}));
+    calls.push(JSON.parse(o.body).messages);
+    return known ? new Response('{}') : new Response(JSON.stringify({error: {message: 'not seen', code: 'unknown_picture'}}), {status: 409});
+  };
+  engine = {settings: {context: 65536, eyes: true}, model: {file: 'a', thoughts: 'choice'}};
+  photos.set('p', new Blob(['P6']));
+  const n = put(x, x.at, 'user', question(x, x.at, 'What is the total?', [picture, note])), ask = () => remembered(x, n.id, none, () => call('/v1/chat/completions', {messages: history(x, n.id)}));
+  await seek(x, n, none);
+  await ask();
+  const size = weigh([picture]), chances = [chance(x, n.id)];
+  engine.settings.eyes = false;
+  bundles = new WeakMap();
+  await call('/v1/chat/completions', {messages: history(x, n.id)});
+  console.log(JSON.stringify({calls, size, chances: [...chances, chance(x, n.id)], saved: bare(said(n)).includes('\\0')}));
+})();
+'''
 READ = r'''
 (async () => {
   const {file, little, wishes} = JSON.parse(require('fs').readFileSync(0)), out = {wishes: wishes.map(wish)}, all = passages(file).map(p => p.id), none = new AbortController().signal;
@@ -279,6 +301,27 @@ class Page(unittest.TestCase):
         self.assertTrue(five['short'] and five['said'])
         self.assertGreater(five['own'], five['even'])
         self.assertEqual(sorted(five['ids'] + five['rest']), out['all'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_pictures(self):
+        """A model that sees gets the picture itself, and once more if it does not remember it. Others get what was recognised in it."""
+        names = ['zerodram:%dx%d-%016x' % x for x in ((3, 4, 1), (5, 6, 2))]
+        picture = dict(name='bill.png', picture=True, photo='p', pages=1, list=[['page 1', 'Total 42 euro']], sight=dict(name=names[0], fine=False))
+        note = dict(name='note.txt', list=[['', 'Pay it on Monday.']])
+        out = self.run_script(SIGHT, dict(names=names, picture=picture, note=note), True)
+        paths, asked = [c for c in out['calls'] if isinstance(c, str)], [c for c in out['calls'] if not isinstance(c, str)]
+        self.assertEqual(paths, ['/v1/chat/completions', '/see'] + ['/v1/chat/completions'] * 2)
+        for name, messages in zip(names, asked):
+            before, seen, after = messages[-1]['content']
+            self.assertEqual(seen, dict(type='image_url', image_url=dict(url=name)))
+            self.assertIn('bill.png', before['text'])
+            self.assertTrue('Pay it on Monday.' in after['text'] and after['text'].endswith('What is the total?'), after)
+            self.assertNotIn('Total 42', before['text'] + after['text'])
+        blind = asked[2][-1]['content']
+        self.assertTrue('Total 42 euro' in blind and 'cannot see' in blind and 'Pay it on Monday.' in blind and 'zerodram:' not in blind, blind)
+        self.assertGreaterEqual(out['size'], 12)
+        self.assertEqual(out['chances'], [.6, .6])  # thoughts come first here
+        self.assertFalse(out['saved'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_compression(self):
