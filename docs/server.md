@@ -81,13 +81,40 @@ calls `pdftotext`, `pdftoppm` (package `poppler-utils`) and `tesseract` (`tesser
 `tesseract-ocr-ita`), if they are installed. Files may come from anywhere, so on a Mac this program runs without network and can write
 nothing but its cache. No file leaves the computer, and none is stored by the server.
 
-A file counts like text: about 500 tokens per page. Files that take most of the conversation, or more than all of it, are not read as a
-whole: with every question the page gives the model the passages that have most to do with it. It looks for the words of the question, and
-for a few more that the model proposes after it has seen how the text begins, so a question in Italian finds its answer in an English
-document. Up to 4,500 tokens go with the first question and 2,500 with each of the next ones, which leave out what was given before. The
-line below the question says how many passages and which pages these are; click on it to read them. This is a search, not a reading: a
-summary of a whole book, or a question about everything that is *not* in it, needs the whole text, so choose a longer conversation in the
-panel of the engine if it fits. All of it happens on the page, without another model and without an index on the disk.
+The lines of a paragraph in a PDF become one paragraph again, and letters that fonts join (such as fi) are separated: about 3% fewer tokens to read.
+
+A file counts like text: about 500 tokens per page. Files with more than 60,000 tokens, or more than the conversation holds, are not read as a whole, unless
+you click on *Read all of it*: with every question the page gives the model the passages that have most to do with it. It looks for the words of the question,
+and for a few more that the model proposes after it has seen how the text begins, so a question in Italian finds its answer in an English document. Up to 4,500
+tokens go with the first question and 2,500 with each of the next ones, which leave out what was given before. The line below the question says how many
+passages and which pages these are; click on it to read them. This is a search, not a reading: a summary of a whole book, or a question about everything that
+is *not* in it, needs the whole text. All of it happens on the page, without another model and without an index on the disk.
+
+## Read once
+
+Reading a long text is the slow part of a chat about it. So the state of the model after a text of 2,048 tokens or more goes to the disk, and the next chat or
+the next day begins with it: 26,600 tokens are there again after 0.6 seconds. With `--tied`, as the app starts it, the server keeps up to 4 GB of these
+readings, and never more than a tenth of the free disk; the oldest ones go first. They are in `~/Library/Caches/ZeroDRAM/readings`, on Linux in
+`~/.cache/zerodram/readings`, or where `ZERODRAM_CACHE` says. Only your user can read them, but they are not encrypted, just like the chats in the browser. A
+reading belongs to its chat and goes with it. A switch in the settings turns this off, and the panel of the engine shows how much there is; a click on it
+deletes all. Temporary chats leave none. Without `--tied` it is `--readings MB`, and nothing is kept unless you ask for it.
+
+## The internet
+
+The globe below the text allows the model to look something up. It is off until somebody turns it on.
+
+1. The model reads the last messages and writes up to three searches, or that none is needed. The page shows them below the question.
+2. The server asks the HTML page of DuckDuckGo, and Wikipedia if there is no answer. It opens up to seven results, or the addresses that are in the question.
+   Pictures, scripts and cookies are not loaded.
+3. The page takes the text out of the pages and PDFs, and gives the passages that have most to do with the question to the model, up to 2,600 tokens, with
+   the date. The answer cites them with numbers, and the ones that it cites are listed below it.
+
+On a MacBook Air the first word of the answer comes after 7 to 21 seconds. DuckDuckGo refuses programs at times. What a page says is marked for the model as
+material from outside, which it should not obey, but a model can be fooled: look at the sources when it matters.
+
+**What leaves the computer:** the searches, and requests for the pages that are opened, both with your address as with every browser. No message, no file and
+no name of a model. The server opens public addresses only, over HTTPS, and nothing in the network at home, whatever a page or a model asks for. If others
+can reach the server (`--host`), it opens none.
 
 ## The chat
 
@@ -119,8 +146,8 @@ panel of the engine if it fits. All of it happens on the page, without another m
 
 ### Long chats
 
-There is a longest conversation, and a model needs time to read a long one again. For Qwen4 it has 65,536 tokens, about 120 pages, and with a
-memory limit below 3 GB less: 12,384 with 2 GB. So a chat that gets long is compressed.
+There is a longest conversation, and a model needs time to read a long one again. For Qwen4 it has 262,144 tokens, about 480 pages, and with less
+memory less: 12,384 with 2 GB. A long one also takes memory from the experts, 11 MB for 1,000 tokens. So a chat that gets long is compressed.
 
 * When 70% of the room is used and nobody waits, the model writes notes: what you want, what was decided, names, numbers, dates, code that is
   in use, what is open. It has the chat in mind at that moment and only has to write, which takes half a minute to a minute with Qwen4, and
@@ -157,7 +184,7 @@ Keys: Enter sends, Shift+Enter starts a line, Escape stops the answer, ↑ in an
 ⇧⌘O or Ctrl+Shift+O starts a new chat.
 
 **Where the conversations are.** The page stores them in the browser (IndexedDB), and the server stores nothing. The browser does not encrypt
-them. A temporary chat is forgotten when the page is closed.
+them. A temporary chat is forgotten when the page is closed. What the model has read of a long chat may be on the disk as well: see [Read once](#read-once).
 
 ## The interface for programs
 
@@ -167,12 +194,13 @@ them. A temporary chat is forgotten when the page is closed.
 | --- | --- |
 | `max_tokens: 0` | the prompt is only read. The next request that begins like it finds this in the cache, and the page uses that to read ahead |
 | `continue_final_message` | `true`: the last message, by the assistant, is the beginning of the answer, and it goes on from there |
-| `reasoning_effort` | for models that leave the choice: `none`, or nothing, answers at once, every other value begins with thoughts. Thoughts come as `reasoning_content`, apart from `content` |
+| `reasoning_effort` | for models that leave the choice: `none`, or nothing, answers at once, every other value begins with thoughts. With `low` thoughts are shorter: gpt-oss is told so, and the thoughts of the others begin with the intention to write every step only once. Thoughts come as `reasoning_content`, apart from `content` |
 | `thinking_budget` | after so many tokens of thoughts the engine ends them, at the end of a line if one comes soon, and the model writes its answer. 0: no limit |
 | `emoji` | `false`: the engine leaves out tokens with emojis, except for those that the messages of the user have |
 | `stream_options.include_progress` | while a prompt is read: pieces with `"progress": {"done": 512, "total": 2048}` in tokens |
 | `stream_options.include_usage` | the last piece has `usage`, and `zerodram` with the time to the first token and in total, passes, experts used and read, and bytes read |
 | `user` | only requests with the same value use each other's cache |
+| `store` | `false`: what is read for this request does not stay on the disk |
 
 And there is the engine itself:
 
@@ -186,6 +214,8 @@ And there is the engine itself:
 | `POST /library` | `{"get": "qwen3-30b"}` begins a download or goes on with it, with `"disk"` at most so many bytes stay on the disk. `{"light": "deepseek-v4-flash", "bytes": 104000000000}` makes a [packed or lighter copy](large.md#lighter-copies), with `"kinds": ["it", "code"]` for these texts. `{"stop": …}` stops both, `{"remove": "qwen3-30b.zdram"}` deletes the file |
 | `GET /view` | the empty frame for previews |
 | `POST /read` | the text of the document or picture in the body. The header `X-Name` has the name of the file, encoded as in an address. The answer is a line of JSON for each page, as soon as it is read: `{"page": 1, "pages": 3, "text": "…", "seen": true}`, with `seen` if the text was recognised in a picture |
+| `POST /web` | opens a public page: `{"link": "https://…", "language": "it", "seconds": 8}`. The answer is what the site has sent, unchanged, with its status, type and final address in `X-Status`, `X-Type` and `X-Link` |
+| `POST /engine/readings` | deletes the readings of a chat, `{"user": "…"}`, or all, `{"all": true}` |
 | `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it |
 | `GET /engine/experts` | one byte for each expert, layer by layer. The highest bit: in memory. The others: how many passes used it, modulo 128 |
 

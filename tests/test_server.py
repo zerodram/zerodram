@@ -331,7 +331,7 @@ class Thoughts(Server):
     def test_thoughts(self):
         """The prompt, and the two parts of the answer, against a plain implementation."""
         user, talk = '<｜User｜>', [dict(role='user', content='A'), dict(role='assistant', content='x</think>\n\nB'), dict(role='user', content='C')]
-        both, quick = 0, 'The user wants a quick answer. I will take only the steps that matter, one short line each, and check the result once.\n'
+        both, quick = 0, 'I will work through this step by step, write every step only once, check the result once, and then answer.\n'
         with zd.Model(self.model) as m:
             for effort, begin in ((None, '</think>'), ('none', '</think>'), ('low', '<think>' + quick), ('high', '<think>')):
                 prompt = f'<|im_start|>{user}A<｜Assistant｜></think>B<|im_end|>{user}C<｜Assistant｜>{begin}'

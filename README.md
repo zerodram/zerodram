@@ -3,8 +3,9 @@
 Large language models on computers with little memory. *([Italiano](README.it.md))*
 
 **Qwen4 35B, a chat model with 35 billion weights, in 4 GB of memory, or in 2. DeepSeek V4 Flash, with 284 billion, in 4 GB.** On your own
-computer, without a graphics card, without the internet after the download. On a MacBook Air, Qwen4 writes 29 tokens per second in 8 GB, 15 in
-4 GB and 5.5 in 2 GB, or 16 to 26 with the chip kept below 60 °C. DeepSeek V4 is slow in so little memory: 1.3 tokens per second in 8 GB.
+computer, without a graphics card, without the internet after the download. On a MacBook Air, Qwen4 writes 29 tokens per second in 8 GB, 15 in 4 GB
+and 5.5 in 2 GB, or 16 to 26 with the chip kept near 60 °C, and it reads a document of 50 pages in less than a minute. DeepSeek V4 is slow in so
+little memory: 1.3 tokens per second in 8 GB.
 
 **[App for the Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
 **[Program for Linux](https://github.com/zerodram/zerodram/releases/latest)** ·
@@ -12,7 +13,8 @@ computer, without a graphics card, without the internet after the download. On a
 
 ![The app: an answer of Qwen4 35B, and a map that shows which of its experts are in memory](docs/app.jpg)
 
-The memory limit changes the speed and never the answer, not by one bit. The program is 2 MB of C++ without dependencies.
+The memory limit changes the speed and never the answer, not by one bit, except after [long texts on a Mac](#how-much-memory-how-fast). The program
+is less than 5 MB of C++ without dependencies.
 
 ## The models
 
@@ -48,10 +50,16 @@ python/zerodram/zerodram serve --open
 `get` alone lists the models. A download that was interrupted goes on where it stopped, and every file is checked. On Linux there is also
 a program that is ready to run, in the [releases](https://github.com/zerodram/zerodram/releases/latest).
 
-**Files.** Drop a PDF, a scan, a photo, or a file from Word, Excel, PowerPoint or LibreOffice on the page. These models read only text, so
-ZeroDRAM reads the file for them, with the text recognition of macOS, or with Tesseract on Linux. That also happens on your computer. A model
-does not see the picture itself: it knows the words in it, and on a Mac a few words about what it shows. It reads the file while you write
-your question. Of a file that is too long, such as a book, it gets the passages that have to do with the question, and the page shows them.
+**Files.** Drop a PDF, a scan, a photo, or a file from Word, Excel, PowerPoint or LibreOffice on the page. These models read only text, so ZeroDRAM
+reads the file for them, with the text recognition of macOS, or with Tesseract on Linux. That also happens on your computer. A model does not see
+the picture itself: it knows the words in it, and on a Mac a few words about what it shows. It reads the file while you write your question, and it
+reads it once: what it has understood stays on the disk, so a chat about a long document goes on in less than a second, even the next day. Of a
+very long file, such as a book, it gets the passages that have to do with the question, and the page shows them. With one click it reads all of the
+file.
+
+**The internet, if you want it.** At first nothing leaves your computer. With the globe below the text the model may look something up: it writes
+what to search for, the page asks DuckDuckGo or Wikipedia, opens the best results, and gives the passages that matter to the model. The answer names
+its sources. The search engine and these sites see the search and your address, and nothing else of the chat.
 
 **A cool Mac.** On a notebook the app keeps the chip at 55 to 60 °C. It asks the sensors, and uses as many fast and slow cores as that allows,
 without pauses. A MacBook Air without a fan then writes 26 tokens per second with Qwen4 35B at first and about 17 in long answers. At full power it is
@@ -61,10 +69,10 @@ without pauses. A MacBook Air without a fan then writes 26 tokens per second wit
 on the disk. The others come from the network when an answer needs them, so it is the same answer. And DeepSeek V4 can have 104 instead
 of 114 GB: the same weights, packed better by your own computer.
 
-**Long chats.** A chat never gets full. When it has used 70% of its room, the model writes notes about the old messages, by itself and while
-nobody waits. Then it goes on with the notes and the last messages, and what a question needs of the old ones comes back word for word. You
-still see everything, can read the notes, and can undo it. The ring below the text shows how full the chat is. Behind it is what takes the
-room, and a button to compress at once. [How much the model remembers](docs/server.md#long-chats).
+**Long chats.** A chat never gets full. With Qwen4 it can have 262,144 tokens, about 480 pages. When it has used 70% of its room, the model writes
+notes about the old messages, by itself and while nobody waits. Then it goes on with the notes and the last messages, and what a question needs of
+the old ones comes back word for word. You still see everything, can read the notes, and can undo it. The ring below the text shows how full the
+chat is. Behind it is what takes the room, and a button to compress at once. [How much the model remembers](docs/server.md#long-chats).
 
 ## How much memory, how fast
 
@@ -83,6 +91,21 @@ A server that stays open answers eight questions, with 8 GB in version 3.2 and w
 conversations, tokenizer, program. The Activity Monitor shows less, because macOS does not count the experts in memory for the program:
 they are pages of the file. If other programs need memory, ZeroDRAM gives some of its own back and gets slower. While another program read
 large files at 2 GB per second, as a backup may do, Qwen4 wrote 7 tokens per second with 8 GB, and Qwen3 30B 16 to 31.
+
+**Long texts are read on the neural engine** of Macs with an Apple chip, from macOS 15 on. It multiplies five times as fast as the processor, and a
+long text takes little more than a third of the energy. All of the text goes through one layer after the other, so every weight comes from the disk
+once. If the limit has no room for that, the text goes in parts. In seconds, with a limit of 8 GB, and with the chip at 50 °C or less when it
+begins:
+
+| tokens | Qwen4 35B, automatic | full power | processor alone | gpt-oss 20B, automatic | full power | processor alone |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4,096 | 6.5 | 6.5 | 25 | 4.7 | 4.6 | 13 |
+| 16,384 | 23–33 | 20 | 113 | 34 | 25 | 99 |
+| 26,600 | 45 | 32 | 159 | 67 | 53 | 194 |
+| 65,536 | 144 | 83 | – | 422 | – | – |
+
+The results are not the same as those of the processor bit by bit. Both round, at different places, and the neural engine is at least as close to
+exact numbers as the processor ([measured](docs/results.md#long-texts)). `--no-neural` switches it off.
 
 **Faster with little memory:** with `--prefer 1`, or the slider in the app, a token takes the experts that are in memory already, unless another
 one is clearly better. With 3 GB, Qwen4 35B then writes 19 tokens per second instead of 11, and with 4 GB 21 instead of 15. The answers
@@ -217,10 +240,13 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
                   Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
                   no pauses, and the answers are the same
+--no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
+                  answers have the same bits as on every other computer
 --threads N       threads that work on a pass (4 to 8, by the cores and the memory)
 --context N       longest conversation in tokens (what the model allows)
 --system TEXT     instruction for the model
 --think           models that leave the choice: the answer begins with thoughts
+--brief           with shorter thoughts, for all models that think
 --thoughts N      after so many tokens of thoughts the answer begins (0: no limit)
 --no-emoji        only the emojis that you write yourself
 --temperature X   0: always the best token (0.2)      --top-p X (0.9)   --top-k N (40)
@@ -228,6 +254,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --raw             run: continue the text instead of answering
 --port N (8080)   --host ADDRESS (127.0.0.1)          --sessions N (8)  --cache MB (1024)
                   serve: conversations at once, memory for all of them. ZERODRAM_KEY: key that clients must send
+--readings MB     serve: long texts that have been read stay on the disk, up to so many MB in all, so nobody waits for the same
+                  one again (0, with --tied 4000)
 --open            serve: opens the page in the browser
 --tied            serve: ends when its standard input ends, for programs that start it
 --json            run, bench, info: for programs
@@ -270,9 +298,10 @@ The C interface is [include/zerodram.h](include/zerodram.h).
 * **A compressed model is not the original**, and no model is always right.
 * **With little memory the SSD decides the speed**, and it stays busy: with a limit of 2 GB Qwen4 35B reads about 400 MB
   per token. It only reads; the conversations are the only thing that is written. An external or old disk is much slower.
-* **Long files take time.** Qwen4 35B reads about 240 tokens per second on the MacBook Air, and Qwen3 30B 300, so ten pages take
-  about 21 or 17 seconds. The page begins with it while you write. A conversation can have 65,536 tokens with Qwen4, about 120 pages, and
-  32,768 with Qwen3. With a limit of 2 GB it is 12,384 with Qwen4. The chat page compresses a chat before that.
+* **Long files take time** the first time. On the MacBook Air Qwen4 35B reads 100 pages in about two minutes, and the processor alone, as on Linux
+  or a Mac with an Intel processor, needs three to four times as long. The page begins with it while you write. A conversation can have 262,144
+  tokens with Qwen4, 131,072 with gpt-oss and 32,768 with Qwen3. With a limit of 2 GB it is 12,384 with Qwen4. The chat page compresses a chat
+  before that.
 * **Measured** on one MacBook Air and on virtual machines with Linux. The Mac has 16 GB. The limit keeps the program within 4 GB or less there,
   but a computer that has only 8 GB was not at hand. The GPU part runs on NVIDIA GPUs only, not on that of a Mac. There is no version for
   Windows. In WSL 2 the program for Linux should work, but that was not tried.

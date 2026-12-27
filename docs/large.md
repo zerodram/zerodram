@@ -236,7 +236,8 @@ rounded here was rounded before.
   keeps what the last tokens add to it apart, and adds it up when 32 of them are complete. So a result does not depend on how a text is
   divided into passes, and the last tokens can be taken back.
 * **The other layers have an attention that chooses.** A token reads at most 2,048 earlier ones: groups of four, which an index with one key
-  for each group finds. A conversation takes 11 KB per token, a quarter of what Qwen3-30B-A3B needs.
+  for each group finds. A conversation takes 11 KB per token, a quarter of what Qwen3-30B-A3B needs. It can have 262,144 tokens. The files
+  say 65,536, because that was the longest when they were made; the program computes the missing positions from the ones that they have.
 * **A table knows about the last two and three tokens.** It has 160 million rows and more than half of all weights, but a token needs only 16
   rows. They are read from the disk as soon as the token is known, while the first layers work.
 * **Left out:** the part that sees pictures, and the one that guesses several tokens at once.

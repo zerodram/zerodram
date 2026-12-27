@@ -449,7 +449,8 @@ void Text::open(const uint8_t* p, int64_t bytes, int64_t vocab) {
         // The words that the makers of Qwen recommend.
         over[0] = tokens("Considering the limited time by the user, I have to give the solution based on the thinking directly now.\n");
         over[1] = tokens(std::string(THOUGHT) + "\n\n");
-        quick = tokens("The user wants a quick answer. I will take only the steps that matter, one short line each, and check the result once.\n");
+        // Sentences that ask for more haste make thoughts shorter still, and answers wrong.
+        quick = tokens("I will work through this step by step, write every step only once, check the result once, and then answer.\n");
     }
     for (int i = 0; i < 3; i++) {
         const std::string_view a = around[1 + 2 * i], b = around[2 + 2 * i];
