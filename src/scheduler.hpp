@@ -34,7 +34,7 @@ struct Options {
     std::vector<std::string> stop;
     bool guess = true; // false: one pass per token
     int thoughts = 0;  // most tokens of the thoughts, 0: no limit. Then the answer begins at the end of the line
-    std::optional<Plain> plain; // no emojis, except for these
+    Plain plain;       // what the answer shall not have
     bool keep = true;           // a long text may stay in a file, see shelf.hpp
     bool look = false;          // nothing is read: only how much of the prompt is known already
 };

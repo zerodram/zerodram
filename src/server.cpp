@@ -930,11 +930,12 @@ private:
             if (const Json* v = j.get(k);
                 v && !(v->type == Json::BOOL && !v->yes) && !(v->type == Json::LIST && v->list.empty()))
                 throw Refusal{400, std::string(k) + " is not supported"};
-        const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji"), *store = j.get("store");
+        const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji"), *foreign = j.get("foreign"), *store = j.get("store");
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
         o.keep = !store || store->type != Json::BOOL || store->yes;
-        if (emoji && emoji->type == Json::BOOL) emoji->yes ? o.plain.reset() : void(o.plain.emplace());
+        if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
+        o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
         const bool stream = yes(j.get("stream")), usage = so && yes(so->get("include_usage")),
                    progress = so && yes(so->get("include_progress")), think = thinks(j);
         bool more = chat && yes(j.get("continue_final_message")); // the last message has no end yet
@@ -943,7 +944,7 @@ private:
             const std::vector<Message> talk = conversation(host, j);
             more = more && (talk.back().role == "assistant" || !o.limit);
             for (const Message& x : talk)
-                if (o.plain && x.role != "assistant") o.plain->allow(x.text);
+                if (x.role != "assistant") o.plain.allow(x.text);
             prompt = m->text.prompt(talk, think, more, brief(j));
         } else {
             const Json* p = j.get("prompt");

@@ -1,4 +1,5 @@
-// Answers without emojis. Those that the user has written may come back, so that a text can still be translated or corrected.
+// Answers without emojis, and without letters that nobody expects. Those that the user has written may come back, so that a text can
+// still be translated or corrected.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -9,6 +10,24 @@
 namespace zd {
 class Plain {
 public:
+    bool pictures = false; // emojis are left out
+    bool letters = false;  // letters of a script that is new in the conversation, too, if the model is not sure of them. Models that
+                           // know many languages sometimes draw one of them in the middle of a sentence
+
+    // A script that not everybody can read, 1 to 31, or 0: Latin and Greek letters, digits, signs. Chinese and Japanese are one.
+    static int script(uint32_t c) {
+        struct Range {
+            uint32_t from, to;
+            int kind;
+        };
+        static constexpr Range range[] = {
+            {0x0400, 0x052F, 1}, {0x0530, 0x058F, 2}, {0x0590, 0x05FF, 3}, {0x0600, 0x077F, 4}, {0x0780, 0x08FF, 5}, {0x0900, 0x0DFF, 6}, {0x0E00, 0x0EFF, 7},
+            {0x0F00, 0x109F, 8}, {0x10A0, 0x10FF, 9}, {0x1100, 0x11FF, 10}, {0x1200, 0x1CFF, 8}, {0x2E80, 0x3011, 11}, {0x3040, 0x312F, 11}, {0x3130, 0x318F, 10}, {0x31A0, 0x31FF, 11},
+            {0x3400, 0x4DBF, 11}, {0x4E00, 0x9FFF, 11}, {0xA000, 0xA6FF, 8}, {0xA840, 0xABFF, 8}, {0xAC00, 0xD7FF, 10},
+            {0xF900, 0xFAFF, 11}, {0xFB1D, 0xFB4F, 3}, {0xFB50, 0xFDFF, 4}, {0xFE70, 0xFEFC, 4}, {0xFF01, 0xFF0F, 11}, {0xFF1A, 0xFF1F, 11}, {0xFF61, 0xFF9F, 11}, {0xFFA0, 0xFFDC, 10}, {0x20000, 0x3FFFF, 11}};
+        const auto i = std::upper_bound(std::begin(range), std::end(range), c, [](uint32_t v, const Range& r) { return v < r.from; });
+        return i != std::begin(range) && c <= i[-1].to ? i[-1].kind : 0;
+    }
     // Is this character a small picture? Signs that belong to texts are none: arrows, check marks, suits of cards, music.
     static bool picture(uint32_t c) {
         static constexpr uint16_t range[][2] = {
@@ -27,11 +46,24 @@ public:
         return i != std::begin(range) && c <= i[-1][1];
     }
 
-    // The emojis of this text may be used.
+    // The emojis and the scripts of this text may be used.
     void allow(std::string_view text) {
         each(text, [&](std::string_view s, bool whole) {
-            if (whole && picture(code(s)) && std::find(known.begin(), known.end(), s) == known.end()) known.emplace_back(s);
+            if (!whole) return true;
+            const uint32_t c = code(s);
+            if (picture(c) && std::find(known.begin(), known.end(), s) == known.end()) known.emplace_back(s);
+            scripts |= 1u << script(c);
             return true;
+        });
+    }
+
+    // Does this text have a letter of a script that is new? A letter of which only the beginning is there counts if most others with
+    // this beginning do.
+    bool strange(std::string_view text) const {
+        return !each(text, [&](std::string_view s, bool whole) {
+            const uint8_t c = uint8_t(s[0]);
+            const int k = whole ? script(code(s)) : c >= 0xE3 && c < 0xEA ? 11 : c >= 0xEB && c < 0xEE ? 10 : c >= 0xD0 && c < 0xD4 ? 1 : 0;
+            return !(k && !(scripts >> k & 1));
         });
     }
 
@@ -74,5 +106,6 @@ private:
     }
 
     std::vector<std::string> known;
+    uint32_t scripts = 1;
 };
 } // namespace zd

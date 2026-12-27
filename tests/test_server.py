@@ -510,6 +510,24 @@ class Exchange(unittest.TestCase):
         self.assertNotIn(smile, answer([dict(role='user', content='what is \u2705?')], temperature=0, emoji=False))
         self.assertNotIn(smile, answer([*talk, dict(role='assistant', content=smile), *talk], temperature=0, emoji=False))
 
+    def test_letters(self):
+        """Letters of a script that the conversation does not have come only if the model is sure of them."""
+        han, talk = [chr(0x4e00 + 37 * i) for i in range(200)], [dict(role='user', content='hi')]
+        synthetic.harmonic(self.dir / 'g.zdram', np.random.default_rng(1), more=[*'abc', *han])
+        self.change(model='g.zdram')
+
+        def answer(messages=talk, count=5, **k):
+            return json.loads(Server.call(dict(messages=messages, max_tokens=count) | k)[1])['choices'][0]['message']['content']
+
+        def some(**k):  # after a c the model is sure of the first one
+            return sum(any(c in han for c in answer(temperature=2, top_k=1000, top_p=1, seed=seed, **k).split('c')[0]) for seed in range(60))
+        self.assertGreater(some(), 4)
+        self.assertEqual(some(foreign=False), 0)
+        self.assertGreater(some(foreign=False, messages=[dict(role='user', content=f'what is {han[7]}?')]), 4)
+        self.assertEqual(some(foreign=False, messages=[*talk, dict(role='assistant', content=han[7]), *talk]), 0)
+        for k in (dict(temperature=0), dict(temperature=.5, seed=1)):  # it is sure
+            self.assertEqual(answer(count=9, foreign=False, **k), 'xyabc' + ''.join(han[:4]))
+
     def test_experts(self):
         about = self.change(model='c.zdram')['model']
         for _ in range(100):

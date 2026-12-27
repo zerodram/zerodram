@@ -2,6 +2,7 @@
 #include "power.hpp"
 #include "session.hpp"
 #include "shelf.hpp"
+#include <bitset>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -1000,16 +1001,30 @@ void Scheduler::pass() {
 int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const float* score) {
     const Answer& a = *s.answer;
     const int k = a.o.temperature <= 0 ? 1 : a.o.top_k;
-    if (!a.o.plain) return choose(id, score, k, a.o, s.tokens.size());
+    const Plain& plain = a.o.plain;
+    if (!plain.pictures && !plain.letters) return choose(id, score, k, a.o, s.tokens.size());
     uint32_t good[MOST];
     float best[MOST];
     std::string text;
     int n = 0;
     const auto sift = [&](const uint32_t* v, const float* w, int count) {
+        std::bitset<MOST> odd;
+        if (plain.letters && k > 1) { // as sure as this: more than half of all chances
+            double all = 0, some = 0;
+            for (int i = 0; i < std::min(count, k); i++) {
+                const double p = std::exp(double(w[i]) - double(w[0]));
+                text.clear();
+                m->text.decode(v[i], text);
+                all += p;
+                if ((odd[size_t(i)] = plain.strange(text))) some += p;
+            }
+            if (some > .5 * all) odd.reset();
+        }
         for (int i = n = 0; i < count && n < k; i++) {
+            if (odd[size_t(i)]) continue;
             text.clear();
             m->text.decode(v[i], text);
-            if (!a.o.plain->fits(a.text, text)) continue;
+            if (plain.pictures && !plain.fits(a.text, text)) continue;
             good[n] = v[i];
             best[n++] = w[i];
         }
@@ -1036,6 +1051,7 @@ void Scheduler::add(Seat& s, int64_t t) {
         finish(s, Answer::STOP);
         return;
     }
+    if (a.o.plain.letters && a.text.size() > before) a.o.plain.allow(std::string_view(a.text).substr(before - std::min<size_t>(before, 3))); // it was sure of them
     s.push(t);
     size_t longest = 0, cut = std::string::npos;
     for (auto& x : a.o.stop) longest = std::max(longest, x.size());

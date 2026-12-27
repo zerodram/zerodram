@@ -160,7 +160,7 @@ struct Arguments {
                 continue;
             }
             if (k == "--no-emoji") {
-                o.plain.emplace();
+                o.plain.pictures = true;
                 continue;
             }
             if (k == "--open") {
@@ -421,7 +421,7 @@ int chat(Host& h, Arguments& a) {
         Options o = a.o;
         if (!a.seeded) o.seed = std::random_device{}();
         for (const Message& x : talk)
-            if (o.plain && x.role == "user") o.plain->allow(x.text);
+            if (x.role == "user") o.plain.allow(x.text);
         std::string text;
         try {
             const auto x = s.ask(std::move(p), o);
@@ -462,7 +462,7 @@ int run(Host& h, Arguments& a) {
         p = prompt(m, a, {{"user", valid(a.text), shown(m, a.images)}});
     Options o = a.o;
     if (!a.seeded) o.seed = std::random_device{}();
-    if (o.plain) o.plain->allow(a.text);
+    o.plain.allow(a.text);
     const auto x = s.ask(std::move(p), o);
     if (a.json) {
         std::string t;
