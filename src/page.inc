@@ -1125,7 +1125,7 @@ const kept = new Promise(done => {
 const photos = new Map(), stored = new Set(); // f.photo -> the picture, those of this window
 const frame = (id, picture) => kept.then(db => { // as bytes: a private window cannot keep a Blob
   const all = db?.transaction('pictures', 'readwrite').objectStore('pictures');
-  picture ? all?.put(picture, id) : all?.delete(id);
+  picture ? all?.put(picture, id) : id ? all?.delete(id) : all?.clear();
 }).catch(() => {});
 const photo = async id => photos.get(id) || await kept.then(db => db && new Promise(done => {
   const r = db.transaction('pictures').objectStore('pictures').get(id);
@@ -1290,6 +1290,7 @@ const weigh = own => own.reduce((n, f) => n + sized(f), 0);
 const spare = (x, up) => engine.settings.context - (settings.press ? Math.min(4500, total(x, up)) : total(x, up)) - Math.min(4096, .25 * engine.settings.context); // room for files. Old messages may be compressed
 const lengthy = (x, up, own) => weigh(own) > Math.min(spare(x, up), own.every(f => f.whole) ? 1 / 0 : AHEAD);
 const books = (x, up) => [...new Set(path(x, up).flatMap(o => o.files || []))];
+const chance = (x, up) => !settings.think && books(x, up).some(sees) ? Math.min(settings.temperature, .3) : settings.temperature; // what a picture shows is no matter of chance
 const seen = (x, up, more = []) => { // file -> the passages of it that the model has in the conversation
   const out = new Map(), add = p => {
     const f = p.file || p, ids = p.file ? own(p) : p.ids || !p.keys && !p.earlier && passages(f).map(i => i.id);
@@ -1834,7 +1835,7 @@ async function answer(x, up, first, more) { // more: this answer goes on
     await catchUp(JSON.stringify(history(x, up.id)), me, n);
     const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
       messages: [...history(x, up.id), ...(more ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!more,
-      stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: settings.temperature, top_p: settings.top_p,
+      stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: chance(x, up.id), top_p: settings.top_p,
       top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...seed, ...effort(up),
     }, stop.signal));
     for await (const j of events(r)) {
@@ -3304,6 +3305,7 @@ $('side').append(h('header', {}, logo(), h('b', {class: 'grow'}, 'ZeroDRAM'), to
   h('button', {id: 'new', type: 'button', class: 'entry', onclick: () => select(fresh())}, icon('add'), t('new')), h('button', {id: 'shop', type: 'button', class: 'entry', onclick: () => go('models')}, icon('shelf'), t('models'), h('span', {id: 'loading', class: 'num'})), h('input', {id: 'find', type: 'search', placeholder: t('find'), 'aria-label': t('find'), oninput: list}), h('div', {id: 'talks'}),
   h('footer', {}, tool('sun', t('look'), () => look(true)), tool('bin', t('wipe'), () => show(t('wipe'), h('div', {class: 'in'}, h('p', {}, t('sure')), h('button', {type: 'button', class: 'main', onclick: () => {
     if (store) shelf().clear();
+    frame();
     forget({all: true});
     talks.forEach(x => x.temporary = true);
     talks.clear();
