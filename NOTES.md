@@ -752,3 +752,86 @@ multiplies unrounded weights and inputs, while the processor rounds inputs to 8 
 
 **GitHub**: a job on a Mac with an Intel processor stood still for 40 minutes and did not even react to its end; no log. The commit before had passed there 40 minutes earlier, and only
 texts and the version were new. From 3.6.1 on every file of tests has a time limit and shows where it waits.
+
+## 3.6.1: waiting, heat, guesses (Dec 27, 09:00 to 21:00; scripts in `v361/`, branch next)
+
+What is in the program stands in `docs/`. Here is what else was found, and what went wrong.
+
+**Where the waiting came from (`lag/`, `doc/`, `far/`)**
+* The whole computer was slow because the engine had filled its memory: the system had packed 7.9 GB of other programs, and every click had to unpack some of it. The buffer for experts now grows only
+  into memory that nobody needs, and gives back when the system unpacks more than 16 MB in a quarter of a second. Then .4 GB were packed. The price: right after that Qwen4 is up to 28% slower.
+* Reading ahead warms the chip. The heat control then slowed the engine down exactly when the question came. Now it knows who waits.
+* Apple's text recognition is prepared once for every new program, 28 s. Two processes that did this at the same time got errors, and each picture left 3 MB in the cache.
+* With 8.59 GB as the limit the memory went up to 9.01 GB for tenths of a second if every message brought a page. Now 8.62 at most.
+* WebKit: `Blob.stream()` fails above 128 MB, there are six connections per host, and the timers of a page that nobody sees tick once a second: a time measured in a hidden window is wrong.
+* Reading weights ahead with a third thread, or more of them at once, brought nothing: 28.0 and 28.1 tokens per second.
+
+**What limits one token (`pre/`)**: a pass of 25.8 ms has 7.44 ms of experts. For each thread that is 5.68 ms of products, .83 ms of waiting for the disk, .10 of floats. 90% busy. The same panel once more, from the
+first cache, is only 8 to 10% faster, and prefetching 512 to 4,096 bytes ahead changes nothing. So it is arithmetic: unpacking the weights. Neither the memory nor the division into tasks.
+
+**Two rows at once (`two/`)**: 1.21 to 1.26 times one row on a fast core, in the whole model 1.33 at full power and 1.38 to 1.46 with `cool`; before 1.55. It only worked when everything stayed in registers. The
+small cores need short chains of dependent steps, so the parities are made from lanes that nothing has changed yet. In one giant function the compiler ran out of registers: a function for each size.
+The first measurements of the ratio were wrong, because my loop took rows back and read them again.
+
+**Heat (`small/`, `lag/`)**: one thread in a higher class raises the clock of all fast cores. With all of them in the same step: 18.1 instead of 17.2 tokens per second at 58 °C, .290 instead of .380 J. The quiet class
+has 65% of the full speed for a third of the power. With `auto` the same answer varies by 30% between two runs. So variants are compared in alternating blocks with `full` or `cool`.
+
+**The layer that guesses (`scout/`)**
+* Its files do not say how the state of the model enters. Found by trying on five answers: the four branches after the last layer are added up, divided by 4. Without the division 66.6% of its guesses were right,
+  with it 77%, with our table of 65,536 tokens 72.9%, after rounding 71.5%.
+* Its probabilities are honest: of the guesses with .65, 60% are right, with .85 74%, with .94 92%. The scheduler can rely on them.
+* Making it smaller costs too much: with 4 of 8 experts for a token 62.6 instead of 66.6%, with 2 56.4, with 1 44.2, without 38.2. With the 128, 64 or 32 experts that are used most 63.7, 58.2, 54.6. (Before the division by 4.)
+* What it can bring depends on the price of the second row: with 1.55 times 0 to 15%, with 1.33 11 to 32%, with 1.2 19 to 43%, depending on the text.
+* A token of the text as another candidate would bring 73 to 75.5%. Not in the program.
+* The first table, from the texts of macOS, was good for English and programs, 98% of the tokens, and weaker for Italian: 85 to 93%.
+* **Times that learn wrongly.** The scheduler measures passes with 1, 2, 3 .. rows. After a cold start the first passes wait for the disk. A pass with two rows then looked as cheap as one with a single row, so guesses were
+  tried that did not pay: 347 tried, 87 right. When another program took memory back it was the other way round: 9 guesses in 397 passes. Now passes with one row say how fast the computer is, and the others only what
+  their size costs against that.
+
+**The layer that guesses learns (`again/`)**, everything in numpy on the MacBook Air. Five answers that it never saw, guesses that are right for the first, second and third token of a line, and how many tokens a line of three brings:
+
+| | first | second | third | together |
+| --- | --- | --- | --- | --- |
+| original weights, table from the texts of macOS | .722 | .670 | .663 | 1.53 |
+| original weights, table from the model's own answers | .746 | .688 | .684 | 1.61 |
+| trained with 28,000 tokens | .768 | .699 | .687 | 1.68 |
+| trained with 67,000 tokens, 16,000 of them answers | .764 | .700 | .693 | 1.67 |
+
+* The table: every token counts that is among the best 64 of the model anywhere in an answer, and the fourth root of how often instead of how often. Tested with texts that were not counted, Italian goes from 92.0 to 97.5%.
+  With the plain counts 94.9%.
+* Answers teach more than other text (loss 1.26 → .84 with 16,000 tokens of answers, 1.00 with 11,500 of other texts), but cost several times as much to make: 25 tokens per second at 58 °C, against 85 when it only reads.
+  After 28,000 tokens more of them hardly help. What is left is what a single layer cannot know.
+* Steps of .001 of the size of a matrix are good, .002 are worse (loss .80 instead of .76). The experts need no memory for their steps: rows are divided by the usual sizes of inputs and gradients, all experts together.
+* Teaching the second and third guess of a line from the layer's own states, with the first right one taken as given, costs three times as much time and is why the later ones do not fall behind.
+* Rounding with the settings of the original weights: 78.5 → 77.3% (before 72.9 → 71.5). With steps five times as large the file has 48 MB, and 60.9% are right.
+* **How to draw.** One random number for all tokens, in the order of the scores: 74.4% of the guesses agree with what the model draws at a temperature of .6, and 70.3% at 1. The most likely token without any dice: 76.2 and 75.4%.
+  A time for every token (Gumbel): 76.1 and 73.7%, and if the layer that guesses uses half of the temperature 76.9 and 76.8%. It is less sure than the model, so it should be bolder. That is in the program.
+* Its probabilities stay honest after the training, for answers it has not seen (offset .09 and -.05). With texts of the training among the tests the offset looked like .7, the scheduler tried too many guesses, and the speed fell from 36.6 to 36.0.
+* 8.6 GB for the model and 8 GB for the training do not fit at the same time.
+
+**A download that never ended (`hang2/`)**: a small file with a wrong checksum hung in one of eight cases, in 3.6.0 as well. Pieces that had arrived and were thrown away again were counted twice. 160 times without a fault since then.
+
+**Letters that arrive in pieces**: a token can end in the middle of a letter. The server sent a replacement character for each of its bytes when an answer stopped there. Now what is no whole letter waits, or is left out at the end.
+
+**Short summaries (`doc/`)**: "in five points" does not need 22,000 tokens. The passages that together hold the most of the words that come up again and again, the beginning of the file among them, 5,000 tokens: 10 instead of 49 s, and
+all topics are there. A greedy cover. Without the rule that a word everywhere says nothing it only took headings.
+
+**Another project's cache and the graphics unit (`metal/`)**, for the question whether version 4 should compute there. [MoEShift](https://github.com/davide-troiani/moeshift) (MIT) runs Qwen4-35B-A3B in 3 bits on the GPU of a Mac and keeps two
+groups of experts for every layer: those used last, and protected ones. None of its code is here. Its rule and ours were run over the same choices, 15 texts of 1,536 tokens, experts read per token:
+
+| experts in memory | 819 | 1,365 | 1,989 (4 GB) | 3,510 (6 GB) | 5,850 (8.6 GB) |
+| --- | --- | --- | --- | --- | --- |
+| used last | 100.7 | 69.9 | 45.8 | 18.9 | 4.2 |
+| two groups for each layer | 91.5 | 63.7 | 44.6 | 20.1 | 5.5 |
+| ZeroDRAM, uses with a half-life of 8 tokens, all layers together | 99.0 | 64.7 | 44.2 | 18.6 | 4.2 |
+| who knew the future | 55.5 | 34.0 | 21.3 | 7.7 | 1.6 |
+
+* A sum of a short and a long memory, 4 tokens + .1 times 64, and a clock for each layer: 4 to 8% fewer reads, 1 to 2% more speed. Not in the program.
+* A token of Qwen4 takes 30.3 ms and 3.2 for the choice of the word. The experts are 12.1 of it. So a GPU that has only the experts wins little, and each of 40 layers would wait .08 to .16 ms for it. It is everything or nothing.
+* All products of a token (1.49 GB of matrices and .48 GB of experts, `token.mm`, the sums are the same integers) on the 8 cores of the GPU of a MacBook Air M4: 25.7 to 28.1 ms. The processor needs about as long. The GPU reads at most
+  95 GB/s (`wide.mm`), so no program can do it in less than 21 ms: 48 tokens per second are the end for these weights without guesses.
+* But it needs less energy: 10.1 W and .26 J for the products of a token. The processor needs .50 J for a whole token at full power and .36 J at 7 W, 19 tokens per second, 57 to 61 °C. After a minute at 38 tokens per second the GPU had 64 °C.
+  The two counters are not the same, but the temperatures agree with them. An estimate for long answers at the same temperature: a quarter to 40% more. All of the pass has to be written again for that.
+* Two people measured MoEShift on small Macs: 15 to 20 tokens per second on a MacBook Air M4 with 24 GB (issue 23, version alpha 8), 27.7 on an M1 Pro with 16 GB (issue 33, alpha 13). ZeroDRAM 3.6.1 on a MacBook Air M4 with 16 GB: 36 for answers of 200 tokens, 21 to 23 for long ones.
+
+**Wrong on the way**: a comparison in the hidden window of the app (answers of different lengths); a comparison with an old server that still answered on the port; a test with an identity matrix that is no valid file.
