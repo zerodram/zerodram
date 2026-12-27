@@ -4,7 +4,8 @@
 //   ZeroDRAM                      the app
 //   ZeroDRAM --icon FOLDER        draws the icon in all sizes
 //   ZeroDRAM --picture FILE.png [SCRIPT [WIDTH HEIGHT]]   for tests: starts everything, runs a script in the page (or takes its
-//                                 text), writes the result, saves a picture and ends
+//                                 text), writes the result, saves a picture and ends. The file ZERODRAM_OPEN is what somebody
+//                                 has chosen when the page asks for one
 #import <Cocoa/Cocoa.h>
 #import <IOKit/ps/IOPSKeys.h>
 #import <IOKit/ps/IOPowerSources.h>
@@ -314,6 +315,7 @@ int icon(NSString* folder) {
     runOpenPanelWithParameters:(WKOpenPanelParameters*)p
               initiatedByFrame:(WKFrameInfo*)__unused f
              completionHandler:(void (^)(NSArray<NSURL*>*))done {
+    if (const char* const own = self.picture ? getenv("ZERODRAM_OPEN") : nullptr) return done(@[[NSURL fileURLWithPath:@(own)]]); // for tests
     NSOpenPanel* const o = [NSOpenPanel openPanel];
     o.allowsMultipleSelection = p.allowsMultipleSelection;
     [o beginSheetModalForWindow:window completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];

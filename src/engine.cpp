@@ -451,7 +451,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     const auto padded = [](int64_t n) { return (n + R - 1) / R * R; };
     // Hybrid models: numbers of the four branches, those of a recurrence and of an attention.
     constexpr int64_t UNIT = FlowShape::UNIT;
-    int64_t four = 4 * h.dim, flows = 0, looks = 0;
+    int64_t four = 4 * h.dim, flows = 0, looks = 0, limit = 0;
     if (mixed) {
         std::memcpy(&hy, top + sizeof h, sizeof hy);
         need(h.experts && four <= GROUPS * 4 && hy.rank > 0 && hy.rank <= GROUPS * 4 && hy.rank % R == 0 && hy.keys > 0 &&
@@ -913,6 +913,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
                                                              : h.layers * ((int64_t(usual) + PAGE - 1) / PAGE * PAGE));
         }
         if (memory < 0) return;
+        limit = std::max(memory, least);
         // A megabyte of the table of guesses saves more time than one of the weights.
         if (h.guess && memory - least >= stop - last) {
             memory -= stop - last;
@@ -1074,8 +1075,19 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         resident = room(rest) + vectors + held.n + hints.n;
         feed.reset(new Feed(f.n, piece, slots));
         f.n = -1;
-        purse.fill(unused, store.get());
+        purse.fill(unused, store.get(), limit);
     }
+}
+
+void zd_model::level() {
+    static constexpr int64_t STEP = 4 << 20;
+    if (way && !way->idle()) return; // it lends and gives back by itself
+    const int64_t under = purse.under();
+    if (under < 0) {
+        const size_t more = size_t((-under / STEP + 1) * STEP);
+        if (purse.spare() > 8 * more && purse.lend(more)) extra += more; // else conversations need it
+    } else if (extra && under > 8 * STEP)
+        purse.give(std::exchange(extra, 0));
 }
 
 // Is this expert with so many bytes what the converter has written, and do its kernels stay inside of it? The checksums of a

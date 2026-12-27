@@ -10,15 +10,18 @@ class Store;
 
 class Purse {
 public:
-    void fill(int64_t unused, Store* store);
+    void fill(int64_t unused, Store* store, int64_t limit = 0);
     size_t spare() const;
     // False: there is not so much. Nobody may call this during a pass.
     bool lend(size_t bytes);
     void give(size_t bytes);
+    // What the experts can have more until the whole program, as the system counts it now, is at the limit. Less than 0: it is above.
+    int64_t under() const;
 
 private:
     mutable std::mutex lock;
     size_t left = 0, owed = 0; // owed: to the experts
+    int64_t limit = 0;
     Store* experts = nullptr;
 };
 } // namespace zd

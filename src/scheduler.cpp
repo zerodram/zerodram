@@ -194,6 +194,10 @@ void Scheduler::work() {
         try {
             admit();
             pass();
+            if (const double t = now(); t > levelled + 1) {
+                levelled = t;
+                m->level();
+            }
         } catch (const std::exception& e) {
             for (auto& s : seat)
                 if (s->answer) finish(*s, Answer::FAILED, e.what());

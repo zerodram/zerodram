@@ -225,6 +225,7 @@ private:
     // of a token. The last one is in `pace` if the table of all tokens comes from the disk.
     double pace[16] = {}, step = 0, glance = 0;
     int wide = 7; // look for so many guesses for an answer, more than were worth a try lately
+    double levelled = 0; // when the memory was compared with the limit
     // Results of a pass, and the best tokens after its rows. Kept, so the heap stays small.
     std::vector<float> states, asked, scores;
     std::vector<uint32_t> found;

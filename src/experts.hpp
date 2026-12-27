@@ -20,6 +20,7 @@
 #include "habits.hpp"
 #include "model.hpp"
 #include "source.hpp"
+#include "system.hpp"
 #include "tight.hpp"
 #include "uses.hpp"
 #include <chrono>
@@ -104,6 +105,11 @@ public:
         weigh();
         return peak;
     }
+    // What the process will have beside the memory that the system counts for it now, once the buffer is full.
+    size_t coming() const {
+        std::lock_guard<std::mutex> g(lock);
+        return (base && buffer.n ? used * size_t(PAGE) : view ? READERS * widest : 0) + (all > used ? (all - used) * size_t(PAGE) : 0);
+    }
 
     // For every expert whether it is in memory (128) and how many passes have used it, modulo 128. With this order of
     // the experts in the file, [layers][experts].
@@ -178,6 +184,7 @@ private:
     void weigh();
     void empty(int f);
     void leave(std::unique_lock<std::mutex>&);
+    bool there(int id) const;
     void ask(int id);
     bool firm(int id);
     void loose(int id);
@@ -223,7 +230,9 @@ private:
     size_t away = 0;                     // pages that the system has got back
     using Clock = std::chrono::steady_clock;
     static Clock::time_point now();
-    size_t pressure(Clock::time_point);
+    // Is the buffer so large that other programs feel it?
+    bool grand() const { return (all + away + lent[TALKS] + lent[VIEWS] + lent[ROWS]) * size_t(PAGE) > MODEST; }
+    size_t pressure(Clock::time_point, const Neighbours&);
     void breathe();
     Clock::time_point look{}, calm{};    // the next time to look at the system, the last time that it needed memory
     Clock::time_point ended = now();     // of the last pass
@@ -234,7 +243,8 @@ private:
     Clock::time_point since{};
     static constexpr float FIRST = 4; // tokens: the usual uses count so much at the start
     static constexpr int QUIET = 10;
-    static constexpr std::chrono::minutes PAUSE{5};
+    static constexpr std::chrono::seconds PAUSE{30};
+    static constexpr size_t MODEST = 512 << 20;
     static constexpr uint32_t RECENT = 250; // ms: the system does not take pages that were used just now
     static constexpr size_t STRIDE = 1 << 20; // so much of a packed expert is read at once
     static constexpr std::chrono::milliseconds STEP{100};

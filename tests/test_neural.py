@@ -119,7 +119,7 @@ class Neural(unittest.TestCase):
         """If the memory limit has no room for a whole text, it goes through the layers in parts, each of them after the tokens before it."""
         many = 12000
         ids = tokens(5, many + 8)
-        for make, shape, first in ((hybrids.hybrid, HYBRIDS['mixed'], 170), (synthetic.large, LARGE['experts'], 165), (synthetic.deep, DEEP['older'], 280)):
+        for make, shape, first in ((hybrids.hybrid, HYBRIDS['mixed'], 234), (synthetic.large, LARGE['experts'], 229), (synthetic.deep, DEEP['older'], 344)):
             with self.subTest(kind=make.__name__):
                 make(self.path / 'parts.zdram', 60, calm=True, positions=1 << 14, **shape)
                 with zd.Model(self.path / 'parts.zdram', 1, 0, 1) as m:

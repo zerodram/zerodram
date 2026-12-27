@@ -28,6 +28,7 @@ jobs:
           - {os: ubuntu-24.04, cxx: g++, share: 1/2}
           - {os: ubuntu-24.04, cxx: g++, share: 2/2}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
       CXX: ${{ matrix.cxx }}
     steps:
@@ -46,6 +47,7 @@ jobs:
       - run: python -m pip install . && cd / && python -c "import zerodram; print(zerodram.__file__)"
   linux: # the programs for download, for Linux from 2022 on
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +70,7 @@ jobs:
           path: ZeroDRAM-linux-*.tar.gz
   checked: # address, undefined behaviour and thread checks of the program itself
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

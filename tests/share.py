@@ -12,6 +12,10 @@ PLAIN = dict(test_source=263, test_engine=257, test_gpu=238, test_light=234, tes
              test_packed=53, test_server=45, test_files=27, test_text=22, test_reader=21, test_program=19, test_tools=18,
              test_page=12, test_app=9, test_shelf=20, test_web=9, test_neural=60)
 PACKED = dict(test_engine=259, test_source=256, test_light=209, test_deep=90, test_hybrid=55)
+# A test that waits for ever shows where, and does not keep the others waiting
+RUN = """import faulthandler, sys, unittest
+faulthandler.dump_traceback_later(1200, exit=True)
+unittest.main(None, argv=['share', '-v', sys.argv[1]])"""
 
 
 def shares(parts):
@@ -29,6 +33,6 @@ if __name__ == '__main__':
     for _, name, packed in shares(parts)[share - 1]:
         print(f'\n== {name}' + ' with packed experts' * packed, flush=True)
         env = {k: v for k, v in os.environ.items() if k != 'ZERODRAM_STORAGE'} | ({'ZERODRAM_STORAGE': '1'} if packed else {})
-        if subprocess.run([sys.executable, '-m', 'unittest', '-v', name], env=env).returncode:
+        if subprocess.run([sys.executable, '-c', RUN, name], env=env).returncode:
             failed.append(name + ' (packed)' * packed)
     sys.exit('failed: ' + ', '.join(failed) if failed else 0)

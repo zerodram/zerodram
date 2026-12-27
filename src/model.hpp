@@ -415,6 +415,7 @@ struct zd_model {
     std::unique_ptr<zd::Aide> aide;   // some of the experts, on a GPU
     std::unique_ptr<zd::Store> store; // the experts
     zd::Purse purse;                  // with a memory limit: what conversations and long texts can use
+    size_t extra = 0;                 // of it for what nobody has counted, see level()
     std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts. It goes before these two
     bool asked = false;               // whether there is one
     std::atomic<int64_t> helped{0};   // tokens
@@ -505,6 +506,9 @@ struct zd_model {
     void stretch(int64_t positions);
     // graphics: a GPU will compute. If it has all weights, files of kind 2, only experts stay in memory.
     void open(const char* path, int64_t memory, bool graphics = false);
+    // Compares the memory of the whole program, as the system counts it, with the limit. The experts give what is too much, for
+    // example for the heap of the system's libraries. Not during a pass.
+    void level();
     zd_model();
     ~zd_model();
 };

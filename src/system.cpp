@@ -2,6 +2,7 @@
 #ifdef __APPLE__
 #include <algorithm>
 #include <mach/mach.h>
+#include <sys/resource.h>
 #include <sys/sysctl.h>
 #else
 #include <fstream>
@@ -38,6 +39,22 @@ int64_t unused() {
     if (sysctlbyname("vm.page_free_count", &pages, &n, nullptr, 0) || sysctlbyname("hw.memsize", &all, &k, nullptr, 0)) return 0;
     return std::max<int64_t>(0, int64_t(pages) * int64_t(vm_kernel_page_size) - all / 8);
 }
+
+Neighbours neighbours() {
+    static const mach_port_t host = mach_host_self();
+    vm_statistics64_data_t v{};
+    mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
+    int64_t all = 0;
+    size_t k = sizeof all;
+    if (host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&v), &n) != KERN_SUCCESS ||
+        sysctlbyname("hw.memsize", &all, &k, nullptr, 0))
+        return {};
+    const auto bytes = [](int64_t pages) { return pages * int64_t(vm_kernel_page_size); };
+    return {bytes(int64_t(v.free_count) + v.purgeable_count) - all / 16, bytes(v.external_page_count),
+            bytes(int64_t(v.decompressions) - info().decompressions), true, all / 16};
+}
+
+void patient(bool yes) { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, yes ? IOPOL_UTILITY : IOPOL_DEFAULT); }
 #else
 static int64_t info(const char* file, std::string_view key) {
     std::ifstream f(file);
@@ -60,5 +77,7 @@ bool exhausted() {
 }
 
 int64_t unused() { return 0; }
+Neighbours neighbours() { return {}; }
+void patient(bool) {}
 #endif
 } // namespace zd

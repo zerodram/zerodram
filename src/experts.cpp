@@ -1,6 +1,5 @@
 // See experts.hpp.
 #include "experts.hpp"
-#include "system.hpp"
 #include <algorithm>
 #include <cstring>
 #include <numeric>
@@ -18,6 +17,7 @@ struct Store::Desk {
     Tight pack;
     Map copy;          // if the file is not mapped
     bool left = false; // it has stopped before the end, see vain()
+    bool calm = false; // it reads what nobody has asked for
 };
 
 Store::Store(int fd, const uint8_t* mapped, const ExpertFile* f, int count, int perLayer, size_t size, size_t least,
@@ -62,6 +62,21 @@ Store::Store(int fd, const uint8_t* mapped, const ExpertFile* f, int count, int 
     usual.resize(size_t(count));
     std::iota(usual.begin(), usual.end(), 0);
     std::stable_sort(usual.begin(), usual.end(), [&](int a, int b) { return worth[size_t(a)] > worth[size_t(b)]; });
+    // At first it takes what nobody else needs: free memory, and what is still there from the last time. The rest comes little by
+    // little, see breathe(). Otherwise the system would have to pack gigabytes of other programs at once, and all of them
+    // would stand still.
+    if (Neighbours others = neighbours(); others.known && grand()) {
+        size_t now = 0;
+        for (const int id : usual) {
+            if (!there(id)) others.room -= int64_t(entry[size_t(id)].size) * PAGE;
+            if (others.room < 0 || (now += entry[size_t(id)].size) >= all) break;
+        }
+        if (now = std::max({now, stays(TALKS), MODEST / size_t(PAGE)}); now < all) {
+            away = all - now;
+            all = now;
+            most = int(all / width) - READERS;
+        }
+    }
     for (int i = 0; i < READERS; i++) {
         desk.emplace_back(new Desk);
         if (form && !view) desk.back()->copy = Map(widest);
@@ -344,9 +359,10 @@ Store::Clock::time_point Store::now() {
 // How many pages the buffer should give back. The system takes pages away from its programs when it needs memory: as many as
 // it has taken since the last time, and three times more so that it can stop. A few now and then are normal. While the
 // buffer fills up, the system only makes room for it: then it is enough that it does not get larger, which is one page.
-// Pages of the file are taken before those of programs: then only the word of the system counts.
-size_t Store::pressure(Clock::time_point now) {
-    const int64_t n = (base ? 0 : displaced()) + feigned.load(std::memory_order_relaxed), taken = seen < 0 ? 0 : n - seen;
+// Pages of the file are taken before those of programs. Then it counts what other programs need again soon after the system
+// has packed it: they are slow because of this buffer.
+size_t Store::pressure(Clock::time_point now, const Neighbours& others) {
+    const int64_t n = (base ? 0 : displaced()) + others.back + feigned.load(std::memory_order_relaxed), taken = seen < 0 ? 0 : n - seen;
     const double steps = std::clamp(std::chrono::duration<double>(now - since) / STEP, 1., 10.);
     const size_t whole = all + away, more = used - std::min(used, before);
     seen = n;
@@ -365,7 +381,8 @@ void Store::breathe() {
     const auto now = Store::now();
     if (now < look) return;
     look = now + STEP;
-    if (const size_t n = pressure(now)) {
+    const Neighbours others = grand() ? neighbours() : Neighbours{};
+    if (const size_t n = pressure(now, others)) {
         if (std::exchange(grown, false)) patience = std::min(2 * patience, std::chrono::seconds(64 * QUIET));
         const bool still = now - calm < std::chrono::seconds(3);
         calm = now;
@@ -393,9 +410,11 @@ void Store::breathe() {
         return;
     }
     if (!away && may >= all) return;
-    // Memory that nobody uses can be taken soon.
-    const size_t step = (all + away) / 64 + 1, free = away && now - calm > std::chrono::seconds(2) ? size_t(unused()) / size_t(2 * PAGE) : 0;
-    if (free < step && now - calm <= patience) return;
+    // Memory that nobody uses can be taken soon. If there is none, the system finds old pages of files, as long as it is not
+    // hurried, and as long as there are some.
+    const int64_t room = others.known ? others.room : unused();
+    const size_t step = (all + away) / 24 + 1, free = away && now - calm > std::chrono::seconds(2) ? size_t(std::max<int64_t>(room, 0)) / size_t(2 * PAGE) : 0;
+    if (free < step && (now - calm <= patience || (others.known && others.files - (base ? int64_t(used - std::min(used, held)) * PAGE : 0) < others.least))) return;
     if (away) {
         const size_t n = std::min(away, std::max(step, free));
         all += n;
@@ -411,6 +430,22 @@ void Store::breathe() {
     if (!away && may == size_t(-1)) patience = std::chrono::seconds(QUIET);
 }
 
+// Is an expert of a mapped file in memory? The system takes neighbours together, so it is enough to look at some pages.
+bool Store::there([[maybe_unused]] int id) const {
+#ifdef __APPLE__
+    if (!base) return false;
+    uint8_t* const p = const_cast<uint8_t*>(base) + files[id].at();
+    const size_t n = extent(id);
+    for (size_t at : {size_t(0), n / size_t(2 * PAGE) * size_t(PAGE), n - size_t(PAGE)}) {
+        char yes = 1;
+        if (!mincore(p + at, 1, &yes) && !(yes & 1)) return false; // one page of the system, which has smaller ones on Intel
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
 // An expert is needed. If the file is mapped and the system could take its pages, some may be missing: then it has to be
 // read again, as the pass would get them one by one. Called with the lock.
 void Store::ask([[maybe_unused]] int id) {
@@ -419,15 +454,8 @@ void Store::ask([[maybe_unused]] int id) {
     Entry& e = entry[size_t(id)];
     const uint32_t now = uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count());
     if (e.state == IN && !e.held && !e.pins && now - e.seen > RECENT) {
-        uint8_t* const p = const_cast<uint8_t*>(where(id));
-        const size_t n = extent(id);
-        for (size_t at : {size_t(0), n / size_t(2 * PAGE) * size_t(PAGE), n - size_t(PAGE)}) { // it takes neighbours together
-            char there = 1;
-            if (mincore(p + at, 1, &there) || (there & 1)) continue; // one page of the system, which has smaller ones on Intel
-            evict(id);
-            break;
-        }
-        if (e.state == IN && firm(id) && mlock(p, n)) loose(id);
+        if (!there(id)) evict(id);
+        if (e.state == IN && firm(id) && mlock(const_cast<uint8_t*>(where(id)), extent(id))) loose(id);
     }
     e.seen = now;
 #endif
@@ -890,6 +918,7 @@ void Store::read(Desk& own) {
         const ExpertFile& f = files[id];
         const bool known = e.good, hold = base && firm(id);
         bool holds = true, ok = false;
+        if (std::exchange(own.calm, extra) != extra) patient(extra);
         std::string lost;
         for (uint64_t turn = passes;; turn = passes) {
             g.unlock();
@@ -959,10 +988,17 @@ void Store::read(Desk& own) {
 
 static size_t whole(size_t bytes) { return (bytes + size_t(PAGE) - 1) / size_t(PAGE) * size_t(PAGE); }
 
-void Purse::fill(int64_t unused, Store* store) {
+void Purse::fill(int64_t unused, Store* store, int64_t most) {
     std::lock_guard<std::mutex> g(lock);
+    limit = most;
     left = unused > 0 ? size_t(unused) / size_t(PAGE) * size_t(PAGE) : 0;
     experts = store;
+}
+
+int64_t Purse::under() const {
+    const int64_t own = footprint();
+    std::lock_guard<std::mutex> g(lock);
+    return experts && limit && own > 0 ? limit - own - int64_t(experts->coming()) : 0;
 }
 
 size_t Purse::spare() const {

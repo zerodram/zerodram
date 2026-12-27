@@ -1,8 +1,6 @@
 name: original
 # The converter for gpt-oss has a reference of its own. This compares it with the code that everybody uses.
 on:
-  push:
-    branches: [v34]
   pull_request:
     paths: [large/gptoss.py, tests/test_gptoss.py, .github/workflows/original.yml]
 permissions:
