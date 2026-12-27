@@ -199,7 +199,7 @@ class Program(unittest.TestCase):
                     guessed, right = guessed + r['guessed'], right + r['right']
             if draft == path and limit:
                 self.assertLessEqual(right, guessed)
-                self.assertLess(passes, tokens - 40)
+                self.assertLess(passes, tokens - 10)
 
 
 if __name__ == '__main__':

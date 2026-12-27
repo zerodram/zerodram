@@ -389,6 +389,7 @@ const WORDS = {
     local: 'Without the network',
     localhint: '{0} of {1} are on the disk. This way only they are used: for when there is no network. The answers are worse than those of the whole model.',
     already: 'You can use it already. What is missing comes when it is needed, so it is slow until the download is complete.',
+    swift: 'One more small file ({0}) lets this model write faster, with the same answers.', swiftly: 'The file that makes it faster: {0} of {1}',
     needs: '{0} on the disk · works from {1} of memory, {2} is better',
     begin: 'Choose your first model',
     beginhint: 'It is downloaded once. From then on everything works without the internet.',
@@ -465,6 +466,7 @@ const WORDS = {
     local: 'Senza rete',
     localhint: 'Sul disco ci sono {0} di {1}. Così si usa solo questa parte: serve quando manca la rete. Le risposte sono peggiori di quelle del modello intero.',
     already: 'Puoi già usarlo. Quello che manca arriva quando serve, quindi è lento finché non è completo.',
+    swift: 'Un altro piccolo file ({0}) fa scrivere questo modello più in fretta, con le stesse risposte.', swiftly: 'Il file che lo rende più veloce: {0} di {1}',
     needs: '{0} sul disco · funziona da {1} di memoria, meglio con {2}',
     begin: 'Scegli il tuo primo modello',
     beginhint: 'Si scarica una volta sola. Da quel momento funziona tutto senza internet.',
@@ -2068,7 +2070,7 @@ async function restock() {
   clearTimeout(restock.timer);
   try {
     const [a, b] = await Promise.all(['/library', '/engine/models'].map(async p => (await call(p)).json())), before = stock;
-    const sign = s => s && JSON.stringify([s.models.map(m => [m.state, m.error, startable(m)]), s.files]);
+    const sign = s => s && JSON.stringify([s.models.map(m => [m.state, m.error, startable(m), m.scout?.state]), s.files]);
     const place = f => a.models.findIndex(m => m.file === f.file) >>> 0; // those of the list first
     stock = {...a, files: b.models.sort((x, y) => place(x) - place(y))};
     if (sign(before) !== sign(stock)) shopping() || !engine?.model && !path(talk).length ? draw() : panel(false);
@@ -2078,15 +2080,26 @@ async function restock() {
     if (fresh) app?.postMessage('ready');
     if (fresh && engine && !engine.model && !engine.opening) use(fresh.file); // the first one
     else if (fresh?.copy && fresh.file === engine?.model?.file) change({model: fresh.file}); // another file is there now
+    if (before) pair.due = a.models.find(m => m.scout?.state === 'here' && before.models.some(o => o.id === m.id && o.scout?.state !== 'here'))?.file || pair.due;
+    pair();
     awake();
   } catch {}
-  const quick = stock?.models.some(moving);
+  const quick = stock?.models.some(m => moving(m) || m.scout && moving(m.scout));
   if (quick || shopping()) restock.timer = setTimeout(restock, quick ? 700 : 4000);
+}
+function pair() { // the file that makes a model faster has arrived: the engine opens both once nobody writes
+  if (!pair.due || pair.due !== engine?.model?.file || engine.settings.scout || live.size || pressing || early?.run) return;
+  pair.due = null;
+  change({model: engine.model.file});
 }
 const advised = () => stock.models.find(m => m.good <= (engine?.computer?.memory || 8e9) * .75 && (m.state === 'here' || stock.free < 0 || stock.free + m.done > m.bytes));
 const clock = s => s < 90 ? number(Math.ceil(s)) + ' s' : s < 5400 ? number(Math.round(s / 60)) + ' min' : number(s / 3600, 1) + ' h';
 function progress() {
   const all = stock.models.filter(moving);
+  for (const m of stock.models) {
+    const line = m.scout && moving(m.scout) && document.querySelector(`[data-id="${CSS.escape(m.id)}"] .swift`);
+    if (line) line.textContent = t('swiftly', bytes(m.scout.done), bytes(m.scout.bytes));
+  }
   for (const m of all) {
     const card = document.querySelector(`[data-id="${CSS.escape(m.id)}"]`);
     if (!card) continue;
@@ -2176,7 +2189,8 @@ function card(m) { // of the list, or a file that nobody knows
   return h('article', {class: 'card', 'data-id': m.id}, h('div', {class: 'grow'}, h('h3', {}, title(m.file), m.maker && h('span', {class: 'small'}, m.maker), m === best && h('span', {class: 'advised'}, t('advised'))), m.id && h('p', {}, m[LANG] || m.en),
     h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : bytes(m.bytes), (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
     moving(m) && [h('div', {class: 'track'}, h('i')), h('p', {class: 'small num how'})], m.copy > 0 && h('p', {class: 'small num'}, t(tight(m) ? 'tightcopy' : 'lightcopy', bytes(m.copy), bytes(m.bytes))), m.state === 'part' && h('p', {class: 'small num'}, held ? t('partly', bytes(m.done), bytes(m.bytes)) : `${t('stopped')} · ${bytes(m.done)} / ${bytes(goal(m))}`),
-    m.error ? h('p', {class: 'problem'}, m.error) : here || held ? '' : startable(m) && m.state !== 'checking' ? h('p', {class: 'small'}, t('already')) : !moving(m) && short > 0 && h('p', {class: 'small'}, part ? t('partroom', bytes(most)) : t('noroom', bytes(short)))),
+    m.error ? h('p', {class: 'problem'}, m.error) : here || held ? '' : startable(m) && m.state !== 'checking' ? h('p', {class: 'small'}, t('already')) : !moving(m) && short > 0 && h('p', {class: 'small'}, part ? t('partroom', bytes(most)) : t('noroom', bytes(short))),
+    (here || held) && !fixed && m.scout && m.scout.state !== 'here' && h('p', {class: 'small num swift'}, !moving(m.scout) && [t('swift', bytes(m.scout.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: m.id})}, t(m.scout.state === 'part' ? 'resume' : 'download')), m.scout.error && h('span', {class: 'problem'}, ' ' + m.scout.error)])),
   !fixed && h('div', {class: 'acts'}, here || held ? [uses, m.experts && tool('tune', t('size'), () => resize(m)), tool('bin', t('erase'), () => erase(m.file, title(m.file), m.done || m.bytes, !m.id))]
     : moving(m) ? [uses, tool('pause', t('pause'), () => order({stop: m.id}))] : [uses, load, m.experts && tool('tune', t('size'), () => resize(m)), m.state === 'part' && tool('bin', t('erase'), () => order({remove: m.file}))]));
 }
@@ -2295,6 +2309,7 @@ const rates = [], heat = {last: null, now: null};
 let mark = null, watts = 0;
 async function poll() {
   clearTimeout(poll.timer);
+  pair();
   if (!document.hidden) try {
     const old = engine, e = await (await call('/engine')).json();
     engine = e;

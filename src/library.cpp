@@ -69,7 +69,7 @@ Library::Library(std::string f) : folder(std::move(f)) {
             if (!v || v->type != Json::TEXT || v->text.empty()) throw std::runtime_error("a model of the list has no " + std::string(k));
             return v->text;
         };
-        Offer o{word("id"), word("file"), word("url"), word("sha256"), x.get("en") ? word("en") : "", 0, 0, {}};
+        Offer o{word("id"), word("file"), word("url"), word("sha256"), x.get("en") ? word("en") : "", 0, 0, {}, {}};
         const auto number = [&](const char* k) {
             const Json* v = x.get(k);
             return v ? int64_t(v->number) : 0;
@@ -88,6 +88,18 @@ Library::Library(std::string f) : folder(std::move(f)) {
                 o.card += (o.card.empty() ? "" : ",") + quote(x.keys[i]) + ":" + (v.type == Json::TEXT ? quote(v.text) : s);
         }
         Source::recover(folder + "/" + o.file, o.bytes);
+        if (const Json* const s = x.get("scout")) {
+            Offer p;
+            p.id = o.id;
+            p.file = o.file.substr(0, o.file.size() - 6) + ".scout";
+            for (auto [to, k] : {std::pair(&p.url, "url"), {&p.sha, "sha256"}})
+                if (const Json* v = s->get(k); v && v->type == Json::TEXT) *to = v->text;
+            if (const Json* v = s->get("bytes")) p.bytes = int64_t(v->number);
+            if (p.bytes <= 0 || p.sha.size() != 64 || p.url.compare(0, p.url.find('/', 8), o.url, 0, o.url.find('/', 8)))
+                throw std::runtime_error("the entry of " + o.id + " in the list of models is damaged");
+            Source::recover(folder + "/" + p.file, p.bytes);
+            o.scout = std::make_shared<const Offer>(std::move(p));
+        }
         offers.push_back(std::move(o));
     }
 }
@@ -105,33 +117,38 @@ const Offer* Library::find(const std::string& id) const {
 void Library::get(const std::string& id, int64_t disk) {
     const Offer* const o = find(id);
     if (!o) throw std::invalid_argument("there is no model with the name " + id);
-    const std::string path = folder + "/" + o->file;
-    const bool whole = size_of(path) == o->bytes;
     std::lock_guard<std::mutex> g(lock);
-    errors.erase(o->file);
-    if (whole && (!disk || disk >= o->bytes)) return;
+    if (o->scout) begin(*o->scout, 0);
+    begin(*o, disk);
+}
+
+void Library::begin(const Offer& o, int64_t disk) {
+    const std::string path = folder + "/" + o.file;
+    const bool whole = size_of(path) == o.bytes;
+    errors.erase(o.file);
+    if (whole && (!disk || disk >= o.bytes)) return;
     try {
         if (whole) {
-            jobs[o->file] = Source::shrink(path, o->url, o->bytes, o->sha, disk);
+            jobs[o.file] = Source::shrink(path, o.url, o.bytes, o.sha, disk);
             return;
         }
         make_folder(folder);
         Source::Now before;
         const int64_t done = Source::look(path, before) ? before.done : 0, room = free_bytes(folder);
-        if (room >= 0 && room < (disk ? std::min(disk, o->bytes) : o->bytes) - done + ROOM) {
+        if (room >= 0 && room < (disk ? std::min(disk, o.bytes) : o.bytes) - done + ROOM) {
             // Not for the whole file: most of a large model is enough. Other programs need the rest of the disk.
             const int64_t most = done + room - SPARE_DISK;
-            if (disk || !o->experts || most < o->bytes / 4 * 3)
-                throw std::runtime_error("not enough room on the disk: " + size((disk ? disk : o->bytes) - done) + " are needed, " +
+            if (disk || !o.experts || most < o.bytes / 4 * 3)
+                throw std::runtime_error("not enough room on the disk: " + size((disk ? disk : o.bytes) - done) + " are needed, " +
                                          size(room) + " are free");
             disk = most;
         }
-        auto& job = jobs[o->file];
-        job = Source::make(path, o->url, o->bytes, o->sha, disk < o->bytes ? disk : 0);
+        auto& job = jobs[o.file];
+        job = Source::make(path, o.url, o.bytes, o.sha, disk < o.bytes ? disk : 0);
         job->load(true);
     } catch (const std::exception& e) {
-        jobs.erase(o->file);
-        errors[o->file] = e.what();
+        jobs.erase(o.file);
+        errors[o.file] = e.what();
     }
 }
 
@@ -169,9 +186,14 @@ void Library::stop(const std::string& id) {
     const Offer* const o = find(id);
     if (!o) return;
     std::lock_guard<std::mutex> g(lock);
-    errors.erase(o->file);
-    slims.erase(o->file);
-    if (const auto it = jobs.find(o->file); it != jobs.end()) {
+    end(o->file);
+    if (o->scout) end(o->scout->file);
+}
+
+void Library::end(const std::string& file) {
+    errors.erase(file);
+    slims.erase(file);
+    if (const auto it = jobs.find(file); it != jobs.end()) {
         it->second->load(false);
         jobs.erase(it);
     }
@@ -185,6 +207,10 @@ void Library::remove(const std::string& file) {
     Source::discard(path);
     const bool a = !unlink(path.c_str()), b = !unlink((path + ".part").c_str()), c = !unlink(Slim::place(path).c_str());
     unlink(Habits::place(path).c_str());
+    const std::string scout = path.substr(0, path.size() - 6) + ".scout";
+    Source::discard(scout);
+    unlink(scout.c_str());
+    unlink((scout + ".part").c_str());
     if (!a && !b && !c) throw std::invalid_argument("there is no such file, or it cannot be deleted");
 }
 
@@ -253,6 +279,11 @@ std::string Library::describe() {
             for (size_t k = 0; k < Kinds::names().size(); k++)
                 if (n.wish.kind[k] > 0) s += (s.back() == '[' ? "" : ",") + quote(Kinds::names()[k]);
             s += "]";
+        }
+        if (o.scout) {
+            const Now p = now(*o.scout);
+            s += ",\"scout\":{\"bytes\":" + std::to_string(o.scout->bytes) + ",\"state\":\"" + STATE[p.state] + "\",\"done\":" + std::to_string(p.done) +
+                 (p.error.empty() ? "" : ",\"error\":" + quote(p.error)) + "}";
         }
         s += (n.dry ? ",\"dry\":true" : "") + (n.error.empty() ? "" : ",\"error\":" + quote(n.error)) + "}";
     }

@@ -28,6 +28,11 @@ std::string scout_of(const std::string& model) {
     return (n > 6 && !model.compare(n - 6, 6, ".zdram") ? model.substr(0, n - 6) : model) + ".scout";
 }
 
+int64_t whole_file(const std::string& path) {
+    struct stat s;
+    return !stat(path.c_str(), &s) && S_ISREG(s.st_mode) ? int64_t(s.st_size) : 0;
+}
+
 // Do all weights go to a GPU? Only those of large models do, the newer ones leave it a part of their experts.
 bool travels(const std::string& path) {
     Header h{};
@@ -73,7 +78,7 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     }
     // All of a scout stays in memory.
     const std::string scout = a.scout && a.draft.empty() && a.gpu < 0 ? scout_of(a.model) : "";
-    const int64_t own = scout.empty() ? 0 : file_size(scout);
+    const int64_t own = scout.empty() ? 0 : whole_file(scout);
     if (large && own) large = std::max<int64_t>(1, large - own);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
         Handle h(open_model(path.c_str(), a.threads, flags, limit, talks, gpu, a.gpu_memory), zd_close);

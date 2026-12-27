@@ -1,8 +1,13 @@
 """Small files that guess for a hybrid model: scouts."""
+import hashlib
+import http.server
 import json
 import os
+import socket
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -10,6 +15,7 @@ import numpy as np
 
 import hybrids
 import synthetic
+import test_library
 import test_server
 import zerodram as zd
 from test_deep import text
@@ -154,7 +160,7 @@ class Scout(unittest.TestCase):
                         self.assertEqual(*([r[k] for k in ('text', 'state', 'tokens')] for r in (got, want)))
                         tried += got['drafted']
                         right += got['drafted_right']
-            self.assertGreater(tried, 30)
+            self.assertGreater(tried, 10 if idle else 5)
             if idle:
                 self.assertGreater(right, tried * .8)
 
@@ -170,6 +176,77 @@ class Scout(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn(b'damaged', r.stderr)
         self.assertEqual(json.loads(r.stdout)['text'], want['text'])
+
+    def test_library(self):
+        """It comes with its model, and leaves with it."""
+        a, _, b, _ = self.pair('library', seed=6, calm=True, text=text(6))
+        folder = Path(self.folder.name)
+        Shelf.files, Shelf.asked = dict(a=a.read_bytes(), b=b.read_bytes()), []
+        shelf = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Shelf)
+        threading.Thread(target=shelf.serve_forever, daemon=True).start()
+        self.addCleanup(shelf.server_close)
+        self.addCleanup(shelf.shutdown)
+        file = lambda k: dict(url=f'http://127.0.0.1:{shelf.server_port}/{k}', bytes=len(Shelf.files[k]),
+                              sha256=hashlib.sha256(Shelf.files[k]).hexdigest())
+        entry, env, models = dict(id='m', file='m.zdram', name='M', **file('a')), {}, folder / 'models'
+        here = lambda: {p.name: p.read_bytes() for p in models.iterdir() if p.suffix in ('.zdram', '.scout')}
+        whole = {'m.zdram': Shelf.files['a'], 'm.scout': Shelf.files['b']}
+
+        def program(*words, **scout):
+            (folder / 'list.json').write_text(json.dumps(dict(models=[dict(entry, scout=file('b') | scout)])))
+            env.update(os.environ, ZERODRAM_MODELS=str(folder / 'list.json'), ZERODRAM_FOLDER=str(models))
+            return subprocess.run([PROGRAM, *words], capture_output=True, text=True, env=env, timeout=60)
+
+        r = program('get', 'm', sha256='0' * 64)  # the model works without it
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, str(models / 'm.zdram')), r.stderr)
+        self.assertIn('has not arrived', r.stderr)
+        self.assertEqual(here(), {'m.zdram': whole['m.zdram']})
+        Shelf.asked.clear()
+        self.assertEqual(program('get', 'm').returncode, 0)
+        self.assertEqual(here(), whole)
+        self.assertEqual({way for way, _ in Shelf.asked}, {'b'})
+        r = json.loads(program('run', 'm', '--json', '--max-tokens', '60', '--temperature', '0', TEXT[0]).stdout)
+        self.assertGreater(r['drafted'], 0)
+        for wrong in dict(url='http://example.org/b'), dict(sha256='0'), dict(bytes=0):
+            self.assertIn('damaged', program('get', **wrong).stderr)
+        program('get')
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            Shop.port = s.getsockname()[1]
+        p = subprocess.Popen([PROGRAM, 'serve', '--port', str(Shop.port), '--threads', '2'], env=env, stderr=subprocess.PIPE)
+        try:
+            for _ in range(200):
+                try:
+                    socket.create_connection(('127.0.0.1', Shop.port), 1).close()
+                    break
+                except OSError:
+                    time.sleep(.05)
+            state = lambda j: (j['models'][0]['state'], j['models'][0]['scout']['state'])
+            self.assertEqual(state(Shop.get('/library')), ('here', 'here'))
+            Shop.json(dict(model='m.zdram'), '/engine')
+            for _ in range(200):
+                if (now := Shop.get('/engine'))['model']:
+                    break
+                time.sleep(.05)
+            self.assertTrue(now['settings']['scout'])
+            self.assertEqual(state(Shop.json(dict(remove='m.zdram'), '/library')), ('none', 'none'))
+            self.assertEqual(here(), {})
+        finally:
+            p.terminate()
+            p.communicate(timeout=20)
+
+
+class Shelf(test_library.Shelf):
+    """Sends two files."""
+    files = {}
+
+    def do_GET(self):
+        self.content = self.files[self.path.strip('/')]
+        super().do_GET()
+
+
+class Shop:
+    call, json, get = (classmethod(getattr(test_server.Server, k).__func__) for k in ('call', 'json', 'get'))
 
 
 class Scouted(test_server.Server):

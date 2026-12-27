@@ -16,6 +16,7 @@ struct Offer {
     int64_t bytes = 0;
     int64_t experts = 0; // 0: it needs its whole file
     std::string card;    // the whole entry of the catalogue, as JSON without the braces
+    std::shared_ptr<const Offer> scout; // a small file that makes it faster, see zd_scout. It comes with the model, and leaves with it
 };
 
 class Library {
@@ -41,7 +42,7 @@ public:
     explicit Library(std::string folder);
     ~Library(); // stops the downloads. What has arrived stays, and the next time goes on from there
 
-    // Begins a download, or goes on with it. disk: at most so many bytes of the file stay on the disk. 0: all of them, or as
+    // Begins a download, or goes on with it, and with that of its scout. disk: at most so many bytes of the file stay on the disk. 0: all of them, or as
     // many as there is room for. With a limit, a complete file loses the experts that are used least; nobody may have it
     // open. Throws std::invalid_argument if there is no such model.
     void get(const std::string& id, int64_t disk = 0);
@@ -65,6 +66,9 @@ public:
     static std::string size(int64_t bytes); // "10.7 GB"
 
 private:
+    void begin(const Offer&, int64_t disk);
+    void end(const std::string& file);
+
     std::mutex lock;
     std::map<std::string, std::shared_ptr<Source>> jobs; // by file, those that were asked for
     std::map<std::string, std::unique_ptr<Slim>> slims;   // the same for lighter copies

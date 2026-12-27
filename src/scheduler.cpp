@@ -17,6 +17,8 @@ constexpr double SURE = .97;   // highest chance that the table gives
 constexpr int LONG = 1024; // tokens of a prompt that is alone in a pass
 constexpr double SOON = .35; // a row whose token is needed with this chance is looked up together with others
 constexpr double MORE = .2;  // time for another row of a pass in memory, against the first one, before it is measured
+constexpr double EXPERTS = .35; // the same if some experts come from the disk
+constexpr int LEAN = 40;     // after so many passes with guesses comes one without them, so its time stays known
 constexpr int MOST = 1024;   // tokens to choose from
 constexpr int TRAIL = 64;    // the scout starts with so many tokens of a prompt
 constexpr int SPAN = 4096;   // and forgets a longer answer, a file with fewer positions sooner
@@ -385,7 +387,7 @@ bool Scheduler::less() {
 // expected to cost nothing, so they will be tried.
 double Scheduler::cost(int rows) const {
     const int n = size(rows);
-    const double more = m->feed ? 0 : MORE;
+    const double more = m->store ? EXPERTS : m->feed ? 0 : MORE;
     int from = n;
     while (from >= 0 && pace[from] <= 0) from--;
     if (from < 0)
@@ -396,12 +398,19 @@ double Scheduler::cost(int rows) const {
     return from == n ? t : t * (1 + more * (rows - 1)) / (1 + more * (widest(from) - 1));
 }
 
-// Old measurements fade, so other sizes and the draft model get another try.
+// If a pass takes longer than before, those of other sizes would, too: the disk is slower, the chip is hot, the experts have just come.
+// Passes with one row show only that. What a size costs against them changes little, so a part of the difference counts for it, and only a
+// small one if the pass took longer: it may have waited for the disk. A measurement after a long time counts more. Old ones fade, so other
+// sizes and the draft model get another try.
 void Scheduler::learn(int rows, double t) {
-    for (double& c : pace) c *= .999;
+    const int n = size(rows);
+    if (pace[n] <= 0) pace[n] = m->store && passes ? std::min(t, cost(rows)) : t;
+    passes++;
+    const double off = std::clamp(std::log(t / pace[n]), -1., 1.);
+    for (double& c : pace) c *= std::exp((n ? .2 : .3) * off - .001);
+    pace[n] *= std::exp((n ? passes - timed[n] > 20 ? .3 : .1 : 0) * std::min(off, m->store ? .25 : 1.) + .001);
+    timed[n] = passes;
     step *= .999;
-    double& c = pace[size(rows)];
-    c = c > 0 ? c + .2 * (t - c) : t;
 }
 
 // Guesses for the tokens after the last one. After the last token and after every guess come a copy of what followed the
@@ -530,6 +539,8 @@ void Scheduler::weigh(std::vector<Plan>& plan, int others) {
             more++;
         }
     }
+    lean = use || write ? lean + 1 : 0;
+    if (lean > LEAN) lean = write = 0, use = 0;
     std::vector<size_t> count(plan.size());
     for (size_t i = 0; i < use; i++)
         if (!write || !plan[list[i].second].write) count[list[i].second]++;
