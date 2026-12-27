@@ -24,6 +24,9 @@ struct Paper {
     void add(std::string_view);
 };
 
+// What the program zerodram-reader makes of a file, at most so many bytes. how: --page 3, for example. Throws std::invalid_argument
+// with its reason if it refuses the file.
+std::string made(const std::string& reader, const std::vector<std::string>& how, const Paper& file, size_t most, const std::function<bool()>& stop = {});
 // The pixels of a picture whose file is in memory. The format PPM (P6 with 255 steps) is read here. The program zerodram-reader, if there is one,
 // reads all others, and makes the large ones smaller. Throws std::invalid_argument if it is no picture.
 Pixels pixels(std::string_view file, const std::string& reader, const std::function<bool()>& stop = {});

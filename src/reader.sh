@@ -27,6 +27,13 @@ if [ "$1" = --pixels ]; then
     exit
 fi
 need() { command -v "$1" >/dev/null 2>&1 || refuse "the program $1 is not installed (package $2)"; }
+if [ "$1" = --page ]; then
+    need pdftoppm poppler-utils
+    pdftoppm -f "$2" -l "$2" -scale-to 1500 -jpeg -singlefile "$file" "$dir/page" 2>/dev/null
+    [ -s "$dir/page.jpg" ] || refuse 'this PDF has no such page'
+    cat "$dir/page.jpg"
+    exit
+fi
 # PAGE PAGES SEEN < TEXT. Characters that JSON does not allow are left out.
 say() {
     printf '{"page": %s, "pages": %s, "seen": %s, "text": "' "$1" "$2" "$3"

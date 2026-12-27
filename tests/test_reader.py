@@ -223,6 +223,26 @@ class Reader(unittest.TestCase):
         self.assertEqual((head, steps, len(rest)), (b'P6', b'255', 3 * int(width) * int(height)))
         return np.frombuffer(rest, 'u1').reshape(int(height), int(width), 3)
 
+    def test_page(self):
+        """A page of a PDF as a picture, for a model that sees."""
+        def page(data, number):
+            with tempfile.TemporaryFile() as f:
+                f.write(data)
+                f.seek(0)
+                return subprocess.run([READER, '--page', str(number)], stdin=f, capture_output=True, timeout=60)
+        file = pdf([LINES, [], ['The bridge was opened in 1874'] * 9])
+        found = [page(file, k) for k in (1, 2, 3)]
+        self.assertEqual([(r.returncode, r.stdout[:3]) for r in found], [(0, b'\xff\xd8\xff')] * 3)
+        dark = [(self.pixels(r.stdout, 1e7) < 128).mean() for r in found]
+        self.assertTrue(dark[1] == 0 < dark[0] < dark[2] < .1, dark)
+        height, width, _ = self.pixels(found[0].stdout, 1e7).shape
+        self.assertAlmostEqual(height / width, 842 / 595, 2)
+        self.assertTrue(1.4e6 < height * width < 1.8e6, (height, width))
+        for data, number in ((file, 4), (b'%PDF-1.4 but nothing else', 1), (self.picture, 1)):
+            r = page(data, number)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('error', json.loads(r.stdout))
+
     def test_pixels(self):
         """What a model sees: upright, on white, and not larger than needed."""
         page = self.pixels(self.picture, 1e7)
@@ -263,6 +283,15 @@ class Reader(unittest.TestCase):
             self.read('x.jpg', self.picture[:cut])
         self.assertEqual(self.call(raw=b'x', path='/read')[0], 400)  # without a name
         self.assertEqual(self.call(method='GET', path='/read')[0], 405)
+        file = pdf([LINES, LINES])
+        status, picture = self.call(raw=file, path='/read/page', head={'X-Page': '2'})
+        self.assertEqual((status, picture[:3]), (200, b'\xff\xd8\xff'))
+        for page, why in (('3', b'no such page'), ('0', b'which page'), ('two', b'which page')):
+            status, text = self.call(raw=file, path='/read/page', head={'X-Page': page})
+            self.assertEqual(status, 400, page)
+            self.assertIn(why, text)
+        self.assertEqual(self.call(raw=b'x', path='/read/page', head={'X-Page': '1'})[0], 400)
+        self.assertEqual(self.call(method='GET', path='/read/page')[0], 405)
         self.assertIn(b'413', self.raw(b'POST /read HTTP/1.1\r\nHost: localhost\r\nX-Name: x.pdf\r\nContent-Length: 300000000\r\n\r\n'))
 
     def test_hang_up(self):

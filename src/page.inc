@@ -413,6 +413,7 @@ const WORDS = {
     noreader: '{0}: only text files can be read here.',
     lengthy: 'These files are long, about {0} tokens. With every question the model reads the passages that have most to do with it.', entire: 'Read all of it', entirely: 'It takes about {0}, once',
     some: 'Written from the passages that say most, so that you need not wait.', wholly: 'Answer again with all of the text', reread: 'Now read all the rest and answer again.',
+    sheet: '{0}, page {1}', figures: 'Look at the figures, too', figureshint: 'So far the model has only read the text of the pages.', relook: 'Now look at the figures of those pages, too, and complete your answer.',
     gave: 'The model read {0} passages', gaveone: 'The model read 1 passage', onpages: 'pages {0}',
     gavehint: 'These are the passages that have most to do with the question. The rest of the file, or of the compressed chat, was not read again.',
     stopped: 'Paused',
@@ -493,6 +494,7 @@ const WORDS = {
     noreader: '{0}: qui si possono leggere solo file di testo.',
     lengthy: 'I file sono lunghi, circa {0} token. Per ogni domanda il modello legge i passi che c\'entrano di più.', entire: 'Leggili tutti', entirely: 'Ci vogliono circa {0}, una volta sola',
     some: 'Scritto dai passi che dicono di più, per non farti aspettare.', wholly: 'Rispondi di nuovo con tutto il testo', reread: 'Ora leggi tutto il resto e rispondi di nuovo.',
+    sheet: '{0}, pagina {1}', figures: 'Guarda anche le figure', figureshint: 'Finora il modello ha letto solo il testo delle pagine.', relook: 'Ora guarda anche le figure di quelle pagine e completa la risposta.',
     gave: 'Il modello ha letto {0} passi', gaveone: 'Il modello ha letto 1 passo', onpages: 'pagine {0}',
     gavehint: 'Questi sono i passi che c\'entrano di più con la domanda. Il resto del file, o della chat compressa, non è stato riletto.',
     stopped: 'In pausa',
@@ -1017,7 +1019,7 @@ async function extracts(files, question, most, how) {
   await index(files.flatMap(passages));
   return pick(files, question, most, how);
 }
-function pick(files, question, most, {later, given = new Map(), each = most} = {}) { // each: at most so many of one file
+function pick(files, question, most, {later, given = new Map(), each = most, sheets = 1 / 0} = {}) { // each: at most so many of one file. sheets: of so many pages
   const all = files.flatMap(f => passages(f).map(p => ({f, p}))), taken = new Set(), words = [...new Set(stems(question))].filter(w => !VAGUE.has(w));
   const mean = all.reduce((n, {p}) => n + p.words, 0) / all.length, rare = words.map(w => Math.log(1 + all.length / (1 + all.reduce((n, {p}) => n + p.count.has(w), 0)))), named = new Set();
   for (const [, a, b] of question.matchAll(PAGES)) for (let i = +a; i <= Math.min(+a + 60, +b || +a); i++) named.add('page ' + i);
@@ -1026,19 +1028,20 @@ function pick(files, question, most, {later, given = new Map(), each = most} = {
     return n + rare[i] * c * 2.2 / (c + .3 + .9 * p.words / mean);
   }, 0));
   const near = (x, i) => all[i]?.f === x.f ? score[i] : 0, value = all.map((x, i) => score[i] + .3 * Math.max(near(x, i - 1), near(x, i + 1)));
-  const top = Math.max(0, ...value), spent = new Map();
+  const top = Math.max(0, ...value), spent = new Map(), leaves = new Set();
   let left = most;
   const take = i => {
-    const {f, p} = all[i], own = spent.get(f) || 0;
-    if (taken.has(i) || p.size > left || own + p.size > each) return;
+    const {f, p} = all[i], own = spent.get(f) || 0, page = `${files.indexOf(f)} ${p.s}`;
+    if (taken.has(i) || p.size > left || own + p.size > each || leaves.size >= sheets && !leaves.has(page)) return;
     taken.add(i);
+    leaves.add(page);
     spent.set(f, own + p.size);
     left -= p.size + 5;
     if (p.then > p.id) take(all.findIndex(o => o.p.id === p.then)); // what belongs to it
   };
   if (!later) all.forEach((x, i) => x.p === passages(x.f)[0] && take(i)); // how a file begins
   all.forEach((x, i) => named.has(x.p.title) && take(i));
-  if (top) all.map((_, i) => i).filter(i => value[i] > (later ? .4 : .25) * top).sort((a, b) => value[b] - value[a]).forEach(take);
+  if (top && !all.some((x, i) => named.has(x.p.title) && taken.has(i))) all.map((_, i) => i).filter(i => value[i] > (later ? .4 : .25) * top).sort((a, b) => value[b] - value[a]).forEach(take);
   const even = later || named.size || left < most / 2 ? 0 : Math.floor(left / (all.reduce((n, {p}) => n + p.size, 0) / all.length * 1.1 + 5)); // few of them fit: some from everywhere
   for (let i = 0; i < even; i++) take(Math.floor((i + .5) * all.length / even));
   return files.map(f => ({file: f, ids: [...taken].sort((a, b) => a - b).filter(i => all[i].f === f && !given.get(f)?.has(all[i].p.id)).map(i => all[i].p.id)})).filter(p => p.ids.length);
@@ -1137,9 +1140,9 @@ let looking = Promise.resolve();
 const present = (f, picture, signal) => looking = looking.catch(() => {}).then(async () => { // shows a picture to the model, one after the other
   if (!eyes() || !picture || signal?.aborted) return;
   const many = files.filter(o => o.picture).length, name = engine.model.file;
-  const r = await (await call('/see', new File([await printed(picture).catch(() => picture)], 'picture'), signal, many > 4 && {'X-Most': Math.max(256, Math.floor(4096 / many))})).json();
+  const r = await (await call('/see', new File([await printed(picture).catch(() => picture)], 'picture'), signal, f.sheet ? {'X-Most': 784} : many > 4 && {'X-Most': Math.max(256, Math.floor(4096 / many))})).json();
   if (engine?.model?.file !== name) return;
-  f.sight = {name: r.name, fine: r.fine};
+  f.sight = {name: r.name, fine: r.fine && !f.sheet}; // the text of a page is there already
   bundles = new WeakMap();
 });
 async function visible(x, up, lost, signal) { // all pictures of a conversation. lost: the model does not remember them
@@ -1326,8 +1329,7 @@ const old = (x, up) => { // the messages that the model does not see any more, a
 const SOME = /\b(su|sul|sull|sullo|sulla|sui|sugli|sulle|riguardo|about|regarding)\b|\b(capitol\w+|paragraf\w+|sezion\w+|part[ei]|chapters?|sections?|parts?)\s+(\d|[ivx]+\b|su|del|di|of|on)/i;
 const SHORT = /\b(brev\w*|cort[oi]|poche|una frase|in \d+|brief\w*|short\w*|few|(one|a) sentence|tl;?dr)\b/i;
 function wish(text) {
-  PAGES.lastIndex = 0;
-  if (SOME.test(text) || PAGES.test(text)) return null;
+  if (SOME.test(text) || text.match(PAGES)) return null; // not PAGES.test(): the next search would begin where it has ended
   if (/\b(tradu[cz]|translat)/i.test(text)) return {parts: 2500};
   const digest = /\b(riassu|sintesi|sintetizz|schema\b|schemi\b|schematizz|appunti\b|punti (chiave|principali|salienti|importanti)|summar|outline|key points|(study )?notes\b|spiega\w* (tutt|bene tutt|(il|questo|questi|la|questa) (documento|file|testo|pdf|libro|dispensa|capitolo))|explain (all|everything|(this|the)( whole| entire)? (document|file|text|pdf|book|chapter)))/i.test(text);
   return digest && !SHORT.test(text) ? {parts: 8000} : digest || /\b(domande|quiz|flash ?cards?|questions|esercizi|exercises|test\b)/i.test(text) ? {all: true} : null;
@@ -1343,9 +1345,43 @@ function portion(x, up, task, have) {
   const from = place(a), to = place(b, true);
   return {portion: grouped(part), parts: grouped(part.filter(({f, p}) => !have.get(f)?.has(p.id))), where: from === to ? from : `the part from ${from} to ${to}`, last: part.length === left.length};
 }
-const LOOK = /\b(immagin\w*|foto\w*|figur\w*|disegn\w*|schermat\w*|screenshots?|grafic\w*|pictures?|images?|photos?|drawings?|charts?|figures?)\b/i;
+const LOOK = /\b(immagin[ei]|foto(grafi[ae])?|figur[ae]s?(?! out)|fig\.|disegn\w*|schermat[ae]|screenshots?|grafic[oi]|diagramm[ai]|illustrazion[ei]|pictures?|images?|photos?|drawings?|charts?|diagrams?|graphs?|illustrations?)(?!\w)/i;
 const SAME = /\b(document\w*|file|testo|pdf|libro|dispens\w+|pagine|text|book|pages)\b/i, REPLY = /\b(rispost\w+|dett\w|scritt\w|sopra|answer|above|said)\b/i;
+// Pages of a PDF as pictures, for what is drawn there. The file itself is at hand until this window is closed.
+const originals = new WeakMap(); // f -> the file as it came
+const SHEETS = 2; // so many pages for a question
+const depicts = text => LOOK.test(text) || !!text.match(PAGES); // does it ask for them? A page with a number is meant as it is
+const scant = f => originals.has(f) && f.pages <= SHEETS && sized(f) < 300 * f.pages; // there cannot be much but drawings
+async function leaf(x, n, parts, signal) { // adds the pages that a question is about, without those that are there already. n.look: it was an earlier one
+  const {text, parts: had = parts} = x.nodes[n.look] || {text: n.text}, held = [...new Set([...n.files || [], ...books(x, n.up)])].filter(f => originals.has(f)), there = books(x, n.id).flatMap(f => f.sheet || []);
+  const named = [...text.matchAll(PAGES)].flatMap(([, a, b]) => Array.from({length: Math.max(1, (+b || +a) - a + 1)}, (_, i) => +a + i)).slice(0, 2 * SHEETS), at = p => p.ids.map(id => [p.file, Math.floor(id / 1e5) + 1]);
+  await index(held.flatMap(passages));
+  let all = named.length ? held.flatMap(f => named.map(k => [f, k])) : pick(held, text, 1e6, {later: true, sheets: SHEETS}).flatMap(at);
+  if (!all.length) all = [...had.filter(p => held.includes(p.file) && p.best).flatMap(at), ...held.filter(f => f.pages <= SHEETS).flatMap(f => Array.from({length: f.pages}, (_, i) => [f, i + 1]))];
+  const mark = ([f, k]) => `${k} ${f.name}`, list = [...new Map(all.map(o => [mark(o), o])).values()].filter(o => o[1] <= o[0].pages && !there.includes(mark(o))).slice(0, named.length || SHEETS);
+  const found = await Promise.all(list.map(async ([f, k]) => {
+    const picture = await (await call('/read/page', originals.get(f), signal, {'X-Page': k})).blob(), id = crypto.randomUUID?.() || String(Math.random()).slice(2);
+    const own = {name: t('sheet', f.name, k), picture: true, pages: 1, list: [['', f.list?.[k - 1]?.[1] || '']], sheet: mark([f, k]), photo: id, thumb: await small(picture).catch(() => '')};
+    photos.set(id, picture);
+    await present(own, picture, signal);
+    return own;
+  }).map(p => p.catch(e => {
+    signal.throwIfAborted();
+    if (n.look) throw e; // else the text alone will do
+  })));
+  const seen = found.filter(f => f?.sight);
+  if (!seen.length) return;
+  n.files = [...n.files || [], ...seen];
+  parts.push(...grouped(unread(seen, new Map())));
+}
 async function seek(x, n, signal) { // what else of the files and of the old messages goes with a question
+  if (n.look) { // the pages of an earlier question
+    const parts = [...n.parts || []];
+    await leaf(x, n, parts, signal);
+    n.parts = parts;
+    delete n.seek;
+    return;
+  }
   const own = n.files || [], shelved = books(x, n.up), {gone, back, few} = old(x, n.up), parts = [...n.parts || []];
   // Pictures always go as a whole. Old ones that the model does not see any more come again if somebody speaks of them.
   parts.push(...grouped(unread((own.length ? own : LOOK.test(n.text) ? shelved.filter(sees).slice(-4) : []).filter(sees), seen(x, n.up, parts))));
@@ -1375,6 +1411,7 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
     const most = Math.min(PASSAGES, .3 * engine.settings.context, room);
     if (most > 200 && !satisfied(all, n.text, have, parts)) parts.push(...(await extracts(all, n.text + ' ' + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
   }
+  if (eyes() && (depicts(n.text) || own.some(scant))) await leaf(x, n, parts, signal);
   parts.push(...await recall(gone, n.text, few, back));
   const now = seen(x, n.up, parts);
   for (const f of own) if (unread([f], now).length || sections(f).length < f.pages) for (const p of parts) if (p.file === f) p.partial = true;
@@ -1811,7 +1848,7 @@ async function clear(x, up, me, n) { // before an answer
 
 async function answer(x, up, first, more) { // more: this answer goes on
   const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file}), stop = new AbortController(), at = {begun: null};
-  const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), seeks: up.seek};
+  const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), seeks: !up.seek ? '' : up.look || eyes() && depicts(up.text) && books(x, up.id).some(f => originals.has(f)) ? 'looking' : 'search'};
   n.cut = n.halt = n.problem = undefined;
   live.set(n, me);
   awake();
@@ -1827,7 +1864,7 @@ async function answer(x, up, first, more) { // more: this answer goes on
     if (up.seek) {
       await Promise.all((up.files || []).map(f => arriving.has(f) && enough(f, up.text, arriving.get(f), f.files ? 2 : 4, stop.signal)));
       await seek(x, up, stop.signal);
-      me.seeks = false;
+      me.seeks = '';
       if (talk === x) draw();
     }
     const seed = settings.seed === '' ? {} : {seed: Number(settings.seed) + (first ? 0 : n.id)};
@@ -1930,6 +1967,7 @@ function send() {
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
   for (const [f, copy] of same) {
+    if (originals.has(f)) originals.set(copy, originals.get(f));
     if (!f.ready) arriving.set(copy, f);
     if (!f.ready || f.open) f.copy = copy;
   }
@@ -1942,8 +1980,8 @@ function send() {
   lines.set(talk, [...(lines.get(talk) || []), m]);
   draw();
 }
-function submit(x, {text, own, at, parts}) {
-  const up = put(x, x.at, 'user', question(x, x.at, text, own, at === x.at ? parts : []));
+function submit(x, {text, own, at, parts, look}) {
+  const up = put(x, x.at, 'user', {...question(x, x.at, text, own, at === x.at ? parts : []), ...(look && {look})});
   x.title ||= headline(text || own[0].name);
   talks.set(x.id, x);
   write(x);
@@ -2090,9 +2128,12 @@ function message(x, n) {
         down = true;
         answer(x, x.nodes[n.up], true, n);
       }}, t('goon'))], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
-      else if (up?.short && n.id === x.at) body.after(warning = h('p', {class: 'small'}, t('some'), ' ', wholly(x)));
+      else if (n.id === x.at && !up?.task) {
+        const more = figures(x, up);
+        if (up?.short || more) body.after(warning = h('p', {class: 'small'}, up.short && [t('some'), ' ', wholly(x), more && ' · '], more));
+      }
     } else if (state !== now || now === 'wait') {
-      work.lastChild.textContent = now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks ? 'search' : engine?.model?.experts ? 'seek' : 'asked')) + '…' : '';
+      work.lastChild.textContent = now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
       if (!work.parentNode) foot.replaceChildren(...[work, which].filter(Boolean));
     }
     state = now;
@@ -2646,6 +2687,11 @@ const given = parts => { // which passages of long files went with a question
   return h('button', {type: 'button', class: 'link small given', onclick: () => show(much, h('div', {class: 'in'}, h('p', {class: 'small'}, t('gavehint')),
     parts.map(p => [parts.length > 1 && h('h3', {}, p.name || p.file?.name), h('pre', {}, p.text || script(p.file, p.ids)[0])])), true)}, [much, where && t('onpages', where)].filter(Boolean).join(' · '));
 };
+const figures = (x, n) => eyes() && n?.parts?.some(p => originals.has(p.file)) && !n.files?.some(f => f.sheet) && h('button', {type: 'button', class: 'link', title: t('figureshint'), onclick: () => {
+  early?.run?.stop.abort();
+  down = true;
+  submit(x, {text: t('relook'), own: [], at: x.at, parts: [], look: n.id});
+}}, t('figures')); // after an answer that had only the text of some pages
 const wholly = x => { // a short summary was written from some of the passages. The model reads the rest while nobody waits, and then everything is there
   const all = books(x, x.at), ours = () => early?.x === x && early.id === placed(x) && early.parts.every(p => all.includes(p.file)) ? early : null;
   return h('button', {type: 'button', class: 'link', title: t('entirely', clock(heavy(unread(all, seen(x, x.at, ours()?.parts))) / (early?.rate || 600))), onclick: () => {
@@ -3101,6 +3147,7 @@ async function read(file, f) {
     } catch {}
   }
   if (f.depth && !f.picture && !PAPER.test(file.name)) throw new Error(t('nothing'));
+  if (begins(0x25, 0x50, 0x44, 0x46)) originals.set(f, file);
   return recognised(file, f);
 }
 async function recognised(file, f) { // by the program that comes with the engine

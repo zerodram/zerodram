@@ -445,13 +445,13 @@ NSUInteger useful(NSString* s) {
     return n;
 }
 
-// A page as a picture. Every thread has a document of its own.
-CGImageRef drawn(CGPDFDocumentRef d, size_t number) {
+// A page as a picture. Every thread has a document of its own. most: about so many pixels, or 0 for what the recognition needs.
+CGImageRef drawn(CGPDFDocumentRef d, size_t number, double most = 0) {
     CGPDFPageRef const p = CGPDFDocumentGetPage(d, number);
     if (!p) return nil;
     CGSize box = CGPDFPageGetBoxRect(p, kCGPDFCropBox).size;
     if (CGPDFPageGetRotationAngle(p) % 180) std::swap(box.width, box.height);
-    const double scale = SIDE / MAX(1, MAX(box.width, box.height));
+    const double scale = most > 0 ? sqrt(most / MAX(1, box.width * box.height)) : SIDE / MAX(1, MAX(box.width, box.height));
     const size_t w = size_t(MAX(1, ceil(box.width * scale))), h = size_t(MAX(1, ceil(box.height * scale)));
     CGColorSpaceRef const colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); // the recognition refuses shades of gray
     CGContextRef const c = CGBitmapContextCreate(nil, w, h, 8, 0, colors, CGBitmapInfo(kCGImageAlphaNoneSkipFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little));
@@ -601,6 +601,20 @@ int pdf(NSData* data) {
     return 0;
 }
 
+// One page of a PDF as a picture (JPEG), for a model that sees.
+int sheet(NSData* data, size_t number) {
+    CGDataProviderRef const source = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
+    CGPDFDocumentRef const d = CGPDFDocumentCreateWithProvider(source);
+    if (!d) return refuse(@"this PDF is damaged");
+    if (!CGPDFDocumentIsUnlocked(d)) return refuse(@"this PDF asks for a password");
+    CGImageRef const image = drawn(d, number, 1.6e6);
+    if (!image) return refuse(@"this PDF has no such page");
+    NSMutableData* const to = [NSMutableData data];
+    CGImageDestinationRef const file = CGImageDestinationCreateWithData((__bridge CFMutableDataRef)to, CFSTR("public.jpeg"), 1, nil);
+    CGImageDestinationAddImage(file, image, (__bridge CFDictionaryRef)@{(id)kCGImageDestinationLossyCompressionQuality : @.85});
+    return CGImageDestinationFinalize(file) && fwrite(to.bytes, 1, to.length, out) == to.length && !fflush(out) ? 0 : 1;
+}
+
 int office(NSData* data, NSString* ending) {
     NSDictionary<NSString*, NSAttributedStringDocumentType>* const kinds = @{
         @"rtf" : NSRTFTextDocumentType,
@@ -668,7 +682,8 @@ int unpack(NSData* data, NSString* name) {
 
 int main(int n, char** v) {
     @autoreleasepool {
-        if (n != 2 && !(n == 3 && !strcmp(v[1], "--pixels") && atof(v[2]) >= 1)) {
+        const bool page = n == 3 && !strcmp(v[1], "--page"), dots = n == 3 && !strcmp(v[1], "--pixels");
+        if (n != 2 && !((page || dots) && atof(v[2]) >= 1)) {
             fputs("zerodram-reader NAME < FILE\n", stderr);
             return 2;
         }
@@ -702,7 +717,8 @@ int main(int n, char** v) {
         void* const p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_PRIVATE, 0, 0);
         if (p == MAP_FAILED) return refuse(@"the file cannot be read");
         NSData* const data = [NSData dataWithBytesNoCopy:p length:size_t(s.st_size) freeWhenDone:NO];
-        if (n == 3) return pixels(data, atof(v[2]));
+        if (dots) return pixels(data, atof(v[2]));
+        if (page) return sheet(data, size_t(MIN(1e6, atof(v[2]))));
         NSString* const ending = (@(v[1]) ?: @"").pathExtension.lowercaseString;
         const auto begins = [&](const char* with) { return size_t(s.st_size) >= strlen(with) && !memcmp(p, with, strlen(with)); };
         if (begins("%PDF") || [ending isEqualToString:@"pdf"]) return pdf(data);

@@ -152,7 +152,7 @@ public:
             length = size_t(std::stoul(n));
         } else if (r.method == "POST")
             throw Refusal{411, "send the length of the body"};
-        const bool document = r.method == "POST" && r.path == "/read";
+        const bool document = r.method == "POST" && (r.path == "/read" || r.path == "/read/page");
         if (length > (document ? FILE_LIMIT : r.method == "POST" && r.path == "/see" ? SIGHT_LIMIT : BODY_LIMIT)) throw Refusal{413, "the body is too long"};
         check(r);
         if (length && rest.size() < length && lower(std::string(r.get("expect"))) == "100-continue" &&
@@ -532,9 +532,10 @@ private:
         if (at == "/library" && (get || post)) return json(house.library.describe());
         if (at == "/read" && post) return read(r);
         if (at == "/read/first" && post) return first(body(r)), json("{}");
+        if (at == "/read/page" && post) return sheet(r, keep);
         if (at == "/web" && post) return web(body(r), keep);
         const bool tokens = at == "/engine/tokens", see = at == "/see";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/web" ||
+        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && !see && at != "/health" && at != "/v1/models" && at != "/engine/experts")
@@ -804,6 +805,16 @@ private:
             Shelf::recognised(folder, key, std::string(r.get("x-user")), sure);
         }
         return false;
+    }
+
+    // A page of a PDF as a picture.
+    bool sheet(const Request& r, bool keep) {
+        if (house.reader.empty()) throw Refusal{501, "this program was built without a reader for documents"};
+        const int number = std::atoi(std::string(r.get("x-page")).c_str());
+        if (number < 1 || !r.file) throw Refusal{400, "which page?"};
+        const std::string o = made(house.reader, {"--page", std::to_string(number)}, *r.file, SIGHT_LIMIT, [&] { return line.gone(); });
+        if (o.compare(0, 2, "\xff\xd8")) throw Refusal{400, "this page cannot be shown"};
+        return line.reply(200, "image/jpeg", o, keep);
     }
 
     // Some pages of the document that is being read are needed before the others.

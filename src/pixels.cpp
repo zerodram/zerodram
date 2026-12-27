@@ -54,6 +54,26 @@ static bool ppm(std::string_view s, Pixels& o) {
     return true;
 }
 
+std::string made(const std::string& reader, const std::vector<std::string>& how, const Paper& file, size_t most, const std::function<bool()>& stop) {
+    std::vector<std::string> words{reader};
+    words.insert(words.end(), how.begin(), how.end());
+    lseek(file.n, 0, SEEK_SET);
+    Child child(words, file.n);
+    std::string all, part(1 << 16, '\0');
+    for (ssize_t k; (k = child.read(part.data(), part.size(), .2)) != 0;) {
+        if (stop && stop()) throw std::runtime_error("stopped");
+        if (k > 0) all.append(part, 0, size_t(k));
+        if (all.size() > most) break;
+    }
+    if (all.empty() || all[0] != '{') return all;
+    std::string why = NONE;
+    try {
+        const Json j = Json::parse(all);
+        if (const Json* e = j.get("error"); e && e->type == Json::TEXT) why = e->text;
+    } catch (const std::exception&) {}
+    throw std::invalid_argument(why);
+}
+
 Pixels pixels(std::string_view file, const std::string& reader, const std::function<bool()>& stop) {
     Pixels o;
     if (ppm(file, o)) return o;
@@ -61,21 +81,8 @@ Pixels pixels(std::string_view file, const std::string& reader, const std::funct
     if (reader.empty()) throw std::invalid_argument("without the program zerodram-reader a picture must have the format PPM");
     Paper paper;
     paper.add(file);
-    lseek(paper.n, 0, SEEK_SET);
-    Child child({reader, "--pixels", std::to_string(MOST)}, paper.n);
-    std::string all, part(1 << 16, '\0');
-    for (ssize_t k; (k = child.read(part.data(), part.size(), .2)) != 0;) {
-        if (stop && stop()) throw std::runtime_error("stopped");
-        if (k > 0) all.append(part, 0, size_t(k));
-        if (int64_t(all.size()) > 4 * MOST) break;
-    }
-    if (ppm(all, o)) return o;
-    std::string why = NONE;
-    if (!all.empty() && all[0] == '{') try {
-            const Json j = Json::parse(all);
-            if (const Json* e = j.get("error"); e && e->type == Json::TEXT) why = e->text;
-        } catch (const std::exception&) {}
-    throw std::invalid_argument(why);
+    if (ppm(made(reader, {"--pixels", std::to_string(MOST)}, paper, size_t(4 * MOST), stop), o)) return o;
+    throw std::invalid_argument(NONE);
 }
 
 std::string reader_program() {

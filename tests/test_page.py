@@ -43,7 +43,7 @@ EXTRACTS = r'''
 # Conversations without a browser and without a model: the server is a stand-in that writes the same notes every time.
 AROUND = r'''
 const window = {}, document = {documentElement: {}}, sessionStorage = {getItem: () => ''}, localStorage = {getItem: () => null, setItem() {}}, indexedDB = {open: () => ({})}, log = {};
-const [foresee, awake, folded] = Array(3).fill(() => {}), printed = async x => x;
+const [foresee, awake, folded] = Array(3).fill(() => {}), printed = async x => x, small = async () => '';
 let early = null;
 '''
 COMPRESS = r'''
@@ -113,7 +113,48 @@ SIGHT = r'''
   engine.settings.eyes = false;
   bundles = new WeakMap();
   await call('/v1/chat/completions', {messages: history(x, n.id)});
-  console.log(JSON.stringify({calls, size, chances: [...chances, chance(x, n.id)], saved: bare(said(n)).includes('\\0')}));
+  engine.settings.eyes = true;
+  settings.think = false;
+  console.log(JSON.stringify({calls, size, chances: [...chances, chance(x, n.id)], saved: bare(said(n)).includes('\0')}));
+})();
+'''
+LEAVES = r'''
+(async () => {
+  const {file, plain, asked} = JSON.parse(require('fs').readFileSync(0)), none = new AbortController().signal, out = {wanted: asked.map(depicts), rounds: []}, x = fresh();
+  let shown = 0, gone = false;
+  globalThis.fetch = async (path, o) => {
+    if (path === '/read/page') return calls.push(+o.headers['X-Page']), gone ? new Response('{"error": {"message": "gone"}}', {status: 400}) : new Response(new Blob(['picture'], {type: 'image/jpeg'}));
+    if (path === '/see') return calls.push('see ' + o.headers['X-Most']), new Response(JSON.stringify({name: `zerodram:5x6-${String(++shown).padStart(16, '0')}`, fine: true}));
+    throw new Error(path);
+  };
+  let calls = [];
+  engine = {settings: {context: 65536, eyes: true}, model: {file: 'a', thoughts: 'choice'}};
+  originals.set(file, new File(['%PDF'], file.name));
+  const ask = async (text, own = [], more) => {
+    calls = [];
+    const n = put(x, x.at, 'user', {...question(x, x.at, text, own), ...more});
+    const problem = await seek(x, n, none).then(() => '', e => e.message);
+    out.rounds.push({calls, problem, files: (n.files || []).map(f => f.name), titles: (n.parts || []).filter(p => !p.file.picture).flatMap(p => [...new Set(passages(p.file).filter(i => p.ids.includes(i.id)).map(i => i.title))]), said: said(n), pictures: area(said(n))});
+    put(x, n.id, 'assistant', {text: 'Yes.'});
+    return n.id;
+  };
+  await ask('Explain page 12.', [file]);
+  await ask('What does the figure about the lamp show?');
+  const keeper = await ask('How many goats did the keeper have?');
+  await ask('Now look at the figures, too.', [], {look: keeper});
+  await ask('And what is drawn on page 12?');
+  gone = true;
+  await ask('Explain page 13.');
+  await ask('Now look at the figures, too.', [], {look: await ask('What was painted by the brother?')});
+  gone = false;
+  engine.settings.eyes = false;
+  await ask('Explain page 14.');
+  engine.settings.eyes = true;
+  await ask('What does it say?', [plain]);
+  originals.set(plain, new File(['%PDF'], plain.name));
+  x.at = 0;
+  await ask('What does it say?', [plain]);
+  console.log(JSON.stringify(out));
 })();
 '''
 READ = r'''
@@ -320,8 +361,40 @@ class Page(unittest.TestCase):
         blind = asked[2][-1]['content']
         self.assertTrue('Total 42 euro' in blind and 'cannot see' in blind and 'Pay it on Monday.' in blind and 'zerodram:' not in blind, blind)
         self.assertGreaterEqual(out['size'], 12)
-        self.assertEqual(out['chances'], [.6, .6])  # thoughts come first here
+        self.assertEqual(out['chances'], [.6, .3])  # with thoughts, and without
         self.assertFalse(out['saved'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_pages_with_figures(self):
+        """A model that sees gets the pages of a PDF themselves if somebody asks for what is drawn there, or names a page."""
+        rng = random.Random(5)
+        words = [''.join(rng.choice('bcdfglmnprst') + rng.choice('aeiou') for _ in range(rng.randint(2, 4))) for _ in range(700)]
+        pages = [' '.join(rng.choice(words) for _ in range(150)) + '.' for _ in range(40)]
+        for i, s in ((11, 'The tower has nine floors.'), (22, 'Figure 4 shows the lamp and its mirror.'), (30, 'The keeper had seven goats.'), (35, 'The brother painted the door.')):
+            pages[i] += ' ' + s
+        document = lambda name, pages: dict(name=name, pages=len(pages), list=[[f'page {i + 1}', p] for i, p in enumerate(pages)])
+        asked = {'What does the picture show?': True, 'Spiegami la figura 3': True, 'Cosa c\'è a pagina 7?': True, 'Descrivi fig. 2': True, 'Come funziona la fotosintesi?': False,
+                 'Can you figure out the answer?': False, 'Immagina di essere un re': False, 'What is a lamp?': False}
+        out = self.run_script(LEAVES, dict(file=document('guide.pdf', pages), plain=document('note.pdf', ['Two lamps.', 'And a door.']), asked=list(asked)), True)
+        self.assertEqual(out['wanted'], list(asked.values()))
+        page, figure, keeper, look, again, gone, brother, lost, blind, text, short = out['rounds']
+        self.assertEqual(page['calls'], [12, 'see 784'])
+        self.assertEqual((page['files'], page['titles']), (['guide.pdf', 'guide.pdf, page 12'], ['page 1', 'page 12']))  # it is about this page only
+        self.assertIn('nine floors', page['said'])
+        self.assertIn('<picture name="guide.pdf, page 12">', page['said'])
+        self.assertEqual(page['pictures'], 32)
+        self.assertNotIn('very small', page['said'])  # its text is there already
+        self.assertIn(23, figure['calls'])
+        self.assertLessEqual(len(figure['files']), 2)
+        self.assertEqual((keeper['calls'], keeper['files']), ([], []))  # nobody has asked for a picture
+        self.assertIn('seven goats', keeper['said'])
+        self.assertEqual((look['calls'][0], look['titles'], look['problem']), (31, [], ''))
+        self.assertGreaterEqual(look['pictures'], 32)
+        self.assertEqual((again['calls'], again['pictures']), ([], 0))  # the model has seen it
+        self.assertEqual((gone['calls'], gone['files'], gone['titles'], gone['problem']), ([13], [], ['page 13'], ''))  # the text alone will do,
+        self.assertEqual((brother['problem'], lost['problem'], lost['pictures']), ('', 'gone', 0))  # but not if somebody wants to see them
+        self.assertEqual((blind['calls'], blind['titles']), ([], ['page 14']))
+        self.assertEqual((text['calls'], short['calls'][:2]), ([], [1, 2]))  # there cannot be much but drawings
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_compression(self):
