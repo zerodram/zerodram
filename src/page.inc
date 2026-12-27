@@ -407,6 +407,7 @@ const WORDS = {
     nothing: 'No text was found in this file.',
     noreader: '{0}: only text files can be read here.',
     lengthy: 'These files are long, about {0} tokens. With every question the model reads the passages that have most to do with it.', entire: 'Read all of it', entirely: 'It takes about {0}, once',
+    some: 'Written from the passages that say most, so that you need not wait.', wholly: 'Answer again with all of the text', reread: 'Now read all the rest and answer again.',
     gave: 'The model read {0} passages', gaveone: 'The model read 1 passage', onpages: 'pages {0}',
     gavehint: 'These are the passages that have most to do with the question. The rest of the file, or of the compressed chat, was not read again.',
     stopped: 'Paused',
@@ -484,6 +485,7 @@ const WORDS = {
     nothing: 'In questo file non c\'è testo riconoscibile.',
     noreader: '{0}: qui si possono leggere solo file di testo.',
     lengthy: 'I file sono lunghi, circa {0} token. Per ogni domanda il modello legge i passi che c\'entrano di più.', entire: 'Leggili tutti', entirely: 'Ci vogliono circa {0}, una volta sola',
+    some: 'Scritto dai passi che dicono di più, per non farti aspettare.', wholly: 'Rispondi di nuovo con tutto il testo', reread: 'Ora leggi tutto il resto e rispondi di nuovo.',
     gave: 'Il modello ha letto {0} passi', gaveone: 'Il modello ha letto 1 passo', onpages: 'pagine {0}',
     gavehint: 'Questi sono i passi che c\'entrano di più con la domanda. Il resto del file, o della chat compressa, non è stato riletto.',
     stopped: 'In pausa',
@@ -964,6 +966,29 @@ function script(f, ids, last) { // last: the passage before
 }
 const entire = f => script(f, passages(f).map(p => p.id))[0];
 const PAGES = /\b(?:pag(?:in[ae]|es?|\.)?|pp?\.|slides?|fogli[oa]?|seiten?|p[aá]ginas?)\s*(\d{1,4})(?:\s*(?:-|–|—|al?|to|fino a)\s*(\d{1,4}))?/gi;
+// The passages that together hold most of what the files are about, for a short summary: each brings words that come up again and
+// again, but not everywhere, and that none of the others has.
+async function gist(files, most, given) {
+  const all = files.flatMap(f => passages(f).map(p => ({f, p}))), count = new Map(), out = new Set();
+  await index(all.map(x => x.p));
+  for (const {p} of all) for (const w of p.count.keys()) count.set(w, (count.get(w) || 0) + 1);
+  const worth = new Map([...count].filter(([w, n]) => n > 1 && n < Math.max(3, .4 * all.length) && !VAGUE.has(w) && !/^\d+$/.test(w)).map(([w, n]) => [w, Math.sqrt(n)]));
+  const take = x => x.p.count.forEach((_, w) => worth.delete(w)), gain = ({p}) => [...p.count.keys()].reduce((n, w) => n + (worth.get(w) || 0), 0) / (p.size + 30);
+  for (const x of all) if (given.get(x.f)?.has(x.p.id) || !given.get(x.f)?.size && x.p === passages(x.f)[0] && x.p.size < most / files.length && (out.add(x), most -= x.p.size + 5)) take(x); // and how a file begins
+  const left = all.filter(x => !given.get(x.f)?.has(x.p.id) && !out.has(x)).map(x => [gain(x), x]);
+  for (let until = performance.now() + 8; left.length && most > 100;) { // what a passage brings only gets less: the best one is known when it has just been counted
+    left.sort((a, b) => b[0] - a[0]);
+    const x = left[0], now = gain(x[1]);
+    if (!x[0]) break;
+    if (now < (left[1]?.[0] ?? 0)) x[0] = now;
+    else {
+      left.shift();
+      if (x[1].p.size + 5 <= most) (out.add(x[1]), take(x[1]), most -= x[1].p.size + 5);
+    }
+    if (performance.now() > until) (await breathe(), until = performance.now() + 8);
+  }
+  return grouped(all.filter(x => out.has(x)));
+}
 // The best ones for a question, at most so many tokens. later: only if they have clearly to do with it. given: file -> those that
 // the model has. Returns {file, ids}, in the order of the files.
 // The passages that have most to do with a question, together so many tokens, without those that the model has got already (given).
@@ -1151,7 +1176,7 @@ const papers = (parts, open) => { // open: more will come at the end
       [last, best] = [];
     }
     if (!!p.best !== !!best) {
-      out += p.best ? `${last ? '\n\n(The file goes on after this. These' : '(This file is too long to be read as a whole. These'} are the passages${last ? ' of the rest' : ''} that have most to do with the question:)\n\n` : '\n\n(Here the file goes on:)\n\n';
+      out += p.best ? `${last ? '\n\n(The file goes on after this. These' : '(This file is too long to be read as a whole. These'} are the passages${last ? ' of the rest' : ''} that ${p.best === 'gist' ? 'say most about it' : 'have most to do with the question'}:)\n\n` : '\n\n(Here the file goes on:)\n\n';
       [last, best] = [undefined, p.best];
     }
     const [text, end] = script(p.file, p.ids, last);
@@ -1179,6 +1204,8 @@ const total = (x, up) => {
 const PASSAGES = 2000; // so many tokens go with a question, of what has not been read of the files,
 const LITTLE = 2500; // or all of them if they have only so many
 const AHEAD = 32000; // shorter files are read while nobody waits. Longer ones only if somebody asks for it
+const GIST = 5000; // so many of all for a short summary, or everything that is left if that is not more than twice as much: nobody shall wait for minutes
+const hint = (files, left) => GIST * left / weigh(files); // what has been read from the beginning counts
 const BLOCK = 4000; // so much at once,
 const FIRST = 1500; // and at first, or while somebody is writing: then the question comes soon
 const firm = f => { // from this page on some may still be missing
@@ -1245,12 +1272,16 @@ function portion(x, up, task, have) {
 const SAME = /\b(document\w*|file|testo|pdf|libro|dispens\w+|pagine|text|book|pages)\b/i, REPLY = /\b(rispost\w+|dett\w|scritt\w|sopra|answer|above|said)\b/i;
 async function seek(x, n, signal) { // what else of the files and of the old messages goes with a question
   const own = n.files || [], all = own.length ? own : books(x, n.up), {gone, back, few} = old(x, n.up), parts = [...n.parts || []], have = seen(x, n.up, parts), open = unread(all, have), left = heavy(open);
-  const room = spare(x, n.up) - load(parts), whole = own.length > 0 && own.every(f => f.whole), aim = own.length || SAME.test(n.text) || n.text.length < 40 && !REPLY.test(n.text) ? wish(n.text) : null;
+  const room = spare(x, n.up) - load(parts), whole = all.length > 0 && all.every(f => f.whole), aim = own.length || SAME.test(n.text) || n.text.length < 40 && !REPLY.test(n.text) ? wish(n.text) : null;
   if (all.length && aim?.parts && heavy(unread(all, new Map())) > 1.4 * aim.parts) {
     const task = {size: aim.parts, files: all}, read = load(parts.filter(p => !p.best)), next = portion(x, n.up, {...task, size: Math.min(task.size, Math.max(.9 * BLOCK, read))}, have);
     parts.push(...next.parts);
     Object.assign(n, {task, portion: next.portion, note: `Do this now only for ${next.where}. The rest follows after your answer, so do not say that something is missing, and write no closing remarks.`});
-  } else if (left && left <= room && (whole || own.length && left <= LITTLE || aim && left <= AHEAD)) parts.push(...grouped(open));
+  } else if (left && left <= room && (whole || own.length && left <= LITTLE || aim && left <= (aim.parts ? AHEAD : 2 * GIST))) parts.push(...grouped(open));
+  else if (left && aim) {
+    parts.push(...(await gist(all, Math.min(hint(all, left), .3 * engine.settings.context, room), have)).map(p => ({...p, best: 'gist'})));
+    n.short = left <= room; // it can still read everything if somebody wants that
+  }
   else if (left) {
     const words = [...new Set(stems(n.text))].filter(w => !VAGUE.has(w));
     let more = '';
@@ -1263,7 +1294,7 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
     } catch {
       signal.throwIfAborted();
     }
-    const most = Math.min((aim ? 2 : 1) * PASSAGES, .3 * engine.settings.context, room);
+    const most = Math.min(PASSAGES, .3 * engine.settings.context, room);
     if (most > 200 && !satisfied(all, n.text, have, parts)) parts.push(...(await extracts(all, n.text + ' ' + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
   }
   parts.push(...await recall(gone, n.text, few, back));
@@ -1282,7 +1313,7 @@ function satisfied(files, text, have, parts) {
 }
 function lacks(files, text, have, parts) { // how many tokens of them this question still needs, about
   const left = heavy(unread(files, have)), aim = wish(text);
-  if (aim || left <= LITTLE || files.every(f => f.whole)) return Math.min(left, aim?.parts || left);
+  if (aim || left <= LITTLE || files.every(f => f.whole)) return Math.min(left, aim?.parts || (aim && left > 2 * GIST && !files.every(f => f.whole) ? hint(files, left) : left));
   const open = files.flatMap(passages).filter(p => !p.count);
   if (open.length > 200) return PASSAGES; // it would take too long here
   open.forEach(spell);
@@ -1959,6 +1990,7 @@ function message(x, n) {
         down = true;
         answer(x, x.nodes[n.up], true, n);
       }}, t('goon'))], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
+      else if (up?.short && n.id === x.at) body.after(warning = h('p', {class: 'small'}, t('some'), ' ', wholly(x)));
     } else if (state !== now || now === 'wait') {
       work.lastChild.textContent = now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks ? 'search' : engine?.model?.experts ? 'seek' : 'asked')) + '…' : '';
       if (!work.parentNode) foot.replaceChildren(...[work, which].filter(Boolean));
@@ -2506,6 +2538,14 @@ const given = parts => { // which passages of long files went with a question
   const all = parts.reduce((n, p) => n + (p.ids || p.keys).length, 0), much = all === 1 ? t('gaveone') : t('gave', number(all)), where = spans(parts.flatMap(titles));
   return h('button', {type: 'button', class: 'link small given', onclick: () => show(much, h('div', {class: 'in'}, h('p', {class: 'small'}, t('gavehint')),
     parts.map(p => [parts.length > 1 && h('h3', {}, p.name || p.file?.name), h('pre', {}, p.text || script(p.file, p.ids)[0])])), true)}, [much, where && t('onpages', where)].filter(Boolean).join(' · '));
+};
+const wholly = x => { // a short summary was written from some of the passages. The model reads the rest while nobody waits, and then everything is there
+  const all = books(x, x.at), ours = () => early?.x === x && early.id === placed(x) && early.parts.every(p => all.includes(p.file)) ? early : null;
+  return h('button', {type: 'button', class: 'link', title: t('entirely', clock(heavy(unread(all, seen(x, x.at, ours()?.parts))) / (early?.rate || 600))), onclick: () => {
+    for (const f of all) f.whole = true;
+    down = true;
+    submit(x, {text: t('reread'), own: [], at: x.at, parts: (ours()?.run?.text ? early.run : ours())?.parts || []});
+  }}, t('wholly'));
 };
 const peek = f => show(f.name, h('div', {class: 'in'}, h('p', {class: 'small'}, f.picture ? t('seen') : t('sees')), h('pre', {}, entire(f))), true);
 const share = f => { // how much of a file the model has read, 0 to 1

@@ -114,9 +114,20 @@ READ = r'''
   const keeper = 'What was the name of the lighthouse keeper?', found = await ask(keeper, [file]), begin = grouped(passages(file).slice(0, 12).map(p => ({f: file, p}))), short = f => ({ids: f.ids, size: f.size, text: f.text});
   const read = await ask(keeper, [file], [...begin, ...found.n.parts.map(p => ({...p, ids: p.ids.filter(i => !begin[0].ids.includes(i))}))]), other = await ask(keeper, [file], begin);
   const need = (parts, text = keeper) => lacks([file], text, seen(x, 0, parts), parts);
+  const five = async () => { // a short summary, at once and then again with everything
+    const {x, n, ids, size} = await ask('Riassumi in 5 punti', [file], begin), after = put(x, n.id, 'assistant', {text: 'a'}), words = {}, best = new Set(ids);
+    for (const p of passages(file)) for (const w of p.count.keys()) words[w] = (words[w] || 0) + 1;
+    const often = Object.keys(words).filter(w => words[w] > 3 && w.length > 3), share = list => often.filter(w => list.some(p => p.count.has(w))).length / often.length;
+    const even = passages(file).filter((_, i, a) => i % Math.ceil(a.length / ids.length) === 0), out = {ids, size, short: n.short, own: share(passages(file).filter(p => best.has(p.id))), even: share(even), said: said(n).includes('that say most about it')};
+    file.whole = true;
+    const again = put(x, after.id, 'user', question(x, after.id, 'Ora leggi tutto', []));
+    await seek(x, again, none);
+    file.whole = false;
+    return {...out, rest: again.parts.flatMap(p => p.ids)};
+  };
   console.log(JSON.stringify({...out, all, rounds, found: short(found), again: read.n.parts.length - begin.length - found.n.parts.length, other: short(other), begin: begin[0].ids,
     little: [(await ask('What does it say?', [little])).ids.length, passages(little).length], both: (await ask(keeper, [little, file])).n.parts.map(p => p.file.name),
-    needs: [need([]), need(found.n.parts), need([], 'Riassumi il documento')]}));
+    needs: [need([]), need(found.n.parts), need([], 'Riassumi il documento'), need([], 'Riassumi in 5 punti')], five: await five()}));
 })();
 '''
 SOBER = r'''
@@ -260,8 +271,14 @@ class Page(unittest.TestCase):
         self.assertIn('Ambrose Tully', out['other']['text'])
         self.assertEqual(*out['little'])
         self.assertIn('a.pdf', out['both'])
-        more, nothing, much = out['needs']
-        self.assertTrue(0 < more < 2200 and nothing == 0 and much == 8000, out['needs'])
+        more, nothing, much, few = out['needs']
+        self.assertTrue(0 < more < 2200 and nothing == 0 and much == 8000 and 4900 < few < 5100, out['needs'])
+        five = out['five']  # in short: at once, from the passages that say most. The rest comes when somebody wants it
+        self.assertEqual(five['ids'][:len(out['begin'])], out['begin'])
+        self.assertTrue(4000 < five['size'] < 5000 + sum(r['size'] for r in rounds) * len(out['begin']) / len(out['all']) * 1.1, five['size'])
+        self.assertTrue(five['short'] and five['said'])
+        self.assertGreater(five['own'], five['even'])
+        self.assertEqual(sorted(five['ids'] + five['rest']), out['all'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_compression(self):

@@ -59,8 +59,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --for KINDS       with --light and for light: what the copy is for, for example it,en,code. The other kinds of texts lose
                   more. it Italian, en English, eu other languages of western Europe, ru Slavic ones, zh Chinese,
                   Japanese and Korean, ar other ones, code, math
---power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
-                  Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
+--power X         on a Mac with an Apple chip: full (as without this option), auto (full in the first seconds of an answer,
+                  then as much as keeps the chip at 58 degrees Celsius) or cool (52 degrees all the time). There are
                   no pauses, and the answers are the same
 --no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
                   less time. This leaves it out

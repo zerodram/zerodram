@@ -103,7 +103,11 @@ answer in an English document. The line below the question says how many passage
 a reading: a question about everything that is *not* in a file needs the whole text. *Read all of it* gives it to the model, if the conversation has room for it.
 
 **What concerns the whole text is done bit by bit**: a summary with 8,000 tokens of the text at a time, a translation with 2,500. The first part begins at once,
-and the others follow by themselves. All of this happens on the page, without another model and without an index on the disk.
+and the others follow by themselves. A short summary ("in five points") or a quiz cannot be divided like that. If more than 10,000 tokens are left, the model gets what it has read
+and the passages that together say most about the rest: each of them brings words that come up again and again and that the others do not have. That is 5,000 tokens for the whole
+text. The line below the answer says so, and a click there answers again with all of it. The model has gone on reading by then.
+
+All of this happens on the page, without another model and without an index on the disk.
 
 ## Read once
 
@@ -141,8 +145,8 @@ can reach the server (`--host`), it opens none.
   can be changed below. The model is opened again for that, which takes a second or two.
 * **Power.** On a Mac with an Apple chip the panel also sets how much power the engine draws: *full*, *cool*, or *automatic* as in the app
   on a notebook. The engine asks the sensors of the chip for its temperature, and uses as many fast and slow cores as keep it at about 58 °C
-  (automatic) or 52 °C (cool). Automatic runs at full speed until the chip is that warm. So a short answer is fast, a long one does not
-  heat the computer, and there are no pauses. The answers are the same.
+  (automatic) or 52 °C (cool). Automatic gives the first ten seconds of an answer all of the power, as long as no place in the chip has more than 75 °C.
+  So a short answer is fast, a long one does not heat the computer, and there are no pauses. The answers are the same.
   [What it changes](results.md#power-and-heat).
 * **Preview.** A block of code with a page in HTML or a picture in SVG has a button that shows it. It runs in a frame without a network, without
   the conversations and without access to the rest of the page.

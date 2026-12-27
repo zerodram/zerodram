@@ -3,8 +3,8 @@
 Grandi modelli linguistici su computer con poca memoria. *([English](README.md))*
 
 **Qwen4 35B, un modello di chat con 35 miliardi di pesi, in 4 GB di memoria, oppure in 2. DeepSeek V4 Flash, che ne ha 284 miliardi, in 4
-GB.** Sul tuo computer, senza scheda grafica e, dopo il download, senza internet. Su un MacBook Air Qwen4 scrive 29 token al secondo
-in 8 GB, 15 in 4 GB e 5,5 in 2 GB, oppure da 16 a 26 con il chip tenuto intorno ai 60 °C, e legge un documento di 50 pagine in meno di un minuto.
+GB.** Sul tuo computer, senza scheda grafica e, dopo il download, senza internet. Su un MacBook Air Qwen4 scrive 36 token al secondo
+in 8 GB, 17 in 4 GB e 5,5 in 2 GB, oppure circa 20 nelle risposte lunghe con il chip tenuto intorno ai 60 °C, e legge un documento di 50 pagine in meno di un minuto.
 DeepSeek V4 in così poca memoria è lento: 1,3 token al secondo in 8 GB.
 
 **[App per Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
@@ -62,9 +62,9 @@ che contiene e, su un Mac, qualche parola su ciò che mostra.
 pagina chiede a DuckDuckGo o a Wikipedia, apre i risultati migliori e dà al modello i passi che contano. La risposta indica le fonti. Il motore di
 ricerca e quei siti vedono la ricerca e il tuo indirizzo, e nient'altro della chat.
 
-**Un Mac fresco.** Su un portatile l'app tiene il chip tra 55 e 60 °C. Legge i sensori e usa tanti processori veloci e lenti quanti ne permette quella
-temperatura, senza pause. Un MacBook Air, che non ha ventole, scrive così con Qwen4 35B 26 token al secondo all'inizio e circa 17 nelle risposte
-lunghe. A piena potenza sono 30, a 76 °C ([misure](docs/results.md#power-and-heat)). Nel pannello puoi scegliere anche *massima* o *fresco*, nel terminale con `--power`. Le risposte sono le stesse.
+**Un Mac fresco.** Su un portatile l'app tiene il chip tra 55 e 60 °C. Solo i primi dieci secondi di una risposta possono essere più caldi, fino a 75 °C. Legge i sensori e usa tanti processori veloci e lenti quanti ne permette quella
+temperatura, senza pause. Un MacBook Air, che non ha ventole, scrive così con Qwen4 35B 33 token al secondo all'inizio e circa 20 nelle risposte
+lunghe. A piena potenza sono 37, a 77 °C ([misure](docs/results.md#power-and-heat)). Nel pannello puoi scegliere anche *massima* o *fresco*, nel terminale con `--power`. Le risposte sono le stesse.
 
 **Poco spazio sul disco.** Con `--disk MB`, o con la dimensione che scegli nella pagina, restano sul disco solo gli esperti di un modello grande che
 usi di più. Gli altri arrivano dalla rete quando servono a una risposta, che quindi è la stessa. E DeepSeek V4 può occupare 104 GB
@@ -243,8 +243,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --for KINDS       with --light and for light: what the copy is for, for example it,en,code. The other kinds of texts lose
                   more. it Italian, en English, eu other languages of western Europe, ru Slavic ones, zh Chinese,
                   Japanese and Korean, ar other ones, code, math
---power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
-                  Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
+--power X         on a Mac with an Apple chip: full (as without this option), auto (full in the first seconds of an answer,
+                  then as much as keeps the chip at 58 degrees Celsius) or cool (52 degrees all the time). There are
                   no pauses, and the answers are the same
 --no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
                   less time. This leaves it out

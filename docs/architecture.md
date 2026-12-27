@@ -158,7 +158,7 @@ way Qwen3-30B-A3B writes a token after 4,096 others in 28 ms instead of 35, with
 
 **One step of power for all.** macOS chooses the clock of a core by the class of the threads on it. All fast cores share one clock, so a single thread in a higher
 class made all of them run at the most expensive speed. With `--power auto` and `cool` all threads now change their class together: some passes at one step, some at the
-next one, so that the hottest sensor stays where it should. For the same temperature that is a quarter less energy per token. Who waits for the first words
+next one, so that the hottest sensor stays where it should. For the same temperature that is 15% less energy per token (0.36 joules instead of 0.42 in a story of 1,500 tokens). Who waits for the first words
 of an answer gets all of the power, and the control begins after them.
 
 ## 8. Long texts: one sweep, on the neural engine

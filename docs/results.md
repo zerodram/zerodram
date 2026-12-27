@@ -667,16 +667,24 @@ computer does not get hot ([mac-gptoss-v3.3.0.jsonl](../results/raw/mac-gptoss-v
 
 A MacBook Air has no fan, so what the processor draws makes it warm. With `--power auto` or `cool` the engine asks the 24 sensors of the chip once per
 second, reads from macOS how much energy its own threads have used, and chooses how many fast and slow cores the next passes get. It wants the hottest
-sensor at 58 °C (`auto`) or 52 °C (`cool`). It does not wait between the passes. A slow core needs about a third of the energy for the same work.
+sensor at 58 °C (`auto`, after the first seconds of an answer) or 52 °C (`cool`). It does not wait between the passes. A slow core needs about a third of the energy for the same work.
 
-Qwen4 35B read a text for two minutes, one token after the other as in an answer, with a limit of 8 GB, version 3.2 on battery
-([mac-power-v3.2.0.jsonl](../results/raw/mac-power-v3.2.0.jsonl), `bench/power.py`). Every mode began after a minute of rest:
+One answer of 1,500 tokens by Qwen4 35B, a story, with a limit of 8.59 GB, version 3.6.1 ([mac-long-v3.6.1.jsonl](../results/raw/mac-long-v3.6.1.jsonl), `bench/long.py`).
+Every row began after a minute of rest. For the first ten seconds of an answer `auto` allows all of the power, as long as no sensor has more than 75 °C:
 
-| `--power` | tokens per second, first 10 s | after one minute | on average | processor cores | energy per token | hottest sensor after one minute | hottest of all |
+| `--power` | tokens per second, first 10 s | later | on average | processor cores, later | energy per token | hottest sensor, later | hottest of all |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `auto` | 26.2 | 15 to 18 | 17.6 | 6.7 W | 0.38 J | 55 to 58 °C | 57.9 °C |
-| `cool` | 22.2 | 12 to 14 | 14.4 | 4.4 W | 0.31 J | 50 to 54 °C | 53.6 °C |
-| `full` | 32.4 | 29 to 30 | 30.3 | 12.9 W | 0.42 J | 75 to 76 °C | 75.7 °C |
+| `auto` | 32.5 | 19 to 23 | 22.7 | 6.1 W | 0.34 J | 58 to 60 °C | 70 °C |
+| `auto`, again | 34.5 | 17 to 21 | 21.1 | 6.7 W | 0.38 J | 56 to 59 °C | 70 °C |
+| `auto --no-scout` | 30.9 | 19 to 21 | 21.7 | 6.2 W | 0.36 J | 58 to 60 °C | 72 °C |
+| `auto`, version 3.6.0 | 26.9 | 15 to 19 | 18.2 | 6.8 W | 0.42 J | 55 to 59 °C | 62 °C |
+| `cool` | 19.1 | 13 to 16 | 14.8 | 4.1 W | 0.30 J | 50 to 54 °C | 60 °C |
+| `full` | 33.1 | 37 to 39 | 37.0 | 15.5 W | 0.42 J | 73 to 77 °C | 78 °C |
+
+A story is the hardest text for the file that [guesses the next tokens](#qwen4-35b): in the five answers above it wins 4% there, and 16 to 41% in the four others.
+
+Version 3.2 read a text for two minutes, one token after the other as in an answer, on battery ([mac-power-v3.2.0.jsonl](../results/raw/mac-power-v3.2.0.jsonl), `bench/power.py`):
+`auto` had 26.2 tokens per second in the first 10 seconds, 15 to 18 after a minute and 17.6 on average, `cool` 14.4, and `full` 30.3.
 
 The eight questions of `bench/open.py`, one right after the other, with 1,120 tokens in all
 ([mac-qwen4-v3.2.0.jsonl](../results/raw/mac-qwen4-v3.2.0.jsonl)). The modes ran in this order, so `cool` began on a hot chip:
