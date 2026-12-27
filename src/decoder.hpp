@@ -712,8 +712,7 @@ struct Decoder {
                 i = due.load(std::memory_order_relaxed);
                 for (uint8_t s; (s = now(i)) != OPEN;) {
                     if (s == READY) add(chore[size_t(i)], chore[size_t(i)].from);
-                    due.store(++i, std::memory_order_release);
-                    due.notify_all();
+                    publish(due, ++i);
                 }
                 adding.store(false);
             } while (now(i) != OPEN); // it came in between, and who made it has gone
@@ -887,8 +886,7 @@ struct Decoder {
                 if (!at) {
                     if (!y.taken.exchange(1, std::memory_order_acq_rel)) {
                         fetch(j);
-                        y.at.store(at = j.at ? j.at : &none, std::memory_order_release);
-                        y.at.notify_all();
+                        publish(y.at, at = j.at ? j.at : &none);
                     } else
                         while (!(at = y.at.load(std::memory_order_acquire))) y.at.wait(nullptr, std::memory_order_acquire);
                 }
@@ -920,8 +918,7 @@ struct Decoder {
                         y.row[k] = halve(code + b, M, q.zero, code + b, rest + b, sum + b / 4);
                         y.scale[k] = q.scale;
                     }
-                    y.left.store(-1, std::memory_order_release);
-                    y.left.notify_all();
+                    publish(y.left, -1);
                     return;
                 }
                 for (int v; (v = y.left.load(std::memory_order_acquire)) != -1;) y.left.wait(v, std::memory_order_acquire);
