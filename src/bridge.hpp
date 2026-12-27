@@ -6,6 +6,7 @@
 #include "experts.hpp"
 #include "model.hpp"
 #include "neural.hpp"
+#include "power.hpp"
 #include "system.hpp"
 #include <chrono>
 #include <cmath>
@@ -111,6 +112,7 @@ public:
     private:
         Bridge& way;
         const std::lock_guard<std::mutex> alone;
+        const Power::Neural neural;
     };
     bool idle() {
         std::lock_guard<std::mutex> g(lock);

@@ -14,6 +14,11 @@
 // short answer comes at full speed, a long one gets slower little by little, and in a cool room, or in a case with a fan, everything is
 // faster. If the sensors tell nothing there is an account of the heat: what this process draws goes in, what a case gives
 // away goes out, and as long as there is room more power is allowed.
+//
+// ZD_AUTO also asks who waits. Nobody does for a text that is read ahead: that stays a little cooler. For the first words of an
+// answer somebody does, so for some seconds all of the power is allowed, up to a higher temperature. In that time the chip gets
+// warm, but not the computer. While the neural engine works, the hottest place is there, and the cores cannot change that: the same
+// text takes the same energy at every step, and with a lower one only more time. So the temperature may be higher then.
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -54,6 +59,18 @@ public:
         if (mode()) steer();
     }
 
+    // Somebody waits for the first words from now on, for so many seconds.
+    static void hurry(int seconds);
+    // Does nobody wait for the next pass?
+    static void ahead(bool yes) { later.store(yes, std::memory_order_relaxed); }
+
+    // While there is one, the neural engine works for a pass.
+    struct Neural {
+        Neural() { neural.fetch_add(1, std::memory_order_relaxed); }
+        ~Neural() { neural.fetch_sub(1, std::memory_order_relaxed); }
+        Neural(const Neural&) = delete;
+    };
+
     // Is this thread on one of the slow cores now?
     static bool slow();
 
@@ -74,7 +91,8 @@ private:
         return s == TOP ? FAST : id == READER ? LOW : !id ? std::min(s, int(USUAL)) : id <= HELP[s] ? LOW : SLOW;
     }
 
-    static std::atomic<int> wish, step;
+    static std::atomic<int> wish, step, neural;
+    static std::atomic<bool> later;
     static thread_local Guest* guest;
     static void steer();
     static void enter(int place);

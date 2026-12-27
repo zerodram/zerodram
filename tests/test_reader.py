@@ -100,6 +100,19 @@ class Reader(unittest.TestCase):
         except ValueError:
             self.fail(text)
 
+    @unittest.skipUnless(MAC, 'only Apple prepares its recognition')
+    def test_ready(self):
+        """The system prepares its recognition once. Who needs it at the same time waits, and nothing unfinished stays behind."""
+        reader = Path(PROGRAM).with_name('zerodram-reader')
+        with tempfile.TemporaryDirectory() as home:
+            env, cache = dict(os.environ, CFFIXED_USER_HOME=home), Path(home) / 'Library/Caches/zerodram-reader'
+            others = [subprocess.Popen([reader, '--ready'], env=env) for _ in range(2)]
+            with open(Path(self.box.name) / 'x.jpg', 'rb') as f:
+                r = subprocess.run([reader, 'x.jpg'], stdin=f, env=env, stdout=subprocess.PIPE)
+            self.assertEqual([r.returncode] + [p.wait() for p in others], [0, 0, 0])
+            self.assertIn('1874', json.loads(r.stdout)['text'])
+            self.assertEqual((len(list(cache.glob('ready-*'))), list(cache.rglob('*.tmp.*'))), (1, []))
+
     def test_pdf(self):
         self.assertTrue(self.get('/engine')['reader'])
         pages = self.read('Übersicht (1).pdf', pdf([LINES, ['Second "page" \\\\ here, and it has enough words'], LINES]))

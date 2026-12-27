@@ -16,7 +16,9 @@
 #endif
 
 namespace zd {
-std::atomic<int> Power::wish{ZD_FULL}, Power::step{Power::TOP};
+std::atomic<int> Power::wish{ZD_FULL}, Power::step{Power::TOP}, Power::neural{0};
+std::atomic<bool> Power::later{false};
+static std::atomic<std::chrono::steady_clock::time_point> until{std::chrono::steady_clock::time_point{}}; // see hurry()
 thread_local Power::Guest* Power::guest = nullptr;
 static std::atomic<double> feigned{0};
 static std::atomic<float> shown{0}; // for tests, see power.hpp
@@ -120,7 +122,9 @@ static void ask() {
 static constexpr double EVERY = .1;        // seconds from one look to the next
 static constexpr double GAIN = .6;         // steps per second for one watt too much or too little
 static constexpr double AWAY = 1.4;        // watts that a case gives away without getting warm
-static constexpr double WARM = 58, COOL = 52; // degrees of the hottest place in the chip for ZD_AUTO and ZD_COOL
+static constexpr double WARM = 59, COOL = 52; // degrees of the hottest place in the chip for ZD_AUTO and ZD_COOL,
+static constexpr double AHEAD = 55, HOT = 75; // and for ZD_AUTO when nobody waits, and in the first seconds of an answer
+static constexpr double NEURAL = 11;       // more while the neural engine works
 static constexpr double SLOPE = .3;        // watts more for every degree less
 static constexpr double DRIFT = .003;      // and so many more every second, as long as it is cooler
 static constexpr double LEAST = .7, MOST = 9;
@@ -136,6 +140,7 @@ void Power::steer() {
     static double used = 0, heat = 0, level = TOP, phase = 0, away = AWAY, warmth = 0;
     static int heard = 0;
     static bool rested = true; // nothing is known since the last pause
+    static bool spent = false; // it has been hot, and not yet cool again
     const auto now = Clock::now();
     const int m = mode();
     const auto since = [&](Clock::time_point t) { return std::chrono::duration<double>(now - t).count(); };
@@ -157,17 +162,20 @@ void Power::steer() {
     const bool news = n != heard;
     heard = n;
     if (news && t > 0) warmth = rested || !warmth ? t : warmth + .3 * (t - warmth);
+    spent = t > 0 && (t > HOT || (spent && t > HOT - 5));
     if (other) {
         level = m == ZD_COOL ? BEGIN : TOP;
         away = AWAY;
         heat = 0;
+    } else if (m == ZD_AUTO && !gentle && !spent && now < until.load(std::memory_order_relaxed)) {
+        level = TOP;
     } else if (!all) { // the energy is unknown. In a lower class the system decides
         level = gentle ? TOP - 1 : TOP;
     } else {
         const double watts = (all - used) / past, top = gentle ? TOP - 1 : TOP;
         double may, free; // free: so much of the room for heat is left
         if (t > 0) {
-            const double left = (gentle ? COOL : WARM) - warmth;
+            const double left = (gentle ? COOL : later.load(std::memory_order_relaxed) ? AHEAD : WARM) + (neural.load(std::memory_order_relaxed) ? NEURAL : 0) - warmth;
             if (past < 1 && (left < 0 || level < top)) away = std::clamp(away + DRIFT * left * past, LEAST, MOST);
             may = std::clamp(away + SLOPE * left, gentle ? LEAST / 2 : LEAST, MOST);
             free = left / 10;
@@ -192,6 +200,11 @@ void Power::steer() {
 }
 
 bool Power::works() { return CLASSES; }
+
+void Power::hurry(int seconds) {
+    until.store(std::max(until.load(std::memory_order_relaxed), std::chrono::steady_clock::now() + std::chrono::seconds(seconds)), std::memory_order_relaxed);
+    later.store(false, std::memory_order_relaxed);
+}
 
 void Power::set(int mode) {
     wish.store(mode, std::memory_order_relaxed);

@@ -1162,9 +1162,11 @@ const total = (x, up) => {
   const {brief, way} = rest(x, up);
   return way.reduce((n, o) => n + weight(o), tokens(settings.system) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
 };
-const PASSAGES = 2400; // so many tokens go with a question, of what has not been read of the files
+const PASSAGES = 2000; // so many tokens go with a question, of what has not been read of the files,
+const LITTLE = 2500; // or all of them if they have only so many
 const AHEAD = 32000; // shorter files are read while nobody waits. Longer ones only if somebody asks for it
-const BLOCK = 4000; // so much at once
+const BLOCK = 4000; // so much at once,
+const FIRST = 1500; // and at first, or while somebody is writing: then the question comes soon
 const usable = f => !f.error && sections(f).some(([, x]) => x.trim());
 const weigh = own => own.reduce((n, f) => n + sized(f), 0);
 const spare = (x, up) => engine.settings.context - (settings.press ? Math.min(4500, total(x, up)) : total(x, up)) - Math.min(4096, .25 * engine.settings.context); // room for files. Old messages may be compressed
@@ -1230,7 +1232,7 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
     const task = {size: aim.parts, files: all}, read = load(parts.filter(p => !p.best)), next = portion(x, n.up, {...task, size: Math.min(task.size, Math.max(.9 * BLOCK, read))}, have);
     parts.push(...next.parts);
     Object.assign(n, {task, portion: next.portion, note: `Do this now only for ${next.where}. The rest follows after your answer, so do not say that something is missing, and write no closing remarks.`});
-  } else if (left && left <= room && (whole || own.length && left <= PASSAGES || aim && left <= AHEAD)) parts.push(...grouped(open));
+  } else if (left && left <= room && (whole || own.length && left <= LITTLE || aim && left <= AHEAD)) parts.push(...grouped(open));
   else if (left) {
     const words = [...new Set(stems(n.text))].filter(w => !VAGUE.has(w));
     let more = '';
@@ -1572,7 +1574,7 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
       const list = stretch(open, room), {known, prompt_tokens} = await (await call('/engine/tokens', {messages: [...before, {role: 'user', content: papers(grouped(list), true)}], continue_final_message: true, known: true, user: x.id, ...effort()}, run.stop.signal)).json();
       if (known > BLOCK) parts = grouped(stretch(open, known > .9 * prompt_tokens ? room : known / prompt_tokens * heavy(list) + .3 * BLOCK));
     }
-    if (!parts.length && room > 0) parts = grouped(stretch(open, Math.min(BLOCK, room)));
+    if (!parts.length && room > 0) parts = grouped(stretch(open, Math.min(me.parts.length && !(text && Date.now() - typed < 3000) ? BLOCK : FIRST, room)));
     run.block = parts.length > 0;
     run.last = heavy(open) <= load(parts) || room - load(parts) < .2 * BLOCK;
   }
@@ -1703,7 +1705,7 @@ function send() {
   if (!ready()) return;
   const same = new Map(files.filter(usable).map(f => [f, (({name, list, pages, files, picture, thumb, whole}) => ({name, list, pages, files, picture, thumb, whole}))(f)])), run = early?.run;
   // What the model has read of them goes with the question, and what it is reading if that is over soon.
-  const soon = run?.text && (run.best || along(run) > .55), read = early?.x === talk && early.id === placed(talk) ? soon ? run.parts : early.parts : [];
+  const soon = run?.text && along(run) > (run.best ? .4 : .55), read = early?.x === talk && early.id === placed(talk) ? soon ? run.parts : early.parts : [];
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
   for (const [f, copy] of same) if (!f.ready) (arriving.set(copy, f.end), f.copy = copy);

@@ -12,7 +12,8 @@
 #import <PDFKit/PDFKit.h>
 #import <Vision/Vision.h>
 #include <mach-o/dyld.h>
-#include <pthread.h>
+#include <signal.h>
+#include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -169,7 +170,11 @@ NSString* look(CGImageRef image, bool about) {
     VNDetectBarcodesRequest* const codes = [VNDetectBarcodesRequest new];
     VNClassifyImageRequest* const kinds = [VNClassifyImageRequest new];
     VNImageRequestHandler* const h = [[VNImageRequestHandler alloc] initWithCGImage:image options:@{}];
-    if (![h performRequests:@[ text ] error:&e]) return nil;
+    for (int i = 0; ![h performRequests:@[ text ] error:&e]; i++) {
+        NSLog(@"%@", e);
+        if (i == 2) return nil;
+        sleep(1);
+    }
     NSMutableString* const s = [lines(text.results) mutableCopy];
     if (!about) return s;
     [h performRequests:@[ codes ] error:nil];
@@ -184,12 +189,75 @@ NSString* look(CGImageRef image, bool about) {
     return s;
 }
 
+// The system translates its recognition for the neural engine once for every version of this program, and stores that in the cache.
+// It takes half a minute. Two processes that do it at the same time get errors, and what one that ends too early has begun stays
+// there, and everything is done again the next time. So one does it, and the others wait. A file says that it has been done.
+NSString* cache;
+
+// Parts that a process has not finished. Those of processes that are gone are removed.
+bool unfinished() {
+    NSFileManager* const files = NSFileManager.defaultManager;
+    NSString* const all = [cache stringByAppendingPathComponent:@"com.apple.e5rt.e5bundlecache"];
+    NSDirectoryEnumerator<NSString*>* const e = [files enumeratorAtPath:all];
+    bool some = false;
+    for (NSString* path in e) {
+        if (e.level > 2) [e skipDescendants];
+        const NSRange at = [path.lastPathComponent rangeOfString:@".tmp."];
+        if (at.location == NSNotFound) continue;
+        const pid_t who = [path.lastPathComponent substringFromIndex:NSMaxRange(at)].intValue;
+        if (who > 0 && (!kill(who, 0) || errno != ESRCH))
+            some = some || who == getpid();
+        else
+            [files removeItemAtPath:[all stringByAppendingPathComponent:path] error:nil];
+    }
+    return some;
+}
+
+bool prepare() {
+    char own[PATH_MAX];
+    uint32_t room = sizeof own;
+    struct stat s;
+    if (_NSGetExecutablePath(own, &room) || stat(own, &s)) return false;
+    const NSOperatingSystemVersion system = NSProcessInfo.processInfo.operatingSystemVersion;
+    NSString* const name = [NSString stringWithFormat:@"ready-%lld-%ld-%ld.%ld.%ld", int64_t(s.st_size), s.st_mtimespec.tv_sec, long(system.majorVersion),
+                                                      long(system.minorVersion), long(system.patchVersion)];
+    NSString* const done = [cache stringByAppendingPathComponent:name];
+    NSFileManager* const files = NSFileManager.defaultManager;
+    if ([files fileExistsAtPath:done]) return true;
+    const int turn = open([cache stringByAppendingPathComponent:@"turn"].fileSystemRepresentation, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+    if (turn < 0) return false;
+    bool good = !flock(turn, LOCK_EX);
+    if (good && ![files fileExistsAtPath:done]) @autoreleasepool {
+            unfinished();
+            CGColorSpaceRef const colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+            CGContextRef const c = CGBitmapContextCreate(nil, 800, 400, 8, 0, colors, CGBitmapInfo(kCGImageAlphaNoneSkipFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little));
+            CGColorSpaceRelease(colors);
+            CGContextSetRGBFillColor(c, 1, 1, 1, 1);
+            CGContextFillRect(c, CGRectMake(0, 0, 800, 400));
+            NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:c flipped:NO];
+            [@"The bridge is 312 metres long" drawAtPoint:NSMakePoint(40, 200) withAttributes:@{NSFontAttributeName : [NSFont systemFontOfSize:48]}];
+            CGImageRef const image = CGBitmapContextCreateImage(c);
+            CGContextRelease(c);
+            good = look(image, false).length && look(image, true).length;
+            CGImageRelease(image);
+            for (int i = 0; good && i < 300 && unfinished(); i++) usleep(200000); // the system stores some of it later
+            for (NSString* old in good ? [files contentsOfDirectoryAtPath:cache error:nil] : @[])
+                if ([old hasPrefix:@"ready-"]) [files removeItemAtPath:[cache stringByAppendingPathComponent:old] error:nil];
+            const int mark = good ? open(done.fileSystemRepresentation, O_CREAT | O_WRONLY | O_CLOEXEC, 0600) : -1;
+            good = mark >= 0;
+            if (good) close(mark);
+        }
+    close(turn);
+    return good;
+}
+
 int picture(NSData* data) {
     CGImageSourceRef const source = CGImageSourceCreateWithData((__bridge CFDataRef)data, nil);
     const size_t pages = source ? MIN(CGImageSourceGetCount(source), PAGES) : 0;
     NSString* const type = source ? (__bridge NSString*)CGImageSourceGetType(source) : nil;
     const bool many = [type isEqualToString:@"public.tiff"]; // in other files these are smaller versions, or a film
     if (!pages) return refuse(@"this file cannot be read");
+    prepare();
     for (size_t i = 0; i < (many ? pages : 1); i++) @autoreleasepool {
             // Turned as the camera was held, and not larger than useful.
             NSDictionary* const how = @{
@@ -256,7 +324,9 @@ int pdf(NSData* data) {
         std::lock_guard<std::mutex> g(voice);
         say(line);
     };
+    std::once_flag ready;
     const auto recognise = [&] {
+        std::call_once(ready, prepare);
         CGDataProviderRef const source = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
         CGPDFDocumentRef const own = CGPDFDocumentCreateWithProvider(source);
         CGDataProviderRelease(source);
@@ -318,36 +388,6 @@ int office(NSData* data, NSString* ending) {
     say(@{@"page" : @1, @"pages" : @1, @"text" : plain, @"seen" : @NO});
     return 0;
 }
-// The system translates the text recognition for the neural engine once for every program that uses it. After an update of this one
-// that takes 20 seconds, and somebody would wait for them. A file says that it has been done.
-int prepare(NSString* cache) {
-    pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
-    char own[PATH_MAX];
-    uint32_t room = sizeof own;
-    struct stat s;
-    if (_NSGetExecutablePath(own, &room) || stat(own, &s)) return 1;
-    const NSOperatingSystemVersion system = NSProcessInfo.processInfo.operatingSystemVersion;
-    NSString* const name = [NSString stringWithFormat:@"ready-%lld-%ld-%ld.%ld.%ld", int64_t(s.st_size), s.st_mtimespec.tv_sec, long(system.majorVersion),
-                                                      long(system.minorVersion), long(system.patchVersion)];
-    NSFileManager* const files = NSFileManager.defaultManager;
-    NSArray<NSString*>* const old = [[files contentsOfDirectoryAtPath:cache error:nil] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"self beginswith 'ready-'"]];
-    if ([old containsObject:name]) return 0;
-    CGColorSpaceRef const colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef const c = CGBitmapContextCreate(nil, 800, 400, 8, 0, colors, CGBitmapInfo(kCGImageAlphaNoneSkipFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little));
-    CGColorSpaceRelease(colors);
-    if (!c) return 1;
-    CGContextSetRGBFillColor(c, 1, 1, 1, 1);
-    CGContextFillRect(c, CGRectMake(0, 0, 800, 400));
-    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:c flipped:NO];
-    [@"The bridge is 312 metres long" drawAtPoint:NSMakePoint(40, 200) withAttributes:@{NSFontAttributeName : [NSFont systemFontOfSize:48]}];
-    CGImageRef const image = CGBitmapContextCreateImage(c);
-    CGContextRelease(c);
-    const bool good = look(image, false).length && look(image, true).length;
-    CGImageRelease(image);
-    if (!good) return 1;
-    for (NSString* o in old) [files removeItemAtPath:[cache stringByAppendingPathComponent:o] error:nil];
-    return [files createFileAtPath:[cache stringByAppendingPathComponent:name] contents:nil attributes:nil] ? 0 : 1;
-}
 } // namespace
 
 int main(int n, char** v) {
@@ -364,7 +404,7 @@ int main(int n, char** v) {
         // A file may come from anywhere: this process cannot use the network, and does not live long. It can write only to
         // its own cache, where the system puts the text recognition when it has prepared it for this computer.
         char* problem = nullptr;
-        NSString* const cache = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/zerodram-reader"];
+        cache = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/zerodram-reader"];
         [NSFileManager.defaultManager createDirectoryAtPath:cache withIntermediateDirectories:YES attributes:nil error:nil];
         char real[PATH_MAX];
         const char* const more[] = {"CACHE", realpath(cache.fileSystemRepresentation, real) ? real : "/dev/null", nullptr};
@@ -373,7 +413,7 @@ int main(int n, char** v) {
                                          "(allow file-write* (subpath (param \"CACHE\")))", 0, more, &problem);
         const rlimit seconds{1800, 1800};
         setrlimit(RLIMIT_CPU, &seconds);
-        if (!strcmp(v[1], "--ready")) return prepare(cache);
+        if (!strcmp(v[1], "--ready")) return prepare() ? 0 : 1; // before somebody has to wait for it
         struct stat s;
         if (fstat(0, &s) || !S_ISREG(s.st_mode) || s.st_size <= 0) return refuse(@"the file is empty");
         void* const p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_PRIVATE, 0, 0);

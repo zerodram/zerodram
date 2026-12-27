@@ -62,16 +62,15 @@ Store::Store(int fd, const uint8_t* mapped, const ExpertFile* f, int count, int 
     usual.resize(size_t(count));
     std::iota(usual.begin(), usual.end(), 0);
     std::stable_sort(usual.begin(), usual.end(), [&](int a, int b) { return worth[size_t(a)] > worth[size_t(b)]; });
-    // At first it takes what nobody else needs: free memory, and what is still there from the last time. The rest comes little by
-    // little, see breathe(). Otherwise the system would have to pack gigabytes of other programs at once, and all of them
-    // would stand still.
-    if (Neighbours others = neighbours(); others.known && grand()) {
+    // At first it takes only what is still there from the last time, and does not hold it. The rest comes little by little, see
+    // breathe(). Otherwise the system would have to pack gigabytes at once: those of other programs, which would stand still, and
+    // the other weights of this model.
+    if (grand() && neighbours().known) {
+        const auto rest = std::stable_partition(usual.begin(), usual.end(), [&](int id) { return there(id); });
         size_t now = 0;
-        for (const int id : usual) {
-            if (!there(id)) others.room -= int64_t(entry[size_t(id)].size) * PAGE;
-            if (others.room < 0 || (now += entry[size_t(id)].size) >= all) break;
-        }
-        if (now = std::max({now, stays(TALKS), MODEST / size_t(PAGE)}); now < all) {
+        for (auto i = usual.begin(); i != rest && now < all; ++i) now += entry[size_t(*i)].size;
+        may = std::max(stays(TALKS), MODEST / size_t(PAGE));
+        if (now = std::max(now, may); now < all) {
             away = all - now;
             all = now;
             most = int(all / width) - READERS;
@@ -375,14 +374,20 @@ size_t Store::pressure(Clock::time_point now, const Neighbours& others) {
 
 // A system without free memory packs pages of its programs, and takes many of this buffer, as most experts are rarely
 // used. They hardly get smaller, and it takes longer to unpack them than to read them again. So the buffer gives some back
-// when this happens. After a quiet time it grows again in small steps, up to the limit. Called with the lock, but not
-// during a pass, which relies on fit().
+// when this happens. After a quiet time it grows again in small steps, up to the limit. Called with the lock. A pass relies on
+// fit(), so as long as there is one the buffer only grows, and what the system wants waits for its end.
 void Store::breathe() {
     const auto now = Store::now();
     if (now < look) return;
     look = now + STEP;
     const Neighbours others = grand() ? neighbours() : Neighbours{};
+    const auto [had, then, size] = std::tuple(seen, since, before);
     if (const size_t n = pressure(now, others)) {
+        if (busy) {
+            seen = had, since = then, before = size;
+            look = now + std::chrono::seconds(1);
+            return;
+        }
         if (std::exchange(grown, false)) patience = std::min(2 * patience, std::chrono::seconds(64 * QUIET));
         const bool still = now - calm < std::chrono::seconds(3);
         calm = now;
@@ -411,10 +416,11 @@ void Store::breathe() {
     }
     if (!away && may >= all) return;
     // Memory that nobody uses can be taken soon. If there is none, the system finds old pages of files, as long as it is not
-    // hurried, and as long as there are some.
+    // hurried, and as long as there are some. Those of the buffer that it does not hold are no room for a larger one.
     const int64_t room = others.known ? others.room : unused();
     const size_t step = (all + away) / 24 + 1, free = away && now - calm > std::chrono::seconds(2) ? size_t(std::max<int64_t>(room, 0)) / size_t(2 * PAGE) : 0;
-    if (free < step && (now - calm <= patience || (others.known && others.files - (base ? int64_t(used - std::min(used, held)) * PAGE : 0) < others.least))) return;
+    const size_t own = away ? (base ? used - std::min(used, held) : 0) : step;
+    if (free < step && (now - calm <= patience || (others.known && others.files - int64_t(own) * PAGE < others.least))) return;
     if (away) {
         const size_t n = std::min(away, std::max(step, free));
         all += n;
@@ -890,7 +896,7 @@ void Store::read(Desk& own) {
         bool extra = false;
         try {
             while (!stop) {
-                if (!busy) breathe();
+                if (!busy || crowd) breathe();
                 loosen(g);
                 const bool found = next(id, extra);
                 if (found) entry[size_t(id)].state = COMING;

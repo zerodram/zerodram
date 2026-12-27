@@ -1,4 +1,5 @@
 #include "scheduler.hpp"
+#include "power.hpp"
 #include "session.hpp"
 #include "shelf.hpp"
 #include <chrono>
@@ -268,6 +269,7 @@ void Scheduler::admit() {
             queue.pop_front();
         }
         a->numbers.wait = now() - a->start;
+        if (a->o.limit) Power::hurry(10);
         Seat* s = nullptr;
         // A file has more of a long text.
         zd_session* copy = nullptr;
@@ -608,6 +610,7 @@ void Scheduler::pass() {
                 (s->tokens.size() - s->fed == 1 ? writers : readers).push_back(s.get());
         }
     if (writers.empty() && readers.empty()) return;
+    Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->o.limit; }));
     const size_t D = size_t(m->h.dim);
     std::vector<int64_t> feed;
     std::vector<Share> piece;
@@ -865,7 +868,10 @@ int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const
 
 void Scheduler::add(Seat& s, int64_t t) {
     Answer& a = *s.answer;
-    if (!a.numbers.written++) a.numbers.first = now() - a.start;
+    if (!a.numbers.written++) {
+        a.numbers.first = now() - a.start;
+        Power::hurry(5);
+    }
     const size_t before = a.text.size();
     if (!m->text.next(t, a.place, a.text)) {
         finish(s, Answer::STOP);
