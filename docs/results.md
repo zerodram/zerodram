@@ -554,8 +554,39 @@ read the same texts, which no decision has used:
 * The divergence is about four times that of Qwen3 30B, although the file has more bits for a weight. The original itself is less sure of
   these texts, and small errors move more of its probabilities. The loss says how much worse it predicts the texts: 1% on average.
 
-On the MacBook Air a server of version 3.0 that stays open answers the eight questions of `bench/open.py`. Version 3.2 writes 28.7 tokens per second
-with 8 GB, see [power and heat](#power-and-heat)
+On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each. Version 3.6.1, at full power, with the small file that
+[guesses the next tokens](architecture.md#5-many-tokens-one-pass) and without it. The rows with 8 GB ran in the order with, without, without, with
+([mac-qwen4-v3.6.1.jsonl](../results/raw/mac-qwen4-v3.6.1.jsonl); on battery, and the program still called itself 3.6.0 then):
+
+|   | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+|  | 8 GB | 33.3 (25.4 to 34.9) | 0.9 (0.6 to 1.2) | 8.1 GB | 8.00 GB | 1.95 | 29 | 35 |
+|  | 8 GB | 33.5 (30.8 to 36.3) | 0.8 (0.5 to 1.0) | 7.9 GB | 8.01 GB | 1.81 | 25 | 30 |
+| `--no-scout` | 8 GB | 28.6 (25.1 to 31.2) | 0.7 (0.4 to 1.0) | 8.2 GB | 8.00 GB | 1.03 | 23 | 27 |
+| `--no-scout` | 8 GB | 28.1 (25.1 to 31.2) | 0.8 (0.4 to 1.0) | 7.5 GB | 8.00 GB | 1.04 | 24 | 28 |
+|  | 6 GB | 26.6 (24.5 to 29.5) | 1.2 (1.1 to 1.4) | 6.1 GB | 6.01 GB | 1.85 | 46 | 58 |
+|  | 4 GB | 16.3 (14.5 to 18.5) | 1.6 (1.4 to 1.9) | 4.1 GB | 4.01 GB | 1.85 | 95 | 123 |
+| `--no-scout` | 4 GB | 16.3 (13.2 to 19.8) | 1.5 (1.4 to 1.7) | 4.3 GB | 4.00 GB | 1.03 | 83 | 107 |
+|  | 3 GB | 11.7 (10.9 to 13.6) | 1.7 (1.5 to 1.8) | 3.1 GB | 3.01 GB | 1.63 | 141 | 185 |
+| `--no-scout` | 3 GB | 11.9 (10.2 to 14.7) | 1.6 (1.5 to 1.7) | 3.2 GB | 3.00 GB | 1.03 | 126 | 165 |
+
+* With 8 GB the guesses make answers 18% faster. The answers are the same in all rows, letter by letter.
+* Two tokens in a pass want more experts than one. So a guess helps where the experts are in memory, and with 4 GB or less, where the disk decides, it neither helps nor harms.
+* The small file takes 240 MB of the limit, and a question after a pause waits some hundredths of a second longer, because there is less room for experts.
+
+Five other questions, with answers of 150 tokens, one after the other without a pause, at full power
+([mac-scout-v3.6.1.txt](../results/raw/mac-scout-v3.6.1.txt)). The energy is that of the processor cores:
+
+| answer | tokens per second | with guesses | guesses that were right | energy per token |
+| --- | --- | --- | --- | --- |
+| about photography, Italian | 29.7 | 33.4 | 65 of 102 | 0.47 → 0.43 J |
+| a program | 26.1 | 34.6 | 89 of 101 | 0.50 → 0.39 J |
+| a table, Italian | 26.9 | 32.3 | 52 of 72 | 0.48 → 0.40 J |
+| a story | 28.4 | 31.0 | 52 of 72 | 0.45 → 0.41 J |
+| a summary, Italian | 31.2 | 33.8 | 30 of 49 | 0.40 → 0.37 J |
+| all | 28.4 | 33.0 | 288 of 396 | 0.46 → 0.40 J |
+
+Version 3.2 wrote 28.7 tokens per second with 8 GB, see [power and heat](#power-and-heat), and version 3.0
 ([mac-qwen4-v3.0.0.jsonl](../results/raw/mac-qwen4-v3.0.0.jsonl)):
 
 |   | limit | tokens per second | first token, s | memory | reported for the process | experts used per token | read per token | read per token, MB |

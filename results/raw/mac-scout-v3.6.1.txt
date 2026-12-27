@@ -1,0 +1,14 @@
+Version 3.6.1, MacBook Air M4 with 16 GB, limit 8.59 GB, full power. Five answers of 150 tokens in turn without and with the small file that guesses, temperature 0.6.
+foto            29.7 words/s 0.473 J 0.99 words a pass, right 0 of 0, 12.5 read
+foto       with 33.4 words/s 0.430 J 1.75 words a pass, right 65 of 102, 8.5 read
+code            26.1 words/s 0.497 J 1.02 words a pass, right 0 of 0, 20.8 read
+code       with 34.6 words/s 0.385 J 2.57 words a pass, right 89 of 101, 21.6 read
+tabella         26.9 words/s 0.475 J 1.02 words a pass, right 0 of 0, 16.7 read
+tabella    with 32.3 words/s 0.398 J 1.62 words a pass, right 52 of 72, 17.0 read
+story           28.4 words/s 0.453 J 0.99 words a pass, right 0 of 0, 17.5 read
+story      with 31.0 words/s 0.411 J 1.52 words a pass, right 52 of 72, 17.9 read
+riassunto       31.2 words/s 0.404 J 1.33 words a pass, right 0 of 0, 11.4 read
+riassunto  with 33.8 words/s 0.371 J 1.66 words a pass, right 30 of 49, 11.2 read
+all      28.35 words/s 0.461 J 13.1 W 1.06 words a pass, right 0 of 0 = 0.000, 15.8 read per word
+all with 32.98 words/s 0.399 J 13.2 W 1.76 words a pass, right 288 of 396 = 0.727, 15.2 read per word
+78 degrees

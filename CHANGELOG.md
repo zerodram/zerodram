@@ -3,6 +3,28 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.6.1
+
+* **Files are there at once, and nobody waits for the last page.** The page keeps the pages of a file apart, the model reads ahead while you write, and a question gets
+  what has been read and the passages that it needs. With a scientific PDF of 198 MB and 229 pages the answer begins after 4 seconds instead of 14 on a MacBook Air.
+  Nine PDFs together take a question after 1.5 seconds. Going back to a long chat takes 0.3 seconds instead of 2.6. A summary or a translation of a whole document is done bit
+  by bit, by itself. [How it works](docs/server.md#files).
+* **Many more kinds of files**: ZIP and other archives, with all documents and pictures inside, whole folders, EPUB, notebooks, e-mails, Pages, Numbers and Keynote.
+* **Scans in half the time again**: 64 pages in 8 seconds instead of 12 to 18. A quick look finds the pages that a question is about, and they come first. What was recognised
+  stays, so the same scan is there at once the next time. macOS prepares its text recognition when the program starts, not when the first picture comes.
+* **Qwen4 guesses its own next words.** Its network was trained with a layer for that, which is now a small file beside the model, 240 MB. The page loads it with a click for
+  those who have the model already. The model checks every guess, so the answers are the same, bit for bit. With a limit of 8 GB a MacBook Air writes
+  33 tokens per second instead of 28, and with 4 GB or less, where the disk decides, as many as before. `--no-scout` leaves it out.
+* **Two tokens in one pass take a third longer than one**, before it was more than half as long again: their products stay in the registers of the core. That makes all guesses cheaper.
+* **Long answers with a quarter less energy per word** where the heat decides: all cores now take the same step of power together. One of them in a higher class had raised the clock
+  of all fast ones. On a MacBook Air without a fan, at 58 °C, that is 18.1 instead of 17.2 tokens per second at the same temperature, before the guesses. While somebody waits for the first
+  words, the engine has all of its power.
+* **It leaves other programs alone.** The buffer for experts grows only into memory that nobody needs, and gives some back as soon as the system packs pages of other programs. The
+  limit is exact: with 8.59 GB the highest peak in our tests was 8.62, before it was 9.0.
+* Texts of 700 to 2,000 tokens go to the neural engine, too: the processor takes the experts that few of the tokens want.
+* The first question after the start waits less: the buffer begins with what is in memory already.
+* Corrected: a download whose checksum was wrong could wait for ever.
+
 ## 3.6.0
 
 * **Long texts are read on the neural engine** of Macs with an Apple chip (macOS 15 or newer), with all models of 8 billion weights or

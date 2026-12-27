@@ -4,7 +4,7 @@ R"JSON({"models": [
  "sha256": "e8234bdca288b2ac2db40c14cab9610dcaf598c1df24474017a9c82a4b3bf266", "origin": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
  "url": "https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM/resolve/main/qwen4-35b.zdram",
  "scout": {"bytes": 239501312, "sha256": "a57cdc222666c118d0dbbd994618dc0c462c645c634e670d4f587fedf411bbc9",
-  "url": "https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM/resolve/main/qwen4-35b.scout"},
+  "url": "https://github.com/zerodram/zerodram/releases/download/v3.6.1/qwen4-35b.scout"},
  "en": "New and very capable: it thinks first or answers at once, as you like, and long texts hardly make it slower. The first choice with 16 GB of memory or more.",
  "it": "Nuovo e molto capace: ragiona prima o risponde subito, come vuoi, e i testi lunghi quasi non lo rallentano. La prima scelta con 16 GB di memoria o più."},
 {"id": "qwen3-30b", "file": "qwen3-30b.zdram", "name": "Qwen3 30B", "maker": "Alibaba", "weights": 30532122624, "bytes": 10718756864,

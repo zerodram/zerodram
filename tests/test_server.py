@@ -195,6 +195,28 @@ class Server(unittest.TestCase):
             self.assertEqual(cached(other), 0)
             self.assertEqual(first['choices'], other['choices'])
 
+    def test_open_message(self):
+        """A question that is still being written can be read. The whole one goes on from there, and gets the same answer."""
+        text = 'Some words that are known before the question. ' * 6
+        cached = lambda r: r['usage']['prompt_tokens_details']['cached_tokens']
+        talk = lambda s: dict(messages=[dict(role='user', content=s)], user='slow')
+        count = lambda s, **more: self.json(talk(s) | more, '/engine/tokens')
+        self.assertNotIn('known', count(text))
+        self.assertEqual(count(text, known=True)['known'], 0)
+        early = self.json(talk(text) | dict(continue_final_message=True, max_tokens=0))
+        still = count(text, known=True, continue_final_message=True)
+        self.assertEqual(early['usage']['prompt_tokens'], still['prompt_tokens'])
+        self.assertLess(still['prompt_tokens'], count(text)['prompt_tokens'])  # it has no end yet
+        self.assertGreater(still['known'], still['prompt_tokens'] - 20)
+        self.assertEqual(count(text, known=True, user='another')['known'], 0)
+        known = count(text + TEXT[0], known=True)['known']
+        self.assertGreater(known, still['prompt_tokens'] - 20)
+        whole, other = (self.json(self.ask(text + TEXT[0], temperature=0, user=user)) for user in ('slow', 'other'))
+        self.assertEqual((cached(whole), cached(other)), (known, 0))
+        self.assertEqual(whole['choices'], other['choices'])
+        # With an answer that is wanted, a message of the user has an end.
+        self.assertEqual(self.json(talk(text) | dict(continue_final_message=True, max_tokens=1))['usage']['prompt_tokens'], count(text)['prompt_tokens'])
+
     def test_go_on(self):
         """An answer that was cut goes on where it ended."""
         question = dict(role='user', content=TEXT[1])

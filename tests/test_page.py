@@ -93,6 +93,32 @@ COMPRESS = r'''
   console.log(JSON.stringify(out));
 })();
 '''
+# Files and a question: what goes with it, and what is done bit by bit.
+READ = r'''
+(async () => {
+  const {file, little, wishes} = JSON.parse(require('fs').readFileSync(0)), out = {wishes: wishes.map(wish)}, all = passages(file).map(p => p.id), none = new AbortController().signal;
+  globalThis.fetch = async path => new Response(JSON.stringify({choices: [{message: {content: 'lamp, chilos'}}]}));
+  engine = {settings: {context: 65536}, model: {file: 'a', thoughts: 'choice'}};
+  const ask = async (text, own, parts) => {
+    const x = fresh(), n = put(x, x.at, 'user', question(x, x.at, text, own, parts));
+    await seek(x, n, none);
+    return {x, n, ids: (n.parts || []).flatMap(p => p.ids), size: load(n.parts || []), text: (n.parts || []).map(p => script(p.file, p.ids)[0]).join('')};
+  };
+  const {x, n} = await ask('Riassumi il documento', [file]), rounds = [];
+  for (let o = n;;) {
+    const a = put(x, o.id, 'assistant', {text: 'a'}), next = portion(x, a.id, n.task, seen(x, a.id));
+    rounds.push({ids: o.portion.flatMap(p => p.ids), size: load(o.portion), given: (o.parts || []).flatMap(p => p.ids), end: !next});
+    if (!next) break;
+    o = put(x, a.id, 'user', {hidden: true, parts: next.parts, portion: next.portion, task: n.task});
+  }
+  const keeper = 'What was the name of the lighthouse keeper?', found = await ask(keeper, [file]), begin = grouped(passages(file).slice(0, 12).map(p => ({f: file, p}))), short = f => ({ids: f.ids, size: f.size, text: f.text});
+  const read = await ask(keeper, [file], [...begin, ...found.n.parts.map(p => ({...p, ids: p.ids.filter(i => !begin[0].ids.includes(i))}))]), other = await ask(keeper, [file], begin);
+  const need = (parts, text = keeper) => lacks([file], text, seen(x, 0, parts), parts);
+  console.log(JSON.stringify({...out, all, rounds, found: short(found), again: read.n.parts.length - begin.length - found.n.parts.length, other: short(other), begin: begin[0].ids,
+    little: [(await ask('What does it say?', [little])).ids.length, passages(little).length], both: (await ask(keeper, [little, file])).n.parts.map(p => p.file.name),
+    needs: [need([]), need(found.n.parts), need([], 'Riassumi il documento')]}));
+})();
+'''
 SOBER = r'''
 const plain = x => sober(x, x.at), one = s => { const x = fresh(); put(x, x.at, 'user', {text: s}); return x; }, more = one('hi');
 put(more, more.at, 'assistant', {text: '\u{1F600}'});
@@ -206,6 +232,36 @@ class Page(unittest.TestCase):
         self.assertGreater(int(whole['where'][-1].split()[1]), 280)
         self.assertIn('Ambrose Tully', plain['text'])
         self.assertEqual({w for w in named['where']}, {'page 1', 'page 33', 'page 34', 'page 35'})  # somebody asks for them
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_files_of_a_question(self):
+        """What was read while the question was written is not looked for again, and a whole document is done bit by bit."""
+        rng = random.Random(3)
+        words = [''.join(rng.choice('bcdfglmnprst') + rng.choice('aeiou') for _ in range(rng.randint(2, 4))) for _ in range(900)]
+        line = lambda: ' '.join(rng.choice(words) for _ in range(rng.randint(6, 16))).capitalize() + '.'
+        pages = ['\n\n'.join(' '.join(line() for _ in range(rng.randint(3, 9))) for _ in range(4)) for _ in range(60)]
+        pages[41] += ' The keeper of the lighthouse was called Ambrose Tully.'
+        document = lambda name, pages: dict(name=name, pages=len(pages), list=[[f'page {i + 1}', p] for i, p in enumerate(pages)])
+        bits, whole, none = [('Riassumi il documento', 8000), ('Traduci tutto in inglese', 2500), ('Make an outline', 8000)], ['Riassumi in una frase', 'Fammi 10 domande'], [
+            'Riassumi il capitolo 3', 'What is on page 3?', 'Chi era il guardiano?', 'Translate page 7']
+        out = self.run_script(READ, dict(file=document('a.pdf', pages), little=document('b.pdf', ['A short text about a lamp.', 'And its end.']), wishes=[t for t, _ in bits] + whole + none), True)
+        self.assertEqual(out['wishes'], [dict(parts=n) for _, n in bits] + [dict(all=True)] * len(whole) + [None] * len(none))
+        rounds = out['rounds']
+        self.assertEqual([i for r in rounds for i in r['ids']], out['all'])  # all of it, in order, and nothing twice
+        self.assertEqual([r['ids'] for r in rounds], [r['given'] for r in rounds])
+        self.assertGreater(len(rounds), 2)
+        self.assertLess(max(r['size'] for r in rounds), 1.4 * 8000)
+        self.assertEqual([r['end'] for r in rounds], [False] * (len(rounds) - 1) + [True])
+        self.assertIn('Ambrose Tully', out['found']['text'])
+        self.assertLess(out['found']['size'], 2200)
+        self.assertEqual(out['again'], 0)
+        self.assertEqual(out['other']['ids'][:len(out['begin'])], out['begin'])  # the model has read them, so they stay first
+        self.assertEqual(len(set(out['other']['ids'])), len(out['other']['ids']))
+        self.assertIn('Ambrose Tully', out['other']['text'])
+        self.assertEqual(*out['little'])
+        self.assertIn('a.pdf', out['both'])
+        more, nothing, much = out['needs']
+        self.assertTrue(0 < more < 2200 and nothing == 0 and much == 8000, out['needs'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_compression(self):

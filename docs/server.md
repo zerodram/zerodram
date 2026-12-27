@@ -25,6 +25,10 @@ help, the file is deleted. `zerodram get` does the same in a terminal, and both 
 
 Weight files that you put there yourself appear as well. Deleting a model on the page deletes its file.
 
+Qwen4 comes with a second, small file, `qwen4-35b.scout` with 240 MB, which guesses the next words and makes answers faster
+([how](architecture.md#5-many-tokens-one-pass)). It is loaded together with the model and deleted with it. For a model that is there without it, the page
+offers it, and so does `zerodram get qwen4-35b`. Any other model works in the same way if a file with its name and the ending `.scout` lies beside it.
+
 ### A part of a model is enough
 
 Models with experts work before their file is complete. First comes what every token needs, then the experts, the ones that are used most
@@ -78,20 +82,28 @@ Up to 256 MB each: click on the paper clip, drop them on the page, or paste a pi
 the model gets. A chart, a drawing or handwriting that is hard to read stays unknown to it, and the model may guess: ask it only for what is
 written there.
 
-`zerodram-reader` is a program of its own beside `zerodram`. On a Mac it uses the text recognition of the system. The first picture after an
-installation can take half a minute, because macOS prepares the recognition for the computer, the next ones less than a second. On Linux it
+`zerodram-reader` is a program of its own beside `zerodram`. On a Mac it uses the text recognition of the system. macOS prepares it once for
+every computer, which can take half a minute. The server lets it do that when it starts, and a picture then takes a third of a second. On Linux it
 calls `pdftotext`, `pdftoppm` (package `poppler-utils`) and `tesseract` (`tesseract-ocr`, and a package for each language, such as
 `tesseract-ocr-ita`), if they are installed. Files may come from anywhere, so on a Mac this program runs without network and can write
 nothing but its cache. No file leaves the computer, and none is stored by the server.
 
+**Nobody waits for a whole file.** The pages of a PDF that have their text in the file come first, and at once. Those that are only pictures get a quick look
+if there are many. It finds about two thirds of the words, enough to know which pages a question is about, and these are recognised before the others. So the
+answer begins while the rest is still on its way. Up to three files are read at the same time, and the pictures of an archive together. What was recognised
+stays on the disk with the [readings](#read-once), up to 64 MB of text, so the same scan is there at once the next time.
+
 The lines of a paragraph in a PDF become one paragraph again, and letters that fonts join (such as fi) are separated: about 3% fewer tokens to read.
 
-A file counts like text: about 500 tokens per page. Files with more than 60,000 tokens, or more than the conversation holds, are not read as a whole, unless
-you click on *Read all of it*: with every question the page gives the model the passages that have most to do with it. It looks for the words of the question,
-and for a few more that the model proposes after it has seen how the text begins, so a question in Italian finds its answer in an English document. Up to 4,500
-tokens go with the first question and 2,500 with each of the next ones, which leave out what was given before. The line below the question says how many
-passages and which pages these are; click on it to read them. This is a search, not a reading: a summary of a whole book, or a question about everything that
-is *not* in it, needs the whole text. All of it happens on the page, without another model and without an index on the disk.
+**The model reads while you write**: the chat, then the files in blocks of 4,000 tokens, up to 32,000 of them. As soon as the first words of your question
+say something, the passages about them come before the next block. A page has about 500 tokens. When the question comes, the model has what it has read by then. If more than 2,500 tokens are left, only the passages that
+have most to do with the question go with it, up to 2,000 tokens. So the answer to a question about a book begins after some seconds, too. The page looks
+for the words of the question. If the file has none of them, the model proposes others after it has seen how the text begins, so a question in Italian finds its
+answer in an English document. The line below the question says how many passages and which pages these are; click on it to read them. This is a search, not
+a reading: a question about everything that is *not* in a file needs the whole text. *Read all of it* gives it to the model, if the conversation has room for it.
+
+**What concerns the whole text is done bit by bit**: a summary with 8,000 tokens of the text at a time, a translation with 2,500. The first part begins at once,
+and the others follow by themselves. All of this happens on the page, without another model and without an index on the disk.
 
 ## Read once
 
@@ -196,7 +208,7 @@ them. A temporary chat is forgotten when the page is closed. What the model has 
 | field | meaning |
 | --- | --- |
 | `max_tokens: 0` | the prompt is only read. The next request that begins like it finds this in the cache, and the page uses that to read ahead |
-| `continue_final_message` | `true`: the last message, by the assistant, is the beginning of the answer, and it goes on from there |
+| `continue_final_message` | `true`: the last message, by the assistant, is the beginning of the answer, and it goes on from there. With `max_tokens: 0` it can also be a message of the user that is still being written |
 | `reasoning_effort` | for models that leave the choice: `none`, or nothing, answers at once, every other value begins with thoughts. With `low` thoughts are shorter: gpt-oss is told so, and the thoughts of the others begin with the intention to write every step only once. Thoughts come as `reasoning_content`, apart from `content` |
 | `thinking_budget` | after so many tokens of thoughts the engine ends them, at the end of a line if one comes soon, and the model writes its answer. 0: no limit |
 | `emoji` | `false`: the engine leaves out tokens with emojis, except for those that the messages of the user have |
@@ -214,12 +226,13 @@ And there is the engine itself:
 | `POST /engine` | changes any of `model` (a file of the folder), `memory` in bytes (0: automatic), `prefer`, `skip`, `threads`, `context`, `power` (`full`, `auto`, `cool`). The answer is that of `GET /engine` |
 | `GET /engine/models` | the weight files in the folder |
 | `GET /library` | the models that can be downloaded, the folder, its free space, and how far the downloads are. `copy`: this is a lighter copy with so many bytes, and `kinds` is what it is for |
-| `POST /library` | `{"get": "qwen3-30b"}` begins a download or goes on with it, with `"disk"` at most so many bytes stay on the disk. `{"light": "deepseek-v4-flash", "bytes": 104000000000}` makes a [packed or lighter copy](large.md#lighter-copies), with `"kinds": ["it", "code"]` for these texts. `{"stop": …}` stops both, `{"remove": "qwen3-30b.zdram"}` deletes the file |
+| `POST /library` | `{"get": "qwen3-30b"}` begins a download or goes on with it, with `"disk"` at most so many bytes stay on the disk. `{"light": "deepseek-v4-flash", "bytes": 104000000000}` makes a [packed or lighter copy](large.md#lighter-copies), with `"kinds": ["it", "code"]` for these texts. `{"stop": …}` stops both, `{"remove": "qwen3-30b.zdram"}` deletes the file. `scout` in the list is the small file that belongs to a model, with its own `state` |
 | `GET /view` | the empty frame for previews |
 | `POST /read` | the text of the document or picture in the body. The header `X-Name` has the name of the file, encoded as in an address. The answer is a line of JSON for each page, as soon as it is read: `{"page": 1, "pages": 3, "text": "…", "seen": true}`, with `seen` if the text was recognised in a picture. Pages whose text is in the file come first, so the numbers may not be in order. For an archive there is a line for each file inside: `{"name": "…", "size": 1874, "bytes": "…"}`, in base64, without `bytes` if the file is too large |
 | `POST /web` | opens a public page: `{"link": "https://…", "language": "it", "seconds": 8}`. The answer is what the site has sent, unchanged, with its status, type and final address in `X-Status`, `X-Type` and `X-Link` |
-| `POST /engine/readings` | deletes the readings of a chat, `{"user": "…"}`, or all, `{"all": true}` |
-| `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it |
+| `POST /read/first` | `{"read": "…", "pages": [12, 13]}`: these pages are needed before the others |
+| `POST /engine/readings` | deletes the readings of a chat and what was recognised in its files, `{"user": "…"}`, or all, `{"all": true}` |
+| `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it, and with `"known": true` how many of these it has read already |
 | `GET /engine/experts` | one byte for each expert, layer by layer. The highest bit: in memory. The others: how many passes used it, modulo 128 |
 
 A change ends the answers that are being written, because the model is opened again. If that fails, for example with a damaged file, the

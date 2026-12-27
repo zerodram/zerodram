@@ -76,8 +76,10 @@ Library::Library(std::string f) : folder(std::move(f)) {
         };
         o.bytes = number("bytes");
         o.experts = number("experts");
-        const bool here = begins(o.url, "http://127.0.0.1:") || begins(o.url, "http://localhost:");
-        if (o.bytes <= 0 || o.sha.size() != 64 || (!here && !begins(o.url, "https://")) || o.file.find('/') != o.file.npos ||
+        const auto safe = [](const std::string& url) {
+            return begins(url, "https://") || begins(url, "http://127.0.0.1:") || begins(url, "http://localhost:");
+        };
+        if (o.bytes <= 0 || o.sha.size() != 64 || !safe(o.url) || o.file.find('/') != o.file.npos ||
             o.file[0] == '.' || o.file.size() < 7 || o.file.compare(o.file.size() - 6, 6, ".zdram"))
             throw std::runtime_error("the entry of " + o.id + " in the list of models is damaged");
         for (size_t i = 0; i < x.keys.size(); i++) {
@@ -95,7 +97,7 @@ Library::Library(std::string f) : folder(std::move(f)) {
             for (auto [to, k] : {std::pair(&p.url, "url"), {&p.sha, "sha256"}})
                 if (const Json* v = s->get(k); v && v->type == Json::TEXT) *to = v->text;
             if (const Json* v = s->get("bytes")) p.bytes = int64_t(v->number);
-            if (p.bytes <= 0 || p.sha.size() != 64 || p.url.compare(0, p.url.find('/', 8), o.url, 0, o.url.find('/', 8)))
+            if (p.bytes <= 0 || p.sha.size() != 64 || !safe(p.url))
                 throw std::runtime_error("the entry of " + o.id + " in the list of models is damaged");
             Source::recover(folder + "/" + p.file, p.bytes);
             o.scout = std::make_shared<const Offer>(std::move(p));

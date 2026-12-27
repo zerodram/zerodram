@@ -51,12 +51,12 @@ python/zerodram/zerodram serve --open
 `get` da solo elenca i modelli. Un download interrotto riprende da dove si era fermato, e ogni file viene controllato. Per Linux c'è anche un
 programma già pronto, nelle [versioni pubblicate](https://github.com/zerodram/zerodram/releases/latest).
 
-**File.** Trascina sulla pagina un PDF, una scansione, una foto o un file di Word, Excel, PowerPoint o LibreOffice. Questi modelli leggono solo
-testo, quindi ZeroDRAM legge il file al posto loro, con il riconoscimento del testo di macOS, o con Tesseract su Linux. Anche questo succede sul
-tuo computer. Il modello non vede l'immagine: conosce le parole che contiene e, su un Mac, qualche parola su ciò che mostra. Legge il file mentre
-scrivi la domanda, e lo legge una volta sola: ciò che ne ha capito resta sul disco, quindi una chat su un documento lungo riprende in meno di un
-secondo, anche il giorno dopo. Di un file molto lungo, come un libro, riceve i passi che c'entrano con la domanda, e la pagina li mostra. Con un
-clic lo legge tutto.
+**File.** Trascina sulla pagina PDF, scansioni, foto, ZIP e altri archivi, cartelle intere o file di Word, Excel, PowerPoint, LibreOffice, Pages e Keynote,
+anche tanti insieme, e fai la domanda. Nessuno aspetta l'ultima pagina: il modello legge mentre scrivi, e di ciò che non ha ancora letto riceve i passi che
+c'entrano con la domanda. La pagina mostra quali. Con un clic lo legge tutto. Lo legge una volta sola: ciò che ne ha capito resta sul disco, quindi una chat
+su un documento lungo riprende in meno di un secondo, anche il giorno dopo. Questi modelli leggono solo testo, quindi ZeroDRAM legge il file al posto loro,
+con il riconoscimento del testo di macOS, o con Tesseract su Linux. Anche questo succede sul tuo computer. Il modello non vede l'immagine: conosce le parole
+che contiene e, su un Mac, qualche parola su ciò che mostra.
 
 **Internet, se vuoi.** All'inizio niente lascia il tuo computer. Con il globo sotto il testo il modello può cercare: scrive che cosa cercare, la
 pagina chiede a DuckDuckGo o a Wikipedia, apre i risultati migliori e dà al modello i passi che contano. La risposta indica le fonti. Il motore di
@@ -82,18 +82,22 @@ Qwen4 35B su un MacBook Air (M4, 16 GB, senza ventola), a piena potenza:
 
 | limite | memoria occupata | token al secondo | primo token dopo | letti dall’SSD per ogni token |
 | --- | --- | --- | --- | --- |
-| 8 GB | 8,2 GB | da 25 a 31 | da 0,4 a 0,9 s | 27 MB |
-| 6 GB | 6,3 GB | 21 | 1,2 s | 59 MB |
-| 4 GB | 4,1 GB | 15 | 1,5 s | 116 MB |
-| 3 GB | 3,3 GB | 11 | 1,6 s | 173 MB |
+| 8 GB | 8,1 GB | da 25 a 36, di solito 33 | da 0,4 a 1,2 s | 33 MB |
+| 6 GB | 6,1 GB | 27 | 1,2 s | 58 MB |
+| 4 GB | 4,1 GB | 16 | 1,6 s | 123 MB |
+| 3 GB | 3,1 GB | 12 | 1,7 s | 185 MB |
 | 2 GB | 2,1 GB | 5,5 | 1,7 s | 401 MB |
 | 1 GB | 1,2 GB | 1,5 | 2,3 s | 1405 MB |
 
-Un server che resta aperto risponde a otto domande, con 8 GB nella versione 3.2 e con gli altri limiti nella 3.0. La memoria è quella che il computer riottiene quando il programma finisce, con tutto
+Un server che resta aperto risponde a otto domande, nella versione 3.6.1, e nella 3.0 con i due limiti più piccoli. La memoria è quella che il computer riottiene quando il programma finisce, con tutto
 dentro: pesi, conversazioni, tokenizer, programma. Monitoraggio Attività mostra meno, perché macOS non conta per il programma gli esperti
 in memoria: sono pagine del file. Se altri programmi hanno bisogno di memoria, ZeroDRAM restituisce una parte della sua e rallenta.
 Mentre un altro programma leggeva file grandi a 2 GB al secondo, come può fare un backup, con 8 GB Qwen4 ha scritto 7 token al secondo, e Qwen3 30B
 da 16 a 31.
+
+**Indovina le sue prossime parole.** Accanto a Qwen4 c'è un piccolo file, 240 MB, con uno strato della rete originale che indovina il prossimo token da ciò che il modello
+ha appena pensato. Il modello controlla ogni tentativo, due o più token in un solo passaggio, quindi le risposte restano le stesse. Con 8 GB sono 33 token al secondo
+invece di 28 ([misure](docs/results.md#qwen4-35b)). Con 4 GB o meno decide l'SSD, e non aiuta né disturba.
 
 **I testi lunghi li legge il motore neurale** dei Mac con chip Apple, da macOS 15 in poi. Moltiplica cinque volte più in fretta del processore, e
 un testo lungo richiede poco più di un terzo dell'energia. Tutto il testo attraversa uno strato dopo l'altro, quindi ogni peso arriva dal disco una
@@ -242,6 +246,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
                   Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
                   no pauses, and the answers are the same
+--no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
+                  less time. This leaves it out
 --no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
                   answers have the same bits as on every other computer
 --threads N       threads that work on a pass (4 to 8, by the cores and the memory)

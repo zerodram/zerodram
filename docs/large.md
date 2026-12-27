@@ -240,7 +240,11 @@ rounded here was rounded before.
   say 65,536, because that was the longest when they were made; the program computes the missing positions from the ones that they have.
 * **A table knows about the last two and three tokens.** It has 160 million rows and more than half of all weights, but a token needs only 16
   rows. They are read from the disk as soon as the token is known, while the first layers work.
-* **Left out:** the part that sees pictures, and the one that guesses several tokens at once.
+* **The layer that guesses** the next token is a file of its own with 240 MB. The original has 1.7 GB for it and uses the table of the model with all 248,320 tokens. The file has
+  65,536 of them: 98% of what the model writes in English and in programs, and 85 to 93% in Italian. Every matrix was fitted to what the original computes for 18 texts
+  in seven languages, 14,500 tokens, and then rounded. In five other answers the guesses are right in 71.5% of the cases, with the original weights and the same table in
+  72.9%, and with the whole table in 77%. [How they are used](architecture.md#5-many-tokens-one-pass).
+* **Left out:** the part that sees pictures.
 
 The compressor works like that for DeepSeek V4, with less memory: an L4 with 24 GB needs 2.5 minutes for each of the 40 layers, and the
 processor makes the table in the same time.

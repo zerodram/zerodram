@@ -190,11 +190,12 @@ class Scout(unittest.TestCase):
         file = lambda k: dict(url=f'http://127.0.0.1:{shelf.server_port}/{k}', bytes=len(Shelf.files[k]),
                               sha256=hashlib.sha256(Shelf.files[k]).hexdigest())
         entry, env, models = dict(id='m', file='m.zdram', name='M', **file('a')), {}, folder / 'models'
+        other = dict(url=f'http://localhost:{shelf.server_port}/b')  # it may come from another place
         here = lambda: {p.name: p.read_bytes() for p in models.iterdir() if p.suffix in ('.zdram', '.scout')}
         whole = {'m.zdram': Shelf.files['a'], 'm.scout': Shelf.files['b']}
 
         def program(*words, **scout):
-            (folder / 'list.json').write_text(json.dumps(dict(models=[dict(entry, scout=file('b') | scout)])))
+            (folder / 'list.json').write_text(json.dumps(dict(models=[dict(entry, scout=file('b') | other | scout)])))
             env.update(os.environ, ZERODRAM_MODELS=str(folder / 'list.json'), ZERODRAM_FOLDER=str(models))
             return subprocess.run([PROGRAM, *words], capture_output=True, text=True, env=env, timeout=60)
 
@@ -257,7 +258,7 @@ class Shop:
 
 class Scouted(test_server.Server):
     """All tests of the server with a scout."""
-    test_only_read = None  # models of this kind cannot go back to every token of a text
+    test_only_read = test_open_message = None  # models of this kind cannot go back to every token of a text
 
     @classmethod
     def setUpClass(cls):
