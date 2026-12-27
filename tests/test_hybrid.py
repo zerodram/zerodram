@@ -82,6 +82,20 @@ class Hybrid(unittest.TestCase):
                 history(self, m, ids, want, np.random.default_rng(number), 2 if way[2] else 5)
                 self.assertEqual(m.stats()['weights_held'] > 0, way[2] > 0 or synthetic.PACKED)
 
+    @unittest.skipIf(synthetic.PACKED, 'the conversation takes the place of unpacked experts, and here they are smaller')
+    def test_long_conversation(self):
+        """Files that say 65,536 positions allow 262,144. What their tables lack is computed, and nearly the same as in a longer table."""
+        many, ids, found = 1 << 16, tokens(3, (1 << 16) + 900), []
+        for positions in many, 2 * many:
+            with zd.Model(self.model(seed=3, looks=(1, 0), vocab=1024, calm=True, positions=positions), 4) as m, m.session(m.positions) as s:
+                self.assertEqual(m.positions, 4 * many if positions == many else positions)
+                s.append(ids[:many - 100])
+                found.append(np.concatenate([zd.run([(s, ids[i:i + 250])])[0] for i in range(many - 100, len(ids), 250)]))
+        self.assertTrue(same(found[0][:100], found[1][:100]))
+        error = largest_error(found[0][100:], found[1][100:])
+        self.assertLess(np.median(error), 1e-4)
+        self.assertLess(np.quantile(error, .95), .05)
+
     def test_cuts_in_a_row(self):
         """The inputs of the last tokens are kept for five of them, however they are taken back."""
         ids = tokens(4, 72)
@@ -141,7 +155,7 @@ class Hybrid(unittest.TestCase):
         prefers(self, self.model(seed=3, calm=True, experts=256, hidden=256))
 
     def test_server(self):
-        crowd(self, self.model(seed=6, positions=4096, text=text(6)))
+        crowd(self, self.model(seed=6, positions=4096, text=text(6)), '--no-neural')  # it rounds in another way
 
     def test_where_a_text_goes_on(self):
         """Many texts begin alike. The conversation that can go back there is used, not the one that has most in common."""

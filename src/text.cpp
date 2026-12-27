@@ -438,7 +438,7 @@ void Text::open(const uint8_t* p, int64_t bytes, int64_t vocab) {
     if (channel < 0 || says < 0 || ends < 0) begins = -1;
     opens = called(THINK), closes = called(THOUGHT);
     thoughts = closes >= 0 || begins >= 0;
-    for (auto& v : over) v.clear();
+    for (auto* v : {&over[0], &over[1], &quick}) v->clear();
     if (begins >= 0) {
         over[1] = {ends, begins};
         encode("assistant", false, over[1]);
@@ -449,6 +449,8 @@ void Text::open(const uint8_t* p, int64_t bytes, int64_t vocab) {
         // The words that the makers of Qwen recommend.
         over[0] = tokens("Considering the limited time by the user, I have to give the solution based on the thinking directly now.\n");
         over[1] = tokens(std::string(THOUGHT) + "\n\n");
+        // Sentences that ask for more haste make thoughts shorter still, and answers wrong.
+        quick = tokens("I will work through this step by step, write every step only once, check the result once, and then answer.\n");
     }
     for (int i = 0; i < 3; i++) {
         const std::string_view a = around[1 + 2 * i], b = around[2 + 2 * i];
@@ -679,8 +681,8 @@ void Text::decode(int64_t t, std::string& out) const {
     }
 }
 
-std::vector<int64_t> Text::prompt(const std::vector<Message>& talk, bool think, bool more) const {
-    std::vector<int64_t> out = opening[think && choice()];
+std::vector<int64_t> Text::prompt(const std::vector<Message>& talk, bool think, bool more, bool brief) const {
+    std::vector<int64_t> out = opening[think && choice() && !(brief && begins >= 0)]; // those with channels say it at the beginning
     const auto add = [&](const std::vector<int64_t>& v) { out.insert(out.end(), v.begin(), v.end()); };
     const auto message = [&](const Frame& f, std::string_view text) {
         add(f.before);
@@ -705,6 +707,7 @@ std::vector<int64_t> Text::prompt(const std::vector<Message>& talk, bool think, 
         message(frame[who], text);
     }
     add(before[think && choice()]);
+    if (brief && inside(think)) add(quick);
     return out;
 }
 

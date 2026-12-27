@@ -661,6 +661,62 @@ The eight questions of `bench/open.py`, one right after the other, with 1,120 to
 * On other computers, and where the sensors do not answer, `auto` goes by its own energy instead. Macs with a fan have not been measured.
 * The threads now let their cores sleep while they wait for each other. That alone saves 9% of the energy, at the same speed.
 
+## Long texts
+
+How long a model takes to read a text that is new to it, before its answer begins. Version 3.6 on the MacBook Air with a limit of 8.59 GB. The text consists of the documents and
+sources of this repository, and before every row the chip had cooled down to 50 °C or less. *Processor* is the same program with `--no-neural`, which reads as version 3.3 did. A
+chip that is warm at the start reads more slowly with `auto`: the rows with 26,600 tokens began at 35 to 39 °C, because the power of the computer at rest was measured before them,
+and Qwen4 read 16,384 tokens in 23 seconds from 42 °C and in 33 from 48 °C. Raw results: [mac-reading-v3.6.0.jsonl](../results/raw/mac-reading-v3.6.0.jsonl), `bench/reading.py`.
+
+| | tokens | neural engine, `auto` | hottest | neural engine, `full` | hottest | processor, `auto` | hottest |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen4 35B | 4,096 | 6.5 s (627/s) | 63 °C | 6.5 s (629/s) | 65 °C | 25 s (163/s) | 65 °C |
+| Qwen4 35B | 16,384 | 23 to 33 s (504 to 700/s) | 61 to 64 °C | 20 s (804/s) | 73 °C | 113 s (145/s) | 67 °C |
+| Qwen4 35B | 26,600 | 45 s (591/s) | 63 °C | 32 s (828/s) | 77 °C | 159 s (167/s) | 62 °C |
+| Qwen4 35B | 65,536 | 144 s (454/s) | 65 °C | 83 s (785/s) | 81 °C | – | – |
+| gpt-oss 20B | 4,096 | 4.7 s (864/s) | 60 °C | 4.6 s (883/s) | 63 °C | 13 s (316/s) | 68 °C |
+| gpt-oss 20B | 16,384 | 34 s (487/s) | 63 °C | 25 s (666/s) | 74 °C | 99 s (166/s) | 68 °C |
+| gpt-oss 20B | 26,600 | 67 s (400/s) | 63 °C | 53 s (504/s) | 78 °C | 194 s (137/s) | 74 °C |
+| gpt-oss 20B | 65,536 | 422 s (155/s) | 67 °C | – | – | – | – |
+
+* For 26,600 tokens, about 50 pages, the whole computer needs 785 J more than at rest with Qwen4 and the neural engine, and 2,181 J with the processor alone.
+* The time of Qwen4 grows nearly in proportion to the length. In the other models every token looks at all earlier ones, so very long texts take longer per token.
+* This is about reading. An answer is written on the processor as before, as fast as the tables above say.
+
+**How exact it is.** Neither way computes with full precision: the processor rounds the numbers that go into a large product to 8 bits, the neural engine rounds results to half
+precision. The reference is the same engine with exact products. For every eighth one of the first 2,560 tokens of `README.md` and `README.it.md` in version 3.3.0, Qwen4 35B:
+
+| text | way | divergence | same best token | loss |
+| --- | --- | --- | --- | --- |
+| `README.md` | neural engine | 0.0057 | 98.1% | 1.323 |
+| | processor | 0.0094 | 95.9% | 1.305 |
+| | exact products | 0 | 100% | 1.308 |
+| `README.it.md` | neural engine | 0.0087 | 96.6% | 1.809 |
+| | processor | 0.0171 | 95.9% | 1.808 |
+| | exact products | 0 | 100% | 1.807 |
+
+For gpt-oss-20b the reference is OpenAI's original in single precision, so what the compression of the weights changes is in the numbers, too. The model answered two questions
+about `README.md`, 743 tokens after a prompt of 2,400. The divergence is 0.0115 in both ways, and the best token is the same in 96.1% of the places with the neural engine and in
+96.2% with the processor.
+
+**Very long conversations.** The files of Qwen4 say that 65,536 tokens are the most, and the program now allows 262,144. A chat with 130,163 tokens of this repository, about 240
+pages, in which three invented sentences stood after 1%, in the middle and after 95%, was read in 356 seconds with `auto`, in two sweeps. The model answered the three questions
+about them correctly, 49 tokens at 9.3 per second, because the experts had to come back from the disk first. A longer answer after that, 281 tokens, came at 13.7 per second. The
+conversation takes 1.4 GB of the memory by then.
+
+## Shorter thoughts
+
+With `--brief` the thoughts of Qwen4 begin with a sentence: *I will work through this step by step, write every step only once, check the result once, and then answer.* 14
+questions about arithmetic, logic and small programs, temperature 0, at most 1,000 tokens of thoughts:
+
+| the thoughts begin with | right answers | tokens of thoughts, mean of the first 7 questions |
+| --- | --- | --- |
+| nothing | 7 of 7 | 843 |
+| this sentence | 14 of 14 | 572 |
+| a sentence that asks for a quick answer | 11 of 14 | 387 |
+
+So the program uses the careful one. Few questions, one model: this shows a direction, not more.
+
 ## Linux
 
 The workflow `.github/workflows/weights.yml` makes the exact 135M files on new virtual machines of GitHub

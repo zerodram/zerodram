@@ -11,8 +11,8 @@ out=${1:-python/zerodram}
 shift || true
 arch=${ARCH:-$(uname -m)}
 case $arch in
-arm64 | aarch64) base=(-march=armv8.2-a+dotprod) crypto=(-march=armv8.2-a+dotprod+crypto) ;;
-x86_64) base=(-march=x86-64-v3) crypto=(-march=x86-64-v3 -maes) ;;
+arm64 | aarch64) base=(-march=armv8.2-a+dotprod) crypto=(-march=armv8.2-a+dotprod+crypto) halves=(-march=armv8.2-a+dotprod+fp16) ;;
+x86_64) base=(-march=x86-64-v3) crypto=(-march=x86-64-v3 -maes) halves=("${base[@]}") ;;
 *)
     echo 'ZeroDRAM needs an arm64 CPU with dot product instructions, or an x86-64 CPU with AVX2.' >&2
     exit 2
@@ -26,7 +26,7 @@ if [[ $(uname) = Darwin ]]; then
     flags+=(-arch "$arch") # a Mac can make programs for both kinds
     kind=(-dynamiclib -install_name @rpath/libzerodram.dylib) ext=dylib
     if [[ $arch = arm64 ]]; then
-        wide=(-march=armv8.4-a+dotprod+sha3) # three-way logic, in every Apple chip
+        wide=(-march=armv8.4-a+dotprod+sha3+fp16) # three-way logic and numbers of 16 bits, in every Apple chip
         matrix=(-march=armv8.6-a+sme2)       # used only if the CPU has the matrix unit
     else
         wide=("${base[@]}") matrix=("${base[@]}")
@@ -40,14 +40,15 @@ fi
 obj=$(mktemp -d)
 trap 'rm -rf "$obj"' EXIT
 mkdir -p "$out"
-rm -f "$out"/libzerodram.* "$out"/libzerodram_cuda.* "$out"/zerodram "$out"/zerodram-reader
+rm -f "$out"/libzerodram.* "$out"/libzerodram_{cuda,neural}.* "$out"/zerodram "$out"/zerodram-reader
 jobs=()
 compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
     jobs+=($!)
 }
-for f in card engine experts power heat pull source lighten slim kinds grid fours tight head neon exact round pack system text scheduler host child library server main; do compile $f "${wide[@]}"; done
+for f in card engine experts power heat pull source lighten slim kinds grid fours tight head neon exact round pack system text shelf scheduler host child web library server main; do compile $f "${wide[@]}"; done
 compile sme "${matrix[@]}"
+compile soft "${halves[@]}"
 compile cipher "${crypto[@]}" # used only if the CPU has these instructions
 if [[ $arch = x86_64 ]]; then # the same file for three kinds of CPUs, chosen when the program starts
     compile avx:avx2 "${base[@]}"
@@ -59,13 +60,15 @@ for p in "${jobs[@]}"; do wait "$p" || bad=1; done
 [[ $bad = 0 ]] || exit 1
 
 "$cxx" "${flags[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/zerodram"
-rm "$obj"/{scheduler,host,library,server,main}.o
+rm "$obj"/{shelf,scheduler,host,library,server,main}.o
 "$cxx" "${flags[@]}" "${kind[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/libzerodram.$ext"
 echo "$out/zerodram $out/libzerodram.$ext"
 
 # Reads documents and pictures for the server.
 if [[ $(uname) = Darwin ]]; then
     apple=(-std=c++20 -fobjc-arc -O2 -Wall -Wextra -arch "$arch")
+    [[ $arch != arm64 ]] || # the neural engine reads long texts, see src/sweep.hpp
+        "$cxx" "${apple[@]}" "$@" -dynamiclib src/neural.mm -framework CoreML -framework CoreVideo -framework Foundation -o "$out/libzerodram_neural.dylib"
     "$cxx" "${apple[@]}" "$@" src/reader.mm -framework AppKit -framework PDFKit -framework Vision -framework ImageIO -o "$out/zerodram-reader"
 else
     install -m 755 src/reader.sh "$out/zerodram-reader"

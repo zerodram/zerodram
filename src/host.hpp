@@ -12,6 +12,7 @@ struct Settings {
     double skip = 0, prefer = 0, rough = 0; // see zd_skip, zd_prefer and zd_rough
     bool local = false;                 // see ZD_LOCAL
     bool learn = true;                  // see ZD_LEARN
+    bool neural = true;                 // see ZD_NEURAL
     int power = 0;                      // see zd_power
     Scheduler::Limits limits;
 };

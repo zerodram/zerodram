@@ -7,6 +7,7 @@
 #include "math.hpp"
 #include "pool.hpp"
 #include "power.hpp"
+#include "purse.hpp"
 #include "text.hpp"
 #include <atomic>
 #include <cstring>
@@ -375,6 +376,11 @@ struct Scratch {
 };
 } // namespace zd
 
+namespace zd {
+class Bridge;
+std::string beside(const char* name); // the path of a library that lies beside this one
+}
+
 struct zd_model {
     zd::Map file;                  // the whole file, or with a memory limit its last part
     zd::Map distant;               // then on a Mac the whole file for the experts, see Store
@@ -408,6 +414,11 @@ struct zd_model {
     int hd = zd::HD;                  // dimensions of a head
     std::unique_ptr<zd::Aide> aide;   // some of the experts, on a GPU
     std::unique_ptr<zd::Store> store; // the experts
+    zd::Purse purse;                  // with a memory limit: what conversations and long texts can use
+    std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts. It goes before these two
+    bool asked = false;               // whether there is one
+    std::atomic<int64_t> helped{0};   // tokens
+    zd::Bridge* bridge(); // null: there is none, or the caller did not want it, see ZD_NEURAL
     std::unique_ptr<zd::Codes> codes;
     zd::GuessFile guesses{};
     const uint8_t* hint = nullptr; // the table of likely next tokens, if it is in memory
@@ -456,6 +467,11 @@ struct zd_model {
 
     template <class T> const T* at(int64_t o) const { return o ? reinterpret_cast<const T*>(base + o) : nullptr; }
 
+    // Cosines and sines, kinds 3 and 4: of the positions 0 to 127, then of the multiples of 128.
+    const float* cosines() const { return circle.empty() ? at<float>(h.cos) : circle.data(); }
+    const float* sines() const { return circle.empty() ? at<float>(h.sin) : circle.data() + circle.size() / 2; }
+    std::vector<float> circle; // longer tables than those of the file, see stretch()
+
     // A page of 4096 bytes far behind in the file, there or read to `room`.
     const uint8_t* sheet(int64_t at, uint8_t* room) const {
         if (!feed) return base + at;
@@ -473,8 +489,10 @@ struct zd_model {
 
     // The reference score of a token.
     float score(const int16_t* row, const float* x, float scale) const;
-    // The weights of the token at a place of a table. Returns its scale.
-    float column(const zd::Matrix& w, int spot, int16_t* row) const;
+    // The base of a panel of a table, which holds R tokens, until the thread asks for the next one.
+    const uint8_t* panel(const zd::Matrix& w, int p) const;
+    // The weights of the token at a place of a table. Returns its scale. from: the base of its panel, if that is known.
+    float column(const zd::Matrix& w, int spot, int16_t* row, const uint8_t* from = nullptr) const;
     // Is this expert undamaged?
     bool sound(int expert, const uint8_t* p, int64_t bytes) const;
     // Guesses for the token after `count` tokens that end here. Chances up to `lowest` need not be right.
@@ -483,6 +501,8 @@ struct zd_model {
     void enter(int layer);
     // Makes the sines and cosines of these positions available.
     void reach(int positions);
+    // Allows conversations that are longer than the tables of a file of kind 4.
+    void stretch(int64_t positions);
     // graphics: a GPU will compute. If it has all weights, files of kind 2, only experts stay in memory.
     void open(const char* path, int64_t memory, bool graphics = false);
     zd_model();

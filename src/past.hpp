@@ -47,6 +47,7 @@ struct PastShape : HistoryShape {
     size_t room(int tokens) const override {
         return size_t(tokens / R + 1) * bytes + size_t(tokens / EVERY + 3) * mark;
     }
+    size_t state_bytes() const override { return mark; }
 
     // Bytes for older vectors in a block. With more than 32 tokens for each, the block where one ends has it.
     static int older(int ratio) { return std::max(1, R / ratio); }
@@ -105,6 +106,27 @@ struct Past : History {
         mark.push_back(m);
     }
 
+    std::vector<int> places(int n) const override {
+        std::vector<int> v;
+        for (const Mark& i : mark)
+            if (i.at && i.at <= std::min(n, done)) v.push_back(i.at);
+        return v;
+    }
+    uint8_t* state_at(int place) override {
+        return std::find_if(mark.begin(), mark.end(), [&](const Mark& i) { return i.at == place; })->sums->data.p;
+    }
+    uint8_t* records(int number) override { return block[size_t(number)]->data.p; }
+
+    void begin(int place, const int32_t* text, Store* store) override {
+        mark.clear();
+        block.clear();
+        token.assign(text, text + place);
+        grow(place, store);
+        mark.push_back({place, std::make_shared<Block>(shape->mark, store)});
+        done = place;
+    }
+    void begun() override { std::copy_n(mark.back().p(), sums.size(), sums.data()); }
+
     int left(int n) const override {
         if (n >= done) return done;
         const auto m = std::find_if(mark.rbegin(), mark.rend(), [&](const Mark& i) { return i.at <= n; });
@@ -113,7 +135,7 @@ struct Past : History {
 
     void cut(int n) override {
         token.resize(size_t(n));
-        if (n >= done) return;
+        if (n >= done) return block.resize(size_t((done + R - 1) / R));
         while (!mark.empty() && mark.back().at > n) mark.pop_back();
         if (mark.empty())
             clear();

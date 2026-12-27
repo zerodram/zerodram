@@ -54,7 +54,8 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         a.ram |= !Cipher::usable();
         chosen = true;
     }
-    const int flags = (a.memory && !a.ram && a.gpu < 0 ? ZD_DISK : 0) | (a.local ? ZD_LOCAL : 0) | (a.learn ? ZD_LEARN : 0);
+    const int flags = (a.memory && !a.ram && a.gpu < 0 ? ZD_DISK : 0) | (a.local ? ZD_LOCAL : 0) | (a.learn ? ZD_LEARN : 0) |
+                      (a.neural ? ZD_NEURAL : 0);
     int64_t large = a.memory ? std::max<int64_t>(1, a.memory - OWN) : 0, small = 0;
     // What is left goes to the draft model first, which reads its weights for every token of a guess.
     if (large && !a.draft.empty()) {

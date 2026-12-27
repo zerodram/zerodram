@@ -21,14 +21,14 @@ LINES = ['The bridge was opened in 1874', 'by the engineer Clara Benz.', 'It is 
 
 
 def pdf(pages, picture=None):
-    """pages: lists of lines. picture: a JPEG file with its width and height, on every page instead."""
+    """pages: lists of lines. picture: a JPEG file with its width and height, on every page without lines."""
     objects = [b'<</Type/Catalog/Pages 2 0 R>>', None, b'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']
     if picture:
         data, w, h = picture
         objects.append(b'<</Type/XObject/Subtype/Image/Width %d/Height %d/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length %d>>stream\n%b\nendstream' % (w, h, len(data), data))
     kids = []
     for lines in pages:
-        text = b'q 595 0 0 842 0 0 cm /P Do Q' if picture else b'BT /F 24 Tf 60 740 Td 34 TL ' + b' '.join(b'(%b) Tj T*' % s.encode() for s in lines) + b' ET'
+        text = b'q 595 0 0 842 0 0 cm /P Do Q' if picture and not lines else b'BT /F %d Tf 60 740 Td 34 TL ' % (24 if max(map(len, lines), default=0) < 40 else 9) + b' '.join(b'(%b) Tj T*' % s.replace('(', '\\(').replace(')', '\\)').encode() for s in lines) + b' ET'
         objects.append(b'<</Length %d>>stream\n%b\nendstream' % (len(text), text))
         objects.append(b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents %d 0 R/Resources<</Font<</F 3 0 R>>%b>>>>' % (len(objects), b'/XObject<</P 4 0 R>>' if picture else b''))
         kids.append(b'%d 0 R' % len(objects))
@@ -117,6 +117,23 @@ class Reader(unittest.TestCase):
         pages = self.read('scan.pdf', pdf([[], []], (self.picture, 1190, 1684)))
         self.assertEqual([(p['page'], p['pages'], p['seen']) for p in pages], [(1, 2, True), (2, 2, True)])
         self.assertSeen(pages[1])
+
+    def test_scans_between_pages(self):
+        pages = self.read('mixed.pdf', pdf([[], LINES, [], [], LINES, [], LINES, []], (self.picture, 1190, 1684)))
+        self.assertEqual([(p['page'], p['seen']) for p in pages], [(i + 1, x == 's') for i, x in enumerate('stsststs')])
+        for p in pages:
+            self.assertSeen(p)
+
+    @unittest.skipUnless(MAC, 'pdftotext does it in its own way')
+    def test_lines_of_a_paragraph(self):
+        """They become one line. Lists, tables and programs stay as they are."""
+        text = ['The bridge', 'The bridge over the river was opened in the year 1874 (the', 'engineer was Clara Benz), and it is made of iron and of some-',
+                'thing else that nobody has written down in any of the docu-', 'ments of the town. It is 312 metres long.', 'In 1901 a tram came.', 'first point', 'second point', 'and the last one']
+        page, = self.read('text.pdf', pdf([text]))
+        self.assertEqual(page['text'].split('\n'), [text[0], ' '.join(text[1:3])[:-1] + 'thing else that nobody has written down in any of the documents of the town. It is 312 metres long.', *text[5:]])
+        code = ['int main() {', '    const int first = 1, second = first + 41, third = second * 2;', 'return third;', '}', 'void other(int a, int b, int c, int d, int e, int f);']
+        page, = self.read('code.pdf', pdf([code]))
+        self.assertEqual([s.strip() for s in page['text'].split('\n')], [s.strip() for s in code])
 
     def test_picture(self):
         page, = self.read('photo.JPG', self.picture)

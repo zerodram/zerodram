@@ -146,6 +146,32 @@ with 64 columns at a time, are what the matrix unit of Apple chips is made for; 
 instructions of a core. The powers of the softmax are shared as well. Only their sum, whose order matters, belongs to one thread. This
 way Qwen3-30B-A3B writes a token after 4,096 others in 28 ms instead of 35, with the same bits.
 
+## 8. Long texts: one sweep, on the neural engine
+
+A text of thousands of tokens used to go through the model in blocks of 256 or 512 rows, and with a memory limit every block read the experts from the disk
+again. On a Mac with an Apple chip a long text now takes one sweep: all its rows go through a layer before the next layer begins. Then each expert is read and
+unpacked once, for all rows that want it. What the rows need in between, 29 kilobytes each with Qwen4, takes the place of experts, which have to be read again
+in a sweep anyway. If the limit has no room for all rows at once, the text goes in parts, with a sweep for each: 130,000 tokens of Qwen4 take two sweeps with a
+limit of 8 GB.
+
+The large products go to the neural engine of the chip. It multiplies matrices in half precision, 5 to 7 x 10¹² products per second on an M4. That is five
+times as fast as all cores together, and a long text takes little more than a third of the energy. But it can do little else, each call costs up to a third of
+a millisecond, and its numbers end at 65,504. So the work is divided:
+
+* **The neural engine only multiplies.** It gets blocks of 1,024 rows and the weights as numbers, not as a compiled network: nothing is stored on the disk, and
+  it works with every file. Each row is multiplied by a power of two that puts its largest number between 4 and 8.
+* **The processor does everything else**, in small steps for one block while the neural engine is busy with another: unpacking weights, normalizing, sigmoids,
+  gates, the choice of experts, adding results, the recurrences of Qwen4, whose state is a chain of small products, and the search of the attention.
+* **The attention of the other models** compares every token with all earlier ones: 134 million comparisons for each head and 16,384 tokens. Its keys and
+  values are bytes. Queries get two digits, and weights of the sum the second one only where it matters: 3 to 5 of 100. So the matrix unit of the processor
+  does it with whole numbers, several times as exactly as before.
+
+The results are not those of the processor bit by bit, because half precision rounds at other places. The neural engine is at least as close to exact numbers
+as the processor ([results](results.md#long-texts)). Short prompts and the writing of answers stay on the processor: for one token the way to the neural engine
+takes longer than the work. `--no-neural` and the flag `ZD_NEURAL` in the C interface decide whether it is used.
+
+DeepSeek V4 goes the same way, tested with small random models and with a random one that has layers of the real size. The real one was not at hand.
+
 ## Source files
 
 | file | content |
@@ -157,6 +183,10 @@ way Qwen3-30B-A3B writes a token after 4,096 others in 28 ms instead of 35, with
 | `src/port.hpp`, `x86.hpp` | what depends on the processor |
 | `src/grid.cpp`, `experts.cpp`, `uses.hpp` | weight blocks of large models, experts: reading, foreseeing, making room |
 | `src/cuda.cu`, `gpu.hpp`, `card.cpp` | the engine for NVIDIA GPUs, and a helper that computes only experts: a library that is loaded only when it is needed |
+| `src/neural.mm`, `neural.hpp`, `bridge.hpp`, `blocks.hpp` | the neural engine: a library that is loaded only when it is needed, the way to it, blocks of rows |
+| `src/sweep.hpp`, `recurrence.hpp`, `whole.hpp`, `gaze.hpp`, `soft.hpp`, `dive.hpp`, `fleet.hpp` | long texts in one sweep: Qwen4, the models with attention, DeepSeek V4, experts |
+| `src/shelf.cpp` | texts that have been read, on the disk |
+| `src/web.cpp`, `reader.mm` | opening public pages for the chat page, reading PDFs and pictures |
 | `src/exact.cpp` | the cache of exact files |
 | `src/head.cpp` | token selection |
 | `src/cipher.cpp`, `sha.hpp`, `map.hpp`, `pool.hpp` | encryption, checksum, pages, threads |

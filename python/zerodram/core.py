@@ -27,7 +27,7 @@ class Lane(C.Structure):
 # p pointer, i int, l int64, f float, d double, s string, - nothing
 FUNCTIONS = dict(
     error='s', open='psiil', open_gpu='psiilil', close='-p', skip='ipf', prefer='ipf', rough='ipf', info='ipp', tier='sp', names='ippp',
-    note='sp', stats='ipp', moved='lp',
+    note='sp', stats='ipp', moved='lp', helped='lp',
     session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp', filed='lp', truncate='ipi',
     append='ippiipp', run='ipi', run_tree='ippi', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
     encode='lpslipl', decode='lpplpl', chat='lpppipl',
@@ -184,7 +184,7 @@ class Model:
         self.dll.zd_stats(self.h, a.ctypes.data)
         names = ('file', 'scratch', 'scratch_sets', 'selections', 'exact_scores', 'weights_held', 'disk_workspace',
                  'least', 'experts', 'experts_read', 'gpu', 'experts_copied')
-        return dict(zip(names, a.tolist()), moved=self.dll.zd_moved(self.h))
+        return dict(zip(names, a.tolist()), moved=self.dll.zd_moved(self.h), neural=self.dll.zd_helped(self.h))
 
     def close(self):
         if self.h:

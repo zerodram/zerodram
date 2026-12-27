@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define ZD_VERSION "3.3.0"
+#define ZD_VERSION "3.6.0"
 
 typedef struct zd_model zd_model;
 typedef struct zd_session zd_session;
@@ -25,8 +25,10 @@ const char* zd_error(void);
    missing are not asked, the best ones of the others take their place. So nothing comes from the network, but the results
    are not those of the whole model. ZD_LEARN remembers in FILE.uses how much this computer uses every expert: next time those
    that are usual here are in memory first, and stay on the disk if it has a limit. The file has a number for every expert and
-   nothing else. The others are for tests: use certain kernels, fail once in layer 1. */
-enum { ZD_NEON = 1, ZD_SCALAR = 2, ZD_FAULT = 4, ZD_DISK = 8, ZD_LOCAL = 16, ZD_LEARN = 32 };
+   nothing else. ZD_NEURAL: on a Mac with an Apple chip the neural engine helps with texts of about 2,000 tokens and more, in files
+   of kind 4. They are read several times as fast. The results are not the same bits then, but closer to those of exact
+   products. The others are for tests: use certain kernels, fail once in layer 1. */
+enum { ZD_NEON = 1, ZD_SCALAR = 2, ZD_FAULT = 4, ZD_DISK = 8, ZD_LOCAL = 16, ZD_LEARN = 32, ZD_NEURAL = 64 };
 
 /* threads: used by one call. 0: up to 8, but not all cores of the computer, and at most 4 if weights are read again.
    memory: 0 maps the file, so the system manages its pages, and all processes share them. Otherwise a limit in bytes
@@ -90,6 +92,8 @@ int zd_stats(zd_model*, int64_t out[12]);
 
 /* With a memory limit: bytes of weights that were read from the file since the model was opened. */
 int64_t zd_moved(const zd_model*);
+/* So many tokens the neural engine has helped with since then, see ZD_NEURAL. */
+int64_t zd_helped(const zd_model*);
 
 /* Sessions: the history of one conversation */
 

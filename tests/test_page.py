@@ -154,7 +154,10 @@ class Page(unittest.TestCase):
         self.assertNotRegex(script, r'(inner|outer)HTML|insertAdjacent|document\.write|\beval\(|new Function|set\w*\(.style')
         link = "id: 'version', title: t('news'), target: '_blank', rel: 'noopener', href: 'https://github.com/"  # opens in the browser
         self.assertEqual(text.count(link), 1)
-        self.assertEqual({x for x in re.findall(r'https?://[\w.]+', text.replace(link, ''))}, {'http://www.w3.org'})
+        a, b = text.index('- the internet\n'), text.index('const history = ')  # only when somebody turns it on, and only by way of the server
+        self.assertEqual(set(re.findall(r'https?://[\w.]+', text[a:b])), {'https://html.duckduckgo.com', 'https://duckduckgo.com'})
+        self.assertNotIn('fetch(', text[a:b])
+        self.assertEqual({x for x in re.findall(r'https?://[\w.]+', (text[:a] + text[b:]).replace(link, ''))}, {'http://www.w3.org'})
 
     def run_script(self, end, data, talks=False):
         """The functions of the page that need no browser, then end. talks: with those for conversations."""

@@ -1,6 +1,8 @@
 // The forward pass, opening of weight files, sessions, and the C interface.
 #include "deep.hpp"
-#include "hybrid.hpp"
+#include "dive.hpp"
+#include "sweep.hpp"
+#include "whole.hpp"
 #include "sha.hpp"
 #include <sys/stat.h>
 #if defined(__APPLE__)
@@ -132,7 +134,7 @@ zd_session::~zd_session() {
     if (file >= 0) close(file);
     if (lent) {
         ram = Map();
-        m->store->give(lent);
+        m->purse.give(lent);
     }
     if (cache >= 0) {
         std::lock_guard<std::mutex> g(m->pass);
@@ -184,18 +186,18 @@ void zd_session::rewind(int k) {
     const size_t keep = pages(held);
     if (keep < lent) {
         Map::release(ram.p + keep, lent - keep);
-        m->store->give(lent - keep);
+        m->purse.give(lent - keep);
         lent = keep;
     }
 }
 
 int zd_session::claim(int panels) {
-    if (file < 0 || !m->store) return 0;
-    panels = std::max(held, std::min(panels, int((lent + m->store->spare()) / m->segment)));
+    if (file < 0 || !m->compact) return 0;
+    panels = std::max(held, std::min(panels, int((lent + m->purse.spare()) / m->segment)));
     const size_t all = pages(panels);
     if (all <= lent) return panels;
     if (!ram.p) ram = Map(pages(cap / R)); // the same unit as for `lent`
-    if (!m->store->lend(all - lent)) return held;
+    if (!m->purse.lend(all - lent)) return held;
     Map::reuse(ram.p + lent, all - lent);
     lent = all;
     return panels;
@@ -207,6 +209,28 @@ void zd_session::hold(int positions) {
     for (int p = held; p < panels && p * R < stored; p++)
         for (int l = 0; l < int(m->h.layers); l++) fetch(l, p, 0, m->width(l), among(ram, l, p));
     held = std::max(held, panels);
+}
+
+void zd_session::begin(int tokens) {
+    if (file < 0) return;
+    stamp.resize(size_t(tokens / R));
+    hold(tokens);
+    for (int p = held; p < tokens / R; p++) stamp[size_t(p)] = m->spill->fresh();
+}
+
+void zd_session::accept(int panel, const uint8_t* records) {
+    std::vector<uint8_t> room;
+    for (int l = 0; l < int(m->h.layers); l++) {
+        const uint8_t* const p = records + m->place[size_t(l)];
+        const size_t bytes = m->width(l);
+        if (file < 0 || panel < held) {
+            std::memcpy(among(file < 0 ? kv : ram, l, panel), p, bytes);
+            continue;
+        }
+        room.resize(bytes);
+        m->spill->cipher.apply(stamp[size_t(panel)], uint64_t(l) << 32, p, room.data(), bytes);
+        transfer(file, true, room.data(), bytes, region(l) + int64_t(spot(l, panel)), NO_FILE);
+    }
 }
 
 size_t zd_session::filed() const {
@@ -238,8 +262,7 @@ void finite(const float* x, int64_t n) {
 }
 } // namespace
 
-float zd_model::column(const Matrix& w, int spot, int16_t* row) const {
-    const int p = spot / R;
+const uint8_t* zd_model::panel(const Matrix& w, int p) const {
     Tree t = w.t;
     t.base = base;
     if (feed) { // the part of the table with this panel may not be in memory
@@ -254,8 +277,8 @@ float zd_model::column(const Matrix& w, int spot, int16_t* row) const {
             t.base = load(feed->fd(), one, raw.p);
         }
     }
-    const Names* o = reinterpret_cast<const Names*>(t.base + w.start(p));
     if (w.part.empty()) { // it was not checked when the file was opened
+        const Names* o = reinterpret_cast<const Names*>(t.base + w.start(p));
         uint32_t sum;
         std::memcpy(&sum, o->norm, 4);
         const uint8_t* from = reinterpret_cast<const uint8_t*>(o->scale);
@@ -263,8 +286,15 @@ float zd_model::column(const Matrix& w, int spot, int16_t* row) const {
                  checksum(from, size_t(t.base + w.start(p + 1) - from)) == sum,
              "the weight file is damaged: a part of the token table is wrong");
     }
+    return t.base;
+}
+
+float zd_model::column(const Matrix& w, int spot, int16_t* row, const uint8_t* from) const {
+    const int p = spot / R;
+    Tree t = w.t;
+    t.base = from ? from : panel(w, p);
     tree_rows(t, p, spot % R, 1, row);
-    return compact ? float(o->scale[spot % R]) * w.unit : 1.f;
+    return compact ? float(reinterpret_cast<const Names*>(t.base + w.start(p))->scale[spot % R]) * w.unit : 1.f;
 }
 
 // Likely tokens after the last ones, the best one first. The longest context that the table knows comes first, and the
@@ -334,6 +364,25 @@ void zd_model::reach(int positions) {
     transfer(feed->fd(), false, const_cast<uint8_t*>(base) + at, size_t(to - turned) * 256, at,
              "cannot read the weight file");
     turned = to;
+}
+
+// The angle of a position is the sum of two others. So the rest of the tables comes from what they have.
+void zd_model::stretch(int64_t positions) {
+    constexpr size_t P = Branched::PAIRS;
+    const size_t have = size_t(h.positions) / 128, rows = 128 + size_t(positions) / 128;
+    circle.resize(2 * rows * P);
+    float *const c = circle.data(), *const s = c + rows * P;
+    std::copy_n(at<float>(h.cos), (128 + have) * P, c);
+    std::copy_n(at<float>(h.sin), (128 + have) * P, s);
+    for (size_t to = 128 + have; to < rows; to++) {
+        const size_t i = 128 + (to == 128 + have ? have / 2 : have), j = 128 + to - i;
+        for (size_t k = 0; k < P; k++) {
+            const double a = c[i * P + k], b = s[i * P + k], x = c[j * P + k], y = s[j * P + k];
+            c[to * P + k] = float(a * x - b * y);
+            s[to * P + k] = float(b * x + a * y);
+        }
+    }
+    h.positions = positions;
 }
 
 // memory: limit for weights and working space in bytes, 0 for none. Without a limit the file is mapped, so its pages
@@ -560,6 +609,8 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         const bool wide = h.vocab > 65536;
         inside(h.place, h.vocab * (wide ? 4 : 2), 64);
         where = {base + h.place, wide};
+        // The files of Qwen4 say 65536, the longest that was tried when they were made. The model itself was made for a million.
+        if (mixed && h.positions == 1 << 16) stretch(1 << 18);
     }
     const ExpertFile* expert = nullptr;
     int64_t largest = 0, packed = 0, area = 0;
@@ -827,6 +878,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     std::vector<bool> keep(piece.size());
     size_t kept = 0, buffer = 0, windows = 0, rows = 0;
+    int64_t unused = 0; // of the limit
     int slots = 3;
     if (!whole && E) {
         buffer = Store::least(size_t(largest), threads, size_t(packed));
@@ -849,7 +901,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             for (size_t c = size_t(4 * h.dim), k = 0; k < c; k++)
                 reinterpret_cast<float*>(ways.p)[i * c + k] = .5f * float(hybrid[i].gate[1].w[k]);
         if (E) foresight.shape(int(h.layers), int(h.experts));
-        least += int64_t(kept + ways.n + foresight.bytes());
+        least += int64_t(kept + ways.n + foresight.bytes() + circle.size() * sizeof(float));
         const size_t routers = kept;
         double sum = 0, seen = 0;
         for (size_t i = 0; i < piece.size(); i++)
@@ -917,11 +969,16 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         if (E) {
             buffer += size_t(std::max<int64_t>(0, memory - least + int64_t(routers) - int64_t(kept))) + windows;
             const size_t talk = flags & ZD_DISK ? size_t(talks * (longest / R)) * segment : 0;
-            if (!shape) buffer = std::min(buffer, size_t(area) + Store::least(size_t(largest), threads, size_t(packed)) + windows + talk);
+            const size_t enough = size_t(area) + Store::least(size_t(largest), threads, size_t(packed)) + windows + talk;
+            if (!shape && buffer > enough) {
+                unused = int64_t(buffer - enough);
+                buffer = enough;
+            }
             // The rows of a long pass have their own part of the limit, which is free most of the time.
             rows = loan(*this, batch);
             buffer += rows;
-        }
+        } else
+            unused = memory - least - int64_t(kept);
     }
     Seal seal(large);
     std::memset(top + offsetof(Header, digest), 0, sizeof h.digest);
@@ -1017,6 +1074,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         resident = room(rest) + vectors + held.n + hints.n;
         feed.reset(new Feed(f.n, piece, slots));
         f.n = -1;
+        purse.fill(unused, store.get());
     }
 }
 
@@ -1053,7 +1111,7 @@ const char* zd_error(void) { return message.c_str(); }
 zd_model* open_model(const char* path, int threads, int flags, int64_t memory, int talks, int gpu, int64_t gpu_memory) {
     zd_model* out = nullptr;
     guard([&] {
-        need(path && threads >= 0 && threads <= 64 && !(flags & ~63) && memory >= 0 && gpu_memory >= 0,
+        need(path && threads >= 0 && threads <= 64 && !(flags & ~127) && memory >= 0 && gpu_memory >= 0,
              "invalid arguments");
         need(gpu < 0 || !(flags & ZD_DISK), "conversations cannot be on the disk and on a GPU");
         std::unique_ptr<zd_model> m(new zd_model);
@@ -1208,6 +1266,12 @@ static std::unique_ptr<Branched> branched(zd_model& m, Scratch& z) {
     return std::make_unique<Deep>(m, z);
 }
 
+bool zd_session::whole(int tokens) {
+    if (!(m->flags & ZD_NEURAL)) return false;
+    Lease z(m);
+    return past ? branched(*m, *z)->most(tokens) > m->batch : Decoder(*m, *z).most(*this, n, tokens) > 0;
+}
+
 int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, const int32_t* cancel) {
     return guard([&] {
         need(s && ids && hidden && n > 0 && (domain == ZD_ROW || domain == ZD_PROMPT), "invalid arguments");
@@ -1221,13 +1285,26 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
         try {
             Lease z(s->m);
             if (s->past)
-                branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
+                try {
+                    branched(*s->m, *z)->append(*s, ids, n, hidden, cancel);
+                } catch (const Bridge::Failure&) { // the processor computes all of it
+                    const auto pass = branched(*s->m, *z);
+                    pass->unaided = true;
+                    pass->append(*s, ids, n, hidden, cancel);
+                }
             else {
                 Decoder d(*s->m, *z);
                 if (domain == ZD_PROMPT && n > 1)
                     d.prompt(*s, ids, n, hidden, cancel);
                 else
-                    d.append(*s, ids, n, hidden, cancel);
+                    try {
+                        d.append(*s, ids, n, hidden, cancel);
+                    } catch (const Bridge::Failure&) {
+                        s->rewind(s->n);
+                        Decoder again(*s->m, *z);
+                        again.unaided = true;
+                        again.append(*s, ids, n, hidden, cancel);
+                    }
             }
         }
         // A part of the prompt may be in the file already.
@@ -1452,6 +1529,11 @@ int zd_names(const zd_model* m, uint32_t* token, float* scale) {
     });
 }
 
+zd::Bridge* zd_model::bridge() {
+    if (!std::exchange(asked, true) && flags & ZD_NEURAL && (way = Bridge::make()) && store) store->debtor = [b = way.get()] { return b->leaves(); };
+    return way.get();
+}
+
 int zd_unfold(zd_model* m, int l, int i, int16_t* o) {
     return guard([&] {
         need(m, "no model");
@@ -1555,6 +1637,8 @@ int64_t zd_chat(const zd_model* m, const char* const* roles, const char* const* 
 const char* zd_note(const zd_model* m) { return m->note.c_str(); }
 
 int64_t zd_moved(const zd_model* m) { return (m->store ? m->store->moved.load() : 0) + (m->feed ? m->feed->moved() : 0); }
+
+int64_t zd_helped(const zd_model* m) { return m->helped; }
 
 int zd_stats(zd_model* m, int64_t* o) {
     std::fill_n(o, 12, 0);

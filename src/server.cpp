@@ -16,6 +16,8 @@
 #include "experts.hpp"
 #include "json.hpp"
 #include "sha.hpp"
+#include "shelf.hpp"
+#include "web.hpp"
 #include <arpa/inet.h>
 #include <csignal>
 #include <fcntl.h>
@@ -509,11 +511,13 @@ private:
         if (at == "/engine" && post) change(body(r));
         if (at == "/engine" && (get || post)) return json(engine());
         if (at == "/engine/models" && get) return json(models());
+        if (at == "/engine/readings" && post) return forget(body(r)), json(engine());
         if (at == "/library" && post) fetch(body(r));
         if (at == "/library" && (get || post)) return json(house.library.describe());
         if (at == "/read" && post) return read(r);
+        if (at == "/web" && post) return web(body(r), keep);
         const bool tokens = at == "/engine/tokens";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/library" || at == "/read" ||
+        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/web" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && at != "/health" && at != "/v1/models" && at != "/engine/experts")
@@ -535,6 +539,18 @@ private:
         return answer(*h, j, chat, keep);
     }
 
+    // Long texts that stay on the disk, see shelf.hpp: those of a conversation go, or all.
+    void forget(const Json& j) {
+        if (house.fixed) throw Refusal{403, "other computers can reach this server, so its settings are fixed"};
+        const Json *user = j.get("user"), *all = j.get("all");
+        if (user && user->type == Json::TEXT)
+            Shelf::forget(house.wanted().limits.folder, &user->text);
+        else if (all && all->yes)
+            Shelf::forget(house.wanted().limits.folder, nullptr);
+        else
+            throw Refusal{400, "whose texts?"};
+    }
+
     // The messages of a request.
     static std::vector<Message> conversation(const Json& j) {
         const Json* v = j.get("messages");
@@ -551,13 +567,17 @@ private:
         const Json* effort = j.get("reasoning_effort");
         return effort && effort->type == Json::TEXT && effort->text != "none";
     }
+    static bool brief(const Json& j) {
+        const Json* effort = j.get("reasoning_effort");
+        return effort && (effort->text == "low" || effort->text == "minimal");
+    }
 
     // How many tokens some texts have, and a conversation as the model gets it before it answers.
     std::string count(Host& host, const Json& j) {
         const Text& t = host.model->text;
         std::string o = "{";
         if (j.get("messages"))
-            o += "\"prompt_tokens\":" + std::to_string(t.prompt(conversation(j), thinks(j), false).size()) + ",";
+            o += "\"prompt_tokens\":" + std::to_string(t.prompt(conversation(j), thinks(j), false, brief(j)).size()) + ",";
         o += "\"tokens\":[";
         if (const Json* v = j.get("texts")) {
             if (v->type != Json::LIST) throw Refusal{400, "texts must be a list"};
@@ -590,8 +610,9 @@ private:
                ",\"power\":" + quote(Power::works() ? POWER_NAME[Power::mode()] : "") + ",\"cool\":" + yes(Power::low()) +
                "," + n("context", h ? h->scheduler->context() : s.limits.context) + "," +
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
+               "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
                ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"kernels\":" +
-               quote(h ? h->model->isa->name : "") + "}," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
+               quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
                (h ? describe(*h->model, file.substr(file.rfind('/') + 1)) + "," + memory_and_work(*h) : "null") + "}";
     }
 
@@ -667,6 +688,27 @@ private:
         if (const int e = reader.wait(); e < 0 || !any || broken) // it has crashed
             line.send((broken ? "\n" : "") + std::string("{\"error\":\"this file cannot be read\"}\n"));
         return false;
+    }
+
+    // A page of the internet, as it came, for somebody at this computer. The browser would not let our page have it.
+    bool web(const Json& j, bool keep) {
+        if (house.fixed) throw Refusal{403, "other computers can reach this server, so it does not go to others for them"};
+        const Json *link = j.get("link"), *language = j.get("language");
+        if (!link || link->type != Json::TEXT) throw Refusal{400, "which link?"};
+        std::string speaks = language && language->type == Json::TEXT ? language->text : "en";
+        if (speaks.empty() || speaks.size() > 40 || speaks.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-,;=. ") != speaks.npos)
+            throw Refusal{400, "there is no such language"};
+        Page p;
+        try {
+            p = page(link->text, speaks, 12 << 20, number(j, "seconds", 10, 1, 60), [&] { return !line.gone(); });
+        } catch (const std::runtime_error& e) { throw Refusal{502, e.what()}; }
+        if (!p.status) return false;
+        const auto safe = [](std::string s) {
+            std::replace_if(s.begin(), s.end(), [](char c) { return c < ' ' || c > '~'; }, ' ');
+            return s.substr(0, 4000);
+        };
+        return line.reply(200, "application/octet-stream", p.content, keep,
+                          "X-Status: " + std::to_string(p.status) + "\r\nX-Type: " + safe(p.type) + "\r\nX-Link: " + safe(p.link) + "\r\n");
     }
 
     void fetch(const Json& j) {
@@ -746,9 +788,10 @@ private:
             if (const Json* v = j.get(k);
                 v && !(v->type == Json::BOOL && !v->yes) && !(v->type == Json::LIST && v->list.empty()))
                 throw Refusal{400, std::string(k) + " is not supported"};
-        const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji");
+        const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji"), *store = j.get("store");
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
+        o.keep = !store || store->type != Json::BOOL || store->yes;
         if (emoji && emoji->type == Json::BOOL) emoji->yes ? o.plain.reset() : void(o.plain.emplace());
         const bool stream = yes(j.get("stream")), usage = so && yes(so->get("include_usage")),
                    progress = so && yes(so->get("include_progress")), think = thinks(j);
@@ -759,7 +802,7 @@ private:
             more = more && talk.back().role == "assistant";
             for (const Message& x : talk)
                 if (o.plain && x.role != "assistant") o.plain->allow(x.text);
-            prompt = m->text.prompt(talk, think, more);
+            prompt = m->text.prompt(talk, think, more, brief(j));
         } else {
             const Json* p = j.get("prompt");
             if (!p || p->type != Json::TEXT || p->text.empty()) throw Refusal{400, "prompt must be text"};

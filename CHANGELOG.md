@@ -3,6 +3,28 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.6.0
+
+* **Long texts are read on the neural engine** of Macs with an Apple chip (macOS 15 or newer), with all models of 8 billion weights or
+  more. On a MacBook Air Qwen4 reads 26,600 tokens, about 50 pages, in 45 seconds instead of 159, with the chip near 60 °C, and gpt-oss in 67 instead of
+  194. All of the text goes through one layer after the other, so every weight comes from the disk once, or in parts if the limit has no room for that. [How it
+  works](docs/architecture.md#8-long-texts-one-sweep-on-the-neural-engine), [results](docs/results.md#long-texts). The bits are not those of the processor, but
+  at least as close to exact numbers. `--no-neural` switches it off.
+* **A text is read once.** What the model has understood of a long text goes to the disk, up to 4 GB: the next chat about it, or the same one on the next day,
+  begins after 0.6 seconds. It goes when the chat is deleted. `--readings MB`, or a switch in the page.
+* **Four times longer conversations with Qwen4**: 262,144 tokens, about 480 pages, with the same weight file.
+* **The internet, for those who want it.** The globe below the text lets the model search with DuckDuckGo or Wikipedia and read the pages that it finds. The
+  answer names its sources. It is off at first. [What leaves the computer](docs/server.md#the-internet).
+* **Scans are read in half the time**: 22 pages in 3.7 seconds instead of 6.8, with a third of the work for the processor. The lines of a paragraph in a PDF
+  become one paragraph again, which saves the model 3% of the tokens.
+* **Read all of it**: a file with more than 60,000 tokens is still searched for passages, but a click gives all of it to the model.
+* **Shorter thoughts**: a third shorter on average with Qwen4, and still the right answer to all 14 test questions. `--brief`, `reasoning_effort: low`, or
+  *briefly* in the page.
+* Several long texts that come at the same time are read one after the other instead of together on the processor.
+* **More exact attention** for long texts with gpt-oss, Qwen3 and the models with 8 billion weights: it uses numbers of 16 bits where 8 are not enough.
+* DeepSeek V4 reads a long text in one sweep over the file as well. By our measurements with a random model of its size that is several times as fast. The real
+  model has not been tried with it.
+
 ## 3.3.0
 
 * **gpt-oss-20b by OpenAI**, 20.9 billion weights in 11.5 GB. Its experts are those of the original, bit by bit, and in the answers of 16 conversations it

@@ -956,6 +956,38 @@ void Store::read(Desk& own) {
         done.notify_all();
     }
 }
+
+static size_t whole(size_t bytes) { return (bytes + size_t(PAGE) - 1) / size_t(PAGE) * size_t(PAGE); }
+
+void Purse::fill(int64_t unused, Store* store) {
+    std::lock_guard<std::mutex> g(lock);
+    left = unused > 0 ? size_t(unused) / size_t(PAGE) * size_t(PAGE) : 0;
+    experts = store;
+}
+
+size_t Purse::spare() const {
+    std::lock_guard<std::mutex> g(lock);
+    return left + (experts ? experts->spare() : 0);
+}
+
+bool Purse::lend(size_t bytes) {
+    std::lock_guard<std::mutex> g(lock);
+    bytes = whole(bytes);
+    const size_t own = std::min(left, bytes);
+    if (bytes > own && !(experts && experts->lend(bytes - own))) return false;
+    left -= own;
+    owed += bytes - own;
+    return true;
+}
+
+void Purse::give(size_t bytes) {
+    std::lock_guard<std::mutex> g(lock);
+    bytes = whole(bytes);
+    const size_t back = std::min(owed, bytes);
+    if (back) experts->give(back);
+    owed -= back;
+    left += bytes - back;
+}
 } // namespace zd
 
 extern "C" uint32_t zd_checksum(const void* p, int64_t bytes) {

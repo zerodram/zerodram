@@ -26,6 +26,7 @@ struct zd_session {
     size_t lent = 0; // bytes
     std::unique_ptr<zd::History> past; // files of kinds 3 and 4: the cache is there
     std::vector<int64_t> soon;         // a hint for zd_append: tokens that will follow after it
+    std::atomic<int>* seen = nullptr;  // for who waits: it has read about so many tokens so far. Only long texts say this
     // During a pass: the records of even and odd layers. The first `sealed` are still encrypted.
     uint8_t* view[2] = {};
     int sealed = 0;
@@ -38,6 +39,9 @@ struct zd_session {
     // then their keys and values.
     std::vector<int32_t> parent;
     zd::Map tried;
+
+    // Do so many more tokens go through the layers as a whole, see sweep.hpp?
+    bool whole(int tokens);
 
     void forget() {
         parent.clear();
@@ -100,6 +104,9 @@ struct zd_session {
     int claim(int panels);
     void hold(int positions);
     size_t filed() const; // bytes of the records that are not in memory
+    // An empty conversation gets the records of so many tokens, all layers of 32 of them at a time. Large and compact files.
+    void begin(int tokens);
+    void accept(int panel, const uint8_t* records);
 private:
     size_t pages(int panels) const {
         return (size_t(panels) * m->segment + size_t(zd::PAGE) - 1) / size_t(zd::PAGE) * size_t(zd::PAGE);

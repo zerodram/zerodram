@@ -14,6 +14,8 @@
 #include <stdexcept>
 
 namespace zd {
+class Shelf;
+
 struct TooLong : std::invalid_argument {
     using std::invalid_argument::invalid_argument;
 };
@@ -27,6 +29,7 @@ struct Options {
     bool guess = true; // false: one pass per token
     int thoughts = 0;  // most tokens of the thoughts, 0: no limit. Then the answer begins at the end of the line
     std::optional<Plain> plain; // no emojis, except for these
+    bool keep = true;           // a long text may stay in a file, see shelf.hpp
 };
 
 class Answer {
@@ -54,7 +57,7 @@ private:
     friend class Scheduler;
     std::vector<int64_t> tokens;
     Options o;
-    std::string owner, text, ready;
+    std::string owner, name, text, ready; // name: of its conversation
     size_t sent = 0;
     int place = 0; // see Text::next
     bool musing = false; // it is inside of its thoughts
@@ -97,6 +100,10 @@ public:
         int context = 0; // tokens of a conversation, 0: all positions of the model
         int queue = 64;
         int64_t cache = int64_t(1) << 30; // bytes of all conversations before idle ones are forgotten
+        bool alone = false; // one person asks all questions, so a conversation can go on from any other
+        // Long texts that have been read stay in files of this folder, up to so many bytes, see shelf.hpp. 0 or less: they do not
+        std::string folder;
+        int64_t shelf = -1;
     };
 
     struct Totals {
@@ -109,10 +116,10 @@ public:
     // draft: a smaller model with the same tokens that writes ahead.
     Scheduler(zd_model*, Limits, zd_model* draft = nullptr);
 
-    ~Scheduler() { end(); }
+    ~Scheduler();
 
     // Conversations with the same owner may continue from each other's cache. Different owners cannot notice each
-    // other's prompts.
+    // other's prompts, unless there is only one person.
     std::shared_ptr<Answer> ask(std::vector<int64_t> prompt, Options, std::string owner = {});
     Totals totals();
     // Cancels all answers. No others are possible afterwards.
@@ -225,6 +232,7 @@ private:
     std::condition_variable wake;
     std::deque<std::shared_ptr<Answer>> queue;
     Totals sum;
+    std::unique_ptr<Shelf> shelf;
     bool stop = false;
     std::thread thread;
 };

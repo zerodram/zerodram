@@ -1,6 +1,7 @@
 // The forward pass of all models whose layers are an attention and a feed-forward network or experts. engine.cpp includes
 // this once.
 #pragma once
+#include "bridge.hpp"
 #include "card.hpp"
 #include "experts.hpp"
 #include "session.hpp"
@@ -102,6 +103,7 @@ struct Decoder {
     bool loose = false;         // the pass has only a few rows and prefers experts that are in memory, see zd_prefer
     float faint = 0;           // experts with smaller shares do without their last bits, also only then, see zd_rough
     std::atomic<bool> broken{false};
+    Bridge* net = nullptr; // the neural engine computes the products of this pass
     Row few[FEW] = {};
     float* x = nullptr;       // [n][D]: residual stream
     float* w = nullptr;       // [n][..]: queries, keys and values, then what attention returns, then hidden units
@@ -244,10 +246,10 @@ struct Decoder {
     }
 
     // The row of the input table for a token, compact files.
-    void token(int64_t id, float* y) {
+    void token(int64_t id, float* y, const uint8_t* from = nullptr) {
         alignas(16) int16_t e[8192];
-        const F u = vdupq_n_f32(m.first.t.panels ? m.column(m.first, int(m.seat[id]), e)
-                                                 : m.column(m.table, int(m.where[id]), e));
+        const F u = vdupq_n_f32(m.first.t.panels ? m.column(m.first, int(m.seat[id]), e, from)
+                                                 : m.column(m.table, int(m.where[id]), e, from));
         const float* in = m.at<float>(m.h.input);
         for (int d = 0; d < D; d += 4)
             vst1q_f32(y + d, vmulq_f32(vcvtq_f32_s32(vmovl_s16(vld1_s16(e + d))), vmulq_f32(vld1q_f32(in + d), u)));
@@ -454,6 +456,10 @@ struct Decoder {
             const User* const its = &user[size_t(job[i].first)];
             vague[i] = std::all_of(its, its + job[i].count, [&](const User& u) { return u.share < faint; });
         }
+        if (net) { // see fleet.hpp
+            fleet();
+            return;
+        }
         m.store->plan(order.data(), crew.data(), int(order.size()), vague.data());
         for (Job& j : job) j.away = m.aide && m.store->far(j.expert);
         if (direct)
@@ -461,6 +467,8 @@ struct Decoder {
         else
             crowd();
     }
+
+    void fleet();
 
     std::vector<int> seen, order, crew; // crew: rows of every expert
     std::vector<uint8_t> vague;         // is it good enough without its last bits, see zd_rough?
@@ -1663,57 +1671,69 @@ struct Decoder {
                 each(runs, [&](int i, Arena& a) { write(l, i, a); });
             }
             if (l + 1 == L && !total) results();
-            attend(l, spill);
-            // The size that the session knows is that of its own record.
-            if (!m.compact)
-                for (Branch& b : branch)
-                    if (b.s->n % R) b.s->at(l, b.s->split + 1) = b.size;
-            if (spill) spill->release(l);
+            onward(l, spill);
             if (!n) return;
-            encode(A, width, [&](int r, int c, Arena&, Range* v) {
-                for (int i = 0; i < c; i++) {
-                    float* b = head(r + i, 0);
-                    if (m.compact)
-                        for (int d = 0; d < A; d += 4)
-                            vst1q_f32(b + d, vsubq_f32(vmulq_f32(vld1q_f32(b + d), load(f.ao + d)), load(f.zo + d)));
-                    v[i] = span(b, A);
-                }
-                return head(r, 0);
-            });
-            product(f.m[1], 1, [&](int p, Arena& a, int r, int c) {
-                times(f.m[1], p, a, r, c, f.so, f.so, x + size_t(r) * size_t(D) + p * R, D, true);
-            });
-            copied = kept();
-            input(l, true);
-            copied = false;
-            if (m.h.experts) {
-                experts(l);
-                m.store->sure(!broken);
-                continue;
-            }
-            std::fill(reach.begin(), reach.end(), Extent{vdupq_n_f32(0), vdupq_n_f32(0)});
-            // A panel holds 16 gate columns and the 16 matching up columns.
-            product(f.m[2], 2, [&](int p, Arena& a, int r, int c) {
-                times(f.m[2], p, a, r, c, f.g, f.u, a.row, R, false);
-                Extent* v = &reach[size_t(&a - z.arena.data()) * size_t(n) + size_t(r)];
-                for (int i = 0; i < c; i++)
-                    gate(a.row + i * R, f.zd ? f.zd + p * 16 : nullptr, nullptr, w + size_t(r + i) * size_t(M) + p * 16, v[i]);
-            });
-            encode(M, M, [&](int r, int c, Arena&, Range* v) {
-                for (int i = 0; i < c; i++) {
-                    Extent y = reach[size_t(r + i)];
-                    for (size_t t = size_t(n + r + i); t < reach.size(); t += size_t(n)) {
-                        y.lo = vminq_f32(y.lo, reach[t].lo);
-                        y.hi = vmaxq_f32(y.hi, reach[t].hi);
-                    }
-                    v[i] = {vminvq_f32(y.lo), vmaxvq_f32(y.hi)};
-                }
-                return w + size_t(r) * size_t(M);
-            });
-            product(f.m[3], 1, [&](int p, Arena& a, int r, int c) {
-                times(f.m[3], p, a, r, c, f.d, f.d, x + size_t(r) * size_t(D) + p * R, D, true);
-            });
         }
+        end();
+    }
+
+    // The rest of a layer, when the cache has the keys and values of all rows.
+    void onward(int l, Spill* spill) {
+        Layer& f = m.l[size_t(l)];
+        attend(l, spill);
+        // The size that the session knows is that of its own record.
+        if (!m.compact)
+            for (Branch& b : branch)
+                if (b.s->n % R) b.s->at(l, b.s->split + 1) = b.size;
+        if (spill) spill->release(l);
+        if (!n) return;
+        encode(A, width, [&](int r, int c, Arena&, Range* v) {
+            for (int i = 0; i < c; i++) {
+                float* b = head(r + i, 0);
+                if (m.compact)
+                    for (int d = 0; d < A; d += 4)
+                        vst1q_f32(b + d, vsubq_f32(vmulq_f32(vld1q_f32(b + d), load(f.ao + d)), load(f.zo + d)));
+                v[i] = span(b, A);
+            }
+            return head(r, 0);
+        });
+        product(f.m[1], 1, [&](int p, Arena& a, int r, int c) {
+            times(f.m[1], p, a, r, c, f.so, f.so, x + size_t(r) * size_t(D) + p * R, D, true);
+        });
+        copied = kept();
+        input(l, true);
+        copied = false;
+        if (m.h.experts) {
+            experts(l);
+            m.store->sure(!broken);
+            return;
+        }
+        std::fill(reach.begin(), reach.end(), Extent{vdupq_n_f32(0), vdupq_n_f32(0)});
+        // A panel holds 16 gate columns and the 16 matching up columns.
+        product(f.m[2], 2, [&](int p, Arena& a, int r, int c) {
+            times(f.m[2], p, a, r, c, f.g, f.u, a.row, R, false);
+            Extent* v = &reach[size_t(&a - z.arena.data()) * size_t(n) + size_t(r)];
+            for (int i = 0; i < c; i++)
+                gate(a.row + i * R, f.zd ? f.zd + p * 16 : nullptr, nullptr, w + size_t(r + i) * size_t(M) + p * 16, v[i]);
+        });
+        encode(M, M, [&](int r, int c, Arena&, Range* v) {
+            for (int i = 0; i < c; i++) {
+                Extent y = reach[size_t(r + i)];
+                for (size_t t = size_t(n + r + i); t < reach.size(); t += size_t(n)) {
+                    y.lo = vminq_f32(y.lo, reach[t].lo);
+                    y.hi = vmaxq_f32(y.hi, reach[t].hi);
+                }
+                v[i] = {vminvq_f32(y.lo), vmaxvq_f32(y.hi)};
+            }
+            return w + size_t(r) * size_t(M);
+        });
+        product(f.m[3], 1, [&](int p, Arena& a, int r, int c) {
+            times(f.m[3], p, a, r, c, f.d, f.d, x + size_t(r) * size_t(D) + p * R, D, true);
+        });
+    }
+
+    // The results of the rows that want them.
+    void end() {
         for (int r = 0; r < n; r++)
             if (float* o = line[size_t(r)].hidden) {
                 Range v;
@@ -1778,19 +1798,12 @@ struct Decoder {
         m.reach(far);
         // Single tokens need little memory.
         count();
-        borrow(m, z, n, direct);
-        const size_t N = size_t(n), own = N * size_t(D) * 4, wide = N * size_t(std::max(width, M)) * 4,
-                     packed = direct ? 0 : (N + R - 1) / R * R * size_t(std::max({D, M, A})),
-                     also = m.h.experts && !direct ? N * size_t(D) : 0, all = own + wide + packed + also + spare(N);
-        if (z.work.n < all) z.work = Map(all);
-        x = reinterpret_cast<float*>(z.work.p);
-        w = reinterpret_cast<float*>(z.work.p + own);
-        codes = z.work.p + own + wide;
-        plain = also ? codes + packed : nullptr;
-        extra = codes + packed + also;
-        shelf = w;
-        shelves = wide / 4 / size_t(D);
+        if (!sweeps) space(n);
         const Turn turn(m.store.get(), n, more());
+        if (sweeps) {
+            store(true, [&](Spill* spill) { sweep(spill, cancel); });
+            return;
+        }
 
         struct Undo {
             std::vector<Branch>& branch;
@@ -1802,6 +1815,28 @@ struct Decoder {
 
         Map side = aside();
         store(true, [&](Spill* spill) { pass(spill, cancel); });
+    }
+
+    // A long text goes through every layer as a whole, see whole.hpp. most(): so many of `left` tokens, which follow after `from`
+    // others, can do that, or 0.
+    bool sweeps = false, unaided = false; // unaided: the neural engine does not help
+    void sweep(Spill* spill, const int32_t* cancel);
+    int most(zd_session& s, int from, int left);
+
+    // Memory for the rows of a pass.
+    void space(int rows) {
+        borrow(m, z, rows, direct);
+        const size_t N = size_t(rows), own = N * size_t(D) * 4, wide = N * size_t(std::max(width, M)) * 4,
+                     packed = direct ? 0 : (N + R - 1) / R * R * size_t(std::max({D, M, A})),
+                     also = m.h.experts && !direct ? N * size_t(D) : 0, all = own + wide + packed + also + spare(N);
+        if (z.work.n < all) z.work = Map(all);
+        x = reinterpret_cast<float*>(z.work.p);
+        w = reinterpret_cast<float*>(z.work.p + own);
+        codes = z.work.p + own + wide;
+        plain = also ? codes + packed : nullptr;
+        extra = codes + packed + also;
+        shelf = w;
+        shelves = wide / 4 / size_t(D);
     }
 
     // Working space for experts: scores, choice and shares, and for a few rows the hidden units with their codes and all
@@ -1886,12 +1921,20 @@ struct Decoder {
 
     void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel) {
         // Ends with a panel of cache rows, except for the last one.
+        int bound = count; // so many may go together on the neural engine
         for (int at = 0, c; at < count; at += c) {
-            c = std::min(m.batch - (s.n + at) % R, count - at);
+            const int some = most(s, s.n + at, count - at), many = some <= bound ? some : bound < Bridge::BLOCK ? 0 : bound;
+            sweeps = many;
+            c = std::min((many ? many : m.batch) - (s.n + at) % R, count - at);
             line.clear();
             for (int i = at; i < at + c; i++)
                 line.push_back({&s, s.n + i, ids[i], i == count - 1 ? hidden : nullptr, s.n + i});
-            go(cancel);
+            try {
+                go(cancel);
+            } catch (const Bridge::Full&) {
+                bound = many / 2 / R * R;
+                c = 0;
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 // The zerodram program.
 #include "json.hpp"
 #include "server.hpp"
+#include "shelf.hpp"
 #include "slim.hpp"
 #include <csignal>
 #include <cstdio>
@@ -61,10 +62,13 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
                   Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
                   no pauses, and the answers are the same
+--no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
+                  answers have the same bits as on every other computer
 --threads N       threads that work on a pass (4 to 8, by the cores and the memory)
 --context N       longest conversation in tokens (what the model allows)
 --system TEXT     instruction for the model
 --think           models that leave the choice: the answer begins with thoughts
+--brief           with shorter thoughts, for all models that think
 --thoughts N      after so many tokens of thoughts the answer begins (0: no limit)
 --no-emoji        only the emojis that you write yourself
 --temperature X   0: always the best token (0.2)      --top-p X (0.9)   --top-k N (40)
@@ -72,6 +76,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --raw             run: continue the text instead of answering
 --port N (8080)   --host ADDRESS (127.0.0.1)          --sessions N (8)  --cache MB (1024)
                   serve: conversations at once, memory for all of them. ZERODRAM_KEY: key that clients must send
+--readings MB     serve: long texts that have been read stay on the disk, up to so many MB in all, so nobody waits for the same
+                  one again (0, with --tied 4000)
 --open            serve: opens the page in the browser
 --tied            serve: ends when its standard input ends, for programs that start it
 --json            run, bench, info: for programs
@@ -92,7 +98,7 @@ struct Arguments {
     int64_t disk = 0;
     Slim::Wish wish;
     int most = 0; // see --max-tokens
-    bool raw = false, json = false, seeded = false, think = false, open = false, tied = false;
+    bool raw = false, json = false, seeded = false, think = false, brief = false, open = false, tied = false;
 
     Arguments(int n, char** v) {
         std::vector<std::string> free;
@@ -141,6 +147,10 @@ struct Arguments {
                 think = true;
                 continue;
             }
+            if (k == "--brief") {
+                brief = true;
+                continue;
+            }
             if (k == "--no-emoji") {
                 o.plain.emplace();
                 continue;
@@ -163,6 +173,10 @@ struct Arguments {
             }
             if (k == "--local") {
                 settings.local = true;
+                continue;
+            }
+            if (k == "--no-neural") {
+                settings.neural = false;
                 continue;
             }
             std::string x;
@@ -195,6 +209,8 @@ struct Arguments {
                 settings.power = power_named(x);
             else if (k == "--threads")
                 settings.threads = int(number(k, x, 1, 64));
+            else if (k == "--readings")
+                settings.limits.shelf = int64_t(number(k, x, 0, 1e8) * 1e6);
             else if (k == "--context")
                 settings.limits.context = int(number(k, x, 16, 1 << 20));
             else if (k == "--system")
@@ -280,7 +296,7 @@ std::string size(int64_t b) {
 
 std::vector<int64_t> prompt(const zd_model* m, const Arguments& a, std::vector<Message> talk) {
     if (!a.system.empty()) talk.insert(talk.begin(), {"system", a.system});
-    return m->text.prompt(talk, a.think);
+    return m->text.prompt(talk, a.think, false, a.brief);
 }
 
 // Writes an answer to standard output, until it ends or the user interrupts it. A person sees thoughts in grey.
@@ -662,6 +678,11 @@ int light(const Arguments& a) {
 }
 
 int server(Arguments& a) {
+    if (Scheduler::Limits& l = a.settings.limits; true) {
+        l.alone = a.tied;
+        if (l.shelf < 0) l.shelf = a.tied ? 4000000000 : 0;
+        l.folder = Shelf::usual();
+    }
     if (const char* k = std::getenv("ZERODRAM_KEY")) a.site.key = k;
     a.site.defaults = a.o;
     std::string &path = a.settings.model, folder;
@@ -725,7 +746,9 @@ int main(int n, char** v) {
         tell(h, asked);
         if (a.command == "info") return info(h, a);
         if (a.command == "bench") return bench(h, a);
+        if (a.brief && h.model->text.choice()) a.think = true;
         need(!a.think || h.model->text.choice(), "--think is for models that leave the choice");
+        need(!a.brief || h.model->text.thinks(), "--brief is for models that think");
         h.work();
         return a.command == "chat" ? chat(h, a) : run(h, a);
     } catch (const Usage& e) {

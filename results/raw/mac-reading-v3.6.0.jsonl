@@ -1,0 +1,29 @@
+{"date": "2026-12-27 05:25", "system": "macOS-27.3-arm64-arm-64bit", "commit": "1581fee", "cpu": "Apple M4", "model": "qwen4-35b.zdram", "memory": 8590, "low_power": "0", "power": "Now drawing from 'AC Power'"}
+{"way": "neural", "mode": "auto", "tokens": 4096, "seconds": 6.53, "helped": 4096, "cores_joule": 57, "begin": 46.4, "hottest": 62.7}
+{"way": "neural", "mode": "auto", "tokens": 16384, "seconds": 32.51, "helped": 16384, "cores_joule": 165, "begin": 48.4, "hottest": 63.5}
+{"way": "neural", "mode": "auto", "tokens": 26600, "seconds": 45.04, "helped": 26600, "cores_joule": 301, "begin": 37.7, "hottest": 63.2, "joule": 785, "rest_watt": 1.44}
+{"way": "neural", "mode": "auto", "tokens": 65536, "seconds": 144.24, "helped": 65536, "cores_joule": 699, "begin": 45.3, "hottest": 64.9}
+{"date": "2026-12-27 05:31", "system": "macOS-27.3-arm64-arm-64bit", "commit": "c36d7ba", "cpu": "Apple M4", "model": "qwen4-35b.zdram", "memory": 8590, "low_power": "0", "power": "Now drawing from 'AC Power'"}
+{"way": "neural", "mode": "full", "tokens": 4096, "seconds": 6.51, "helped": 4096, "cores_joule": 57, "begin": 49.0, "hottest": 65.4}
+{"way": "neural", "mode": "full", "tokens": 16384, "seconds": 20.39, "helped": 16384, "cores_joule": 200, "begin": 48.2, "hottest": 72.9}
+{"way": "neural", "mode": "full", "tokens": 26600, "seconds": 32.14, "helped": 26600, "cores_joule": 326, "begin": 49.9, "hottest": 77.2}
+{"way": "neural", "mode": "full", "tokens": 65536, "seconds": 83.47, "helped": 65536, "cores_joule": 826, "begin": 48.7, "hottest": 81.0}
+{"date": "2026-12-27 05:34", "system": "macOS-27.3-arm64-arm-64bit", "commit": "c36d7ba", "cpu": "Apple M4", "model": "qwen4-35b.zdram", "memory": 8590, "low_power": "0", "power": "Now drawing from 'AC Power'"}
+{"way": "processor", "mode": "auto", "tokens": 4096, "seconds": 25.11, "helped": 0, "cores_joule": 138, "begin": 49.7, "hottest": 65.2}
+{"way": "processor", "mode": "auto", "tokens": 16384, "seconds": 113.35, "helped": 0, "cores_joule": 544, "begin": 49.6, "hottest": 66.6}
+{"way": "processor", "mode": "auto", "tokens": 26600, "seconds": 158.85, "helped": 0, "cores_joule": 941, "begin": 38.3, "hottest": 61.7, "joule": 2181, "rest_watt": 1.23}
+{"date": "2026-12-27 05:46", "system": "macOS-27.3-arm64-arm-64bit", "commit": "23e0a1a", "cpu": "Apple M4", "model": "qwen4-35b.zdram", "memory": 8590, "low_power": "0", "power": "Now drawing from 'AC Power'"}
+{"way": "neural", "mode": "auto", "tokens": 16384, "seconds": 23.4, "helped": 16384, "cores_joule": 200, "begin": 42.1, "hottest": 60.8}
+{"date": "2026-12-27 05:47", "system": "macOS-27.3-arm64-arm-64bit", "commit": "af344e5", "cpu": "Apple M4", "model": "gpt-oss-20b.zdram", "memory": 8590, "low_power": "0", "power": "Now drawing from 'AC Power'"}
+{"way": "neural", "mode": "auto", "tokens": 4096, "seconds": 4.74, "helped": 4096, "cores_joule": 35, "begin": 45.1, "hottest": 60.3}
+{"way": "neural", "mode": "auto", "tokens": 16384, "seconds": 33.61, "helped": 16384, "cores_joule": 216, "begin": 45.1, "hottest": 63.2}
+{"way": "neural", "mode": "auto", "tokens": 26600, "seconds": 66.52, "helped": 26600, "cores_joule": 516, "begin": 35.0, "hottest": 63.4, "joule": 1061, "rest_watt": 1.43}
+{"way": "neural", "mode": "auto", "tokens": 65536, "seconds": 422.15, "helped": 65536, "cores_joule": 2651, "begin": 38.2, "hottest": 67.4}
+{"date": "2026-12-27 05:59", "system": "macOS-27.3-arm64-arm-64bit", "commit": "af344e5", "cpu": "Apple M4", "model": "gpt-oss-20b.zdram", "memory": 8590, "low_power": "0", "power": "Now drawing from 'AC Power'"}
+{"way": "neural", "mode": "full", "tokens": 4096, "seconds": 4.64, "helped": 4096, "cores_joule": 35, "begin": 48.4, "hottest": 62.9}
+{"way": "neural", "mode": "full", "tokens": 16384, "seconds": 24.59, "helped": 16384, "cores_joule": 232, "begin": 49.2, "hottest": 73.8}
+{"way": "neural", "mode": "full", "tokens": 26600, "seconds": 52.83, "helped": 26600, "cores_joule": 547, "begin": 49.1, "hottest": 78.5}
+{"date": "2026-12-27 06:01", "system": "macOS-27.3-arm64-arm-64bit", "commit": "af344e5", "cpu": "Apple M4", "model": "gpt-oss-20b.zdram", "memory": 8590, "low_power": "0", "power": "Now drawing from 'AC Power'"}
+{"way": "processor", "mode": "auto", "tokens": 4096, "seconds": 12.97, "helped": 0, "cores_joule": 86, "begin": 48.8, "hottest": 67.7}
+{"way": "processor", "mode": "auto", "tokens": 16384, "seconds": 98.74, "helped": 0, "cores_joule": 523, "begin": 48.7, "hottest": 67.5}
+{"way": "processor", "mode": "auto", "tokens": 26600, "seconds": 193.79, "helped": 0, "cores_joule": 1160, "begin": 39.2, "hottest": 74.5, "joule": 2720, "rest_watt": 1.19}

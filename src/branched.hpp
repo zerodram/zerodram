@@ -31,6 +31,8 @@ struct Branched : Decoder {
 
     // Runs the rows in `line`, and the sessions get longer.
     virtual void go(const int32_t* cancel) = 0;
+    // Rows of a pass, if so many of a text are left. More than m.batch: the pass goes through every layer as a whole.
+    virtual int most(int) { return m.batch; }
 
     float* state(int r) const { return h + size_t(r) * size_t(BRANCHES * D); }
 
@@ -64,7 +66,7 @@ struct Branched : Decoder {
         });
     }
 
-    // Cosines and sines of a position, and the sines with the other sign. c, s: the tables of the file.
+    // Cosines and sines of a position, and the sines with the other sign. c, s: the tables.
     static void turned(const float* c, const float* s, int pos, float* to) {
         const int near = pos % 128 * PAIRS, far = (128 + pos / 128) * PAIRS;
         for (int d = 0; d < PAIRS; d += 4) {
@@ -106,7 +108,7 @@ struct Branched : Decoder {
     // The softmax of `count` scores, the largest is top, times the scales of the values, as whole numbers: the sum with
     // values in bytes fits into 32 bits. rest: what else the sum of the softmax has, relative to the largest one.
     // Returns the unit. The arrays have room for a multiple of four, and the scales are zero there.
-    static float shares(float* score, const float* scale, size_t count, float top, float rest, int32_t* w) {
+    template <class W> static float shares(float* score, const float* scale, size_t count, float top, float rest, W* w) {
         const F high = vdupq_n_f32(top), e = vdupq_n_f32(LOG2E);
         const size_t four = (count + 3) / 4 * 4;
         F all = vdupq_n_f32(0), most = all;
@@ -119,7 +121,13 @@ struct Branched : Decoder {
         }
         const float peak = std::max(1e-30f, vmaxvq_f32(most)), unit = peak / std::min(32767.f, float(1 << 24) / float(count));
         const F back = vdupq_n_f32(1.f / unit);
-        for (size_t i = 0; i < four; i += 4) vst1q_s32(w + i, vcvtnq_s32_f32(vmulq_f32(vld1q_f32(score + i), back)));
+        for (size_t i = 0; i < four; i += 4) {
+            const int32x4_t v = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(score + i), back));
+            if constexpr (sizeof(W) == 2)
+                vst1_s16(w + i, vqmovn_s32(v));
+            else
+                vst1q_s32(w + i, v);
+        }
         return unit / (vaddvq_f32(all) + rest);
     }
 
@@ -139,12 +147,21 @@ struct Branched : Decoder {
         Guard guard{{&s}};
         past.token.insert(past.token.end(), ids, ids + count);
         const int end = goal = s.n + count;
-        for (int c; past.done < end;) {
-            c = std::min(m.batch - past.done % R, end - past.done);
+        int bound = count; // so many may go together
+        while (past.done < end) {
+            const int from = past.done, rows = std::min(most(end - from), std::max(bound, m.batch)), c = std::min(rows - from % R, end - from);
+            sweeps = rows > m.batch;
             line.clear();
             for (int i = past.done; i < past.done + c; i++)
                 line.push_back({&s, i, past.token[size_t(i)], i == end - 1 ? hidden : nullptr, i});
-            go(cancel);
+            try {
+                go(cancel);
+            } catch (const Bridge::Full&) {
+                const std::vector<int32_t> rest(past.token.begin() + from, past.token.end());
+                past.cut(from);
+                past.token.insert(past.token.end(), rest.begin(), rest.end());
+                bound = rows / 2 / R * R;
+            }
         }
         guard.good = true;
     }

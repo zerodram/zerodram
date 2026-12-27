@@ -53,6 +53,7 @@ ARM __m128i vld1_u8(const uint8_t* p) { return HALF(p); }
 ARM __m128i vld1_s16(const int16_t* p) { return HALF(p); }
 ARM __m128i vld1_f16(const float16_t* p) { return HALF(p); }
 ARM void vst1_f16(float16_t* p, __m128i v) { _mm_storel_epi64(reinterpret_cast<__m128i*>(p), v); }
+ARM void vst1_s16(int16_t* p, __m128i v) { _mm_storel_epi64(reinterpret_cast<__m128i*>(p), v); }
 ARM __m128i vld1q_dup_s32(const int32_t* p) {
     int32_t v;
     std::memcpy(&v, p, 4);
@@ -116,7 +117,7 @@ TWO(veorq_u8, _mm_xor_si128) TWO(veorq_u32, _mm_xor_si128) TWO(veorq_s32, _mm_xo
 TWO(vaddq_u8, _mm_add_epi8) TWO(vaddq_s16, _mm_add_epi16) TWO(vaddq_s32, _mm_add_epi32) TWO(vaddq_u32, _mm_add_epi32)
 TWO(vaddq_u64, _mm_add_epi64) TWO(vsubq_u8, _mm_sub_epi8) TWO(vsubq_s16, _mm_sub_epi16) TWO(vsubq_s32, _mm_sub_epi32)
 TWO(vqaddq_u8, _mm_adds_epu8) TWO(vqsubq_u8, _mm_subs_epu8) TWO(vminq_u8, _mm_min_epu8) TWO(vceqq_u8, _mm_cmpeq_epi8)
-TWO(vcgtq_s8, _mm_cmpgt_epi8) TWO(vcgtq_s16, _mm_cmpgt_epi16) TWO(vminq_s16, _mm_min_epi16) TWO(vmaxq_s16, _mm_max_epi16)
+TWO(vcgtq_s8, _mm_cmpgt_epi8) TWO(vcgtq_s16, _mm_cmpgt_epi16) TWO(vminq_s16, _mm_min_epi16) TWO(vmaxq_s16, _mm_max_epi16) TWO(vmaxq_s32, _mm_max_epi32)
 TWO(vqrdmulhq_s16, _mm_mulhrs_epi16) // but not for -32768 times itself
 TWO(vqaddq_u16, _mm_adds_epu16) TWO(vminq_u16, _mm_min_epu16) TWO(vpaddq_s16, _mm_hadd_epi16)
 TWO(vzip1q_u8, _mm_unpacklo_epi8) TWO(vzip2q_u8, _mm_unpackhi_epi8) TWO(vzip1q_s16, _mm_unpacklo_epi16)

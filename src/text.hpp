@@ -95,8 +95,9 @@ public:
     void decode(int64_t token, std::string& out) const; // special tokens are left out
     // The tokens before the next answer. A chat without a system message gets the default one, if there is one. Thoughts
     // in earlier answers are left out. think: the model shall write its thoughts first, if it leaves the choice.
-    // more: the last message is the beginning of the answer, which goes on.
-    std::vector<int64_t> prompt(const std::vector<Message>&, bool think, bool more = false) const;
+    // more: the last message is the beginning of the answer, which goes on. brief: the model shall think as
+    // little as it can. Some know how to be told; the thoughts of others begin with a sentence that says so.
+    std::vector<int64_t> prompt(const std::vector<Message>&, bool think, bool more = false, bool brief = false) const;
 
     bool thinks() const { return thoughts; }           // answers can contain thoughts, between THINK and THOUGHT
     bool choice() const { return !before[1].empty(); } // the caller decides about them
@@ -150,7 +151,7 @@ private:
     int64_t begins = -1, channel = -1, says = -1, ends = -1;
 
     int64_t opens = -1, closes = -1; // THINK and THOUGHT
-    std::vector<int64_t> over[2];
+    std::vector<int64_t> over[2], quick; // quick: the first sentence of brief thoughts
 
     // Hash table of the merges and then the other pairs, 1 + number of the merge or 0: the low 16 bits, and the high ones if there are that many
     // merges.

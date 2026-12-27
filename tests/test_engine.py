@@ -87,6 +87,8 @@ def prefers(case, path, prompts=False):
             many, few = run(m)
             free = not ((memory or synthetic.PACKED) and prefer)
             case.assertTrue(np.isfinite(many).all() and np.isfinite(few).all())
+            if not free and not memory:  # sooner or later all experts are unpacked, and then nothing is preferred
+                continue
             case.assertEqual(same(many, want[0]), free or not prompts)
             case.assertEqual(same(few, want[1]), free)
     if prompts:  # the few tokens after an exact prompt

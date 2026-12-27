@@ -4,8 +4,8 @@ Grandi modelli linguistici su computer con poca memoria. *([English](README.md))
 
 **Qwen4 35B, un modello di chat con 35 miliardi di pesi, in 4 GB di memoria, oppure in 2. DeepSeek V4 Flash, che ne ha 284 miliardi, in 4
 GB.** Sul tuo computer, senza scheda grafica e, dopo il download, senza internet. Su un MacBook Air Qwen4 scrive 29 token al secondo
-in 8 GB, 15 in 4 GB e 5,5 in 2 GB, oppure da 16 a 26 con il chip tenuto sotto i 60 °C. DeepSeek V4 in così poca memoria è lento: 1,3 token
-al secondo in 8 GB.
+in 8 GB, 15 in 4 GB e 5,5 in 2 GB, oppure da 16 a 26 con il chip tenuto intorno ai 60 °C, e legge un documento di 50 pagine in meno di un minuto.
+DeepSeek V4 in così poca memoria è lento: 1,3 token al secondo in 8 GB.
 
 **[App per Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
 **[Programma per Linux](https://github.com/zerodram/zerodram/releases/latest)** ·
@@ -13,7 +13,8 @@ al secondo in 8 GB.
 
 ![L'app: una risposta di Qwen4 35B, e una mappa che mostra quali esperti sono in memoria](docs/app.jpg)
 
-Il limite di memoria cambia la velocità e mai la risposta, nemmeno di un bit. Il programma è 2 MB di C++ senza dipendenze.
+Il limite di memoria cambia la velocità e mai la risposta, nemmeno di un bit, tranne dopo [testi lunghi su un Mac](#quanta-memoria-quanto-veloce).
+Il programma è C++ senza dipendenze, meno di 5 MB.
 
 ## I modelli
 
@@ -50,11 +51,16 @@ python/zerodram/zerodram serve --open
 `get` da solo elenca i modelli. Un download interrotto riprende da dove si era fermato, e ogni file viene controllato. Per Linux c'è anche un
 programma già pronto, nelle [versioni pubblicate](https://github.com/zerodram/zerodram/releases/latest).
 
-**File.** Trascina sulla pagina un PDF, una scansione, una foto o un file di Word, Excel, PowerPoint o LibreOffice. Questi modelli leggono
-solo testo, quindi ZeroDRAM legge il file al posto loro, con il riconoscimento del testo di macOS, o con Tesseract su Linux. Anche questo
-succede sul tuo computer. Il modello non vede l'immagine: conosce le parole che contiene e, su un Mac, qualche parola su ciò che mostra.
-Legge il file mentre scrivi la domanda. Di un file troppo lungo, come un libro, riceve i passi che c'entrano con la domanda, e la pagina li
-mostra.
+**File.** Trascina sulla pagina un PDF, una scansione, una foto o un file di Word, Excel, PowerPoint o LibreOffice. Questi modelli leggono solo
+testo, quindi ZeroDRAM legge il file al posto loro, con il riconoscimento del testo di macOS, o con Tesseract su Linux. Anche questo succede sul
+tuo computer. Il modello non vede l'immagine: conosce le parole che contiene e, su un Mac, qualche parola su ciò che mostra. Legge il file mentre
+scrivi la domanda, e lo legge una volta sola: ciò che ne ha capito resta sul disco, quindi una chat su un documento lungo riprende in meno di un
+secondo, anche il giorno dopo. Di un file molto lungo, come un libro, riceve i passi che c'entrano con la domanda, e la pagina li mostra. Con un
+clic lo legge tutto.
+
+**Internet, se vuoi.** All'inizio niente lascia il tuo computer. Con il globo sotto il testo il modello può cercare: scrive che cosa cercare, la
+pagina chiede a DuckDuckGo o a Wikipedia, apre i risultati migliori e dà al modello i passi che contano. La risposta indica le fonti. Il motore di
+ricerca e quei siti vedono la ricerca e il tuo indirizzo, e nient'altro della chat.
 
 **Un Mac fresco.** Su un portatile l'app tiene il chip tra 55 e 60 °C. Legge i sensori e usa tanti processori veloci e lenti quanti ne permette quella
 temperatura, senza pause. Un MacBook Air, che non ha ventole, scrive così con Qwen4 35B 26 token al secondo all'inizio e circa 17 nelle risposte
@@ -64,11 +70,11 @@ lunghe. A piena potenza sono 30, a 76 °C ([misure](docs/results.md#power-and-he
 usi di più. Gli altri arrivano dalla rete quando servono a una risposta, che quindi è la stessa. E DeepSeek V4 può occupare 104 GB
 invece di 114: gli stessi pesi, impacchettati meglio dal tuo computer.
 
-**Chat lunghe.** Una chat non si riempie mai. Quando ha usato il 70% del suo spazio, il modello scrive da solo un riassunto dei messaggi
-vecchi, mentre nessuno aspetta. Poi continua con il riassunto e gli ultimi messaggi, e ciò che serve di quelli vecchi per una domanda torna
-parola per parola. Tu vedi ancora tutto, puoi leggere il riassunto e puoi annullare. L'anello sotto il testo mostra quanto è piena la chat.
-Dietro c'è che cosa occupa lo spazio, e un pulsante per comprimere subito.
-[Quanto ricorda il modello](docs/server.md#long-chats) (in inglese).
+**Chat lunghe.** Una chat non si riempie mai. Con Qwen4 può avere 262.144 token, circa 480 pagine. Quando ha usato il 70% del suo spazio, il
+modello scrive da solo un riassunto dei messaggi vecchi, mentre nessuno aspetta. Poi continua con il riassunto e gli ultimi messaggi, e ciò che
+serve di quelli vecchi per una domanda torna parola per parola. Tu vedi ancora tutto, puoi leggere il riassunto e puoi annullare. L'anello sotto il
+testo mostra quanto è piena la chat. Dietro c'è che cosa occupa lo spazio, e un pulsante per comprimere subito. [Quanto ricorda il
+modello](docs/server.md#long-chats) (in inglese).
 
 ## Quanta memoria, quanto veloce
 
@@ -88,6 +94,20 @@ dentro: pesi, conversazioni, tokenizer, programma. Monitoraggio Attività mostra
 in memoria: sono pagine del file. Se altri programmi hanno bisogno di memoria, ZeroDRAM restituisce una parte della sua e rallenta.
 Mentre un altro programma leggeva file grandi a 2 GB al secondo, come può fare un backup, con 8 GB Qwen4 ha scritto 7 token al secondo, e Qwen3 30B
 da 16 a 31.
+
+**I testi lunghi li legge il motore neurale** dei Mac con chip Apple, da macOS 15 in poi. Moltiplica cinque volte più in fretta del processore, e
+un testo lungo richiede poco più di un terzo dell'energia. Tutto il testo attraversa uno strato dopo l'altro, quindi ogni peso arriva dal disco una
+volta sola. Se il limite non basta, il testo passa in più parti. In secondi, con un limite di 8 GB e il chip a 50 °C o meno alla partenza:
+
+| token | Qwen4 35B, automatico | piena potenza | solo processore | gpt-oss 20B, automatico | piena potenza | solo processore |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4.096 | 6,5 | 6,5 | 25 | 4,7 | 4,6 | 13 |
+| 16.384 | 23–33 | 20 | 113 | 34 | 25 | 99 |
+| 26.600 | 45 | 32 | 159 | 67 | 53 | 194 |
+| 65.536 | 144 | 83 | – | 422 | – | – |
+
+I risultati non sono uguali bit per bit a quelli del processore. Entrambi arrotondano, in punti diversi, e il motore neurale è vicino ai numeri
+esatti almeno quanto il processore ([misure](docs/results.md#long-texts)). `--no-neural` lo spegne.
 
 **Più veloce con poca memoria:** con `--prefer 1`, o con il cursore nell'app, un token prende gli esperti che sono già in memoria, a meno che
 un altro sia chiaramente migliore. Con 3 GB Qwen4 35B scrive così 19 token al secondo invece di 11, e con 4 GB 21 invece di 15. Le
@@ -222,10 +242,13 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --power X         on a Mac with an Apple chip: full (as without this option), auto (full until the chip has 58 degrees
                   Celsius, then as much as keeps it there) or cool (the same with 52 degrees). There are
                   no pauses, and the answers are the same
+--no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
+                  answers have the same bits as on every other computer
 --threads N       threads that work on a pass (4 to 8, by the cores and the memory)
 --context N       longest conversation in tokens (what the model allows)
 --system TEXT     instruction for the model
 --think           models that leave the choice: the answer begins with thoughts
+--brief           with shorter thoughts, for all models that think
 --thoughts N      after so many tokens of thoughts the answer begins (0: no limit)
 --no-emoji        only the emojis that you write yourself
 --temperature X   0: always the best token (0.2)      --top-p X (0.9)   --top-k N (40)
@@ -233,6 +256,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --raw             run: continue the text instead of answering
 --port N (8080)   --host ADDRESS (127.0.0.1)          --sessions N (8)  --cache MB (1024)
                   serve: conversations at once, memory for all of them. ZERODRAM_KEY: key that clients must send
+--readings MB     serve: long texts that have been read stay on the disk, up to so many MB in all, so nobody waits for the same
+                  one again (0, with --tied 4000)
 --open            serve: opens the page in the browser
 --tied            serve: ends when its standard input ends, for programs that start it
 --json            run, bench, info: for programs
@@ -275,9 +300,9 @@ L'interfaccia C è [include/zerodram.h](include/zerodram.h).
 * **Un modello compresso non è l'originale**, e nessun modello ha sempre ragione.
 * **Con poca memoria è l'SSD a decidere la velocità**, e lavora di continuo: con un limite di 2 GB Qwen4 35B legge circa 400 MB
   per ogni token. Legge soltanto; le conversazioni sono l'unica cosa che viene scritta. Un disco esterno o vecchio è molto più lento.
-* **I file lunghi richiedono tempo.** Sul MacBook Air Qwen4 35B legge circa 240 token al secondo e Qwen3 30B 300,
-  quindi dieci pagine richiedono circa 21 o 17 secondi. La pagina comincia mentre scrivi. Una conversazione può avere 65.536 token con Qwen4,
-  circa 120 pagine, e 32.768 con Qwen3. Con un limite di 2 GB sono 12.384 con Qwen4. La pagina comprime la chat prima.
+* **I file lunghi richiedono tempo** la prima volta. Sul MacBook Air Qwen4 35B legge 100 pagine in circa due minuti, e il solo processore, come su
+  Linux o su un Mac con processore Intel, impiega da tre a quattro volte tanto. La pagina comincia mentre scrivi. Una conversazione può avere
+  262.144 token con Qwen4, 131.072 con gpt-oss e 32.768 con Qwen3. Con un limite di 2 GB sono 12.384 con Qwen4. La pagina comprime la chat prima.
 * **Misurato** su un MacBook Air e su macchine virtuali con Linux. Il Mac ha 16 GB. Lì il limite tiene il programma entro 4 GB o meno, ma
   un computer che ha solo 8 GB non era disponibile. La parte per GPU funziona solo sulle GPU NVIDIA, non su quella di un Mac. Non c'è una
   versione per Windows. In WSL 2 il programma per Linux dovrebbe funzionare, ma non è stato provato.

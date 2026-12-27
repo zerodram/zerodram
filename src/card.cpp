@@ -5,20 +5,18 @@
 #include <dlfcn.h>
 using namespace zd;
 
+std::string zd::beside(const char* name) {
+    Dl_info here;
+    const std::string own = dladdr(reinterpret_cast<void*>(helper), &here) && here.dli_fname ? here.dli_fname : "";
+    const size_t end = own.rfind('/');
+    return (end == std::string::npos ? "./" : own.substr(0, end + 1)) + name;
+}
+
 namespace {
 // The library for NVIDIA GPUs lies beside this one. It is another file, because it needs the driver of the GPU.
 template <class F> F* driver(const char* name) {
-    std::string path;
-    if (const char* p = std::getenv("ZERODRAM_CUDA"))
-        path = p;
-    else {
-        Dl_info here;
-        need(dladdr(reinterpret_cast<void*>(helper), &here) && here.dli_fname, "cannot find the library for the GPU");
-        path = here.dli_fname;
-        const size_t end = path.rfind('/');
-        path = (end == std::string::npos ? "./" : path.substr(0, end + 1)) + "libzerodram_cuda.so";
-    }
-    void* p = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    const char* const own = std::getenv("ZERODRAM_CUDA");
+    void* p = dlopen(own ? own : beside("libzerodram_cuda.so").c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!p) fail(("cannot use a GPU: " + std::string(dlerror())).c_str());
     F* f = reinterpret_cast<F*>(dlsym(p, name)); // The library stays, because it cannot be unloaded safely.
     need(f, "this library for the GPU is another version");

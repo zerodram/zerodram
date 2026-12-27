@@ -107,11 +107,17 @@ struct Isa {
     // acc [8][stride]. values: `halves` panels, an even count, `half` bytes apart, are added to acc [16][32*halves].
     void (*keys)(const uint8_t* x, size_t groups, const int8_t* w, size_t panels, int32_t* acc, size_t stride) = nullptr;
     void (*values)(const uint8_t* x, size_t groups, const int8_t* w, size_t half, int halves, int32_t* acc) = nullptr;
-    // For the states of a recurrence, see hybrid.hpp, or null. All sums add one product after the other to what was there,
-    // each rounded once. o [columns][128] = the sums of s [128][128] times x [128][64], up to 64 columns of it.
-    void (*state)(const float* s, const float* x, int columns, float* o) = nullptr;
-    // v [128][128] += the sums of key [32][128] times x [32][128].
-    void (*renew)(float* v, const float* key, const float* x) = nullptr;
+    // For the states of a recurrence, see hybrid.hpp, or null. o [rows][columns] = (or +=) the sums of x [inner][rows] times
+    // s [inner][columns], one product after the other, each rounded once. columns: a multiple of 32. The unit computes 32 rows
+    // at once, and o gets a multiple of four.
+    void (*sums)(const float* x, size_t xs, int rows, const float* s, size_t ss, int columns, int inner, float* o, size_t os, bool add) = nullptr;
+    // The attention of a long text, see whole.hpp, or null. 16 queries of two digits times panels of 32 keys, without the last
+    // `less` bits, 1 to SHORTER, into every other [16 rows][32].
+    static constexpr int SHORTER = 14;
+    void (*match)(const uint8_t* xp, size_t k, const int8_t* w, size_t panels, int less, int16_t* o) = nullptr;
+    // Weights of 8 bits without a sign, [pieces][8][32 rows][4], times 32 dimensions of the values at 32 positions each. panel:
+    // which ones. o [32 rows][32].
+    void (*blend)(const uint8_t* xp, const int8_t* w, const uint16_t* panel, size_t pieces, int32_t* o) = nullptr;
 };
 
 // The numbers of one panel. sum null: zeros. scale null: the rows have two scales.
