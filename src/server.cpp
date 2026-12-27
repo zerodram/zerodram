@@ -567,13 +567,17 @@ private:
         const Json* effort = j.get("reasoning_effort");
         return effort && effort->type == Json::TEXT && effort->text != "none";
     }
+    static bool brief(const Json& j) {
+        const Json* effort = j.get("reasoning_effort");
+        return effort && (effort->text == "low" || effort->text == "minimal");
+    }
 
     // How many tokens some texts have, and a conversation as the model gets it before it answers.
     std::string count(Host& host, const Json& j) {
         const Text& t = host.model->text;
         std::string o = "{";
         if (j.get("messages"))
-            o += "\"prompt_tokens\":" + std::to_string(t.prompt(conversation(j), thinks(j), false).size()) + ",";
+            o += "\"prompt_tokens\":" + std::to_string(t.prompt(conversation(j), thinks(j), false, brief(j)).size()) + ",";
         o += "\"tokens\":[";
         if (const Json* v = j.get("texts")) {
             if (v->type != Json::LIST) throw Refusal{400, "texts must be a list"};
@@ -798,7 +802,7 @@ private:
             more = more && talk.back().role == "assistant";
             for (const Message& x : talk)
                 if (o.plain && x.role != "assistant") o.plain->allow(x.text);
-            prompt = m->text.prompt(talk, think, more);
+            prompt = m->text.prompt(talk, think, more, brief(j));
         } else {
             const Json* p = j.get("prompt");
             if (!p || p->type != Json::TEXT || p->text.empty()) throw Refusal{400, "prompt must be text"};

@@ -16,7 +16,7 @@ import numpy as np
 import zerodram as zd
 import synthetic
 from test_program import PROGRAM, TEXT, follow, write_model
-from zerodram.text import deepseek
+from zerodram.text import deepseek, harmony
 
 LOCAL = b'Host: localhost\r\n'
 
@@ -331,15 +331,15 @@ class Thoughts(Server):
     def test_thoughts(self):
         """The prompt, and the two parts of the answer, against a plain implementation."""
         user, talk = '<｜User｜>', [dict(role='user', content='A'), dict(role='assistant', content='x</think>\n\nB'), dict(role='user', content='C')]
-        both = 0
+        both, quick = 0, 'The user wants a quick answer. I will take only the steps that matter, one short line each, and check the result once.\n'
         with zd.Model(self.model) as m:
-            for effort, begin in ((None, '</think>'), ('none', '</think>'), ('low', '<think>'), ('high', '<think>')):
+            for effort, begin in ((None, '</think>'), ('none', '</think>'), ('low', '<think>' + quick), ('high', '<think>')):
                 prompt = f'<|im_start|>{user}A<｜Assistant｜></think>B<|im_end|>{user}C<｜Assistant｜>{begin}'
                 ids = m.encode(prompt, special=True)
-                for seed in range(400 if begin == '<think>' else 10):
+                for seed in range(400 if begin != '</think>' else 10):
                     out = follow(m, ids, 2, seed, 40, 1000, 1, lambda t: 994 <= t < 997 or t > 1001)[len(ids):]
                     text = m.decode(out)
-                    first, found, rest = text.partition('</think>') if begin == '<think>' else ('', '', text)
+                    first, found, rest = text.partition('</think>') if begin != '</think>' else ('', '', text)
                     if seed >= 10 and not (found and first and rest):  # rare in the answers of a random model
                         continue
                     want = (first, rest.lstrip('\n') if found else rest)
@@ -439,6 +439,13 @@ class Exchange(unittest.TestCase):
                 parts = [json.loads(e[6:]) for e in Server.call(body | dict(stream=True))[1].decode().split('\n\n')[:-2]]
                 parts = [p['choices'][0]['delta'] for p in parts]
                 self.assertEqual(tuple(''.join(p.get(k, '') for p in parts) for k in ('reasoning_content', 'content')), want)
+        # How much it shall think stands at the beginning.
+        texts = harmony()
+        with zd.Model(self.dir / 'd.zdram') as m:
+            for effort, first, last in (('none', 0, 7), ('low', 0, 8), ('high', 9, 8)):
+                want = len(m.encode(texts[first] + texts[3] + 'hi' + texts[4] + texts[last], special=True))
+                got = json.loads(Server.call(dict(messages=talk, max_tokens=1, reasoning_effort=effort))[1])
+                self.assertEqual(got['usage']['prompt_tokens'], want, effort)
 
     def test_long_thoughts(self):
         """After some tokens of thoughts the answer begins: at the end of a line, later at that of a sentence, and then anywhere."""

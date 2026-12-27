@@ -1304,7 +1304,7 @@ const history = (x, up) => {
     return {role: o.role, content: gone ? o.text : said(o)};
   })];
 };
-const effort = () => engine?.model?.thoughts === 'choice' && {reasoning_effort: settings.think ? 'high' : 'none'};
+const effort = () => engine?.model?.thoughts && {reasoning_effort: engine.model.thoughts === 'choice' && !settings.think ? 'none' : settings.deep ? 'high' : 'low'};
 const THOUGHTS = {brief: 1000, deep: 8000}; // after so many tokens of thoughts the answer begins
 const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|niente|togli|without|never|not|don.?t|remove)\b[^.!?\n]{0,30}(emoji|emoticon|faccin|smil)/i;
 const sober = (x, up) => !settings.emoji && ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
@@ -1533,7 +1533,7 @@ async function ask(x, up) { // as many answers as wanted. The others start when 
 const lines = new Map(); // conversation -> messages that wait for the end of the answer that is being written
 function send() {
   if (!ready()) return;
-  const m = {text: $('text').value.trim(), own: files.filter(f => f.text).map(({name, text, pages, picture, thumb}) => ({name, text, pages, picture, thumb}))};
+  const m = {text: $('text').value.trim(), own: files.filter(f => f.text).map(({name, text, pages, picture, thumb, whole}) => ({name, text, pages, picture, thumb, whole}))};
   files = [];
   $('text').value = '';
   size();

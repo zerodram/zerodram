@@ -68,6 +68,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --context N       longest conversation in tokens (what the model allows)
 --system TEXT     instruction for the model
 --think           models that leave the choice: the answer begins with thoughts
+--brief           with as few thoughts as possible, for all models that think
 --thoughts N      after so many tokens of thoughts the answer begins (0: no limit)
 --no-emoji        only the emojis that you write yourself
 --temperature X   0: always the best token (0.2)      --top-p X (0.9)   --top-k N (40)
@@ -97,7 +98,7 @@ struct Arguments {
     int64_t disk = 0;
     Slim::Wish wish;
     int most = 0; // see --max-tokens
-    bool raw = false, json = false, seeded = false, think = false, open = false, tied = false;
+    bool raw = false, json = false, seeded = false, think = false, brief = false, open = false, tied = false;
 
     Arguments(int n, char** v) {
         std::vector<std::string> free;
@@ -144,6 +145,10 @@ struct Arguments {
             }
             if (k == "--think") {
                 think = true;
+                continue;
+            }
+            if (k == "--brief") {
+                brief = true;
                 continue;
             }
             if (k == "--no-emoji") {
@@ -291,7 +296,7 @@ std::string size(int64_t b) {
 
 std::vector<int64_t> prompt(const zd_model* m, const Arguments& a, std::vector<Message> talk) {
     if (!a.system.empty()) talk.insert(talk.begin(), {"system", a.system});
-    return m->text.prompt(talk, a.think);
+    return m->text.prompt(talk, a.think, false, a.brief);
 }
 
 // Writes an answer to standard output, until it ends or the user interrupts it. A person sees thoughts in grey.
@@ -741,7 +746,9 @@ int main(int n, char** v) {
         tell(h, asked);
         if (a.command == "info") return info(h, a);
         if (a.command == "bench") return bench(h, a);
+        if (a.brief && h.model->text.choice()) a.think = true;
         need(!a.think || h.model->text.choice(), "--think is for models that leave the choice");
+        need(!a.brief || h.model->text.thinks(), "--brief is for models that think");
         h.work();
         return a.command == "chat" ? chat(h, a) : run(h, a);
     } catch (const Usage& e) {

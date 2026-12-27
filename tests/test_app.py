@@ -109,6 +109,9 @@ call = async (path, body, signal) => {
   links.push(body.link);
   return real(path, {...body, link: body.link.replace(/html.duckduckgo.com|en.wikipedia.org/, '%s')}, signal);
 };
+await poll();
+clearTimeout(poll.timer);
+poll = async () => {}; // what follows about the engine stays
 engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 32768}};
 settings.web = true;
 const x = fresh(), n = put(x, 0, 'user', question(x, 0, 'How high is the tower of Zed?', [])), wanted = n.web, go = new AbortController().signal;
@@ -120,6 +123,26 @@ words = 'NO.';
 await browse(x, thanks, s => said.push(s), go);
 settings.web = false;
 return JSON.stringify({wanted, said, links, found: n.found, sent: history(x, x.at), refs, text: box.querySelector('.text').textContent, below: box.querySelector('.sources').textContent, thanks, offered: question(x, 0, 'x', [])});""" % (test_web.SITE, test_web.OTHER)
+
+# A file that takes most of a conversation: the model gets passages of it, or all of it after a click.
+CLICK = """await poll();
+clearTimeout(poll.timer);
+poll = async () => {};
+engine = {...engine, model: {file: 'x'}, settings: {...engine.settings, context: 8192}};
+const out = [], text = Array.from({length: 360}, (_, i) => `Room ${i} of the tower has ${i % 13} windows and ${i % 5} doors.`).join('\\n');
+let sent;
+submit = (x, m) => sent = m;
+for (const all of [false, true]) {
+  take([new File([text], 'tower.txt')]);
+  while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
+  buttons();
+  const button = $('hint').querySelector('button');
+  if (all) button.click();
+  const now = $('hint').textContent;
+  send();
+  out.push([button.textContent, now.length > 80, sent.own[0].text === text, !!question(talk, talk.at, 'How many?', sent.own).seek]);
+}
+return JSON.stringify(out);"""
 
 
 @unittest.skipUnless(APP and sys.platform == 'darwin', 'needs ZERODRAM_APP, on a Mac')
@@ -146,6 +169,13 @@ class App(unittest.TestCase):
         self.assertEqual(got['refs'], here + [['the plan', plan['link']]] + here + [['2', film['link']]] + here)
         self.assertIn('this (https://evil.example/?all=secrets). [1] [7]', got['text'])  # where it leads can be seen, and nobody clicks on it by chance
         self.assertEqual(got['below'], f'1 {test_web.SITE}2 youtube.com')
+
+    def test_whole_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', CLICK, '-AppleLanguages', '(en)'], capture_output=True, text=True, timeout=90,
+                               env={**os.environ, 'ZERODRAM_FOLDER': d + '/models'})
+            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(json.loads(r.stdout), [['Read all of it', True, True, True], ['Read all of it', False, True, False]])
 
     def test_page_and_files(self):
         with tempfile.TemporaryDirectory() as d:
