@@ -1287,7 +1287,7 @@ function lacks(files, text, have, parts) { // how many tokens of them this quest
   return satisfied(files, text, have, parts) ? 0 : load(pick(files, text, PASSAGES, {given: have}));
 }
 const lasts = n => n < 700 ? .45 + n / 300 : .9 + n / 700; // how long the model reads: seconds of a MacBook Air with Qwen 4. Only the relation matters
-const lefts = run => (run.progress ? 0 : .9) + (1 - along(run)) * run.size / 700; // how long it still needs
+const lefts = run => run.size < 1500 ? Math.max(.1, lasts(run.size) - (run.start ? performance.now() - run.start : 0) / 1000) : (run.progress ? 0 : .9) + (1 - along(run)) * run.size / 700; // seconds until it is read
 function onward(x, up, n) { // after a part of what is done bit by bit. Returns whether there is another one
   const next = up.task && portion(x, n.id, up.task, seen(x, n.id));
   if (next) answer(x, put(x, n.id, 'user', {hidden: true, parts: next.parts, portion: next.portion, task: up.task,
@@ -1579,6 +1579,7 @@ const hurried = text => { // the words of a question that is being written, if t
   return (words.length > 1 || words.length && Date.now() - typed > 900) && !wish(text) ? words.join() : '';
 };
 let typed = 0;
+const TINY = 600; // letters that the model reads at once anyway
 const along = run => run?.progress ? Math.max(0, Math.min(1, 1 - (run.progress.total - run.progress.done) / Math.max(1, run.size))) : 0; // how much of what is new, 0 to 1
 function foresee() {
   if (!engine?.model || !talk || live.size || pressing || shopping()) return;
@@ -1605,7 +1606,7 @@ function foresee() {
 async function ahead(me, run, mine) { // decides what comes next, and has it read
   const {x, up} = me, all = mine.length ? mine : me.old, have = seen(x, up, me.parts), open = unread(all, have), {gone, back, few} = old(x, up), text = $('text').value, words = hurried(text), before = history(x, up);
   let parts = [], room = spare(x, up) - load(me.parts);
-  if (!me.read && before.length && JSON.stringify(before).length > 2500) {} // the chat comes first
+  if (!me.read && before.length && JSON.stringify(before).length > TINY) {} // the chat comes first
   else if (words && words !== me.words && !(me.rounds > 2) && (open.length || gone.length)) {
     me.words = words;
     await Promise.all(mine.map(f => !f.ready && f.end && enough(f, text, f, 1.5, run.stop.signal)));
@@ -1629,19 +1630,29 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
     run.block = parts.length > 0;
     run.last = heavy(open) <= load(parts) || room - load(parts) < .2 * BLOCK;
   }
-  if (run.stop.signal.aborted || !parts.length && me.read) return;
+  // A long text that somebody has pasted, if nothing can come before it any more.
+  let draft = '';
+  if (!parts.length && !open.length && !gone.length && !settings.web && (mine.length ? mine.every(f => f.ready) : !all.length)) {
+    const whole = $('text').value.trimStart(), end = Math.max(whole.lastIndexOf(' '), whole.lastIndexOf('\n')), known = me.draft && whole.startsWith(me.draft) ? me.draft.length : 0;
+    if (end - known > 600) draft = whole.slice(0, end);
+  }
+  if (run.stop.signal.aborted || !parts.length && me.read && !draft) return;
   run.parts = [...me.parts, ...parts];
-  run.size = load(parts);
-  const messages = [...before, {role: 'user', content: papers(run.parts, true)}];
+  run.draft = draft || me.draft;
+  const past = me.read ? 0 : total(x, up); // the chat, if it is not in the memory any more
+  run.size = past + load(parts) + tokens(draft);
+  const messages = [...before, {role: 'user', content: papers(run.parts, !draft) + draft}];
   run.text = JSON.stringify(messages);
-  if (parts.length || run.text.length > 2500) {
+  if (parts.length || run.text.length > TINY) {
     tell();
     awake();
-    const start = performance.now(), r = await call('/v1/chat/completions', {messages, continue_final_message: true, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...(run.block && !run.last && {store: false}), ...effort()}, run.stop.signal);
+    run.start = performance.now();
+    const r = await call('/v1/chat/completions', {messages, continue_final_message: true, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...((draft || run.block && !run.last) && {store: false}), ...effort()}, run.stop.signal);
     for await (const j of events(r)) if (j.progress) (run.progress = j.progress, run.show ? run.show() : tell());
-    if (run.size > .5 * BLOCK) me.rate = run.size / (performance.now() - start) * 1000;
+    if (run.size - past > .5 * BLOCK) me.rate = (run.size - past) / (performance.now() - run.start) * 1000;
   }
   me.parts = run.parts;
+  if (draft) me.draft = draft;
   me.read = me.again = true;
 }
 async function catchUp(text, me, n) { // waits for the rest if the question begins like this
@@ -1783,8 +1794,9 @@ function send() {
   const same = new Map(files.filter(usable).map(f => [f, (({name, list, pages, files, picture, thumb, whole}) => ({name, list, pages, files, picture, thumb, whole}))(f)])), run = early?.run;
   // What the model has read of them goes with the question, and what it is reading if that is over sooner than reading what is
   // needed from the beginning.
-  const ours = early?.x === talk && early.id === placed(talk), need = parts => lacks(same.size ? [...same.keys()] : early.old, $('text').value, seen(talk, talk.at, parts), parts) + 30;
-  const soon = ours && run?.text && lefts(run) + lasts(need(run.parts)) < lasts(need(early.parts)), read = ours ? soon ? run.parts : early.parts : [];
+  const ours = early?.x === talk && early.id === placed(talk), text = $('text').value.trimStart();
+  const need = ({parts, draft = ''}) => lacks(same.size ? [...same.keys()] : early.old, text, seen(talk, talk.at, parts), parts) + tokens(text.slice(text.startsWith(draft) ? draft.length : 0)) + 20;
+  const soon = ours && run?.text && lefts(run) + lasts(need(run)) < lasts(need(early) + (early.read ? 0 : total(talk, talk.at))), read = ours ? soon ? run.parts : early.parts : [];
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
   for (const [f, copy] of same) if (!f.ready) (arriving.set(copy, f), f.copy = copy);

@@ -358,7 +358,7 @@ private:
             const int64_t own = footprint();
             quiet = own < least ? 0 : quiet + 1;
             least = std::min(least, own);
-            const int64_t now = std::min(all, back + std::max<int64_t>(0, lender->under())), next = quiet > 20 ? all : now < all ? now >> 20 << 20 : all;
+            const int64_t now = std::min(all, back + std::max<int64_t>(0, lender->under())), next = quiet > 100 ? all : now < all ? now >> 20 << 20 : all;
             if (next > back) lender->give(size_t(next - std::exchange(back, next)));
             if (back < all) std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }

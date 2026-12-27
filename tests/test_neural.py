@@ -162,6 +162,32 @@ class Neural(unittest.TestCase):
                     self.assertEqual(rows, 0)
                     self.assertTrue(np.array_equal(got, want))
 
+    def test_late(self):
+        """An engine that is not ready yet: the processor reads this text, and the engine one that comes some seconds later."""
+        ids = tokens(6, LONG)
+        (self.path / 'late.py').write_text('''
+import sys, time, numpy as np, zerodram as zd
+ids = np.load(sys.argv[2]).tolist()
+with zd.Model(sys.argv[1], 3, int(sys.argv[4])) as m:
+    out = []
+    for pause in 0, 0, 6.5:
+        time.sleep(pause)
+        with m.session(len(ids)) as s: out.append(s.append(ids))
+        print(m.stats()['neural'])
+    np.save(sys.argv[3], np.array(out))
+''')
+        np.save(self.path / 'ids.npy', ids)
+        got = []
+        for flags in 0, NEURAL:
+            r = subprocess.run([sys.executable, self.path / 'late.py', self.path / 'mixed.zdram', self.path / 'ids.npy', self.path / 'out.npy', str(flags)],
+                               env=dict(os.environ, ZERODRAM_NEURAL=str(self.loops), NEURAL_LATE='30'), capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            got.append((np.load(self.path / 'out.npy'), [int(n) for n in r.stdout.split()]))
+        (want, none), (out, rows) = got
+        self.assertEqual((none, rows), ([0] * 3, [0, 0, LONG]))
+        self.assertTrue(np.array_equal(out[:2], want[:2]))
+        self.assertFalse(np.array_equal(out[2], want[2]))
+
     def test_several_at_once(self):
         """Long texts that come at the same time are read one after the other, each of them as a whole."""
         hybrids.hybrid(self.path / 'spoken.zdram', seed=6, positions=4096, text=text(6))
