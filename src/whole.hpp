@@ -168,40 +168,28 @@ struct Whole : Blocks {
         return most;
     }
 
-    // The products of soft.hpp, for processors without a matrix unit too.
-    void match(const uint8_t* q, const int8_t* keys, int panels, int less, int16_t* o, int32_t* acc) const {
-        if (m.isa->match) return m.isa->match(q, size_t(hd), keys, size_t(panels), less, o);
-        const int32x4_t by = vdupq_n_s32(-less);
-        for (int p = 0; p < panels; p++, o += R * R) {
-            m.isa->pairs(q, R, size_t(hd), keys + size_t(p * R) * size_t(hd), 1, acc);
-            const auto shorter = [&](int i) { return vqmovn_s32(vrshlq_s32(vld1q_s32(acc + i), by)); };
-            for (int i = 0; i < R * R / 2; i += 8) vst1q_s16(o + i, vcombine_s16(shorter(i), shorter(i + 4)));
+    // Every group of cores has one matrix unit. That of the slow ones is no faster than two of them without it, so only one
+    // uses it.
+    struct Unit {
+        std::atomic<bool>* taken = nullptr;
+        bool use;
+        Unit(const Isa& isa, std::atomic<bool>& slow) : use(isa.match) {
+            if (!use || !Power::slow()) return;
+            use = !slow.exchange(true, std::memory_order_acquire);
+            if (use) taken = &slow;
         }
-    }
-    void blend(const Digits& from, const int8_t* values, int32_t* o, int32_t* acc) const {
-        if (m.isa->blend) return m.isa->blend(from.low, values, from.panel, from.count, o);
-        std::fill_n(o, R * R, 0);
-        for (size_t p = 0; p < from.count; p++) {
-            const int8_t* const v = values + size_t(from.panel[p]) * R * R;
-            // Two products of seven bits and of the last one.
-            for (int bit = 0; bit < 2; bit++) {
-                alignas(16) uint8_t digit[R * R];
-                for (int i = 0; i < R * R; i += 16) {
-                    const uint8x16_t v8 = vld1q_u8(from.low + p * R * R + i);
-                    vst1q_u8(digit + i, bit ? vshrq_n_u8(v8, 7) : vandq_u8(v8, vdupq_n_u8(127)));
-                }
-                m.isa->scores(digit, R, R, v, 1, acc);
-                for (int i = 0; i < R * R; i += 4) vst1q_s32(o + i, vmlaq_n_s32(vld1q_s32(o + i), vld1q_s32(acc + i), bit ? 128 : 1));
-            }
+        ~Unit() {
+            if (taken) taken->store(false, std::memory_order_release);
         }
-    }
+    };
+    mutable std::atomic<bool> slow{false};
 
     // Rows r .. e-1 of the block, at most 32, with the heads that share the keys and values j. The weights of SPAN positions are
     // whole numbers relative to the largest one there, so their products are exact. The sums of all these are added as numbers.
     void attention(int l, int r, int e, int j, int id) {
         const Past& q = past[size_t(j)];
         Desk& o = desk[size_t(id)];
-        int32_t *const acc = z.arena[size_t(id)].acc, *const more = acc + R * R;
+        int32_t* const acc = z.arena[size_t(id)].acc;
         const int k = e - r, group = all.group, window = m.sight(l), end = part.line[size_t(e - 1)].pos + 1;
         const float16_t* const sink = m.l[size_t(l)].sink;
         const auto last = [&](int i) { return part.line[size_t(r + i)].pos + 1; };
@@ -246,7 +234,11 @@ struct Whole : Blocks {
                 // No product can be longer than both vectors, so 15 bits are enough for what this leaves of it.
                 const int less = std::clamp(std::ilogb(std::max(1.f, 1.01f * length * o.length[h] / 16383.f)) + 1, 1, Isa::SHORTER);
                 const float step = ks * float(1 << less) * 32768.f / 32767.f;
-                for (int i = 0; i < 2; i++) match(o.query + size_t((2 * h + i) * R) * size_t(hd), q.key + size_t(at) * size_t(hd), see.panels, less, o.score + i * R * R / 2, acc);
+                {
+                    const Unit now(*m.isa, slow);
+                    for (int i = 0; i < 2; i++)
+                        (now.use ? m.isa->match : soft_match)(o.query + size_t((2 * h + i) * R) * size_t(hd), size_t(hd), q.key + size_t(at) * size_t(hd), size_t(see.panels), less, o.score + i * R * R / 2);
+                }
                 soft_scores(o.score, o.ks, see, top);
                 for (int i = 0; i < R; i++) by[i] = float16_t(std::min(o.alpha[h * R + i] * step * 1.44269504f, 65504.f)); // the logarithm of e
                 soft_powers(o.score, o.vs, see, top, by, sum, peak);
@@ -272,7 +264,10 @@ struct Whole : Blocks {
                 soft_digits(o.score, by, see.panels, o.weights);
                 for (int d = 0; d < 2 * all.S; d++) {
                     const int8_t* const values = q.val + size_t(d) * half + size_t(at) * R;
-                    blend(o.weights, values, acc, more);
+                    {
+                        const Unit now(*m.isa, slow);
+                        (now.use ? m.isa->blend : soft_blend)(o.weights.low, values, o.weights.panel, o.weights.count, acc);
+                    }
                     for (int i = 0; i < k; i++) {
                         float* const to = o.sum + size_t(h * R + i) * size_t(hd) + d * R;
                         for (int f = 0; f < R; f += 4) vst1q_f32(to + f, vfmaq_n_f32(vld1q_f32(to + f), vcvtq_f32_s32(vld1q_s32(acc + i * R + f)), worth[i]));

@@ -54,6 +54,9 @@ public:
         if (mode()) steer();
     }
 
+    // Is this thread on one of the slow cores now?
+    static bool slow();
+
     // The energy that this process has used, in joules. 0: unknown.
     static double joules();
     // For tests: as if the process had used more, and the chip had this temperature. 0: what the sensors say. Less: as if

@@ -49,6 +49,16 @@ Power::Guest::~Guest() {
     if (guest == this) guest = nullptr;
 }
 
+bool Power::slow() {
+    static const size_t count = [] {
+        int v = 0;
+        size_t size = sizeof v;
+        return sysctlbyname("hw.perflevel1.logicalcpu", &v, &size, nullptr, 0) || v < 0 ? size_t(0) : size_t(v);
+    }();
+    size_t at = 0; // the slow ones come first
+    return count && !pthread_cpu_number_np(&at) && at < count;
+}
+
 double Power::joules() {
 #ifdef RUSAGE_INFO_V6
     rusage_info_v6 now{};
@@ -84,6 +94,7 @@ void Power::enter(int) {}
 Power::Guest::Guest() {}
 void Power::Guest::follow() {}
 Power::Guest::~Guest() {}
+bool Power::slow() { return false; }
 double Power::joules() { return feigned; }
 static bool told() { return false; }
 static double cores() { return 4; }

@@ -10,6 +10,10 @@ struct Sight {
     int from[R], to[R];
 };
 
+// Isa::match and Isa::blend, with the same numbers, for processors and cores without a fast matrix unit.
+void soft_match(const uint8_t* xp, size_t k, const int8_t* w, size_t panels, int less, int16_t* o);
+void soft_blend(const uint8_t* xp, const int8_t* w, const uint16_t* panel, size_t pieces, int32_t* o);
+
 // 1. Products, at most 2^14, times the scale of their position, 32767 for the largest one. top: the largest one that a row sees.
 void soft_scores(int16_t* s, const int16_t* scale, const Sight&, int16_t* top);
 // 2. Two to the power of (score - top) * by, times SOFT and the scale of the value. sum: of the powers. peak: the largest product.

@@ -32,7 +32,64 @@ struct Clear {
 };
 
 inline float16_t* half(int16_t* p) { return reinterpret_cast<float16_t*>(p); }
+
+// Four numbers, four times.
+inline int8x16_t four(const uint8_t* p) { return vreinterpretq_s8_s32(vld1q_dup_s32(reinterpret_cast<const int32_t*>(p))); }
 } // namespace
+
+void soft_match(const uint8_t* xp, size_t k, const int8_t* w, size_t panels, int less, int16_t* o) {
+    const int32x4_t by = vdupq_n_s32(-less);
+    for (; panels; panels--, w += k * R, o += R * R)
+        for (int r = 0; r < R / 2; r++) {
+            int32x4_t high[8], low[8];
+            for (int j = 0; j < 8; j++) high[j] = low[j] = vdupq_n_s32(0);
+            const uint8_t* q = xp + 8 * r;
+            const int8_t* v = w;
+#pragma GCC unroll 4
+            for (size_t g = 0; g < k / 4; g++, q += 4 * R, v += 4 * R) {
+                const int8x16_t a = four(q), b = four(q + 4);
+#pragma GCC unroll 8
+                for (int j = 0; j < 8; j++) {
+                    const int8x16_t c = vld1q_s8(v + 16 * j);
+                    high[j] = vdotq_s32(high[j], c, a);
+                    low[j] = vdotq_s32(low[j], c, b);
+                }
+            }
+            const auto both = [&](int j) { return vmovn_s32(vrshlq_s32(vaddq_s32(vshlq_n_s32(high[j], 7), low[j]), by)); };
+            for (int j = 0; j < 8; j += 2) vst1q_s16(o + r * R + 4 * j, vcombine_s16(both(j), both(j + 1)));
+        }
+}
+
+// The weights minus 128 have a sign, and the values themselves are added 128 times.
+void soft_blend(const uint8_t* xp, const int8_t* w, const uint16_t* panel, size_t pieces, int32_t* o) {
+    int32x4_t all[8];
+    for (auto& v : all) v = vdupq_n_s32(0);
+    for (size_t i = 0; i < pieces; i++)
+        for (int g = 0; g < 8; g++)
+            for (int j = 0; j < 8; j++) all[j] = vdotq_s32(all[j], vld1q_s8(w + size_t(panel[i]) * R * R + 4 * R * g + 16 * j), vdupq_n_s8(64));
+    for (int r = 0; r < R; r += 2) {
+        int32x4_t a[8], b[8];
+        for (int j = 0; j < 8; j++) a[j] = b[j] = vaddq_s32(all[j], all[j]);
+        for (size_t i = 0; i < pieces; i++) {
+            const uint8_t* q = xp + i * R * R + 4 * r;
+            const int8_t* v = w + size_t(panel[i]) * R * R;
+#pragma GCC unroll 8
+            for (int g = 0; g < 8; g++, q += 4 * R, v += 4 * R) {
+                const int8x16_t x = veorq_s8(four(q), vdupq_n_s8(-128)), y = veorq_s8(four(q + 4), vdupq_n_s8(-128));
+#pragma GCC unroll 8
+                for (int j = 0; j < 8; j++) {
+                    const int8x16_t c = vld1q_s8(v + 16 * j);
+                    a[j] = vdotq_s32(a[j], c, x);
+                    b[j] = vdotq_s32(b[j], c, y);
+                }
+            }
+        }
+        for (int j = 0; j < 8; j++) {
+            vst1q_s32(o + r * R + 4 * j, a[j]);
+            vst1q_s32(o + (r + 1) * R + 4 * j, b[j]);
+        }
+    }
+}
 
 void soft_scores(int16_t* s, const int16_t* scale, const Sight& g, int16_t* top) {
     const Clear clear(g);
