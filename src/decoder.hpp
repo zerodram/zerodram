@@ -246,10 +246,10 @@ struct Decoder {
     }
 
     // The row of the input table for a token, compact files.
-    void token(int64_t id, float* y) {
+    void token(int64_t id, float* y, const uint8_t* from = nullptr) {
         alignas(16) int16_t e[8192];
-        const F u = vdupq_n_f32(m.first.t.panels ? m.column(m.first, int(m.seat[id]), e)
-                                                 : m.column(m.table, int(m.where[id]), e));
+        const F u = vdupq_n_f32(m.first.t.panels ? m.column(m.first, int(m.seat[id]), e, from)
+                                                 : m.column(m.table, int(m.where[id]), e, from));
         const float* in = m.at<float>(m.h.input);
         for (int d = 0; d < D; d += 4)
             vst1q_f32(y + d, vmulq_f32(vcvtq_f32_s32(vmovl_s16(vld1_s16(e + d))), vmulq_f32(vld1q_f32(in + d), u)));

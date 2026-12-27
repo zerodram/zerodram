@@ -262,8 +262,7 @@ void finite(const float* x, int64_t n) {
 }
 } // namespace
 
-float zd_model::column(const Matrix& w, int spot, int16_t* row) const {
-    const int p = spot / R;
+const uint8_t* zd_model::panel(const Matrix& w, int p) const {
     Tree t = w.t;
     t.base = base;
     if (feed) { // the part of the table with this panel may not be in memory
@@ -278,8 +277,8 @@ float zd_model::column(const Matrix& w, int spot, int16_t* row) const {
             t.base = load(feed->fd(), one, raw.p);
         }
     }
-    const Names* o = reinterpret_cast<const Names*>(t.base + w.start(p));
     if (w.part.empty()) { // it was not checked when the file was opened
+        const Names* o = reinterpret_cast<const Names*>(t.base + w.start(p));
         uint32_t sum;
         std::memcpy(&sum, o->norm, 4);
         const uint8_t* from = reinterpret_cast<const uint8_t*>(o->scale);
@@ -287,8 +286,15 @@ float zd_model::column(const Matrix& w, int spot, int16_t* row) const {
                  checksum(from, size_t(t.base + w.start(p + 1) - from)) == sum,
              "the weight file is damaged: a part of the token table is wrong");
     }
+    return t.base;
+}
+
+float zd_model::column(const Matrix& w, int spot, int16_t* row, const uint8_t* from) const {
+    const int p = spot / R;
+    Tree t = w.t;
+    t.base = from ? from : panel(w, p);
     tree_rows(t, p, spot % R, 1, row);
-    return compact ? float(o->scale[spot % R]) * w.unit : 1.f;
+    return compact ? float(reinterpret_cast<const Names*>(t.base + w.start(p))->scale[spot % R]) * w.unit : 1.f;
 }
 
 // Likely tokens after the last ones, the best one first. The longest context that the table knows comes first, and the

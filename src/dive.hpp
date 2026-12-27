@@ -124,19 +124,11 @@ struct Dive : Blocks {
         each(b, [&](int r, int i, int id) {
             float y[8192];
             Range none;
-            if (!l) {
-                try {
-                    all.token(all.line[size_t(r)].token, y);
-                } catch (...) {
-                    all.broken = true;
-                    return;
-                }
-            }
+            if (!l) std::copy_n(results(r), D, y);
             mix(r, id, f, 0, l ? results(r) : nullptr, y);
             norm(y, f.n1, f.z1, y, 1, D, m.h.eps, &none);
             enters[size_t(r)] = send(y, D, to, t.parts, i);
         });
-        need(!all.broken, "the weight file is damaged or cannot be read");
         return start(t, to, sheet(RAW, b, t));
     }
 
@@ -546,6 +538,7 @@ struct Dive : Blocks {
         part.part.assign(1, {all.part[0].s, 0, 0, all.part[0].sums, {}});
         prepare();
         if (m.feed) m.feed->start(0);
+        tokens(all, [&](int r, const float* v) { std::copy_n(v, D, results(r)); });
         const int L = int(m.h.layers);
         for (int l = 0; l < L; l++) {
             need(l != 1 || !m.fault.exchange(false, std::memory_order_relaxed), "interrupted");

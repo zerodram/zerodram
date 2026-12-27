@@ -141,18 +141,9 @@ struct Whole : Blocks {
         each(b, [&](int r, int i) {
             float v[8192];
             Range none;
-            if (!l) {
-                try {
-                    all.token(all.line[size_t(r)].token, row(r));
-                } catch (...) {
-                    all.broken = true;
-                    return;
-                }
-            }
             norm(row(r), f.h1, f.z1, v, 1, D, m.h.eps, &none);
             first[size_t(r)] = send(v, D, to, t.parts, i);
         });
-        need(!all.broken, "the weight file is damaged or cannot be read");
         return start(t, to, sheet(RAW, b, t));
     }
 
@@ -315,6 +306,7 @@ struct Whole : Blocks {
         net.forget(INPUT, std::max(blocks, slots)); // of a longer text
         prepare();
         if (m.feed) m.feed->start(0);
+        tokens(all, [&](int r, const float* v) { std::copy_n(v, D, row(r)); });
         const int L = int(m.h.layers);
         for (int l = 0; l < L; l++) {
             need(l != 1 || !m.fault.exchange(false, std::memory_order_relaxed), "interrupted");

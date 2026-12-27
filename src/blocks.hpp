@@ -54,6 +54,34 @@ struct Blocks {
         });
     }
 
+    // f(row, vector) with the vectors of all tokens. The table is on the disk. Asked for one after the other, the tokens of a long
+    // text wait longer than its first layer takes. So those that lie together are read together, and each one only once.
+    template <class Fn> void tokens(Decoder& all, Fn&& f) {
+        const bool first = m.first.t.panels;
+        const Matrix& w = first ? m.first : m.table;
+        const Index& place = first ? m.seat : m.where;
+        std::vector<std::pair<uint32_t, int>> row(static_cast<size_t>(n)); // the place in the table
+        for (int r = 0; r < n; r++) row[size_t(r)] = {place[all.line[size_t(r)].token], r};
+        std::sort(row.begin(), row.end());
+        std::vector<int> panel; // where its rows begin
+        for (int i = 0; i < n; i++)
+            if (!i || row[size_t(i)].first / R != row[size_t(i - 1)].first / R) panel.push_back(i);
+        panel.push_back(n);
+        z.pool.run(int(panel.size()) - 1, [&](int i, int) {
+            const int from = panel[size_t(i)], to = panel[size_t(i + 1)];
+            float v[8192];
+            try {
+                const uint8_t* const base = m.panel(w, int(row[size_t(from)].first / R));
+                for (int j = from; j < to; j++) {
+                    const auto [at, r] = row[size_t(j)];
+                    if (j == from || at != row[size_t(j - 1)].first) all.token(all.line[size_t(r)].token, v, base);
+                    f(r, v);
+                }
+            } catch (...) { all.broken = true; }
+        });
+        need(!all.broken, "the weight file is damaged or cannot be read");
+    }
+
     // number: of the matrix, so tables that are needed at the same time have different ones. g: the inputs are not yet v n - z, so
     // this becomes a part of the weights. times: what the weights are multiplied with.
     Table table(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1) {

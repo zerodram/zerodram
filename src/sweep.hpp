@@ -90,23 +90,9 @@ struct Sweep : Blocks {
         for (int d = 0; d < D; d += 4) save(o + d, vmulq_n_f32(vld1q_f32(v + d), q));
     }
 
-    // What the experts of the layer before have found, or the tokens.
+    // What the experts of the layer before have found.
     void gather(int b, int l) {
-        each(b, [&](int r, int) {
-            if (l) {
-                join(r, results(r));
-                return;
-            }
-            float v[B::INNER];
-            try {
-                all.token(all.line[size_t(r)].token, v);
-            } catch (...) {
-                all.broken = true;
-                return;
-            }
-            for (int k = 0; k < BRANCHES; k++) keep(r, k, v);
-        });
-        need(!all.broken, "the weight file is damaged or cannot be read");
+        if (l) each(b, [&](int r, int) { join(r, results(r)); });
     }
 
     float* results(int r) const { return reinterpret_cast<float*>(sums.p) + size_t(r) * size_t(D); }
@@ -349,6 +335,9 @@ struct Sweep : Blocks {
         part.h = reinterpret_cast<float*>(copy.p);
         if (m.feed) m.feed->start(0);
         all.announce();
+        tokens(all, [&](int r, const float* v) {
+            for (int k = 0; k < BRANCHES; k++) keep(r, k, v);
+        });
         const int L = int(m.h.layers);
         for (int l = 0; l < L; l++) {
             need(l != 1 || !m.fault.exchange(false, std::memory_order_relaxed), "interrupted");

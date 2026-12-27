@@ -484,8 +484,10 @@ struct zd_model {
 
     // The reference score of a token.
     float score(const int16_t* row, const float* x, float scale) const;
-    // The weights of the token at a place of a table. Returns its scale.
-    float column(const zd::Matrix& w, int spot, int16_t* row) const;
+    // The base of a panel of a table, which holds R tokens, until the thread asks for the next one.
+    const uint8_t* panel(const zd::Matrix& w, int p) const;
+    // The weights of the token at a place of a table. Returns its scale. from: the base of its panel, if that is known.
+    float column(const zd::Matrix& w, int spot, int16_t* row, const uint8_t* from = nullptr) const;
     // Is this expert undamaged?
     bool sound(int expert, const uint8_t* p, int64_t bytes) const;
     // Guesses for the token after `count` tokens that end here. Chances up to `lowest` need not be right.
