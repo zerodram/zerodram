@@ -352,6 +352,7 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
         else
             s.stored = found.tokens;
         s.n = found.tokens;
+        if (m.flare) m.flare->greet(s.trace, t.token);
         utimes(t.path.c_str(), nullptr); // it was used now
         return DONE;
     } catch (const std::exception& e) {

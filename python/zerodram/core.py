@@ -40,7 +40,7 @@ FUNCTIONS = dict(
     session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp', filed='lp', truncate='ipi',
     append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi', scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
     encode='lpslipl', decode='lpplpl', chat='lpppipl',
-    sieve='ips', ease='ipl', eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
+    sieve='ips', flare='ips', ahead='iplip', ease='ipl', eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
     unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', power='ii', warm='-df', round='-piipppip')
 KINDS = {'p': C.c_void_p, 'i': C.c_int, 'u': C.c_uint32, 'l': C.c_int64, 'f': C.c_float, 'd': C.c_double, 's': C.c_char_p, '-': None}
 
@@ -122,6 +122,7 @@ class Model:
          cache, self.head, self.experts, self.top) = a.tolist()
         self.kind = ('exact', 'compact', 'large', 'deep', 'hybrid')[kind]
         self.cache_bytes = cache / 32  # of one token of a conversation
+        self.states = 4  # so many of size dim are what a scout needs of a token
         self.tier = self.dll.zd_tier(self.h).decode()
 
     def session(self, capacity=2048, domain='row'):
@@ -200,6 +201,12 @@ class Model:
         """On a Mac: so many bytes of the memory limit are only for memory that nobody else needs."""
         check(self.dll.zd_ease(self.h, int(size)))
 
+    def flare(self, path):
+        """A small file beside a model of kind 'large' that guesses several tokens at once, see `Session.ahead`."""
+        check(self.dll.zd_flare(self.h, str(path).encode()))
+        with open(path, 'rb') as f:
+            self.states = int.from_bytes(f.read(44)[40:], 'little')
+
     def sieve(self, path):
         """Finds likely words for sampling faster, `select` with exact=False, with the rough copy of the token table in this file."""
         check(self.dll.zd_sieve(self.h, str(path).encode()))
@@ -226,10 +233,12 @@ class Model:
         check(self.dll.zd_picture(self.h, rows, columns, x.ctypes.data, ids.ctypes.data))
         return Picture(rows, columns, ids)
 
-    def seen(self, picture):
-        """The vectors [rows * columns, dim] of a picture."""
-        x = np.empty((len(picture.ids), self.dim), 'f')
-        check(self.dll.zd_seen(self.h, int(picture.ids[0]), x.ctypes.data))
+    def seen(self, what):
+        """The vectors [rows * columns, dim] of a picture. Or those of some tokens in the table, for a model of kind 'large'."""
+        ids = getattr(what, 'ids', what)
+        x = np.empty((len(ids), self.dim), 'f')
+        for i, y in zip(ids[:1] if ids is not what else ids, x):
+            check(self.dll.zd_seen(self.h, int(i), y.ctypes.data))
         return x
 
     def guess(self, tokens, most=1):
@@ -304,10 +313,18 @@ class Session:
             if not states:
                 check(self.dll.zd_append(self.h, a.ctypes.data, len(a), self.domain == 'prompt', x.ctypes.data, flag))
                 return x
-            y = np.empty((states, 4 * self.model.dim), 'f')
+            y = np.empty((states, self.model.states * self.model.dim), 'f')
             check(self.dll.zd_append_states(self.h, a.ctypes.data, len(a), self.domain == 'prompt', x.ctypes.data, y.ctypes.data, states,
                                             flag))
             return x, y
+
+    def ahead(self, token, count=3):
+        """What the file of `Model.flare` says about the tokens after this one, which is not appended: states for `Model.select`."""
+        x = np.empty((count, self.model.dim), 'f')
+        with self.lock:
+            self._live()
+            check(self.dll.zd_ahead(self.h, int(token), count, x.ctypes.data))
+        return x
 
     def tree(self, ids, parents):
         """The states after tokens with alternatives, [tokens, dim], from one pass.
@@ -394,7 +411,7 @@ def run(jobs, states=None):
     if not 0 < n <= 256 or any(not len(job[1]) for job in jobs) or len({id(job[0]) for job in jobs}) != len(jobs):
         raise Error('expected 1 to 256 tokens and distinct sessions')
     lanes, before, out, held, i = (Lane * n)(), np.arange(-1, n - 1, dtype='i4'), [], [], 0
-    shapes = [(len(job[1]), 4 * job[0].model.dim) for job in jobs]
+    shapes = [(len(job[1]), job[0].model.states * job[0].model.dim) for job in jobs]
     states = [np.empty(x, 'f') for x in shapes] if states is True else states and [np.array(y, 'f') for y in states]
     if states and [y.shape for y in states] != shapes:
         raise Error('expected a state for every token')

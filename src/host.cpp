@@ -2,6 +2,7 @@
 #include "host.hpp"
 #include "cipher.hpp"
 #include "experts.hpp"
+#include "flare.hpp"
 #include "json.hpp"
 #include "source.hpp"
 #include <algorithm>
@@ -81,10 +82,10 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         small = y + std::max<int64_t>(0, std::min<int64_t>(large - x - y, file_size(a.draft)));
         large = std::max<int64_t>(1, large - small);
     }
-    // All of a scout stays in memory, and all of a sieve.
+    // All of these stay in memory: a scout, which can also be a network without layers of its own in the model, and a sieve.
     const auto other = [&](bool wanted, const char* ending) { return wanted && a.gpu < 0 ? with(a.model, ending) : ""; };
     const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
-    const int64_t own = scout.empty() ? 0 : whole_file(scout);
+    int64_t own = scout.empty() ? 0 : whole_file(scout);
     int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
     if (large) large = std::max<int64_t>(1, large + easy - own - rough);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
@@ -103,17 +104,16 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     if (a.prefer > 0) need(!zd_prefer(model.get(), float(a.prefer)), zd_error());
     if (a.rough > 0) need(!zd_rough(model.get(), float(a.rough)), zd_error());
     if (!a.draft.empty()) draft = load(a.draft, small, -1); // a small model computes on the CPU
-    if (own) {
+    const auto useless = [](const std::string& path) { std::fprintf(stderr, "zerodram: %s is of no use: %s\n", path.c_str(), zd_error()); };
+    if (own && Flare::known(scout.c_str())) {
+        if (zd_flare(model.get(), scout.c_str())) useless(scout), own = 0;
+    } else if (own) {
         draft.reset(zd_scout(scout.c_str(), model.get(), 0, 0));
-        if (!draft) std::fprintf(stderr, "zerodram: %s is of no use: %s\n", scout.c_str(), zd_error());
+        if (!draft) useless(scout), own = 0;
     }
-    if (rough && zd_sieve(model.get(), sieve.c_str())) {
-        std::fprintf(stderr, "zerodram: %s is of no use: %s\n", sieve.c_str(), zd_error());
-        rough = 0;
-    }
-    if (const std::string eyes = with(a.model, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str()))
-        std::fprintf(stderr, "zerodram: %s is of no use: %s\n", eyes.c_str(), zd_error());
-    least = OWN + model->least + rough + (draft ? draft->guide ? own : draft->least : 0);
+    if (rough && zd_sieve(model.get(), sieve.c_str())) useless(sieve), rough = 0;
+    if (const std::string eyes = with(a.model, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str())) useless(eyes);
+    least = OWN + model->least + rough + own + (draft && !draft->guide ? draft->least : 0);
     if (a.memory && model->feed) a.memory = std::max(a.memory, least);
     const size_t slash = a.model.rfind('/');
     name = slash == std::string::npos ? a.model : a.model.substr(slash + 1);

@@ -149,6 +149,15 @@ int zd_eye(zd_model*, const char* file);
    system does not count for this program. Nobody else uses the model during zd_sieve. */
 int zd_sieve(zd_model*, const char* file);
 
+/* A small file beside a model of kind 2 that guesses several tokens at once, from what the model has thought of those before them. It
+   stays in memory like that of zd_sieve. From then on the sessions keep what it needs, 4 MB each. Nobody else uses the model during
+   zd_flare. */
+int zd_flare(zd_model*, const char* file);
+
+/* What it says about the `count` tokens after this one, which follows the history of the session but is not appended: hidden [count][dim],
+   for zd_select. The session does not change, and the branches of zd_run_tree stay. The file has a limit for count, often 3. */
+int zd_ahead(zd_session*, int64_t token, int count, float* hidden);
+
 /* Shows a picture to a model with an eye: rgb [height][width][3]. Its parts take the places of tokens in a conversation, size[0] rows
    with size[1] of them each: as many as its details need, 256 or more if it is not small, and `most` of them at most. most = 0: 1024.
    size[2] is 1 if it has details, such as tiny letters, that are lost all the same. ids [most, or 1024]: their numbers, which are below zero, for zd_append, zd_run
@@ -160,7 +169,8 @@ int zd_see(zd_model*, const uint8_t* rgb, int height, int width, int most, int* 
 
 /* The same for a picture that another eye has seen: vectors [rows * columns][dim] in place of those of the token table. */
 int zd_picture(zd_model*, int rows, int columns, const float* vectors, int64_t* ids);
-/* And what the model has got: the vectors of the picture whose first token has this number. */
+/* And what the model has got: the vectors of the picture whose first token has this number. With the number of a token of the table: its
+   vector there, for models of kind 2. */
 int zd_seen(zd_model*, int64_t id, float* vectors);
 
 /* A small file beside a model of kind 4 that guesses the token after the next one: a scout. Its sessions start every token from the
@@ -169,8 +179,8 @@ int zd_seen(zd_model*, int64_t id, float* vectors);
    zd_open. The model stays open until its scout is closed. */
 zd_model* zd_scout(const char* file, zd_model* model, int flags, int64_t memory);
 
-/* zd_run_tree and zd_append with states. states[i]: where that of lane i goes, or NULL. For a scout: the state that the lane starts
-   from. If the lane has a result, that after the scout's own layer replaces it: with the token that was guessed, the next lane can
+/* zd_run_tree and zd_append with states. states[i]: where that of lane i goes, or NULL. After zd_flare: those after the layers that its
+   file names, one after the other. For a scout: the state that the lane starts from. If the lane has a result, that after the scout's own layer replaces it: with the token that was guessed, the next lane can
    start from this one. zd_append_states keeps those of the last `count` tokens, one after the other. */
 int zd_run_states(const zd_lane*, const int32_t* parent, float* const* states, int n);
 int zd_append_states(zd_session*, const int64_t* tokens, int n, int domain, float* hidden, float* states, int count,

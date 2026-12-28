@@ -5,7 +5,7 @@
 // They come from what followed the same words earlier in the conversation, from the table of likely next tokens in the
 // weight file, or from a draft model, which chooses with the random numbers that the large model will use, so it is
 // right more often. A draft model can be a scout (see ScoutFile): it starts from what the large model has thought already,
-// and one token costs it a twentieth of a pass.
+// and one token costs it a twentieth of a pass. Others guess several tokens at once, see flare.hpp.
 #pragma once
 #include "model.hpp"
 #include "plain.hpp"
@@ -154,8 +154,8 @@ private:
         bool waits = false;             // until the others have finished, as there is no room beside them
         zd_session* aid = nullptr;      // the session of the draft model or of the scout
         size_t aided = 0;               // and the tokens of the draft model
-        // For the scout: the states after the tokens from number `seen` on, which it has not read yet. Its guesses for the next
-        // tokens, each with the chance that it is right if those before it are.
+        // For the scout: the states after the tokens from number `seen` on, which it has not read yet. The guesses for the next
+        // tokens of who knows the thoughts of the model, each with the chance that it is right if those before it are.
         struct Idea {
             int64_t token;
             double chance;
@@ -167,7 +167,7 @@ private:
         // Guesses are copies from the conversation (kind 0), tokens of the draft model or of the scout (1) or of the table (2). ease:
         // how much more often than expected those of a kind were right lately, as an addition to the log odds.
         Echo echo;
-        double ease[4] = {}; // [3]: guesses of the scout that come from its own state
+        double ease[4] = {}; // [3]: those of the scout that come from its own state, and all after the first one of a network
 
         void push(int64_t token) {
             tokens.push_back(token);
@@ -240,8 +240,10 @@ private:
     void weigh(std::vector<Plan>&, int others);
     void write_ahead(std::vector<Plan>&);
     void look_ahead(const std::vector<Plan>&);
+    void look_far(const std::vector<Plan>&);
     void alone(const char* error); // goes on without a draft model or a scout
     double cost(int rows) const;
+    double flow() const { return passed > 0 ? flown / passed : 0; } // tokens per second, 0: not known yet
     void learn(int rows, double seconds);
 
     int64_t bytes(size_t tokens) const { return int64_t((tokens + R - 1) / R) * unit; }
@@ -254,10 +256,12 @@ private:
     bool less();
     uint64_t clock = 0;
     zd_model *draft, *scout = nullptr;
+    bool far = false; // the model has a network that guesses several tokens at once
     // Seconds of a pass with 1, 2, 3, 4, up to 6, 8, 12, 16, .. 256 rows, of a pass of the draft model, and for the choice
     // of a token. The last one is in `pace` if the table of all tokens comes from the disk.
     double pace[16] = {}, step = 0, glance = 0;
     int64_t passes = 0, timed[16] = {}; // all, and at which one a time was measured last
+    double flown = 0, passed = 0;       // tokens of the last passes, and seconds for them. Older ones count less
     int lean = 0;                       // passes with guesses since the last one without
     int wide = 7; // look for so many guesses for an answer, more than were worth a try lately
     double levelled = 0; // when the memory was compared with the limit

@@ -391,6 +391,7 @@ namespace zd {
 class Bridge;
 class Eye;
 class Sieve;
+class Flare;
 std::string beside(const char* name); // the path of a library that lies beside this one
 }
 
@@ -425,7 +426,7 @@ struct zd_model {
         const float16_t *n[2], *z[2];
         const uint32_t* words;
     } scout{};
-    size_t state() const { return size_t(4 * h.dim); } // numbers of what a scout starts from: the four branches
+    size_t state() const; // numbers of what guesses start from: the four branches, or the states after some layers, see flare.hpp
     // Tokens have numbers below this one.
     int64_t words() const { return guide ? guide->h.vocab : h.vocab; }
     int shared = 0;                 // kinds 3 and 4: experts that every token uses, after the others of a layer
@@ -442,6 +443,7 @@ struct zd_model {
     zd::Gallery gallery;              // what somebody has shown to it
     std::shared_ptr<const zd::Eye> eye; // null: it is blind
     std::shared_ptr<const zd::Sieve> sieve; // finds likely words quickly, or null
+    std::shared_ptr<const zd::Flare> flare; // guesses several words at once, or null
     // Tokens before a picture, in place of each part of it where only words count, and after it. -1: there is none.
     int64_t sign[3] = {-1, 0, -1};
     // What a message has in place of a picture.

@@ -174,6 +174,7 @@ void zd_session::fetch(int l, int panel, size_t from, size_t bytes, uint8_t* to)
 
 void zd_session::rewind(int k) {
     if (past) past->cut(k);
+    if (trace) trace->cut(k);
     if (file < 0) return;
     // These records are not finished any more.
     if (k % R && k / R != stored / R && k / R >= held) {
@@ -264,6 +265,8 @@ void finite(const float* x, int64_t n) {
     for (int64_t i = 0; i < n; i++) need(std::isfinite(x[i]), "nonfinite result");
 }
 } // namespace
+
+size_t zd_model::state() const { return size_t(flare ? flare->h.states : 4) * size_t(h.dim); }
 
 const uint8_t* zd_model::panel(const Matrix& w, int p) const {
     Tree t = w.t;
@@ -1363,6 +1366,36 @@ int zd_sieve(zd_model* m, const char* file) {
     });
 }
 
+int zd_flare(zd_model* m, const char* file) {
+    return guard([&] {
+        need(m && file && !m->guide && !m->card, "invalid arguments");
+        std::shared_ptr<const zd::Flare> flare;
+        {
+            Lease z(m);
+            flare = std::make_shared<const zd::Flare>(file, *m, z->pool);
+        }
+        m->beside += flare->h.bytes;
+        std::lock_guard<std::mutex> g(m->lock);
+        if (m->flare) m->beside -= m->flare->h.bytes;
+        m->flare = std::move(flare);
+    });
+}
+
+int zd_ahead(zd_session* s, int64_t token, int count, float* hidden) {
+    return guard([&] {
+        need(s && hidden && count > 0 && token >= 0 && token < s->m->h.vocab, "invalid arguments");
+        need(s->m->flare != nullptr, "this model does not guess several words at once");
+        Busy b;
+        b.take(s, false);
+        if (!s->trace) s->trace = std::make_unique<zd::Flare::Past>();
+        std::vector<float> word(size_t(s->m->h.dim));
+        Lease z(s->m);
+        Decoder::token(*s->m, token, word.data());
+        s->m->flare->guess(z->pool, *s->trace, s->n, word.data(), count, hidden);
+        finite(hidden, count * s->m->h.dim);
+    });
+}
+
 int zd_see(zd_model* m, const uint8_t* rgb, int height, int width, int most, int* size, int64_t* ids, const int32_t* cancel) {
     return guard([&] {
         need(m && rgb && size, "invalid arguments");
@@ -1403,7 +1436,12 @@ int zd_picture(zd_model* m, int rows, int columns, const float* vectors, int64_t
 int zd_seen(zd_model* m, int64_t id, float* vectors) {
     return guard([&] {
         need(m && vectors, "invalid arguments");
-        const auto p = id < 0 && id >= INT32_MIN ? m->gallery.find(int32_t(id)) : nullptr;
+        if (id >= 0) {
+            need(m->h.kind == 2 && m->compact && !m->card && id < m->h.vocab, "invalid token");
+            Lease z(m);
+            return Decoder::token(*m, id, vectors);
+        }
+        const auto p = id >= INT32_MIN ? m->gallery.find(int32_t(id)) : nullptr;
         need(p != nullptr, UNSEEN);
         const size_t n = size_t(p->size()) * size_t(m->h.dim);
         for (size_t i = 0; i < n; i += 4) vst1q_f32(vectors + i, load(p->vector.get() + i));
@@ -1417,7 +1455,7 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
 int zd_append_states(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, float* states, int count, const int32_t* cancel) {
     return guard([&] {
         need(s && ids && hidden && n > 0 && (domain == ZD_ROW || domain == ZD_PROMPT), "invalid arguments");
-        need(count >= 0 && count <= n && (!count || (states && s->m->h.kind == 4)) && !s->m->guide, "there are no such states");
+        need(count >= 0 && count <= n && (!count || (states && (s->m->h.kind == 4 || s->m->flare))) && !s->m->guide, "there are no such states");
         Busy b;
         b.take(s);
         need(n <= s->limit - s->n, "the session is full");
@@ -1441,12 +1479,12 @@ int zd_append_states(zd_session* s, const int64_t* ids, int n, int domain, float
                     d.prompt(*s, ids, n, hidden, cancel);
                 else
                     try {
-                        d.append(*s, ids, n, hidden, cancel);
+                        d.append(*s, ids, n, hidden, cancel, states, count);
                     } catch (const Bridge::Failure&) {
                         s->rewind(s->n);
                         Decoder again(*s->m, *z);
                         again.unaided = true;
-                        again.append(*s, ids, n, hidden, cancel);
+                        again.append(*s, ids, n, hidden, cancel, states, count);
                     }
             }
         }
@@ -1475,7 +1513,8 @@ int zd_run_states(const zd_lane* v, const int32_t* parent, float* const* states,
         for (int i = 0; i < n; i++) {
             need(v[i].session && v[i].session->m == v[0].session->m, "invalid lane");
             need(v[i].token >= (v[0].session->m->h.kind == 4 ? INT32_MIN : 0) && v[i].token < v[0].session->m->words(), "invalid token");
-            need(v[0].session->m->guide ? states && states[i] : !states || !states[i] || v[0].session->m->h.kind == 4, "there are no such states");
+            need(v[0].session->m->guide ? states && states[i] : !states || !states[i] || v[0].session->m->h.kind == 4 || v[0].session->m->flare,
+                 "there are no such states");
             if (!i || v[i - 1].session != v[i].session) {
                 b.take(v[i].session);
                 int e = i;
@@ -1495,7 +1534,7 @@ int zd_run_states(const zd_lane* v, const int32_t* parent, float* const* states,
             if (m->shape)
                 branched(*m, *z)->lanes(v, n, states);
             else
-                Decoder(*m, *z).lanes(v, parent, n);
+                Decoder(*m, *z).lanes(v, parent, n, states);
             for (int i = 0; i < n; i++)
                 if (v[i].hidden) finite(v[i].hidden, m->h.dim);
         } catch (...) {
@@ -1536,6 +1575,7 @@ zd_session* zd_fork(const zd_session* s) {
         b.take(const_cast<zd_session*>(s));
         std::unique_ptr<zd_session> o(new zd_session(s->m, s->limit));
         o->start = s->start;
+        if (s->trace) o->trace = std::make_unique<zd::Flare::Past>(*s->trace);
         if (s->past) { // the records are shared
             o->past->follow(*s->past);
             o->n = s->n;

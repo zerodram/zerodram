@@ -19,11 +19,15 @@ constexpr int LONG = 1024; // tokens of a prompt that is alone in a pass
 constexpr double SOON = .35; // a row whose token is needed with this chance is looked up together with others
 constexpr double MORE = .2;  // time for another row of a pass in memory, against the first one, before it is measured
 constexpr double EXPERTS = .35; // the same if some experts come from the disk
+constexpr double OLD = 50;   // passes after which the time of a size counts less than half against newer ones of others
+constexpr double FLOW = .97; // the tokens per second of the last passes: what one counts after the next one
 constexpr int LEAN = 40;     // after so many passes with guesses comes one without them, so its time stays known
 constexpr int MOST = 1024;   // tokens to choose from
 constexpr int TRAIL = 64;    // the scout starts with so many tokens of a prompt
 constexpr int SPAN = 4096;   // and forgets a longer answer, a file with fewer positions sooner
 constexpr double BOLD = .5;  // it is less sure of a token than the model, so it draws with this part of the temperature
+constexpr double FREE = .8;  // the same for a network that guesses several tokens at once
+constexpr int BEST = 16;     // both choose among so many tokens
 constexpr double NEXT = .75; // chance that another guess of the scout is right after good ones, before it is asked
 
 uint64_t mix(uint64_t seed, uint64_t n) {
@@ -52,6 +56,17 @@ int64_t choose(const uint32_t* id, const float* score, int k, const Options& o, 
         if (speed > best) best = speed, first = i;
     }
     return id[first];
+}
+
+// The share of a token among the BEST ones.
+double share(const uint32_t* id, const float* score, int64_t token) {
+    double all = 0, own = 0;
+    for (int k = 0; k < BEST; k++) {
+        const double w = std::exp(double(score[k]) - double(score[0]));
+        all += w;
+        if (id[k] == token) own = w;
+    }
+    return std::clamp(own / all, .01, .97);
 }
 
 // The class of a pass: 1, 2, 3, 4, 5 to 6, 7 to 8, 9 to 12, .. rows.
@@ -140,6 +155,7 @@ Scheduler::Scheduler(zd_model* model, Limits l, zd_model* small) : m(model), lim
     if (m->shape && m->feed)
         for (const size_t all = m->store->spare(); fits > R && m->shape->room(fits) > all;) fits = (fits - 1) / R * R;
     limits.context = l.context ? std::min(l.context, fits) : fits;
+    far = m->flare && !draft;
     if (l.shelf > 0) shelf = std::make_unique<Shelf>(*m, l.folder, l.shelf);
     thread = std::thread([this] { work(); });
 }
@@ -396,8 +412,8 @@ bool Scheduler::less() {
     return last->waits = true;
 }
 
-// A size without a measurement is judged by the nearest one that has one. If weights come from the disk, more rows are
-// expected to cost nothing, so they will be tried.
+// A size without a measurement is judged by the nearest one that has one, and one with an old measurement by those that are newer, too.
+// If weights come from the disk, more rows are expected to cost nothing, so they will be tried.
 double Scheduler::cost(int rows) const {
     const int n = size(rows);
     const double more = m->store ? EXPERTS : m->feed ? 0 : MORE;
@@ -406,9 +422,16 @@ double Scheduler::cost(int rows) const {
     if (from < 0)
         for (from = n; from < 16 && pace[from] <= 0;) from++;
     if (from == 16) return 1 + more * (rows - 1);
-    double t = pace[from];
-    for (int i = 0; i < from && i < n; i++) t = std::max(t, pace[i]);
-    return from == n ? t : t * (1 + more * (rows - 1)) / (1 + more * (widest(from) - 1));
+    const auto usual = [&](int count) { return 1 + more * (count - 1); };
+    if (from != n) return pace[from] * usual(rows) / usual(widest(from));
+    double part = 0, all = 0;
+    for (int i = std::max(0, n - 2); i < std::min(16, n + 3); i++) {
+        if (pace[i] <= 0) continue;
+        const double weight = std::exp(-double(passes - timed[i]) / OLD) * (i == n ? 5 : 1) + (i == n ? 1e-9 : 0);
+        part += weight * std::log(pace[i] * usual(widest(n)) / usual(widest(i)));
+        all += weight;
+    }
+    return std::exp(part / all);
 }
 
 // If a pass takes longer than before, those of other sizes would, too: the disk is slower, the chip is hot, the experts have just come.
@@ -517,16 +540,17 @@ void Scheduler::foresee(Plan& p) const {
     }
 }
 
-// Chooses the guesses with the most expected tokens per second. No guess is more likely than the one that it follows, so
-// the best set of any size consists of the most likely ones of all plans. Where the draft model writes, its tokens replace
-// the other guesses.
+// Chooses the guesses that are worth their time. A pass is good if it brings more tokens than the time for it usually does, so all of
+// them together have the most tokens per second. No guess is more likely than the one that it follows, so the best set of any size
+// consists of the most likely ones of all plans. Where the draft model writes, its tokens replace the other guesses.
 void Scheduler::weigh(std::vector<Plan>& plan, int others) {
     std::vector<std::pair<double, size_t>> list;
     for (size_t i = 0; i < plan.size(); i++)
         for (auto& g : plan[i].guess) list.push_back({g.all, i});
     std::stable_sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.first > b.first; });
     const auto t = [&](const Plan& p) { return p.s->chance(1, .7); };
-    double most = 0;
+    const double usual = flow();
+    double most = -1e30;
     int write = 0;
     size_t use = 0;
     for (int length : {0, 1, 2, 3, 4, 6, 8, 12, AHEAD}) {
@@ -540,9 +564,9 @@ void Scheduler::weigh(std::vector<Plan>& plan, int others) {
         }
         if (length && !depth) break;
         for (size_t i = 0, more = 0;; i++) {
-            const double rate = tokens / (cost(rows + int(more)) + depth * step + tokens * glance);
-            if (rate > most * 1.001) {
-                most = rate;
+            const double time = cost(rows + int(more)) + depth * step + tokens * glance, gain = usual > 0 ? tokens - usual * time : tokens / time;
+            if (gain > most + 1e-3) {
+                most = gain;
                 write = length;
                 use = i;
             }
@@ -631,7 +655,7 @@ void Scheduler::write_ahead(std::vector<Plan>& plan) {
 // The scout reads what the last pass has found out, and guesses the token after the last one. Then it goes on from its own state,
 // as long as another guess is worth more than the time for it.
 void Scheduler::look_ahead(const std::vector<Plan>& plan) {
-    static constexpr int K = 16;
+    constexpr int K = BEST;
     const size_t D = size_t(m->h.dim), size = m->state();
     const int span = int(std::min<int64_t>(SPAN, scout->h.positions));
     std::vector<const Plan*> on;
@@ -677,20 +701,14 @@ void Scheduler::look_ahead(const std::vector<Plan>& plan) {
             const uint32_t* const token = &id[i * K];
             const float* const v = &score[i * K];
             const int64_t t = choose(token, v, std::min(K, s.answer->o.top_k), s.answer->o, s.tokens.size() + s.idea.size(), BOLD);
-            double weight = 0, own = 0;
-            for (int k = 0; k < K; k++) {
-                const double w = std::exp(double(v[k]) - double(v[0]));
-                weight += w;
-                if (token[k] == t) own = w;
-            }
             if (m->text.special(t)) continue;
-            s.idea.push_back({t, s.chance(depth ? 3 : 1, std::clamp(own / weight, .01, .97))});
-            // Another row, and another step of the scout, against the tokens per second without them.
+            s.idea.push_back({t, s.chance(depth ? 3 : 1, share(token, v, t))});
+            // Another row, and another step of the scout, against the usual tokens per second.
             double tokens = 1, chance = 1;
             for (const auto& x : s.idea) tokens += chance *= x.chance;
             const int rows = int(s.idea.size()) + 1;
-            const double time = cost(rows) + double(depth + 1) * step, more = cost(rows + 1) - cost(rows) + step;
-            if (rows > std::min(p.most, p.deep) || chance * NEXT * time < tokens * more) continue;
+            const double time = cost(rows) + double(depth + 1) * step, more = cost(rows + 1) - cost(rows) + step, usual = flow();
+            if (rows > std::min(p.most, p.deep) || chance * NEXT < (usual > 0 ? usual : tokens / time) * more) continue;
             on[left++] = &p;
             state.push_back(from[row]);
         }
@@ -702,9 +720,45 @@ void Scheduler::look_ahead(const std::vector<Plan>& plan) {
     for (const Plan* p : all) p->s->trail.clear();
 }
 
+// The same from a network that guesses several tokens in one go. The sessions know what it needs, see flare.hpp.
+void Scheduler::look_far(const std::vector<Plan>& plan) {
+    const FlareFile& f = m->flare->h;
+    const size_t D = size_t(m->h.dim);
+    std::vector<std::pair<Seat*, int>> on;
+    size_t rows = 0, row = 0;
+    for (const Plan& p : plan) {
+        p.s->idea.clear();
+        const int count = std::min({p.most, p.deep, f.places - 1});
+        if (count < 1) continue;
+        on.push_back({p.s, count});
+        rows += size_t(count);
+    }
+    if (on.empty()) return;
+    std::vector<float> h(rows * D), score(rows * BEST);
+    std::vector<uint32_t> id(score.size());
+    for (const auto& [s, count] : on) {
+        need(!zd_ahead(s->session, s->tokens.back(), count, &h[row * D]), zd_error());
+        row += size_t(count);
+    }
+    need(!zd_select(m, h.data(), int(rows), BEST, 0, id.data(), score.data()), zd_error());
+    row = 0;
+    for (const auto& [s, count] : on) {
+        for (int i = 0; i < count; i++) {
+            const uint32_t* const token = &id[(row + size_t(i)) * BEST];
+            const float* const v = &score[(row + size_t(i)) * BEST];
+            const int64_t t = choose(token, v, std::min(BEST, s->answer->o.top_k), s->answer->o, s->tokens.size() + size_t(i), FREE);
+            if (m->text.special(t)) break;
+            const double x = f.sure[i][0] + f.sure[i][1] * odds(share(token, v, t));
+            s->idea.push_back({t, s->chance(i ? 3 : 1, 1 / (1 + std::exp(-x)))});
+        }
+        row += size_t(count);
+    }
+}
+
 void Scheduler::alone(const char* error) {
-    std::fprintf(stderr, "zerodram: the %s failed: %s\n", scout ? "scout" : "draft model", error);
+    std::fprintf(stderr, "zerodram: the %s failed: %s\n", scout || far ? "scout" : "draft model", error);
     draft = scout = nullptr;
+    far = false;
     for (auto& s : seat) {
         zd_session_close(s->aid);
         s->aid = nullptr;
@@ -751,6 +805,7 @@ void Scheduler::pass() {
                 (s->tokens.size() - s->fed == 1 ? writers : readers).push_back(s.get());
         }
     if (writers.empty() && readers.empty()) return;
+    const double began = now();
     Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->o.limit; }));
     const size_t D = size_t(m->h.dim);
     std::vector<int64_t> feed;
@@ -818,8 +873,8 @@ void Scheduler::pass() {
                                                          limits.context - int(s->tokens.size())}));
             plan.push_back({s, most, deep, 0, m->shape != nullptr, {}});
         }
-        if (scout) try {
-                look_ahead(plan);
+        if (scout || far) try {
+                scout ? look_ahead(plan) : look_far(plan);
             } catch (const std::exception& e) {
                 alone(e.what());
             }
@@ -988,6 +1043,10 @@ void Scheduler::pass() {
         open.resize(left);
     }
     if (spent > 0) learn(int(feed.size()), m->feed ? spent + looked : spent);
+    if (written) {
+        flown = FLOW * flown + double(written);
+        passed = FLOW * passed + (now() - began);
+    }
     if (written && !m->feed) glance += (glance > 0 ? .2 : 1) * (looked / double(written) - glance);
     std::lock_guard<std::mutex> g(lock);
     sum.passes++;
