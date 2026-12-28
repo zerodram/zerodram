@@ -11,7 +11,7 @@ cuts = np.flatnonzero(np.diff(pick) > 1) + 1; RUNS = [(p[0], p[-1] + 1) for p in
 for l in range(layers):
     a = Layer(f, l); d = torch.load(f'{path}/{l}.pt', map_location='cpu', weights_only=True); light = {e: (full(y['qa'], y['ka'], y['ca']), y['ab'].to(dev), full(y['qb'], y['kb'], y['cb']), y['bb'].to(dev)) for e, y in d.items()}; W0, b0 = dict(a.W), dict(a.b); W1, b1 = dict(a.W), dict(a.b)
     for i, z in enumerate(torch.load(f'{path}/{l}-looks.pt', map_location='cpu', weights_only=True) if os.path.exists(f'{path}/{l}-looks.pt') else []):
-        V = z['q'].to(dev).float() * z['c'].to(dev) / 4; back = torch.empty_like(V); back[:, slice(None) if i else PLACE] = V; zero, by = (torch.from_numpy(seen[f'{k}{l}'][i]).to(dev).float() for k in 'ao'); back /= by[:, None]
+        V = z['q'].to(dev).float() * z['c'].to(dev) / 4; back = torch.empty_like(V); back[:, slice(None) if i else PLACE] = V; zero, by = torch.from_numpy(seen['ao'[i] + str(l)]).to(dev).float(); back /= by[:, None]
         for k, w in [('o', back)] if i else zip('qkv', back.split(SPLIT, 1)): b1[k] = b0[k] + zero @ (W0[k] - w); W1[k] = w.contiguous()
     y = part(f'x-{l}'); c = unit(y + T2.attend(a, y)) * a.n2; best, share, _ = choose(a, c); del y; G = [part(f'g-{l}', s) for s in range(2)]; rows = {}
     for e, (r, k) in enumerate(groups(best)):
