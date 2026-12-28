@@ -11,9 +11,11 @@ def talks(path, n, T):
     """Texts that Qwen4-35B-A3B has written: [n, T] tokens, where its answers start"""
     if not os.path.exists(path):
         x, at, i = [], [], 0
-        while len(x) < n and i < 20 * n:
-            r = json.loads(get(f'https://datasets-server.huggingface.co/rows?dataset=shisuiki%2FQwen4-35B-A3B-Traces&config=default&split=train&offset={(i * 30011 + 7) % 632000}&length=1'))['rows'][0]['row']; i += 1; p, a = r['prompt_token_ids'], r['response_token_ids']
-            if len(p) < T // 2 and len(p) + len(a) >= T: x.append((p + a)[:T]); at.append(len(p)); log(r['source'], r['mode'], r['reasoning_effort'], len(p), len(a))
+        while len(x) < n and i < 40:  # thirty answers at a place of the collection, at most three of them, and a pause for the server
+            r = json.loads(get(f'https://datasets-server.huggingface.co/rows?dataset=shisuiki%2FQwen4-35B-A3B-Traces&config=default&split=train&offset={(i * 30011 + 7) % 632000}&length=30'))['rows']; i += 1; old = len(x); time.sleep(3)
+            for r in (y['row'] for y in r):
+                p, a = r['prompt_token_ids'], r['response_token_ids']
+                if len(p) < T // 2 and len(p) + len(a) >= T and len(x) < min(n, old + 3): x.append((p + a)[:T]); at.append(len(p)); log(r['source'], r['mode'], r['reasoning_effort'], len(p), len(a))
         np.savez(path, ids=np.array(x, 'i4'), first=np.array(at))
     d = np.load(path); assert d['ids'].shape[0] >= n and d['ids'].shape[1] >= T, f'{path} has only {d["ids"].shape}: another file'; return d['ids'][:n, :T], d['first'][:n]
 class Net_Files:
