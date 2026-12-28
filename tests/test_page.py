@@ -5,6 +5,7 @@ import random
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -354,7 +355,10 @@ class Page(unittest.TestCase):
             key = script.index("$('text').oninput = ")
             end, last = script[key:script.index("$('text').onkeydown = ")] + end, script.index('// Is there no room for this question')
         script = around + "const navigator = {language: 'en'};" + script[:last] + end
-        r = subprocess.run(['node', '-e', script], input=json.dumps(data), capture_output=True, text=True, timeout=60)
+        with tempfile.NamedTemporaryFile('w', suffix='.js', encoding='utf8') as f:  # an argument may have 128 KB at most on Linux
+            f.write(script)
+            f.flush()
+            r = subprocess.run(['node', f.name], input=json.dumps(data), capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr[-3000:])
         return json.loads(r.stdout)
 
