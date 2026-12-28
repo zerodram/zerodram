@@ -3,6 +3,26 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.8.1
+
+* **gpt-oss 20B at 41 to 81 tokens per second.** A second file of this model has 8.5 GB in place of 11.5, so all of it fits into the memory of a computer with 16 GB, and every word reads less. The parts whose
+  errors do little harm to the answers are coarser, and 343 of the 768 experts are still exactly those of OpenAI. It is a bit less precise: 67.7% instead of 70.3% in an exam with 700 questions. The exact file stays in the list.
+  [How it was made](docs/large.md#the-lighter-file), [results](docs/results.md#gpt-oss-20b).
+* **Qwen4 writes a quarter faster**: 42 tokens per second instead of 34 in the app's server, with the same eight questions one after the other, automatic power, no fan. The answers are the same, word for word. It comes from many small things:
+  * To choose a word, a program looks at all 248,320 of them. A small file beside the model now says which ones have a chance: 0.5 milliseconds instead of 3. The scores of these words come from
+    the same table as before, so nothing else changes. [How it works](docs/selection.md).
+  * The threads wait less for each other between the steps of a pass, and nothing is read twice.
+  * A guess costs less, as the network that guesses finds likely words with the same small file.
+  * If the computer has memory that nobody uses, the experts take some of it, and give it back at the first sign that another program needs it.
+* **The first word is there a quarter of a second after Enter**, before it was half a second to one second. The model reads your question word by word while you write it. If you pause at its end, it takes a twentieth of a second.
+* **gpt-oss guesses its next words, too.** Text that this model has written before was all that it could guess from, and at most 4 of 10 guesses were right. Now a network by Tencent looks at what the model has just thought and
+  proposes up to three words at once: 3 of 4 first ones are right, and of those that it is sure of 95 to 97%. The model checks every one. In texts where the guesses save less time than the network takes, it rests. [Guesses](docs/scout.md).
+* **Swift Qwen4**: UkisAI has trained Qwen4 further so that it needs fewer words for its thoughts. This changes only a few matrices, each by the product of two thin ones, so the file has 51 megabytes and uses the one of Qwen4.
+  In 12 questions with thoughts both models had all 12 right, and this one thought 21% less and was done 18% sooner. [The format](docs/format.md#a-model-that-is-another-one-plus-little) is for all models that somebody trains that way.
+* **A question about a long text in another language** gets its first word sooner. The page looks for other words for it while you are still writing: after 6 seconds instead of 8.5 with an English book of 250 pages and an Italian question.
+* A request to the server whose beginning is just being read by another one waits for that instead of reading it again.
+* The two SmolLM2 are no longer in the list of the app. Their files stay on Hugging Face.
+
 ## 3.8.0
 
 * **Conversations of a million tokens with Qwen4**, about 1,900 pages, four times as many as before, with the same weight file and in the same memory. Only the index of a long conversation stays in memory, 0.5

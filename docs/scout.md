@@ -10,7 +10,7 @@ There are two kinds, since the makers of the models went two ways.
 | model | file | the network | what it starts from | a guess is right |
 | --- | --- | --- | --- | --- |
 | Qwen4 35B | `qwen4-35b.scout`, 240 MB | one more layer, trained together with the model, by Alibaba | what the model has computed for the last word, and the word after it | 3 of 4 |
-| gpt-oss 20B | `gpt-oss-20b.scout`, 386 MB | eight layers that fill several empty places at once: DFlare, by Tencent | what seven layers of the model have made of the last 256 words and of the first 16 | 3 of 4, see below |
+| gpt-oss 20B fast | `gpt-oss-20b-fast.scout`, 386 MB | eight layers that fill several empty places at once: DFlare, by Tencent | what seven layers of the model have made of the last 256 words and of the first 16 | 3 of 4, see below |
 
 ## Several words in one go
 
@@ -25,7 +25,7 @@ Italian, at 667 places. A guess counts here if it is the word that the model has
 
 It works like this. The last word and some empty places after it go through the network together, and each place gets the word that belongs
 there. The places see each other and the conversation, but a guess does not depend on what came out for the one before it. So three words cost as
-much as one: about 5 milliseconds, a quarter of a pass.
+much as one: about 5 milliseconds, a third of a pass.
 
 What the network sees of the conversation are not the words but what the model has made of them: the states after its layers 2, 5, 8, 13, 16, 19 and
 22. Each of the eight layers mixes these seven with shares of its own and makes keys and values from the result. The engine does this once
@@ -43,11 +43,15 @@ score for every word, and the share of the best one among the first 16 says it w
 engine follows how often it was right lately in this conversation. A guess goes along if it brings more words per second than the pass does without it.
 
 If many experts have to come from the disk, the time for those of the guesses is more than what the guesses save. So this network is only used if
-the memory limit has room for four fifths of the model's file.
+the memory limit has room for four fifths of the model's file. That is why the list of models has it only for the lighter file of gpt-oss.
+
+Whoever asks it pays for the answer, also if no guess is sure enough to go along. In some texts that is so most of the time, and a warm computer, which has less power
+for wide passes, gains less from a guess. So the engine compares: what eight passes with the network promise, in words, against the passes without it that fit into the same time. If that is
+less, the network rests for 48 passes, and twice as long every time that it fails again. None of this changes a word of the answer.
 
 ## What was changed
 
-The original has 767 million weights in 16 bits, 1.5 GB. For every guess nearly all of them are read, so `gpt-oss-20b.scout` has 4 bits. They were
+The original has 767 million weights in 16 bits, 1.5 GB. For every guess nearly all of them are read, so `gpt-oss-20b-fast.scout` has 4 bits. They were
 rounded layer by layer with what goes into every matrix in answers of the model: what the rounding of one weight does wrong, those that say the same
 make up for. It has four places in place of eight, since the later ones are seldom right. The program that does it is
 [`large/flare.py`](../large/flare.py), and it takes five minutes on a laptop.
@@ -66,8 +70,8 @@ this project.
 writes one from a DFlare network, and `Session.ahead` in Python shows what it guesses:
 
 ```python
-m = zd.Model('gpt-oss-20b.zdram')
-m.flare('gpt-oss-20b.scout')
+m = zd.Model('gpt-oss-20b-fast.zdram')
+m.flare('gpt-oss-20b-fast.scout')
 with m.session(4096) as s:
     s.append(ids[:-1])
     word, score = m.select(s.ahead(ids[-1], 3), 4)   # four likely words for each of the next three places
