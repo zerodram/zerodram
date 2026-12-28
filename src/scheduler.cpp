@@ -22,6 +22,9 @@ constexpr double EXPERTS = .35; // the same if some experts come from the disk
 constexpr double OLD = 50;   // passes after which the time of a size counts less than half against newer ones of others
 constexpr double FLOW = .97; // the tokens per second of the last passes: what one counts after the next one
 constexpr int LEAN = 40;     // after so many passes with guesses comes one without them, so its time stays known
+constexpr int TRIES = 8;     // so many passes show whether a network that guesses several tokens is worth its time
+constexpr int REST = 48;     // if not, so many pass without it, and at most
+constexpr int IDLE = 384;    // so many
 constexpr int MOST = 1024;   // tokens to choose from
 constexpr int TRAIL = 64;    // the scout starts with so many tokens of a prompt
 constexpr int SPAN = 4096;   // and forgets a longer answer, a file with fewer positions sooner
@@ -264,19 +267,22 @@ void Scheduler::work() {
 }
 
 void Scheduler::admit() {
-    for (;;) {
+    for (int64_t turn = 0;;) {
         std::shared_ptr<Answer> a;
         {
             std::lock_guard<std::mutex> g(lock);
-            if (queue.empty()) return;
-            a = queue.front();
+            if (turn >= int64_t(queue.size())) return;
+            a = queue[size_t(turn)];
         }
         // The longest common beginning that need not be read again, and the seat that was idle for the longest time.
         Seat *best = nullptr, *old = nullptr;
         size_t same = 0;
+        bool soon = false;
         for (auto& s : seat) {
             if (!s->answer && (!old || s->used < old->used)) old = s.get();
             if (s->owner != a->owner) continue;
+            soon |= s->answer && !s->answer->o.limit && s->tokens.size() <= a->tokens.size() &&
+                    std::equal(s->tokens.begin(), s->tokens.end(), a->tokens.begin());
             size_t n = size_t(std::mismatch(s->tokens.begin(),
                                                   s->tokens.begin() + int64_t(std::min(s->fed, a->tokens.size() - 1)),
                                                   a->tokens.begin())
@@ -291,7 +297,7 @@ void Scheduler::admit() {
         if (a->o.look) {
             {
                 std::lock_guard<std::mutex> g(lock);
-                queue.pop_front();
+                queue.erase(queue.begin() + turn);
             }
             a->numbers.reused = int(same);
             if (shelf) a->numbers.reused = std::max(a->numbers.reused, shelf->find(a->tokens, limits.alone ? nullptr : &a->name).tokens);
@@ -300,12 +306,18 @@ void Scheduler::admit() {
             a->more.notify_all();
             continue;
         }
+        // Another request reads exactly what this one begins with, and ends there. Nothing of that is computed twice.
+        if (soon) {
+            if (a->o.limit) Power::hurry(10);
+            turn++;
+            continue;
+        }
         // All are busy.
         bool room = seat.size() < size_t(limits.sessions);
         if (!room && !old) return;
         {
             std::lock_guard<std::mutex> g(lock);
-            queue.pop_front();
+            queue.erase(queue.begin() + turn);
         }
         a->numbers.wait = now() - a->start;
         if (a->o.limit) Power::hurry(10);
@@ -363,6 +375,7 @@ void Scheduler::admit() {
         s->tokens.clear();
         s->echo.clear();
         std::fill(std::begin(s->ease), std::end(s->ease), 0.);
+        s->worth = s->tried = s->rest = s->pause = 0;
         for (int64_t t : a->tokens) s->push(t);
         a->tokens.clear();
         a->numbers.reused = int(same);
@@ -569,6 +582,8 @@ void Scheduler::weigh(std::vector<Plan>& plan, int others) {
                 most = gain;
                 write = length;
                 use = i;
+                brings = tokens;
+                takes = time;
             }
             if (i == list.size()) break;
             if (length && plan[list[i].second].write) continue;
@@ -729,11 +744,12 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
     for (const Plan& p : plan) {
         p.s->idea.clear();
         const int count = std::min({p.most, p.deep, f.places - 1});
-        if (count < 1) continue;
+        if (count < 1 || (p.s->rest && p.s->rest--)) continue;
         on.push_back({p.s, count});
         rows += size_t(count);
     }
     if (on.empty()) return;
+    const double start = now();
     std::vector<float> h(rows * D), score(rows * BEST);
     std::vector<uint32_t> id(score.size());
     for (const auto& [s, count] : on) {
@@ -741,6 +757,8 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
         row += size_t(count);
     }
     need(!zd_select(m, h.data(), int(rows), BEST, 0, id.data(), score.data()), zd_error());
+    const double each = (now() - start) / double(on.size());
+    step = step > 0 ? step + .1 * (each - step) : each;
     row = 0;
     for (const auto& [s, count] : on) {
         for (int i = 0; i < count; i++) {
@@ -753,6 +771,19 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
         }
         row += size_t(count);
     }
+}
+
+// Does the network bring more than its time costs? In some texts hardly any guess is sure enough, and a warm computer has less power for
+// passes with more rows.
+void Scheduler::judge(Seat& s) const {
+    const double more = brings - (takes + step) / (cost(1) + glance);
+    s.worth += (more - s.worth) / std::min(++s.tried, 2 * TRIES);
+    if (s.tried < TRIES) return;
+    if (s.worth < 0) {
+        s.rest = s.pause = std::clamp(2 * s.pause, REST, IDLE);
+        s.worth = s.tried = 0;
+    } else if (s.tried > 4 * TRIES)
+        s.pause = 0;
 }
 
 void Scheduler::alone(const char* error) {
@@ -886,6 +917,7 @@ void Scheduler::pass() {
                 p.write = std::min({most, deep, AHEAD});
         }
         weigh(plan, int(std::min<size_t>(others, ROWS)));
+        if (far && !others && plan.size() == 1 && !plan[0].s->idea.empty()) judge(*plan[0].s);
         // Go on without it.
         if (draft) try {
                 write_ahead(plan);

@@ -169,6 +169,11 @@ private:
         Echo echo;
         double ease[4] = {}; // [3]: those of the scout that come from its own state, and all after the first one of a network
 
+        // Whether the network that guesses several tokens at once is worth its time here: what a pass with it brings, in tokens, against as
+        // many passes without it as fit into the same time. If it is not, it rests for so many passes, longer every time.
+        double worth = 0;
+        int tried = 0, rest = 0, pause = 0;
+
         void push(int64_t token) {
             tokens.push_back(token);
             echo.push(tokens);
@@ -241,6 +246,7 @@ private:
     void write_ahead(std::vector<Plan>&);
     void look_ahead(const std::vector<Plan>&);
     void look_far(const std::vector<Plan>&);
+    void judge(Seat&) const;
     void alone(const char* error); // goes on without a draft model or a scout
     double cost(int rows) const;
     double flow() const { return passed > 0 ? flown / passed : 0; } // tokens per second, 0: not known yet
@@ -263,6 +269,7 @@ private:
     int64_t passes = 0, timed[16] = {}; // all, and at which one a time was measured last
     double flown = 0, passed = 0;       // tokens of the last passes, and seconds for them. Older ones count less
     int lean = 0;                       // passes with guesses since the last one without
+    double brings = 0, takes = 0;       // the tokens that the last choice of guesses promised, and its time without that of who made them
     int wide = 7; // look for so many guesses for an answer, more than were worth a try lately
     double levelled = 0; // when the memory was compared with the limit
     // Results of a pass, and the best tokens after its rows. Kept, so the heap stays small.

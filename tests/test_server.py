@@ -195,6 +195,19 @@ class Server(unittest.TestCase):
             self.assertEqual(cached(other), 0)
             self.assertEqual(first['choices'], other['choices'])
 
+    def test_while_it_is_read(self):
+        """A question whose beginning is still being read by another request waits for that. Nothing is read twice, and the answer is the same."""
+        text, early = 'Some words that are known before the question. ' * 300, []
+        read = dict(messages=[dict(role='user', content=text)], max_tokens=0, continue_final_message=True, user='hasty')
+        reader = threading.Thread(target=lambda: early.append(self.json(read)))
+        reader.start()
+        while reader.is_alive() and not self.get('/health')['sessions']['active']:
+            time.sleep(.001)
+        got = self.json(self.ask(text + TEXT[0], temperature=0, user='hasty'))
+        reader.join()
+        self.assertGreater(got['usage']['prompt_tokens_details']['cached_tokens'], early[0]['usage']['prompt_tokens'] - 20)
+        self.assertEqual(got['choices'], self.json(self.ask(text + TEXT[0], temperature=0, user='calm'))['choices'])
+
     def test_open_message(self):
         """A question that is still being written can be read. The whole one goes on from there, and gets the same answer."""
         text = 'Some words that are known before the question. ' * 6
