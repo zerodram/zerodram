@@ -30,5 +30,12 @@ def back(l0=20, T=150):
             for l in range(l0, L): y = forward(A[l], t, y)[0]
             r.append(score(y))
         print(f'step {size_}: change {(r[0] - r[1]) / 2:.5g}, by the way back {float((G[0] * d).sum()):.5g}')
-test()
+def weights():
+    """The weights of an expert against a plain way to read them"""
+    f = Files(); a = Layer(f, 5); value = torch.tensor([0, .5, 1, 1.5, 2, 3, 4, 6, 0, -.5, -1, -1.5, -2, -3, -4, -6], device=dev)
+    for b, s in a.part: x = torch.stack([b[3] & 15, b[3] >> 4], -1).flatten(-2).long(); want = (value[x] * torch.exp2(s[3].float() - 127)[..., None]).flatten(-2); print('weights of an expert:', bool((unpack(b[3], s[3]).float() == want).all()), float(want.abs().max()))
+    torch.cuda.synchronize(); t = time.time()
+    for _ in range(100): unpack(b[3], s[3])
+    torch.cuda.synchronize(); print(f'{(time.time() - t) * 10:.3f} ms for a matrix of 8.3 million')
+test(); weights()
 if len(sys.argv) > 1: back()

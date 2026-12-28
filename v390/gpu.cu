@@ -9,18 +9,11 @@ constexpr int C = 32, ROWS = 64, KINDS = 16;
 
 // blocks [groups][16]: 32 codes of 4 bits, the first one in the low half; scales [groups]: powers of two + 127. out [groups][32]
 __global__ void unpack_(const uint8_t* blocks, const uint8_t* scales, __half* out, int64_t groups) {
-    static const __device__ float value[8] = {0, .5f, 1, 1.5f, 2, 3, 4, 6};
-    const int64_t g = int64_t(blockIdx.x) * blockDim.x + threadIdx.x;
-    if (g >= groups) return;
-    const float by = exp2f(float(scales[g]) - 127.f);
-    const uint32_t* w = reinterpret_cast<const uint32_t*>(blocks + 16 * g);
-    for (int i = 0; i < 4; i++) {
-        const uint32_t x = w[i];
-        for (int j = 0; j < 8; j++) {
-            const uint32_t c = x >> 4 * j & 15;
-            const float v = value[c & 7] * by;
-            out[32 * g + 8 * i + j] = __float2half(c & 8 ? -v : v);
-        }
+    const int lane = threadIdx.x & 31, word = lane >> 3, shift = 4 * (lane & 7);  // 32 threads write a group together
+    for (int64_t g = (int64_t(blockIdx.x) * blockDim.x + threadIdx.x) >> 5; g < groups; g += int64_t(gridDim.x) * blockDim.x >> 5) {
+        const uint32_t c = reinterpret_cast<const uint32_t*>(blocks)[4 * g + word] >> shift & 15;
+        const float v = float(0xC8643210u >> 4 * (c & 7) & 15) * .5f * __uint_as_float(uint32_t(scales[g]) << 23);  // 0 .5 1 1.5 2 3 4 6
+        out[32 * g + lane] = __float2half(c & 8 ? -v : v);
     }
 }
 
@@ -124,7 +117,7 @@ __global__ void settle_(Job j) {
 }
 
 extern "C" int unpack(const uint8_t* blocks, const uint8_t* scales, void* out, int64_t groups) {
-    unpack_<<<unsigned((groups + 255) / 256), 256>>>(blocks, scales, static_cast<__half*>(out), groups);
+    unpack_<<<640, 256>>>(blocks, scales, static_cast<__half*>(out), groups);
     return int(cudaGetLastError());
 }
 
