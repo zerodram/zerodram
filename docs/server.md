@@ -251,7 +251,7 @@ And there is the engine itself:
 
 | address | meaning |
 | --- | --- |
-| `GET /health` | memory, sessions and work of the engine. In `memory`, `process` is what the process takes now, and `returned` what the engine has given back of its buffer because other programs needed it |
+| `GET /health` | memory, sessions and work of the engine. In `memory`, `process` is what the process takes now, `besides` how much of the weight file it holds on top of the limit while nobody else needs that memory ([how](large.md)), and `returned` what the engine has given back of its buffer because other programs needed it |
 | `GET /engine` | the same, with the model and the settings. `context`: the longest conversation in tokens, `longest`: the longest that the model and the memory allow |
 | `POST /engine` | changes any of `model` (a file of the folder), `memory` in bytes (0: automatic), `prefer`, `skip`, `threads`, `context`, `power` (`full`, `auto`, `cool`). The answer is that of `GET /engine` |
 | `GET /engine/models` | the weight files in the folder |

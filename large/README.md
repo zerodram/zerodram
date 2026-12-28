@@ -93,5 +93,19 @@ python gptoss.py make model gpt-oss-20b.zdram inputs.npz
 python gptoss.py check model gpt-oss-20b.zdram texts.npz        # arrays of tokens: its answers and those of the original
 ```
 
+**Two small files that go with a model** need only numpy and the engine. They lie beside `NAME.zdram`, have its name, and belong to exactly
+this file. `sieve.py` makes the rough copy of the token table with which the engine finds the likely next words quickly
+([docs/selection.md](../docs/selection.md)). `flare.py` makes the file that guesses several words at once for gpt-oss-20b, from a network that
+Tencent has published for this ([docs/scout.md](../docs/scout.md)):
+
+```bash
+python sieve.py qwen4-35b.zdram qwen4-35b.sieve answers/*.txt                         # two minutes, 4 GB of memory more than the model
+hf download AngelSlim/Gpt-oss-20b-dflare --local-dir net
+python flare.py gpt-oss-20b.zdram net inputs.npz gpt-oss-20b.scout answers/*.txt      # five minutes. inputs.npz: from `gptoss.py measure`
+```
+
+Both take texts like those that the model writes, best of all its own answers: 10,000 words are enough for `sieve.py`, 24,000 for `flare.py`. At the
+end `sieve.py` tells how often the file misses a word that could be drawn.
+
 `compress.py compare model --data texts.npz --file qwen3-30b.zdram` lets the engine itself answer the test texts, and with `--gguf FILE`
 it measures GGUF files. `--after 4` takes other texts than `run` does.
