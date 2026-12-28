@@ -9,6 +9,7 @@
 #include "branched.hpp"
 #include "flow.hpp"
 #include "quads.hpp"
+#include "unit.hpp"
 #include <numeric>
 #ifdef __APPLE__
 #include <fcntl.h>
@@ -704,25 +705,88 @@ struct Hybrid : Branched {
         // With few rows, every thread searches a part of the index.
         const int T = z.pool.size(), parts = F4 >= FEW * T / 2 ? 1 : std::clamp(leaves / 32, 1, 2 * T), bunches = (F4 + FEW - 1) / FEW;
         if (bests.size() < size_t(F4 * parts)) bests.resize(size_t(F4 * parts));
-        z.pool.run(bunches * parts, [&](int i, int) {
+        const auto keys = [&](int row) { return (line[size_t(far[size_t(row)])].pos + 1) / GROUP; };
+        // The products of some rows of one text with eight leaves, by the matrix unit, or one row after the other.
+        const auto search = [&](int i, bool unit) {
             const int from = i / parts * FEW, to = std::min(F4, from + FEW), low = leaves * (i % parts) / parts, high = leaves * (i % parts + 1) / parts;
-            for (int j = from; j < to; j++) bests[size_t(j * parts + i % parts)].begin(reach);
-            for (int e = high; e > low; e -= LINE)
-                for (int j = from; j < to; j++) {
-                    const Line& q = line[size_t(far[size_t(j)])];
-                    const Flow& past = flow(q.s);
-                    const int all = (q.pos + 1) / GROUP;
-                    Top& best = bests[size_t(j * parts + i % parts)];
-                    for (int k = std::min(e, (all + Leaf::KEYS - 1) / Leaf::KEYS); k-- > std::max(low, e - LINE);) {
-                        float score[Leaf::KEYS];
-                        for (int c = 0; c < fours; c++) {
-                            const size_t at = size_t((j * fours + c) * ASKS);
-                            past.leaf(p, k).scores(&queries[at * size_t(UNIT)], &weigh[at], c, score);
-                        }
-                        best.add(score, std::min(Leaf::KEYS, all - k * Leaf::KEYS), k * Leaf::KEYS);
-                    }
+            const auto best = [&](int j) -> Top& { return bests[size_t(j * parts + i % parts)]; };
+            const auto query = [&](int j, int c) { return size_t((j * fours + c) * ASKS); };
+            const auto add = [&](int j, int k, const float* score) { best(j).add(score, std::min(Leaf::KEYS, keys(j) - k * Leaf::KEYS), k * Leaf::KEYS); };
+            for (int j = from; j < to; j++) best(j).begin(reach);
+            const auto text = [&](int j) -> const Flow& { return flow(line[size_t(far[size_t(j)])].s); };
+            for (int j = from + 1; j < to; j++) unit &= &text(j) == &text(from);
+            const auto slowly = [&](int j, int e) {
+                for (int k = std::min(e, (keys(j) + Leaf::KEYS - 1) / Leaf::KEYS); k-- > std::max(low, e - LINE);) {
+                    float score[Leaf::KEYS];
+                    for (int c = 0; c < fours; c++) text(j).leaf(p, k).scores(&queries[query(j, c) * size_t(UNIT)], &weigh[query(j, c)], c, score);
+                    add(j, k, score);
                 }
-        });
+            };
+            if (unit && fours == 1) {
+                constexpr int SOME = Flow::Shape::LEAVES, TRIES = 16; // blocks of the index that show what a good score is
+                static_assert(FEW * ASKS == R);
+                alignas(64) uint8_t packed[R * UNIT];
+                alignas(64) int32_t sum[SOME][FEW][ASKS][Leaf::KEYS];
+                m.isa->pack(reinterpret_cast<const uint8_t*>(&queries[query(from, 0) * size_t(UNIT)]), (to - from) * ASKS, size_t(UNIT), packed);
+                const auto products = [&](int at, int end) {
+                    const Leaf* const leaf = &text(from).leaf(p, at);
+                    m.isa->search(packed, size_t(UNIT), leaf->key[0][0], sizeof(Leaf), size_t(end - at), sum[0][0][0]);
+                    return leaf;
+                };
+                const int least = keys(from) / Leaf::KEYS / SOME; // blocks that are full for all rows
+                const bool tries = parts == 1 && least * SOME * Leaf::KEYS > 16 * reach;
+                if (tries) {
+                    constexpr int KEYS = TRIES * SOME * Leaf::KEYS;
+                    thread_local std::vector<float> score;
+                    score.resize(size_t(FEW * KEYS));
+                    for (int t = 0; t < TRIES; t++) {
+                        const int at = int((int64_t(2 * t + 1) * least) / (2 * TRIES)) * SOME;
+                        const Leaf* const leaf = products(at, at + SOME);
+                        for (int j = from; j < to; j++)
+                            for (int k = 0; k < SOME; k++)
+                                leaf[k].weigh(sum[k][j - from], &weigh[query(j, 0)], false, &score[size_t(((j - from) * TRIES + t) * SOME + k) * Leaf::KEYS]);
+                    }
+                    for (int j = from; j < to; j++) best(j).begin(reach, about(&score[size_t((j - from) * KEYS)], KEYS, 8 + int(int64_t(reach) * KEYS * 3 / 2 / keys(j))));
+                }
+                int top = 0; // others may be longer
+                for (int j = from; j < to; j++) top = std::max(top, (keys(j) + Leaf::KEYS - 1) / Leaf::KEYS);
+                for (int e = std::min(high, top), at; e > low; e = at) {
+                    at = std::max(low, (e - 1) / SOME * SOME);
+                    const Leaf* const leaf = products(at, e);
+                    for (int j = from; j < to; j++)
+                        for (int k = std::min(e, (keys(j) + Leaf::KEYS - 1) / Leaf::KEYS); k-- > at;) {
+                            float score[Leaf::KEYS];
+                            leaf[k - at].weigh(sum[k - at][j - from], &weigh[query(j, 0)], false, score);
+                            add(j, k, score);
+                        }
+                }
+                for (int j = from; j < to; j++)
+                    if (tries && !best(j).enough()) {
+                        best(j).begin(reach);
+                        for (int e = high; e > low; e -= LINE) slowly(j, e);
+                    }
+                return;
+            }
+            for (int e = high; e > low; e -= LINE)
+                for (int j = from; j < to; j++) slowly(j, e);
+        };
+        if (m.isa->search && F4 >= FEW) {
+            // The fast cores share a unit that is faster than all of them without it. So the slow ones wait if there are any.
+            std::atomic<int> next{0};
+            std::atomic<bool> quick{false};
+            z.pool.run(T, [&](int, int) {
+                for (int i, wait = 0; (i = next.load(std::memory_order_relaxed)) < bunches * parts;) {
+                    const Unit now(true, slow);
+                    if (now.quick) quick.store(true, std::memory_order_relaxed);
+                    if (!now.use && (quick.load(std::memory_order_relaxed) || ++wait < 100)) {
+                        doze(next, i);
+                        continue;
+                    }
+                    if ((i = next.fetch_add(1, std::memory_order_relaxed)) < bunches * parts) search(i, now.use);
+                }
+            });
+        } else
+            z.pool.run(bunches * parts, [&](int i, int) { search(i, false); });
         z.pool.run(F4, [&](int j, int) {
             thread_local std::vector<int> best;
             const int r = far[size_t(j)], pos = line[size_t(r)].pos, tail = (pos + 1) / GROUP * GROUP;
@@ -746,6 +810,7 @@ struct Hybrid : Branched {
     std::vector<int8_t> queries; // of the index, and the scales of these
     std::vector<float> weigh;
     std::vector<Top> bests;
+    std::atomic<bool> slow{false}; // one of the slow cores uses their matrix unit
 
     // Finds the parts of the records that the rows from `from` on see, and reads those that are in a file. Returns the first row that
     // has to wait because there are too many. Rows of a text lie together, but in the last layer some are missing.

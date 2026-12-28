@@ -3,6 +3,7 @@
 #pragma once
 #include "blocks.hpp"
 #include "soft.hpp"
+#include "unit.hpp"
 
 namespace zd {
 namespace {
@@ -84,25 +85,11 @@ struct Gaze {
         return most;
     }
 
-    // Every group of cores has one matrix unit. That of the slow ones is no faster than two of them without it, so only one
-    // uses it.
-    struct Unit {
-        std::atomic<bool>* taken = nullptr;
-        bool use;
-        Unit(const Isa& isa, std::atomic<bool>& slow) : use(isa.match) {
-            if (!use || !Power::slow()) return;
-            use = !slow.exchange(true, std::memory_order_acquire);
-            if (use) taken = &slow;
-        }
-        ~Unit() {
-            if (taken) taken->store(false, std::memory_order_release);
-        }
-    };
     std::atomic<bool> slow{false};
 
     // The products of 32 queries in two halves with `panels` of keys, without the last `less` bits.
     void match(const uint8_t* query, int size, const int8_t* key, int panels, int less, int16_t* o) {
-        const Unit now(isa, slow);
+        const Unit now(isa.match, slow);
         for (int i = 0; i < 2; i++)
             (now.use ? isa.match : soft_match)(query + size_t(i * R) * size_t(size), size_t(size), key, size_t(panels), less, o + i * R * R / 2);
     }
@@ -179,7 +166,7 @@ struct Gaze {
             for (int d = 0; d < hd / R; d++) {
                 const int8_t* const values = q.val + size_t(d) * q.half;
                 {
-                    const Unit now(isa, slow);
+                    const Unit now(isa.blend, slow);
                     (now.use ? isa.blend : soft_blend)(o.weights.low, values, o.weights.panel, o.weights.count, acc);
                 }
                 for (int i = 0; i < k; i++) {

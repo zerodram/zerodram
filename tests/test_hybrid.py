@@ -82,6 +82,21 @@ class Hybrid(unittest.TestCase):
                 history(self, m, ids, want, np.random.default_rng(number), 2 if way[2] else 5)
                 self.assertEqual(m.stats()['weights_held'] > 0, way[2] > 0 or synthetic.PACKED)
 
+    def test_search(self):
+        """Many rows that go through the index together find the same groups as every row alone. They guess what a good score is."""
+        path, ids = self.model(seed=12, positions=4096), tokens(12, 3500)
+        want = None
+        for threads, flags, step in (1, zd.SCALAR, 25), (0, 0, 256), (0, 0, 60), (3, zd.NEON, 200):
+            with self.subTest(step=step), zd.Model(path, threads, flags) as m, m.session(3500) as s, m.session(3500) as whole:
+                got = np.concatenate([zd.run([(s, ids[i:i + step])])[0] for i in range(0, 3500, step)])
+                want = got if want is None else want
+                self.assertTrue(same(got, want))
+                self.assertTrue(same(whole.append(ids), want[-1]))
+                with m.session(3500) as short:  # next to a longer one
+                    short.append(ids[:900])
+                    s.rewind(3000)
+                    self.assertTrue(same(np.concatenate(zd.run([(s, ids[3000:3100]), (short, ids[900:1000])])), np.concatenate([want[3000:3100], want[900:1000]])))
+
     def test_old_part_in_a_file(self):
         """With a memory limit, the old part of a long conversation is in a file. That changes no result, also not after cuts and in copies."""
         path, ids, size = self.model(seed=9, positions=32768), tokens(9, 16000), 16000

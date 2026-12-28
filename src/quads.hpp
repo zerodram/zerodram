@@ -4,6 +4,7 @@
 #include "port.hpp"
 #include "unroll.hpp"
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -242,6 +243,10 @@ struct Leaf {
                 _mm_storeu_si128(reinterpret_cast<__m128i*>(sum[j] + h), _mm_hadd_epi32(_mm256_castsi256_si128(s[j]), _mm256_extracti128_si256(s[j], 1)));
         }
 #endif
+        weigh(sum, own, more, o);
+    }
+    // The same if somebody has the products already.
+    void weigh(const int32_t (*sum)[KEYS], const float* own, bool more, float* o) const {
         for (int i = 0; i < KEYS; i += 4) {
             const float32x4_t by = vld1q_f32(scale + i);
             float32x4_t v = more ? vld1q_f32(o + i) : vdupq_n_f32(0);
@@ -254,6 +259,20 @@ struct Leaf {
 
 // The numbers of the `most` largest of many scores >= 0, which come from the last one to the first one. Of equal ones the first are
 // taken.
+// A score that about `rank` of n others reach. It costs little and is not exact.
+inline float about(const float* score, int n, int rank) { // n: a multiple of 4
+    float32x4_t top = vdupq_n_f32(0);
+    for (int i = 0; i < n; i += 4) top = vmaxq_f32(top, vld1q_f32(score + i));
+    float at = 0;
+    for (float step = vmaxvq_f32(top) / 2, i = 0; i < 8; i++, step /= 2) {
+        const float32x4_t v = vdupq_n_f32(at + step);
+        int32x4_t count = vdupq_n_s32(0);
+        for (int k = 0; k < n; k += 4) count = vsubq_s32(count, vreinterpretq_s32_u32(vcgeq_f32(vld1q_f32(score + k), v)));
+        if (vaddvq_s32(count) >= rank) at += step;
+    }
+    return at;
+}
+
 class Top {
     std::vector<uint64_t> all; // the score, and the number so that a smaller one is better
     size_t n = 0, most = 0;
@@ -268,30 +287,34 @@ class Top {
     }
 
 public:
-    void begin(int count) {
+    // least: only those from this score on are of interest. If there are not enough() of them in the end, it was too high.
+    void begin(int count, float least = -1) {
         most = size_t(count);
         n = 0;
-        low = -1;
+        low = least;
         all.resize(4 * most + 2 * Leaf::KEYS);
     }
+    bool enough() const { return n >= most; }
 
     void add(const float* score, int count, int first) { // up to 32
-        float high = -1;
-#ifdef __aarch64__
-        if (count == Leaf::KEYS) {
-            float32x4_t v = vld1q_f32(score);
-            for (int i = 4; i < count; i += 4) v = vmaxq_f32(v, vld1q_f32(score + i));
-            high = vmaxvq_f32(v);
-        } else
-#endif
-            for (int i = 0; i < count; i++) high = std::max(high, score[i]);
-        if (high < low) return;
-        for (int i = 0; i < count; i++) {
+        const auto keep = [&](int i) {
             uint32_t bits;
             std::memcpy(&bits, score + i, 4);
-            all[n] = uint64_t(bits) << 32 | ~uint32_t(first + i);
-            n += score[i] >= low;
-        }
+            all[n++] = uint64_t(bits) << 32 | ~uint32_t(first + i);
+        };
+#ifdef __aarch64__
+        if (count == Leaf::KEYS) {
+            const float32x4_t v = vdupq_n_f32(low);
+            const auto eight = [&](int i) { return vuzp1q_u16(vreinterpretq_u16_u32(vcgeq_f32(vld1q_f32(score + i), v)), vreinterpretq_u16_u32(vcgeq_f32(vld1q_f32(score + i + 4), v))); };
+            for (int i = 0; i < count; i += 16) { // four bits for each of 16
+                const uint8x16_t in = vuzp1q_u8(vreinterpretq_u8_u16(eight(i)), vreinterpretq_u8_u16(eight(i + 8)));
+                uint64_t bits = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(in), 4)), 0) & 0x1111111111111111;
+                for (; bits; bits &= bits - 1) keep(i + std::countr_zero(bits) / 4);
+            }
+        } else
+#endif
+            for (int i = 0; i < count; i++)
+                if (score[i] >= low) keep(i);
         if (n > 4 * most) trim();
     }
 
