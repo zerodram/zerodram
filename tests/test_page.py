@@ -131,6 +131,38 @@ let typed = 0;
   console.log(JSON.stringify(out));
 })();
 '''
+# A question that the model reads while it is still being written.
+WRITTEN = r'''
+(async () => {
+  const words = JSON.parse(require('fs').readFileSync(0)), asked = [], out = {asked}, pause = ms => new Promise(f => setTimeout(f, ms));
+  globalThis.fetch = async (path, o) => {
+    const b = JSON.parse(o.body);
+    asked.push([b.messages.map(m => m.content), b.max_tokens, b.continue_final_message, b.store]);
+    return new Response('data: [DONE]\n\n');
+  };
+  engine = {settings: {context: 65536}, model: {file: 'a', thoughts: 'choice'}};
+  talk = fresh();
+  const type = async text => {
+    for (const letter of text) {
+      box.value += letter;
+      box.oninput();
+      await pause(2);
+    }
+  };
+  await type(words[0]);
+  out.typed = asked.length;
+  await pause(400);
+  out.still = asked.length;
+  await pause(300); // nothing is asked twice
+  await type(words[1]);
+  await pause(400);
+  const all = JSON.stringify([{role: 'user', content: box.value}]);
+  out.fits = [covers(all, {text: all}), covers(all, {text: JSON.stringify([{role: 'user', content: words[0]}])}), covers(all, {text: JSON.stringify([{role: 'user', content: 'Else'}])})];
+  out.needed = [['What', []], ['Else', []], [undefined, []], ['What', [1]]].map(([draft, parts]) => needed(box.value, {draft, parts}, {parts: []}));
+  clearTimeout(foresee.wait);
+  console.log(JSON.stringify(out));
+})();
+'''
 SIGHT = r'''
 (async () => {
   const {names, picture, note} = JSON.parse(require('fs').readFileSync(0)), calls = [], none = new AbortController().signal, x = fresh();
@@ -313,10 +345,15 @@ class Page(unittest.TestCase):
         self.assertEqual({x for x in re.findall(r'https?://[\w.]+', (text[:a] + text[b:]).replace(link, ''))}, {'http://www.w3.org'})
 
     def run_script(self, end, data, talks=False):
-        """The functions of the page that need no browser, then end. talks: with those for conversations."""
-        script = re.search('<script>(.*)</script>', page(), re.S)[1]
+        """The functions of the page that need no browser, then end. talks: with those for conversations, and 'writing': with what happens while
+        somebody writes."""
+        script, around = re.search('<script>(.*)</script>', page(), re.S)[1], AROUND if talks else BEGIN
         last = script.index('// While somebody writes') if talks else script.index('// ---', script.index('function extracts('))
-        script = (AROUND if talks else BEGIN) + "const navigator = {language: 'en'};" + script[:last] + end
+        if talks == 'writing':
+            around = around.replace('[foresee, awake, folded] = Array(3)', '[awake, folded, tell, size, buttons, send] = Array(6)').replace('let early = null;', 'const box = {value: ""}, shopping = () => false; document.getElementById = () => box;')
+            key = script.index("$('text').oninput = ")
+            end, last = script[key:script.index("$('text').onkeydown = ")] + end, script.index('// Is there no room for this question')
+        script = around + "const navigator = {language: 'en'};" + script[:last] + end
         r = subprocess.run(['node', '-e', script], input=json.dumps(data), capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr[-3000:])
         return json.loads(r.stdout)
@@ -530,6 +567,23 @@ class Page(unittest.TestCase):
         self.assertEqual(out['sent'], [' lighthouse, keeper'] * 2 + [2])
         self.assertEqual((out['left'], out['stopped'], out['enough']), (['AbortError', 3], 1, ''))
         self.assertEqual(out['asked'], [strange[1], strange[3], strange[1]])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_a_question_while_it_is_written(self):
+        """The model reads the finished words. After a pause it reads all of it and what comes before an answer. Nothing twice."""
+        words = ['What does a lighthouse', ' keeper do in winter?']
+        out = self.run_script(WRITTEN, words, 'writing')
+        texts, asked = [m[-1] for m, *_ in out['asked']], out['asked']
+        self.assertTrue(all(len(m) == 1 and most == 0 and store is False for m, most, _, store in asked), asked)
+        self.assertGreater(out['typed'], 1)
+        for text, (_, _, open, _) in zip(texts, asked):
+            if open:  # its last word is complete
+                self.assertRegex(' '.join(words).replace('  ', ' ') + ' ', '^' + re.escape(text) + r'\s')
+        self.assertEqual(asked[out['still'] - 1][0::2], [[words[0]], False])
+        self.assertEqual(asked[-1][0::2], [[''.join(words)], False])
+        self.assertEqual([open for *_, open, _ in asked].count(False), 2)
+        self.assertEqual(len({(t, a[2]) for t, a in zip(texts, asked)}), len(asked))
+        self.assertEqual((out['fits'], out['needed']), ([True, True, False], [True, False, True, False]))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_growing(self):

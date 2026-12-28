@@ -1926,11 +1926,13 @@ async function count(x, at = x.at) {
 let early = null; // {x, up, parts: what it has read of the files for the next message, run: what it is reading, rate: tokens per second}
 const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, settings.system]);
 const covers = (text, e) => text.startsWith(e.text.slice(0, -3)); // all but "}]
+const needed = (text, run, me) => run.parts.length === me.parts.length && text.startsWith(run.draft || ''); // it reads only the chat and the beginning of this question
 const hurried = text => { // the words of a question that is being written, if they say something already
   const words = [...new Set(stems(/[\p{L}\p{N}]$/u.test(text) && Date.now() - typed < 400 ? text.replace(/[\p{L}\p{N}]+$/u, '') : text))].filter(w => !VAGUE.has(w));
   return (words.length > 1 || words.length && Date.now() - typed > 900) && !wish(text) ? words.join() : '';
 };
-let typed = 0;
+let typed = 0, pace = 150; // when the last letter came, and the usual time between two, in ms
+const quiet = () => Math.min(900, Math.max(300, 2.5 * pace)); // after so long a question may be complete
 const TINY = 600; // letters that the model reads at once anyway
 const long = messages => JSON.stringify(messages).length > TINY || messages.some(m => area(m.content));
 const along = run => run?.progress ? Math.max(0, Math.min(1, 1 - (run.progress.total - run.progress.done) / Math.max(1, run.size))) : 0; // how much of what is new, 0 to 1
@@ -1993,11 +1995,13 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
     run.block = parts.length > 0;
     run.last = heavy(open) <= load(parts) || room - load(parts) < .2 * BLOCK;
   }
-  // A long text that somebody has pasted, if nothing can come before it any more.
+  // The question itself, as far as it is written, if nothing can come before it any more. Its last word may still grow. After a pause it may be complete.
   let draft = '';
   if (!parts.length && !open.length && !gone.length && !settings.web && (mine.length ? mine.every(f => f.ready) : !all.length)) {
-    const whole = $('text').value.trimStart(), end = Math.max(whole.lastIndexOf(' '), whole.lastIndexOf('\n')), known = me.draft && whole.startsWith(me.draft) ? me.draft.length : 0;
-    if (end - known > 600) draft = whole.slice(0, end);
+    const whole = $('text').value.trimStart(), late = endless(all), ends = Date.now() - typed > quiet() - 20 && !late, end = ends ? whole.length : Math.max(whole.lastIndexOf(' '), whole.lastIndexOf('\n'), 0);
+    const now = whole.slice(0, end).trimEnd(), known = me.draft && now.startsWith(me.draft) ? me.draft.length : 0;
+    if (now.length - known > (late ? 600 : 0) || ends && now && me.ends !== now) draft = now;
+    run.ends = ends && draft;
   }
   if (run.stop.signal.aborted || !parts.length && me.read && !draft) return;
   run.parts = [...me.parts, ...parts];
@@ -2008,21 +2012,21 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   await visible(x, up, false, run.stop.signal);
   const talked = () => [...history(x, up), {role: 'user', content: papers(run.parts, !draft) + draft}];
   run.text = JSON.stringify(talked());
-  if (parts.length || long(talked())) {
+  if (parts.length || draft || long(talked())) {
     tell();
     awake();
     run.start = performance.now();
     const r = await remembered(x, up, run.stop.signal, () => {
       const messages = talked();
       run.text = JSON.stringify(messages);
-      return call('/v1/chat/completions', {messages, continue_final_message: true, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...(!shelve && {store: false}), ...effort()}, run.stop.signal);
+      return call('/v1/chat/completions', {messages, continue_final_message: !run.ends, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...(!shelve && {store: false}), ...effort()}, run.stop.signal);
     });
     for await (const j of events(r)) if (j.progress) (run.progress = j.progress, run.show ? run.show() : tell());
     if (run.size - past > .5 * BLOCK) me.rate = (run.size - past) / (performance.now() - run.start) * 1000;
   }
   me.parts = run.parts;
   if (shelve) me.shelved = far;
-  if (draft) me.draft = draft;
+  if (draft) (me.draft = draft, me.ends = run.ends);
   me.read = me.again = true;
 }
 async function catchUp(text, me, n) { // waits for the rest if the question begins like this
@@ -2114,7 +2118,7 @@ async function answer(x, up, first, more) { // more: this answer goes on
     if (n.problem || next(x) || n.halt) return;
     const go = up.up && spilt(n) && settings.press;
     if (!go && !n.cut && onward(x, up, n)) return;
-    count(x).catch(() => {}).then(() => live.size || pressing ? 0 : go ? further(x, up, n) : (tend(x), books(x, x.at).length && foresee()));
+    count(x).catch(() => {}).then(() => live.size || pressing ? 0 : go ? further(x, up, n) : (tend(x), (books(x, x.at).length || $('text').value.trim()) && foresee()));
   });
   return wait;
 }
@@ -2170,7 +2174,7 @@ function send() {
   // needed from the beginning.
   const ours = early?.x === talk && early.id === placed(talk), text = $('text').value.trimStart();
   const need = ({parts, draft = ''}) => lacks(same.size ? [...same.keys()] : early.old, text, seen(talk, talk.at, parts), parts) + tokens(text.slice(text.startsWith(draft) ? draft.length : 0)) + 20;
-  const soon = ours && run?.text && lefts(run) + lasts(need(run)) < lasts(need(early) + (early.read ? 0 : total(talk, talk.at))), read = ours ? soon ? run.parts : early.parts : [];
+  const soon = ours && run?.text && (needed(text, run, early) || lefts(run) + lasts(need(run)) < lasts(need(early) + (early.read ? 0 : total(talk, talk.at)))), read = ours ? soon ? run.parts : early.parts : [];
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
   for (const [f, copy] of same) {
@@ -3654,11 +3658,13 @@ $('text').oninput = () => {
   send.soon = false;
   size();
   buttons();
-  typed = Date.now();
+  const gap = Date.now() - typed;
+  if (gap < 1000) pace += (gap - pace) / 8;
+  typed += gap;
   clearTimeout(foresee.wait);
   if (/^.?$|[^\p{L}\p{N}]$/u.test($('text').value)) foresee(); // after every word
-  const later = ([first, ...more]) => foresee.wait = setTimeout(() => (foresee(), more.length && later(more)), first);
-  later([400, 600, 1600]);
+  const later = ([first, ...more], now = 0) => foresee.wait = setTimeout(() => (foresee(), more.length && later(more, first)), first - now);
+  later([quiet(), 400, 1000, 2600].sort((a, b) => a - b));
 };
 $('text').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
