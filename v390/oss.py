@@ -42,9 +42,9 @@ class Layer:
 
 def unit(x): return x * torch.rsqrt(x.square().mean(-1, keepdim=True) + EPS)
 def unit_back(x, g): r = torch.rsqrt(x.square().mean(-1, keepdim=True) + EPS); u = x * r; return (g - u * ((u * g).sum(-1, keepdim=True) / x.shape[-1])) * r
-def hidden(y): y = y.view(len(y), -1, 2, 16); g = y[:, :, 0].clamp(max=7); return (g * torch.sigmoid(1.702 * g) * (y[:, :, 1].clamp(-7, 7) + 1)).reshape(len(y), -1)
+def hidden(y): n = y.shape[1] // 2; y = y.view(len(y), n // 16, 2, 16); g = y[:, :, 0].clamp(max=7); return (g * torch.sigmoid(1.702 * g) * (y[:, :, 1].clamp(-7, 7) + 1)).reshape(len(y), n)
 def hidden_back(y, dh):
-    v = y.view(len(y), -1, 2, 16); g0, u0 = v[:, :, 0], v[:, :, 1]; g = g0.clamp(max=7); s = torch.sigmoid(1.702 * g); d = dh.view(len(y), -1, 16); return torch.stack([d * (s + 1.702 * g * s * (1 - s)) * (u0.clamp(-7, 7) + 1) * (g0 < 7), d * g * s * (u0.abs() < 7)], 2).reshape(len(y), -1)
+    n = y.shape[1]; v = y.view(len(y), n // 32, 2, 16); g0, u0 = v[:, :, 0], v[:, :, 1]; g = g0.clamp(max=7); s = torch.sigmoid(1.702 * g); d = dh.view(len(y), n // 32, 16); return torch.stack([d * (s + 1.702 * g * s * (1 - s)) * (u0.clamp(-7, 7) + 1) * (g0 < 7), d * g * s * (u0.abs() < 7)], 2).reshape(len(y), n)
 
 def speeds(theta=150000., factor=32., length=4096, fast=32., slow=1.):
     v = theta**(-np.arange(0, HD, 2) / HD); low, high = (HD * np.log(length / (x * 2 * np.pi)) / (2 * np.log(theta)) for x in (fast, slow)); low, high = max(low, 0), min(high, HD - 1); part = np.clip((np.arange(HD // 2) - low) / max(high - low, .001), 0, 1); return v * (1 - part) + v / factor * part
