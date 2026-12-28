@@ -1,0 +1,102 @@
+Spiegami la respirazione cellulare passo per passo
+Che cos'è l'entropia in termodinamica? Fai un esempio concreto
+Riassumi la vita di Leonardo da Vinci in dieci righe
+Quali sono i sintomi della carenza di ferro e cosa si può mangiare?
+Scrivi una lettera formale per chiedere un tirocinio in uno studio di architettura
+Spiega la differenza tra acidi e basi secondo Brønsted-Lowry e secondo Lewis
+Come funziona la sostituzione nucleofila SN1 rispetto alla SN2? Fai una tabella
+Dammi una ricetta di risotto ai funghi per quattro persone con le dosi
+Calcola la derivata di x^2 * sin(x) e spiega ogni passaggio
+Un capitale di 2000 euro cresce del 3% all'anno. Quanto vale dopo 5 anni?
+Scrivi un tema breve sul rapporto tra uomo e natura in Leopardi
+Quali verbi italiani reggono l'ausiliare essere? Spiega con esempi
+Proponi un piano di allenamento di tre giorni per chi comincia
+Spiega il teorema di Bayes con un esempio medico
+Scrivi una poesia sull'autunno in endecasillabi
+Che cos'è la metilazione del DNA e come influenza l'espressione genica?
+Confronta la Repubblica romana e l'Impero: istituzioni, società, esercito
+Come si apre una partita IVA in Italia? Elenca i passaggi principali
+Fammi dieci domande a risposta multipla sulla cellula, con le soluzioni
+Spiegami come funziona una rete neurale a chi non sa programmare
+Correggi questo testo: "Se io avrei saputo che venivi, ti aspettavo alla stazione e ti portavo ha casa"
+Inventa un dialogo comico tra un gatto e un aspirapolvere
+Quali sono i pro e i contro dell'energia nucleare?
+Spiega la legge dei gas ideali e risolvi: 2 moli a 300 K in 10 litri, che pressione hanno?
+Descrivi la struttura del cuore e il percorso del sangue
+Prepara una scaletta per una presentazione di 10 minuti sul cambiamento climatico
+Come si calcola l'IRPEF? Spiega gli scaglioni in generale
+Racconta la battaglia di Canne e perché è famosa
+Che differenza c'è tra virus e batteri, e perché gli antibiotici non servono contro i virus?
+Suggerisci cinque libri di fantascienza e spiega perché leggerli
+Scrivi una recensione di un ristorante immaginario, positiva ma sincera
+Spiega il congiuntivo a uno studente straniero
+Quali sono le fasi della mitosi? Descrivile brevemente
+Fammi un riassunto della trama dei Promessi Sposi
+Come posso organizzare meglio il tempo durante la sessione d'esami?
+Che cosa dice il primo principio della termodinamica?
+Spiega che cosa sono gli isomeri e disegna a parole quelli del butano
+Consigli per fotografare di notte con una reflex
+Scrivi un post per i social di una piccola libreria che compie dieci anni
+Se in un sacchetto ci sono 5 palline rosse e 7 blu, qual è la probabilità di estrarne due rosse di fila?
+Explain the difference between TCP and UDP with examples
+Write a persuasive paragraph about learning a second language
+What causes tides, and why are there two a day?
+Summarize the plot of Hamlet in 150 words
+Prove that the square root of 2 is irrational
+Give me a weekly meal plan for a vegetarian with a small budget
+How do vaccines train the immune system?
+Compare electric cars and hybrids for someone who drives 40 km a day
+Write a short horror story set in a lighthouse
+What is the difference between a stock and a bond?
+Explain quantum entanglement without mathematics
+Draft a polite reply declining a job offer
+List the main arguments for and against a universal basic income
+A shop sells pens at 3 for $4. How much do 27 pens cost? Show the work
+What were the main causes of the fall of the Western Roman Empire?
+Explain how CRISPR works and what its risks are
+Write a product description for a wooden desk lamp
+How does a refrigerator move heat from cold to warm?
+Give feedback on this sentence and rewrite it: "The data shows that peoples are more happier in summer"
+What should I check before buying a used car?
+Write a Python script that renames all photos in a folder by their date
+Scrivi una query SQL che trova i clienti senza ordini negli ultimi 6 mesi e spiegala
+Implement an LRU cache in Rust with comments
+Write a JavaScript function that debounces another function and explain when to use it
+Explain this error and fix it: "TypeError: 'NoneType' object is not subscriptable" in a function that reads a JSON file
+Write a C++ class for a matrix with multiplication and bounds checks
+Scrivi una pagina HTML con CSS per un curriculum su una colonna
+Write a bash script that backs up a directory and keeps the last 7 copies
+Implement Dijkstra's algorithm in Java and test it on a small graph
+Write a regular expression for Italian postal codes and explain each part
+Refactor this Python code: for i in range(len(a)):\\n  if a[i] not in b:\\n    b.append(a[i])
+Write a Swift view that shows a list of tasks with a checkbox
+Explain how a B-tree index speeds up queries
+Scrivi una funzione Python che risolve un sistema lineare con Gauss e provala
+Write unit tests for a function that validates e-mail addresses
+Design a REST API for a library: endpoints, status codes, examples
+Write a Go program that downloads several URLs at the same time
+Spiega la differenza tra processi e thread con un esempio in Python
+Explica qué es la inflación y cómo afecta a los ahorros
+Escribe un cuento corto sobre un faro abandonado
+¿Cuáles son las diferencias entre ser y estar? Da ejemplos
+Explique la photosynthèse à un élève de collège
+Rédige une lettre de motivation pour un poste de serveur
+Quelles sont les causes de la Révolution française ?
+Erkläre den Unterschied zwischen Wetter und Klima
+Schreibe eine kurze Geschichte über einen Roboter, der träumt
+Wie funktioniert ein Dieselmotor?
+Explique como funciona o ciclo da água
+Escreva um poema curto sobre o mar
+请解释什么是黑洞,用简单的语言
+写一封感谢老师的信
+比较一下苹果和安卓手机的优缺点
+日本の四季について短い作文を書いてください
+プログラミングを学ぶ最初の一歩を教えてください
+Объясни, как работает двигатель внутреннего сгорания
+Напиши короткий рассказ о зимнем вечере
+اشرح لي أهمية النوم للصحة
+اكتب رسالة قصيرة أعتذر فيها عن التأخير
+기후 변화의 원인을 설명해 주세요
+Wyjaśnij, czym jest fotosynteza
+Leg uit hoe een warmtepomp werkt
+Türkiye'nin coğrafi bölgelerini kısaca anlat
