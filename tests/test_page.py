@@ -94,6 +94,43 @@ COMPRESS = r'''
 })();
 '''
 # Files and a question: what goes with it, and what is done bit by bit.
+# Other words for a question, asked for while it is still being written.
+OTHERS = r'''
+let typed = 0;
+(async () => {
+  const {file, known, strange} = JSON.parse(require('fs').readFileSync(0)), x = fresh(), me = {x}, asked = [], answers = [], out = {asked, stopped: 0}, none = new AbortController().signal, moment = () => new Promise(f => setTimeout(f, 20));
+  globalThis.fetch = (path, o) => new Promise((done, fail) => {
+    asked.push(JSON.parse(o.body).messages[0].content.match(/A question about it: (.*)\n\nWrite/)[1]);
+    const i = answers.length;
+    o.signal.addEventListener('abort', () => answers[i] && (out.stopped++, fail(o.signal.reason))); // those that are still open
+    answers.push(() => answers[i] = done(new Response(JSON.stringify({choices: [{message: {content: 'lighthouse, keeper'}}]}))));
+  });
+  engine = {settings: {context: 65536}, model: {file: 'a', thoughts: 'choice'}};
+  const ask = (text, by, signal = none) => synonyms(x, {text, up: x.at}, [file], 1, signal, by);
+  out.known = await ask(known, me);
+  typed = Date.now();
+  out.early = await ask(strange[0], me);
+  const first = ask(strange[1], me), second = ask(strange[2], me);
+  await moment();
+  answers[0]();
+  out.same = [await first, await second, asked.length];
+  const other = ask(strange[3], me);
+  await moment();
+  early = me; // it is sent
+  const sent = ask(strange[3]);
+  await moment();
+  answers[1]();
+  out.sent = [await other, await sent, asked.length];
+  const stop = new AbortController(), third = ask(strange[1], null, stop.signal).catch(e => e.name);
+  await moment();
+  stop.abort();
+  out.left = [await third, asked.length];
+  me.guesses = 3;
+  me.guess = null;
+  out.enough = await ask(strange[1], me);
+  console.log(JSON.stringify(out));
+})();
+'''
 SIGHT = r'''
 (async () => {
   const {names, picture, note} = JSON.parse(require('fs').readFileSync(0)), calls = [], none = new AbortController().signal, x = fresh();
@@ -481,6 +518,18 @@ class Page(unittest.TestCase):
             self.assertGreater(x['most'], 100)
         self.assertIn(notes, out['asked'][-1]['messages'][0]['content'])  # with what the earlier notes say
         self.assertLess(out['after'][0], 1024 / 2)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_other_words(self):
+        """The model is asked for other words while somebody writes: not too early, not twice for the same, and not again when the question is sent."""
+        file = dict(name='a.txt', pages=2, list=[['', 'The keeper of the lighthouse counts the ships. ' * 30], ['', 'A storm broke the lamp last winter. ' * 30]])
+        strange = ['guardiano faro', 'guardiano faro isola tempesta', 'guardiano faro isola tempesta inverno', 'cuoco nave porto mercato']
+        out = self.run_script(OTHERS, dict(file=file, known='Come faccio a sapere chi conta ships dal lighthouse?', strange=strange), True)
+        self.assertEqual((out['known'], out['early']), ('', None))  # the file has these words; two words are not a question yet
+        self.assertEqual(out['same'], [' lighthouse, keeper'] * 2 + [1])
+        self.assertEqual(out['sent'], [' lighthouse, keeper'] * 2 + [2])
+        self.assertEqual((out['left'], out['stopped'], out['enough']), (['AbortError', 3], 1, ''))
+        self.assertEqual(out['asked'], [strange[1], strange[3], strange[1]])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_growing(self):

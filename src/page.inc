@@ -1061,7 +1061,8 @@ const stem = w => w.slice(0, STEM), stems = s => spelled(s).map(stem);
 const VAGUE = new Set(stems('a document file book text page chapter summary summarise overview about what which who how tell explain content main points give this that these from with the and for are does ' +
   'documento libro testo pagina capitolo riassunto riassumi contenuto parla dice spiega spiegami punti quali quale cosa come chi questo questa questi degli delle della dello nella sono per con che una ' +
   'why when where can could would should does did has have had was were will its their there between into than then please ' +
-  'perche quando dove quanto quanti quante puo puoi possono era erano hai hanno del dei dal dalla dai nel nei negli nelle sul sulla sui sugli sulle alla allo agli alle tra fra gli sua suo loro non piu anche fammi dimmi elenca descrivi vuol dire significa'));
+  'perche quando dove quanto quanti quante puo puoi possono era erano hai hanno del dei dal dalla dai nel nei negli nelle sul sulla sui sugli sulle alla allo agli alle tra fra gli sua suo loro non piu anche fammi dimmi elenca descrivi vuol dire significa ' +
+  'faccio fare facendo fanno all dall nell uno senza trovare capire capisco bisogna dovrebbe devo deve devono viene vengono essere quel quella quelli quelle quello ogni altro altra altri altre molto molti poi quindi allora ancora sempre solo ora cosi invece mentre'));
 const telling = s => [...new Set(spelled(s).filter(w => !VAGUE.has(stem(w))))]; // the other words
 const words = f => (f.list || []).filter(Boolean).map(([, s]) => s).join('\n\n');
 const looks = new WeakMap(); // f.sight -> its section
