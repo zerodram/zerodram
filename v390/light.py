@@ -1,9 +1,12 @@
 """Rounds the experts of a layer of gpt-oss-20b so that all errors do the same harm, and tells the harm in texts that were not used. See oss.py and grad.py"""
 from oss import *
 START = 53  # words that all chats begin with
-BASE = dict(two=1, dA=.1, dB=.1, vA=.1, vB=.1, near=.3, prior=1000., own=1., ownA=2000., ownB=4000., lam=0., power=.5, price=1., cap=.5, most=7, zeros=1, second=.03, floor=1e-3, bias=1, batch=16, rows=16000)
+BASE = dict(two=1, dA=.1, dB=.1, vA=.1, vB=.1, near=.3, prior=1000., own=1., ownA=2000., ownB=4000., lam=0., power=.5, price=1., cap=.5, most=7, zeros=1, second=.03, floor=1e-3, bias=1, refit=1, batch=16, rows=16000)
 def options(words): o = dict(BASE); o.update({k: type(BASE[k])(float(v)) for k, v in (w.split('=') for w in words)}); return o
 def gram(x, w=None): x = x if w is None else x * w.sqrt()[:, None]; return x.T @ x
+def refit(P, Y, w, c, n0=300.):
+    """Steps and biases of the columns that fit best: Y is about c P + b in rows with weights w. The old step c counts like n0 rows"""
+    s = w.sum(); mp, my = (w @ P) / s, (w @ Y) / s; P, Y = P - mp, Y - my; v = w @ P.square(); c = (w @ (P * Y) + v * n0 / s * c) / (v * (1 + n0 / s)).clamp(min=1e-30); return c, my - c * mp
 UNIT = torch.arange(H, device=dev).view(-1, 1, 16).expand(-1, 2, 16).reshape(-1)  # the hidden unit of every column of the first matrix
 class Rows:
     """What is known of all texts: kept on the disk"""
@@ -42,21 +45,24 @@ class Bench:
             del dy, g
             for z in (y[t][:4000], (XN @ A + ab)[:2000]): d = hidden_back(z, torch.ones(len(z), H, device=dev)); sl += gram(d); k += len(d)
             MY = (MY * many + sl / max(k, 1) * (B @ self.GG @ B.T)[UNIT][:, UNIT] * use * o['ownA']) / (many + o['ownA']); w, wb = self.weights(la, p, m, start, o), self.weights(lb, p, m, start, o); W[i] = A; columns(i, MY, o['vA'])
-            steps(i, n1 * gram(X[t], w[t]) / one + n2 * gram(XN) / max(len(near), 1) + n3 * self.LA, X[start], w[start] * n1 / one); keep.append((r, p, m, wb, near, (n1 / one, n2, n3), use, many))
-        qa, ka, ea = settle(W, U, c, bit, V, None if o['two'] else 1 / v, o['most'], o['zeros']); ca, info = c, []; W = V = v = None; W, V, c, v = new(H, D), new(D, D) if o['two'] else None, new(D), new(D)
+            steps(i, n1 * gram(X[t], w[t]) / one + n2 * gram(XN) / max(len(near), 1) + n3 * self.LA, X[start], w[start] * n1 / one); keep.append((r, p, m, w, wb, near, (n1 / one, n2, n3), use, many))
+        qa, ka, ea = settle(W, U, c, bit, V, None if o['two'] else 1 / v, o['most'], o['zeros']); ca, abs_ = c, [None] * N; W = V = v = None; W, V, c, v = new(H, D), new(D, D) if o['two'] else None, new(D), new(D)
         for i, e in enumerate(es):
-            A, ab, B, bb = a.expert(e); r, p, m, wb, near, (n1, n2, n3), use, many = keep[i]; A2 = qa[i].float() * ca[i]; t = ~R.t_start[r]; M, C, G = 0, 0, 0
+            A, ab, B, bb = a.expert(e); r, p, m, w, wb, near, (n1, n2, n3), use, many = keep[i]; ab2 = ab
+            if o['refit'] and many > 50: X = self.c[r].float(); ca[i], ab2 = refit(X @ qa[i].float(), X @ A + ab, w, ca[i])
+            abs_[i] = ab2; A2 = qa[i].float() * ca[i]; t = ~R.t_start[r]; M, C, G = 0, 0, 0
             for X, w in ((self.c[r[t]].float(), n1 * wb[t]), (self.c[near].float(), torch.full((len(near),), n2 / max(len(near), 1), device=dev)), (self.X, torch.full((len(self.X),), n3 / len(self.X), device=dev)), (self.c[r[~t]].float(), n1 * wb[~t])):
-                h, h2 = hidden(X @ A + ab), hidden(X @ A2 + ab); C = C + h2.T @ (((h - h2) @ B) * w[:, None])
+                h, h2 = hidden(X @ A + ab), hidden(X @ A2 + ab2); C = C + h2.T @ (((h - h2) @ B) * w[:, None])
                 last = (h2, w); G = G + gram(h2, w)
                 if X is self.X: M = G.clone()
             Q = G.double(); Q.diagonal().add_(o['second'] * M.diagonal().mean()); W[i] = B + torch.linalg.solve(Q, C.double()).float(); MG = sum(gram(self.g[s, r[t]].float() * (self.gs[s, r[t]] * p[t])[:, None], m[t]) for s in range(S)) / S / R.answers[0]
             columns(i, (MG * many + self.GG * use * o['ownB']) / (many + o['ownB']), o['vB']); steps(i, M, *last)
         qb, kb, eb = settle(W, U, c, bit, V, None if o['two'] else 1 / v, o['most'], o['zeros']); out = []
         for i, e in enumerate(es):
-            A, ab, B, bb = a.expert(e); r, p, m, wb, near, _, use, many = keep[i]; t = ~R.t_start[r]; shift = 0
-            if o['bias'] and many > 50: X, w = self.c[r[t]].float(), wb[t]; shift = ((hidden(X @ A + ab) @ B - hidden(X @ (qa[i].float() * ca[i]) + ab) @ (qb[i].float() * c[i])) * w[:, None]).sum(0) / w.sum() * (many / (many + 300))
-            out.append(dict(e=e, qa=qa[i], ka=ka[i], ca=ca[i], ab=ab, qb=qb[i], kb=kb[i], cb=c[i], bb=bb + shift, harm=float(ea[i] + eb[i]) * .5e6, use=use))
+            A, ab, B, bb = a.expert(e); r, p, m, w, wb, near, _, use, many = keep[i]; ab2 = abs_[i]; t = ~R.t_start[r]; shift = 0
+            if o['refit'] and many > 50: X = self.c[r].float(); c[i], bb = refit(hidden(X @ (qa[i].float() * ca[i]) + ab2) @ qb[i].float(), hidden(X @ A + ab) @ B + bb, wb, c[i])
+            elif o['bias'] and many > 50: X, w = self.c[r[t]].float(), wb[t]; shift = ((hidden(X @ A + ab) @ B - hidden(X @ (qa[i].float() * ca[i]) + ab2) @ (qb[i].float() * c[i])) * w[:, None]).sum(0) / w.sum() * (many / (many + 300))
+            out.append(dict(e=e, qa=qa[i], ka=ka[i], ca=ca[i], ab=ab2, qb=qb[i], kb=kb[i], cb=c[i], bb=bb + shift, harm=float(ea[i] + eb[i]) * .5e6, use=use))
         return out
     def judge(self, x):
         """What a rounded expert does in the test texts: harm in millionths by every row, by the mean of the texts, of the beginning; relative error"""
