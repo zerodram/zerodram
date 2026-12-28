@@ -959,3 +959,21 @@ Without thoughts after the words for thoughts: 16 of 16, 1,878 tokens instead of
 - **The memory of the neural engine** goes back 50 ms after a text, and macOS needs 1 to 3 s to take it. A text that comes meanwhile waits in `Bridge::kept()`. The page sends long files in blocks with a small pause, so
   every block waits .7 to 1.5 s. With `moment.patch` (the memory stays for two seconds, or until an answer begins) blocks are read 6 % faster (605-631 against 577-586 tokens/s), but a question in the middle of the
   reading gets its first word no sooner (3.2 to 5.0 s against 3.3 to 3.7 s). Not in the engine yet.
+
+# 3.8.1: a real predictor for gpt-oss, and what a word costs (Dec 28)
+
+**Where the time of gpt-oss goes** (real answers, 8.59 GB, full power, cool): a pass with 1, 2, 3, 4 words takes 24.8, 40.5, 42.4, 49.6 ms (median; the mean of
+one word is 35.1, because 3 of its 96 experts come from the disk). With 12.2 GB, when nearly all experts are in memory: 19.4, 28.6, 36.1, 43.5 ms (mean of one
+word 21.9). Then the choice of the word: 3.9 ms for one state, 1.75 ms for every other one in the same look, since the whole table of 201,088 rows is read.
+For Qwen4 the choice takes 2.8 ms. So there are three brakes that have nothing to do with each other: experts that are missing, the look at the table, one word per pass.
+
+**Trained predictors** (`draft.py`, `accept.py`; twelve new answers, 8 in Italian, 667 places, the random numbers of the answer as the engine uses them). Right up to
+place 1, 2, 3, 4: DFlash (z-lab, MIT) .712 .445 .289 .175, 2.91 words per pass; DFlare (AngelSlim, Apache-2.0) .757 .514 .315 .201, 3.09. The table of the 3.8 is
+right in 40% of its guesses at best. DFlare it is. `trim.py`: a block of 4 or 5 is as good as one of 8. A window of the last 64 tokens alone loses a lot
+(.520), but the first 16 tokens and the last 256 lose nothing (.722 .512 .310 against .728 .509 .307). Plain 4 bits: .725 .480 .259. No layer can be left out.
+When it is 99% sure (half of all places), it is right in 97%. `policy.py`: with that, 80 to 83% of the guesses that are worth their time are right.
+
+**A quick look** (`sieve4.py`): 16 strong directions of the states with 8 bits each, the rest in groups of 1 to 16 numbers with 16 centres (4 bits), a scale for every
+word; 192 bytes a word for the first look at all words, 192 more for the second one at the best 2048, exact scores for the best 128. 39 MB are read in place of 290.
+gpt-oss: no word of the nucleus was lost in 1,024 states. Qwen4: in 2 of 1,800 states, and both were frequent words with long rows ("."), so a fixed list of
+frequent words must always come into the second look.

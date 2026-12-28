@@ -1,0 +1,16 @@
+how often it is right when it is so sure (place 1; place 2 after a right one; place 3 after two)
+0.00-0.30: 0.39 of  61   0.30 of  57   0.21 of  57
+0.30-0.50: 0.26 of  39   0.27 of  33   0.29 of  21
+0.50-0.70: 0.56 of  43   0.50 of  44   0.42 of  36
+0.70-0.85: 0.53 of  49   0.44 of  50   0.43 of  35
+0.85-0.95: 0.56 of  57   0.64 of  61   0.62 of  37
+0.95-0.99: 0.78 of  80   0.70 of  53   0.58 of  33
+0.99-1.01: 0.97 of 338   0.95 of 207   0.97 of 124
+place 1 fit [-0.24  0.45]
+place 2 fit [-0.43  0.44]
+place 3 fit [-0.73  0.51]
+place 4 fit [-0.7   0.57]
+now, 8.6 GB: without guesses 25.3 words/s; guess 6 ms, up to 3: 36.4 (2.96 rows, 2.44 words, 73% right); guess 6 ms, up to 4: 37.2 (3.14 rows, 2.57 words, 73% right); guess 4 ms, up to 3: 37.5 (2.93 rows, 2.43 words, 74% right); guess 4 ms, up to 4: 38.3 (3.12 rows, 2.56 words, 73% right); 
+all in memory: without guesses 43.1 words/s; guess 6 ms, up to 3: 48.7 (2.73 rows, 2.36 words, 79% right); guess 6 ms, up to 4: 49.5 (2.88 rows, 2.49 words, 79% right); guess 4 ms, up to 3: 50.9 (2.70 rows, 2.35 words, 79% right); guess 4 ms, up to 4: 51.6 (2.84 rows, 2.47 words, 80% right); 
++ quick choice: without guesses 49.8 words/s; guess 6 ms, up to 3: 57.5 (2.60 rows, 2.31 words, 81% right); guess 6 ms, up to 4: 58.7 (2.73 rows, 2.42 words, 82% right); guess 4 ms, up to 3: 60.4 (2.55 rows, 2.28 words, 82% right); guess 4 ms, up to 4: 61.6 (2.66 rows, 2.38 words, 83% right); 
+best tenth, quick choice: without guesses 51.5 words/s; guess 6 ms, up to 3: 63.2 (2.73 rows, 2.36 words, 79% right); guess 6 ms, up to 4: 64.7 (2.87 rows, 2.48 words, 79% right); guess 4 ms, up to 3: 66.8 (2.68 rows, 2.34 words, 80% right); guess 4 ms, up to 4: 68.2 (2.83 rows, 2.46 words, 80% right); 

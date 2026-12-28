@@ -1,0 +1,7 @@
+qwen 248320 2048 7300 states before, 1024 for the test; 14 s
+first look 192 bytes, groups of (1, 2, 4, 8, 16): [0, 67, 115, 160, 10]; 0.456 of the energy is left; 57 s
+second look 192 bytes: [0, 0, 259, 124, 1]; 0.217 is left; 92 s
+first look, not among the best 128: 0.01855/0.005228  512: 0.00391/0.001326  1024: 0.00195/0.001168  2048: 0.00195/0.001168  4096: 0.00000/0.000000
+then the second, not among the best 16: 0.01172/0.001752  32: 0.00586/0.001360  64: 0.00195/0.001168  128: 0.00195/0.001168  256: 0.00195/0.001168 114 s
+words within 10 of the best at the first look: median, 90%, 99% [  28.    803.4  5270.85]
+error of the second look for the best 40: 1.688

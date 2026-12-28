@@ -1,0 +1,7 @@
+oss 201088 2880 22917 states before, 1024 for the test; 15 s
+first look 192 bytes, groups of (1, 2, 4, 8, 16): [0, 36, 102, 129, 85]; 0.564 of the energy is left; 73 s
+second look 192 bytes: [0, 0, 81, 287, 16]; 0.336 is left; 118 s
+first look, not among the best 128: 0.00781/0.001118  512: 0.00098/0.000008  1024: 0.00098/0.000008  2048: 0.00000/0.000000  4096: 0.00000/0.000000
+then the second, not among the best 16: 0.01953/0.001715  32: 0.00684/0.000332  64: 0.00293/0.000043  128: 0.00000/0.000000  256: 0.00000/0.000000 126 s
+words within 10 of the best at the first look: median, 90%, 99% [ 17.   240.7  953.58]
+error of the second look for the best 40: 1.869
