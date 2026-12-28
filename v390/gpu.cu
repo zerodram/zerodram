@@ -44,7 +44,7 @@ __device__ __forceinline__ int bits(int m) { return m < 8 ? m + 1 : m < 15 ? m -
 __device__ __forceinline__ int step(int m) { return m < 8 ? 2 : m < 15 ? 3 : 0; }
 
 __global__ void settle_(Job j) {
-    __shared__ float t[ROWS * C], f[ROWS * C], w[ROWS * ROWS], v[C * C], d[4 * C], score[KINDS], least;
+    __shared__ float t[ROWS * C], f[ROWS * C], w[ROWS * ROWS], v[C * C], d[4 * C], score[KINDS];
     __shared__ int best;
     const int u = blockIdx.x, e = u / j.panels, id = threadIdx.x, lane = id & 31, wp = id >> 5;
     const size_t at = size_t(u) * ROWS * C;
