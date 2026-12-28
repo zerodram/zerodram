@@ -5,7 +5,7 @@ Large language models on computers with little memory. *([Italiano](README.it.md
 **Qwen4 35B, a chat model with 35 billion weights, in 4 GB of memory, or in 2. DeepSeek V4 Flash, with 284 billion, in 4 GB.** On your own
 computer, without a graphics card, without the internet after the download. On a MacBook Air, Qwen4 writes 36 tokens per second in 8 GB, 17 in 4 GB
 and 5.5 in 2 GB, or about 20 in long answers with the chip kept near 60 °C, and it reads a document of 50 pages in less than a minute. It also sees
-photos, charts, drawings and the figures in a PDF. DeepSeek V4 is slow in so little memory: 1.3 tokens per second in 8 GB.
+photos, charts, drawings and the figures in a PDF, and a chat can have a million tokens. DeepSeek V4 is slow in so little memory: 1.3 tokens per second in 8 GB.
 
 **[App for the Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
 **[Program for Linux](https://github.com/zerodram/zerodram/releases/latest)** ·
@@ -113,6 +113,11 @@ begins:
 
 The results are not the same as those of the processor bit by bit. Both round, at different places, and the neural engine is at least as close to
 exact numbers as the processor ([measured](docs/results.md#long-texts)). `--no-neural` switches it off.
+
+**A chat with Qwen4 can have a million tokens**, about 1,900 pages, in the same memory. Only an index of a long conversation stays there. The rest lies in an
+encrypted file, and for every word the program reads the few hundred places in it that it needs. On the same MacBook Air 524,288 tokens were read in 19
+minutes and a million in 43, once. After that an answer begins within two seconds and comes with 13 to 21 tokens per second
+([measured](docs/results.md#long-texts), [how it works](docs/architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page)).
 
 **Faster with little memory:** with `--prefer 1`, or the slider in the app, a token takes the experts that are in memory already, unless another
 one is clearly better. With 3 GB, Qwen4 35B then writes 19 tokens per second instead of 11, and with 4 GB 21 instead of 15. The answers

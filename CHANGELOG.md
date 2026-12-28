@@ -17,8 +17,10 @@ format with a message.
   occur only once or twice, and asks the model for other words if the question is in another language than the text.
 * **Corrected: questions that were taken for the wish for a summary.** "Explain the Williamson synthesis" in Italian has the word *sintesi*, which also means summary, and the chat page began to summarise all 229 pages
   of a file, part by part. In the same way "translation of mRNA" began a translation, and "answer these questions" asked for new ones. Of the 167 sentences that the new rules were written with, the old ones had 66 wrong.
+* **Thoughts on, thoughts off, and nothing is read again.** The first words of a prompt tell Qwen4 whether it shall think, so whoever changed that in the middle of a chat had all of it read once more, minutes for a long
+  document. Now a chat keeps the beginning that it was read with. 16 questions with known answers got 16 right answers in both cases, with thoughts and without. For the server: `"reread": false`.
 * The button that has a whole book read says how long that takes, and what has been read of it is kept on the disk from time to time, so that nothing has to be read twice after a break.
-* `--tied`, which the app uses, keeps up to 12 gigabytes of saved readings instead of 4, and never more than a fifth of the free disk.
+* `--tied`, which the app uses, keeps up to 12 gigabytes of saved readings instead of 4. What is new takes at most a fifth of the free disk, and 2 gigabytes always stay free.
 
 ## 3.7.0
 

@@ -5,7 +5,7 @@ Grandi modelli linguistici su computer con poca memoria. *([English](README.md))
 **Qwen4 35B, un modello di chat con 35 miliardi di pesi, in 4 GB di memoria, oppure in 2. DeepSeek V4 Flash, che ne ha 284 miliardi, in 4
 GB.** Sul tuo computer, senza scheda grafica e, dopo il download, senza internet. Su un MacBook Air Qwen4 scrive 36 token al secondo
 in 8 GB, 17 in 4 GB e 5,5 in 2 GB, oppure circa 20 nelle risposte lunghe con il chip tenuto intorno ai 60 °C, e legge un documento di 50 pagine in meno di un minuto.
-Vede anche foto, grafici, disegni e le figure dentro un PDF.
+Vede anche foto, grafici, disegni e le figure dentro un PDF, e una chat può avere un milione di token.
 DeepSeek V4 in così poca memoria è lento: 1,3 token al secondo in 8 GB.
 
 **[App per Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
@@ -116,6 +116,11 @@ volta sola. Se il limite non basta, il testo passa in più parti. In secondi, co
 
 I risultati non sono uguali bit per bit a quelli del processore. Entrambi arrotondano, in punti diversi, e il motore neurale è vicino ai numeri
 esatti almeno quanto il processore ([misure](docs/results.md#long-texts)). `--no-neural` lo spegne.
+
+**Una chat con Qwen4 può avere un milione di token**, circa 1.900 pagine, nella stessa memoria. Lì resta solo un indice della conversazione. Il resto sta in un
+file cifrato, e per ogni parola il programma ne legge i pochi punti che gli servono. Sullo stesso MacBook Air 524.288 token sono stati letti in 19
+minuti e un milione in 43, una volta sola. Dopo, una risposta comincia entro due secondi e arriva a 13-21 token al secondo
+([misure](docs/results.md#long-texts), [come funziona](docs/architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page)).
 
 **Più veloce con poca memoria:** con `--prefer 1`, o con il cursore nell'app, un token prende gli esperti che sono già in memoria, a meno che
 un altro sia chiaramente migliore. Con 3 GB Qwen4 35B scrive così 19 token al secondo invece di 11, e con 4 GB 21 invece di 15. Le

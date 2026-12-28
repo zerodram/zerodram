@@ -132,7 +132,7 @@ The page keeps the pictures of a chat in the browser, next to the chat, and dele
 
 Reading a long text is the slow part of a chat about it. So the state of the model after a text of 2,048 tokens or more goes to the disk, and the next chat or
 the next day begins with it: 26,600 tokens are there again after 0.6 seconds. With `--tied`, as the app starts it, the server keeps up to 12 GB of these
-readings, and never more than a fifth of the free disk, or all of that for a single text; the oldest ones go first. They are in `~/Library/Caches/ZeroDRAM/readings`, on Linux in
+readings, and the oldest ones go first. What is new takes at most a fifth of the free disk, and 2 GB always stay free. They are in `~/Library/Caches/ZeroDRAM/readings`, on Linux in
 `~/.cache/zerodram/readings`, or where `ZERODRAM_CACHE` says. Only your user can read them, but they are not encrypted, just like the chats in the browser. A
 reading belongs to its chat and goes with it. A switch in the settings turns this off, and the panel of the engine shows how much there is; a click on it
 deletes all. Temporary chats leave none. Without `--tied` it is `--readings MB`, and nothing is kept unless you ask for it.
@@ -238,6 +238,7 @@ them. A temporary chat is forgotten when the page is closed. What the model has 
 | `reasoning_effort` | for models that leave the choice: `none`, or nothing, answers at once, every other value begins with thoughts. With `low` thoughts are shorter: gpt-oss is told so, and the thoughts of the others begin with the intention to write every step only once. Thoughts come as `reasoning_content`, apart from `content` |
 | `thinking_budget` | after so many tokens of thoughts the engine ends them, at the end of a line if one comes soon, and the model writes its answer. 0: no limit |
 | `emoji` | `false`: the engine leaves out tokens with emojis, except for those that the messages of the user have |
+| `reread` | `false`: a chat that goes on with another `reasoning_effort` is not read again. The first tokens tell some models whether they shall think, so without this field all of the chat is new to them. With it they keep the first tokens that the chat was read with, if at least 4,000 tokens more are known then. The chat page sends it |
 | `foreign` | `false`: letters of a script that the messages do not have, for example a Chinese word in an English sentence, come only where the model is sure of them: if such letters have more than half of all chances together |
 | `content` of a message | a text, or a list of `{"type": "text", "text": "…"}` and `{"type": "image_url", "image_url": {"url": "data:image/png;base64,…"}}`, for a model that sees. With `"detail": "low"` in `image_url` the picture has at most 256 tokens. Instead of the data the address can be a name from `POST /see`. Addresses in the internet are refused |
 | `stream_options.include_progress` | while a prompt is read: pieces with `"progress": {"done": 512, "total": 2048}` in tokens |

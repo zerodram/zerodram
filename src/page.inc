@@ -1610,7 +1610,7 @@ function missing(files, text, have, parts) {
   open.forEach(spell);
   return satisfied(files, text, have, parts) ? 0 : load(pick(files, text, PASSAGES, {given: have}));
 }
-const TWICE = 6e5; // after so many tokens the next one takes twice as long as the first: it searches in all of those before
+const TWICE = 1.5e6; // after so many tokens the next one takes twice as long as the first: it searches in all of those before
 const lasting = (n, from) => (n + ((from + n) ** 2 - from ** 2) / 2 / TWICE) / (early?.rate || 700); // seconds for so many more
 const lasts = n => n < 700 ? .45 + n / 300 : .9 + n / 700; // how long the model reads: seconds of a MacBook Air with Qwen 4. Only the relation matters
 const lefts = run => run.size < 1500 ? Math.max(.1, lasts(run.size) - (run.start ? performance.now() - run.start : 0) / 1000) : (run.progress ? 0 : .9) + (1 - along(run)) * run.size / 700; // seconds until it is read
@@ -1788,7 +1788,7 @@ const history = (x, up) => {
     return {role: o.role, content: gone ? o.text : said(o)};
   })];
 };
-const effort = n => engine?.model?.thoughts && {reasoning_effort: engine.model.thoughts === 'choice' && (!settings.think || n?.task && !settings.deep) ? 'none' : settings.deep ? 'high' : 'low'};
+const effort = n => engine?.model?.thoughts && {reasoning_effort: engine.model.thoughts === 'choice' && (!settings.think || n?.task && !settings.deep) ? 'none' : settings.deep ? 'high' : 'low', reread: false};
 const THOUGHTS = {brief: 500, deep: 8000}; // after so many tokens of thoughts the answer begins
 const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|niente|togli|without|never|not|don.?t|remove)\b[^.!?\n]{0,30}(emoji|emoticon|faccin|smil)/i;
 const sober = (x, up) => !settings.emoji && ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
@@ -1844,7 +1844,7 @@ function press(x, up = x.at) { // resolves to whether there is less to read now
       const own = new AbortController();
       me.stop.signal.addEventListener('abort', () => own.abort());
       const r = await remembered(x, at, own.signal, () => call('/v1/chat/completions', {messages: [...history(x, at), {role: 'user', content: BRIEF.replace('{0}', words)}], max_tokens: Math.floor(most - total(x, at) - task),
-        temperature: 0, stream: true, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none'})}, own.signal));
+        temperature: 0, stream: true, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none', reread: false})}, own.signal));
       let text = '';
       for await (const j of events(r)) {
         text += j.choices?.[0]?.delta?.content || '';
