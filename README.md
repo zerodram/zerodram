@@ -254,6 +254,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   no pauses, and the answers are the same
 --no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
                   less time. This leaves it out
+--no-sieve        a file MODEL.sieve beside MODEL.zdram finds the likely words quickly. This leaves it out
 --no-eyes         a file MODEL.eyes beside MODEL.zdram lets it see pictures. This leaves it out
 --image FILE      run and chat: a picture that the question is about, for models with this file. It can come more than once. On a Mac all
                   usual formats, on other computers those that ImageMagick knows, and PPM

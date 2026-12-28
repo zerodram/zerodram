@@ -2,6 +2,7 @@
 #include "eye.hpp"
 #include "deep.hpp"
 #include "dive.hpp"
+#include "sieve.hpp"
 #include "sweep.hpp"
 #include "whole.hpp"
 #include "sha.hpp"
@@ -1337,6 +1338,21 @@ int zd_eye(zd_model* m, const char* file) {
         std::lock_guard<std::mutex> g(m->lock);
         m->eye = std::move(eye);
         std::copy_n(m->eye->h.token, 3, m->sign);
+    });
+}
+
+int zd_sieve(zd_model* m, const char* file) {
+    return guard([&] {
+        need(m && file && !m->guide && !m->card, "invalid arguments");
+        std::shared_ptr<const zd::Sieve> sieve;
+        {
+            Lease z(m);
+            sieve = std::make_shared<const zd::Sieve>(file, *m, z->pool);
+        }
+        m->beside += sieve->bytes();
+        std::lock_guard<std::mutex> g(m->lock);
+        if (m->sieve) m->beside -= m->sieve->bytes();
+        m->sieve = std::move(sieve);
     });
 }
 

@@ -701,7 +701,7 @@ private:
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
                "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
                ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"scout\":" +
-               yes(h && h->draft && h->draft->guide) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
+               yes(h && h->draft && h->draft->guide) + ",\"sieve\":" + yes(h && h->model->sieve) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
                quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
                (h ? describe(*h->model, file.substr(file.rfind('/') + 1)) + "," + memory_and_work(*h) : "null") + "}";
     }

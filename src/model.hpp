@@ -390,6 +390,7 @@ struct Scratch {
 namespace zd {
 class Bridge;
 class Eye;
+class Sieve;
 std::string beside(const char* name); // the path of a library that lies beside this one
 }
 
@@ -440,6 +441,7 @@ struct zd_model {
     size_t extra = 0;                 // of it for what nobody has counted, see level()
     zd::Gallery gallery;              // what somebody has shown to it
     std::shared_ptr<const zd::Eye> eye; // null: it is blind
+    std::shared_ptr<const zd::Sieve> sieve; // finds likely words quickly, or null
     // Tokens before a picture, in place of each part of it where only words count, and after it. -1: there is none.
     int64_t sign[3] = {-1, 0, -1};
     // What a message has in place of a picture.

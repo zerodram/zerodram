@@ -55,3 +55,35 @@ register and refuses to work otherwise. The build stops if fast-math is switched
 With `exact=0` the middle of the interval is returned instead: a function of the integers `d0` and `d1` only, so it is just as
 reproducible, but it differs from the reference score by about 1e-3. The program uses it for sampling with a temperature, where
 a full evaluation of up to 1,024 candidates would cost more than it is worth. Greedy answers always use the exact selection.
+
+## Likely words without the whole table
+
+A look at the whole table reads 350 MB for Qwen4 and 270 MB for gpt-oss: 3 and 4 milliseconds for one state, a tenth of the time of a word,
+and nearly all of these words have no chance. A small file beside the model, `MODEL.sieve`, has a rough copy of the table, and the quick
+scores (`exact=0`, k ≤ 64, at most 16 states at once) then need three looks:
+
+1. **All words, 192 bytes each.** Sixteen directions of the state have most of the score, and every word has a byte for each of them. The rest
+   of its row is divided by the usual size of every number in a state, so that an error counts as much as it matters. The numbers are in groups of
+   1, 2, 4, 8 or 16, the important ones in small groups, and the word has 4 bits for a group: which of 16 centres is the nearest one. For
+   a state the engine computes once what every centre would give, rounds that to a byte, and then an instruction of the processor looks up
+   16 words at a time and the sums stay in 16 bits.
+2. **Up to 8,192 of them, 192 bytes more.** Everything that is at most 14 below the best word goes on, and in any case the k best. The second
+   part of the file describes in the same way what the first one has left over.
+3. **Up to 512 of them in the table itself.** What is at most 11 below the best one gets its real quick score, from the same integers `d0` and `d1`
+   as in a look at the whole table. On average these are 70 words.
+
+So a score is never an estimate: every word that comes out has the same bits as without the file. What can happen is that a word is missing. To
+make this rare a word enters each look with a bonus, twice (then once) the usual error of its copy, which the file states for every word.
+
+| | Qwen4 | gpt-oss-20b |
+| --- | --- | --- |
+| one state, without and with it | 3.0 and 0.45 ms | 4.0 and 0.42 ms |
+| three states | 6.5 and 1.1 ms | 7.2 and 1.0 ms |
+| the first word is another one | 0 of 1,825 states | 0 of 4,000 states |
+| a word is missing that could be drawn (temperature 0.6, top-p 0.95) | 0 of 1,825 | 2 of 4,000, chance 0.7 and 0.9 % |
+| the file | 98 MB | 80 MB |
+
+The states come from answers of the models that were not used for the file. Greedy answers, `exact=1`, do not ask it, and `--no-sieve` leaves it
+out. The pages of the file are clean, so the system can take them back at any time. The idea to compare codes of a few bits with tables that fit
+into a register is known as product quantization, from the search in large collections of pictures. [`large/sieve.py`](../large/sieve.py) makes the
+file in two minutes on a laptop.

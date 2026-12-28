@@ -90,7 +90,7 @@ Library::Library(std::string f) : folder(std::move(f)) {
                 o.card += (o.card.empty() ? "" : ",") + quote(x.keys[i]) + ":" + (v.type == Json::TEXT ? quote(v.text) : s);
         }
         Source::recover(folder + "/" + o.file, o.bytes);
-        for (auto [other, k] : {std::pair(&o.scout, "scout"), {&o.eyes, "eyes"}}) {
+        for (auto [other, k] : {std::pair(&o.scout, "scout"), {&o.sieve, "sieve"}, {&o.eyes, "eyes"}}) {
             const Json* const s = x.get(k);
             if (!s) continue;
             Offer p;
@@ -213,7 +213,7 @@ void Library::remove(const std::string& file) {
     Source::discard(path);
     const bool a = !unlink(path.c_str()), b = !unlink((path + ".part").c_str()), c = !unlink(Slim::place(path).c_str());
     unlink(Habits::place(path).c_str());
-    for (const char* const ending : {"scout", "eyes"}) {
+    for (const char* const ending : Offer::OTHERS) {
         const std::string other = path.substr(0, path.size() - 5) + ending;
         Source::discard(other);
         unlink(other.c_str());
@@ -288,10 +288,11 @@ std::string Library::describe() {
                 if (n.wish.kind[k] > 0) s += (s.back() == '[' ? "" : ",") + quote(Kinds::names()[k]);
             s += "]";
         }
-        for (const Offer* const other : o.others()) {
+        for (size_t i = 0; i < o.others().size(); i++) {
+            const Offer* const other = o.others()[i];
             if (!other) continue;
             const Now p = now(*other);
-            s += (other == o.scout.get() ? ",\"scout\":{\"bytes\":" : ",\"eyes\":{\"bytes\":") + std::to_string(other->bytes) + ",\"state\":\"" + STATE[p.state] + "\",\"done\":" + std::to_string(p.done) +
+            s += ",\"" + std::string(Offer::OTHERS[i]) + "\":{\"bytes\":" + std::to_string(other->bytes) + ",\"state\":\"" + STATE[p.state] + "\",\"done\":" + std::to_string(p.done) +
                  (p.error.empty() ? "" : ",\"error\":" + quote(p.error)) + "}";
         }
         s += (n.dry ? ",\"dry\":true" : "") + (n.error.empty() ? "" : ",\"error\":" + quote(n.error)) + "}";

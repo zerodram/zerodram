@@ -17,9 +17,11 @@ struct Offer {
     int64_t bytes = 0;
     int64_t experts = 0; // 0: it needs its whole file
     std::string card;    // the whole entry of the catalogue, as JSON without the braces
-    // Small files that come with the model and leave with it: one makes it faster, see zd_scout, and one lets it see, see zd_eye.
-    std::shared_ptr<const Offer> scout{}, eyes{};
-    std::array<const Offer*, 2> others() const { return {scout.get(), eyes.get()}; } // null: there is none
+    // Small files that come with the model and leave with it. Two make it faster, see zd_scout and zd_sieve, and one lets it see, see
+    // zd_eye.
+    static constexpr const char* OTHERS[] = {"scout", "sieve", "eyes"};
+    std::shared_ptr<const Offer> scout{}, sieve{}, eyes{};
+    std::array<const Offer*, 3> others() const { return {scout.get(), sieve.get(), eyes.get()}; } // null: there is none
 };
 
 class Library {

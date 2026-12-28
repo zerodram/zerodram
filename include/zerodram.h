@@ -139,6 +139,11 @@ int zd_run_tree(const zd_lane*, const int32_t* parent, int n);
    the memory of the experts. Nobody else uses the model during zd_eye. */
 int zd_eye(zd_model*, const char* file);
 
+/* A small file beside a large model has a rough copy of its token table. With it zd_select finds the likely words for sampling (exact = 0,
+   k <= 64) after a look at a seventh of the table. They have the same scores as without it. The file stays in memory, clean pages that the
+   system does not count for this program. Nobody else uses the model during zd_sieve. */
+int zd_sieve(zd_model*, const char* file);
+
 /* Shows a picture to a model with an eye: rgb [height][width][3]. Its parts take the places of tokens in a conversation, size[0] rows
    with size[1] of them each: as many as its details need, 256 or more if it is not small, and `most` of them at most. most = 0: 1024.
    size[2] is 1 if it has details, such as tiny letters, that are lost all the same. ids [most, or 1024]: their numbers, which are below zero, for zd_append, zd_run

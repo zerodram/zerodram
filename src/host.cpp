@@ -77,10 +77,12 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         small = y + std::max<int64_t>(0, std::min<int64_t>(large - x - y, file_size(a.draft)));
         large = std::max<int64_t>(1, large - small);
     }
-    // All of a scout stays in memory.
-    const std::string scout = a.scout && a.draft.empty() && a.gpu < 0 ? with(a.model, ".scout") : "";
+    // All of a scout stays in memory, and all of a sieve.
+    const auto other = [&](bool wanted, const char* ending) { return wanted && a.gpu < 0 ? with(a.model, ending) : ""; };
+    const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
     const int64_t own = scout.empty() ? 0 : whole_file(scout);
-    if (large && own) large = std::max<int64_t>(1, large - own);
+    int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
+    if (large) large = std::max<int64_t>(1, large - own - rough);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
         Handle h(open_model(path.c_str(), a.threads, flags, limit, talks, gpu, a.gpu_memory), zd_close);
         need(h != nullptr, zd_error());
@@ -97,9 +99,13 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         draft.reset(zd_scout(scout.c_str(), model.get(), 0, 0));
         if (!draft) std::fprintf(stderr, "zerodram: %s is of no use: %s\n", scout.c_str(), zd_error());
     }
+    if (rough && zd_sieve(model.get(), sieve.c_str())) {
+        std::fprintf(stderr, "zerodram: %s is of no use: %s\n", sieve.c_str(), zd_error());
+        rough = 0;
+    }
     if (const std::string eyes = with(a.model, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str()))
         std::fprintf(stderr, "zerodram: %s is of no use: %s\n", eyes.c_str(), zd_error());
-    least = OWN + model->least + (draft ? draft->guide ? own : draft->least : 0);
+    least = OWN + model->least + rough + (draft ? draft->guide ? own : draft->least : 0);
     if (a.memory && model->feed) a.memory = std::max(a.memory, least);
     const size_t slash = a.model.rfind('/');
     name = slash == std::string::npos ? a.model : a.model.substr(slash + 1);

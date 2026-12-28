@@ -178,6 +178,11 @@ ARM float32x4x2_t vtrnq_f32(__m128 a, __m128 b) {
 }
 // Numbers of the lanes below 16.
 ARM __m128i vqtbl1q_u8(__m128i a, __m128i i) { return _mm_shuffle_epi8(a, i); }
+ARM __m128i vaddw_u8(__m128i a, __m128i b) { return _mm_add_epi16(a, _mm_cvtepu8_epi16(b)); }
+ARM __m128i vaddw_high_u8(__m128i a, __m128i b) { return _mm_add_epi16(a, _mm_unpackhi_epi8(b, _mm_setzero_si128())); }
+ARM __m128i vmovl_u16(__m128i a) { return _mm_cvtepu16_epi32(a); }
+ARM __m128i vmovl_high_u16(__m128i a) { return _mm_unpackhi_epi16(a, _mm_setzero_si128()); }
+ARM __m128 vcvtq_f32_u32(__m128i a) { return _mm_cvtepi32_ps(a); } // only for numbers below 2^31
 
 // Shifts and others with a constant.
 template <int N> ARM __m128i arm_left8(__m128i a) {

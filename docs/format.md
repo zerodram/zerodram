@@ -217,6 +217,20 @@ engine reads them in this order while it looks at a picture: the matrix for the 
 one that joins four squares. A part has one or two matrices of whole numbers in the [blocks](#panels-and-blocks) of the large models, with a factor for each input and each output, and the numbers of its
 normalisation. The columns are sorted by size, since then a panel needs fewer bits, and a table says where a result belongs. Each part has a CRC-32C.
 
+## The rough copy of the token table
+
+`NAME.sieve` beside the file of a model says which words are likely, [without a look at the whole table](selection.md#likely-words-without-the-whole-table).
+The first 4,096 bytes are `SieveFile` in `src/sieve.hpp`: the magic number `ZDSIEVE1`, the size of the file, the numbers of a state and the words of the model, how many words go on after each look
+and how far below the best one they may be, how many groups of 1, 2, 4, 8 and 16 numbers both looks have, where the parts are, the digest of the model's file, and its own digest. From byte
+512 on it has a CRC-32C of every megabyte of the rest.
+
+A state `x` gives `line = aim x` (16 numbers), and `y = (x - backᵀ line) fit`. Both looks sort `y` with their own `order`. A group of a word stands for one of 16 centres. The estimate of a word after a look is
+
+    lines · line + scale (sum of the products of its centres with y, of this look and of the one before) + allow ‖y‖ miss
+
+with a byte per line, and with `scale` and `miss` of the word in half precision. In the first part 32 words are together, in the order of their numbers: their lines, `[4][32 words][4]` bytes, and then 16 bytes for
+every group, words 0 to 15 in the low four bits. The second part has the codes of one word after the other.
+
 ## Lighter copies, and files next to a model
 
 A copy that this program has made lighter ([large.md](large.md#lighter-copies)) is a file like any other. At byte 3072, which is empty in

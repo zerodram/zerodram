@@ -66,6 +66,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   no pauses, and the answers are the same
 --no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
                   less time. This leaves it out
+--no-sieve        a file MODEL.sieve beside MODEL.zdram finds the likely words quickly. This leaves it out
 --no-eyes         a file MODEL.eyes beside MODEL.zdram lets it see pictures. This leaves it out
 --image FILE      run and chat: a picture that the question is about, for models with this file. It can come more than once. On a Mac all
                   usual formats, on other computers those that ImageMagick knows, and PPM
@@ -185,6 +186,10 @@ struct Arguments {
             }
             if (k == "--no-scout") {
                 settings.scout = false;
+                continue;
+            }
+            if (k == "--no-sieve") {
+                settings.sieve = false;
                 continue;
             }
             if (k == "--no-eyes") {
@@ -715,7 +720,7 @@ int get(const Arguments& a) {
     for (const Offer* const other : o.others()) try { // the model also works without them
             if (const int code = other ? arrive(library, *other) : 0) return code;
         } catch (const std::exception& e) {
-            std::fprintf(stderr, "zerodram: the file that %s has not arrived: %s\n", other == o.scout.get() ? "makes this model faster" : "lets this model see pictures", e.what());
+            std::fprintf(stderr, "zerodram: the file that %s has not arrived: %s\n", other == o.eyes.get() ? "lets this model see pictures" : "makes this model faster", e.what());
         }
     std::printf("%s/%s\n", library.folder.c_str(), o.file.c_str());
     return 0;

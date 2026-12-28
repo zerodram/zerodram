@@ -14,6 +14,7 @@ struct Settings {
     bool learn = true;                  // see ZD_LEARN
     bool neural = true;                 // see ZD_NEURAL
     bool scout = true;                  // the file MODEL.scout beside MODEL.zdram guesses for it, see zd_scout
+    bool sieve = true;                  // the file MODEL.sieve beside MODEL.zdram finds likely words quickly, see zd_sieve
     bool eyes = true;                   // the file MODEL.eyes beside MODEL.zdram lets it see pictures, see zd_eye
     int power = 0;                      // see zd_power
     Scheduler::Limits limits;

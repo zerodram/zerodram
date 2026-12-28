@@ -29,7 +29,8 @@ Qwen4 comes with a second, small file, `qwen4-35b.scout` with 240 MB, which gues
 ([how](architecture.md#5-many-tokens-one-pass)). It is loaded together with the model and deleted with it. For a model that is there without it, the page
 offers it, and so does `zerodram get qwen4-35b`. Any other model works in the same way if a file with its name and the ending `.scout` lies beside it.
 
-A third file, `qwen4-35b.eyes` with 287 MB, lets Qwen4 [see pictures](#pictures). It comes and goes in the same way.
+A third file, `qwen4-35b.sieve` with 98 MB, finds the likely next words without a look at all 248,320 of them
+([how](selection.md#likely-words-without-the-whole-table)), and a fourth one, `qwen4-35b.eyes` with 287 MB, lets Qwen4 [see pictures](#pictures). They come and go in the same way.
 
 ### A part of a model is enough
 
