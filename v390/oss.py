@@ -84,7 +84,8 @@ class Texts:
             del y, z
         return out
 
-def choose(a, c): s = c @ a.r + a.rb; t = s.topk(TOP, 1); return t.indices, t.values.softmax(1), s
+def choose(a, c):
+    s = c @ a.r + a.rb; best = getattr(a, 'fixed', None); best = s.topk(TOP, 1).indices if best is None else best; return best, s.gather(1, best).softmax(1), s
 def groups(best):
     """The rows of every expert, and their places among the four"""
     flat = best.reshape(-1); order = torch.argsort(flat, stable=True); count = torch.bincount(flat, minlength=E).tolist(); at = np.cumsum([0] + count); return [(order[at[e]:at[e + 1]] // TOP, order[at[e]:at[e + 1]] % TOP) for e in range(E)]

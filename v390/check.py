@@ -14,11 +14,14 @@ def test():
 def back(l0=20, count=3):
     f = Files(); z = np.load(sys.argv[1]); first = z['first'][:count + 1]; n = int(first[-1]); ids = torch.from_numpy(z['ids'][:n].astype('i8')); say = torch.zeros(n, dtype=torch.bool, device=dev); emb = f.raw('model.embed_tokens.weight'); x = emb[ids].float().to(dev); t = Texts(np.diff(first)); A = {}
     for a, b, p in zip(first[:-1], first[1:], z['prompt']): say[a + p - 1:b - 1] = True
-    for l in range(L):
+    kept = WORK + '/x0.pt'
+    if os.path.exists(kept): x = torch.load(kept).to(dev)
+    for l in range(l0 if os.path.exists(kept) else 0, L):
         A[l] = Layer(f, l)
-        if l == l0: x0 = x
-        x = forward(A[l], t, x)[0]
+        if l == l0: x0 = x; torch.save(x.cpu(), kept)
+        x, _, best, _ = forward(A[l], t, x)
         if l < l0: del A[l]
+        else: A[l].fixed = best  # without the jumps from one expert to another
     last = Last(f); w = ids.roll(-1).to(dev); surprise = -last.scores(x).log_softmax(1).gather(1, w[:, None])[:, 0]; print(f'{n} rows; mean surprise of what the model wrote {float(surprise[say].mean()):.3f}, of the rest {float(surprise[~say].mean()):.3f}'); score = lambda x: float((last.scores(x).double().log_softmax(1).gather(1, w[:, None])[:, 0] * say).sum())
     y = x; p = last.scores(y).softmax(1); G = (unit_back(y, (last.W[w].float() - (p @ last.W.float())) * last.norm) * say[:, None])[None]; xs = [x0]
     for l in range(l0, L): xs.append(forward(A[l], t, xs[-1])[0])
