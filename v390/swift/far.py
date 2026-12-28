@@ -15,7 +15,7 @@ def talks(path, n, T):
             r = json.loads(get(f'https://datasets-server.huggingface.co/rows?dataset=shisuiki%2FQwen4-35B-A3B-Traces&config=default&split=train&offset={i * 3001 + 7}&length=1'))['rows'][0]['row']; i += 1; p, a = r['prompt_token_ids'], r['response_token_ids']
             if len(p) < T // 2 and len(p) + len(a) >= T: x.append((p + a)[:T]); at.append(len(p)); log(r['source'], r['mode'], r['reasoning_effort'], len(p), len(a))
         np.savez(path, ids=np.array(x, 'i4'), first=np.array(at))
-    d = np.load(path); return d['ids'][:n, :T], d['first'][:n]
+    d = np.load(path); assert d['ids'].shape[0] >= n and d['ids'].shape[1] >= T, f'{path} has only {d["ids"].shape}: another file'; return d['ids'][:n, :T], d['first'][:n]
 class Net_Files:
     """The tensors of a published model straight from the network: the disk of the machine is slower"""
     def __init__(self, far): self.far, self.where, self.config, self.kept = far, far.map, json.loads(get(url(far.m, 'config.json')))['text_config'], {}

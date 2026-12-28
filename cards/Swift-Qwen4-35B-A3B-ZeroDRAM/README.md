@@ -26,7 +26,7 @@ Memory is as for Qwen4 35B, since all the rest is shared.
 
 ## How close to the original
 
-The difference between the fine-tuned model and Qwen4 is kept as the 32 directions that matter most in every matrix, not completely. *Divergence*: how far the predicted probabilities are from those of the fine-tuned model as it was published (0: equal), with 12 texts of 1,024 tokens and all other weights in their original precision:
+The difference between the fine-tuned model and Qwen4 is kept as the 32 directions that matter most in every matrix, not completely. *Divergence*: how far the predicted probabilities are from those of the fine-tuned model as it was published (0: equal), with all other weights in their original precision. **So far this is a small test: two answers of Qwen4, 376 tokens.** A larger one is being made, and its numbers will replace these:
 
 | | divergence | same most likely token |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ The difference between the fine-tuned model and Qwen4 is kept as the 32 directio
 | **this add-on (51 MB)** | **0.0132** | **97.1%** |
 | the larger one, folder `rank-64` (102 MB) | 0.0120 | 97.6% |
 
-So the add-on brings back about half of the difference. A part of the rest is not a loss: the published weights are rounded to 16 bits, and that alone changes the last digits of every weight.
+In this test the add-on brings back about half of the difference. A part of the rest is not a loss: the published weights are rounded to 16 bits, and that alone changes the last digits of every weight.
 
 On top of this comes the rounding of our file of Qwen4, which is larger than the whole difference, see [its page](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM#how-close-to-the-original). **We have not repeated the benchmarks** that the authors of Swift report for their model, so do not expect the same numbers here.
 
