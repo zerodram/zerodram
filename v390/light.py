@@ -57,14 +57,17 @@ class Bench:
         for i, e in enumerate(es):
             A, ab, B, bb = a.expert(e); r, p, m = self.rows(e, False, o['rows']); start = R.t_start[r]; t = ~start; many = float(m[t].sum()); use = float((p[t]**2 * m[t]).sum()) / R.answers[0]; one = max(many, 1); parts = torch.arange(len(r), device=dev).split(PART)
             near = ((self.rank[:, e] >= TOP) & (self.rank[:, e] < 12) & R.t_learn & ~R.t_start).nonzero()[:, 0]; near = near[torch.randperm(len(near), generator=torch.Generator(dev).manual_seed(e), device=dev)[:6000]]; XN = self.c[near].float(); n = o['own'] * many, o['near'] * len(near), o['prior']; n1, n2, n3 = (x / sum(n) for x in n)
-            MY, sl, la, lb, k = torch.zeros(2 * H, 2 * H, device=dev), torch.zeros(2 * H, 2 * H, device=dev), torch.zeros(len(r), device=dev), torch.zeros(len(r), device=dev), 0
+            MY, sl, la, lb, k = torch.zeros(2 * H, 2 * H, device=dev), torch.zeros(2 * H, 2 * H, device=dev), torch.zeros(len(r), device=dev), torch.zeros(len(r), device=dev), 0; energy = torch.full((H,), 1e-12, device=dev)
             for q in parts:
-                y = self.c[r[q]].float() @ A + ab; u = t[q]
+                y = self.c[r[q]].float() @ A + ab; u = t[q]; energy += (m[q][u] * p[q][u].square()) @ hidden(y[u]).square()
                 for s in range(S): g = self.change(s, r[q]) * p[q, None]; dy = hidden_back(y, g @ B.T); la[q] += dy.square().sum(1) / S; lb[q] += g.square().sum(1) / S; MY += gram(dy[u], m[q][u]) / S / R.answers[0]
             some = t.nonzero()[:, 0]; some = some[torch.linspace(0, max(len(some) - 1, 0), min(4000, len(some)), device=dev).long()]
             for X in (self.c[r[some]].float(), XN[:2000]): d = hidden_back(X @ A + ab, torch.ones(len(X), H, device=dev)); sl += gram(d); k += len(d)
             del y, g, dy, d; MY = (MY * many + sl / max(k, 1) * (B @ self.GG @ B.T)[UNIT][:, UNIT] * use * o['ownA']) / (many + o['ownA']); w, wb = self.weights(la, p, m, start, o), self.weights(lb, p, m, start, o); order = torch.arange(H, device=dev)
-            if o['sort']: order = (A.square().mean(0) * MY.diagonal().clamp(min=1e-30)).log().view(-1, 2, 16).mean(1).reshape(-1).argsort(descending=o['sort'] == 1); k = columns_of(order); A, ab, B, MY = A[:, k], ab[k], B[order], MY[k][:, k]  # units that need about the same bits stand together
+            if o['sort']:  # units that need about the same bits stand together: sixteen in the first matrix, four in the second
+                order = (A.square().mean(0) * MY.diagonal().clamp(min=1e-30)).log().view(-1, 2, 16).mean(1).reshape(-1).argsort(descending=o['sort'] == 1)
+                if o['sort'] > 2: order = order.view(-1, 16); order = order.gather(1, ((B.square() @ self.GG.diagonal()) * energy)[order].argsort(1, descending=o['sort'] == 4)).reshape(-1)
+                k = columns_of(order); A, ab, B, MY = A[:, k], ab[k], B[order], MY[k][:, k]  # units that need about the same bits stand together
             W[i] = A; columns(i, MY, o['vA']); M = n2 * gram(XN) / max(len(near), 1) + n3 * self.LA; first, ws = merged(R.t_same[r[start]], w[start] * n1 / one) if start.any() else (None, None); begin = r[start][first] if start.any() else r[start]
             for q in parts: u = q[t[q]]; M += gram(self.c[r[u]].float(), w[u]) * (n1 / one)
             steps(i, M, self.c[begin].float() if len(begin) else None, ws); wbs = merged(R.t_same[r[start]], wb[start] * n1 / one)[1] if start.any() else None; guess[i] = float((W[i].square().mean(0).sqrt() / c[i]).log2().mean()); keep.append((r, p, m, w, wb, near, (n1 / one, n2, n3), use, many, order, begin, wbs, parts)); del sl, MY, M
