@@ -40,7 +40,7 @@ FUNCTIONS = dict(
     session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp', filed='lp', truncate='ipi',
     append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi', scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
     encode='lpslipl', decode='lpplpl', chat='lpppipl',
-    sieve='ips', eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
+    sieve='ips', ease='ipl', eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
     unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', power='ii', warm='-df', round='-piipppip')
 KINDS = {'p': C.c_void_p, 'i': C.c_int, 'u': C.c_uint32, 'l': C.c_int64, 'f': C.c_float, 'd': C.c_double, 's': C.c_char_p, '-': None}
 
@@ -195,6 +195,10 @@ class Model:
         sizes = (C.c_int * k)(*[0 if p[2] is None else len(p[2]) for p in parts])
         room = 256 + sum(len(p[1] or '') + 2 for p in parts) + sum(sizes)
         return self._fill(lambda p, n: self.dll.zd_chat_parts(self.h, roles, texts, pictures, sizes, k, p, n), 'i8', room)
+
+    def ease(self, size):
+        """On a Mac: so many bytes of the memory limit are only for memory that nobody else needs."""
+        check(self.dll.zd_ease(self.h, int(size)))
 
     def sieve(self, path):
         """Finds likely words for sampling faster, `select` with exact=False, with the rough copy of the token table in this file."""

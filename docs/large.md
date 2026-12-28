@@ -101,7 +101,11 @@ time, even with a temperature of 0. That is why the option is off unless somebod
 [`bench/prefer.py`](../bench/prefer.py) makes this table.
 
 Without `--memory`, a file that is larger than half of the memory of the computer gets a limit of that half. `--memory 0` maps the file
-and leaves everything to the system.
+and leaves everything to the system. On a Mac a file with experts that has at most 70 percent of the size of the memory, such as gpt-oss-20b with
+16 GB, also uses memory that is free: up to another quarter, always less than half of what is free at the moment, and nothing if less than a sixteenth of the
+memory is free. These are pages of the weight file that the system can take at any time, and at the first sign that another program needs memory the
+engine gives all of them back. With 0.4 GB more a word of gpt-oss-20b had to read 2.3 experts from the disk instead of 3.1. When the engine took more than that,
+the system began to pack the memory of the other programs, which makes a computer slow. So it does not.
 
 ## Lighter copies
 

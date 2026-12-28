@@ -135,6 +135,11 @@ int zd_run(const zd_lane*, int n);
    first lane has the parent -2 gets its lanes appended as by zd_run. */
 int zd_run_tree(const zd_lane*, const int32_t* parent, int n);
 
+/* On a Mac: `bytes` of the memory limit are only for memory that nobody else needs. There the engine keeps pages of the weight file with
+   experts, which it gives back at the first sign that another program needs memory, and which the system can take at any time. What the
+   engine holds for itself stays below the rest of the limit. Right after zd_open. It fails if this computer or this file has no such pages. */
+int zd_ease(zd_model*, int64_t bytes);
+
 /* Models of kind 4 can see with a small file beside them, their eye. It stays on the disk, and what it needs while it works comes from
    the memory of the experts. Nobody else uses the model during zd_eye. */
 int zd_eye(zd_model*, const char* file);

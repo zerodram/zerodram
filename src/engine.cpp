@@ -1233,6 +1233,13 @@ int zd_skip(zd_model* m, float least) {
     });
 }
 
+int zd_ease(zd_model* m, int64_t bytes) {
+    return guard([&] {
+        need(m && bytes >= 0, "invalid arguments");
+        need(m->purse.ease(size_t(bytes)), "the experts of this model are not pages of a file");
+    });
+}
+
 int zd_prefer(zd_model* m, float margin) {
     return guard([&] {
         need(m && m->h.experts, "only models with experts can prefer some");

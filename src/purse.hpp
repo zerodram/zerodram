@@ -11,6 +11,8 @@ class Store;
 class Purse {
 public:
     void fill(int64_t unused, Store* store, int64_t limit = 0);
+    // So much of the limit is only for memory that nobody else needs, see Store::ease. Before anybody has borrowed something.
+    bool ease(size_t bytes);
     size_t spare() const;
     // False: there is not so much. Nobody may call this during a pass.
     bool lend(size_t bytes);

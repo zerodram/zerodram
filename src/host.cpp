@@ -64,6 +64,10 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         a.memory = half;
         a.ram |= !Cipher::usable();
         chosen = true;
+#ifdef __APPLE__
+        // With another quarter nearly all of its experts are in memory. It takes that only as long as nobody else needs it.
+        if (a.gpu < 0 && file_size(a.model) <= installed() / 10 * 7) easy = installed() / 4;
+#endif
     }
     const int flags = (a.memory && !a.ram && a.gpu < 0 ? ZD_DISK : 0) | (a.local ? ZD_LOCAL : 0) | (a.learn ? ZD_LEARN : 0) |
                       (a.neural ? ZD_NEURAL : 0);
@@ -82,7 +86,7 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
     const int64_t own = scout.empty() ? 0 : whole_file(scout);
     int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
-    if (large) large = std::max<int64_t>(1, large - own - rough);
+    if (large) large = std::max<int64_t>(1, large + easy - own - rough);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
         Handle h(open_model(path.c_str(), a.threads, flags, limit, talks, gpu, a.gpu_memory), zd_close);
         need(h != nullptr, zd_error());
@@ -90,6 +94,10 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     };
     const double start = now();
     model = load(a.model, large, a.gpu);
+    if (easy && zd_ease(model.get(), easy)) { // its file has not arrived yet, or is packed
+        model.reset();
+        model = load(a.model, large -= std::exchange(easy, 0), a.gpu);
+    }
     opening = now() - start;
     if (a.skip > 0) need(!zd_skip(model.get(), float(a.skip)), zd_error());
     if (a.prefer > 0) need(!zd_prefer(model.get(), float(a.prefer)), zd_error());
@@ -162,6 +170,7 @@ std::string memory_and_work(Host& h) {
     const auto t = h.scheduler->totals();
     const auto n = number;
     return "\"memory\":{" + n("process", footprint(m)) + "," + n("process_peak", footprint_peak(m)) + "," +
+           n("besides", m->store ? int64_t(m->store->beyond()) : 0) + "," +
            n("returned", m->store ? int64_t(m->store->returned()) : 0) + "," +
            n("weights_file", v[0] + d[0]) + "," + n("weights_held", v[5] + d[5]) + "," + n("conversations", t.cache) +
            "," + n("conversations_on_disk", t.filed) + "," + n("scratch_reserved", v[1] + d[1]) + "," + n("gpu", v[10]) +

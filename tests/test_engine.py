@@ -617,6 +617,42 @@ class Engine(Tools):
             waits(lambda n: n > .1 * size)
         self.assertLess(wired() - before, 1 << 20)
 
+    @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only then the buffer consists of pages of the file')
+    def test_ease(self):
+        """A part of the limit is only for memory that nobody else needs: that goes first, and macOS can take it at any time."""
+        press, ids = zd.core.library().zd_press, tokens(8, 60)
+        path = self.model('large', seed=91, dim=512, hidden=1024, experts=32, layers=2)
+        size = os.path.getsize(path)
+        with zd.Model(path, 1) as m, m.session(100) as s:
+            want = s.append(ids)
+            with self.assertRaisesRegex(zd.Error, 'not pages of a file'):  # no limit, so there is no buffer
+                m.ease(1)
+        with zd.Model(path, 2, 0, 1) as m:
+            least = m.stats()['least']
+        before = wired()
+        with zd.Model(path, 2, 0, least + .8 * size) as m, m.session(100) as s:
+            m.ease(.4 * size)
+
+            def work():
+                s.rewind(0)
+                self.assertTrue(same(s.append(ids), want))
+                return m.stats()['weights_held']
+            whole = work()
+            for _ in range(60):
+                press(0, 1100)
+                work()
+            time.sleep(.3)
+            self.assertEqual(work(), whole)  # all of it is in use
+            for _ in range(200):
+                own = wired() - before
+                if own > .3 * size:
+                    break
+                time.sleep(.01)
+            self.assertTrue(.3 * size < own < .6 * size, own / size)  # but it holds only its own part, and not .85
+            press(1 << 30, 1100)
+            self.assertAlmostEqual((whole - work()) / size, .4, delta=.02)
+        self.assertLess(wired() - before, 1 << 20)
+
     def test_histories_under_pressure(self):
         """The same while other programs need memory at random times, also for the conversations."""
         press, stop = zd.core.library().zd_press, threading.Event()

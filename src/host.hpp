@@ -33,6 +33,7 @@ struct Host {
 
     Settings settings; // the limit is the one that is used
     bool chosen = false; // nobody has asked for the limit, but the file is large
+    int64_t easy = 0;    // so much memory it takes besides, while nobody else needs it, see zd_ease
     std::string name;  // of the file, without .zdram
     int64_t least = 0; // the smallest possible limit
     double opening = 0; // seconds
