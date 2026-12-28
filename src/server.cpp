@@ -41,9 +41,10 @@ namespace zd {
 namespace {
 constexpr size_t HEAD_LIMIT = 16384, BODY_LIMIT = 24 << 20, SIGHT_LIMIT = 64 << 20, FILE_LIMIT = 256 << 20; // bytes
 constexpr double REQUEST = 30, IDLE = 60;                  // seconds for a whole request, and between two
-constexpr std::string_view PAGE_HTML =
+constexpr char PAGE_TEXT[] = // GCC does not count the letters of a longer text than 262,144 itself
 #include "page.inc"
     ;
+constexpr std::string_view PAGE_HTML{PAGE_TEXT, sizeof PAGE_TEXT - 1};
 
 struct Refusal {
     int code;

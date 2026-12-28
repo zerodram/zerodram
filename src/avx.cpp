@@ -341,15 +341,15 @@ template <class Way> void several(const Tree& t, int panel, int rows, const Row*
                 for (int j = 0; j < W; j++) q[j] = p + size_t(b + (i + j < c ? i + j : i)) * S;
                 V o[8], h[8];
                 codes<Way, B>(q, o, h);
-                const auto put = [&](const V* v, uint8_t* to) {
+                const auto put = [&](const V* v, uint8_t* into) {
                     V a[4], e[4];
                     apart(v, a);
                     apart(v + 4, e);
                     for (int j = 0; j < 4; j++) {
                         // AVX-512: the halves of block j. AVX2: the quarters of the blocks 0 and 1.
                         const int at = W == 4 ? 128 * j : 128 * (j / 2) + 32 * (j % 2);
-                        store(to + at, a[j]);
-                        store(to + at + 64, e[j]);
+                        store(into + at, a[j]);
+                        store(into + at + 64, e[j]);
                     }
                 };
                 put(o, w[0] + 128 * i);
