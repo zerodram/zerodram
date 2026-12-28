@@ -977,3 +977,19 @@ When it is 99% sure (half of all places), it is right in 97%. `policy.py`: with 
 word; 192 bytes a word for the first look at all words, 192 more for the second one at the best 2048, exact scores for the best 128. 39 MB are read in place of 290.
 gpt-oss: no word of the nucleus was lost in 1,024 states. Qwen4: in 2 of 1,800 states, and both were frequent words with long rows ("."), so a fixed list of
 frequent words must always come into the second look.
+
+**A lighter file** (`v390/README.md`): 8.46 GB, all of it in memory. **A block without the trellis** (`v381/joint/`, `src/joint.hpp`) costs .1 to .2 bits a weight and takes a third less time in a product: an expert with 2.69 bits .073 ms with 10
+threads and one word, the exact one .114.
+
+**In an open server** (`v381/time/eight.py`, eight questions, up to 300 tokens, 8 s between them, automatic power): gpt-oss fast with the predictor median 58.0 and 53.6 (41 to 81), without it 55.9 (52 to 63). So the predictor halves the
+passes and gains next to nothing on average: passes with three or four words cost 28 to 34 ms instead of 16, the network 4 ms every time, and in half of all answers too few guesses are right. It chose the best number of guesses against the
+speed that it had, not against the speed that it would have without the network. `Scheduler::judge` compares with the latter, and lets the network rest.
+
+**Qwen4**, the same eight questions, 3.8.0, new, new, 3.8.0: 35.7, 42.7, 41.8, 32.5.
+
+**The first word** (`v381/time/ask.py`, in the real page, eight letters per second): .42 to 1.3 s with 3.8.0, .21 to .28 now, since the question is read while it is written. `v381/time/typing.py`, the server alone: all at once 330 to 550 ms after
+Enter; the question read word by word before, 160 to 236 ms for the last word and the marks before an answer; everything read, 43 to 58 ms. What remains is experts from the disk, 200 of them for ten tokens. Reading the marks with
+the first word brings nothing, as their experts depend on what stands before.
+An error on the way: at Enter the page broke off a reading that was nearly done and began again (.46 s). Now it keeps one that reads the beginning of this very question, and the scheduler lets a request wait for the reading of its own beginning.
+
+**Swift Qwen4** (`v381/time/think.py`, twelve questions with one right answer, deep thoughts): 12 of 12 right for both, 5,568 tokens instead of 6,055, thoughts 4,479 letters instead of 5,680, 160 s instead of 194.
