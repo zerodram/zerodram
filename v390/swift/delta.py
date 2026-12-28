@@ -19,8 +19,10 @@ class Far:
         return self.heads[f]
     def raw(self, k):
         f = self.map[k]; at, h = self.head(f); a, b = h[k]['data_offsets']; cut = list(range(a, b, 1 << 25)) + [b]
-        with concurrent.futures.ThreadPoolExecutor(4) as pool: raw = b''.join(pool.map(lambda i: get(url(self.m, f), at + cut[i], at + cut[i + 1]), range(len(cut) - 1)))
-        assert h[k]['dtype'] == 'BF16' and len(raw) == b - a; return torch.frombuffer(bytearray(raw), dtype=torch.bfloat16).view(h[k]['shape'])
+        out = np.empty(b - a, 'u1')
+        def part(i): out[cut[i] - a:cut[i + 1] - a] = np.frombuffer(get(url(self.m, f), at + cut[i], at + cut[i + 1]), 'u1')
+        with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('LINES', 6))) as pool: list(pool.map(part, range(len(cut) - 1)))
+        return torch.from_numpy(out).view(dict(BF16=torch.bfloat16, F32=torch.float32, F16=torch.float16, I64=torch.int64)[h[k]['dtype']]).view(h[k]['shape'])
 def parts(names, l): return [k for k in names if re.search(rf'language_model\.layers\.{l}\.(self_attn\.[qkvo]_proj|linear_attn\.(in_proj_qkv|in_proj_z|out_proj))\.weight$', k)]
 if __name__ == '__main__':
     folder = sys.argv[1]; os.makedirs(folder, exist_ok=True); new, old = Far(0), Far(1); layers = range(40) if sys.argv[2] == 'all' else map(int, sys.argv[2].split(',')); torch.set_num_threads(int(os.environ.get('THREADS', 1))); dev = os.environ.get('DEVICE', 'cpu')
