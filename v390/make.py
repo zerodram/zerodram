@@ -28,6 +28,10 @@ def all_experts(w, m, folder, layers):
             x = torch.load(f'{folder}/{l}.pt', map_location='cpu', weights_only=True) if l in layers and os.path.exists(f'{folder}/{l}.pt') else {}; G.log('layer', l, len(x), 'lighter experts')
             for b in pool.map(lambda e: light(x[e], part['z2']) if e in x else exact(w, l, e, part['z2']), range(m['count'])): yield b
 if __name__ == '__main__':
-    tag, out = sys.argv[1:3]; layers = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(24); w = G.Weights(MODEL); seen = dict(np.load(HERE + '/inputs.npz')); o = argparse.Namespace(fine=.01, last=.03, first=.015, cache=8, positions=131072); m = G.model(w, o, seen); m['ways'] |= JOINT
+    tag, out = sys.argv[1:3]; layers = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else range(24); w = G.Weights(MODEL); seen = dict(np.load(HERE + '/inputs.npz')); o = argparse.Namespace(fine=.01, last=.03, first=.015, cache=8, positions=131072); queue = [x for l in range(24) for x in [*(torch.load(f'{WORK}/out/{tag}/{l}-looks.pt', map_location='cpu', weights_only=True) if os.path.exists(f'{WORK}/out/{tag}/{l}-looks.pt') else (None, None)), None]]; plain = G.even
+    def even(w, fine, least=0.):
+        """The matrices of the attention with the numbers of dense.py, the others as before"""
+        x = queue.pop(0); return plain(w, fine, least) if x is None else (x['q'].numpy(), x['kind'].numpy(), x['c'].numpy() / 4 * np.sqrt((w.astype('d')**2).sum(0)) / x['size'].numpy())
+    G.even = even; m = G.model(w, o, seen); m['ways'] |= JOINT
     from zerodram.text import from_openai
     size = write_large(out, m, all_experts(w, m, f'{WORK}/out/{tag}', layers), o.positions, from_openai(w.folder / 'tokenizer.json'), dict(name='gpt-oss-20b', license='Apache-2.0', origin='https://huggingface.co/openai/gpt-oss-20b')); G.log(f'{out}: {size / 1e9:.2f} GB')
