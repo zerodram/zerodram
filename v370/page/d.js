@@ -1,0 +1,5 @@
+await use('qwen4-35b.zdram'); 
+real(kept); say('Quale di queste immagini mostra una ricevuta, e quale un pinguino? E che cosa c\'è nelle altre?'); note('chosen', files.length); await until(() => files.every(f => f.ready), 60); note('all seen', files.map(f => [f.name, f.sight?.name.slice(9, 14), f.sight?.fine, f.error || '', sized(f)]).join(' | ')); 
+await pause(1500); note('ahead', early?.parts.length); document.title = 'x'; send(); await until(() => live.size > 0, 5); await over(); note('answer', last().text, last().problem, JSON.stringify(last().use?.prompt_tokens_details), last().use?.prompt_tokens, last().use?.first_ms);
+await pause(800); const db = await new Promise(f => { const r = indexedDB.open('zerodram-pictures', 1); r.onsuccess = () => f(r.result); }); const keys = () => new Promise(f => { const r = db.transaction('pictures').objectStore('pictures').getAllKeys(); r.onsuccess = () => f(r.result.length); }); note('kept pictures', await keys());
+peek(path(talk)[0].files[1]); await pause(700); note('dialog', $('box').innerText.slice(0, 200), $('box').querySelector('img')?.naturalWidth); 

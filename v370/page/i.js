@@ -1,0 +1,4 @@
+await use('qwen4-35b.zdram'); await opened;
+const db = await new Promise(f => { const r = indexedDB.open('zerodram-pictures', 1); r.onsuccess = () => f(r.result); }); const keys = () => new Promise(f => { const r = db.transaction('pictures').objectStore('pictures').getAllKeys(); r.onsuccess = () => f(r.result.length); });
+for (let i = 0; i < 8; i++) { select(fresh()); real(kept.slice(0, 1)); say('Che cosa mostra? Una riga.'); await until(() => files.every(f => f.ready), 30); send(); await until(() => live.size > 0, 30); await over(); note(i, last().text.slice(0, 150), last().problem); }
+await pause(400); note('kept', await keys()); document.querySelector('#side footer button:nth-of-type(2)').click(); await pause(200); $('box').querySelector('button.main').click(); await pause(500); note('after all are removed', await keys(), talks.size);

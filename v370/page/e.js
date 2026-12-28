@@ -1,0 +1,4 @@
+await use('qwen4-35b.zdram'); let n = -1; const spy = setInterval(() => { const x = [files.filter(f => f.ready).length, early?.parts.length || 0, early?.run?.size || 0].join(); if (x !== n) note('seen, read, reading', n = x); }, 5);
+real(kept); say('Quale di queste immagini mostra una ricevuta, e quale un pinguino? Una riga.'); await until(() => files.every(f => f.ready), 60); note('all seen'); 
+await pause(1500); send(); await until(() => live.size > 0, 5); await over(); clearInterval(spy); note('answer', last().text, last().problem, JSON.stringify(last().use?.prompt_tokens_details), last().use?.prompt_tokens, last().use?.first_ms);
+say('E in quale c\'è una molecola? Che gruppi ha?'); await pause(1000); send(); await until(() => live.size > 0, 5); await over(); note('answer', last().text, last().problem, JSON.stringify(last().use?.prompt_tokens_details), last().use?.prompt_tokens, last().use?.first_ms);

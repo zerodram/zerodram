@@ -835,3 +835,70 @@ groups of experts for every layer: those used last, and protected ones. None of 
 * Two people measured MoEShift on small Macs: 15 to 20 tokens per second on a MacBook Air M4 with 24 GB (issue 23, version alpha 8), 27.7 on an M1 Pro with 16 GB (issue 33, alpha 13). ZeroDRAM 3.6.1 on a MacBook Air M4 with 16 GB: 36 for answers of 200 tokens, 21 to 23 for long ones.
 
 **Wrong on the way**: a comparison in the hidden window of the app (answers of different lengths); a comparison with an old server that still answered on the port; a test with an identity matrix that is no valid file.
+
+## 3.7: Qwen4 sees (Dec 27, 21:20 to Dec 28; scripts in `v370/`, branch v370)
+
+**What it is.** The part for pictures of Qwen4-35B-A3B: squares of 16 x 16 pixels, 27 layers with 1,152 numbers and 16 heads, 4,304 in between, then four squares become one vector of 2,048. 893 MB in bfloat16. Text
+rotary positions have three parts (time, row, column) while a picture is read, and go on after it at the start plus the larger side. Our file of the model has its 2,048 numbers in another order than the original (sorted, so that
+panels need fewer bits), so the eye writes its result in that order.
+
+**First in numpy (`vit.py`), then in the engine**: the engine with exact weights gives the vectors of numpy, and the model names shapes, colours, the total of a receipt and the title of a chart.
+
+**Rounding (`round.py`, `mom.py`, `grad.py`, `pack3.py`)**
+* Whole numbers with a factor for each input and output, as for the experts. Weights are rounded one input after the other, and what an error changes goes into the next ones (second moments of the inputs, from 46 pictures: 41 user
+  pictures of macOS, which are not here, and five of our own).
+* How much an output matters was measured from the end: gradients of random directions of the result through all layers. With them, and with sorted columns, the vectors of five pictures are off by .106 to .170 of their length at 4.98 bits, 287 MB.
+* Files of 250 and 203 MB (4.5 and 3.7 bits) were made on the way. Nobody has judged how they read.
+* Sums must fit into 32 bits, so the numbers of a matrix must not get too large: `L` in `pack3.py`.
+
+**The error of the vectors says little, reading says a lot (`reads*.py`)**: how surprised is the model by the text that stands in a picture, token by token? See docs/results.md.
+
+**How many tokens (`auto.py`, `auto2.py`)**: the original takes as many as the pixels allow. More are not better. With small print the right number is where a letter has 12 pixels or more; below, words get lost. The rule that agrees with that:
+make the picture smaller and larger again, and look which 32 x 32 places lose more than 30% of their contrast. The errors of a whole picture say nothing: a page is mostly white.
+
+**An answer about a receipt began with a wrong word** ("a registration form") in 8% of the draws at a temperature of .6, with the exact eye in 1.4% with 256 tokens, 4.5% with 400, 10.8% with 1,024. So it is the model, and everything after the first wrong word is
+invented to fit. At .3 it never happened in 8 answers. The page takes .3 for pictures when the model does not think first.
+
+**The neural engine could look, too (`net/`)**: programs of our own take .3 s for 1,024 squares, where the processor needs .7, and 1.9 s for 4,096, after .4 s for loading them, and the processor stays cool. Not in the program: the bits would differ again.
+
+**Pages of a PDF as pictures**: 1.6 megapixels are enough for print, 784 tokens at most. A page that was named goes alone: other passages made the answers worse. Adding the page to the old question made the model read everything again (11.3 s until the first word);
+as a new message it takes 6.7 s for two pages.
+
+**A fault of 3.6.1**: a regular expression with `g` keeps its place after `.test()`, and `matchAll` begins there. So "explain page 5" found no page.
+
+**Letters of other scripts (`stray/`)**: twelve Italian answers with 5,040 tokens at a temperature of .6. In 344 places letters of other scripts had more than a thousandth of all chances before the draw, up to .15, mostly Chinese words with the right
+meaning. After top k and top p that makes one slip in 38,000 tokens. In none of these places the model was sure of them (more than .5), so the rule "only if sure" would have caught all of them.
+
+**Is the small eye as good? (`eye/reads3.py`, `eye/quiz/`)** The first reading test used texts of which three had a part in the rounding, so four new ones were written: 12 of 500 tokens wrong instead of 10. The quiz, 28 drawings and 40 questions: original weights with the
+number of tokens of the original rule 32, with ours 31, the small eye 33. Mostly the same mistakes: p-xylene is toluene, benzoic acid is salicylic acid, cyclohexane is benzene. An answer with a small "f" instead of a large one costs 4 of loss, so the mean loss says little here.
+
+**Short thoughts (`brief/`)**: the engine looked for the token that begins thoughts in the answer, but the chat format of Qwen4 has put it into the prompt already. So the limit never applied. And a message that ended inside of its thoughts
+had no text at all. 26 questions with known answers, automatic power: a limit of 1,000 tokens 25 right, the answer begins after 16.5 s on average; 500: 25, 10.2 s; 250: 24, 7.8 s. 200 seeds give the texts of a plain version.
+
+**More words for the same energy.** The power of the whole computer (sensor PSTR) counts, not the counter of the process: that one misses the memory. The sensor lags for seconds, so only windows of 9 to 12 s after the first 5 count.
+An idle computer with a dark display: 0.98 W.
+
+| what was tried | result |
+| --- | --- |
+| Fast cores only coordinate, slow ones compute (`roles/`) | the cores need .310 J instead of .481, but over three minutes the computer writes less: 18.2 passes/s at 14.5 W against 19.8 at 13.6 W |
+| Two more threads that never get more than the class of long tasks | two rows: 26.5 → 28.6 passes/s, 1.12 → 1.05 J. **Taken.** All ten high: 28.0; 4 high and 6 low: 28.3 |
+| Deadlines for the threads (work intervals), tiers of latency and throughput | no influence on the clock: utility always 15.3 passes/s, interactive 31 to 34 |
+| The products on the GPU (`g4/split`), steady state | one row 23.2 ms and .546 J against 18.7 ms and .581 J of the processor, two rows 31.1 ms, .766 J against 25.6 ms, .716 J |
+| The GPU at a steady pace, one pass every 50 or 70 ms | it works at its highest step and is off in between: .51 and .49 J for the products alone, a complete pass of the processor in automatic mode needs .64 J |
+| More memory, 10.2 GB instead of 8.6 | 39.7 → 40.0 words/s |
+| Looking one or three layers ahead for experts | no clear difference between 4.3 and 8.6 GB |
+| The best possible agreement of guess and model (`again/couple4.py`) | tests .747 → .749, own answers .784 → .786, a story .596 → .601: nothing to gain |
+
+Net energy of a pass in J at the class of slow cores, of long tasks, and at full power: cores .063 / .164 / .428, the rest of the computer .167 / .32 / .37; 7.9 / 15.2 / 34.3 passes per second. The three lie on one line, so mixing them brings nothing.
+Of the time of a thread 70% are products, 20 to 25% waiting for blocks and tickets, 6% everything else.
+
+**GPU operations of an M4 with 8 cores (`g4/ops`)**, 10⁹ per second: fma of 32 bits 1,170 to 1,465, of 16 bits 1,410, products and shifts of whole numbers 235 to 373, conversions 375, `unpack_unorm4x8_to_float` 480 or more. It sees what the
+processor writes only in lines that it has not read since the last flush; a barrier of Metal 4 with `MTL4VisibilityOptionResourceAlias` makes a round trip in 4.6 µs.
+
+**Lag (`lag/`)**
+* Other programs: one that draws 60 pictures per second with 7 ms of work each has 0 late ones of 780 while the engine writes (3.6.1: 1), 0 while it reads or opens a model.
+* The page: groups of words came every 36 to 61 ms (99%: 66 to 122). Marks were seen raw and jumped, tables and formulas were missing until their end: up to 1.35 s without anything new. Every drawing made all messages again: 190 ms with 400
+  of them. Now 95% of all steps come within 41 to 70 ms, the longest pause is .1 s, and .4 s at the second line of a table; drawing again takes 4 ms.
+* After a long reading the first 10 passes take 100 ms instead of 30: 1.8 GB for the rows of the text come back to the experts and have to be filled (.6 s of the disk). Other rules for what comes first, or for how much the text counts, changed
+  nothing (`lag/passes.py`).
+* Measuring wrong: a hidden window never draws, so `requestAnimationFrame` has to be replaced; a loop that waits for messages takes a core from the engine, 25 instead of 35 words/s. A timer of the program that calls the page does not.
