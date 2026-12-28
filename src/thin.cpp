@@ -1,6 +1,7 @@
 #include "thin.hpp"
 #include "model.hpp"
 #include "sha.hpp"
+#include "source.hpp"
 #include <cstring>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -33,8 +34,8 @@ std::string Thin::base(const char* path) {
     need(!name.empty() && name[0] != '.' && name.find_first_of("/\\") == std::string::npos, DAMAGED);
     const size_t slash = all.rfind('/');
     const std::string other = (slash == std::string::npos ? "" : all.substr(0, slash + 1)) + name;
-    struct stat s;
-    need(!stat(other.c_str(), &s), ("this model needs " + name + " in the same folder").c_str());
+    Source::Now part; // it may still be on its way
+    need(!access(other.c_str(), F_OK) || Source::look(other, part), ("this model needs " + name + " in the same folder").c_str());
     return other;
 }
 

@@ -398,7 +398,8 @@ const WORDS = {
     already: 'You can use it already. What is missing comes when it is needed, so it is slow until the download is complete.',
     swift: 'One more small file ({0}) lets this model write faster, with the same answers.', swiftly: 'The file that makes it faster: {0} of {1}',
     sight: 'With one more small file ({0}) this model can see pictures.', sightly: 'The file for seeing pictures: {0} of {1}',
-    needs: '{0} on the disk · works from {1} of memory, {2} is better',
+    needs: '{0} on the disk · works from {1} of memory, {2} is better', beside: 'only {0} more on the disk beside {1} · works from {2} of memory, {3} is better',
+    needed: 'These need it, too, and will not work without it: {0}.',
     begin: 'Choose your first model',
     beginhint: 'It is downloaded once. From then on everything works without the internet.',
     mine: 'Other files in this folder',
@@ -479,7 +480,8 @@ const WORDS = {
     already: 'Puoi già usarlo. Quello che manca arriva quando serve, quindi è lento finché non è completo.',
     swift: 'Un altro piccolo file ({0}) fa scrivere questo modello più in fretta, con le stesse risposte.', swiftly: 'Il file che lo rende più veloce: {0} di {1}',
     sight: 'Con un altro piccolo file ({0}) questo modello può vedere le immagini.', sightly: 'Il file per vedere le immagini: {0} di {1}',
-    needs: '{0} sul disco · funziona da {1} di memoria, meglio con {2}',
+    needs: '{0} sul disco · funziona da {1} di memoria, meglio con {2}', beside: 'solo altri {0} sul disco accanto a {1} · funziona da {2} di memoria, meglio con {3}',
+    needed: 'Serve anche a questi, che senza non funzionano: {0}.',
     begin: 'Scegli il tuo primo modello',
     beginhint: 'Si scarica una volta sola. Da quel momento funziona tutto senza internet.',
     mine: 'Altri file in questa cartella',
@@ -2498,11 +2500,12 @@ async function restock() {
     if (sign(before) !== sign(stock)) shopping() || !engine?.model && !path(talk).length ? draw() : panel(false);
     progress();
     if (!before && engine && !engine.model && !engine.opening && !engine.fixed && b.models.some(f => f.file === settings.model)) use(settings.model); // as last time
-    const fresh = before && a.models.find(m => m.state === 'here' && before.models.some(o => o.id === m.id && moving(o)));
+    const done = before ? a.models.filter(m => m.state === 'here' && before.models.some(o => o.id === m.id && moving(o))) : [], fresh = done.find(m => m.of) || done[0]; // that one has brought the other one
     if (fresh) app?.postMessage('ready');
     if (fresh && engine && !engine.model && !engine.opening) use(fresh.file); // the first one
     else if (fresh?.copy && fresh.file === engine?.model?.file) change({model: fresh.file}); // another file is there now
-    if (before) pair.due = a.models.find(m => extras(m).some((o, i) => o.state === 'here' && before.models.some(b => b.id === m.id && extras(b)[i]?.state !== 'here')))?.file || pair.due;
+    const more = before ? a.models.filter(m => extras(m).some((o, i) => o.state === 'here' && before.models.some(b => b.id === m.id && extras(b)[i]?.state !== 'here'))).map(m => m.file) : [];
+    pair.due = more.includes(engine?.model?.file) ? engine.model.file : more[0] || pair.due;
     pair();
     awake();
   } catch {}
@@ -2515,6 +2518,7 @@ function pair() { // a file that makes a model faster, or lets it see, has arriv
   pair.due = null;
   change({model: engine.model.file});
 }
+const root = m => m.of && stock.models.find(x => x.id === m.of); // the model that this one changes a little, and needs
 const advised = () => stock.models.find(m => m.good <= (engine?.computer?.memory || 8e9) * .75 && (m.state === 'here' || stock.free < 0 || stock.free + m.done > m.bytes));
 const clock = s => s < 90 ? number(Math.ceil(s)) + ' s' : s < 5400 ? number(Math.round(s / 60)) + ' min' : number(s / 3600, 1) + ' h';
 function progress() {
@@ -2560,7 +2564,8 @@ function use(file) {
 }
 const plain = (label, onclick, main) => h('button', {type: 'button', class: main ? 'main' : 'plain', onclick}, label);
 function erase(file, name, size, mine) {
-  show(t('erase'), h('div', {class: 'in'}, h('p', {}, t(mine ? 'erasemine' : 'erasing', name, bytes(size))), h('div', {class: 'acts'}, plain(t('close'), () => $('box').close()), plain(t('remove'), () => {
+  const others = stock.models.filter(m => root(m)?.file === file && stock.files.some(f => f.file === m.file)).map(m => m.name);
+  show(t('erase'), h('div', {class: 'in'}, h('p', {}, t(mine ? 'erasemine' : 'erasing', name, bytes(size))), others.length ? h('p', {}, t('needed', others.join(', '))) : '', h('div', {class: 'acts'}, plain(t('close'), () => $('box').close()), plain(t('remove'), () => {
     $('box').close();
     order({remove: file}).then(poll);
   }, true))));
@@ -2613,7 +2618,7 @@ function card(m) { // of the list, or a file that nobody knows
   const uses = now ? h('span', {class: 'using'}, icon('done'), t('using')) : startable(m) && plain(t('use'), () => use(m.file), here || held);
   load.disabled = short > 0 && !part && !m.copy && !lightest(m).length;
   return h('article', {class: 'card', 'data-id': m.id}, h('div', {class: 'grow'}, h('h3', {}, title(m.file), m.maker && h('span', {class: 'small'}, m.maker), m === best && h('span', {class: 'advised'}, t('advised'))), m.id && h('p', {}, m[LANG] || m.en),
-    h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : bytes(m.bytes), (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
+    h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', root(m)?.state === 'here' ? t('beside', bytes(m.bytes), root(m).name, about(m.least), about(m.good)) : t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : bytes(m.bytes), (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
     moving(m) && [h('div', {class: 'track'}, h('i')), h('p', {class: 'small num how'})], m.copy > 0 && h('p', {class: 'small num'}, t(tight(m) ? 'tightcopy' : 'lightcopy', bytes(m.copy), bytes(m.bytes))), m.state === 'part' && h('p', {class: 'small num'}, held ? t('partly', bytes(m.done), bytes(m.bytes)) : `${t('stopped')} · ${bytes(m.done)} / ${bytes(goal(m))}`),
     m.error ? h('p', {class: 'problem'}, m.error) : here || held ? '' : startable(m) && m.state !== 'checking' ? h('p', {class: 'small'}, t('already')) : !moving(m) && short > 0 && h('p', {class: 'small'}, part ? t('partroom', bytes(most)) : t('noroom', bytes(short))),
     (here || held) && !fixed && Object.keys(EXTRAS).map(word => [word, absent(m, word)]).map(([word, o]) => o && h('p', {class: 'small num ' + word}, !moving(o) && [t(word, bytes(o.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: m.id})}, t(o.state === 'part' ? 'resume' : 'download')), o.error && h('span', {class: 'problem'}, ' ' + o.error)]))),
@@ -2650,7 +2655,7 @@ async function choose() {
   await restock();
   const now = engine?.model?.file, busy = !!live.size || engine?.fixed;
   menu($('model'), (stock?.files || []).map(f => h('button', {type: 'button', role: 'menuitem', disabled: busy && f.file !== now, title: busy && !engine.fixed ? t('busy') : '', onclick: () => use(f.file)},
-    h('span', {class: 'grow'}, h('b', {}, title(f.file)), h('span', {class: 'small num'}, [known(f.file)?.maker, bytes(f.bytes)].filter(Boolean).join(' · '))), f.file === now && icon('done'))),
+    h('span', {class: 'grow'}, h('b', {}, title(f.file)), h('span', {class: 'small num'}, [known(f.file)?.maker, (known(f.file)?.of ? '+ ' : '') + bytes(f.bytes)].filter(Boolean).join(' · '))), f.file === now && icon('done'))),
   stock?.files.length ? h('hr') : '', h('button', {type: 'button', role: 'menuitem', onclick: () => go('models')}, h('span', {class: 'grow'}, t('more')), icon('right')));
 }
 

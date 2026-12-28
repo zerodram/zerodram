@@ -866,6 +866,15 @@ private:
                           "X-Status: " + std::to_string(p.status) + "\r\nX-Type: " + safe(p.type) + "\r\nX-Link: " + safe(p.link) + "\r\n");
     }
 
+    // Does a model need this file? It can be a change of another one.
+    bool uses(const std::string& model, const std::string& file) const {
+        const std::string path = house.library.folder + "/" + file;
+        if (model == path || !Thin::known(model.c_str())) return model == path;
+        try {
+            return Thin::base(model.c_str()) == path;
+        } catch (const std::exception&) { return false; }
+    }
+
     void fetch(const Json& j) {
         if (house.fixed) throw Refusal{403, "other computers can reach this server, so its models are fixed"};
         const auto text = [&](const char* k) {
@@ -877,7 +886,7 @@ private:
             const int64_t disk = int64_t(number(j, "disk", 0, 0, 1e13));
             const Offer* const o = house.library.find(id);
             Settings s = house.wanted();
-            if (!o || !disk || disk >= o->bytes || s.model != house.library.folder + "/" + o->file || access(s.model.c_str(), F_OK))
+            if (!o || !disk || disk >= o->bytes || !uses(s.model, o->file) || access(s.model.c_str(), F_OK))
                 return house.library.get(id, disk);
             return house.change(s, [&] { house.library.get(id, disk); }); // it is open, and will be another file
         }
@@ -895,7 +904,7 @@ private:
             // while the copy grows.
             const Offer* const o = house.library.find(id);
             Settings s = house.wanted();
-            if (o && s.model == house.library.folder + "/" + o->file && access(s.model.c_str(), F_OK)) {
+            if (o && uses(s.model, o->file) && access(s.model.c_str(), F_OK)) {
                 s.model.clear();
                 s.skip = s.prefer = 0;
                 house.change(s);
@@ -905,7 +914,7 @@ private:
         if (const std::string id = text("stop"); !id.empty()) return house.library.stop(id);
         const std::string file = text("remove");
         if (file.empty()) throw Refusal{400, "get, light, stop or remove?"};
-        if (Settings s = house.wanted(); s.model == house.library.folder + "/" + file) { // it is open
+        if (Settings s = house.wanted(); uses(s.model, file)) { // it is open
             s.model.clear();
             s.skip = s.prefer = 0;
             house.change(s);

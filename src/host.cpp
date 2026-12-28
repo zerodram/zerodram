@@ -5,6 +5,7 @@
 #include "flare.hpp"
 #include "json.hpp"
 #include "source.hpp"
+#include "thin.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <dirent.h>
@@ -43,6 +44,8 @@ bool travels(const std::string& path) {
 }
 } // namespace
 
+std::string base_of(const std::string& model) { return Thin::known(model.c_str()) ? Thin::base(model.c_str()) : model; }
+
 const char* const POWER_NAME[3] = {"full", "auto", "cool"};
 
 int power_named(const std::string& name) {
@@ -61,14 +64,15 @@ int64_t installed() {
 Host::Host(const Settings& s, int talks) : settings(s) {
     Settings& a = settings;
     zd_power(a.power);
-    if (const int64_t half = installed() / 2; !a.memory && half && file_size(a.model) > half && (a.gpu < 0 || !travels(a.model))) {
+    const std::string base = base_of(a.model); // with nearly all weights, and the small files that belong to them
+    if (const int64_t half = installed() / 2; !a.memory && half && file_size(base) > half && (a.gpu < 0 || !travels(base))) {
         a.memory = half;
         a.ram |= !Cipher::usable();
         chosen = true;
 #ifdef __APPLE__
         // It takes more as long as nobody else needs that: another quarter if nearly all of its experts are in memory then, and else an
         // eighth. With that a pass of Qwen4-35B-A3B reads half as many.
-        if (a.gpu < 0) easy = file_size(a.model) <= installed() / 10 * 7 ? installed() / 4 : installed() / 8;
+        if (a.gpu < 0) easy = file_size(base) <= installed() / 10 * 7 ? installed() / 4 : installed() / 8;
 #endif
     }
     const int flags = (a.memory && !a.ram && a.gpu < 0 ? ZD_DISK : 0) | (a.local ? ZD_LOCAL : 0) | (a.learn ? ZD_LEARN : 0) |
@@ -84,14 +88,14 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         large = std::max<int64_t>(1, large - small);
     }
     // All of these stay in memory: a scout, which can also be a network without layers of its own in the model, and a sieve.
-    const auto other = [&](bool wanted, const char* ending) { return wanted && a.gpu < 0 ? with(a.model, ending) : ""; };
+    const auto other = [&](bool wanted, const char* ending) { return wanted && a.gpu < 0 ? with(base, ending) : ""; };
     const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
     int64_t own = scout.empty() ? 0 : whole_file(scout);
     int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
     // Every guess is another row, with experts of its own. If many of them come from the disk that takes longer than the guesses save. The
     // scouts that belong to a model help even then.
     const bool far = own && Flare::known(scout.c_str());
-    if (far && large && large - own - rough < file_size(a.model) / 10 * 8) own = 0;
+    if (far && large && large - own - rough < file_size(base) / 10 * 8) own = 0;
     if (large) large = std::max<int64_t>(1, large + easy - own - rough);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
         Handle h(open_model(path.c_str(), a.threads, flags, limit, talks, gpu, a.gpu_memory), zd_close);
@@ -117,7 +121,7 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         if (!draft) useless(scout), own = 0;
     }
     if (rough && zd_sieve(model.get(), sieve.c_str())) useless(sieve), rough = 0;
-    if (const std::string eyes = with(a.model, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str())) useless(eyes);
+    if (const std::string eyes = with(base, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str())) useless(eyes);
     least = OWN + model->least + rough + own + (draft && !draft->guide ? draft->least : 0);
     if (a.memory && model->feed) a.memory = std::max(a.memory, least);
     const size_t slash = a.model.rfind('/');
@@ -208,7 +212,11 @@ std::vector<Found> weight_files(const std::string& folder) {
             std::string f = e->d_name;
             if (f.size() > 5 && !f.compare(f.size() - 5, 5, ".part")) f.resize(f.size() - 5);
             if (f.size() < 7 || f[0] == '.' || f.compare(f.size() - 6, 6, ".zdram")) continue;
-            if (const int64_t n = file_size((folder.empty() ? "" : folder + "/") + f)) v.push_back({f, n});
+            const std::string path = (folder.empty() ? "" : folder + "/") + f;
+            try {
+                base_of(path); // it is there
+            } catch (const std::exception&) { continue; }
+            if (const int64_t n = file_size(path)) v.push_back({f, n});
         }
         closedir(d);
     }

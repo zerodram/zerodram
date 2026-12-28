@@ -82,8 +82,10 @@ Library::Library(std::string f) : folder(std::move(f)) {
         if (o.bytes <= 0 || o.sha.size() != 64 || !safe(o.url) || o.file.find('/') != o.file.npos ||
             o.file[0] == '.' || o.file.size() < 7 || o.file.compare(o.file.size() - 6, 6, ".zdram"))
             throw std::runtime_error("the entry of " + o.id + " in the list of models is damaged");
+        if (x.get("of")) o.of = word("of");
         for (size_t i = 0; i < x.keys.size(); i++) {
             const Json& v = x.list[i];
+            if (x.keys[i] == "bytes") continue; // see describe()
             char s[32];
             std::snprintf(s, sizeof s, "%.17g", v.number);
             if (v.type == Json::TEXT || v.type == Json::NUMBER)
@@ -106,6 +108,14 @@ Library::Library(std::string f) : folder(std::move(f)) {
         }
         offers.push_back(std::move(o));
     }
+    for (Offer& o : offers) {
+        if (o.of.empty()) continue;
+        const Offer* const other = find(o.of);
+        if (!other || !other->of.empty() || o.scout || o.sieve || o.eyes) throw std::runtime_error("the entry of " + o.id + " in the list of models is damaged");
+        o.scout = other->scout;
+        o.sieve = other->sieve;
+        o.eyes = other->eyes;
+    }
 }
 
 Library::~Library() {
@@ -124,7 +134,8 @@ void Library::get(const std::string& id, int64_t disk) {
     std::lock_guard<std::mutex> g(lock);
     for (const Offer* const p : o->others())
         if (p) begin(*p, 0);
-    begin(*o, disk);
+    if (!o->of.empty()) begin(*o, 0);
+    begin(o->of.empty() ? *o : *find(o->of), disk);
 }
 
 void Library::begin(const Offer& o, int64_t disk) {
@@ -192,6 +203,7 @@ void Library::stop(const std::string& id) {
     if (!o) return;
     std::lock_guard<std::mutex> g(lock);
     end(o->file);
+    if (!o->of.empty()) end(find(o->of)->file);
     for (const Offer* const p : o->others())
         if (p) end(p->file);
 }
@@ -222,9 +234,10 @@ void Library::remove(const std::string& file) {
     if (!a && !b && !c) throw std::invalid_argument("there is no such file, or it cannot be deleted");
 }
 
-Library::Now Library::now(const Offer& o) {
+Library::Now Library::own(const Offer& o) {
     const std::string path = folder + "/" + o.file;
     Now n;
+    n.bytes = o.bytes;
     std::lock_guard<std::mutex> g(lock);
     if (const auto it = errors.find(o.file); it != errors.end()) n.error = it->second;
     const auto slim = slims.find(o.file);
@@ -274,12 +287,33 @@ Library::Now Library::now(const Offer& o) {
     return n;
 }
 
+Library::Now Library::now(const Offer& o) {
+    Now n = own(o);
+    if (o.of.empty()) return n;
+    const Now p = own(*find(o.of));
+    n.ready = n.ready && p.ready;
+    if (p.state == HERE) return n;
+    for (const State s : {FAILED, LOADING, CHECKING, PART, NONE}) // what counts more comes first
+        if (n.state == s || p.state == s) {
+            n.state = s;
+            break;
+        }
+    n.bytes += p.bytes;
+    n.done += p.done;
+    n.speed += p.speed;
+    n.dry |= p.dry;
+    if (n.error.empty()) n.error = p.error;
+    n.start = p.start ? p.start + o.bytes : 0;
+    n.limit = p.limit ? p.limit + o.bytes : 0;
+    return n;
+}
+
 std::string Library::describe() {
     std::string s = "{\"folder\":" + quote(folder) + ",\"free\":" + std::to_string(free_bytes(folder)) + ",\"spare\":" + std::to_string(SPARE_DISK) +
                     ",\"models\":[";
     for (auto& o : offers) {
         const Now n = now(o);
-        s += (s.back() == '[' ? "{" : ",{") + o.card + ",\"state\":\"" + STATE[n.state] + "\",\"done\":" + std::to_string(n.done) +
+        s += (s.back() == '[' ? "{" : ",{") + o.card + ",\"bytes\":" + std::to_string(n.bytes) + ",\"state\":\"" + STATE[n.state] + "\",\"done\":" + std::to_string(n.done) +
              ",\"speed\":" + std::to_string(int64_t(n.speed)) + ",\"ready\":" + (n.ready ? "true" : "false") + ",\"start\":" +
              std::to_string(n.start) + ",\"limit\":" + std::to_string(n.limit) + (Kinds::known(o.bytes) ? ",\"subjects\":true" : "");
         if (n.light) {
