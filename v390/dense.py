@@ -16,7 +16,7 @@ def trellis(W, U, c, lam=.5, block=8.):
 class Dense:
     def __init__(self, a, R, seen):
         """What the attention gets, and how its results matter"""
-        self.a, l = a, a.l; x, r = R.load(f'x-{l}'); x = x.float() * r[:, None]; g, s = R.load(f'g-{l}'); G = g.float() * s[:, :, None]; del g; texts = Texts(np.diff(R.first)); G1 = between(a, x + texts.attend(a, x), G); del G; S = len(G1); learn, start = ~R.t_test, R.t_start; t = learn & ~start; n = R.answers[0]
+        self.a, l = a, a.l; x, r = R.load(f'x-{l}'); x = x.float() * r[:, None]; g, s = R.load(f'g-{l}'); G = g.float() * s[:, :, None]; del g; texts = Texts(np.diff(R.first)); G1 = between(a, x + texts.attend(a, x), G, F16); del G; S = len(G1); learn, start = ~R.t_test, R.t_start; t = learn & ~start; n = R.answers[0]
         self.zero, self.by = zip(*(torch.from_numpy(seen[f'{k}{l}']).to(dev) for k in 'ao')); need = torch.zeros(sum(SPLIT), device=dev); harm = torch.zeros(len(x), device=dev); self.need2 = sum(z[t].square().sum(0) for z in G1) / S / n; w2 = sum(z.square().sum(1) for z in G1) / S; self.M2, self.S2 = torch.zeros(HE * HD, HE * HD, device=dev), torch.zeros(HE * HD, HE * HD, device=dev); m2 = w2[t].mean(); w2 = w2 / m2; some = []
         for at, real in texts.group:
             y = unit(x[at]) * a.n1
