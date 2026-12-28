@@ -47,7 +47,7 @@ def cut(X, Y, G, r):
 def main():
     files = Net_Files(Far(1)); ids, first = talks(os.environ.get('TEXTS', '/content/w/qwen.npz'), o['texts'], o['length']); T = ids.shape[1]; net = Q.Net(files.config, T); new = Far(0)
     e = Grams(files); e = e.fetch(e.rows(ids)).flatten(2).flatten(0, 1); x = torch.as_tensor(ids, device=dev).long().flatten(); N = len(x); log(N, 'tokens and their n-grams')
-    WAYS = 'original', 'published', f'thin {o["rank"]}', 'thin at full strength', f'joint {o["joint"]}', f'joint {o["thin"]}'; H = [files(P + 'embed_tokens.weight')[x][:, None].repeat(1, B, 1).bfloat16()]; H += [H[0].clone() for _ in WAYS[1:]]; keep = {}; parts = Q.chunks(N, 4 * T); pool = concurrent.futures.ThreadPoolExecutor(1); pairs = lambda i: [(files.far.raw(k), new.raw(k)) for k in names(i, files.config['layer_types'][i] == 'linear_attention')]; ahead = pool.submit(pairs, 0)
+    WAYS = 'original', 'published', f'thin {o["rank"]}', 'thin at full strength', f'joint {o["joint"]}', f'joint {o["thin"]}'; H = [files(P + 'embed_tokens.weight')[x][:, None].repeat(1, B, 1).bfloat16()]; H += [H[0].clone() for _ in WAYS[1:]]; keep = dict(ids=ids, first=first); parts = Q.chunks(N, 4 * T); pool = concurrent.futures.ThreadPoolExecutor(1); pairs = lambda i: [(files.far.raw(k), new.raw(k)) for k in names(i, files.config['layer_types'][i] == 'linear_attention')]; ahead = pool.submit(pairs, 0)
     for i, L in Q.Loader(files, net, range(o['layers'])):
         ahead, both = pool.submit(pairs, i + 1) if i + 1 < o['layers'] else None, ahead.result(); fits, seen = [], []
         for k, (b, a) in zip(names(i, L.linear), both):
@@ -56,7 +56,8 @@ def main():
         R = o['rank']; XA, XO = torch.cat([f[2] * f[3] for f in fits[:-1]], 1), fits[-1][2] * fits[-1][3]; blocks = [torch.cat([f[1] if a == b else torch.zeros(len(f[1]), R, device=dev) for a in range(len(fits) - 1)], 1) for b, f in enumerate(fits[:-1])] + [fits[-1][1]]; YA, YO = spread_out(net, blocks, L.linear, L.A.shape[1]); G = [0, 0]
         for s in parts:  # the moments of the inputs of both matrices
             h = H[0][s].float(); h = net.lexical(h, e[s].to(dev).float() @ L.K, L) if L.K is not None else h; z, w = L.first(h); y = net.inside(z @ L.A + L.shift, L); G = [G[0] + z.T @ z, G[1] + y.T @ y]
-        lost = []
+        lost = []; keep[f'n{i}'] = L.first.n.cpu().numpy()  # with these the order of the dimensions in our file is found again, and the units of its inputs
+        if L.linear: keep[f'norm{i}'] = L.norm.cpu().numpy()
         for r in (o['joint'], o['thin']):
             (Da, Ua, la), (Do, Uo, lo) = cut(XA, YA, G[0], r), cut(XO, YO, G[1], r); AO.append((L.A + Da @ Ua, L.O + Do @ Uo)); lost += [round(la, 3), round(lo, 3)]
             if r == o['joint'] or r == o['thin']: keep |= {f'{k}{i}': v.half().cpu().numpy() for k, v in {f'{n}-{r}-': v for n, v in dict(da=Da, ua=Ua, do=Do, uo=Uo).items()}.items()}
