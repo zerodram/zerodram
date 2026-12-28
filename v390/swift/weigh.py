@@ -18,11 +18,11 @@ def look(d, p, e, use):
     return out
 def fit(a, b, r, rounds=8, say=True, test=.05):
     d, e = a.float() - b.float(), classes(b); s = d[e <= max(int(e.max()) - 12, 0)].square().mean().sqrt().item() or d.square().mean().sqrt().item(); step = torch.exp2(e.float() + 100 - 134)
-    out = torch.rand(d.shape, device=d.device) < test; use = ~out; W = ((step < s) & use).float(); D = d / s; U = torch.randn(d.shape[0], r, device=d.device); V = torch.randn(d.shape[1], r, device=d.device)
+    out = torch.rand(d.shape, device=d.device) < test; use = ~out; W = ((step < s) & use).float(); raw = D = d / s; U = torch.randn(d.shape[0], r, device=d.device); V = torch.randn(d.shape[1], r, device=d.device)
     for i in range(rounds):
         for k in range(4 if i else 8): U = solve(U, V, W, D); V = solve(V, U, W.T, D.T)
-        U, V, z = even(U, V); P = U @ V.T; h = look(D, P, e, use)
-        c = torch.tensor([max(x[0], 0) if x[2] > 2000 else 0. for x in h], device=d.device); n = torch.tensor([x[1] + 1e-3 for x in h], device=d.device); W = (c * c / n)[e] * use; D = d / s / c.clamp(min=.02)[e]
+        U, V, z = even(U, V); P = U @ V.T; h = look(raw, P, e, use)
+        c = torch.tensor([max(x[0], 0) if x[2] > 2000 else 0. for x in h], device=d.device); n = torch.tensor([x[1] + 1e-3 for x in h], device=d.device); W = (c * c / n)[e] * use; D = raw / c.clamp(min=.02)[e]
     return U * s**.5, V * s**.5, z * s, h, s, (D * s, W, out)
 if __name__ == '__main__':
     for name in sys.argv[2:]:
