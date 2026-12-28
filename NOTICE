@@ -8,8 +8,10 @@ This repository contains no model weights and no source code of other projects.
   DeepSeek-R1-0528-Qwen3-8B by DeepSeek (MIT), and Nemotron-Cascade-8B by NVIDIA (NVIDIA Open Model License).
 - The small files beside the models in the releases are changed works of others, with the Apache License 2.0. qwen4-35b.scout and
   qwen4-35b.eyes: parts of Qwen4-35B-A3B by the Qwen team of Alibaba Cloud, rounded, and the first one trained further.
-  gpt-oss-20b.scout: the network AngelSlim/Gpt-oss-20b-dflare by Tencent, rounded. qwen4-35b.sieve and gpt-oss-20b.sieve: made from the
-  token tables of Qwen4-35B-A3B and of gpt-oss-20b by OpenAI.
+  gpt-oss-20b-fast.scout: the network AngelSlim/Gpt-oss-20b-dflare by Tencent, rounded. qwen4-35b.sieve, gpt-oss-20b.sieve and
+  gpt-oss-20b-fast.sieve: made from the token tables of Qwen4-35B-A3B and of gpt-oss-20b by OpenAI.
+- swift-qwen4-35b.zdram: what distinguishes ukisai/Swift-Qwen4-35B-A3B by UkisAI from Qwen4-35B-A3B, reduced to 32 directions for every matrix
+  (Apache License 2.0).
 - Exact files with domain="prompt" reproduce the arithmetic of ONNX Runtime (MIT licence, Copyright Microsoft Corporation) for
   INT8 models: order of operations and rounding were reimplemented, not copied.
 - src/unicode.inc was generated from the Unicode Character Database (Unicode License v3), see tools/unicode.py.

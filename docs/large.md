@@ -276,6 +276,22 @@ processor makes the table in the same time.
 * **Thoughts are messages of their own**, in another channel. The engine shows them like those of other models. With `--think`, or "think" in
   the page, the model thinks as long as with OpenAI's setting *medium*, otherwise it answers at once.
 
+### The lighter file
+
+`gpt-oss-20b-fast.zdram` has 8.5 GB in place of 11.5, so all of it fits into the memory of a computer with 16 GB, and every pass reads less. 343 of the 768 experts are those of
+the original. The other 425 have 2 bits per weight in place of 4, and the attention has about 5 in place of 8.
+
+* **The harm decides, not the error.** For 96,000 words of conversations that the model had written itself, on 184 subjects, we calculated how the chances of the next word change with the result of every expert. An error
+  is weighed with that, so a unit that hardly matters for the answers may be coarse. The same goes for every input.
+* **Every expert gets the bits that it needs**, so that one more bit helps equally anywhere. Those that would need more than 3.25 stay as they are, and so do those that did more harm than others in conversations of a test.
+  In the first layers a quarter of them stays, in the last ones three quarters.
+* **All blocks have their bits stored as they are**, without the rule that saves one of them in our other files ([format](format.md)). That costs 0.1 to 0.2 bits per weight, and
+  a product takes a third less time.
+* **What it costs:** in 23 conversations that it was not made with, the divergence from the original is 0.052, half of the words are below 0.005, and the most likely word is the same in 93 of 100 cases. In 700 questions
+  of MMLU, answered with one letter at once, it has 67.7% right and the original 70.3%. So the exact file stays in the list.
+
+### The first file
+
 A first file, 2% smaller, had a divergence of 0.10 in conversations. Nearly all of that had two causes, and both are worth a look in other models, too:
 
 * **The token vectors.** The states begin with a size of 2.6 and end with 520, so the first layers hear every error in the vectors of the tokens. Some

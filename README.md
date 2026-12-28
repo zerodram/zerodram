@@ -21,8 +21,10 @@ is less than 5 MB of C++ without dependencies.
 | model | weights | file | runs with | good for |
 | --- | --- | --- | --- | --- |
 | [**Qwen4 35B**](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM) | 35 billion | 17.8 GB | 1 GB, better 6 to 8 | new: sees pictures, thinks first or answers at once, and long texts hardly slow it down |
+| [**Swift Qwen4 35B**](https://huggingface.co/dgjy/Swift-Qwen4-35B-A3B-ZeroDRAM) by UkisAI | 35 billion | 51 MB more, beside Qwen4 | as Qwen4 35B | the same model, trained further to need fewer words for its thoughts |
 | [**DeepSeek V4 Flash**](https://huggingface.co/dgjy/DeepSeek-V4-Flash-0731-ZeroDRAM) | 284 billion | 114 GB, or 104 | 4 GB, better 64 or more | the hardest questions, with patience or a lot of memory |
 | [**gpt-oss 20B**](https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 11.5 GB | 1 GB, better 8 | reasoning, mathematics and code. Hardly different from the original, and quick with 8 GB |
+| [**gpt-oss 20B fast**](https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM) | 20.9 billion | 8.5 GB | 1 GB, better 8 | the quickest one with 16 GB of memory: 41 to 81 tokens per second. A bit less precise than the one above |
 | [**Qwen3 30B**](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30.5 billion | 10.7 GB | 1 GB, better 4 to 8 | almost everything, in many languages. The quickest of the large ones and a smaller download: a good start |
 | [**DeepSeek R1 8B**](https://huggingface.co/dgjy/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM) | 8.2 billion | 3.6 GB | 4 GB | thinks before it answers: mathematics, logic |
 | [**Nemotron Cascade 8B**](https://huggingface.co/dgjy/Nemotron-Cascade-8B-ZeroDRAM) by NVIDIA | 8.2 billion | 4.3 GB | 5 GB | the same, and can also answer at once |

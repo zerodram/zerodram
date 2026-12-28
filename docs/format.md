@@ -244,6 +244,19 @@ A state `x` gives `line = aim x` (16 numbers), and `y = (x - backᵀ line) fit`.
 with a byte per line, and with `scale` and `miss` of the word in half precision. In the first part 32 words are together, in the order of their numbers: their lines, `[4][32 words][4]` bytes, and then 16 bytes for
 every group, words 0 to 15 in the low four bits. The second part has the codes of one word after the other.
 
+## A model that is another one plus little
+
+Who trains a large model a bit further often changes only a few of its matrices, each by the product of two thin ones (LoRA). Then nobody needs a second file with all weights. A
+file `NAME.zdram` that begins with `ZDTHIN01` holds only the changes, and the file of the other model has to lie in the same folder. The engine opens both as one model.
+The first 256 bytes are `ThinFile` in `src/thin.hpp`: the size of the file, the number of layers, the digest of the other model's file, its own digest, and the
+usual name of the other file. Then comes a `ThinPart` for two matrices of every layer: the one that makes queries, keys, values and gates, and the one from the results of the heads back to the state.
+
+Where the other model computes `x M`, this one computes `x M + (x D) U`. `D` has as many columns as `U` has rows, a multiple of 32 and at most 128. Both have half precision and lie in panels of 32
+columns: `D` as `[rank/32][inputs][32]`, `U` as `[outputs/32][rank][32]`. Each number between them has a factor and a bias, since the inputs of `M` have units and a mean of
+their own in the other file. A pass reads about 3% more weights than that of the other model with 32 columns.
+
+This is for files of kind 4 so far. Conversations on the disk belong to one of the two models, by its digest. The small files of the other model (`.scout`, `.sieve`, `.eyes`) serve both.
+
 ## Lighter copies, and files next to a model
 
 A copy that this program has made lighter ([large.md](large.md#lighter-copies)) is a file like any other. At byte 3072, which is empty in
