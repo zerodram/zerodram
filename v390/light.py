@@ -71,7 +71,7 @@ class Bench:
             W[i] = A; columns(i, MY, o['vA']); M = n2 * gram(XN) / max(len(near), 1) + n3 * self.LA; first, ws = merged(R.t_same[r[start]], w[start] * n1 / one) if start.any() else (None, None); begin = r[start][first] if start.any() else r[start]
             for q in parts: u = q[t[q]]; M += gram(self.c[r[u]].float(), w[u]) * (n1 / one)
             steps(i, M, self.c[begin].float() if len(begin) else None, ws); wbs = merged(R.t_same[r[start]], wb[start] * n1 / one)[1] if start.any() else None; guess[i] = float((W[i].square().mean(0).sqrt() / c[i]).log2().mean()); keep.append((r, p, m, w, wb, near, (n1 / one, n2, n3), use, many, order, begin, wbs, parts)); del sl, MY, M
-        dear = guess + o.get('shift', 99.) * -1 > limit if 'shift' in o else np.zeros(N, bool); stay = [i for i in range(N) if not dear[i]]; out = [dict(e=e, skip=True, use=keep[i][7], guess=guess[i]) for i, e in enumerate(es) if dear[i]]
+        dear = guess + .25 > limit; stay = [i for i in range(N) if not dear[i]]; out = [dict(e=e, skip=True, use=keep[i][7], guess=guess[i]) for i, e in enumerate(es) if dear[i]]
         if len(stay) < N: es, keep, guess = [es[i] for i in stay], [keep[i] for i in stay], guess[stay]; N = len(es); W = W[stay]; U = U[stay]; V = V[stay] if o['two'] else None; c, v = c[stay], v[stay]
         if not N: return out
         bit = torch.full((N,), o['price'] * 4 / 3 * sg**2, device=dev); qa, ka, ea = settle(W, U, c, bit, V, None if o['two'] else 1 / v, o['most'], o['zeros']); ca, abs_ = c, [None] * N; W = V = v = None; W, V, c, v = new(H, D), new(D, D) if o['two'] else None, new(D), new(D)
