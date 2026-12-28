@@ -28,7 +28,7 @@ python/zerodram/zerodram chat qwen4-35b --memory 8000
 
 `serve qwen4-35b --open` instead of `chat` opens a chat page in the browser, with an OpenAI-style interface for other programs. `--memory` is the limit for the whole program in MB. It changes the speed and never the answer.
 
-It answers at once unless you ask for thoughts, with `--think`, or with the button in the chat page. This file reads **text only**: the part of the original that sees pictures is left out.
+It answers at once unless you ask for thoughts, with `--think`, or with the button in the chat page. This file reads **text only**. Two small files from the [releases of ZeroDRAM](https://github.com/zerodram/zerodram/releases) go beside it, and `get` and the app fetch them by themselves: one lets it see pictures (`qwen4-35b.eyes`, 287 MB), the other guesses the next words and makes it quicker (`qwen4-35b.scout`, 240 MB).
 
 ## Memory and speed
 
@@ -64,7 +64,7 @@ The divergence is larger than that of our other models, mostly in encyclopedic t
 
 These are **not the original weights**. The weights of [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) were rounded and fitted anew by the [compressor of ZeroDRAM](https://github.com/zerodram/zerodram/tree/main/large), so answers differ from those of the original. The file works only with ZeroDRAM (version 3.0 or newer), not with llama.cpp, Transformers or other programs. It is not made or checked by Alibaba or the Qwen team.
 
-Licence: Apache-2.0, like the original, see `LICENSE`. Changes: weights rounded and fitted anew; the parts for pictures and for guessing several tokens are left out.
+Licence: Apache-2.0, like the original, see `LICENSE`. Changes: weights rounded and fitted anew; the parts for pictures and for guessing several tokens are not in this file, but in small ones of their own.
 
 SHA-256 of the file:
 
