@@ -1549,18 +1549,31 @@ const again = async (files, text, parts) => { // unless most of the best ones ar
   return held.size && load(left) < .4 * load(best) ? [] : left.map(p => ({...p, best: true, again: true}));
 };
 // Other words for a question if the files have hardly any of its own: the model knows some for the same thing, and those of another language.
-async function synonyms(x, n, all, least, signal) { // least: fewer words are not worth it
+// It is asked while the question is still being written, and once more only if that becomes another one. guess: {words: for these, stop, more}.
+async function synonyms(x, n, all, least, signal, me) { // least: fewer words are not worth it. me: while somebody writes. Then null: too early
   const words = [...new Set(telling(n.text).map(stem))], list = all.flatMap(passages);
   await index(list);
   if (words.length < least || engine.model.thoughts === 'own' || words.filter(w => list.some(p => p.count.has(w))).length > words.length / 3) return '';
-  try {
-    const last = path(x, n.up).filter(o => o.role === 'user' && !o.hidden).at(-1)?.text, r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `A text begins like this:\n"""\n${entire(all[0]).slice(0, 600)}\n"""\n\n${last ? `A question about it was: ${last.slice(0, 300)}\n\nThe next question` : 'A question about it'
-      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, signal);
-    return ' ' + (await r.json()).choices[0].message.content;
-  } catch {
-    signal.throwIfAborted();
-    return '';
+  const at = me || (early?.x === x ? early : {});
+  if (!at.guess || words.filter(w => at.guess.words.includes(w)).length < .75 * words.length) {
+    if (me && words.length < 3 && Date.now() - typed < 900 && !/[.?!]\s*$/.test(n.text)) return null;
+    if (me && (me.guesses = (me.guesses || 0) + 1) > 3) return '';
+    at.guess?.stop.abort();
+    const last = path(x, n.up).filter(o => o.role === 'user' && !o.hidden).at(-1)?.text, own = at.guess = {words, stop: new AbortController()};
+    own.more = call('/v1/chat/completions', {messages: [{role: 'user', content: `A text begins like this:\n"""\n${entire(all[0]).slice(0, 600)}\n"""\n\n${last ? `A question about it was: ${last.slice(0, 300)}\n\nThe next question` : 'A question about it'
+      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.stop.signal)
+      .then(async r => ' ' + (await r.json()).choices[0].message.content).catch(() => {
+        if (at.guess === own) at.guess = null;
+        return '';
+      });
   }
+  const {stop, more} = at.guess;
+  return new Promise((done, fail) => {
+    const left = () => (me || stop.abort(), fail(signal.reason)); // what somebody still writes may need it at once
+    if (signal.aborted) left();
+    signal.addEventListener('abort', left, {once: true});
+    more.then(done);
+  });
 }
 async function seek(x, n, signal) { // what else of the files and of the old messages goes with a question
   if (n.look) { // the pages of an earlier question
@@ -1588,7 +1601,7 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
   else {
     const more = await synonyms(x, n, all, 1, signal);
     const most = Math.min(PASSAGES, .3 * engine.settings.context, room);
-    if (most > 200 && !satisfied(all, n.text, have, parts)) parts.push(...(await extracts(all, n.text + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
+    if (most > 200 && !satisfied(all, n.text, have, parts, more)) parts.push(...(await extracts(all, n.text + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
   }
   if (!aim && !n.portion && endless(all) && left <= room) parts.push(...await again(all, n.text + await synonyms(x, n, all, 2, signal), parts));
   if (eyes() && (depicts(n.text) || own.some(scant))) await leaf(x, n, parts, signal);
@@ -1599,9 +1612,9 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
   delete n.seek;
 }
 // Has the model most of the best passages for a question, from what was read while it was written, and something about every word of it?
-function satisfied(files, text, have, parts) {
+function satisfied(files, text, have, parts, more = '') { // more: other words for the same
   if (!parts.some(p => p.best)) return false;
-  const best = pick(files, text, PASSAGES), read = best.map(({file, ids}) => ({file, ids: ids.filter(id => have.get(file)?.has(id))}));
+  const best = pick(files, text + more, PASSAGES), read = best.map(({file, ids}) => ({file, ids: ids.filter(id => have.get(file)?.has(id))}));
   if (load(read) < (text.match(PAGES) ? 1 : .6) * load(best)) return false;
   const all = files.flatMap(passages), own = files.flatMap(f => passages(f).filter(p => have.get(f)?.has(p.id)));
   return stems(text).every(w => VAGUE.has(w) || own.some(p => p.count.has(w)) || !all.some(p => p.count.has(w)));
@@ -1923,6 +1936,7 @@ function foresee() {
   const id = placed(talk), mine = files.filter(usable), known = p => !p.file || mine.includes(p.file) || !files.includes(p.file) && early.old.includes(p.file);
   if (early?.id !== id || !early.parts.every(known) || early.run && !early.run.parts.every(known)) {
     early?.run?.stop.abort();
+    early?.guess?.stop.abort();
     early = {id, x: talk, up: talk.at, old: books(talk, talk.at), rate: early?.rate, words: '', parts: early?.id === id ? early.parts.filter(known) : []};
   }
   const me = early, run = me.run;
@@ -1954,12 +1968,14 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
     me.words = words;
     await Promise.all(mine.map(f => !f.ready && f.end && enough(f, text, f, 1.5, run.stop.signal)));
     await index(all.flatMap(passages));
-    if (open.length && !satisfied(all, text, have, me.parts)) parts = (await extracts(all, text, Math.min(PASSAGES, room, .3 * engine.settings.context), {later: me.parts.length > 0 || !mine.length, given: have})).map(p => ({...p, best: true}));
-    if (!open.length && endless(all)) parts.push(...await again(all, text, me.parts));
+    const other = open.length || endless(all) ? await synonyms(x, {text, up}, all, open.length ? 1 : 2, run.stop.signal, me) : '', more = other || '';
+    if (open.length && !satisfied(all, text, have, me.parts, more)) parts = (await extracts(all, text + more, Math.min(PASSAGES, room, .3 * engine.settings.context), {later: me.parts.length > 0 || !mine.length, given: have})).map(p => ({...p, best: true}));
+    if (!open.length && endless(all)) parts.push(...await again(all, text + more, me.parts));
     parts.push(...await recall(gone, text, few, new Set([...back, ...me.parts.flatMap(p => p.earlier ? p.keys : [])])));
     run.best = parts.length > 0;
     me.rounds = (me.rounds || 0) + run.best;
-    me.again = true;
+    me.again = run.best || other !== null;
+    if (other === null) me.words = ''; // the words are not enough yet. After the next one, or in a moment
   }
   const next = open.filter(({f, p}) => p.s < firm(f));
   const busy = heavy(open) > 2 * BLOCK && text.trim() && Date.now() - typed < 2500 && !wish(text); // a block would only be in the way of the passages for these words
@@ -2007,6 +2023,7 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   me.read = me.again = true;
 }
 async function catchUp(text, me, n) { // waits for the rest if the question begins like this
+  early?.guess?.stop.abort(); // nobody needs it any more
   const run = early?.run;
   if (!run) return;
   if (!run.text || !covers(text, run)) return run.stop.abort();
