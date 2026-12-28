@@ -266,6 +266,8 @@ struct Hybrid : Branched {
         z.pool.run(some, [&](int p, int id) {
             Arena& s = z.arena[size_t(id)];
             alignas(16) float u[BRANCHES][FEW * R];
+            for (int k = 0; k < BRANCHES; k++) // short panels: the memory may as well look for the next ones now
+                for (int i = 0; i < 8; i++) __builtin_prefetch(up.t.base + up.start(p + k * some) + 128 * i);
             for (int k = 0; k < BRANCHES; k++) times(up, p + k * some, s, 0, n, 1, 1, u[k], R, false);
             for (int k = 0; k < BRANCHES; k++)
                 for (int i = 0; i < n * R; i += 4) vst1q_f32(u[k] + i, sigmoid(vld1q_f32(u[k] + i)));
@@ -1265,7 +1267,11 @@ struct Hybrid : Branched {
         int* pick = reinterpret_cast<int*>(extra);
         float* share = reinterpret_cast<float*>(pick + n * T);
         multiply(f.m[7], b, wb);
-        if (foretold) m.foresight.learn(l, second(n - 1));
+        const auto known = [this, l] { m.foresight.learn(l, second(n - 1)); };
+        if (foretold && direct && !net)
+            meanwhile = known;
+        else if (foretold)
+            known();
         single([&](int r, Arena&) {
             const float* score = second(r);
             choose(score, 1, m.without(l), pick + r * T, share + r * T);
@@ -1276,6 +1282,7 @@ struct Hybrid : Branched {
         });
         x = y;
         mixture(l, E + 1, pick, share, reinterpret_cast<uint8_t*>(share + n * T));
+        meanwhile = nullptr;
         m.store->sure(!broken);
         join();
     }

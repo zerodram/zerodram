@@ -874,9 +874,11 @@ struct Decoder {
         }
     }
 
+    std::function<void()> meanwhile; // something else that one of the threads can do in couple()
+
     // A few rows: all threads share the panels of the experts. more: working space.
     void couple(uint8_t* more) {
-        constexpr int A1 = 8, A2 = 16; // panels of a task
+        constexpr int A1 = 8, A2 = 8; // panels of a task
         const int K = slots, N = n * K, P1 = 2 * M / R, P2 = D / R, T1 = (P1 + A1 - 1) / A1, T2 = (P2 + A2 - 1) / A2;
         float *units = reinterpret_cast<float*>(more), *out = units + size_t(N) * size_t(M);
         uint8_t* code = reinterpret_cast<uint8_t*>(out + size_t(N) * size_t(D));
@@ -919,7 +921,10 @@ struct Decoder {
                 live[size_t(i)].ends = T2;
                 here += m.store->ready(job[size_t(from + i)].expert);
             }
-            z.pool.run(count * (T1 + T2), [&](int task, int id) {
+            const int other = meanwhile && !from;
+            z.pool.run(other + count * (T1 + T2), [&](int task, int id) {
+                if (task < other) return meanwhile();
+                task -= other;
                 Arena& a = z.arena[size_t(id)];
                 // First both steps of all experts that are in memory, then one after the other.
                 int i, part;
