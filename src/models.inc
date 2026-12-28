@@ -46,19 +46,5 @@ R"JSON({"models": [
  "origin": "https://huggingface.co/nvidia/Nemotron-Cascade-8B",
  "url": "https://huggingface.co/dgjy/Nemotron-Cascade-8B-ZeroDRAM/resolve/main/nemotron-cascade-8b.zdram",
  "en": "Mathematics, science and code, best in English. It can think first or answer at once. Slow if it does not fit into memory as a whole.",
- "it": "Matematica, scienza e codice, meglio in inglese. Può ragionare prima o rispondere subito. Lento se non entra tutto in memoria."},
-{"id": "smollm2-360m", "file": "compact-360m-fast.zdram", "name": "SmolLM2 360M", "maker": "Hugging Face", "weights": 361821120,
- "bytes": 234913792, "least": 9000000, "good": 300000000, "licence": "Apache-2.0",
- "sha256": "a230776a6501fc79de27a60eaca433587f81ecd7062bfae2898721b0f6bce281",
- "origin": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
- "url": "https://huggingface.co/dgjy/SmolLM2-ZeroDRAM/resolve/main/compact-360m-fast.zdram",
- "en": "Tiny, to try the program in a minute: simple questions in English. It is often wrong.",
- "it": "Piccolissimo, per provare il programma in un minuto: domande semplici in inglese. Sbaglia spesso."},
-{"id": "smollm2-135m", "file": "compact-135m-fast.zdram", "name": "SmolLM2 135M", "maker": "Hugging Face", "weights": 134515008,
- "bytes": 83083264, "least": 7000000, "good": 120000000, "licence": "Apache-2.0",
- "sha256": "60801ab4267f7deda6bbba41cd77762433528c3e9e716591abfa3ba5ef3d482d",
- "origin": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct",
- "url": "https://huggingface.co/dgjy/SmolLM2-ZeroDRAM/resolve/main/compact-135m-fast.zdram",
- "en": "The smallest, for very small devices: short answers in English. It is wrong even more often.",
- "it": "Il più piccolo, per dispositivi molto piccoli: risposte brevi in inglese. Sbaglia ancora più spesso."}
+ "it": "Matematica, scienza e codice, meglio in inglese. Può ragionare prima o rispondere subito. Lento se non entra tutto in memoria."}
 ]})JSON"
