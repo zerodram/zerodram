@@ -88,6 +88,10 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
     int64_t own = scout.empty() ? 0 : whole_file(scout);
     int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
+    // Every guess is another row, with experts of its own. If many of them come from the disk that takes longer than the guesses save. The
+    // scouts that belong to a model help even then.
+    const bool far = own && Flare::known(scout.c_str());
+    if (far && large && large - own - rough < file_size(a.model) / 10 * 8) own = 0;
     if (large) large = std::max<int64_t>(1, large + easy - own - rough);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
         Handle h(open_model(path.c_str(), a.threads, flags, limit, talks, gpu, a.gpu_memory), zd_close);
@@ -106,7 +110,7 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     if (a.rough > 0) need(!zd_rough(model.get(), float(a.rough)), zd_error());
     if (!a.draft.empty()) draft = load(a.draft, small, -1); // a small model computes on the CPU
     const auto useless = [](const std::string& path) { std::fprintf(stderr, "zerodram: %s is of no use: %s\n", path.c_str(), zd_error()); };
-    if (own && Flare::known(scout.c_str())) {
+    if (own && far) {
         if (zd_flare(model.get(), scout.c_str())) useless(scout), own = 0;
     } else if (own) {
         draft.reset(zd_scout(scout.c_str(), model.get(), 0, 0));
