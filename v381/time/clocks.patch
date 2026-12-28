@@ -1,0 +1,114 @@
+--- src/scheduler.cpp	2026-12-28 23:01:46
++++ src/scheduler.cpp	2026-12-28 23:07:23
+@@ -33,6 +33,8 @@
+ constexpr int BEST = 16;     // both choose among so many tokens
+ constexpr double NEXT = .75; // chance that another guess of the scout is right after good ones, before it is asked
+ 
++struct Clock { double net = 0, netsel = 0, plan = 0, run = 0, look = 0, keep = 0, all = 0, gap = 0, end = 0; long passes = 0, asked = 0, rows[16] = {}; double by[16] = {}; } T;
++
+ uint64_t mix(uint64_t seed, uint64_t n) {
+     uint64_t z = seed + 0x9E3779B97F4A7C15ull * (n + 1);
+     z = (z ^ z >> 30) * 0xBF58476D1CE4E5B9ull;
+@@ -701,8 +703,8 @@
+         for (size_t i = 0, k = 0; i < lane.size(); i++)
+             if (i + 1 == lane.size() || lane[i + 1].session != lane[i].session) lane[i].hidden = &h[k++ * D];
+         const double start = now();
+-        need(!zd_run_states(lane.data(), nullptr, from.data(), int(lane.size())), zd_error());
+-        need(!zd_select(scout, h.data(), int(on.size()), K, 0, id.data(), score.data()), zd_error());
++        need(!zd_run_states(lane.data(), nullptr, from.data(), int(lane.size())), zd_error()); T.net += now() - start; T.asked++;
++        need(!zd_select(scout, h.data(), int(on.size()), K, 0, id.data(), score.data()), zd_error()); T.netsel += now() - start;
+         if (lane.size() <= size_t(FEW)) {
+             const double t = now() - start;
+             step = step > 0 ? step + .1 * (t - step) : t;
+@@ -756,8 +758,9 @@
+         need(!zd_ahead(s->session, s->tokens.back(), count, &h[row * D]), zd_error());
+         row += size_t(count);
+     }
++    T.net += now() - start; T.asked++;
+     need(!zd_select(m, h.data(), int(rows), BEST, 0, id.data(), score.data()), zd_error());
+-    const double each = (now() - start) / double(on.size());
++    const double each = (now() - start) / double(on.size()); T.netsel += now() - start;
+     step = step > 0 ? step + .1 * (each - step) : each;
+     row = 0;
+     for (const auto& [s, count] : on) {
+@@ -836,7 +839,7 @@
+                 (s->tokens.size() - s->fed == 1 ? writers : readers).push_back(s.get());
+         }
+     if (writers.empty() && readers.empty()) return;
+-    const double began = now();
++    const double began = now(); if (T.end > 0 && began - T.end < .05) T.gap += began - T.end;
+     Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->o.limit; }));
+     const size_t D = size_t(m->h.dim);
+     std::vector<int64_t> feed;
+@@ -909,6 +912,7 @@
+             } catch (const std::exception& e) {
+                 alone(e.what());
+             }
++        const double planned = now();
+         for (auto& p : plan) {
+             const Seat* const s = p.s;
+             const int most = p.most, deep = p.deep;
+@@ -918,6 +922,7 @@
+         }
+         weigh(plan, int(std::min<size_t>(others, ROWS)));
+         if (far && !others && plan.size() == 1 && !plan[0].s->idea.empty()) judge(*plan[0].s);
++        T.plan += now() - planned;
+         // Go on without it.
+         if (draft) try {
+                 write_ahead(plan);
+@@ -971,7 +976,7 @@
+             for (auto& p : piece) finish(*p.s, Answer::FAILED, e.c_str());
+             return;
+         }
+-        spent = now() - start;
++        spent = now() - start; T.run += spent; T.rows[std::min<size_t>(15, lane.size())]++; T.by[std::min<size_t>(15, lane.size())] += spent;
+         for (auto& p : piece) {
+             p.s->answer->numbers.passes++;
+             for (int i = 0; i < p.given && scout; i++)
+@@ -1024,7 +1029,7 @@
+                 if (p.s->answer) finish(*p.s, Answer::FAILED, e.c_str());
+             return;
+         }
+-        looked += now() - start;
++        looked += now() - start; T.look += now() - start;
+         size_t left = 0;
+         for (Share* p : open) {
+             Seat& s = *p->s;
+@@ -1060,7 +1065,7 @@
+                 open[left++] = p;
+                 continue;
+             }
+-            const int used = int(p->way.size()) - 1;
++            const int used = int(p->way.size()) - 1; const double kept = now();
+             for (int g = 0; g < tried; g++) guessed[p->plan->guess[size_t(g)].kind & 1]++;
+             for (int g = 1; g <= used; g++) right[p->plan->guess[size_t(p->way[size_t(g)]) - 1].kind & 1]++;
+             if (p->tree ? zd_keep(s.session, p->way.data(), used + 1)
+@@ -1070,11 +1075,12 @@
+                 else
+                     restart(s);
+             }
+-            s.keep(s.fed);
++            s.keep(s.fed); T.keep += now() - kept;
+         }
+         open.resize(left);
+     }
+     if (spent > 0) learn(int(feed.size()), m->feed ? spent + looked : spent);
++    T.passes++; T.end = now(); T.all += T.end - began;
+     if (written) {
+         flown = FLOW * flown + double(written);
+         passed = FLOW * passed + (now() - began);
+@@ -1230,6 +1236,14 @@
+     s.keep(s.tokens.size());
+     s.used = ++clock;
+     a->numbers.total = now() - a->start;
++    if (T.passes > 1) {
++        const double k = 1e3 / double(T.passes);
++        std::fprintf(stderr, "TIMES passes %ld asked %ld | ms per pass: all %.2f run %.2f net %.2f its choice %.2f plan %.2f choice %.2f keep %.2f rest %.2f between %.2f |", T.passes, T.asked, T.all * k, T.run * k, T.net * k, (T.netsel - T.net) * k,
++                     T.plan * k, T.look * k, T.keep * k, (T.all - T.run - T.netsel - T.plan - T.look - T.keep) * k, T.gap * k);
++        for (int i = 1; i < 16; i++) if (T.rows[i]) std::fprintf(stderr, " %d: %ld x %.1f", i, T.rows[i], T.by[i] / double(T.rows[i]) * 1e3);
++        std::fprintf(stderr, " | pace %.1f %.1f %.1f %.1f step %.2f glance %.2f\n", pace[0] * 1e3, pace[1] * 1e3, pace[2] * 1e3, pace[3] * 1e3, step * 1e3, glance * 1e3);
++    }
++    T = {};
+     publish(*a, true);
+     if (state == Answer::FAILED) restart(s);
+     {

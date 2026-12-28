@@ -993,3 +993,12 @@ the first word brings nothing, as their experts depend on what stands before.
 An error on the way: at Enter the page broke off a reading that was nearly done and began again (.46 s). Now it keeps one that reads the beginning of this very question, and the scheduler lets a request wait for the reading of its own beginning.
 
 **Swift Qwen4** (`v381/time/think.py`, twelve questions with one right answer, deep thoughts): 12 of 12 right for both, 5,568 tokens instead of 6,055, thoughts 4,479 letters instead of 5,680, 160 s instead of 194.
+
+**Clocks in the scheduler** (23:33, open server with the app's own memory plan, automatic power, eight questions of `eight.py`, ms). gpt-oss fast: a pass with one word 13.2 to 15.5, two 19.0 to 21.9, three 25.8 to 29.4, four 31.1 to 35.0;
+the network 4.4 every time that it is asked, its three choices .8 to 1.5; the choice of the words .6 to 1.1 per pass; everything else .0. With `judge` it is asked in 24 to 104 of about 200 passes where it does not pay, in 92 of 93
+where it does. Words per second: 23.4 (the file came from the disk), 60.9, 79.1, 66.4, 69.8, 60.6, 73.9, 89.8, median 68.1. So the 5 ms per pass that were missing in the sums of the afternoon were the guesses that did not pay, and the
+limit of 8,000 MB.
+Qwen4, the same plan: one word 24.2 to 26.4 (22.0 when all experts are in memory), two 31.4 to 42.3 (27.1), three 43.4 to 58.2, four 51.7 to 68.3. Every further word waits for experts from the disk: that, not the products, is what makes
+long guesses dear. The scout .8 to 1.2 for a guess, its choice .2, the choice of the words .8 to 1.3. Words per second: 24.6 (cold), 50.1, 45.0, 47.9, 54.4, 44.8, 60.3, 54.8, median 49.0.
+
+**The tables** (`bench/open.py`, eight other questions, 150 tokens, automatic power, 8 s between them): Qwen4 with 8 GB 41.2, 3.8.0 37.5, again 42.2; 6 GB 31.9; 4 GB 18.0. So the gain is 11 to 24%, depending on the questions.
