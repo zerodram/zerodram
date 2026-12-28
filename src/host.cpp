@@ -65,7 +65,12 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     Settings& a = settings;
     zd_power(a.power);
     const std::string base = base_of(a.model); // with nearly all weights, and the small files that belong to them
-    if (const int64_t half = installed() / 2; !a.memory && half && file_size(base) > half && (a.gpu < 0 || !travels(base))) {
+    // These stay in memory: a scout, which can also be a network without layers of its own in the model, and a sieve.
+    const auto other = [&](bool wanted, const char* ending) { return wanted && a.gpu < 0 ? with(base, ending) : ""; };
+    const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
+    int64_t own = scout.empty() ? 0 : whole_file(scout);
+    int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
+    if (const int64_t half = installed() / 2; !a.memory && half && file_size(base) + own + rough > half && (a.gpu < 0 || !travels(base))) {
         a.memory = half;
         a.ram |= !Cipher::usable();
         chosen = true;
@@ -87,11 +92,6 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         small = y + std::max<int64_t>(0, std::min<int64_t>(large - x - y, file_size(a.draft)));
         large = std::max<int64_t>(1, large - small);
     }
-    // All of these stay in memory: a scout, which can also be a network without layers of its own in the model, and a sieve.
-    const auto other = [&](bool wanted, const char* ending) { return wanted && a.gpu < 0 ? with(base, ending) : ""; };
-    const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
-    int64_t own = scout.empty() ? 0 : whole_file(scout);
-    int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
     // Every guess is another row, with experts of its own. If many of them come from the disk that takes longer than the guesses save. The
     // scouts that belong to a model help even then.
     const bool far = own && Flare::known(scout.c_str());
