@@ -902,3 +902,46 @@ processor writes only in lines that it has not read since the last flush; a barr
 * After a long reading the first 10 passes take 100 ms instead of 30: 1.8 GB for the rows of the text come back to the experts and have to be filled (.6 s of the disk). Other rules for what comes first, or for how much the text counts, changed
   nothing (`lag/passes.py`).
 * Measuring wrong: a hidden window never draws, so `requestAnimationFrame` has to be replaced; a loop that waits for messages takes a core from the engine, 25 instead of 35 words/s. A timer of the program that calls the page does not.
+
+## 3.8: a million tokens (Dec 28, 04:00 to 07:30; scripts in `v380/`, branch v380)
+
+**What a long conversation costs.** Qwen4 looks back in 10 of 40 layers, and every token chooses 512 groups of 4 there, with 4 questions each, by an index of 128 bytes for a group. So of 11 KB for a token only .5 are needed to choose.
+131,000 tokens with 3.7: 263 s to read them, then 12.0 tokens/s, 1.41 GB.
+
+**Traces of real answers (`trace.py`, `sim*.py`)**: after 524,288 tokens a token wants 4,200 to 6,700 parts of 16 tokens in all layers together. Most of them were wanted by one of the last tokens, too: with .5 to 1 GB for what was read, 392 to 657
+have to come from the disk. The hits grow slowly with the memory, the experts need it more, so the memory for the parts grows with the square root of what is in the file, 160 MB × bytes.
+
+**The disk (`io/`)**: single parts of 16 KB 1.04 to 1.15 GB/s, 63,000 to 70,000 a second, the same with 8 and with 64 threads. Pieces of 2 MB 2.1 to 2.2 GB/s. A part across the border of two pages costs twice as much, parts of 32 KB that are not on the
+borders three times as much. So a part is one page, and its scales, 1% of the numbers, stay in memory with the index. A layout by layer would save at most half of the time for reading parts: not done.
+
+**The search (`bench/search.cpp`)**, 8 rows against 32 keys: 97 ns in the matrix unit while the keys are in the cache, 178 from memory. The float part, 4 questions together and scales, took 161 to 308 ns until a sample of 4,096 groups said what a good
+score is: whatever is below needs no more work. In 6 of 1,000 searches the sample had promised too much, they run again.
+`-march=armv9-a+sme2` makes illegal instructions on an M4: it has SME without SVE. `armv8.6-a+sme2` is right.
+
+| | 3.7 | 3.8 |
+| --- | --- | --- |
+| 131,000 tokens: reading | 263 s | 214 s |
+| words/s after that | 12.0 | 20.4 |
+| 524,000 tokens: words/s | – | 15.3 to 16.9 (first version 8.7) |
+| 1,045,000 tokens: second half read | – | 1,458 s |
+| words/s after that | – | 11.8 at once, 13 to 21 later |
+| saving 139,000 tokens | 1.5 GB | 70 MB |
+
+A pass with 524,000 tokens, 56 to 58 ms: choose 5, gather 13 to 15, experts 18 to 20, first halves of the experts 13 to 15.
+
+**What it finds (`ask.py`, `page/near.py`)**. A note hidden in a million tokens was found if the question named its subject, or not at all. The model says "there is no such note", quite sure of itself. With the passages of the page's own search
+beside the question: 5 of 5, and a sixth question without an answer in the text got "no information". They cost 517 to 1,046 new tokens, 7.6 to 9.2 s at a million (of 9.5 s: choose 1.9, gather 3.7, the experts most of the rest).
+
+**The search for passages (`page/quiz.py`, `page/vary.py`)**: stems of 6 letters swallow the difference between *referenced* and *reference*. Whole words besides them, weighted by how much rarer they are than their stem: 20 → 22 of 34 questions about the
+manual within 1,200 tokens, 24 → 25 and 23 → 25 with other limits; notes in Italian 28 → 27, 28 → 28, 28 → 28 of 32. Powers of 1.5 and 2, the original formula of BM25, other saturation: no better on both. Very rare words first: +1 and −3, so only
+for the passages beside a text that was read.
+
+**A wish for a summary, or a question? (`page/wish.py`, 180 sentences)** The page looked for *sintesi*, *appunti*, *traduzione*, *test*, *notes* anywhere: 66 of 167 wrong ("Spiegami la sintesi proteica", "traduzione dell'mRNA", "rispondi a queste domande").
+Now it takes the sentence apart: does it order something to be made, of the whole, and is there anything else that it is about? 0 of 180 wrong, but the rules were written with these sentences.
+
+**Measuring wrong**: the script of the last measurement did not say `--power auto`, so the chip was at 82 °C for a minute and a half. The server's own default is full power; the app says auto.
+
+**Thoughts in the middle of a chat (`exam.py`)**: the first words of the prompt say whether Qwen4 shall think, so a change made the whole chat new to it. With the words for "none" and thoughts all the same: 16 of 16 right, 5,406 tokens instead of 4,361.
+Without thoughts after the words for thoughts: 16 of 16, 1,878 tokens instead of 2,328. In the app with a manual of 250 pages the first thought comes after .8 s, before it was 3 minutes.
+
+**The time for reading (`bench/million.py` on v380)**: 560 tokens/s at the beginning, with 1.2 million tokens half as fast: n / 560 × (1 + n / 2.4e6) s fits all marks from 35,000 to a million within 4%.
