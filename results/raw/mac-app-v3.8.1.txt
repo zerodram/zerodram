@@ -1,0 +1,77 @@
+Speeds in the server of the app on a MacBook Air (Mac16,12, Apple M4, 16 GB, no fan), macOS 27.3, on December 28, 2026, on AC power.
+The scripts are in the branch lab, folder v381.
+
+eight.py: the server that the app starts (--power auto, limit 8,000 MB) stays open and answers eight questions with up to 300 tokens each, no
+thoughts, temperature 0.6, with 8 seconds between them. "words" are tokens, "41 -> 56 °C" the hottest sensor of the chip before and after the
+answer. Qwen4 35B, both versions in turn. Both write the same texts.
+
+== version 3.8.0
+0 41 -> 56 °C, 255 words, 27.0 words/s, first 1.78 s, passes 155
+1 42 -> 58 °C, 262 words, 38.9 words/s, first 0.99 s, passes 162
+2 43 -> 60 °C, 300 words, 28.1 words/s, first 1.28 s, passes 163
+3 45 -> 65 °C, 300 words, 33.0 words/s, first 1.27 s, passes 174
+4 46 -> 67 °C, 300 words, 40.0 words/s, first 0.93 s, passes 171
+5 48 -> 70 °C, 300 words, 34.7 words/s, first 1.11 s, passes 207
+6 49 -> 70 °C, 300 words, 43.4 words/s, first 1.04 s, passes 136
+7 49 -> 62 °C, 228 words, 36.8 words/s, first 1.33 s, passes 118
+speed 27 to 43, median 35.7; first word median 1.19 s, largest 1.78
+== version 3.8.1
+0 47 -> 64 °C, 255 words, 39.3 words/s, first 1.19 s, passes 141
+1 46 -> 63 °C, 262 words, 45.6 words/s, first 1.08 s, passes 143
+2 47 -> 63 °C, 300 words, 31.5 words/s, first 1.32 s, passes 128
+3 48 -> 69 °C, 300 words, 42.7 words/s, first 1.14 s, passes 141
+4 49 -> 70 °C, 300 words, 48.9 words/s, first 0.90 s, passes 129
+5 50 -> 71 °C, 300 words, 37.4 words/s, first 1.24 s, passes 197
+6 51 -> 71 °C, 300 words, 54.3 words/s, first 1.21 s, passes 83
+7 50 -> 62 °C, 228 words, 42.8 words/s, first 1.59 s, passes 74
+speed 31 to 54, median 42.7; first word median 1.20 s, largest 1.59
+== version 3.8.1
+0 46 -> 64 °C, 255 words, 35.2 words/s, first 1.17 s, passes 137
+1 47 -> 63 °C, 262 words, 43.0 words/s, first 1.21 s, passes 138
+2 49 -> 64 °C, 300 words, 31.0 words/s, first 1.35 s, passes 115
+3 49 -> 70 °C, 300 words, 43.3 words/s, first 1.08 s, passes 134
+4 50 -> 72 °C, 300 words, 47.1 words/s, first 0.91 s, passes 126
+5 51 -> 72 °C, 300 words, 37.9 words/s, first 1.11 s, passes 191
+6 52 -> 73 °C, 300 words, 54.8 words/s, first 1.21 s, passes 81
+7 52 -> 64 °C, 228 words, 40.7 words/s, first 1.61 s, passes 74
+speed 31 to 55, median 41.8; first word median 1.19 s, largest 1.61
+== version 3.8.0
+0 46 -> 63 °C, 255 words, 34.6 words/s, first 1.23 s, passes 155
+1 47 -> 64 °C, 262 words, 39.8 words/s, first 0.96 s, passes 162
+2 49 -> 64 °C, 300 words, 24.9 words/s, first 1.15 s, passes 164
+3 50 -> 68 °C, 300 words, 28.9 words/s, first 1.40 s, passes 174
+4 51 -> 70 °C, 300 words, 34.4 words/s, first 1.20 s, passes 170
+5 52 -> 71 °C, 300 words, 30.6 words/s, first 1.42 s, passes 207
+6 53 -> 72 °C, 300 words, 37.8 words/s, first 1.35 s, passes 157
+7 53 -> 64 °C, 228 words, 29.5 words/s, first 1.79 s, passes 119
+speed 25 to 40, median 32.5; first word median 1.29 s, largest 1.79
+
+think.py: twelve questions that have one right answer and need some thoughts, in the mode "deep" of the app (effort high, at most 4,000
+tokens of thoughts), temperature 0.6. Swift Qwen4 35B is the add-on with 51 MB.
+
+qwen4-35b           0 right   489 words, thoughts    383 letters, answer   681,  40.2 words/s, 14 s
+qwen4-35b           1 right   756 words, thoughts    704 letters, answer   986,  36.5 words/s, 22 s
+qwen4-35b           2 right   536 words, thoughts   1068 letters, answer   555,  39.9 words/s, 15 s
+qwen4-35b           3 right   357 words, thoughts    493 letters, answer   717,  37.7 words/s, 10 s
+qwen4-35b           4 right   825 words, thoughts    639 letters, answer   688,  31.7 words/s, 28 s
+qwen4-35b           5 right   267 words, thoughts    164 letters, answer   569,  42.7 words/s, 8 s
+qwen4-35b           6 right   299 words, thoughts    217 letters, answer   354,  47.3 words/s, 7 s
+qwen4-35b           7 right   492 words, thoughts    490 letters, answer   661,  33.7 words/s, 16 s
+qwen4-35b           8 right   415 words, thoughts    171 letters, answer   730,  37.5 words/s, 13 s
+qwen4-35b           9 right   478 words, thoughts    258 letters, answer   589,  32.3 words/s, 17 s
+qwen4-35b          10 right   764 words, thoughts    486 letters, answer   887,  27.8 words/s, 29 s
+qwen4-35b          11 right   377 words, thoughts    607 letters, answer   344,  28.5 words/s, 15 s
+swift-qwen4-35b     0 right   534 words, thoughts    404 letters, answer   719,  47.6 words/s, 12 s
+swift-qwen4-35b     1 right   714 words, thoughts    762 letters, answer   741,  39.8 words/s, 19 s
+swift-qwen4-35b     2 right   518 words, thoughts    908 letters, answer   607,  41.4 words/s, 14 s
+swift-qwen4-35b     3 right   346 words, thoughts    420 letters, answer   696,  45.1 words/s, 9 s
+swift-qwen4-35b     4 right   732 words, thoughts    490 letters, answer   691,  35.3 words/s, 22 s
+swift-qwen4-35b     5 right   343 words, thoughts    164 letters, answer   684,  40.2 words/s, 10 s
+swift-qwen4-35b     6 right   386 words, thoughts    132 letters, answer   660,  44.8 words/s, 10 s
+swift-qwen4-35b     7 right   492 words, thoughts    487 letters, answer   698,  35.2 words/s, 16 s
+swift-qwen4-35b     8 right   483 words, thoughts    171 letters, answer   817,  39.4 words/s, 14 s
+swift-qwen4-35b     9 right   440 words, thoughts    250 letters, answer   509,  43.4 words/s, 12 s
+swift-qwen4-35b    10 right   387 words, thoughts    127 letters, answer   594,  31.6 words/s, 14 s
+swift-qwen4-35b    11 right   193 words, thoughts    164 letters, answer   216,  26.5 words/s, 9 s
+qwen4-35b: 12 of 12 right, 6055 words, thoughts 5680 letters, 194 s
+swift-qwen4-35b: 12 of 12 right, 5568 words, thoughts 4479 letters, 160 s

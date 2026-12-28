@@ -1,0 +1,21 @@
+gpt-oss-20b-fast.zdram: how close it is to the original. The output of the scripts in the branch lab, folder v390, on December 28, 2026, on
+a computer of Colab with a Tesla T4. The lines were broken by the terminal and are put together here.
+
+mend.py: 10,005 tokens of 23 conversations that gpt-oss-20b has written, with questions of ours. They had no part in the rounding. light: the file before its last step, which gives every lighter
+expert the size that keeps the length of its results (a factor of 1.12 in the last layer). mended: with it, this is the file that is
+published. "and the router": the same with the inputs of the routers corrected, too. It was not better, so it is not in the file.
+
+   439 s  light: divergence 0.05512, median 0.00520, above 1: 86, same first word 0.9248
+   441 s  mended: divergence 0.05242, median 0.00500, above 1: 82, same first word 0.9279
+   443 s  and the router: divergence 0.05319, median 0.00536, above 1: 79, same first word 0.9257
+
+exam.py: 700 questions of MMLU, computed with the numbers of the file. The letter with the best chance counts.
+
+   445 s  original: 0.7029 right; share of the four letters 0.999; same letter as the original 1.0000; right only here 0, only the original 0; divergence 0.0000
+   445 s  lighter: 0.6757 right; share of the four letters 1.000; same letter as the original 0.8886; right only here 19, only the original 38; divergence 0.1101
+   445 s  lighter, corrected: 0.6771 right; share of the four letters 1.000; same letter as the original 0.8886; right only here 20, only the original 38; divergence 0.1064
+
+The engine itself with the published file, on a MacBook Air, against the engine with the exact file: 12 other answers of gpt-oss-20b, and 16 chats
+that Qwen4 has written. Every third token was compared.
+
+s-fast.npz     chats: 1152 places, divergence 0.16830 (median 0.01568), same first word 0.852  answers: 1136 places, divergence 0.06135 (median 0.00429), same first word 0.920

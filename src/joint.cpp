@@ -3,6 +3,7 @@
 #include "lanes.hpp"
 #include "unroll.hpp"
 #include <cstring>
+#include <utility>
 
 #if defined(__aarch64__)
 namespace zd {
