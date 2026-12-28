@@ -102,6 +102,7 @@ def forward(a, texts, x, kind=F32):
 def backward(a, texts, x0, G, kind=F32, part=12000):
     """G [samples, rows, D]: the change by the state after the layer -> by x0, the one before"""
     G1 = between(a, x0 + texts.attend(a, x0), G, kind, part); return G1 + texts.attend_back(a, x0, G1)
+def small(x): r = x.square().mean(1, keepdim=True).sqrt().clamp(min=1e-30) * 64; return x / r, r  # rows that a product in half precision can take, and their sizes
 def between(a, x, G, kind=F32, part=12000):
     """by x, the state after the attention"""
     c = unit(x) * a.n2; best, share, _ = choose(a, c); dc = torch.zeros(len(G), len(x), D, device=dev); ds = torch.zeros(len(G), len(x), TOP, device=dev)
@@ -110,7 +111,7 @@ def between(a, x, G, kind=F32, part=12000):
         A, ab, B, bb = a.expert(e, kind); At, Bt = A.T, B.T
         for i in range(0, len(r), part):
             q, w = r[i:i + part], share[r[i:i + part], k[i:i + part]][:, None]; y = (c[q].to(kind) @ A).float() + ab; h = hidden(y); z = (h.to(kind) @ B).float() + bb
-            for s in range(len(G)): g = G[s, q].float(); ds[s, q, k[i:i + part]] = (g * z).sum(1); r1 = g.square().mean(1, keepdim=True).sqrt().clamp(min=1e-30); dc[s].index_add_(0, q, (hidden_back(y, ((g / r1).to(kind) @ Bt).float()).to(kind) @ At).float() * (w * r1))
+            for s in range(len(G)): g = G[s, q].float(); ds[s, q, k[i:i + part]] = (g * z).sum(1); g, r1 = small(g); d, r2 = small(hidden_back(y, (g.to(kind) @ Bt).float())); dc[s].index_add_(0, q, (d.to(kind) @ At).float() * (w * r1 * r2))
     for s in range(len(G)): dr = share * (ds[s] - (share * ds[s]).sum(1, keepdim=True)); dc[s] += torch.zeros(len(x), E, device=dev).scatter_(1, best, dr) @ a.r.T; dc[s] = unit_back(x, dc[s] * a.n2)
     return dc.add_(G)
 

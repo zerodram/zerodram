@@ -12,13 +12,16 @@ def keep(name, shape): return np.lib.format.open_memmap(WORK + f'/{name}.npy', '
 def store(out, sizes, lo, hi, x): r = x.square().mean(-1, keepdim=True).sqrt().clamp(min=1e-30); out[lo:hi] = (x / r).half().cpu().numpy(); sizes[lo:hi] = r[:, 0].cpu().numpy()
 def load(name, lo, hi, s=()): return torch.from_numpy(np.array(np.load(WORK + f'/{name}.npy', mmap_mode='r')[(*s, slice(lo, hi))])).to(dev).float() * torch.from_numpy(np.load(WORK + f'/{name}-size.npy')[(*s, slice(lo, hi))]).to(dev).float()[:, None]
 emb = f.raw('model.embed_tokens.weight'); x = [emb[torch.from_numpy(ids[a:b].astype('i8'))].float() for a, b, _ in parts]; del emb
-for l in range(L):
+again = 'AGAIN' in os.environ  # the way forward is there already
+for l in range(0 if not again else L, L):
     a = Layer(f, l); out, sizes = keep(f'x-{l}', (n, D)), np.empty(n, 'f')
     for i, (lo, hi, t) in enumerate(parts): y = x[i].to(dev); store(out, sizes, lo, hi, y); x[i] = forward(a, t, y, F16)[0].cpu()
     np.save(WORK + f'/x-{l}-size.npy', sizes); del out; log('forward', l, f'{free():.1f} GB free')
+if again: end = np.load(WORK + '/end.npy'); x = [torch.from_numpy(end[a:b]) for a, b, _ in parts]
 last = Last(f); G = []; surprise = 0
 for i, (lo, hi, t) in enumerate(parts): y = x[i].to(dev); g = last.start(y, many, seed=i) * torch.from_numpy(say[lo:hi]).to(dev)[None, :, None]; G.append(g.cpu())
-np.save(WORK + '/end.npy', torch.cat(x).numpy()); del last, x
+if not again: np.save(WORK + '/end.npy', torch.cat(x).numpy())
+del last, x
 for l in reversed(range(L)):
     a = Layer(f, l); out, sizes = keep(f'g-{l}', (many, n, D)), np.empty((many, n), 'f')
     for i, (lo, hi, t) in enumerate(parts):
