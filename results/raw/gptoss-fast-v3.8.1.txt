@@ -1,7 +1,7 @@
 gpt-oss-20b-fast.zdram: how close it is to the original. The output of the scripts in the branch lab, folder v390, on December 28, 2026, on
 a computer of Colab with a Tesla T4. The lines were broken by the terminal and are put together here.
 
-mend.py: 10,005 tokens of 23 conversations that gpt-oss-20b has written, with questions of ours. They had no part in the rounding. light: the file before its last step, which gives every lighter
+mend.py: 10,005 tokens of 23 conversations that gpt-oss-20b has written, with questions of ours and from oasst2 (Apache-2.0). They had no part in the rounding. light: the file before its last step, which gives every lighter
 expert the size that keeps the length of its results (a factor of 1.12 in the last layer). mended: with it, this is the file that is
 published. "and the router": the same with the inputs of the routers corrected, too. It was not better, so it is not in the file.
 
