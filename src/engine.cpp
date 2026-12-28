@@ -101,7 +101,7 @@ Scratch::Scratch(const Header& h, int threads) : pool(threads) {
 }
 
 zd_model::zd_model() = default;
-zd_model::~zd_model() = default;
+zd_model::~zd_model() { shape = nullptr; } // the store has lent it memory
 
 zd_session::zd_session(zd_model* model, int c) : m(model), limit(c), cap((c + R - 1) / R * R) {
     if (m->card) {
@@ -147,7 +147,7 @@ zd_session::~zd_session() {
 
 size_t zd_session::bytes() const {
     if (m->card) return size_t((*m->card)->bytes(n));
-    if (past) return past->bytes();
+    if (past) return past->bytes() + past->filed();
     const int panels = (n + R - 1) / R;
     if (m->compact) return size_t(panels) * m->segment;
     size_t sum = 0;
@@ -235,6 +235,7 @@ void zd_session::accept(int panel, const uint8_t* records) {
 }
 
 size_t zd_session::filed() const {
+    if (past) return past->filed();
     if (file < 0) return 0;
     if (m->compact) return size_t(std::max(0, stored / R - held)) * m->segment;
     size_t sum = 0;
@@ -619,8 +620,8 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         const bool wide = h.vocab > 65536;
         inside(h.place, h.vocab * (wide ? 4 : 2), 64);
         where = {base + h.place, wide};
-        // The files of Qwen4 say 65536, the longest that was tried when they were made. The model itself was made for a million.
-        if (mixed && h.positions == 1 << 16) stretch(1 << 18);
+        // The files of Qwen4 say 65536, the longest that was tried when they were made. The model itself was made for these.
+        if (mixed && h.positions == 1 << 16) stretch(1 << 20);
     }
     const ExpertFile* expert = nullptr;
     int64_t largest = 0, packed = 0, area = 0;
@@ -855,7 +856,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         usual = most;
     }
     if (deep4) shape.reset(new PastShape(*this));
-    if (mixed) shape.reset(new FlowShape(*this));
+    if (mixed) shape.reset(new FlowShape(*this, threads));
     if (shape) segment = shape->bytes;
     // Pieces in the order of a pass: the layers, then the token table, which comes first in the file. The matrices
     // follow each other.
@@ -1325,7 +1326,7 @@ static std::unique_ptr<Branched> branched(zd_model& m, Scratch& z) {
 bool zd_session::whole(int tokens) {
     if (!(m->flags & ZD_NEURAL)) return false;
     Lease z(m);
-    return (past ? branched(*m, *z)->most(tokens) : Decoder(*m, *z).most(*this, n, tokens)) > 0;
+    return (past ? branched(*m, *z)->most(tokens, past->done) : Decoder(*m, *z).most(*this, n, tokens)) > 0;
 }
 
 int zd_eye(zd_model* m, const char* file) {

@@ -32,8 +32,8 @@ struct Branched : Decoder {
     // Runs the rows in `line`, and the sessions get longer.
     virtual void go(const int32_t* cancel) = 0;
     // If so many tokens of a text are left: how many of them go through the layers as a whole, with the neural engine. 0: none, the
-    // processor reads the next ones.
-    virtual int most(int) { return 0; }
+    // processor reads the next ones. at: tokens before them.
+    virtual int most(int left, int at) = 0;
 
     float* state(int r) const { return h + size_t(r) * size_t(BRANCHES * D); }
 
@@ -163,7 +163,7 @@ struct Branched : Decoder {
         const int end = goal = s.n + count;
         int bound = end - past.done; // so many may go together with the neural engine
         while (past.done < end) {
-            const int from = past.done, many = std::min(most(end - from), bound), c = std::min((many ? many : m.batch) - from % R, end - from);
+            const int from = past.done, many = std::min(most(end - from, from), bound), c = std::min((many ? many : m.batch) - from % R, end - from);
             sweeps = many;
             line.clear();
             for (int i = past.done; i < past.done + c; i++)

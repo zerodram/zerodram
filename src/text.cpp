@@ -726,6 +726,16 @@ std::vector<int64_t> Text::prompt(const std::vector<Message>& talk, bool think, 
     return out;
 }
 
+std::vector<int64_t> Text::begun(const std::vector<int64_t>& prompt, bool think) const {
+    const auto &was = opening[think], &now = opening[!think];
+    if (begins >= 0 || !choice() || was == now) return {};
+    std::vector<int64_t> out;
+    out.reserve(now.size() + prompt.size() - was.size());
+    out = now;
+    out.insert(out.end(), prompt.begin() + ptrdiff_t(was.size()), prompt.end());
+    return out;
+}
+
 void Thoughts::add(std::string_view text, bool end, std::string& thoughts, std::string& rest) {
     held += text;
     if (state == START) {

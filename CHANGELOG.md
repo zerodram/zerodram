@@ -3,6 +3,26 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.8.0
+
+* **Conversations of a million tokens with Qwen4**, about 1,900 pages, four times as many as before, with the same weight file and in the same memory. Only the index of a long conversation stays in memory, 0.5
+  kilobytes for a token instead of 11. The keys and values lie in an encrypted file, and a token reads the few hundred pages that it needs.
+  [How it works](docs/architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page), [results](docs/results.md#long-texts).
+* **Long chats are back at once.** A reading that was saved only names the files of its conversation, so nothing is written or read twice: a chat of 139,520 tokens answers 0.95 seconds after a restart
+  of the program, and saving it takes 70 megabytes of the disk instead of 1.5 gigabytes. Readings of 3.7 still open.
+* **Long texts are read faster**: the search in what came before uses the matrix unit of the processor, and a sample says what a good score is before the search begins.
+* **Little memory, long chats**: with a limit of 2 GB a conversation can have 28,640 tokens instead of 10,784, with 3 GB 483,296 instead of 74,528, and from 4 GB on a million.
+* **It finds more in very long texts.** With so much to look at, a model overlooks things: asked for a sentence that was hidden in 1,045,000 tokens, Qwen4 said that there was none. So in files with more than about 80,000
+  tokens the passages that have most to do with a question stand beside it once more, although the model has read them. The search for passages compares whole words besides their beginnings, puts words first that
+  occur only once or twice, and asks the model for other words if the question is in another language than the text.
+* **Corrected: questions that were taken for the wish for a summary.** "Explain the Williamson synthesis" in Italian has the word *sintesi*, which also means summary, and the chat page began to summarise all 229 pages
+  of a file, part by part. In the same way "translation of mRNA" began a translation, and "answer these questions" asked for new ones. And whoever wanted "a summary
+  in three sentences" got a long one, part by part. The new rules were written with 301 sentences. Of 40 others, chosen after that, the old rules have 14 wrong, the new ones none.
+* **Thoughts on, thoughts off, and nothing is read again.** The first words of a prompt tell Qwen4 whether it shall think, so whoever changed that in the middle of a chat had all of it read once more, minutes for a long
+  document. Now a chat keeps the beginning that it was read with. 16 questions with known answers got 16 right answers in both cases, with thoughts and without. For the server: `"reread": false`.
+* The button that has a whole book read says how long that takes, and what has been read of it is kept on the disk from time to time, so that nothing has to be read twice after a break.
+* `--tied`, which the app uses, keeps up to 12 gigabytes of saved readings instead of 4. What is new takes at most a fifth of the free disk, and 2 gigabytes always stay free.
+
 ## 3.7.0
 
 * **Qwen4 sees pictures**: photos, charts, drawings, screens and handwriting, in the chat, on the command line (`--image FILE`) and through the server (`image_url`). Its part for pictures is a small file

@@ -2,8 +2,10 @@
 // another conversation, and not after the program has been started again.
 //
 // A file has the tokens of a text, the records of all of them, and the states at one or two places where a conversation can go on
-// from there. It belongs to one weight file. The files that were not used for the longest time go when there are too many, and
-// all that came from a conversation go when it is deleted.
+// from there. Long conversations have files of their own for the records, see attic.hpp. Then the file of the text has the names and
+// the keys of these, so what has been written once stays where it is, and the conversation can go on from it. A file belongs to one
+// weight file. The texts that were not used for the longest time go when there are too many, and all that came from a conversation
+// go when it is deleted.
 #pragma once
 #include "session.hpp"
 #include <string>
@@ -27,8 +29,9 @@ public:
     // A new conversation continues from there. Otherwise it cannot be used: the file is gone or damaged, or there is no memory.
     enum Result { DONE, GONE, NO_MEMORY };
     Result fetch(zd_session&, const Found&);
-    // Keeps what a conversation knows after its first `count` tokens, or a few less. who: the name of the conversation.
-    void keep(zd_session&, const std::vector<int64_t>& token, int count, const std::string& who);
+    // Keeps what a conversation knows after its first `count` tokens, or a few less. before: so many were kept the last time. who: the
+    // name of the conversation. False: these are not enough more for so much writing.
+    bool keep(zd_session&, const std::vector<int64_t>& token, int count, int before, const std::string& who);
 
     // For all models: removes the texts that came from there, or all of them, and tells how many bytes there are.
     static void forget(const std::string& folder, const std::string* who);
@@ -47,7 +50,7 @@ private:
         std::string who;        // see head()
     };
 
-    void drop(size_t);
+    void drop(const std::string& path);
     size_t state() const;  // bytes of one
     size_t record() const; // bytes for 32 tokens
 

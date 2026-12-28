@@ -77,25 +77,35 @@ inline void multiply(const uint8_t* xp, int rows, size_t groups, const int8_t* w
     gather<Signed>(xp, rows > 16, groups, w);
 }
 
+// Up to 32 rows of what the tiles hold, in fours: those beyond the last one stay inside the 32.
+inline void store(int rows, int32_t* o) __arm_streaming __arm_inout("za") {
+    const svcount_t q = svptrue_c32();
+    for (int h = 0; h < rows; h += 16)
+        for (int i = 0; i < std::min(16, rows - h); i += 4, o += 4 * R) {
+            const svint32x4_t a = h ? svread_hor_za32_s32_vg4(2, i) : svread_hor_za32_s32_vg4(0, i),
+                              b = h ? svread_hor_za32_s32_vg4(3, i) : svread_hor_za32_s32_vg4(1, i);
+            svst1(q, o, svcreate4(svget4(a, 0), svget4(b, 0), svget4(a, 1), svget4(b, 1)));
+            svst1(q, o + 2 * R, svcreate4(svget4(a, 2), svget4(b, 2), svget4(a, 3), svget4(b, 3)));
+        }
+}
+
 template <bool Signed>
 __arm_locally_streaming __arm_new("za") void tiles(const uint8_t* xp, int rows, size_t k, const int8_t* w,
                                                    size_t panels, int32_t* acc) {
-    const svcount_t q = svptrue_c32();
     const size_t groups = (k + 3) / 4;
     for (size_t n = 0; n < panels; n++, w += groups * 128)
         for (int r = 0; r < rows; r += R, acc += R * R) {
             const int c = std::min(R, rows - r);
             multiply<Signed>(xp + size_t(r) * 4 * groups, c, groups, w);
-            // Rows beyond the last one stay inside the 32 rows.
-            for (int h = 0; h < c; h += 16)
-                for (int i = 0; i < std::min(16, c - h); i += 4) {
-                    const svint32x4_t a = h ? svread_hor_za32_s32_vg4(2, i) : svread_hor_za32_s32_vg4(0, i),
-                                      b = h ? svread_hor_za32_s32_vg4(3, i) : svread_hor_za32_s32_vg4(1, i);
-                    int32_t* o = acc + (h + i) * R;
-                    svst1(q, o, svcreate4(svget4(a, 0), svget4(b, 0), svget4(a, 1), svget4(b, 1)));
-                    svst1(q, o + 2 * R, svcreate4(svget4(a, 2), svget4(b, 2), svget4(a, 3), svget4(b, 3)));
-                }
+            store(c, acc);
         }
+}
+
+__arm_locally_streaming __arm_new("za") void search(const uint8_t* xp, size_t k, const int8_t* w, size_t step, size_t panels, int32_t* o) {
+    for (size_t n = 0; n < panels; n++, w += step, o += R * R) {
+        multiply<true>(xp, R, k / 4, w);
+        store(R, o);
+    }
 }
 
 // Two digits of a number. Without __arm_preserves every use would save and restore the unit, in calls that cost more than all
@@ -350,21 +360,14 @@ void match(const uint8_t* xp, size_t k, const int8_t* w, size_t panels, int less
 }
 
 __arm_locally_streaming __arm_new("za") void blend(const uint8_t* xp, const int8_t* w, const uint16_t* panel, size_t pieces, int32_t* o) {
-    const svcount_t q = svptrue_c32();
     svzero_za();
     for (size_t i = 0; i < pieces; i++, xp += R * R) gather<false>(xp, true, 8, w + size_t(panel[i]) * R * R);
-    for (int h = 0; h < R; h += 16)
-        for (int i = 0; i < 16; i += 4, o += 4 * R) {
-            const svint32x4_t a = h ? svread_hor_za32_s32_vg4(2, i) : svread_hor_za32_s32_vg4(0, i),
-                              b = h ? svread_hor_za32_s32_vg4(3, i) : svread_hor_za32_s32_vg4(1, i);
-            svst1(q, o, svcreate4(svget4(a, 0), svget4(b, 0), svget4(a, 1), svget4(b, 1)));
-            svst1(q, o + 2 * R, svcreate4(svget4(a, 2), svget4(b, 2), svget4(a, 3), svget4(b, 3)));
-        }
+    store(R, o);
 }
 
 __arm_locally_streaming uint64_t width() { return svcntb(); }
 
-const Isa isa{"sme2", 0, pack, tiles<false>, tiles<true>, pairs, qk, pv, keys, values, sums, match, blend};
+const Isa isa{"sme2", 0, pack, tiles<false>, tiles<true>, pairs, qk, pv, keys, values, sums, match, blend, search};
 } // namespace
 
 const Isa* sme_isa() {

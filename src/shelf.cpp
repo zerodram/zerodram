@@ -1,5 +1,5 @@
 #include "shelf.hpp"
-#include "history.hpp"
+#include "attic.hpp"
 #include "sha.hpp"
 #include <atomic>
 #include <cstdio>
@@ -7,6 +7,8 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <functional>
+#include <map>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/time.h>
@@ -15,7 +17,8 @@
 namespace zd {
 namespace {
 constexpr size_t PART = 1 << 20; // a state is read and written in pieces of this size
-constexpr const char *END = ".read", *SEEN = ".seen"; // how the names of the files end
+constexpr size_t TURN = 256;     // records that are read together
+constexpr const char *END = ".read", *SEEN = ".seen", *NEW = ".new"; // how the names of the files end
 constexpr int64_t ALL_SEEN = 64 << 20;               // bytes for all texts that were recognised
 
 struct Head {
@@ -27,8 +30,18 @@ struct Head {
     uint8_t sum[32]; // of this with zeros here, and of what follows: the tokens, and the checksums of the pieces
 };
 
-// The last digit changes with every version that computes other states.
-constexpr char MAGIC[9] = "ZDREAD01";
+// The last digit changes with every version that computes other states. 02: records are in other files, see Elsewhere. Then these
+// follow the head, and the places in them come between the states and the other records.
+constexpr char MAGIC[9] = "ZDREAD01", MORE[9] = "ZDREAD02";
+struct More {
+    int32_t files, tokens;
+    int64_t bytes;
+};
+struct Name {
+    char name[40]; // without folder and end
+    uint8_t key[sizeof(Cipher::key)];
+};
+constexpr int FILES = 1 << 12; // more than there can be
 
 struct File {
     int f;
@@ -52,22 +65,46 @@ std::string known_as(const std::string& who) {
     return digest([&](Sha& s) { s.add(reinterpret_cast<const uint8_t*>(who.data()), who.size()); });
 }
 
-std::string seal(Head h, const std::vector<int32_t>& token, const std::vector<uint32_t>& sum) {
-    std::memset(h.sum, 0, sizeof h.sum);
-    return digest([&](Sha& s) {
-        s.add(reinterpret_cast<const uint8_t*>(&h), sizeof h);
-        s.add(reinterpret_cast<const uint8_t*>(token.data()), token.size() * 4);
-        s.add(reinterpret_cast<const uint8_t*>(sum.data()), sum.size() * 4);
-    });
-}
+struct Front {
+    Head h{};
+    More more{};
+    std::vector<Name> name;
 
-size_t start(const Head& h) { return whole_pages(sizeof h + (size_t(h.tokens) + size_t(h.pieces)) * 4); }
+    size_t extra() const { return more.files ? sizeof more + name.size() * sizeof(Name) : 0; }
+    size_t tokens() const { return sizeof h + extra(); } // where they are
+    size_t sums() const { return tokens() + size_t(h.tokens) * 4; }
+    size_t start() const { return whole_pages(sums() + size_t(h.pieces) * 4); }
+    size_t parts() const { return (size_t(more.bytes) + PART - 1) / PART; } // pieces of the places
 
-bool open_head(int f, Head& h) {
-    struct stat s;
-    return pread(f, &h, sizeof h, 0) == ssize_t(sizeof h) && !std::memcmp(h.magic, MAGIC, 8) && !fstat(f, &s) && s.st_size == h.bytes && h.tokens > 0 &&
-           h.tokens < 1 << 24 && h.pieces > 0 && h.pieces < 1 << 24 && h.places >= 0 && h.places <= 2;
-}
+    std::string seal(const std::vector<int32_t>& token, const std::vector<uint32_t>& sum) const {
+        Head own = h;
+        std::memset(own.sum, 0, sizeof own.sum);
+        return digest([&](Sha& s) {
+            s.add(reinterpret_cast<const uint8_t*>(&own), sizeof own);
+            if (more.files) {
+                s.add(reinterpret_cast<const uint8_t*>(&more), sizeof more);
+                s.add(reinterpret_cast<const uint8_t*>(name.data()), name.size() * sizeof(Name));
+            }
+            s.add(reinterpret_cast<const uint8_t*>(token.data()), token.size() * 4);
+            s.add(reinterpret_cast<const uint8_t*>(sum.data()), sum.size() * 4);
+        });
+    }
+
+    bool open(int f) {
+        struct stat s;
+        if (pread(f, &h, sizeof h, 0) != ssize_t(sizeof h) || fstat(f, &s) || s.st_size != h.bytes || h.tokens <= 0 || h.tokens >= 1 << 24 || h.pieces <= 0 ||
+            h.pieces >= 1 << 24 || h.places < 0 || h.places > 2)
+            return false;
+        if (!std::memcmp(h.magic, MAGIC, 8)) return true;
+        if (std::memcmp(h.magic, MORE, 8) || pread(f, &more, sizeof more, sizeof h) != ssize_t(sizeof more) || more.files < 1 || more.files > FILES ||
+            more.tokens <= 0 || more.tokens > h.tokens || more.bytes <= 0 || more.bytes > h.bytes)
+            return false;
+        name.resize(size_t(more.files));
+        const ssize_t n = ssize_t(name.size() * sizeof(Name));
+        return pread(f, name.data(), size_t(n), sizeof h + sizeof more) == n &&
+               std::all_of(name.begin(), name.end(), [](const Name& i) { return !i.name[sizeof i.name - 1] && !std::strchr(i.name, '/'); });
+    }
+};
 
 struct Entry {
     std::string path;
@@ -117,6 +154,65 @@ std::string hex(const std::string& digest) {
     return o;
 }
 
+// The texts of all models, the oldest first, and how many bytes they take together with the files that they need.
+struct Texts {
+    struct One {
+        Entry entry;
+        std::string who;
+        std::vector<std::string> needs;
+    };
+    std::vector<One> text;
+    std::map<std::string, int64_t> file; // of these, the sizes
+
+    explicit Texts(const std::string& folder) {
+        for (Entry& e : entries(folder)) {
+            const File f(open(e.path.c_str(), O_RDONLY | O_CLOEXEC));
+            Front o;
+            One t{std::move(e), "", {}};
+            if (f.f >= 0 && o.open(f.f)) {
+                t.who.assign(reinterpret_cast<const char*>(o.h.who), sizeof o.h.who);
+                for (const Name& i : o.name) t.needs.push_back(folder + "/" + i.name + PAST);
+            }
+            text.push_back(std::move(t));
+        }
+        for (const Entry& e : entries(folder, PAST)) file[e.path] = e.bytes;
+    }
+    bool needed(const std::string& path) const {
+        return std::any_of(text.begin(), text.end(), [&](const One& t) { return std::find(t.needs.begin(), t.needs.end(), path) != t.needs.end(); });
+    }
+    int64_t bytes() const {
+        int64_t n = 0;
+        for (const One& t : text) n += t.entry.bytes;
+        for (const auto& [path, size] : file) n += needed(path) * size;
+        return n;
+    }
+    // Removes one, and what only this one needs.
+    void drop(size_t i) {
+        const One t = std::move(text[i]);
+        text.erase(text.begin() + ptrdiff_t(i));
+        unlink(t.entry.path.c_str());
+        for (const std::string& path : t.needs)
+            if (!needed(path)) {
+                unlink(path.c_str()); // a conversation that has it open can still read it
+                file.erase(path);
+            }
+    }
+};
+
+// Removes files that no text needs and no conversation has open: a program that did not come to its end has left them.
+void sweep(const std::string& folder) {
+    const Texts all(folder);
+    for (const auto& [path, size] : all.file) {
+        if (all.needed(path)) continue;
+        const File f(open(path.c_str(), O_RDONLY | O_CLOEXEC));
+        if (f.f >= 0 && !flock(f.f, LOCK_EX | LOCK_NB)) unlink(path.c_str());
+    }
+    timeval now;
+    gettimeofday(&now, nullptr);
+    for (const Entry& e : entries(folder, NEW))
+        if (e.used < double(now.tv_sec) - 3600) unlink(e.path.c_str());
+}
+
 int64_t room(const std::string& folder) {
     struct statvfs s;
     return statvfs(folder.c_str(), &s) ? 0 : int64_t(s.f_bavail) * int64_t(s.f_frsize);
@@ -143,21 +239,29 @@ Shelf::Shelf(zd_model& model, std::string where, int64_t bytes) : m(model), fold
     if (!limit) return;
     for (const Entry& e : entries(folder)) {
         const File file(open(e.path.c_str(), O_RDONLY | O_CLOEXEC));
-        Head h;
-        if (file.f < 0 || !open_head(file.f, h)) {
+        Front o;
+        if (file.f < 0 || !o.open(file.f)) {
             unlink(e.path.c_str()); // of another version
             continue;
         }
+        const Head& h = o.h;
         if (std::memcmp(h.model, m.h.digest, 32)) continue;
         Text t{e.path, std::vector<int32_t>(size_t(h.tokens)), {h.place, h.place + h.places}, std::string(reinterpret_cast<const char*>(h.who), 32)};
         const ssize_t n = ssize_t(t.token.size() * 4);
-        if (pread(file.f, t.token.data(), size_t(n), sizeof h) == n) text.push_back(std::move(t));
+        if (pread(file.f, t.token.data(), size_t(n), off_t(o.tokens())) == n) text.push_back(std::move(t));
     }
+    sweep(folder);
+    if (m.shape) m.shape->files(folder);
 }
 
-void Shelf::drop(size_t i) {
-    unlink(text[i].path.c_str());
-    text.erase(text.begin() + ptrdiff_t(i));
+void Shelf::drop(const std::string& path) {
+    Texts all(folder);
+    for (size_t i = 0; i < all.text.size(); i++)
+        if (all.text[i].entry.path == path) {
+            all.drop(i);
+            break;
+        }
+    std::erase_if(text, [&](const Text& t) { return t.path == path; });
 }
 
 Shelf::Found Shelf::find(const std::vector<int64_t>& token, const std::string* who) {
@@ -188,44 +292,60 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
 #if defined(__APPLE__)
         fcntl(file.f, F_NOCACHE, 1);
 #endif
-        Head h;
-        need(open_head(file.f, h) && !std::memcmp(h.model, m.h.digest, 32) && size_t(h.tokens) == t.token.size(), "damaged");
-        std::vector<uint32_t> sum(size_t(h.pieces));
-        transfer(file.f, false, reinterpret_cast<uint8_t*>(sum.data()), sum.size() * 4, int64_t(sizeof h + t.token.size() * 4), "damaged");
-        need(!std::memcmp(seal(h, t.token, sum).data(), h.sum, 32), "damaged");
-        const size_t one = state(), each = record(), parts = (one + PART - 1) / PART, from = start(h),
+        Front o;
+        need(o.open(file.f) && !std::memcmp(o.h.model, m.h.digest, 32) && size_t(o.h.tokens) == t.token.size(), "damaged");
+        std::vector<uint32_t> sum(size_t(o.h.pieces));
+        transfer(file.f, false, reinterpret_cast<uint8_t*>(sum.data()), sum.size() * 4, int64_t(o.sums()), "damaged");
+        need(!std::memcmp(o.seal(t.token, sum).data(), o.h.sum, 32), "damaged");
+        const size_t one = state(), each = record(), parts = (one + PART - 1) / PART, from = o.start(),
                      number = size_t(std::find(t.place.begin(), t.place.end(), found.tokens) - t.place.begin()),
-                     records = size_t(found.tokens + R - 1) / R, before = t.place.size() * parts;
-        need(before + records <= sum.size() && size_t(h.bytes) == from + t.place.size() * one + (sum.size() - before) * each, "damaged");
+                     records = size_t(found.tokens + R - 1) / R, places = from + t.place.size() * one, first = size_t(o.more.tokens) / R,
+                     start = places + size_t(o.more.bytes), before = t.place.size() * parts + o.parts();
+        need(before + records <= sum.size() + first && size_t(o.h.bytes) == start + (sum.size() - before) * each, "damaged");
         Lease z(&m);
+        Store* const lender = s.past && m.feed ? m.store.get() : nullptr;
         if (s.past)
-            s.past->begin(found.tokens, t.token.data(), m.feed ? m.store.get() : nullptr);
+            s.past->begin(found.tokens, t.token.data(), lender);
         else
             s.begin(found.tokens);
         std::atomic<bool> bad{false};
-        z->pool.run(int((s.past ? parts : 0) + records), [&](int i, int) {
-            try {
-                std::vector<uint8_t> own;
-                uint8_t* p;
-                size_t n, at, piece;
-                if (const size_t k = size_t(i); s.past && k < parts) {
-                    p = s.past->state_at(found.tokens) + k * PART;
-                    n = std::min(PART, one - k * PART);
-                    at = from + number * one + k * PART;
-                    piece = number * parts + k;
-                } else {
-                    const size_t b = k - (s.past ? parts : 0);
-                    if (!s.past) own.resize(each);
-                    p = s.past ? s.past->records(int(b)) : own.data();
-                    n = each;
-                    at = from + t.place.size() * one + b * each;
-                    piece = before + b;
-                }
-                transfer(file.f, false, p, n, int64_t(at), "damaged");
-                need(crc32c(p, n) == sum[piece], "damaged");
-                if (!s.past) s.accept(i, p);
-            } catch (const std::exception&) { bad = true; }
-        });
+        const auto piece = [&](uint8_t* p, size_t n, size_t at, size_t number) {
+            transfer(file.f, false, p, n, int64_t(at), "damaged");
+            need(crc32c(p, n) == sum[number], "damaged");
+        };
+        if (s.past)
+            z->pool.run(int(parts), [&](int i, int) {
+                const size_t k = size_t(i);
+                try {
+                    piece(s.past->state_at(found.tokens) + k * PART, std::min(PART, one - k * PART), from + number * one + k * PART, number * parts + k);
+                } catch (const std::exception&) { bad = true; }
+            });
+        need(!bad, "damaged");
+        if (o.more.files) {
+            Elsewhere other{o.more.tokens, {}, std::vector<uint8_t>(size_t(o.more.bytes))};
+            for (size_t k = 0; k < o.parts(); k++)
+                piece(other.place.data() + k * PART, std::min(PART, other.place.size() - k * PART), places + k * PART, t.place.size() * parts + k);
+            for (const Name& i : o.name) {
+                Cipher key;
+                std::memcpy(key.key, i.key, sizeof key.key);
+                other.file.push_back(std::make_shared<Spool>(folder + "/" + i.name + PAST, key));
+            }
+            s.past->begin(other, lender, z->pool);
+        }
+        // A conversation may have to put the first records away before there is room for the next ones.
+        for (size_t b = first, e; b < records && !bad; b = e) {
+            e = s.past ? std::min(records, b + TURN) : records;
+            if (s.past) s.past->grow(int(std::min(e * R, size_t(found.tokens))), lender);
+            z->pool.run(int(e - b), [&](int i, int) {
+                const size_t k = b + size_t(i);
+                try {
+                    std::vector<uint8_t> own(each);
+                    piece(own.data(), each, start + (k - first) * each, before + k - first);
+                    s.past ? s.past->load(int(k), own.data()) : s.accept(int(k), own.data());
+                } catch (const std::exception&) { bad = true; }
+            });
+            if (s.past && !bad) s.past->thin(lender, z->pool);
+        }
         need(!bad, "damaged");
         if (s.past)
             s.past->begun();
@@ -236,112 +356,145 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
         return DONE;
     } catch (const std::exception& e) {
         if (!std::strcmp(e.what(), NO_ROOM)) return NO_MEMORY;
-        drop(found.text);
+        drop(t.path);
         return GONE;
     }
 }
 
-void Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, const std::string& who) {
-    if (!limit) return;
+bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, int before, const std::string& who) {
+    if (!limit) return true;
     std::string path;
     try {
         std::vector<int> place = s.past ? s.past->places(count) : std::vector<int>{count / R * R};
         if (place.size() > 2) place.erase(place.begin(), place.end() - 2);
         const int all = place.empty() ? 0 : place.back();
-        if (all < LEAST) return;
+        if (all < LEAST) return true;
         for (const Text& t : text)
             if (int(t.token.size()) >= all && std::equal(token.begin(), token.begin() + all, t.token.begin()) &&
                 (t.place.empty() || std::find(t.place.begin(), t.place.end(), all) != t.place.end()))
-                return;
+                return true;
         if (!s.past) place.clear();
         const size_t one = state(), each = record(), parts = (one + PART - 1) / PART, records = size_t(all + R - 1) / R;
-        Head h{};
-        std::memcpy(h.magic, MAGIC, 8);
-        std::memcpy(h.model, m.h.digest, 32);
-        const std::string from = known_as(who);
-        std::memcpy(h.who, from.data(), 32);
-        h.kind = int32_t(m.h.kind);
-        h.tokens = all;
-        h.places = int32_t(place.size());
-        std::copy(place.begin(), place.end(), h.place);
-        h.pieces = int32_t(place.size() * parts + records);
-        h.bytes = int64_t(start(h) + place.size() * one + records * each);
-        // Room for it: a tenth of what is free on the disk, and never more than the limit.
-        std::vector<Entry> there = entries(folder);
-        int64_t used = 0;
-        for (const Entry& e : there) used += e.bytes;
-        const int64_t most = std::min(limit, used + room(folder) / 10);
-        if (h.bytes > most / 2) return;
-        for (size_t i = 0; i < there.size() && used + h.bytes > most; i++) {
-            used -= there[i].bytes;
-            unlink(there[i].path.c_str());
-            std::erase_if(text, [&](const Text& t) { return t.path == there[i].path; });
-        }
-        Text t{"", std::vector<int32_t>(token.begin(), token.begin() + all), place, from};
-        const std::string name = digest([&](Sha& x) {
-            x.add(m.h.digest, 32);
-            x.add(reinterpret_cast<const uint8_t*>(t.token.data()), t.token.size() * 4);
-        });
-        t.path = folder + "/" + hex(name) + END;
-        path = t.path + ".new";
-        const File file(open(path.c_str(), O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600));
-        need(file.f >= 0, "no file");
-#if defined(__APPLE__)
-        fcntl(file.f, F_NOCACHE, 1);
-#endif
-        std::vector<uint32_t> sum(size_t(h.pieces));
-        std::atomic<bool> bad{false};
+        // Room for it: a fifth of what is free on the disk, and never more than the limit. A text that takes most of this is one that nobody
+        // wants to wait for twice.
+        const int64_t most = std::min(limit, Texts(folder).bytes() + room(folder) / 5);
+        if (int64_t(place.size() * one + records * each) > most) return true;
+        Text t{"", std::vector<int32_t>(token.begin(), token.begin() + all), place, known_as(who)};
+        Front o;
+        Elsewhere other;
+        std::vector<uint32_t> sum;
+        size_t first;
         {
             Lease z(&m);
+            if (s.past) other = s.past->elsewhere(all, m.feed ? m.store.get() : nullptr, z->pool);
+            // What has no file of its own is written each time, so not for a few more tokens.
+            const int own = all - other.tokens;
+            if (own > 2 * Attic::SPAN && all - before < own / 4) return false;
+            first = size_t(other.tokens) / R;
+            Head& h = o.h;
+            std::memcpy(h.magic, other.tokens ? MORE : MAGIC, 8);
+            std::memcpy(h.model, m.h.digest, 32);
+            std::memcpy(h.who, t.who.data(), 32);
+            h.kind = int32_t(m.h.kind);
+            h.tokens = all;
+            h.places = int32_t(place.size());
+            std::copy(place.begin(), place.end(), h.place);
+            if (other.tokens) {
+                need(other.file.size() <= size_t(FILES), "too many files");
+                o.more = {int32_t(other.file.size()), other.tokens, int64_t(other.place.size())};
+                for (const auto& f : other.file) {
+                    Name i{};
+                    const std::string name = f->path.substr(folder.size() + 1, f->path.size() - folder.size() - 1 - std::strlen(PAST));
+                    need(name.size() < sizeof i.name, "no file");
+                    std::memcpy(i.name, name.data(), name.size());
+                    std::memcpy(i.key, f->cipher.key, sizeof i.key);
+                    o.name.push_back(i);
+                    fsync(f->f);
+                }
+            }
+            const size_t states = place.size() * parts, others = states + o.parts();
+            h.pieces = int32_t(others + records - first);
+            h.bytes = int64_t(o.start() + place.size() * one + other.place.size() + (records - first) * each);
+            const std::string name = digest([&](Sha& x) {
+                x.add(m.h.digest, 32);
+                x.add(reinterpret_cast<const uint8_t*>(t.token.data()), t.token.size() * 4);
+            });
+            t.path = folder + "/" + hex(name) + END;
+            path = t.path + NEW;
+            const File file(open(path.c_str(), O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600));
+            need(file.f >= 0, "no file");
+#if defined(__APPLE__)
+            fcntl(file.f, F_NOCACHE, 1);
+#endif
+            sum.resize(size_t(h.pieces));
+            std::atomic<bool> bad{false};
             z->pool.run(h.pieces, [&](int i, int) {
                 try {
                     std::vector<uint8_t> own;
                     const uint8_t* p;
                     size_t n, at;
-                    if (const size_t k = size_t(i), before = place.size() * parts; k < before) {
+                    if (const size_t k = size_t(i); k < states) {
                         p = s.past->state_at(place[k / parts]) + k % parts * PART;
                         n = std::min(PART, one - k % parts * PART);
                         at = k / parts * one + k % parts * PART;
+                    } else if (k < others) {
+                        p = other.place.data() + (k - states) * PART;
+                        n = std::min(PART, other.place.size() - (k - states) * PART);
+                        at = place.size() * one + (k - states) * PART;
                     } else {
-                        const size_t b = k - before;
+                        const size_t b = first + k - others;
+                        own.resize(each);
                         if (s.past)
-                            p = s.past->records(int(b));
-                        else {
-                            own.resize(each);
+                            s.past->save(int(b), own.data());
+                        else
                             for (int l = 0; l < int(m.h.layers); l++) s.fetch(l, int(b), 0, m.width(l), own.data() + m.place[size_t(l)]);
-                            p = own.data();
-                        }
+                        p = own.data();
                         n = each;
-                        at = place.size() * one + b * each;
+                        at = place.size() * one + other.place.size() + (b - first) * each;
                     }
                     sum[size_t(i)] = crc32c(p, n);
-                    transfer(file.f, true, const_cast<uint8_t*>(p), n, int64_t(start(h) + at), "no room");
+                    transfer(file.f, true, const_cast<uint8_t*>(p), n, int64_t(o.start() + at), "no room");
                 } catch (const std::exception&) { bad = true; }
             });
+            need(!bad, "no room");
+            std::memcpy(h.sum, o.seal(t.token, sum).data(), 32);
+            transfer(file.f, true, reinterpret_cast<uint8_t*>(t.token.data()), t.token.size() * 4, int64_t(o.tokens()), "no room");
+            transfer(file.f, true, reinterpret_cast<uint8_t*>(sum.data()), sum.size() * 4, int64_t(o.sums()), "no room");
+            if (other.tokens) {
+                transfer(file.f, true, reinterpret_cast<uint8_t*>(&o.more), sizeof o.more, sizeof h, "no room");
+                transfer(file.f, true, reinterpret_cast<uint8_t*>(o.name.data()), o.name.size() * sizeof(Name), sizeof h + sizeof o.more, "no room");
+            }
+            transfer(file.f, true, reinterpret_cast<uint8_t*>(&h), sizeof h, 0, "no room");
         }
-        need(!bad, "no room");
-        std::memcpy(h.sum, seal(h, t.token, sum).data(), 32);
-        transfer(file.f, true, reinterpret_cast<uint8_t*>(t.token.data()), t.token.size() * 4, sizeof h, "no room");
-        transfer(file.f, true, reinterpret_cast<uint8_t*>(sum.data()), sum.size() * 4, int64_t(sizeof h + t.token.size() * 4), "no room");
-        transfer(file.f, true, reinterpret_cast<uint8_t*>(&h), sizeof h, 0, "no room");
         need(!std::rename(path.c_str(), t.path.c_str()), "no file");
-        std::erase_if(text, [&](const Text& o) { return o.path == t.path; });
-        text.push_back(std::move(t));
+        for (const auto& f : other.file) f->kept = true;
+        std::erase_if(text, [&](const Text& i) { return i.path == t.path; });
+        text.push_back(t);
+
+        // Earlier versions of this conversation are good for going back. A few are enough: each a good part longer than the last one.
+        std::vector<Text> line;
+        for (const Text& i : text)
+            if (i.who == t.who && i.token.size() <= t.token.size() && std::equal(i.token.begin(), i.token.end(), t.token.begin())) line.push_back(i);
+        std::sort(line.begin(), line.end(), [](const Text& a, const Text& b) { return a.token.size() < b.token.size(); });
+        if (const size_t n = line.size(); n > 2 && 2 * line[n - 1].token.size() <= 3 * line[n - 3].token.size()) drop(line[n - 2].path);
+        // The oldest texts go when all are too many.
+        for (Texts now(folder); now.text.size() > 1 && now.bytes() > most;) {
+            std::erase_if(text, [&](const Text& i) { return i.path == now.text[0].entry.path; });
+            now.drop(0);
+        }
+        sweep(folder);
     } catch (const std::exception&) { // the text will be read again
         if (!path.empty()) unlink(path.c_str());
     }
+    return true;
 }
 
 void Shelf::forget(const std::string& folder, const std::string* who) {
     const std::string from = who ? known_as(*who) : "";
-    for (const Entry& e : entries(folder)) {
-        if (who) {
-            const File file(open(e.path.c_str(), O_RDONLY | O_CLOEXEC));
-            Head h;
-            if (file.f < 0 || !open_head(file.f, h) || std::memcmp(h.who, from.data(), 32)) continue;
-        }
-        unlink(e.path.c_str());
-    }
+    Texts all(folder);
+    for (size_t i = all.text.size(); i--;)
+        if (!who || all.text[i].who == from) all.drop(i);
+    sweep(folder);
     for (const Entry& e : entries(folder, SEEN)) {
         const File file(open(e.path.c_str(), O_RDONLY | O_CLOEXEC));
         Seen h;
@@ -350,9 +503,8 @@ void Shelf::forget(const std::string& folder, const std::string* who) {
 }
 
 int64_t Shelf::size(const std::string& folder) {
-    int64_t n = 0;
-    for (const char* const end : {END, SEEN})
-        for (const Entry& e : entries(folder, end)) n += e.bytes;
+    int64_t n = Texts(folder).bytes();
+    for (const Entry& e : entries(folder, SEEN)) n += e.bytes;
     return n;
 }
 

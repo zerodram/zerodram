@@ -64,7 +64,7 @@ def pick(m, h, place, temperature, seed, top_k=40, top_p=.9):
 def follow(m, ids, temperature, seed, most=60, top_k=40, top_p=.9, last=lambda token: token < 4):
     """The tokens of a text and those after it. last: is this one of the special tokens of the synthetic tokenizer?"""
     ids = ids.tolist()
-    with m.session(300) as s:
+    with m.session(max(300, len(ids) + most)) as s:
         h = s.append(ids)
         for _ in range(most):
             ids.append(pick(m, h, len(ids), temperature, seed, top_k, top_p))

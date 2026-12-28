@@ -365,7 +365,7 @@ void Scheduler::admit() {
             size_t oldest = seat.size();
             for (size_t i = 0; i < seat.size(); i++) {
                 const Seat& x = *seat[i];
-                const int64_t now = m->shape && x.session ? zd_size(x.session) : 0;
+                const int64_t now = m->shape && x.session ? zd_size(x.session) - zd_filed(x.session) : 0;
                 n += bytes(x.tokens.size());
                 had += now;
                 if (x.answer) continue;
@@ -1152,12 +1152,12 @@ void Scheduler::finish(Seat& s, Answer::State state, const char* error) {
         a->state = state;
     }
     a->more.notify_all();
-    // A long text goes to a file when it has been read, bit by bit perhaps. All of it is written each time, so not for a few more.
+    // A long text goes to a file when it has been read, bit by bit perhaps.
     const int read = std::min(int(s.fed), a->numbers.prompt);
     if (!shelf || state == Answer::FAILED) return;
     s.owes |= read - a->numbers.reused >= Shelf::LEAST;
-    if (!a->o.keep || !s.owes || int(s.fed) < a->numbers.prompt || read - int(s.saved) < std::max(Shelf::LEAST, read / 4)) return;
-    shelf->keep(*s.session, s.tokens, read, a->name);
+    if (!a->o.keep || !s.owes || int(s.fed) < a->numbers.prompt || read - int(s.saved) < Shelf::LEAST) return;
+    if (!shelf->keep(*s.session, s.tokens, read, int(s.saved), a->name)) return;
     s.saved = size_t(read);
     s.owes = false;
 }

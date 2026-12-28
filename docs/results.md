@@ -794,10 +794,29 @@ For gpt-oss-20b the reference is OpenAI's original in single precision, so what 
 about `README.md`, 743 tokens after a prompt of 2,400. The divergence is 0.0115 in both ways, and the best token is the same in 96.1% of the places with the neural engine and in
 96.2% with the processor.
 
-**Very long conversations.** The files of Qwen4 say that 65,536 tokens are the most, and the program now allows 262,144. A chat with 130,163 tokens of this repository, about 240
-pages, in which three invented sentences stood after 1%, in the middle and after 95%, was read in 356 seconds with `auto`, in two sweeps. The model answered the three questions
-about them correctly, 49 tokens at 9.3 per second, because the experts had to come back from the disk first. A longer answer after that, 281 tokens, came at 13.7 per second. The
-conversation takes 1.4 GB of the memory by then.
+**Very long conversations.** Qwen4 was made for 1,048,576 tokens, and since version 3.8 a conversation can have so many. The old part of its keys and values lies in a file
+([architecture](architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page)). The text of this test is the manual of Perl as it comes with macOS, 3.9 million letters, with two invented notes after 540,000
+and 800,000 tokens. Limit 8.59 GB, `auto`, `bench/million.py`, raw results in [mac-million-v3.8.0.jsonl](../results/raw/mac-million-v3.8.0.jsonl):
+
+| tokens in the conversation | read, once | next question, first word | written, tokens per second | most memory of the process |
+| --- | --- | --- | --- | --- |
+| 133,519 | 3:59 | 0.7 to 1 s | 20 to 23 | 8.6 GB |
+| 524,337 | 18:58 | 1.1 to 1.3 s | 10 to 20 | 8.9 GB |
+| 1,045,093 | 43:16 | 1.4 to 1.9 s | 13 to 21 | 8.7 GB |
+
+* The first half of the million was read in 1,138 seconds, and the second half in 1,458, some hours earlier and after a restart of the program. The hottest place of the chip, the neural engine, had 63 to 78 °C.
+* Version 3.7 read 131,072 tokens in 263 seconds and wrote 12.0 tokens per second after that, with 1.41 GB of the memory for the conversation. More than 262,144 were not possible.
+* The first words after a long reading are slower: the experts of the last answer have left the memory for the text, and come back from the disk. After the first sentence the
+  conversation of a million tokens gets 13 to 21 tokens per second. After twenty minutes of reading a computer without a fan is warm, and the automatic power is lower for a while: one answer had only 9.8 per second.
+* A conversation of 139,520 tokens that is opened after a restart answers after 0.95 seconds. Without the neural engine the answer has the same words as without the restart; with it some can differ, because the two
+  ways of reading round at different places.
+* With a limit of 2 GB a conversation can have 28,640 tokens, with 2.5 GB 153,568, with 3 GB 483,296, and from 4 GB on 1,048,576. In version 3.7 it was 10,784, 28,032, 74,528 and 167,552.
+
+**What it finds there.** A model that has read a million tokens does not see all of them at the same time: in every layer that looks back a token chooses 2,048 earlier ones. With the bare model, without the page, one of the two notes was
+found when the question named what it is about, and the other one only when the question quoted its beginning. Asked for *two notes for the archivist*, it said that they are not there.
+So the chat page puts the passages that have most to do with a question beside it once more. With them five of five questions about single sentences of this text were answered correctly,
+and to a sixth, whose answer is not in the text, the model said so. These are few questions: do not take the word of a model for something that matters if it has read a thousand pages.
+Reading the passages again takes 7 to 9 seconds in a conversation of a million tokens. With a manual of 97,000 tokens the first word came after 2.8 seconds. The page does it while the question is being typed.
 
 ## Shorter thoughts
 
@@ -811,6 +830,18 @@ questions about arithmetic, logic and small programs, temperature 0, at most 1,0
 | a sentence that asks for a quick answer | 11 of 14 | 387 |
 
 So the program uses the careful one. Few questions, one model: this shows a direction, not more.
+
+**A chat that changes its mind.** The first words of a prompt tell Qwen4 *Reasoning effort is set to off*, or another level. Whoever switches thoughts on in the middle of a chat changes them, and the whole chat is new to the model. Since version 3.8
+the chat page lets it keep the words that it was read with (`"reread": false`, [server](server.md)). Does it still think then, and well? 16 questions with one right answer each, in Italian and English, temperature 0:
+
+| thoughts | first words of the prompt | right answers | tokens written |
+| --- | --- | --- | --- |
+| short | for thoughts | 16 of 16 | 4,361 |
+| short | for none | 16 of 16 | 5,406 |
+| none | for none | 16 of 16 | 2,328 |
+| none | for thoughts | 16 of 16 | 1,878 |
+
+So nothing is lost, but the thoughts are a quarter longer. Below 4,000 tokens the page has the chat read again instead, which takes a few seconds.
 
 ## Linux
 

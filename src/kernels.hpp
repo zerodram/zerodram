@@ -118,6 +118,8 @@ struct Isa {
     // Weights of 8 bits without a sign, [pieces][8][32 rows][4], times 32 dimensions of the values at 32 positions each. panel:
     // which ones. o [32 rows][32].
     void (*blend)(const uint8_t* xp, const int8_t* w, const uint16_t* panel, size_t pieces, int32_t* o) = nullptr;
+    // The products of 32 rows with one panel after the other, `step` bytes apart, or null: o [panels][32 rows][32]. As scores().
+    void (*search)(const uint8_t* xp, size_t k, const int8_t* w, size_t step, size_t panels, int32_t* o) = nullptr;
 };
 
 // The numbers of one panel. sum null: zeros. scale null: the rows have two scales.

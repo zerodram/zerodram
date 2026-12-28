@@ -104,6 +104,9 @@ public:
     // more: the last message is the beginning of the answer, which goes on. brief: the model shall think as
     // little as it can. Some know how to be told; the thoughts of others begin with a sentence that says so.
     std::vector<int64_t> prompt(const std::vector<Message>&, bool think, bool more = false, bool brief = false) const;
+    // Some models are told in the first tokens whether they shall think. The same prompt with the tokens for the other case, or nothing
+    // if there is no such difference, or if these tokens decide how much the model thinks.
+    std::vector<int64_t> begun(const std::vector<int64_t>& prompt, bool think) const;
 
     bool thinks() const { return thoughts; }           // answers can contain thoughts, between THINK and THOUGHT
     bool choice() const { return !before[1].empty(); } // the caller decides about them

@@ -236,8 +236,9 @@ rounded here was rounded before.
   keeps what the last tokens add to it apart, and adds it up when 32 of them are complete. So a result does not depend on how a text is
   divided into passes, and the last tokens can be taken back.
 * **The other layers have an attention that chooses.** A token reads at most 2,048 earlier ones: groups of four, which an index with one key
-  for each group finds. A conversation takes 11 KB per token, a quarter of what Qwen3-30B-A3B needs. It can have 262,144 tokens. The files
-  say 65,536, because that was the longest when they were made; the program computes the missing positions from the ones that they have.
+  for each group finds. A conversation takes 11 KB per token, a quarter of what Qwen3-30B-A3B needs, and only 0.5 of them have to be in memory:
+  [the rest can lie in a file](architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page). It can have 1,048,576 tokens, as many as the
+  original. The files say 65,536, because that was the longest when they were made; the program computes the missing positions from the ones that they have.
 * **A table knows about the last two and three tokens.** It has 160 million rows and more than half of all weights, but a token needs only 16
   rows. They are read from the disk as soon as the token is known, while the first layers work.
 * **The layer that guesses** the next token is a file of its own with 240 MB. The original has 1.7 GB for it and uses the table of the model with all 248,320 tokens. The file has

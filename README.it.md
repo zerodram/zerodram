@@ -5,7 +5,7 @@ Grandi modelli linguistici su computer con poca memoria. *([English](README.md))
 **Qwen4 35B, un modello di chat con 35 miliardi di pesi, in 4 GB di memoria, oppure in 2. DeepSeek V4 Flash, che ne ha 284 miliardi, in 4
 GB.** Sul tuo computer, senza scheda grafica e, dopo il download, senza internet. Su un MacBook Air Qwen4 scrive 36 token al secondo
 in 8 GB, 17 in 4 GB e 5,5 in 2 GB, oppure circa 20 nelle risposte lunghe con il chip tenuto intorno ai 60 °C, e legge un documento di 50 pagine in meno di un minuto.
-Vede anche foto, grafici, disegni e le figure dentro un PDF.
+Vede anche foto, grafici, disegni e le figure dentro un PDF, e una chat può avere un milione di token.
 DeepSeek V4 in così poca memoria è lento: 1,3 token al secondo in 8 GB.
 
 **[App per Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
@@ -73,7 +73,8 @@ lunghe. A piena potenza sono 37, a 77 °C ([misure](docs/results.md#power-and-he
 usi di più. Gli altri arrivano dalla rete quando servono a una risposta, che quindi è la stessa. E DeepSeek V4 può occupare 104 GB
 invece di 114: gli stessi pesi, impacchettati meglio dal tuo computer.
 
-**Chat lunghe.** Una chat non si riempie mai. Con Qwen4 può avere 262.144 token, circa 480 pagine. Quando ha usato il 70% del suo spazio, il
+**Chat lunghe.** Una chat non si riempie mai. Con Qwen4 può avere 1.048.576 token, circa 1.900 pagine, nella stessa memoria: la parte
+vecchia sta in un file sul disco, e per ogni parola il modello legge i pochi punti che gli servono. Quando una chat ha usato il 70% del suo spazio, il
 modello scrive da solo un riassunto dei messaggi vecchi, mentre nessuno aspetta. Poi continua con il riassunto e gli ultimi messaggi, e ciò che
 serve di quelli vecchi per una domanda torna parola per parola. Tu vedi ancora tutto, puoi leggere il riassunto e puoi annullare. L'anello sotto il
 testo mostra quanto è piena la chat. Dietro c'è che cosa occupa lo spazio, e un pulsante per comprimere subito. [Quanto ricorda il
@@ -115,6 +116,11 @@ volta sola. Se il limite non basta, il testo passa in più parti. In secondi, co
 
 I risultati non sono uguali bit per bit a quelli del processore. Entrambi arrotondano, in punti diversi, e il motore neurale è vicino ai numeri
 esatti almeno quanto il processore ([misure](docs/results.md#long-texts)). `--no-neural` lo spegne.
+
+**Una chat con Qwen4 può avere un milione di token**, circa 1.900 pagine, nella stessa memoria. Lì resta solo un indice della conversazione. Il resto sta in un
+file cifrato, e per ogni parola il programma ne legge i pochi punti che gli servono. Sullo stesso MacBook Air 524.288 token sono stati letti in 19
+minuti e un milione in 43, una volta sola. Dopo, una risposta comincia entro due secondi e arriva a 13-21 token al secondo
+([misure](docs/results.md#long-texts), [come funziona](docs/architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page)).
 
 **Più veloce con poca memoria:** con `--prefer 1`, o con il cursore nell'app, un token prende gli esperti che sono già in memoria, a meno che
 un altro sia chiaramente migliore. Con 3 GB Qwen4 35B scrive così 19 token al secondo invece di 11, e con 4 GB 21 invece di 15. Le
@@ -314,7 +320,7 @@ L'interfaccia C è [include/zerodram.h](include/zerodram.h).
   per ogni token. Legge soltanto; le conversazioni sono l'unica cosa che viene scritta. Un disco esterno o vecchio è molto più lento.
 * **I file lunghi richiedono tempo** la prima volta. Sul MacBook Air Qwen4 35B legge 100 pagine in circa due minuti, e il solo processore, come su
   Linux o su un Mac con processore Intel, impiega da tre a quattro volte tanto. La pagina comincia mentre scrivi. Una conversazione può avere
-  262.144 token con Qwen4, 131.072 con gpt-oss e 32.768 con Qwen3. Con un limite di 2 GB sono 12.384 con Qwen4. La pagina comprime la chat prima.
+  1.048.576 token con Qwen4, 131.072 con gpt-oss e 32.768 con Qwen3. Con un limite di 3 GB sono 483.296 con Qwen4, con 2 GB 28.640. La pagina comprime la chat prima.
 * **Misurato** su un MacBook Air e su macchine virtuali con Linux. Il Mac ha 16 GB. Lì il limite tiene il programma entro 4 GB o meno, ma
   un computer che ha solo 8 GB non era disponibile. La parte per GPU funziona solo sulle GPU NVIDIA, non su quella di un Mac. Non c'è una
   versione per Windows. In WSL 2 il programma per Linux dovrebbe funzionare, ma non è stato provato.

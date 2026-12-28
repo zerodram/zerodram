@@ -516,6 +516,33 @@ class Exchange(unittest.TestCase):
                 got = json.loads(Server.call(dict(messages=talk, max_tokens=1, reasoning_effort=effort))[1])
                 self.assertEqual(got['usage']['prompt_tokens'], want, effort)
 
+    def test_same_beginning(self):
+        """The first tokens say whether the model shall think. A long chat that goes on in the other way can keep them."""
+        frames = (*deepseek('<|im_start|>', '<|im_end|>'), '<|im_end|><|im_end|>')
+        text = synthetic.tokenizer(np.random.default_rng(5), modern=True, frames=frames)
+        synthetic.compact(self.dir / 'r.zdram', seed=3, kv=1, positions=8192, text=text[0])
+        self.assertEqual(self.change(model='r.zdram', context=8000)['model']['thoughts'], 'choice')
+        long, talk = 'Some words that are known before the question. ' * 110, lambda s: [dict(role='user', content=s)]
+        ask = lambda s, **more: json.loads(Server.call(dict(messages=talk(s), max_tokens=5, temperature=0) | more)[1])
+        known = lambda r: r['usage']['prompt_tokens_details']['cached_tokens']
+        with zd.Model(self.dir / 'r.zdram') as m:
+            ids = {k: m.encode(a + '<｜User｜>' + long + '<｜Assistant｜>' + b, special=True)
+                   for k, a, b in (('none', frames[0], '</think>'), ('high', frames[9], '<think>'), ('both', frames[0], '<think>'))}
+            words = {k: m.decode(follow(m, v, 0, 0, 5, last=lambda t: 994 <= t < 997 or t > 1001)[len(v):]) for k, v in ids.items()}
+        for user in 'ab':
+            first = ask(long, user=user, reasoning_effort='none')
+            self.assertEqual((first['usage']['prompt_tokens'], known(first)), (len(ids['none']), 0))
+            self.assertEqual(first['choices'][0]['message']['content'], words['none'])
+            size = json.loads(Server.call(dict(messages=talk(long), user=user, reasoning_effort='high', known=True) | (dict(reread=False) if user == 'a' else {}), '/engine/tokens')[1])
+            then = ask(long, user=user, reasoning_effort='high', **(dict(reread=False) if user == 'a' else {}))
+            want = 'both' if user == 'a' else 'high'
+            self.assertEqual((then['usage']['prompt_tokens'], size['prompt_tokens']), (len(ids[want]),) * 2)
+            self.assertEqual(then['choices'][0]['message'].get('reasoning_content', ''), words[want])
+            (self.assertGreater if user == 'a' else self.assertLess)(known(then), 4000)
+            (self.assertGreater if user == 'a' else self.assertLess)(size['known'], 4000)
+        short = ask('hi', user='a', reasoning_effort='none'), ask('hi', user='a', reasoning_effort='high', reread=False)
+        self.assertEqual([known(r) for r in short], [0, 0])  # little is read again
+
     def test_long_thoughts(self):
         """After some tokens of thoughts the answer begins: at the end of a line, later at that of a sentence, and then anywhere."""
         some = [*'abcdefghijklmnopqrstuvwABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789']

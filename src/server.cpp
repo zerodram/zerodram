@@ -39,7 +39,7 @@
 
 namespace zd {
 namespace {
-constexpr size_t HEAD_LIMIT = 16384, BODY_LIMIT = 8 << 20, SIGHT_LIMIT = 64 << 20, FILE_LIMIT = 256 << 20; // bytes
+constexpr size_t HEAD_LIMIT = 16384, BODY_LIMIT = 24 << 20, SIGHT_LIMIT = 64 << 20, FILE_LIMIT = 256 << 20; // bytes
 constexpr double REQUEST = 30, IDLE = 60;                  // seconds for a whole request, and between two
 constexpr std::string_view PAGE_HTML =
 #include "page.inc"
@@ -52,6 +52,7 @@ struct Refusal {
 
 constexpr const char* BLIND = "this model cannot see pictures";
 constexpr int SIGHT = 1024; // most tokens of a picture
+constexpr size_t REREAD = 4000; // so many tokens must be known for "reread": false
 
 struct Request {
     std::string method, path, body;
@@ -644,13 +645,24 @@ private:
         return effort && (effort->text == "low" || effort->text == "minimal");
     }
 
+    // The first tokens of a prompt can say whether the model shall think. If that changes in the middle of a long chat, all of it would
+    // have to be read again. With "reread": false it keeps the first tokens that it was read with.
+    static std::vector<int64_t> settled(Host& host, const Json& j, std::vector<int64_t> prompt) {
+        const Json *reread = j.get("reread"), *user = j.get("user");
+        if (!reread || reread->type != Json::BOOL || reread->yes || prompt.size() < REREAD) return prompt;
+        std::vector<int64_t> other = host.model->text.begun(prompt, thinks(j));
+        const std::string who = user && user->type == Json::TEXT ? user->text : "";
+        if (other.empty() || host.scheduler->known(other, who) < host.scheduler->known(prompt, who) + int(REREAD)) return prompt;
+        return other;
+    }
+
     // How many tokens some texts have, and a conversation as the model gets it before it answers.
     std::string count(Host& host, const Json& j) {
         const Text& t = host.model->text;
         std::string o = "{";
         if (j.get("messages")) {
             const Json *known = j.get("known"), *more = j.get("continue_final_message"), *user = j.get("user");
-            std::vector<int64_t> prompt = t.prompt(conversation(host, j), thinks(j), more && more->yes, brief(j));
+            std::vector<int64_t> prompt = settled(host, j, t.prompt(conversation(host, j), thinks(j), more && more->yes, brief(j)));
             o += "\"prompt_tokens\":" + std::to_string(prompt.size()) + ",";
             if (known && known->yes)
                 o += "\"known\":" + std::to_string(host.scheduler->known(std::move(prompt), user && user->type == Json::TEXT ? user->text : "")) + ",";
@@ -945,7 +957,7 @@ private:
             more = more && (talk.back().role == "assistant" || !o.limit);
             for (const Message& x : talk)
                 if (x.role != "assistant") o.plain.allow(x.text);
-            prompt = m->text.prompt(talk, think, more, brief(j));
+            prompt = settled(host, j, m->text.prompt(talk, think, more, brief(j)));
         } else {
             const Json* p = j.get("prompt");
             if (!p || p->type != Json::TEXT || p->text.empty()) throw Refusal{400, "prompt must be text"};
