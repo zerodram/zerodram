@@ -67,9 +67,9 @@ std::pair<int64_t, int64_t> outline(int file, int64_t bytes) {
     struct {
         char magic[8];
         int64_t bytes;
-    } other; // see eye.hpp, sieve.hpp and flare.hpp. They have no experts
+    } other; // see eye.hpp, sieve.hpp, flare.hpp and thin.hpp. They have no experts
     if (pread(file, &other, sizeof other, 0) == ssize_t(sizeof other) && other.bytes == bytes)
-        for (const char* const kind : {"ZDEYES01", "ZDSIEVE1", "ZDFLARE1"})
+        for (const char* const kind : {"ZDEYES01", "ZDSIEVE1", "ZDFLARE1", "ZDTHIN01"})
             if (!std::memcmp(other.magic, kind, 8)) return {0, 0};
     Header h;
     const bool good = pread(file, &h, sizeof h, 0) == ssize_t(sizeof h) && !std::memcmp(h.magic, "ZDARBOR", 8) && h.bytes == bytes;

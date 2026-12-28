@@ -3,7 +3,8 @@ import numpy as np
 
 from synthetic import DeepReference, LargeReference, grid, half, softmax
 from synthetic import write_large
-from zerodram.large import expert, speeds
+from zerodram.convert import lift
+from zerodram.large import expert, speeds, write_thin
 
 UNIT, B = 128, 4  # dimensions of the heads of a recurrence and of the index; branches
 
@@ -88,6 +89,25 @@ def hybrid(path, seed=0, dim=128, hidden=64, looks=(0, 1, 0, 1), vocab=1024, pos
         m['scout'] = dict(front=front, half=vectors, words=words, model=file)
     write_large(path, m, (expert(*e) for e in m['experts']), positions, text)
     return m
+
+
+def changes(path, model, m, size=.3, rank=32, some=lambda l, j: True, seed=7):
+    """Writes random thin changes of the model m in the file `model`, see src/thin.hpp. Returns them in units of m: for every layer (D, U, base) of
+    both matrices, or None where `some` says no."""
+    rng, parts, file = np.random.default_rng(seed), [], []
+    for l, y in enumerate(m['layers']):
+        parts.append([])
+        file.append([])
+        for j in range(2):
+            w, _, scale, _ = y['m'][3 + j]
+            k, n = w.shape
+            D, U = (rng.normal(size=(k, rank)) / k**.5).astype('f2').astype('d'), (rng.normal(size=(rank, n)) * size / rank**.5).astype('f2').astype('d')
+            base = rng.normal(size=rank).astype('f') * .125
+            U[:, scale == 0] = 0
+            parts[-1].append((D, U, base) if some(l, j) else None)
+            file[-1].append((D / lift(*y['half'][(2, 8)[j]:][:2]), U, base) if some(l, j) else None)
+    write_thin(path, model, file)
+    return parts
 
 
 def scout(path, guide, m, vocab=512, **shape):

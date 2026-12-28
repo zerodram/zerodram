@@ -93,6 +93,21 @@ struct Hybrid : Branched {
         });
     }
 
+    // The same with what a fine-tuned model adds, see thin.hpp. x [n][step]: the inputs.
+    void multiply(Matrix& t, float* out, size_t stride, const Thin::Part* more, const float* x, size_t step) {
+        if (!more) return multiply(t, out, stride);
+        inner.resize(size_t(n) * Thin::MOST);
+        const auto down = [&](int r, int) { more->down(x + size_t(r) * step, &inner[size_t(r) * Thin::MOST]); };
+        z.pool.run(n, down, true);
+        product(t, 1, [&](int p, Arena& s, int r, int c) {
+            float* const o = out + size_t(r) * stride + p * R;
+            times(t, p, s, r, c, 1, 1, o, int(stride), false);
+            for (int i = 0; i < c; i++) more->up(&inner[size_t(r + i) * Thin::MOST], p, o + size_t(i) * stride);
+        });
+    }
+    std::vector<float> inner; // [n][Thin::MOST]
+    const Thin::Part* thin(int l, int i) const { return m.thin ? m.thin->part(l, i) : nullptr; }
+
     // The same for a few rows and a matrix with many inputs v [n][stride] and few results. It has too few panels for the threads, most
     // of which would wait for the last one, so they share its inputs, too. The sums are integers: their order does not matter. The first
     // one that needs a part of the inputs makes their codes. measure() has been called.
@@ -918,6 +933,7 @@ struct Hybrid : Branched {
             Top& all = bests[size_t(j * parts)];
             for (int i = 1; i < parts; i++) all.add(bests[size_t(j * parts + i)]);
             all.take(best);
+            if (best.size() < size_t(reach)) broken = true; // not a number
             std::vector<Run>& o = view[size_t(r)];
             o.clear();
             const auto see = [&](int from, int count) {
@@ -930,6 +946,7 @@ struct Hybrid : Branched {
             if (tail <= pos) see(tail, pos + 1 - tail);
             seen4[size_t(r)] = reach * GROUP + pos + 1 - tail;
         }, true);
+        need(!broken, "nonfinite result");
     }
     std::vector<int> far;    // rows that search
     std::vector<int8_t> queries; // of the index, and the scales of these
@@ -1318,7 +1335,7 @@ struct Hybrid : Branched {
         if (direct) level(f.gate[0]);
         foresee(l);
         gate(f.gate[0], f.m[1], f.m[2], -1);
-        multiply(f.m[3], a, wa);
+        multiply(f.m[3], a, wa, thin(l, 3), y, size_t(D));
         if (f.looks)
             remember(l);
         else
@@ -1332,7 +1349,7 @@ struct Hybrid : Branched {
             for (int i = 0; i < c; i++) v[i] = span(second(r + i), wide4);
             return second(r);
         });
-        multiply(f.m[4], y, size_t(D));
+        multiply(f.m[4], y, size_t(D), thin(l, 4), b, wb);
         join();
     }
 

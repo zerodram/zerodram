@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 import synthetic
+import test_server
 import zerodram as zd
 from test_deep import text
 from test_engine import VOCAB, largest_error, same, tokens
@@ -168,6 +169,20 @@ class Flare(unittest.TestCase):
                         right[i % 2] += got['drafted_right']
             self.assertGreater(min(tried), 5)
         self.assertEqual(right[1], tried[1])
+
+    def test_little_memory(self):
+        """It is left out if many experts have to come from the disk, since every guess needs others."""
+        a, b, _ = self.pair('little', 6, text=text(6))
+        Server, size = test_server.Server, a.stat().st_size / 1e6
+        Server.model = str(a)
+        for memory, wanted in (None, True), (size + 100, True), (1, False):
+            with self.subTest(memory=memory):
+                process = Server.start(*[] if memory is None else ['--memory', str(memory)])
+                try:
+                    self.assertEqual(Server.json(None, '/engine', 'GET')['settings']['scout'], wanted)
+                finally:
+                    process.terminate()
+                    self.assertNotIn(b'scout', process.communicate(timeout=20)[1])
 
     def test_damaged(self):
         """The model answers without it, and says why."""

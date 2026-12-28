@@ -42,6 +42,9 @@ score for every word, and the share of the best one among the first 16 says it w
 99% sure, and is right there in 97% of the cases. The file has two numbers for every place that turn a share into a chance, and the
 engine follows how often it was right lately in this conversation. A guess goes along if it brings more words per second than the pass does without it.
 
+If many experts have to come from the disk, the time for those of the guesses is more than what the guesses save. So this network is only used if
+the memory limit has room for four fifths of the model's file.
+
 ## What was changed
 
 The original has 767 million weights in 16 bits, 1.5 GB. For every guess nearly all of them are read, so `gpt-oss-20b.scout` has 4 bits. They were

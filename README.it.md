@@ -27,8 +27,6 @@ Il programma è C++ senza dipendenze, meno di 5 MB.
 | [**Qwen3 30B**](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30,5 miliardi | 10,7 GB | 1 GB, meglio da 4 a 8 | quasi tutto, in molte lingue. Il più veloce dei grandi e un download più piccolo: buono per cominciare |
 | [**DeepSeek R1 8B**](https://huggingface.co/dgjy/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM) | 8,2 miliardi | 3,6 GB | 4 GB | ragiona prima di rispondere: matematica, logica |
 | [**Nemotron Cascade 8B**](https://huggingface.co/dgjy/Nemotron-Cascade-8B-ZeroDRAM) di NVIDIA | 8,2 miliardi | 4,3 GB | 5 GB | come sopra, e sa anche rispondere subito |
-| [**SmolLM2 360M**](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) | 362 milioni | 235 MB | 9 MB | provare il programma in un minuto, inglese semplice |
-| [**SmolLM2 135M**](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) | 135 milioni | 83 MB | 7 MB | dispositivi molto piccoli |
 
 Sono i modelli originali, compressi per questo programma. [Quanto sono vicini agli originali](#quanto-sono-vicini-alloriginale).
 
@@ -150,7 +148,7 @@ al secondo, 3,6 secondi con un limite di 8 GB e 4,2 con 4 GB. Sul MacBook Air ri
 I modelli da 8 miliardi non hanno esperti: ogni token ha bisogno di tutti i pesi. Quindi sono veloci solo con un limite grande quanto il loro
 file, altrimenti circa quanto il disco impiega a leggere il resto.
 
-**Modelli piccoli.** SmolLM2-135M chatta con un picco di 6,6 MB per l'intero processo, a 54 token al secondo, oppure a 770 senza limite.
+**Modelli piccoli.** [SmolLM2-135M](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) chatta con un picco di 6,6 MB per l'intero processo, a 54 token al secondo, oppure a 770 senza limite.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/memory-dark.svg">

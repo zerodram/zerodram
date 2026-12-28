@@ -642,7 +642,7 @@ void find(std::string& model, bool local) {
     if (!n.ready) throw std::runtime_error(o->id + " is not on this computer yet. This downloads it: zerodram get " + o->id);
     if (n.state != Library::HERE)
         std::fprintf(stderr, "%s of %s are on this computer. What is missing %s.\n", Library::size(n.done).c_str(),
-                     Library::size(o->bytes).c_str(), local ? "is not used" : "comes from the network when it is needed");
+                     Library::size(n.bytes).c_str(), local ? "is not used" : "comes from the network when it is needed");
     model = library.folder + "/" + o->file;
 }
 
@@ -655,7 +655,7 @@ int arrive(Library& library, const Offer& o) {
         if (n.state == Library::HERE && n.error.empty()) break;
         if (n.state == Library::PART && n.ready && n.limit) {
             std::fprintf(stderr, "%s of %s are on this computer. What is missing comes from the network when it is needed.\n",
-                         Library::size(n.done).c_str(), Library::size(o.bytes).c_str());
+                         Library::size(n.done).c_str(), Library::size(n.bytes).c_str());
             break;
         }
         if (!n.error.empty()) throw std::runtime_error(n.error);
@@ -665,7 +665,7 @@ int arrive(Library& library, const Offer& o) {
             return 130;
         }
         if (!person) continue;
-        const int64_t all = n.limit ? std::min(n.limit, o.bytes) : o.bytes;
+        const int64_t all = n.limit ? std::min(n.limit, n.bytes) : n.bytes;
         std::fprintf(stderr, "%s %3.0f%%  %.2f of %.2f GB", n.state == Library::CHECKING ? "checking" : "downloading",
                      100. * double(n.done) / double(all), double(n.done) / 1e9, double(all) / 1e9);
         if (n.speed > 0) {
@@ -685,7 +685,7 @@ int get(const Arguments& a) {
         for (auto& o : library.offers) {
             const auto n = library.now(o);
             const std::string light = n.light ? "a lighter copy with " + Library::size(n.light) : "";
-            std::printf("%-22s %8s  %s\n    %s\n", o.id.c_str(), Library::size(o.bytes).c_str(),
+            std::printf("%-22s %8s  %s\n    %s\n", o.id.c_str(), Library::size(n.bytes).c_str(),
                         (n.state == Library::HERE   ? n.light ? light + " is on this computer" : "on this computer"
                          : n.state == Library::PART ? n.light ? light + " has been begun" : "begun"
                                                     : "")

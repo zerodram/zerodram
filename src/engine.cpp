@@ -1172,7 +1172,14 @@ zd_model* open_model(const char* path, int threads, int flags, int64_t memory, i
         m->guide = guide;
         m->fault = flags & ZD_FAULT;
         m->isa = flags & ZD_SCALAR ? scalar_isa() : flags & ZD_NEON || !sme_isa() ? neon_isa() : sme_isa();
-        m->open(path, memory, gpu >= 0);
+        if (!guide && Thin::known(path)) { // another model that is nearly the same, and what changes it
+            struct stat s;
+            need(!stat(path, &s), "cannot open the weight file");
+            m->open(Thin::base(path).c_str(), memory ? std::max<int64_t>(1, memory - s.st_size) : 0, gpu >= 0);
+            m->thin = std::make_shared<const Thin>(path, *m);
+            m->least += s.st_size;
+        } else
+            m->open(path, memory, gpu >= 0);
         if (gpu >= 0 && m->shared) {
             m->aide = helper(*m, gpu, gpu_memory);
             m->store->share(*m->aide);
@@ -1204,8 +1211,11 @@ int64_t least_memory(const char* path, int threads, int flags, int talks) {
         m.flags = flags;
         m.talks = talks;
         m.isa = neon_isa();
-        m.open(path, -1);
-        out = m.least;
+        struct stat s{};
+        const bool thin = Thin::known(path);
+        need(!thin || !stat(path, &s), "cannot open the weight file");
+        m.open(thin ? Thin::base(path).c_str() : path, -1);
+        out = m.least + s.st_size;
     });
     return out;
 }

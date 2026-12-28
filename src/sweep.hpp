@@ -271,7 +271,7 @@ struct Sweep : Blocks {
         std::vector<Step> step;
         Table t[HybridLayerFile::COUNT];
         const bool grams = f.m[0].t.panels;
-        const auto open = [&](int i, const Gate* g = nullptr) { t[i] = table(f.m[i], i, parts(f.m[i], i), g); };
+        const auto open = [&](int i, const Gate* g = nullptr) { t[i] = table(f.m[i], i, parts(f.m[i], i), g, 1, i == 3 || i == 4 ? all.thin(l, i) : nullptr); };
         if (grams) open(0);
         open(1, &f.gate[0]);
         const bool recurs = !f.looks && !last;

@@ -26,8 +26,6 @@ is less than 5 MB of C++ without dependencies.
 | [**Qwen3 30B**](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30.5 billion | 10.7 GB | 1 GB, better 4 to 8 | almost everything, in many languages. The quickest of the large ones and a smaller download: a good start |
 | [**DeepSeek R1 8B**](https://huggingface.co/dgjy/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM) | 8.2 billion | 3.6 GB | 4 GB | thinks before it answers: mathematics, logic |
 | [**Nemotron Cascade 8B**](https://huggingface.co/dgjy/Nemotron-Cascade-8B-ZeroDRAM) by NVIDIA | 8.2 billion | 4.3 GB | 5 GB | the same, and can also answer at once |
-| [**SmolLM2 360M**](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) | 362 million | 235 MB | 9 MB | trying the program in a minute, simple English |
-| [**SmolLM2 135M**](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) | 135 million | 83 MB | 7 MB | very small devices |
 
 They are the original models, compressed for this program. [How close they are to the originals](#how-close-to-the-original).
 
@@ -147,7 +145,7 @@ took 0.75 seconds with a limit of 24 GB, and 0.23 with the whole file in memory.
 The 8B models have no experts: every token needs all weights. So they are quick only with a limit as large as their file, and otherwise about
 as fast as the disk reads the rest of it.
 
-**Small models.** SmolLM2-135M chats with a peak of 6.6 MB for the whole process, at 54 tokens per second, or without a limit at 770.
+**Small models.** [SmolLM2-135M](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) chats with a peak of 6.6 MB for the whole process, at 54 tokens per second, or without a limit at 770.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/memory-dark.svg">
