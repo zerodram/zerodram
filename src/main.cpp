@@ -35,7 +35,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   the file again and again, conversations stay in a temporary file, encrypted with a key
                   that exists only in memory. Models with experts use it only when the limit has no more room.
                   Without a limit the system keeps the weight file in its cache, or half of the memory of the
-                  computer is used if the file is larger than that
+                  computer is used if the file is larger than that. On a Mac a bit more then, while it is free
 --ram-only        with --memory: conversations stay in memory, on top of the limit
 --gpu             large models: an NVIDIA GPU computes, with the same results. --gpu=1: the second one. With Qwen4 and
                   DeepSeek V4 it has the experts that are used most, and the processor computes the others

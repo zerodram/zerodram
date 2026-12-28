@@ -128,6 +128,33 @@ class Sieve(unittest.TestCase):
             self.assertLess(states_, .05)
             self.assertLess(chance, 1e-3)
 
+    def test_scout(self):
+        """A network that guesses for the model finds its words with the same file. It knows only some of them, by nearly the same rows."""
+        a, b, c = (self.folder / f'guess.{x}' for x in ('zdram', 'sieve', 'scout'))
+        m = hybrids.hybrid(a, idle=True, seed=8)
+        words = hybrids.scout(c, a, m, idle=True, seed=9)['scout']['words']
+        sizes = [(n, k) for n in (1, 3, 16) for k in (1, 8, 64)]
+        with zd.Model(a, 2) as big, big.scout(c) as small:
+            H = states(big, 2, 500)
+            make(b, a, big, H[:300], 28, 14)
+            full = small.select(H[300:316], 64, False)
+            greedy = small.select(H[300:340], 3)
+            big.sieve(b)
+            want = [small.select(H[300:300 + n], k, False) for n, k in sizes]
+            ids, scores = want[-1]
+            self.assertTrue(np.isin(ids, words).all() and (np.diff(scores) <= 0).all())
+            same_word = ids[:, :, None] == full[0][:, None]
+            self.assertGreater(same_word[:, :8].any(2).mean(), .95)
+            self.assertEqual(np.abs(np.where(same_word, scores[:, :, None] - full[1][:, None], 0)).max(), 0)
+            self.assertFalse(same(ids, full[0]))  # it did ask the file, which is a very small one
+        for way in WAYS:
+            with self.subTest(way=way), opened(a, *way) as big, big.scout(c, way[0] & ~zd.DISK) as small:
+                big.sieve(b)
+                for (n, k), y in zip(sizes, want):
+                    x = small.select(H[300:300 + n], k, False)
+                    self.assertTrue(same(x[0], y[0]) and same(x[1], y[1]))
+                self.assertTrue(same(small.select(H[300:340], 3)[1], greedy[1]))
+
     def test_refused(self):
         a, b, c, d = (self.folder / f'refused{x}' for x in ('.zdram', '.sieve', '2.zdram', '3.sieve'))
         synthetic.large(a, seed=6)
