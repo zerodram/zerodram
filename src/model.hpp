@@ -71,8 +71,9 @@ struct Header {
 enum Ways : uint16_t {
     RAW = 1,     // queries and keys are not normalised
     BOUNDED = 2, // the hidden units of an expert are g*sigmoid(STEEP*g)*(u+1), g up to BOUND and u in -BOUND..BOUND
-    FOURS = 4,   // the weights of the experts are those of fours.hpp
+    FOURS = 4,   // the weights of the experts are those of fours.hpp, with JOINT only some of them, see ExpertHead
     SINKS = 8,   // the attention of every head also sees a vector of zeros that has a score of its own
+    JOINT = 16,  // the blocks of the experts are those of joint.hpp
 };
 constexpr float STEEP = 1.702f, BOUND = 7;
 
@@ -188,7 +189,7 @@ struct ExpertFile {
 // An expert starts with this. The means of its hidden units follow (float16), then the places of the panels of its two
 // matrices (uint32, in units of 16 bytes from the start of the expert), and the panels.
 struct ExpertHead {
-    float unit[2], base[2]; // of gate/up and down
+    float unit[2], base[2]; // of gate/up and down. FOURS and JOINT: a unit below zero says that the matrix is one of fours.hpp
 };
 
 constexpr int64_t HEAD = 4096; // the weights start here
@@ -320,7 +321,7 @@ struct Expert {
     const float16_t *mean, *size; // of the hidden units. size: only in files of kind 3
     Tree t[2];                    // gate/up, down
 
-    Expert(const uint8_t* p, int dim, int hidden, bool sized, bool fours = false)
+    Expert(const uint8_t* p, int dim, int hidden, bool sized, uint16_t ways = 0)
         : h(reinterpret_cast<const ExpertHead*>(p)),
           mean(reinterpret_cast<const float16_t*>(h + 1)),
           size(sized ? mean + hidden : nullptr) {
@@ -331,13 +332,14 @@ struct Expert {
             t[i].panels = (i ? dim : 2 * hidden) / R;
             t[i].grid = at + (i ? 2 * hidden / R : 0);
             t[i].compact = true;
-            t[i].fours = fours;
+            t[i].fours = ways & FOURS && (!(ways & JOINT) || h->unit[i] < 0);
+            t[i].joint = ways & JOINT && !t[i].fours;
         }
     }
 
     Columns columns(int i, int p, const int32_t* sum) const {
         const Side* s = reinterpret_cast<const Side*>(t[i].base + size_t(t[i].grid[p]) * 16) - 1;
-        return {sum, s->scale, s->bias, h->unit[i], h->base[i]};
+        return {sum, s->scale, s->bias, std::fabs(h->unit[i]), h->base[i]};
     }
 };
 

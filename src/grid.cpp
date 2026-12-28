@@ -1,10 +1,12 @@
 // Reads and writes the weight blocks of large models. grid.hpp describes them.
 #include "grid.hpp"
+#include "joint.hpp"
 #include "lanes.hpp"
 #include "unroll.hpp"
 #include "zerodram.h"
 #include <algorithm>
 #include <cstring>
+#include <type_traits>
 #include <vector>
 
 namespace zd {
@@ -55,6 +57,18 @@ template <int B> inline __attribute__((always_inline)) void lanes(const uint8_t*
     if constexpr (B == 8)
         for (int j = 0; j < 8; j++) o[j] = veorq_u8(o[j], vdupq_n_u8(128));
     if constexpr (B > 8) unpack<B - 7>(p + 16 * L, h);
+}
+
+// The same for a block that has all its bits.
+template <class Way, int B> inline __attribute__((always_inline)) void codes(const uint8_t* p, uint8x16_t* o, uint8x16_t* h) {
+    if constexpr (std::is_same_v<Way, Grid>)
+        lanes<B>(p, o, h);
+    else {
+        const uint8x16_t top = vdupq_n_u8(Joint::turned(B) && B < 8 ? 128 : 0);
+        uint8x16_t v[B];
+        for (int i = 0; i < B; i++) v[i] = veorq_u8(vld1q_u8(p + 16 * i), top);
+        spread<B>(v, o);
+    }
 }
 
 } // namespace
@@ -228,6 +242,10 @@ template <int N> void use(const uint8_t* w, const uint8_t* group, int n, int fir
 } // namespace
 
 void grid_dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, int from, int to) {
+    if (t.joint) {
+        joint_dot(t, panel, rows, x, acc, from, to);
+        return;
+    }
     if (rows == 1) {
         one(t, panel, *x, acc, from, to);
         return;
@@ -270,17 +288,17 @@ void grid_dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, in
 }
 #endif
 
-int grid_unfold(const Tree& t, int panel, int8_t* first, int32_t* sum, uint16_t* list, int8_t* second) {
+template <class Way> static int unfold(const Tree& t, int panel, int8_t* first, int32_t* sum, uint16_t* list, int8_t* second) {
     std::memset(first, 0, size_t(t.k) * R);
     int32x4_t s[2][8] = {};
     const int8x16_t unit = vdupq_n_s8(1);
     int count = 0;
-    blocks(t, panel, [&]<int B, int T>(int from, const uint8_t* group, int n, const uint8_t* p) {
+    blocks<Way>(t, panel, [&]<int B, int T>(int from, const uint8_t* group, int n, const uint8_t* p) {
         constexpr int M = (1 << B) - 1;
-        for (int i = 0; i < n; i++, p += 16 * (B - 1)) {
+        for (int i = 0; i < n; i++, p += 16 * Way::vectors(B)) {
             const int g = from + group[i];
             uint8x16_t o[8], h[8];
-            lanes<B>(p, o, h);
+            codes<Way, B>(p, o, h);
             int8_t* to = first + size_t(g) * 128;
             if constexpr (T * M <= 127) {
                 UNROLL
@@ -316,12 +334,16 @@ int grid_unfold(const Tree& t, int panel, int8_t* first, int32_t* sum, uint16_t*
     return count;
 }
 
-void grid_rows(const Tree& t, int panel, int column, int count, int16_t* out) {
+int grid_unfold(const Tree& t, int panel, int8_t* first, int32_t* sum, uint16_t* list, int8_t* second) {
+    return (t.joint ? unfold<Joint> : unfold<Grid>)(t, panel, first, sum, list, second);
+}
+
+template <class Way> static void columns(const Tree& t, int panel, int column, int count, int16_t* out) {
     std::memset(out, 0, size_t(count) * size_t(t.k) * 2);
-    blocks(t, panel, [&]<int B, int T>(int first, const uint8_t* group, int n, const uint8_t* p) {
-        for (int i = 0; i < n; i++, p += 16 * (B - 1)) {
+    blocks<Way>(t, panel, [&]<int B, int T>(int first, const uint8_t* group, int n, const uint8_t* p) {
+        for (int i = 0; i < n; i++, p += 16 * Way::vectors(B)) {
             uint8x16_t o[8], h[8];
-            lanes<B>(p, o, h);
+            codes<Way, B>(p, o, h);
             for (int c = column; c < column + count; c++) {
                 uint8_t v[2][16] = {};
                 vst1q_u8(v[0], B == 8 ? veorq_u8(o[c / 4], vdupq_n_u8(128)) : o[c / 4]);
@@ -336,7 +358,11 @@ void grid_rows(const Tree& t, int panel, int column, int count, int16_t* out) {
     });
 }
 
-bool grid_check(const Tree& t, int panel, int64_t from, int64_t to) {
+void grid_rows(const Tree& t, int panel, int column, int count, int16_t* out) {
+    (t.joint ? columns<Joint> : columns<Grid>)(t, panel, column, count, out);
+}
+
+template <class Way> static bool check(const Tree& t, int panel, int64_t from, int64_t to) {
     int64_t at = int64_t(t.grid[panel]) * 16;
     if (at < from) return false;
     for (int first = 0; first < t.k / 4; first += SECTION) {
@@ -345,8 +371,9 @@ bool grid_check(const Tree& t, int panel, int64_t from, int64_t to) {
         const uint16_t* count = reinterpret_cast<const uint16_t*>(t.base + at);
         int64_t n = 0, data = 0;
         for (int i = 0; i < KINDS; i++) {
+            if (count[i] && !Way::kind(i).bits) return false;
             n += count[i];
-            data += int64_t(count[i]) * 16 * (KIND[i].bits - 1);
+            data += int64_t(count[i]) * 16 * Way::vectors(Way::kind(i).bits);
         }
         if (n > groups) return false;
         at += 2 * KINDS;
@@ -362,16 +389,19 @@ bool grid_check(const Tree& t, int panel, int64_t from, int64_t to) {
     }
     return true;
 }
+
+bool grid_check(const Tree& t, int panel, int64_t from, int64_t to) { return (t.joint ? check<Joint> : check<Grid>)(t, panel, from, to); }
 } // namespace zd
 
 using namespace zd;
 
+namespace {
 // w [k][n]: the numbers t*(2y+1), or 0. kind [k/4][n/32]: b and 16*(t-2) of every block, 0 for a block of zeros. side
 // [n/32][lead]: bytes before every panel. at [n/32] receives the places of the panels after these bytes, in units of 16
 // bytes, if the first one starts at `from`. out needs room for 192 bytes per block and lead+64*(k/1024+1) per panel.
 // Every panel is read back with the kernel of the engine. Returns the size, or -1 if a number does not fit.
-extern "C" int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead,
-                             int64_t from, uint8_t* out, uint32_t* at) {
+template <class Way>
+int64_t write(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead, int64_t from, uint8_t* out, uint32_t* at) {
     if (k % 4 || n % R || lead % 16 || from % 16) return -1;
     size_t size = 0;
     const auto put = [&](const void* x, size_t bytes) {
@@ -393,7 +423,7 @@ extern "C" int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n
                 const int c = kind[size_t(first + g) * size_t(panels) + size_t(p)], b = c & 15, t = 2 + (c >> 4);
                 if (!c) continue;
                 int i = 0;
-                while (i < KINDS && (KIND[i].by != t || KIND[i].bits < b)) i++;
+                while (i < KINDS && (Way::kind(i).by != t || Way::kind(i).bits < b)) i++;
                 if (i == KINDS) return -1;
                 list[i].push_back(uint8_t(g));
                 count[i]++;
@@ -402,7 +432,7 @@ extern "C" int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n
             for (auto& l : list) put(l.data(), l.size());
             while (size % 16) put("", 1);
             for (int i = 0; i < KINDS; i++) {
-                const int b = KIND[i].bits, t = KIND[i].by, half = 1 << (b - 1);
+                const int b = Way::kind(i).bits, t = Way::kind(i).by, half = 1 << std::max(b - 1, 0);
                 for (const uint8_t g : list[i]) {
                     uint8_t lo[4 * R], hi[4 * R];
                     for (int c = 0; c < R; c++)
@@ -412,6 +442,10 @@ extern "C" int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n
                             const int y = ((z - 1) >> 1) + half;
                             if (y < 0 || y >= 2 * half) return -1;
                             most[c] += std::abs(v);
+                            if constexpr (std::is_same_v<Way, Joint>) {
+                                lo[4 * c + j] = uint8_t(y);
+                                continue;
+                            }
                             const int o = b > 8 ? y & 127 : y;
                             lo[4 * c + j] = uint8_t((o >> 2) << 1 | (o & 1));
                             hi[4 * c + j] = uint8_t(y >> 7);
@@ -433,6 +467,12 @@ extern "C" int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n
                             put(o, sizeof o);
                         });
                     };
+                    if constexpr (std::is_same_v<Way, Joint>) {
+                        const size_t old = size;
+                        planes(b, lo);
+                        for (size_t j = old; j < size && Joint::turned(b); j++) out[j] ^= 128;
+                        continue;
+                    }
                     planes(b > 8 ? 6 : b - 1, lo);
                     if (b > 8) planes(b - 7, hi);
                 }
@@ -445,6 +485,7 @@ extern "C" int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n
         t.grid = at;
         t.k = k;
         t.panels = panels;
+        t.joint = std::is_same_v<Way, Joint>;
         alignas(16) int32_t sum[R], own[R] = {};
         if (!grid_check(t, p, from, from + int64_t(size))) return -1;
         const int two = grid_unfold(t, p, unfolded.data(), sum, twice.data(), second.data());
@@ -462,4 +503,15 @@ extern "C" int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n
         if (std::memcmp(sum, own, sizeof sum)) return -1;
     }
     return int64_t(size);
+}
+} // namespace
+
+extern "C" int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead, int64_t from, uint8_t* out,
+                             uint32_t* at) {
+    return write<Grid>(w, kind, k, n, side, lead, from, out, at);
+}
+
+extern "C" int64_t zd_joints(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead, int64_t from, uint8_t* out,
+                             uint32_t* at) {
+    return write<Joint>(w, kind, k, n, side, lead, from, out, at);
 }

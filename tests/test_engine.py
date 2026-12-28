@@ -15,7 +15,7 @@ import numpy as np
 import synthetic
 import zerodram as zd
 from zerodram.convert import read_compact, write_compact
-from zerodram.large import BOUNDED, FOURS, RAW
+from zerodram.large import BOUNDED, FOURS, JOINT, RAW
 
 VOCAB = 1024
 
@@ -269,7 +269,7 @@ class Engine(Tools):
                     self.assertTrue(ok, 'splits')
                     want = want or got
                     self.assertEqual([i for i, (a, b) in enumerate(zip(got, want)) if a != b], [])
-                    packed = synthetic.PACKED and m.experts > 0 and not shape.get('ways', 0) & synthetic.FOURS
+                    packed = synthetic.PACKED and m.experts > 0 and not shape.get('ways', 0) & (FOURS | JOINT)
                     self.assertEqual(m.stats()['weights_held'] > 0, memory > 0 or packed)
                     if memory != 1:
                         self.selections(m, h)
@@ -332,7 +332,8 @@ class Engine(Tools):
         """Large models: a single layer agrees closely, with several an input can be rounded to the other side."""
         for seed, shape in enumerate((dict(experts=0), dict(kv=2, heads=4, two=False), dict(head=64, heads=6, kv=3, share=.2),
                                       dict(head=64, heads=6, kv=3, ways=RAW | BOUNDED | FOURS, window=16), dict(ways=RAW, window=7),
-                                      dict(ways=BOUNDED, two=False), dict(ways=FOURS))):
+                                      dict(ways=BOUNDED, two=False), dict(ways=FOURS), dict(ways=RAW | BOUNDED | JOINT), dict(ways=JOINT),
+                                      dict(ways=RAW | FOURS | JOINT))):
             for layers, most in ((1, 1e-3), (3, .04)):
                 path, ids = self.model('large', seed=seed, layers=layers, calm=True, **shape), tokens(seed, 40)
                 reference = synthetic.LargeReference(self.source)

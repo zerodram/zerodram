@@ -4,7 +4,7 @@ import numpy as np
 
 from zerodram import convert as cv
 from zerodram.convert import NAMES
-from zerodram.large import BOUND, BOUNDED, FOURS, RAW, SINKS, STEEP, expert, repack, speeds
+from zerodram.large import BOUND, BOUNDED, FOURS, JOINT, RAW, SINKS, STEEP, expert, repack, speeds
 from zerodram.large import write_large as write_plain
 from zerodram.text import characters, harmony, named, section
 
@@ -14,7 +14,7 @@ PACKED = os.environ.get('ZERODRAM_STORAGE') == '1'  # all test models with many 
 
 def write_large(path, m, experts=(), positions=32768, text=None):
     write_plain(path, m, experts, positions, text)
-    if PACKED and m['top'] and not m.get('ways', 0) & FOURS:  # not in its place: the smallest experts get larger
+    if PACKED and m['top'] and not m.get('ways', 0) & (FOURS | JOINT):  # not in its place: the smallest experts get larger
         plain = os.fspath(path) + '.plain'
         os.replace(path, plain)
         repack(plain, path)
@@ -164,12 +164,21 @@ def grid(rng, k, n, zeros=.1, wide=.02):
     return np.where(full(kind) > 0, (2 + full(three)) * (2 * y + 1), 0).astype('i2'), kind.astype('u1')
 
 
+def joints(rng, k, n):
+    """The same for blocks of all kinds that src/joint.hpp has."""
+    kind = rng.choice(np.array([0, *range(1, 9), *range(17, 24)]), (k // 4, n // 32), p=[.05] + [.95 / 15] * 15)
+    full = lambda a: np.repeat(np.repeat(a, 4, 0), 32, 1)
+    y = np.floor(rng.random((k, n)) * 2.**full(kind & 15)).astype(int)
+    return np.where(full(kind) > 0, (2 + full(kind >> 4)) * (2 * y + 1 - 2**full(kind & 15)), 0).astype('i2'), kind.astype('u1')
+
+
 # Large models of all kinds.
 SHAPES = (dict(experts=0, two=False), dict(experts=0, kv=2, heads=4), dict(share=.15),
           dict(experts=64, top=8, kv=2, heads=4, dim=256, two=False),
           dict(head=64, heads=6, kv=3, experts=96, top=2, share=.35),
           dict(head=64, heads=8, ways=RAW | BOUNDED | FOURS | SINKS, window=40), dict(ways=RAW, window=7),
-          dict(ways=FOURS | SINKS, share=.1))
+          dict(ways=FOURS | SINKS, share=.1), dict(head=64, heads=8, ways=RAW | BOUNDED | JOINT | SINKS, window=40), dict(ways=JOINT, share=.1),
+          dict(ways=JOINT | FOURS | RAW))
 NUMBER = np.array([0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12])  # what the codes of 4 bits stand for
 
 
@@ -195,6 +204,10 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
         power[32:] = np.minimum(power[32:], 3)
         w = (NUMBER[code] << np.repeat(power, 32, 1)).T.astype('i2')
         return w, (code, power), half(size * (.3 if calm else 1) * np.exp(.3 * noise(n)) / length(w)), half(.1 * noise(n))
+
+    def whole(k, n, size):
+        w, kind = joints(rng, k, n)
+        return w, kind, half(size * (.3 if calm else 1) * np.exp(.3 * noise(n)) / length(w)), half(.1 * noise(n))
 
     def layer():
         m = [matrix(dim, (heads + 2 * kv) * head, 2), matrix(heads * head, dim, 1)]
@@ -227,10 +240,12 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
         w[:, PATH], kind[:, 0] = 2 * (2 * ruled(rng.integers(-4096, 4096, (dim, 32))) + 1), 13
         scale[:32] = 1 / length(w[:, :32])
         scale[:] = half(scale)
-    make = exact if ways & FOURS else matrix
+    make = exact if ways & FOURS else whole if ways & JOINT else matrix
+    if ways & FOURS and ways & JOINT:  # some matrices of either kind
+        make = lambda *a: (exact if rng.random() < .5 else whole)(*a)
     size, middle = (16, lambda n: np.zeros(n, 'f')) if ways & BOUNDED else (2, small)  # some units reach the limits
     m['experts'] = [(make(dim, 2 * hidden, size), make(hidden, dim, 1), middle(hidden)) for _ in range(layers * experts)]
-    write_large(path, m, (expert(*e) for e in m['experts']), positions, text)
+    write_large(path, m, (expert(*e, joint=bool(ways & JOINT)) for e in m['experts']), positions, text)
     return m
 
 

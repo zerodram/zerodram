@@ -425,7 +425,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
          "not a ZeroDRAM weight file of this version");
     compact = h.kind != 0;
     if (h.version != 10) h.ways = h.window = 0;
-    need(h.ways < 2 * SINKS && (!(h.ways & (BOUNDED | FOURS)) || h.experts) && !(h.ways & FOURS && h.storage), "unsupported geometry");
+    need(h.ways < 2 * JOINT && (!(h.ways & (BOUNDED | FOURS | JOINT)) || h.experts) && !(h.ways & (FOURS | JOINT) && h.storage), "unsupported geometry");
     // The part of the file that opening reads.
     const int64_t stop = large ? h.far : h.bytes;
     need(h.bytes == (source ? source->now().bytes : int64_t(s.st_size)) && h.small >= HEAD && h.small % 64 == 0 && stop >= HEAD && stop <= h.bytes &&
@@ -1136,7 +1136,7 @@ bool zd_model::sound(int e, const uint8_t* p, int64_t bytes) const {
     const bool sized = h.kind == 3;
     const int64_t top = int64_t(sizeof(ExpertHead)) + (sized ? 4 : 2) * M + 4 * P;
     if (bytes < top || (!h.storage && checksum(p, size_t(bytes)) != at<ExpertFile>(h.expert)[e].check)) return false;
-    const Expert x(p, D, M, sized, h.ways & FOURS);
+    const Expert x(p, D, M, sized, h.ways);
     const uint32_t* start = x.t[0].grid;
     for (int i = 0; i < P; i++) {
         const int64_t from = i ? int64_t(start[i]) * 16 : top + 128,
@@ -1753,7 +1753,7 @@ int zd_unfold(zd_model* m, int l, int i, int16_t* o) {
             const int e = l * E + (i - first) / 2;
             m->store->clear(0);
             m->store->plan(&e, nullptr, 1);
-            const Tree t = Expert(m->store->take(e), int(m->h.dim), int(m->h.hidden), kind == 3, m->h.ways & FOURS).t[i & 1];
+            const Tree t = Expert(m->store->take(e), int(m->h.dim), int(m->h.hidden), kind == 3, m->h.ways).t[i & 1];
             some(t, 0, t.panels);
             m->store->drop(e);
             m->store->rest();

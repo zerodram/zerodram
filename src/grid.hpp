@@ -22,6 +22,12 @@ struct Kind {
 constexpr Kind KIND[KINDS] = {{2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {8, 2},  {2, 3},
                               {3, 3}, {4, 3}, {5, 3}, {6, 3}, {7, 3}, {9, 2}, {11, 2}, {13, 2}};
 
+// How the blocks are written: this way, or that of joint.hpp.
+struct Grid {
+    static constexpr Kind kind(int i) { return KIND[i]; }
+    static constexpr int vectors(int bits) { return bits - 1; } // of 16 bytes, in a block
+};
+
 // These do for a grid what the functions of kernels.hpp do for the other trees. The integers are the numbers t*(2y+1).
 // from, to: only these sections of the inputs, for the products of matrices with few panels.
 constexpr int ALL = 1 << 20;
@@ -31,7 +37,7 @@ void grid_rows(const Tree&, int panel, int column, int count, int16_t* out);
 bool grid_check(const Tree&, int panel, int64_t from, int64_t to);
 
 // f.operator()<bits, t>(first group, group numbers, blocks, data) for all blocks of a panel, sorted by kind.
-template <class Fn> inline void blocks(const Tree& t, int panel, Fn&& f, int from = 0, int to = ALL) {
+template <class Way = Grid, class Fn> inline void blocks(const Tree& t, int panel, Fn&& f, int from = 0, int to = ALL) {
     const uint8_t* p = t.base + size_t(t.grid[panel]) * 16;
     for (int first = 0; first < t.k / 4 && first < to * SECTION; first += SECTION) {
         const uint16_t* count = reinterpret_cast<const uint16_t*>(p);
@@ -41,17 +47,19 @@ template <class Fn> inline void blocks(const Tree& t, int panel, Fn&& f, int fro
         p = group + (n + 15) / 16 * 16;
         if (first < from * SECTION) {
             int size = 0;
-            for (int i = 0; i < KINDS; i++) size += count[i] * (KIND[i].bits - 1);
+            for (int i = 0; i < KINDS; i++) size += count[i] * Way::vectors(Way::kind(i).bits);
             p += size_t(size) * 16;
             continue;
         }
         const auto run = [&]<int I>() {
-            constexpr Kind K = KIND[I];
-            const int c = count[I];
-            if (!c) return;
-            f.template operator()<K.bits, K.by>(first, group, c, p);
-            group += c;
-            p += size_t(c) * 16 * (K.bits - 1);
+            constexpr Kind K = Way::kind(I);
+            if constexpr (K.bits > 0) {
+                const int c = count[I];
+                if (!c) return;
+                f.template operator()<K.bits, K.by>(first, group, c, p);
+                group += c;
+                p += size_t(c) * 16 * size_t(Way::vectors(K.bits));
+            }
         };
         run.template operator()<0>();
         run.template operator()<1>();

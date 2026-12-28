@@ -58,6 +58,7 @@ struct Tree {
     const Codes* codes = nullptr;
     int k = 0, panels = 0;
     bool fours = false; // with a grid: exact weights of 4 bits, see fours.hpp
+    bool joint = false; // with a grid: its blocks have all their bits, see joint.hpp
     int top = 0;        // offset of 8-bit blocks
     bool compact = false;
     bool narrow = false; // group numbers of the plain storage have 1 byte

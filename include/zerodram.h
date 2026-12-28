@@ -232,11 +232,16 @@ int zd_names(const zd_model*, uint32_t* token, float* scale);
 int zd_unfold(zd_model*, int layer, int matrix, int16_t* out);
 /* Used by the compressor, see src/round.cpp. */
 void zd_round(float* w, int k, int n, const float* u, const float* a, const float* c, int threads, int16_t* q);
+void zd_settle(float* w, int k, int n, const float* u, const float* c, float price, int least, int most, int joint, int threads, int16_t* q,
+               uint8_t* kind);
 /* Used by the converter, see src/pack.cpp. */
 int64_t zd_pack(const int16_t* w, int k, int n, int flags, int top, const uint8_t* lengths, const uint8_t* classes,
                 const uint8_t* side, int lead, int64_t base, uint8_t* out, void* dir, int64_t* counts);
 /* The same for large models, see src/grid.cpp. */
 int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead, int64_t from,
+                  uint8_t* out, uint32_t* at);
+/* The same for the blocks of src/joint.hpp. */
+int64_t zd_joints(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead, int64_t from,
                   uint8_t* out, uint32_t* at);
 /* Packs an expert of a large model (pack 1) or unpacks it (0), see src/tight.hpp. dim, hidden, sized: its shape, and whether its
    hidden units have factors. Returns the bytes of the result, which are at most `room`, or -1. */

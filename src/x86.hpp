@@ -116,6 +116,7 @@ TWO(vorrq_u8, _mm_or_si128) TWO(vorrq_u16, _mm_or_si128) TWO(vorrq_s32, _mm_or_s
 TWO(veorq_u8, _mm_xor_si128) TWO(veorq_u32, _mm_xor_si128) TWO(veorq_s32, _mm_xor_si128) TWO(veor_u8, _mm_xor_si128)
 TWO(vaddq_u8, _mm_add_epi8) TWO(vaddq_s16, _mm_add_epi16) TWO(vaddq_s32, _mm_add_epi32) TWO(vaddq_u32, _mm_add_epi32)
 TWO(vaddq_u64, _mm_add_epi64) TWO(vsubq_u8, _mm_sub_epi8) TWO(vsubq_s16, _mm_sub_epi16) TWO(vsubq_s32, _mm_sub_epi32)
+TWO(vsubq_u16, _mm_sub_epi16)
 TWO(vqaddq_u8, _mm_adds_epu8) TWO(vqsubq_u8, _mm_subs_epu8) TWO(vminq_u8, _mm_min_epu8) TWO(vceqq_u8, _mm_cmpeq_epi8)
 TWO(vcgtq_s8, _mm_cmpgt_epi8) TWO(vcgtq_s16, _mm_cmpgt_epi16) TWO(vminq_s16, _mm_min_epi16) TWO(vmaxq_s16, _mm_max_epi16) TWO(vmaxq_s32, _mm_max_epi32)
 TWO(vqrdmulhq_s16, _mm_mulhrs_epi16) // but not for -32768 times itself
@@ -136,6 +137,7 @@ ARM int16_t vmaxvq_s16(__m128i a) {
     a = _mm_max_epi16(a, _mm_shuffle_epi32(a, 1));
     return int16_t(_mm_extract_epi16(_mm_max_epi16(a, _mm_srli_epi32(a, 16)), 0));
 }
+ARM uint16_t vminvq_u16(__m128i a) { return uint16_t(_mm_cvtsi128_si32(_mm_minpos_epu16(a))); }
 ARM int16_t vaddvq_s16(__m128i a) {
     a = _mm_madd_epi16(a, _mm_set1_epi16(1));
     a = _mm_add_epi32(a, _mm_unpackhi_epi64(a, a));
