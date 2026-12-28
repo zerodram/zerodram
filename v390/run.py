@@ -25,6 +25,7 @@ for l in range(L):
     x = forward(a, T, x, F16)[0]; total += mine; every += res; res and log(f'{l:2d}', summary(res), f'{mine / 1e6:.0f} MB, {sum(r["exact"] for r in res)} exact')
     if more['save']: torch.save(saved, out + f'/{l}.pt')
     with open(out + '/experts.json', 'w') as g: json.dump([{k: (v if not torch.is_tensor(v) else None) for k, v in r.items()} for r in every], g)
+if more['save']: np.save(out + '/end.npy', x.cpu().numpy())
 k = divergence(x); log(f'{tag} [{sg} {" ".join(words)}]: {total / 1e9:.3f} GB and {looks:.0f} MB, {exact} experts exact, {total * 8 / (3 * D * H * E * L):.3f} bits; harm {sum(r["harm"] for r in every if not r["exact"]):.0f} by the calculation, {sum(r["row"] + r["start"] for r in every if not r["exact"]):.0f} in the test; divergence {float(k[0].mean()):.5f} (median {float(k[0].median()):.5f}), same first word {float(k[1].mean()):.4f}')
 i = 0; per = []
 for n, t in zip(lens, range(0, len(R.first) - 1, 8)): m = int(R.say[R.first[t]:R.first[t + 1]].sum()); per.append(float(k[0, i:i + m].mean())); i += m
