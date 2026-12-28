@@ -4,9 +4,9 @@ which everything else comes (src/thin.hpp).
     python3 large/thin.py THIN.npz qwen4-35b.zdram swift-qwen4-35b.zdram [--rank 64]
 
 THIN.npz: for every layer i the changes of its two attention matrices as products of thin ones, in the units and the order of the published model:
-da-R-i [2048, R] and ua-R-i [R, outputs] for the queries, keys, values and gates, do-R-i and uo-R-i for the results, and with n{i} and norm{i}
-the weights of two of its norms. These tell how the dimensions of the file are ordered and which units its inputs have: compress.py sorts the
-dimensions so that neighbours need the same bits, and scales the inputs of every matrix."""
+da-R-i [2048, R] and ua-R-i [R, outputs] for the queries, keys, values and gates, do-R-i and uo-R-i for the results, the directions that matter
+most last, and with n{i} and norm{i} the weights of two of its norms. These tell how the dimensions of the file are ordered and which units its
+inputs have: compress.py sorts the dimensions so that neighbours need the same bits, and scales the inputs of every matrix."""
 import argparse
 import os
 import struct
@@ -15,7 +15,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'python'))
-from zerodram.convert import HEADER, LAYER  # noqa: E402,F401
+from zerodram.convert import HEADER  # noqa: E402
 from zerodram.large import HYBRID_LAYER, HYBRID_MORE, MORE, write_thin  # noqa: E402
 
 B, UNIT = 4, 128  # branches of the state; dimensions of a head
@@ -61,14 +61,16 @@ def order(base, norms):
 
 
 def changes(base, d, rank):
-    """For every layer the two changes as write_thin wants them"""
+    """For every layer the two changes as write_thin wants them, with only the last directions if there are more"""
+    most = min(int(k.split('-')[1]) for k in d if k.startswith('da-') and int(k.split('-')[1]) >= rank)
     place = order(base, [d[f'n{i}'] for i in range(base.layers)])
     for i in range(base.layers):
         looks, w, s, ao, zo = base.layer(i)
         n = d[f'n{i}'].reshape(B, -1).astype('d')[:, place]
         unit = B * (w * n).sum(0) / (n * n).sum(0)  # of the inputs, from all four branches
         assert (np.abs(B * w - unit * n) < .01 * np.abs(unit * n).max(0)).all(), 'the units of the inputs are not clear'
-        x = [d[f'{k}-{rank}-{i}'].astype('d') for k in ('da', 'ua', 'do', 'uo')]
+        x = [d[f'{k}-{most}-{i}'].astype('d') for k in ('da', 'ua', 'do', 'uo')]
+        x = [v[:, -rank:] if k % 2 == 0 else v[-rank:] for k, v in enumerate(x)]
         size = 1 if looks else np.resize(d[f'norm{i}'].astype('d').ravel(), len(ao))
         down, back = x[0][place] / unit[:, None], x[2] * (size / ao)[:, None]
         yield (down, padded(x[1]), s @ down), (back, x[3][:, place], zo @ back)
