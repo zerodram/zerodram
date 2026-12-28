@@ -155,6 +155,7 @@ are two numbers of 16 bits. The first one has a bit for every difference:
 | 1 | `BOUNDED` | a hidden unit is `g·sigmoid(1.702·g)·(u + 1)`, with `g` at most 7 and `u` between -7 and 7 |
 | 2 | `FOURS` | the weights of the experts are those of the original, with 4 bits |
 | 3 | `SINKS` | in the attention of every head a vector of zeros takes part, with a score of its own (float16, after the other vectors of a layer) |
+| 4 | `JOINT` | the blocks of the experts have all their bits |
 
 The second one is a number of tokens: the first layer and every second one after it see only the last ones, the others see all.
 
@@ -162,6 +163,13 @@ The second one is a number of tokens: the first layer and every second one after
 above the smallest one of that column, which is in its scale. A panel has 528 bytes for every 32 inputs: 16 with the powers, 4 bits each, and then
 the weights, 4 inputs × 32 columns after another. The codes are those of the format MXFP4, in which OpenAI has published gpt-oss, so such an
 expert does not lose a single bit. `src/fours.hpp` has the order. Packing makes them hardly smaller, so there is no storage 1 for them.
+
+`JOINT`: sections, groups and the numbers `t·(2y + 1)` are those of the [blocks](#panels-and-blocks) above, but `y` is stored whole. The rule for bit 1
+of `y` saves a bit, and finding it out takes more time in a product than anything else. That is well spent for weights that come from the disk. For
+experts that stay in memory and are read again and again it is not. A block of `b` bits, from 1 to 8 with `t` = 2 and from 1 to 7 with `t` = 3, is `b`
+vectors of 16 bytes. For the same error it takes about a fifth of a bit per weight more, and a product has less to do. The sixteenth kind is for blocks of
+zeros. `src/joint.hpp` has the order. With `FOURS` and `JOINT` together a file can have both kinds of experts: a unit below zero in the head of an
+expert says that its matrix is one of `src/fours.hpp`.
 
 `python/zerodram/large.py` writes these files from numpy arrays. It needs the finished integers: choosing them is the work of the
 compressor, see [large.md](large.md).
