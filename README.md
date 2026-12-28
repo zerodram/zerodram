@@ -71,7 +71,8 @@ without pauses. A MacBook Air without a fan then writes 33 tokens per second wit
 on the disk. The others come from the network when an answer needs them, so it is the same answer. And DeepSeek V4 can have 104 instead
 of 114 GB: the same weights, packed better by your own computer.
 
-**Long chats.** A chat never gets full. With Qwen4 it can have 262,144 tokens, about 480 pages. When it has used 70% of its room, the model writes
+**Long chats.** A chat never gets full. With Qwen4 it can have 1,048,576 tokens, about 1,900 pages, in the same memory: the old part lies in a file on
+the disk, and the model reads the few places in it that it needs for a word. When a chat has used 70% of its room, the model writes
 notes about the old messages, by itself and while nobody waits. Then it goes on with the notes and the last messages, and what a question needs of
 the old ones comes back word for word. You still see everything, can read the notes, and can undo it. The ring below the text shows how full the
 chat is. Behind it is what takes the room, and a button to compress at once. [How much the model remembers](docs/server.md#long-chats).
@@ -310,8 +311,8 @@ The C interface is [include/zerodram.h](include/zerodram.h).
 * **With little memory the SSD decides the speed**, and it stays busy: with a limit of 2 GB Qwen4 35B reads about 400 MB
   per token. It only reads; the conversations are the only thing that is written. An external or old disk is much slower.
 * **Long files take time** the first time. On the MacBook Air Qwen4 35B reads 100 pages in about two minutes, and the processor alone, as on Linux
-  or a Mac with an Intel processor, needs three to four times as long. The page begins with it while you write. A conversation can have 262,144
-  tokens with Qwen4, 131,072 with gpt-oss and 32,768 with Qwen3. With a limit of 2 GB it is 12,384 with Qwen4. The chat page compresses a chat
+  or a Mac with an Intel processor, needs three to four times as long. The page begins with it while you write. A conversation can have 1,048,576
+  tokens with Qwen4, 131,072 with gpt-oss and 32,768 with Qwen3. With a limit of 3 GB it is 483,296 with Qwen4, with 2 GB 28,640. The chat page compresses a chat
   before that.
 * **Measured** on one MacBook Air and on virtual machines with Linux. The Mac has 16 GB. The limit keeps the program within 4 GB or less there,
   but a computer that has only 8 GB was not at hand. The GPU part runs on NVIDIA GPUs only, not on that of a Mac. There is no version for

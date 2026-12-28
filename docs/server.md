@@ -131,11 +131,14 @@ The page keeps the pictures of a chat in the browser, next to the chat, and dele
 ## Read once
 
 Reading a long text is the slow part of a chat about it. So the state of the model after a text of 2,048 tokens or more goes to the disk, and the next chat or
-the next day begins with it: 26,600 tokens are there again after 0.6 seconds. With `--tied`, as the app starts it, the server keeps up to 4 GB of these
-readings, and never more than a tenth of the free disk; the oldest ones go first. They are in `~/Library/Caches/ZeroDRAM/readings`, on Linux in
+the next day begins with it: 26,600 tokens are there again after 0.6 seconds. With `--tied`, as the app starts it, the server keeps up to 12 GB of these
+readings, and never more than a fifth of the free disk, or all of that for a single text; the oldest ones go first. They are in `~/Library/Caches/ZeroDRAM/readings`, on Linux in
 `~/.cache/zerodram/readings`, or where `ZERODRAM_CACHE` says. Only your user can read them, but they are not encrypted, just like the chats in the browser. A
 reading belongs to its chat and goes with it. A switch in the settings turns this off, and the panel of the engine shows how much there is; a click on it
 deletes all. Temporary chats leave none. Without `--tied` it is `--readings MB`, and nothing is kept unless you ask for it.
+
+A very long conversation with Qwen4 has files with the end `.past` in the same folder while it is open: [its old part](architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page).
+They are encrypted. A reading that is kept names them, together with their keys. If none does, they go with the conversation.
 
 ## The internet
 
@@ -184,8 +187,8 @@ can reach the server (`--host`), it opens none.
 
 ### Long chats
 
-There is a longest conversation, and a model needs time to read a long one again. For Qwen4 it has 262,144 tokens, about 480 pages, and with less
-memory less: 12,384 with 2 GB. A long one also takes memory from the experts, 11 MB for 1,000 tokens. So a chat that gets long is compressed.
+There is a longest conversation, and a model needs time to read a long one again. For Qwen4 it has 1,048,576 tokens, about 1,900 pages, and with less
+than 4 GB of memory less: 483,296 with 3 GB, 28,640 with 2 GB. A long one also answers more slowly, because more of it is searched for every token. So a chat that gets long is compressed.
 
 * When 70% of the room is used and nobody waits, the model writes notes: what you want, what was decided, names, numbers, dates, code that is
   in use, what is open. It has the chat in mind at that moment and only has to write, which takes half a minute to a minute with Qwen4, and

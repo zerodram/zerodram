@@ -285,6 +285,7 @@ ARM __m128 vabsq_f32(__m128 a) { return _mm_and_ps(a, _mm_castsi128_ps(_mm_set1_
 ARM __m128 vnegq_f32(__m128 a) { return _mm_xor_ps(a, _mm_set1_ps(-0.f)); }
 ARM __m128 vmaxq_f32(__m128 a, __m128 b) { return _mm_blendv_ps(_mm_max_ps(a, b), a, _mm_cmpunord_ps(a, a)); }
 ARM __m128 vminq_f32(__m128 a, __m128 b) { return _mm_blendv_ps(_mm_min_ps(a, b), a, _mm_cmpunord_ps(a, a)); }
+ARM __m128i vcgeq_f32(__m128 a, __m128 b) { return _mm_castps_si128(_mm_cmpge_ps(a, b)); }
 ARM __m128 vmulq_n_f32(__m128 a, float b) { return _mm_mul_ps(a, _mm_set1_ps(b)); }
 ARM __m128 vfmaq_f32(__m128 a, __m128 b, __m128 c) { return _mm_fmadd_ps(b, c, a); }
 ARM __m128 vfmsq_f32(__m128 a, __m128 b, __m128 c) { return _mm_fnmadd_ps(b, c, a); }

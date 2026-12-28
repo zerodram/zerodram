@@ -73,7 +73,8 @@ lunghe. A piena potenza sono 37, a 77 °C ([misure](docs/results.md#power-and-he
 usi di più. Gli altri arrivano dalla rete quando servono a una risposta, che quindi è la stessa. E DeepSeek V4 può occupare 104 GB
 invece di 114: gli stessi pesi, impacchettati meglio dal tuo computer.
 
-**Chat lunghe.** Una chat non si riempie mai. Con Qwen4 può avere 262.144 token, circa 480 pagine. Quando ha usato il 70% del suo spazio, il
+**Chat lunghe.** Una chat non si riempie mai. Con Qwen4 può avere 1.048.576 token, circa 1.900 pagine, nella stessa memoria: la parte
+vecchia sta in un file sul disco, e per ogni parola il modello legge i pochi punti che gli servono. Quando una chat ha usato il 70% del suo spazio, il
 modello scrive da solo un riassunto dei messaggi vecchi, mentre nessuno aspetta. Poi continua con il riassunto e gli ultimi messaggi, e ciò che
 serve di quelli vecchi per una domanda torna parola per parola. Tu vedi ancora tutto, puoi leggere il riassunto e puoi annullare. L'anello sotto il
 testo mostra quanto è piena la chat. Dietro c'è che cosa occupa lo spazio, e un pulsante per comprimere subito. [Quanto ricorda il
@@ -314,7 +315,7 @@ L'interfaccia C è [include/zerodram.h](include/zerodram.h).
   per ogni token. Legge soltanto; le conversazioni sono l'unica cosa che viene scritta. Un disco esterno o vecchio è molto più lento.
 * **I file lunghi richiedono tempo** la prima volta. Sul MacBook Air Qwen4 35B legge 100 pagine in circa due minuti, e il solo processore, come su
   Linux o su un Mac con processore Intel, impiega da tre a quattro volte tanto. La pagina comincia mentre scrivi. Una conversazione può avere
-  262.144 token con Qwen4, 131.072 con gpt-oss e 32.768 con Qwen3. Con un limite di 2 GB sono 12.384 con Qwen4. La pagina comprime la chat prima.
+  1.048.576 token con Qwen4, 131.072 con gpt-oss e 32.768 con Qwen3. Con un limite di 3 GB sono 483.296 con Qwen4, con 2 GB 28.640. La pagina comprime la chat prima.
 * **Misurato** su un MacBook Air e su macchine virtuali con Linux. Il Mac ha 16 GB. Lì il limite tiene il programma entro 4 GB o meno, ma
   un computer che ha solo 8 GB non era disponibile. La parte per GPU funziona solo sulle GPU NVIDIA, non su quella di un Mac. Non c'è una
   versione per Windows. In WSL 2 il programma per Linux dovrebbe funzionare, ma non è stato provato.

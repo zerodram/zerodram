@@ -103,7 +103,8 @@ class Hybrid(unittest.TestCase):
         with zd.Model(path, 4) as m, m.session(size) as s:
             want = np.concatenate([zd.run([(s, ids[i:i + 250])])[0] for i in range(0, size, 250)])
             whole = s.size()
-            self.assertEqual(s.filed(), 0)
+            if not synthetic.PACKED:  # packed experts are in a buffer even without a limit, and a conversation borrows from it
+                self.assertEqual(s.filed(), 0)
         with zd.Model(path, 4, 0, 1) as m:
             least = m.stats()['least']
         for seed, threads in (0, 4), (1, 1):

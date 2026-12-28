@@ -194,7 +194,28 @@ takes longer than the work. `--no-neural` and the flag `ZD_NEURAL` in the C inte
 
 DeepSeek V4 goes the same way, tested with small random models and with a random one that has layers of the real size. The real one was not at hand.
 
-## 9. Pictures
+## 9. A million tokens: the old part in a file, page by page
+
+In 30 of its 40 layers Qwen4 has a state of fixed size. In the other ten a token compares itself with an index of all earlier ones and then reads the keys and
+values of the 2,048 that suit it best. Keys and values are 10.7 kilobytes for every token, 11 gigabytes for a million, but the index is only 0.5. So the index
+stays in memory, and the rest does not have to:
+
+* **The old part goes to a file**, 1,024 tokens at a time, as soon as a conversation has more than about 500 megabytes of keys and values. The file is encrypted, like the
+  temporary files of the other models. The last tokens stay in memory.
+* **A part is exactly one page of the disk**, 16 kilobytes: what 16 tokens have in one layer. A token wants a few hundred places all over the text in each of these layers, and
+  an SSD reads small places nearly as fast as large ones if it gets many at once, but not if they lie across the borders of its pages. So the scales of the bytes, 1% of the numbers, are with
+  the index in memory. Parts of 32 tokens, twice as large and not on the borders, took three times as long for each.
+* **What has been read stays for a while.** The next tokens want most of it again: after 524,288 tokens a token
+  wants 4,200 to 6,700 parts, and in the middle of an answer 400 to 650 of them have to be read. This memory grows with the square root of what is in the file, up to a gigabyte: more would take it from the experts, and then
+  those would have to be read more often. The rule comes from traces of real answers.
+* **The search goes through all of the index**, 128 bytes for every four tokens. While a text is read, the matrix unit of the processor compares 32 questions with 32 keys at a time. Of the scores only
+  the best 512 count. So a sample of 4,096 groups says first what a good score will be, and whatever is below needs no more work. If fewer than 512 were above it, the search for this token starts again without the sample:
+  that happens to 6 of 1,000.
+* **The bits are the same.** Where a number lies changes nothing in the results. The tests compare conversations with and without a file, after cuts, in copies, and next to others.
+* **A saved reading only names these files.** What has to be written for it is the state of the recurrences and what is new. A conversation of 139,520 tokens that is opened again
+  after a restart answers after 0.95 seconds, and saving it took 70 megabytes instead of 1.5 gigabytes. Several readings can share a file. It goes with the last one that needs it.
+
+## 10. Pictures
 
 **A picture is a stretch of tokens.** The eye turns 32 × 32 pixels into one vector, and in the model these vectors take the places of tokens, each with its row and its column. In a session they have numbers below zero, made
 from a checksum of the pixels. So the cache of conversations, the readings on the disk and the check whether two chats begin alike need to know nothing about pictures: the same picture has the
@@ -221,6 +242,8 @@ picture smaller, looks which places lose more than 30% of their contrast, and ta
 | `src/cuda.cu`, `gpu.hpp`, `card.cpp` | the engine for NVIDIA GPUs, and a helper that computes only experts: a library that is loaded only when it is needed |
 | `src/neural.mm`, `neural.hpp`, `bridge.hpp`, `blocks.hpp` | the neural engine: a library that is loaded only when it is needed, the way to it, blocks of rows |
 | `src/sweep.hpp`, `recurrence.hpp`, `whole.hpp`, `gaze.hpp`, `soft.hpp`, `dive.hpp`, `fleet.hpp` | long texts in one sweep: Qwen4, the models with attention, DeepSeek V4, experts |
+| `src/attic.cpp`, `flow.hpp`, `past.hpp` | the old part of a very long conversation in a file, what a session of Qwen4 and of DeepSeek V4 keeps |
+| `src/quads.hpp`, `unit.hpp` | the search in the index of a conversation, who uses the matrix unit |
 | `src/shelf.cpp` | texts that have been read, on the disk |
 | `src/eye.cpp`, `picture.hpp`, `pixels.cpp` | what a model sees: the network for pictures, their places in a conversation, pictures from files |
 | `src/web.cpp`, `reader.mm` | opening public pages for the chat page, reading PDFs and pictures |
