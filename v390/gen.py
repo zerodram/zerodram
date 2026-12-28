@@ -10,7 +10,7 @@ def prompt(q, e, order=None): return enc(FIRST % ('low' if e == 'none' else e) +
 own = [q for line in open(HERE + '/questions.txt', encoding='utf8') for q in [line.strip().replace('\\n', '\n')] if q]
 def oasst():
     import pandas as pd; path = WORK + '/oasst2.parquet'
-    if not os.path.exists(path): subprocess.run(['curl', '-sSL', '-A', 'LocalAssistant/1.0', '-o', path, 'https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/main/data/train-00000-of-00001.parquet'], check=True)
+    if not os.path.exists(path): subprocess.run(['curl', '-sSL', '-A', 'LocalAssistant/1.0', '-o', path, 'https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/main/data/train-00000-of-00001-88ba0162028a73fc.parquet'], check=True)
     d = pd.read_parquet(path, columns=['parent_id', 'text', 'lang', 'role', 'deleted']); d = d[d.parent_id.isna() & (d.role == 'prompter') & ~d.deleted.astype(bool)]; got = []
     for lang, n in dict(it=60, en=90, es=40, fr=40, de=40, ru=30, zh=30, **{'pt-BR': 20}).items(): x = d[d.lang == lang].text.tolist(); x = [t for t in dict.fromkeys(x) if 12 < len(t) < 1500]; got += [x[i] for i in rng.permutation(len(x))[:n]]
     return got
