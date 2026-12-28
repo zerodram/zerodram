@@ -3,6 +3,7 @@
 //
 //   zerodram-reader NAME < FILE
 //   zerodram-reader --ready     prepares the text recognition, which takes a while after an update
+//   zerodram-reader --pixels N < FILE     a picture as PPM, for models that can see. It becomes smaller if it has more than N pixels
 //
 // NAME tells the kind of the file. Every page becomes a line of JSON:
 //   {"page": 1, "pages": 3, "text": "..", "seen": true}      seen: the text comes from a picture of the page
@@ -353,6 +354,36 @@ NSString* seen(CGImageSourceRef source, size_t i, int most) {
     return s;
 }
 
+// The picture upright, on white, with the colours of a screen.
+int pixels(NSData* data, double most) {
+    CGImageSourceRef const source = CGImageSourceCreateWithData((__bridge CFDataRef)data, nil);
+    NSDictionary* const about = source ? CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, nil)) : nil;
+    const double wide = [about[(id)kCGImagePropertyPixelWidth] doubleValue], high = [about[(id)kCGImagePropertyPixelHeight] doubleValue];
+    if (!(wide >= 1 && high >= 1)) return refuse(@"this file cannot be read");
+    const double by = MIN(1, sqrt(most / (wide * high)));
+    NSDictionary* const how = @{
+        (id)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
+        (id)kCGImageSourceCreateThumbnailWithTransform : @YES,
+        (id)kCGImageSourceThumbnailMaxPixelSize : @(MAX(1, floor(MAX(wide, high) * by)))
+    };
+    CGImageRef const image = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)how);
+    if (!image) return refuse(@"this picture cannot be read");
+    const size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
+    CGColorSpaceRef const space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef const to = CGBitmapContextCreate(nil, w, h, 8, 4 * w, space, uint32_t(kCGImageAlphaNoneSkipLast) | uint32_t(kCGBitmapByteOrder32Big));
+    if (!to) return refuse(@"this picture is too large");
+    const CGRect all = CGRectMake(0, 0, double(w), double(h));
+    CGContextSetRGBFillColor(to, 1, 1, 1, 1);
+    CGContextFillRect(to, all);
+    CGContextDrawImage(to, all, image);
+    const uint8_t* const v = static_cast<const uint8_t*>(CGBitmapContextGetData(to));
+    std::vector<uint8_t> o(3 * w * h);
+    for (size_t i = 0; i < w * h; i++)
+        for (size_t c = 0; c < 3; c++) o[3 * i + c] = v[4 * i + c];
+    fprintf(out, "P6\n%zu %zu\n255\n", w, h);
+    return fwrite(o.data(), 1, o.size(), out) == o.size() && !fflush(out) ? 0 : 1;
+}
+
 int picture(NSData* data) {
     CGImageSourceRef const source = CGImageSourceCreateWithData((__bridge CFDataRef)data, nil);
     const size_t pages = source ? MIN(CGImageSourceGetCount(source), PAGES) : 0;
@@ -414,13 +445,13 @@ NSUInteger useful(NSString* s) {
     return n;
 }
 
-// A page as a picture. Every thread has a document of its own.
-CGImageRef drawn(CGPDFDocumentRef d, size_t number) {
+// A page as a picture. Every thread has a document of its own. most: about so many pixels, or 0 for what the recognition needs.
+CGImageRef drawn(CGPDFDocumentRef d, size_t number, double most = 0) {
     CGPDFPageRef const p = CGPDFDocumentGetPage(d, number);
     if (!p) return nil;
     CGSize box = CGPDFPageGetBoxRect(p, kCGPDFCropBox).size;
     if (CGPDFPageGetRotationAngle(p) % 180) std::swap(box.width, box.height);
-    const double scale = SIDE / MAX(1, MAX(box.width, box.height));
+    const double scale = most > 0 ? sqrt(most / MAX(1, box.width * box.height)) : SIDE / MAX(1, MAX(box.width, box.height));
     const size_t w = size_t(MAX(1, ceil(box.width * scale))), h = size_t(MAX(1, ceil(box.height * scale)));
     CGColorSpaceRef const colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); // the recognition refuses shades of gray
     CGContextRef const c = CGBitmapContextCreate(nil, w, h, 8, 0, colors, CGBitmapInfo(kCGImageAlphaNoneSkipFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little));
@@ -570,6 +601,20 @@ int pdf(NSData* data) {
     return 0;
 }
 
+// One page of a PDF as a picture (JPEG), for a model that sees.
+int sheet(NSData* data, size_t number) {
+    CGDataProviderRef const source = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
+    CGPDFDocumentRef const d = CGPDFDocumentCreateWithProvider(source);
+    if (!d) return refuse(@"this PDF is damaged");
+    if (!CGPDFDocumentIsUnlocked(d)) return refuse(@"this PDF asks for a password");
+    CGImageRef const image = drawn(d, number, 1.6e6);
+    if (!image) return refuse(@"this PDF has no such page");
+    NSMutableData* const to = [NSMutableData data];
+    CGImageDestinationRef const file = CGImageDestinationCreateWithData((__bridge CFMutableDataRef)to, CFSTR("public.jpeg"), 1, nil);
+    CGImageDestinationAddImage(file, image, (__bridge CFDictionaryRef)@{(id)kCGImageDestinationLossyCompressionQuality : @.85});
+    return CGImageDestinationFinalize(file) && fwrite(to.bytes, 1, to.length, out) == to.length && !fflush(out) ? 0 : 1;
+}
+
 int office(NSData* data, NSString* ending) {
     NSDictionary<NSString*, NSAttributedStringDocumentType>* const kinds = @{
         @"rtf" : NSRTFTextDocumentType,
@@ -637,7 +682,8 @@ int unpack(NSData* data, NSString* name) {
 
 int main(int n, char** v) {
     @autoreleasepool {
-        if (n != 2) {
+        const bool page = n == 3 && !strcmp(v[1], "--page"), dots = n == 3 && !strcmp(v[1], "--pixels");
+        if (n != 2 && !((page || dots) && atof(v[2]) >= 1)) {
             fputs("zerodram-reader NAME < FILE\n", stderr);
             return 2;
         }
@@ -671,6 +717,8 @@ int main(int n, char** v) {
         void* const p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_PRIVATE, 0, 0);
         if (p == MAP_FAILED) return refuse(@"the file cannot be read");
         NSData* const data = [NSData dataWithBytesNoCopy:p length:size_t(s.st_size) freeWhenDone:NO];
+        if (dots) return pixels(data, atof(v[2]));
+        if (page) return sheet(data, size_t(MIN(1e6, atof(v[2]))));
         NSString* const ending = (@(v[1]) ?: @"").pathExtension.lowercaseString;
         const auto begins = [&](const char* with) { return size_t(s.st_size) >= strlen(with) && !memcmp(p, with, strlen(with)); };
         if (begins("%PDF") || [ending isEqualToString:@"pdf"]) return pdf(data);

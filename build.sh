@@ -46,7 +46,7 @@ compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
     jobs+=($!)
 }
-for f in card engine experts power heat pull source lighten slim kinds grid fours tight head neon exact round pack system text shelf scheduler host child web library server main; do compile $f "${wide[@]}"; done
+for f in card engine eye experts power heat pull source lighten slim kinds grid fours tight head neon exact round pack system text shelf scheduler host child pixels web library server main; do compile $f "${wide[@]}"; done
 compile sme "${matrix[@]}"
 compile soft "${halves[@]}"
 compile cipher "${crypto[@]}" # used only if the CPU has these instructions
@@ -60,7 +60,7 @@ for p in "${jobs[@]}"; do wait "$p" || bad=1; done
 [[ $bad = 0 ]] || exit 1
 
 "$cxx" "${flags[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/zerodram"
-rm "$obj"/{shelf,scheduler,host,library,server,main}.o
+rm "$obj"/{shelf,scheduler,host,pixels,library,server,main}.o
 "$cxx" "${flags[@]}" "${kind[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/libzerodram.$ext"
 echo "$out/zerodram $out/libzerodram.$ext"
 

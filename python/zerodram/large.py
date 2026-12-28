@@ -3,6 +3,7 @@
 experts, which stay in the file until a token needs them. DeepSeek V4 (kind 3, format 8) and hybrid models such as
 Qwen4-35B-A3B (kind 4, format 9) have other layers. See docs/format.md."""
 import fcntl
+import hashlib
 import json
 import os
 import struct
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .convert import FIRST, HEADER, LAYER, MAGIC, File, halves, lift, need, norms, seal, side, squares
+from .convert import DIGEST, FIRST, HEADER, LAYER, MAGIC, File, halves, lift, need, norms, seal, side, squares
 from .core import Error, last_error, library
 
 VERSION = {2: 7, 3: 8, 4: 9}
@@ -25,6 +26,7 @@ DEEP_LAYER = '<' + 'q2f' * 12 + '3q2i'
 HYBRID_MORE = '<q2Q12i', '<6q' + 'q2f' * 2 + 'q'  # the same for files of kind 4, with the place of the n-grams between them
 HYBRID_LAYER = '<' + 'q2f' * 8 + 'q'
 SCOUT, SCOUT_VERSION = '<' + 'q2f' * 2 + '2q', 11  # what follows in files that guess for another model of kind 4
+EYE, EYE_PART, EYE_PARTS = '<8sq10i3i2f6f', '<4q' + '2i5q' * 2 + '2I', 96  # files of eyes, see src/eye.hpp
 PAGE = 16384  # experts start at multiples of this
 SHEET = 4096  # bytes of a page with rows of n-grams
 VECTORS = 'n1', 'z1', 'n2', 'z2', 'ao', 'zo', 'zd', 'nq', 'nk', 'sink'  # of a layer, in the order of the file
@@ -554,6 +556,48 @@ def repack(source, target, packed=True, jobs=4):
         seal(temporary, far, checksum)
         os.replace(temporary, target)
     return size
+
+
+def write_eye(path, e, model):
+    """Writes the eye of a model, see EyeFile in src/eye.hpp. model: the file it belongs to. e has the numbers of its header, and
+    start, places: the matrix for the squares of a picture, and what their places add [table * table, dim];
+    layers: ((by, plus, ask, tell), (by, plus, up, down)) of each, end: (by, plus, up, down).
+    Matrices [inputs, columns] are (w, kind, scale, columns, bias, to): w and kind as for `blocks`, the scales of the inputs and of the
+    columns, what is added to the results, and where they belong."""
+    with open(model, 'rb') as f:
+        own = f.read(DIGEST + 32)[DIGEST:]
+    parts, (dim, hidden) = [], (e['places'].shape[1], e['layers'][0][1][2][0].shape[1])
+    with open(path, 'wb') as f:
+        def part(vectors, matrices):
+            f.write(bytes(-f.tell() % 64))
+            start, body, tables = f.tell(), bytearray(), []
+
+            def put(a, align=4):
+                body.extend(bytes(-len(body) % align))
+                body.extend(np.ascontiguousarray(a).tobytes())
+                return start + len(body) - np.asarray(a).nbytes
+            places = [0 if x is None else put(x) for x in vectors]
+            for w, kind, scale, columns, bias, to in matrices:
+                k, n = w.shape
+                at = [put(np.asarray(x, '<f4')) for x in (scale, columns, bias)] + [put(np.asarray(to, '<u2')), put(np.zeros(n // 32, '<u4'))]
+                body.extend(bytes(-len(body) % 64))
+                data, place = blocks(w, kind, np.zeros((n // 32, 0), 'u1'), len(body))
+                body[at[-1] - start:at[-1] - start + place.nbytes] = place.tobytes()
+                body.extend(data.tobytes())
+                tables += [k, n, *at]
+            f.write(body)
+            parts.append(struct.pack(EYE_PART, start, start + len(body), *places, *tables, *[0] * (14 - len(tables)), checksum(bytes(body)), 0))
+        f.write(bytes(PAGE))
+        part((None, np.asarray(e['places'], '<f2')), [e['start']])
+        for by, plus, *matrices in [x for pair in e['layers'] for x in pair] + [e['end']]:
+            part((np.asarray(by, '<f4'), np.asarray(plus, '<f4')), matrices)
+        need(len(parts) <= EYE_PARTS, 'too many layers')
+        head = struct.pack(EYE, b'ZDEYES01', f.tell(), dim, e['heads'], len(e['layers']), hidden, e['end'][3][0].shape[1], e['patch'], e['side'], e['table'],
+                           e['least'], e['most'], *e['token'], e['eps'], e['base'], *e['mean'], *e['range']) + own
+        rest = b''.join(parts).ljust(EYE_PARTS * struct.calcsize(EYE_PART), b'\0')
+        whole = lambda digest: (head + digest).ljust(-(-len(head + digest) // 8) * 8, b'\0') + rest
+        f.seek(0)
+        f.write(whole(hashlib.sha256(whole(bytes(32))).digest()))
 
 
 def finish(path, far):

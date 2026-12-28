@@ -156,7 +156,7 @@ struct Sweep : Blocks {
         for (size_t i = 0; i < q.state.size(); i++)
             if (q.state[i].at < at + part.n && (i + 1 == q.state.size() || q.state[i + 1].at >= at)) part.part[0].state.push_back(q.state[i]);
         each(b, [&](int, int i) {
-            Hybrid::turned(m.cosines(), m.sines(), part.line[size_t(i)].pos, &part.angle[size_t(i) * 3 * Hybrid::PAIRS]);
+            part.angles(q.s, part.line[size_t(i)].pos, &part.angle[size_t(i) * 3 * Hybrid::PAIRS]);
         });
     }
 

@@ -119,7 +119,7 @@ struct Recurrence {
     }
 
     void sums(const float* x, size_t xs, int rows, const float* s, size_t ss, int columns, int inner, float* o, size_t os, bool add) const {
-        (m.isa->sums ? m.isa->sums : Hybrid::sums4)(x, xs, rows, s, ss, columns, inner, o, os, add);
+        (m.isa->sums ? m.isa->sums : sums4)(x, xs, rows, s, ss, columns, inner, o, os, add);
     }
 
     static void turn(const float (*v)[R], float (*o)[R]) {

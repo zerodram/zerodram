@@ -146,6 +146,7 @@ struct Flow : History {
 
     void cut(int n) override {
         token.resize(size_t(n));
+        sights.cut(n);
         reach = std::max(reach, done);
         if (n >= done && lost == WHOLE) return;
         if (near_end(n))
@@ -183,6 +184,7 @@ struct Flow : History {
 
     void begin(int place, const int32_t* text, Store* store) override {
         token.assign(text, text + place);
+        sights = {};
         block.clear();
         while (int(block.size()) * R < place) block.push_back(std::make_shared<Block>(shape->bytes, store));
         state = {place, std::make_shared<Block>(shape->state, store)};

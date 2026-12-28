@@ -3,6 +3,29 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.7.0
+
+* **Qwen4 sees pictures**: photos, charts, drawings, screens and handwriting, in the chat, on the command line (`--image FILE`) and through the server (`image_url`). Its part for pictures is a small file
+  beside the model, 287 MB instead of 893. In a test with small print it makes as few mistakes as the original. A MacBook Air looks at a picture for 0.7 to 3 seconds, while you write the question, and the
+  memory limit stays what it was: the layers of this part come from the file one after the other, and nothing of them stays in memory. The page loads the file with a click for those who have the model
+  already. [Pictures](docs/server.md#pictures), [results](docs/results.md#pictures), [how it was made](docs/large.md).
+* **Figures in a PDF.** A question about a figure, or about "page 5", brings the page itself as a picture, not only its text. With a scientific PDF of 198 MB and 229 pages the answer begins after 4.7
+  seconds. After other answers a click on *Look at the figures, too* does the same.
+* **Only as many tokens as the details of a picture need**: 256 for most photos, up to 1,024 for a screen full of small print. The text that was recognised comes along if letters are too small for the model.
+* Corrected: **short thoughts had no end.** The engine did not see that they had begun, so their limit was never applied: a riddle could take a minute of thoughts before the first word of the answer.
+  And if the model ended its message inside of its thoughts there was no answer at all. Now the answer always comes. The limit is 500 tokens instead of 1,000: in a test with 26 questions as many answers
+  are right, 25, and they begin after 10 seconds on average instead of 17.
+* **The words flow.** They came in small heaps, `**` and `$` were seen for a moment and then jumped, and a table or a formula was missing until its end was there. Now the page shows an answer in
+  even steps, up to 30 times per second, and always as it will look: tables grow cell by cell, formulas sign by sign. In a chat with 400 messages a new one appears after 4 ms instead of 190, as those
+  that have not changed stay.
+* **Formulas of chemists, and many more signs**: arrows with the conditions of a reaction above and below, equilibria, `\ce{...}`, braces, boxes, and some 150 other commands. One of them that the page did not
+  know turned the whole formula into code. Now only its name is left.
+* **Two more threads for the last two cores** of Macs with an Apple chip, in the class of long tasks, where every other program comes first: a pass takes 7% less time and 6% less energy. On a cool
+  MacBook Air answers of 150 to 300 tokens come with 40 to 46 tokens per second, before it was 38 to 45. Long answers still have the 21 to 29 per second that a fanless computer can keep up near 60 °C.
+* Corrected: a question with the number of a page, "explain page 5", often did not bring this page to the model.
+* **Fewer words in other alphabets by mistake.** Models that know many languages sometimes put a Chinese word into a sentence in another language. The page now takes letters of a script that is new in the chat
+  only where the model is sure of them, `"foreign": false` for the server.
+
 ## 3.6.1
 
 * **Files are there at once, and nobody waits for the last page.** The page keeps the pages of a file apart, the model reads ahead while you write, and a question gets

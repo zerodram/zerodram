@@ -5,6 +5,7 @@ import os
 import sys
 import threading
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -19,6 +20,14 @@ class Cancelled(Error):
     pass
 
 
+class Picture(NamedTuple):
+    """What a model has seen, see Model.see: rows * columns token numbers, which are below zero. fine: it has details that were lost."""
+    rows: int
+    columns: int
+    ids: np.ndarray
+    fine: bool = False
+
+
 class Lane(C.Structure):
     _fields_ = [('session', C.c_void_p), ('token', C.c_int64), ('hidden', C.c_void_p)]
 
@@ -31,6 +40,7 @@ FUNCTIONS = dict(
     session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp', filed='lp', truncate='ipi',
     append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi', scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
     encode='lpslipl', decode='lpplpl', chat='lpppipl',
+    eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
     unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', power='ii', warm='-df', round='-piipppip')
 KINDS = {'p': C.c_void_p, 'i': C.c_int, 'u': C.c_uint32, 'l': C.c_int64, 'f': C.c_float, 'd': C.c_double, 's': C.c_char_p, '-': None}
 
@@ -170,12 +180,49 @@ class Model:
         return self.decode_bytes(ids).decode('utf8', 'replace')
 
     def chat(self, messages):
-        """Prompt for the next answer. messages: dicts with role and content."""
-        k = len(messages)
-        roles = (C.c_char_p * k)(*[m['role'].encode() for m in messages])
-        texts = (C.c_char_p * k)(*[m['content'].encode() for m in messages])
-        room = 256 + sum(len(t) for t in texts)
-        return self._fill(lambda p, n: self.dll.zd_chat(self.h, roles, texts, k, p, n), 'i8', room)
+        """Prompt for the next answer. messages: dicts with role and content, which is a text, or a list of texts and pictures."""
+        parts = []  # role of a new message, text, picture after it
+        for m in messages:
+            parts.append([m['role'].encode(), None, None])
+            for x in [m['content']] if isinstance(m['content'], str) else m['content']:
+                if isinstance(x, str):
+                    parts.append([None, x.encode(), None])
+                else:
+                    parts.append([None, None, np.ascontiguousarray(x.ids, 'i8')])
+        k = len(parts)
+        roles, texts = ((C.c_char_p * k)(*[p[i] for p in parts]) for i in range(2))
+        pictures = (C.c_void_p * k)(*[None if p[2] is None else p[2].ctypes.data for p in parts])
+        sizes = (C.c_int * k)(*[0 if p[2] is None else len(p[2]) for p in parts])
+        room = 256 + sum(len(p[1] or '') + 2 for p in parts) + sum(sizes)
+        return self._fill(lambda p, n: self.dll.zd_chat_parts(self.h, roles, texts, pictures, sizes, k, p, n), 'i8', room)
+
+    def eye(self, path):
+        """Lets a hybrid model see, with the file of its eye."""
+        check(self.dll.zd_eye(self.h, str(path).encode()))
+
+    def see(self, rgb, most=0, cancel=None):
+        """Shows a picture to the model: bytes [height, width, 3]. The result has token numbers that stand for it in a conversation, as
+        many as its details need, 1024 or `most` at most. The model remembers the last pictures, and those that a session has."""
+        a, size, ids = np.ascontiguousarray(rgb, 'u1'), (C.c_int * 3)(), np.empty(max(most, 1024), 'i8')
+        if a.ndim != 3 or a.shape[2] != 3:
+            raise Error('expected an array [height, width, 3]')
+        flag = C.addressof(cancel.flag) if cancel else None
+        check(self.dll.zd_see(self.h, a.ctypes.data, a.shape[0], a.shape[1], most, size, ids.ctypes.data, flag))
+        return Picture(size[0], size[1], ids[:size[0] * size[1]].copy(), bool(size[2]))
+
+    def picture(self, vectors, rows, columns):
+        """The same for vectors [rows * columns, dim] that another eye has made."""
+        x, ids = np.ascontiguousarray(vectors, 'f'), np.empty(rows * columns, 'i8')
+        if x.shape != (rows * columns, self.dim):
+            raise Error('expected one vector for every part')
+        check(self.dll.zd_picture(self.h, rows, columns, x.ctypes.data, ids.ctypes.data))
+        return Picture(rows, columns, ids)
+
+    def seen(self, picture):
+        """The vectors [rows * columns, dim] of a picture."""
+        x = np.empty((len(picture.ids), self.dim), 'f')
+        check(self.dll.zd_seen(self.h, int(picture.ids[0]), x.ctypes.data))
+        return x
 
     def guess(self, tokens, most=1):
         """Likely next tokens from the table in the file, each with the chance that it is right. The model is not

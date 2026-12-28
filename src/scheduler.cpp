@@ -2,6 +2,7 @@
 #include "power.hpp"
 #include "session.hpp"
 #include "shelf.hpp"
+#include <bitset>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -159,14 +160,18 @@ std::shared_ptr<Answer> Scheduler::ask(std::vector<int64_t> prompt, Options o, s
     if (prompt.size() >= size_t(limits.context))
         throw TooLong("the prompt has " + std::to_string(prompt.size()) + " tokens, the context holds " +
                       std::to_string(limits.context));
-    for (int64_t t : prompt)
-        if (t < 0 || t >= m->h.vocab) throw std::invalid_argument("invalid token");
+    bool shown = false; // there are pictures
+    for (int64_t t : prompt) {
+        if (t >= m->h.vocab || t < (m->h.kind == 4 ? INT32_MIN : 0)) throw std::invalid_argument("invalid token");
+        shown |= t < 0;
+    }
     if (!(o.temperature >= 0 && o.temperature <= 100 && o.top_p >= 0 && o.top_p <= 1) || o.limit < 0)
         throw std::invalid_argument("invalid sampling options");
     o.top_k = o.top_k <= 0 ? MOST : std::min(o.top_k, MOST);
     o.top_k = int(std::min<int64_t>(o.top_k, m->h.vocab));
     std::erase_if(o.stop, [](const std::string& s) { return s.empty(); });
     auto a = std::make_shared<Answer>();
+    if (shown && !o.look && !a->sights.look(prompt, m->gallery)) throw Unseen(UNSEEN);
     a->numbers.prompt = int(prompt.size());
     a->place = m->text.place(prompt);
     a->musing = m->text.musing(prompt);
@@ -462,7 +467,7 @@ void Scheduler::foresee(Plan& p) const {
         }
         const auto add = [&](int64_t token, int kind, double right, size_t go_on) {
             // The end needs no guess: the row before it shows it.
-            if (chance * right < LEAST || m->text.special(token)) return;
+            if (chance * right < LEAST || token < 0 || m->text.special(token)) return;
             next.push_back({{token, kind, after, right, chance * right}, go_on, match + 1, depth + 1});
             std::push_heap(next.begin(), next.end(), later);
         };
@@ -638,15 +643,17 @@ void Scheduler::look_ahead(const std::vector<Plan>& plan) {
         const size_t n = s.trail.size() / size;
         if (!p.most || !n || s.seen + n != s.fed || lane.size() + n > size_t(ROWS)) continue;
         if (!s.aid) need(s.aid = zd_session_open(scout, span), zd_error());
-        if (s.told + int(n) + DEEP > span) s.told = 0;
+        size_t first = n; // it has learned from texts only, so it begins after a picture
+        while (first && s.tokens[s.seen + first] >= 0) first--;
+        if (first || s.tokens[s.seen] < 0 || s.told + int(n) + DEEP > span) s.told = 0;
         need(!zd_truncate(s.aid, s.told), zd_error());
-        for (size_t i = 0; i < n; i++) {
+        for (size_t i = first; i < n; i++) {
             lane.push_back({s.aid, s.tokens[s.seen + i + 1], nullptr});
             from.push_back(&s.trail[i * size]);
         }
-        s.told += int(n);
+        s.told += int(n - first);
         s.seen += n;
-        on.push_back(&p);
+        if (first < n) on.push_back(&p);
     }
     std::vector<float> h(on.size() * D), score(on.size() * K);
     std::vector<uint32_t> id(score.size());
@@ -956,7 +963,7 @@ void Scheduler::pass() {
                 const size_t had = s.tokens.size();
                 add(s, t);
                 written++;
-                more = hit && s.answer && s.tokens.size() == had + 1; // or its thoughts are over
+                more = hit && s.answer && s.tokens.size() == had + 1 && s.tokens.back() == t; // or its thoughts are over
                 if (!more) break;
                 p->way.push_back(hit);
                 if (scout) s.note(s.fed, p->after[size_t(hit) - 1], m->state());
@@ -994,16 +1001,30 @@ void Scheduler::pass() {
 int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const float* score) {
     const Answer& a = *s.answer;
     const int k = a.o.temperature <= 0 ? 1 : a.o.top_k;
-    if (!a.o.plain) return choose(id, score, k, a.o, s.tokens.size());
+    const Plain& plain = a.o.plain;
+    if (!plain.pictures && !plain.letters) return choose(id, score, k, a.o, s.tokens.size());
     uint32_t good[MOST];
     float best[MOST];
     std::string text;
     int n = 0;
     const auto sift = [&](const uint32_t* v, const float* w, int count) {
+        std::bitset<MOST> odd;
+        if (plain.letters && k > 1) { // as sure as this: more than half of all chances
+            double all = 0, some = 0;
+            for (int i = 0; i < std::min(count, k); i++) {
+                const double p = std::exp(double(w[i]) - double(w[0]));
+                text.clear();
+                m->text.decode(v[i], text);
+                all += p;
+                if ((odd[size_t(i)] = plain.strange(text))) some += p;
+            }
+            if (some > .5 * all) odd.reset();
+        }
         for (int i = n = 0; i < count && n < k; i++) {
+            if (odd[size_t(i)]) continue;
             text.clear();
             m->text.decode(v[i], text);
-            if (!a.o.plain->fits(a.text, text)) continue;
+            if (plain.pictures && !plain.fits(a.text, text)) continue;
             good[n] = v[i];
             best[n++] = w[i];
         }
@@ -1026,38 +1047,43 @@ void Scheduler::add(Seat& s, int64_t t) {
         Power::hurry(5);
     }
     const size_t before = a.text.size();
-    if (!m->text.next(t, a.place, a.text)) {
+    const bool end = !m->text.next(t, a.place, a.text);
+    if (end && !a.musing) {
         finish(s, Answer::STOP);
         return;
     }
-    s.push(t);
-    size_t longest = 0, cut = std::string::npos;
-    for (auto& x : a.o.stop) longest = std::max(longest, x.size());
-    for (auto& x : a.o.stop) cut = std::min(cut, a.text.find(x, before - std::min(before, longest - 1)));
-    if (cut != std::string::npos) {
-        a.text.resize(cut);
-        finish(s, Answer::STOP);
-        return;
+    if (!end) {
+        if (a.o.plain.letters && a.text.size() > before) a.o.plain.allow(std::string_view(a.text).substr(before - std::min<size_t>(before, 3))); // it was sure of them
+        s.push(t);
+        size_t longest = 0, cut = std::string::npos;
+        for (auto& x : a.o.stop) longest = std::max(longest, x.size());
+        for (auto& x : a.o.stop) cut = std::min(cut, a.text.find(x, before - std::min(before, longest - 1)));
+        if (cut != std::string::npos) {
+            a.text.resize(cut);
+            finish(s, Answer::STOP);
+            return;
+        }
+        a.musing = m->text.musing(a.musing, t, a.place);
+        a.mused += a.musing;
     }
-    a.musing = m->text.musing(a.musing, t, a.place);
-    a.mused += a.musing;
-    if (const int most = a.o.thoughts; a.musing && most && a.mused >= most) {
+    // Its thoughts have taken long enough. Or it wants to stop inside of them, and the answer is still missing.
+    if (const int most = a.o.thoughts; a.musing && (end || (most && a.mused >= most))) {
         // At the end of a line, soon also at the end of a sentence, and then anywhere.
         const std::string& x = a.text;
         const size_t n = x.size();
         const bool line = n && x[n - 1] == '\n', full = n > 1 && std::strchr(".!?", x[n - 1]) && !std::isdigit(uint8_t(x[n - 2]));
         const int late = a.mused - most;
-        if (line || (full && late >= most / 16 + 16) || late >= most / 8 + 32) {
+        if (end || line || (full && late >= most / 16 + 16) || late >= most / 8 + 32) {
             const auto write = [&](const std::vector<int64_t>& v) {
                 for (int64_t i : v) s.push(i);
                 a.numbers.written += int(v.size());
             };
             if (!line && !m->text.hint().empty()) {
                 std::vector<int64_t> gap;
-                m->text.encode("\n\n", false, gap);
+                m->text.encode(end ? "\n" : "\n\n", false, gap);
                 write(gap);
             }
-            write(m->text.hint());
+            if (!end) write(m->text.hint());
             write(m->text.finish());
             for (int64_t i : m->text.finish()) m->text.next(i, a.place, a.text);
             a.musing = false;

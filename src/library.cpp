@@ -90,17 +90,19 @@ Library::Library(std::string f) : folder(std::move(f)) {
                 o.card += (o.card.empty() ? "" : ",") + quote(x.keys[i]) + ":" + (v.type == Json::TEXT ? quote(v.text) : s);
         }
         Source::recover(folder + "/" + o.file, o.bytes);
-        if (const Json* const s = x.get("scout")) {
+        for (auto [other, k] : {std::pair(&o.scout, "scout"), {&o.eyes, "eyes"}}) {
+            const Json* const s = x.get(k);
+            if (!s) continue;
             Offer p;
             p.id = o.id;
-            p.file = o.file.substr(0, o.file.size() - 6) + ".scout";
-            for (auto [to, k] : {std::pair(&p.url, "url"), {&p.sha, "sha256"}})
-                if (const Json* v = s->get(k); v && v->type == Json::TEXT) *to = v->text;
+            p.file = o.file.substr(0, o.file.size() - 5) + k;
+            for (auto [to, key] : {std::pair(&p.url, "url"), {&p.sha, "sha256"}})
+                if (const Json* v = s->get(key); v && v->type == Json::TEXT) *to = v->text;
             if (const Json* v = s->get("bytes")) p.bytes = int64_t(v->number);
             if (p.bytes <= 0 || p.sha.size() != 64 || !safe(p.url))
                 throw std::runtime_error("the entry of " + o.id + " in the list of models is damaged");
             Source::recover(folder + "/" + p.file, p.bytes);
-            o.scout = std::make_shared<const Offer>(std::move(p));
+            *other = std::make_shared<const Offer>(std::move(p));
         }
         offers.push_back(std::move(o));
     }
@@ -120,7 +122,8 @@ void Library::get(const std::string& id, int64_t disk) {
     const Offer* const o = find(id);
     if (!o) throw std::invalid_argument("there is no model with the name " + id);
     std::lock_guard<std::mutex> g(lock);
-    if (o->scout) begin(*o->scout, 0);
+    for (const Offer* const p : o->others())
+        if (p) begin(*p, 0);
     begin(*o, disk);
 }
 
@@ -189,7 +192,8 @@ void Library::stop(const std::string& id) {
     if (!o) return;
     std::lock_guard<std::mutex> g(lock);
     end(o->file);
-    if (o->scout) end(o->scout->file);
+    for (const Offer* const p : o->others())
+        if (p) end(p->file);
 }
 
 void Library::end(const std::string& file) {
@@ -209,10 +213,12 @@ void Library::remove(const std::string& file) {
     Source::discard(path);
     const bool a = !unlink(path.c_str()), b = !unlink((path + ".part").c_str()), c = !unlink(Slim::place(path).c_str());
     unlink(Habits::place(path).c_str());
-    const std::string scout = path.substr(0, path.size() - 6) + ".scout";
-    Source::discard(scout);
-    unlink(scout.c_str());
-    unlink((scout + ".part").c_str());
+    for (const char* const ending : {"scout", "eyes"}) {
+        const std::string other = path.substr(0, path.size() - 5) + ending;
+        Source::discard(other);
+        unlink(other.c_str());
+        unlink((other + ".part").c_str());
+    }
     if (!a && !b && !c) throw std::invalid_argument("there is no such file, or it cannot be deleted");
 }
 
@@ -282,9 +288,10 @@ std::string Library::describe() {
                 if (n.wish.kind[k] > 0) s += (s.back() == '[' ? "" : ",") + quote(Kinds::names()[k]);
             s += "]";
         }
-        if (o.scout) {
-            const Now p = now(*o.scout);
-            s += ",\"scout\":{\"bytes\":" + std::to_string(o.scout->bytes) + ",\"state\":\"" + STATE[p.state] + "\",\"done\":" + std::to_string(p.done) +
+        for (const Offer* const other : o.others()) {
+            if (!other) continue;
+            const Now p = now(*other);
+            s += (other == o.scout.get() ? ",\"scout\":{\"bytes\":" : ",\"eyes\":{\"bytes\":") + std::to_string(other->bytes) + ",\"state\":\"" + STATE[p.state] + "\",\"done\":" + std::to_string(p.done) +
                  (p.error.empty() ? "" : ",\"error\":" + quote(p.error)) + "}";
         }
         s += (n.dry ? ",\"dry\":true" : "") + (n.error.empty() ? "" : ",\"error\":" + quote(n.error)) + "}";

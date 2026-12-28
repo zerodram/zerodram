@@ -43,7 +43,7 @@ EXTRACTS = r'''
 # Conversations without a browser and without a model: the server is a stand-in that writes the same notes every time.
 AROUND = r'''
 const window = {}, document = {documentElement: {}}, sessionStorage = {getItem: () => ''}, localStorage = {getItem: () => null, setItem() {}}, indexedDB = {open: () => ({})}, log = {};
-const [foresee, awake, folded] = Array(3).fill(() => {});
+const [foresee, awake, folded] = Array(3).fill(() => {}), printed = async x => x, small = async () => '';
 let early = null;
 '''
 COMPRESS = r'''
@@ -94,6 +94,69 @@ COMPRESS = r'''
 })();
 '''
 # Files and a question: what goes with it, and what is done bit by bit.
+SIGHT = r'''
+(async () => {
+  const {names, picture, note} = JSON.parse(require('fs').readFileSync(0)), calls = [], none = new AbortController().signal, x = fresh();
+  let known = false;
+  globalThis.fetch = async (path, o) => {
+    calls.push(path);
+    if (path === '/see') return (known = true), new Response(JSON.stringify({name: names[1], fine: false}));
+    calls.push(JSON.parse(o.body).messages);
+    return known ? new Response('{}') : new Response(JSON.stringify({error: {message: 'not seen', code: 'unknown_picture'}}), {status: 409});
+  };
+  engine = {settings: {context: 65536, eyes: true}, model: {file: 'a', thoughts: 'choice'}};
+  photos.set('p', new Blob(['P6']));
+  const n = put(x, x.at, 'user', question(x, x.at, 'What is the total?', [picture, note])), ask = () => remembered(x, n.id, none, () => call('/v1/chat/completions', {messages: history(x, n.id)}));
+  await seek(x, n, none);
+  await ask();
+  const size = weigh([picture]), chances = [chance(x, n.id)];
+  engine.settings.eyes = false;
+  bundles = new WeakMap();
+  await call('/v1/chat/completions', {messages: history(x, n.id)});
+  engine.settings.eyes = true;
+  settings.think = false;
+  console.log(JSON.stringify({calls, size, chances: [...chances, chance(x, n.id)], saved: bare(said(n)).includes('\0')}));
+})();
+'''
+LEAVES = r'''
+(async () => {
+  const {file, plain, asked} = JSON.parse(require('fs').readFileSync(0)), none = new AbortController().signal, out = {wanted: asked.map(depicts), rounds: []}, x = fresh();
+  let shown = 0, gone = false;
+  globalThis.fetch = async (path, o) => {
+    if (path === '/read/page') return calls.push(+o.headers['X-Page']), gone ? new Response('{"error": {"message": "gone"}}', {status: 400}) : new Response(new Blob(['picture'], {type: 'image/jpeg'}));
+    if (path === '/see') return calls.push('see ' + o.headers['X-Most']), new Response(JSON.stringify({name: `zerodram:5x6-${String(++shown).padStart(16, '0')}`, fine: true}));
+    throw new Error(path);
+  };
+  let calls = [];
+  engine = {settings: {context: 65536, eyes: true}, model: {file: 'a', thoughts: 'choice'}};
+  originals.set(file, new File(['%PDF'], file.name));
+  const ask = async (text, own = [], more) => {
+    calls = [];
+    const n = put(x, x.at, 'user', {...question(x, x.at, text, own), ...more});
+    const problem = await seek(x, n, none).then(() => '', e => e.message);
+    out.rounds.push({calls, problem, files: (n.files || []).map(f => f.name), titles: (n.parts || []).filter(p => !p.file.picture).flatMap(p => [...new Set(passages(p.file).filter(i => p.ids.includes(i.id)).map(i => i.title))]), said: said(n), pictures: area(said(n))});
+    put(x, n.id, 'assistant', {text: 'Yes.'});
+    return n.id;
+  };
+  await ask('Explain page 12.', [file]);
+  await ask('What does the figure about the lamp show?');
+  const keeper = await ask('How many goats did the keeper have?');
+  await ask('Now look at the figures, too.', [], {look: keeper});
+  await ask('And what is drawn on page 12?');
+  gone = true;
+  await ask('Explain page 13.');
+  await ask('Now look at the figures, too.', [], {look: await ask('What was painted by the brother?')});
+  gone = false;
+  engine.settings.eyes = false;
+  await ask('Explain page 14.');
+  engine.settings.eyes = true;
+  await ask('What does it say?', [plain]);
+  originals.set(plain, new File(['%PDF'], plain.name));
+  x.at = 0;
+  await ask('What does it say?', [plain]);
+  console.log(JSON.stringify(out));
+})();
+'''
 READ = r'''
 (async () => {
   const {file, little, wishes} = JSON.parse(require('fs').readFileSync(0)), out = {wishes: wishes.map(wish)}, all = passages(file).map(p => p.id), none = new AbortController().signal;
@@ -134,7 +197,8 @@ SOBER = r'''
 const plain = x => sober(x, x.at), one = s => { const x = fresh(); put(x, x.at, 'user', {text: s}); return x; }, more = one('hi');
 put(more, more.at, 'assistant', {text: '\u{1F600}'});
 put(more, more.at, 'user', {text: 'go on'});
-console.log(JSON.stringify([...JSON.parse(require('fs').readFileSync(0)).map(s => plain(one(s))), plain(more)]));
+const all = JSON.parse(require('fs').readFileSync(0));
+console.log(JSON.stringify([...all.map(s => plain(one(s))), plain(more), ...all.map(s => { const x = one(s); return latin(x, x.at); })]));
 '''
 CASES = [
     # text
@@ -168,9 +232,14 @@ CASES = [
     ('$5 and $10', 'p($5 and $10)'),
     ('$x_i^2 \\le \\frac{1}{2}$', 'p(math(mrow(msubsup(mi(x)mi(i)mn(2))mo(≤)mfrac(mn(1)mn(2)))))'),
     ('\\(\\sqrt[3]{x}\\)', 'p(math(mrow(mroot(mi(x)mn(3)))))'),
-    ('$$\n\\sum_{k=1}^n k\n$$', 'div.class=scroll(math.display=block(mrow(munderover(mo(∑)mrow(mi(k)mo(=)mn(1))mi(n))mi(k))))'),
+    ('$$\n\\sum_{k=1}^n k\n$$', 'div.class=scroll(math.display=block(mrow(munderover(mo(∑)mrow(mi(k)mo.lspace=0.rspace=0(=)mn(1))mi(n))mi(k))))'),
     ('\\[ \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix} \\]', 'div.class=scroll(math.display=block(mrow(mrow(mo(()mtable(mtr(mtd(mi(a))mtd(mi(b)))mtr(mtd(mi(c))mtd(mi(d))))mo())))))'),
-    ('$\\unknown{x}$ $\\frac{1}$ ${$', 'p(code(\\unknown{x}) code(\\frac{1}) code({))'),
+    ('$\\unknown{x}$ $\\frac{1}$ ${$', 'p(math(mrow(mi(unknown)mi(x))) code(\\frac{1}) code({))'),
+    ('$A \\xrightarrow[\\Delta]{H^+} B \\rightleftharpoons C$', 'p(math(mrow(mi(A)munderover(mo(→)mpadded.width=+.8em.lspace=.4em(mi.mathvariant=normal(Δ))mpadded.width=+.8em.lspace=.4em(msup(mi(H)mo.lspace=0.rspace=0(+))))mi(B)mo(⇌)mi(C))))'),
+    ('$\\underbrace{a}_{n} \\overset{b}{c} {\\rm d}x \\pmod{n}$', 'p(math(mrow(munder(munder(mi(a)mo(⏟))mi(n))mover(mi(c)mi(b))mrow(mrow()mi.mathvariant=normal(d))mi(x)'
+     'mrow(mspace.width=.5em()mo(()mi(mod)mspace.width=.3em()mi(n)mo())))))'),
+    ('$\\ce{2H2 + O^2- <=> H3C-H}$', 'p(math(mrow(mrow(mn(2)mspace.width=.17em()msub(mi.mathvariant=normal(H)mn(2))mo(+)msup(mi.mathvariant=normal(O)mrow(mn(2)mo.lspace=0.rspace=0(−)))mo(⇌)'
+     'msub(mi.mathvariant=normal(H)mn(3))mi.mathvariant=normal(C)mo(−)mi.mathvariant=normal(H)))))'),
     # code, also while it is being written
     ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
      'span.class=k(return) span.class=s("a"))))'),
@@ -182,6 +251,11 @@ def page():
     text = FILE.read_text()
     assert text.startswith('R"page(<!doctype html>') and text.endswith('</html>\n)page"\n') and text.count(')page"') == 1
     return text[7:-8]
+
+GROWING = r'''
+const text = s => blocks(s.split('\n')).map(([, make]) => make().textContent).join('').replace(/\s+/g, ' ');
+console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => [text(s), Array.from({length: s.length + 1}, (_, i) => text(growing(s.slice(0, i))))])));
+'''
 
 
 class Page(unittest.TestCase):
@@ -215,7 +289,8 @@ class Page(unittest.TestCase):
         """Answers have none, unless somebody asks for them."""
         without = ['Hi!', 'Answer without emojis, please', 'rispondi senza emoji', 'Non usare troppe emoji', "Don't use any emoji.", 'smile at the camera']
         wanted = ['Write five emojis for a birthday', 'Aggiungi qualche faccina', 'Non ti capisco. Usa le emoji!', 'What does this emoji mean?']
-        self.assertEqual(self.run_script(SOBER, without + wanted, True), [True] * len(without) + [False] * len(wanted) + [True])
+        self.assertEqual(self.run_script(SOBER, without + wanted, True), [True] * len(without) + [False] * len(wanted) + [True] * (1 + len(without + wanted)))
+        self.assertEqual(self.run_script(SOBER, ['How do I say hello in Japanese?', 'Come si scrive ciao in cinese?', 'Traduci questo'], True)[-3:], [False] * 3)  # letters of other scripts
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_long_files(self):
@@ -281,6 +356,59 @@ class Page(unittest.TestCase):
         self.assertEqual(sorted(five['ids'] + five['rest']), out['all'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_pictures(self):
+        """A model that sees gets the picture itself, and once more if it does not remember it. Others get what was recognised in it."""
+        names = ['zerodram:%dx%d-%016x' % x for x in ((3, 4, 1), (5, 6, 2))]
+        picture = dict(name='bill.png', picture=True, photo='p', pages=1, list=[['page 1', 'Total 42 euro']], sight=dict(name=names[0], fine=False))
+        note = dict(name='note.txt', list=[['', 'Pay it on Monday.']])
+        out = self.run_script(SIGHT, dict(names=names, picture=picture, note=note), True)
+        paths, asked = [c for c in out['calls'] if isinstance(c, str)], [c for c in out['calls'] if not isinstance(c, str)]
+        self.assertEqual(paths, ['/v1/chat/completions', '/see'] + ['/v1/chat/completions'] * 2)
+        for name, messages in zip(names, asked):
+            before, seen, after = messages[-1]['content']
+            self.assertEqual(seen, dict(type='image_url', image_url=dict(url=name)))
+            self.assertIn('bill.png', before['text'])
+            self.assertTrue('Pay it on Monday.' in after['text'] and after['text'].endswith('What is the total?'), after)
+            self.assertNotIn('Total 42', before['text'] + after['text'])
+        blind = asked[2][-1]['content']
+        self.assertTrue('Total 42 euro' in blind and 'cannot see' in blind and 'Pay it on Monday.' in blind and 'zerodram:' not in blind, blind)
+        self.assertGreaterEqual(out['size'], 12)
+        self.assertEqual(out['chances'], [.6, .3])  # with thoughts, and without
+        self.assertFalse(out['saved'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_pages_with_figures(self):
+        """A model that sees gets the pages of a PDF themselves if somebody asks for what is drawn there, or names a page."""
+        rng = random.Random(5)
+        words = [''.join(rng.choice('bcdfglmnprst') + rng.choice('aeiou') for _ in range(rng.randint(2, 4))) for _ in range(700)]
+        pages = [' '.join(rng.choice(words) for _ in range(150)) + '.' for _ in range(40)]
+        for i, s in ((11, 'The tower has nine floors.'), (22, 'Figure 4 shows the lamp and its mirror.'), (30, 'The keeper had seven goats.'), (35, 'The brother painted the door.')):
+            pages[i] += ' ' + s
+        document = lambda name, pages: dict(name=name, pages=len(pages), list=[[f'page {i + 1}', p] for i, p in enumerate(pages)])
+        asked = {'What does the picture show?': True, 'Spiegami la figura 3': True, 'Cosa c\'è a pagina 7?': True, 'Descrivi fig. 2': True, 'Come funziona la fotosintesi?': False,
+                 'Can you figure out the answer?': False, 'Immagina di essere un re': False, 'What is a lamp?': False}
+        out = self.run_script(LEAVES, dict(file=document('guide.pdf', pages), plain=document('note.pdf', ['Two lamps.', 'And a door.']), asked=list(asked)), True)
+        self.assertEqual(out['wanted'], list(asked.values()))
+        page, figure, keeper, look, again, gone, brother, lost, blind, text, short = out['rounds']
+        self.assertEqual(page['calls'], [12, 'see 784'])
+        self.assertEqual((page['files'], page['titles']), (['guide.pdf', 'guide.pdf, page 12'], ['page 1', 'page 12']))  # it is about this page only
+        self.assertIn('nine floors', page['said'])
+        self.assertIn('<picture name="guide.pdf, page 12">', page['said'])
+        self.assertEqual(page['pictures'], 32)
+        self.assertNotIn('very small', page['said'])  # its text is there already
+        self.assertIn(23, figure['calls'])
+        self.assertLessEqual(len(figure['files']), 2)
+        self.assertEqual((keeper['calls'], keeper['files']), ([], []))  # nobody has asked for a picture
+        self.assertIn('seven goats', keeper['said'])
+        self.assertEqual((look['calls'][0], look['titles'], look['problem']), (31, [], ''))
+        self.assertGreaterEqual(look['pictures'], 32)
+        self.assertEqual((again['calls'], again['pictures']), ([], 0))  # the model has seen it
+        self.assertEqual((gone['calls'], gone['files'], gone['titles'], gone['problem']), ([13], [], ['page 13'], ''))  # the text alone will do,
+        self.assertEqual((brother['problem'], lost['problem'], lost['pictures']), ('', 'gone', 0))  # but not if somebody wants to see them
+        self.assertEqual((blind['calls'], blind['titles']), ([], ['page 14']))
+        self.assertEqual((text['calls'], short['calls'][:2]), ([], [1, 2]))  # there cannot be much but drawings
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_compression(self):
         """Notes take the place of the old messages for the model. The conversation itself stays as it is."""
         rng = random.Random(2)
@@ -324,6 +452,20 @@ class Page(unittest.TestCase):
         self.assertLess(out['after'][0], 1024 / 2)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_growing(self):
+        """An answer is shown while it is written. No mark is seen that means something, and nothing that goes away again."""
+        texts = ['The **light phase** makes `ATP`, and $E = h\\nu$ in *little* time costs 5$ or $7, so \\(x^2\\) ends, ~~no~~ **yes** [1]. See [here](https://a.it/b_c), [2].',
+                 '# Title\n\n- **one**: a\n- two\n  - deeper *still*\n\n1. first\n2. second `a*b`\n\n> **quoted**\n\n---\n\n2024 was a year. 12. No', '2 * 3 * 4 = 24, a_b_c ** 2 and __init__',
+                 'It is $6CO_2 + 6H_2O \\rightarrow C_6H_{12}O_6$ at $25 \\text{ C}$, for $10^{-7}$ or $20 a month, |x| = 3.\n\n'
+                 '$$\\Delta G = \\left(\\frac{\\partial H}{\\partial T}\\right)_p - \\sqrt{2}\\sum_{i=1}^n x_i$$\n\n| $T$ | **Name of it** |\n| :--- | ---: |\n| $\\alpha$ | $1$ |',
+                 'Look 🧪:\n\n| Name | Mass |\n|---|---:|\n| **H** | `1` |\n| He | $4$ |\n\nEnd.', 'So\n\n```python\nx = "**a🧪**" # `b`\n```\n\nand\n\n$$\n\\frac{a}{b}\n$$\n\n\\[a = b\\]\n\nend']
+        for source, (whole, shown) in zip(texts, self.run_script(GROWING, texts)):
+            self.assertEqual(shown[-1], whole)
+            for i, s in enumerate(shown):
+                self.assertTrue(whole.startswith(s.strip()), (source[:i], s))
+            late = max(i - max(j for j in range(i + 1) if shown[j] != shown[j - 1] or not j) for i in range(len(shown)))
+            self.assertLess(late, 32)  # letters that nobody sees yet
+
     def test_text(self):
         out = self.run_script(END, [c for c, _ in CASES])
         for (text, want), got in zip(CASES, out['answers']):

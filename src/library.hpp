@@ -2,6 +2,7 @@
 #pragma once
 #include "slim.hpp"
 #include "source.hpp"
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -16,7 +17,9 @@ struct Offer {
     int64_t bytes = 0;
     int64_t experts = 0; // 0: it needs its whole file
     std::string card;    // the whole entry of the catalogue, as JSON without the braces
-    std::shared_ptr<const Offer> scout; // a small file that makes it faster, see zd_scout. It comes with the model, and leaves with it
+    // Small files that come with the model and leave with it: one makes it faster, see zd_scout, and one lets it see, see zd_eye.
+    std::shared_ptr<const Offer> scout{}, eyes{};
+    std::array<const Offer*, 2> others() const { return {scout.get(), eyes.get()}; } // null: there is none
 };
 
 class Library {
@@ -42,7 +45,7 @@ public:
     explicit Library(std::string folder);
     ~Library(); // stops the downloads. What has arrived stays, and the next time goes on from there
 
-    // Begins a download, or goes on with it, and with that of its scout. disk: at most so many bytes of the file stay on the disk. 0: all of them, or as
+    // Begins a download, or goes on with it, and with those of its small files. disk: at most so many bytes of the file stay on the disk. 0: all of them, or as
     // many as there is room for. With a limit, a complete file loses the experts that are used least; nobody may have it
     // open. Throws std::invalid_argument if there is no such model.
     void get(const std::string& id, int64_t disk = 0);

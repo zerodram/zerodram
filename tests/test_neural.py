@@ -40,6 +40,9 @@ READ = '''
 import os, sys, numpy as np, zerodram as zd
 ids = np.load(sys.argv[2]).tolist()
 with zd.Model(sys.argv[1], 3, int(sys.argv[4]), int(sys.argv[5])) as m, m.session(len(ids)) as s:
+    for name in sys.argv[6:]:
+        v = np.load(name)
+        m.picture(v.reshape(-1, v.shape[-1]), *v.shape[:2])
     first, last = ids[:-8], ids[-8:]
     out = [s.append(first)] + [s.append([i]) for i in last]
     s.rewind(len(first) - 30)  # another end, from a state that it has kept: the processor does it
@@ -75,7 +78,7 @@ class Neural(unittest.TestCase):
     def tearDownClass(cls):
         cls.folder.cleanup()
 
-    def read(self, name, ids, flags=NEURAL, memory=0, library=None, **more):
+    def read(self, name, ids, flags=NEURAL, memory=0, library=None, pictures=(), **more):
         """The states, and how many rows the engine has helped with."""
         np.save(self.path / 'ids.npy', ids)
         env = dict(os.environ, **more)
@@ -83,7 +86,7 @@ class Neural(unittest.TestCase):
         if library:
             env['ZERODRAM_NEURAL'] = str(library)
         r = subprocess.run([sys.executable, self.path / 'read.py', self.path / f'{name}.zdram', self.path / 'ids.npy', self.path / 'out.npy',
-                            str(flags), str(memory)], env=env, capture_output=True, text=True)
+                            str(flags), str(memory), *pictures], env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         return np.load(self.path / 'out.npy'), int(r.stdout)
 
@@ -101,6 +104,23 @@ class Neural(unittest.TestCase):
                     self.assertLess(np.median(largest_error(got, want)), .2 if name in DEEP else .1)
                     again, _ = self.read(name, ids, memory=memory, library=self.loops)
                     self.assertTrue(np.array_equal(got, again))
+
+    def test_pictures(self):
+        """Pictures among the tokens, as many as in a text with figures."""
+        for name in 'mixed', 'wide':
+            shapes, ids, files = ((30, 34), (9, 7), (16, 16)), [], []
+            with zd.Model(self.path / f'{name}.zdram') as m:
+                rng = np.random.default_rng(3)
+                for i, (rows, columns) in enumerate(shapes):
+                    v = 3 * rng.normal(size=(rows, columns, m.dim)).astype('f')
+                    files.append(self.path / f'picture{i}.npy')
+                    np.save(files[-1], v)
+                    ids += [*tokens(i, 300), *m.picture(v.reshape(-1, m.dim), rows, columns).ids]
+            ids = np.array([*ids, *tokens(9, LONG + 8 - len(ids))])
+            want, _ = self.read(name, ids, 0, library=self.loops, pictures=files)
+            got, rows = self.read(name, ids, library=self.loops, pictures=files)
+            self.assertEqual(rows, LONG)
+            self.assertLess(np.median(largest_error(got, want)), .1)
 
     def test_short(self):
         """Texts of a page or two. The processor computes the experts that few of their tokens need, and reads still shorter texts alone."""

@@ -96,6 +96,9 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: r
 .file .small { display: block; font-size: 12px; }
 .file svg.i { color: var(--dim); }
 .file img { width: 38px; height: 38px; object-fit: cover; border-radius: 7px; margin: -2px 0 -2px -4px; }
+.file.photo { padding: 0; border: 0; background: none; border-radius: 14px; }
+.file.photo img { width: auto; height: auto; max-width: 100%; max-height: 240px; margin: 0; border-radius: 14px; }
+.in img.whole { display: block; max-width: 100%; max-height: 60dvh; margin: 0 auto; border-radius: 10px; }
 .file .icon { width: 24px; height: 24px; }
 .file .icon svg.i { width: 14px; height: 14px; }
 .file .track { margin-top: 5px; }
@@ -126,9 +129,11 @@ button.file:hover { border-color: var(--dim); }
 }
 .busy { display: inline-flex; align-items: center; gap: 11px; padding: 5px 0; }
 .busy > span:last-child { animation: come .5s 1.2s both; }
+#go.soon { opacity: .6; animation: wait .8s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: .3; } }
 @keyframes come { from { opacity: 0; } }
 @keyframes slide { from { transform: translateX(-20%); } to { transform: translateX(215%); } }
-@media (prefers-reduced-motion: reduce) { *, .spin i, .track.busy i, .busy > span:last-child { animation: none; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, .spin i, .track.busy i, .busy > span:last-child, #go.soon { animation: none; transition: none !important; } }
 
 details.thoughts { border-left: 2px solid var(--line); padding: 1px 0 1px 14px; margin: 4px 0 12px; color: var(--dim); }
 details.thoughts .text { font: 14.5px/1.6 var(--sans); }
@@ -160,7 +165,9 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .code .c { color: var(--dim); font-style: italic; }
 :root[data-look=light] .code .s { color: #8a4b12; } :root[data-look=light] .code .n { color: #2f4f86; }
 math { font: 1.08em "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math; }
-math[display=block] { margin: .8em 0; overflow-x: auto; overflow-y: hidden; }
+math[display=block] { margin: 0; padding: .55em 0 .35em; overflow-x: auto; overflow-y: hidden; }
+math .boxed { border: 1px solid; padding: .3em .45em; }
+math .gone { background: linear-gradient(to top right, transparent calc(50% - .7px), currentColor calc(50% - .7px), currentColor calc(50% + .7px), transparent calc(50% + .7px)); }
 
 /* nothing written yet: the question stands in the middle */
 main.empty { justify-content: center; }
@@ -390,6 +397,7 @@ const WORDS = {
     localhint: '{0} of {1} are on the disk. This way only they are used: for when there is no network. The answers are worse than those of the whole model.',
     already: 'You can use it already. What is missing comes when it is needed, so it is slow until the download is complete.',
     swift: 'One more small file ({0}) lets this model write faster, with the same answers.', swiftly: 'The file that makes it faster: {0} of {1}',
+    sight: 'With one more small file ({0}) this model can see pictures.', sightly: 'The file for seeing pictures: {0} of {1}',
     needs: '{0} on the disk · works from {1} of memory, {2} is better',
     begin: 'Choose your first model',
     beginhint: 'It is downloaded once. From then on everything works without the internet.',
@@ -404,10 +412,12 @@ const WORDS = {
     about: 'about {0} tokens',
     sees: 'What the model reads',
     seen: 'Recognised on this computer. The model reads this text; it does not see the picture itself.',
+    looks: 'The model sees this picture.', letters: 'The model sees this picture. It has very small writing, so the model also reads what this computer has recognised:', looking: 'Looking at the picture',
     nothing: 'No text was found in this file.',
     noreader: '{0}: only text files can be read here.',
     lengthy: 'These files are long, about {0} tokens. With every question the model reads the passages that have most to do with it.', entire: 'Read all of it', entirely: 'It takes about {0}, once',
     some: 'Written from the passages that say most, so that you need not wait.', wholly: 'Answer again with all of the text', reread: 'Now read all the rest and answer again.',
+    sheet: '{0}, page {1}', figures: 'Look at the figures, too', figureshint: 'So far the model has only read the text of the pages.', relook: 'Now look at the figures of those pages, too, and complete your answer.',
     gave: 'The model read {0} passages', gaveone: 'The model read 1 passage', onpages: 'pages {0}',
     gavehint: 'These are the passages that have most to do with the question. The rest of the file, or of the compressed chat, was not read again.',
     stopped: 'Paused',
@@ -468,6 +478,7 @@ const WORDS = {
     localhint: 'Sul disco ci sono {0} di {1}. Così si usa solo questa parte: serve quando manca la rete. Le risposte sono peggiori di quelle del modello intero.',
     already: 'Puoi già usarlo. Quello che manca arriva quando serve, quindi è lento finché non è completo.',
     swift: 'Un altro piccolo file ({0}) fa scrivere questo modello più in fretta, con le stesse risposte.', swiftly: 'Il file che lo rende più veloce: {0} di {1}',
+    sight: 'Con un altro piccolo file ({0}) questo modello può vedere le immagini.', sightly: 'Il file per vedere le immagini: {0} di {1}',
     needs: '{0} sul disco · funziona da {1} di memoria, meglio con {2}',
     begin: 'Scegli il tuo primo modello',
     beginhint: 'Si scarica una volta sola. Da quel momento funziona tutto senza internet.',
@@ -482,10 +493,12 @@ const WORDS = {
     about: 'circa {0} token',
     sees: 'Quello che legge il modello',
     seen: 'Riconosciuto su questo computer. Il modello legge questo testo, non vede l\'immagine.',
+    looks: 'Il modello vede questa immagine.', letters: 'Il modello vede questa immagine. Le scritte sono molto piccole, quindi legge anche quello che ha riconosciuto questo computer:', looking: 'Guardo l\'immagine',
     nothing: 'In questo file non c\'è testo riconoscibile.',
     noreader: '{0}: qui si possono leggere solo file di testo.',
     lengthy: 'I file sono lunghi, circa {0} token. Per ogni domanda il modello legge i passi che c\'entrano di più.', entire: 'Leggili tutti', entirely: 'Ci vogliono circa {0}, una volta sola',
     some: 'Scritto dai passi che dicono di più, per non farti aspettare.', wholly: 'Rispondi di nuovo con tutto il testo', reread: 'Ora leggi tutto il resto e rispondi di nuovo.',
+    sheet: '{0}, pagina {1}', figures: 'Guarda anche le figure', figureshint: 'Finora il modello ha letto solo il testo delle pagine.', relook: 'Ora guarda anche le figure di quelle pagine e completa la risposta.',
     gave: 'Il modello ha letto {0} passi', gaveone: 'Il modello ha letto 1 passo', onpages: 'pagine {0}',
     gavehint: 'Questi sono i passi che c\'entrano di più con la domanda. Il resto del file, o della chat compressa, non è stato riletto.',
     stopped: 'In pausa',
@@ -557,18 +570,33 @@ const mm = (tag, props, ...inner) => {
 const pairs = s => Object.fromEntries(s.trim().split(/\s+/).map(x => x.split('=')));
 const LETTERS = pairs(`alpha=α beta=β gamma=γ delta=δ epsilon=ϵ varepsilon=ε zeta=ζ eta=η theta=θ vartheta=ϑ iota=ι kappa=κ lambda=λ mu=μ nu=ν
   xi=ξ pi=π rho=ρ sigma=σ tau=τ upsilon=υ phi=ϕ varphi=φ chi=χ psi=ψ omega=ω Gamma=Γ Delta=Δ Theta=Θ Lambda=Λ Xi=Ξ Pi=Π Sigma=Σ
-  Phi=Φ Psi=Ψ Omega=Ω infty=∞ partial=∂ nabla=∇ hbar=ℏ ell=ℓ emptyset=∅ varnothing=∅ Re=ℜ Im=ℑ aleph=ℵ angle=∠ triangle=△ degree=°`);
+  Phi=Φ Psi=Ψ Omega=Ω infty=∞ partial=∂ nabla=∇ hbar=ℏ ell=ℓ emptyset=∅ varnothing=∅ Re=ℜ Im=ℑ aleph=ℵ angle=∠ triangle=△ degree=° omicron=ο varpi=ϖ varrho=ϱ
+  varsigma=ς varkappa=ϰ Upsilon=Υ hslash=ℏ wp=℘ imath=ı jmath=ȷ beth=ℶ measuredangle=∡ AA=Å angstrom=Å ohm=Ω celsius=°C textdegree=°
+  checkmark=✓ square=□ Box=□ blacksquare=■ Diamond=◇ lozenge=◊ bigstar=★ bigcirc=◯ blacktriangle=▲ euro=€ pounds=£ yen=¥ copyright=© S=§ P=¶`);
 const SIGNS = pairs(`times=× cdot=⋅ div=÷ pm=± mp=∓ ast=∗ star=⋆ circ=∘ bullet=∙ oplus=⊕ otimes=⊗ leq=≤ le=≤ geq=≥ ge=≥ neq=≠ ne=≠ approx=≈
   equiv=≡ sim=∼ simeq=≃ cong=≅ propto=∝ ll=≪ gg=≫ in=∈ notin=∉ ni=∋ subset=⊂ subseteq=⊆ supset=⊃ supseteq=⊇ cup=∪ cap=∩ setminus=∖
   forall=∀ exists=∃ neg=¬ lnot=¬ land=∧ wedge=∧ lor=∨ vee=∨ to=→ rightarrow=→ leftarrow=← leftrightarrow=↔ Rightarrow=⇒ Leftarrow=⇐
   Leftrightarrow=⇔ iff=⟺ implies=⟹ mapsto=↦ longrightarrow=⟶ uparrow=↑ downarrow=↓ mid=∣ parallel=∥ perp=⊥ ldots=… dots=… cdots=⋯
-  vdots=⋮ ddots=⋱ langle=⟨ rangle=⟩ lfloor=⌊ rfloor=⌋ lceil=⌈ rceil=⌉ prime=′ therefore=∴ because=∵ vdash=⊢ models=⊨ lbrace={ rbrace=}`);
-const LARGE = pairs('sum=∑ prod=∏ coprod=∐ int=∫ iint=∬ iiint=∭ oint=∮ bigcup=⋃ bigcap=⋂ bigoplus=⨁ bigotimes=⨂');
-const ABOVE = pairs('hat=^ widehat=^ bar=¯ overline=¯ vec=→ dot=˙ ddot=¨ tilde=~ widetilde=~ overrightarrow=→');
-const NAMES = new Set('sin cos tan cot sec csc arcsin arccos arctan sinh cosh tanh log ln lg exp lim max min sup inf det dim ker gcd deg arg Pr mod'.split(' '));
-const FONTS = {mathbf: 'bold', boldsymbol: 'bold', bm: 'bold', mathbb: 'double-struck', mathcal: 'script', mathfrak: 'fraktur', mathit: 'italic', mathrm: 'normal'};
-const SPACES = {',': '.17em', ':': '.22em', ';': '.28em', '!': '-.17em', ' ': '.3em', quad: '1em', qquad: '2em', thinspace: '.17em'};
-const BASES = {bold: [0x1d400, 0x1d41a, 0x1d7ce], 'double-struck': [0x1d538, 0x1d552, 0x1d7d8], script: [0x1d49c, 0x1d4b6], fraktur: [0x1d504, 0x1d51e]};
+  vdots=⋮ ddots=⋱ langle=⟨ rangle=⟩ lfloor=⌊ rfloor=⌋ lceil=⌈ rceil=⌉ prime=′ therefore=∴ because=∵ vdash=⊢ models=⊨ lbrace={ rbrace=}
+  rightleftharpoons=⇌ leftrightharpoons=⇋ longleftarrow=⟵ longleftrightarrow=⟷ Longrightarrow=⟹ Longleftarrow=⟸ Longleftrightarrow=⟺
+  Uparrow=⇑ Downarrow=⇓ updownarrow=↕ Updownarrow=⇕ nearrow=↗ searrow=↘ swarrow=↙ nwarrow=↖ hookrightarrow=↪ hookleftarrow=↩ gets=←
+  rightharpoonup=⇀ rightharpoondown=⇁ leftharpoonup=↼ leftharpoondown=↽ leadsto=⇝ rightsquigarrow=⇝ rightrightarrows=⇉ leftrightarrows=⇆
+  rightleftarrows=⇄ ominus=⊖ odot=⊙ oslash=⊘ uplus=⊎ sqcup=⊔ sqcap=⊓ amalg=⨿ ltimes=⋉ rtimes=⋊ bowtie=⋈ centerdot=⋅ cdotp=⋅ ldotp=. diamond=⋄
+  nexists=∄ nmid=∤ nparallel=∦ prec=≺ succ=≻ preceq=⪯ succeq=⪰ asymp=≍ approxeq=≊ doteq=≐ triangleq=≜ coloneqq=≔ nsim=≁ ncong=≇ leqslant=⩽
+  geqslant=⩾ lesssim=≲ gtrsim=≳ nleq=≰ ngeq=≱ nless=≮ ngtr=≯ subsetneq=⊊ supsetneq=⊋ nsubseteq=⊈ sqsubseteq=⊑ sqsupseteq=⊒ smallsetminus=∖
+  complement=∁ top=⊤ bot=⊥ dashv=⊣ vDash=⊨ between=≬ surd=√ smile=⌣ frown=⌢ triangleleft=◃ triangleright=▹ bigtriangleup=△ triangledown=▽
+  dagger=† ddagger=‡ dag=† ddag=‡ clubsuit=♣ diamondsuit=♢ heartsuit=♡ spadesuit=♠ colon=: backslash=\\ lvert=| rvert=| vert=| lVert=‖ rVert=‖
+  Vert=‖ dotsc=… dotsb=⋯ dotsm=⋯ dotsi=⋯`);
+const UPRIGHT = /[|‖⟨⟩⌊⌋⌈⌉{}↑↓↕⇑⇓⇕]/; // these must not get as high as what is beside them
+const LARGE = pairs('sum=∑ prod=∏ coprod=∐ int=∫ iint=∬ iiint=∭ oint=∮ bigcup=⋃ bigcap=⋂ bigoplus=⨁ bigotimes=⨂ bigodot=⨀ bigvee=⋁ bigwedge=⋀ bigsqcup=⨆ biguplus=⨄ oiint=∯');
+const ABOVE = pairs('hat=^ widehat=^ bar=¯ overline=¯ vec=→ dot=˙ ddot=¨ tilde=~ widetilde=~ overrightarrow=→ overleftarrow=← overleftrightarrow=↔ mathring=˚ acute=´ grave=` check=ˇ breve=˘');
+const NAMES = new Set('sin cos tan cot sec csc arcsin arccos arctan sinh cosh tanh coth log ln lg exp lim max min sup inf det dim ker hom gcd deg arg Pr mod'.split(' '));
+const FONTS = {mathbf: 'bold', boldsymbol: 'bold', bm: 'bold', pmb: 'bold', mathbb: 'double-struck', mathcal: 'script', mathscr: 'script', mathfrak: 'fraktur', mathit: 'italic', mathrm: 'normal', mathsf: 'sans', mathtt: 'mono', mathnormal: null};
+const SWITCHES = {rm: 'normal', bf: 'bold', it: 'italic', cal: 'script', sf: 'sans', tt: 'mono'}; // up to the end of the group
+const SPACES = {',': '.17em', ':': '.22em', '>': '.22em', ';': '.28em', '!': '-.17em', ' ': '.3em', quad: '1em', qquad: '2em', enspace: '.5em', thinspace: '.17em', medspace: '.22em', thickspace: '.28em', nobreakspace: '.3em', negthinspace: '-.17em'};
+const LABELLED = pairs('xrightarrow=→ xleftarrow=← xleftrightarrow=↔ xRightarrow=⇒ xLeftarrow=⇐ xLeftrightarrow=⇔ xrightleftharpoons=⇌ xleftrightharpoons=⇋ xmapsto=↦ xhookrightarrow=↪');
+const BRACES = pairs('underbrace=⏟ overbrace=⏞ underbracket=⎵ overbracket=⎴ underparen=⏝ overparen=⏜');
+const BASES = {bold: [0x1d400, 0x1d41a, 0x1d7ce], 'double-struck': [0x1d538, 0x1d552, 0x1d7d8], script: [0x1d49c, 0x1d4b6], fraktur: [0x1d504, 0x1d51e], sans: [0x1d5a0, 0x1d5ba, 0x1d7e2], mono: [0x1d670, 0x1d68a, 0x1d7f6]};
 const HOLES = {'double-struck': {C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ'}, script: {B: 'ℬ', E: 'ℰ', F: 'ℱ', H: 'ℋ', I: 'ℐ', L: 'ℒ', M: 'ℳ', R: 'ℛ', e: 'ℯ', g: 'ℊ', o: 'ℴ'}, fraktur: {C: 'ℭ', H: 'ℌ', I: 'ℑ', R: 'ℜ', Z: 'ℨ'}};
 const styled = (s, font) => [...s].map(c => {
   const base = BASES[font], a = c.charCodeAt(0);
@@ -578,10 +606,30 @@ const styled = (s, font) => [...s].map(c => {
   return String.fromCodePoint(x);
 }).join('');
 
-// LaTeX to MathML. Throws if there is something that it does not know.
-function formula(source, display) {
+// What chemists write, \ce{2H2 + O2 ->[heat] 2H2O}, as LaTeX.
+const chemistry = s => {
+  const ARROW = {'->': 'rightarrow', '<-': 'leftarrow', '<->': 'leftrightarrow', '<-->': 'leftrightarrow'}, out = [];
+  let after = false; // a letter, a bracket or the number that belongs to it
+  for (const [x, arrow, above, below, high, low, letters, number, sign] of s.matchAll(/(<<=>|<=>>|<=>|<-->|<->|->|<-)(?:\[([^\]]*)\])?(?:\[([^\]]*)\])?|\^(?:\{([^}]*)\}?|\S+)|_(?:\{([^}]*)\}?|\S)|\\[a-zA-Z]+|(\p{L}+)|(\d+(?:[.\/]\d+)?)|(\s+[+-]\s+|[+-])|\s+|[\s\S]/gu)) {
+    if (arrow) out.push(above || below ? `\\x${ARROW[arrow] || 'rightleftharpoons'}${below ? `[${chemistry(below)}]` : ''}{${chemistry(above || '')}}` : ARROW[arrow] ? '\\long' + ARROW[arrow] : '\\rightleftharpoons');
+    else if (x[0] === '^') out.push(`^{\\mathrm{${high ?? x.slice(1)}}}`);
+    else if (x[0] === '_') out.push(`_{\\mathrm{${low ?? x.slice(1)}}}`);
+    else if (letters) out.push(`\\mathrm{${letters}}`);
+    else if (number) out.push(after ? `_{${number}}` : number + '\\,');
+    else if (sign && after && sign === x.trim()) out.push(`^{${sign}}`);
+    else out.push(x === '*' || x === '.' ? '\\cdot ' : x + ' ');
+    after = !!letters || (x === ')' || x === ']') || (after && !!number) || x[0] === '_';
+  }
+  return out.join('').replace(/\^\{([+-])\}(?=\\mathrm)/g, '{$1}'); // a bond
+};
+
+// LaTeX to MathML. Names that it does not know stay names. Throws if something is missing. open: it is the beginning of a formula, and what is missing is empty.
+// part: of another one.
+function formula(source, display, open, part) {
   const list = source.match(/\\[a-zA-Z]+|\\[\s\S]|\d+(?:[.,]\d+)*|\s+|[\s\S]/gu) || [];
-  let i = 0, font = null;
+  if (open && list.at(-1)?.[0] === '\\') list.pop(); // a name may get longer
+  let i = 0, font = null, tight = false; // in an index or an exponent
+  const ends = () => { if (!open) throw 0; return mm('mrow', {}); };
   const skip = () => { while (/^\s/.test(list[i] || '')) i++; };
   const row = x => x.length === 1 ? x[0] : mm('mrow', {}, ...x);
   const text = () => { // the plain text of a group
@@ -590,7 +638,7 @@ function formula(source, display) {
     let depth = 0, s = '';
     do {
       const x = list[i++];
-      if (x === undefined) throw 0;
+      if (x === undefined) return ends(), s;
       depth += x === '{' ? 1 : x === '}' ? -1 : 0;
       if (depth && !(x === '{' && depth === 1)) s += x.replace(/^\\(?=[^a-zA-Z])/, '');
     } while (depth);
@@ -607,9 +655,14 @@ function formula(source, display) {
   const fence = () => {
     skip();
     const x = list[i++];
-    return x === '.' ? '' : x[0] === '\\' ? SIGNS[x.slice(1)] || (x === '\\|' ? '‖' : x.slice(1).replace(/^[lr]?vert$/i, '|')) : x;
+    return x === undefined ? (ends(), '') : x === '.' ? '' : x[0] === '\\' ? SIGNS[x.slice(1)] || (x === '\\|' ? '‖' : x.slice(1).replace(/^[lr]?vert$/i, '|')) : x;
   };
-  const operator = (x, more) => mm('mo', {...more}, x);
+  const operator = (x, more) => mm('mo', {...(tight ? {lspace: '0', rspace: '0'} : {}), ...more}, x);
+  const rows = until => { // of a table with one column
+    const out = [];
+    do out.push(many(['\\\\', until])); while (list[i++] === '\\\\');
+    return out.map(r => mm('mtr', {}, mm('mtd', {}, ...r)));
+  };
   function table(kind) {
     if (kind === 'array') text();
     const rows = [[[]]], sides = {pmatrix: '()', bmatrix: '[]', Bmatrix: '{}', vmatrix: '||', Vmatrix: '‖‖', cases: '{'}[kind.replace('*', '')] || '';
@@ -618,8 +671,7 @@ function formula(source, display) {
       const x = list[i++];
       if (x === '&') rows.at(-1).push([]);
       else if (x === '\\\\') rows.push([[]]);
-      else if (x === '\\end') break;
-      else throw 0;
+      else if (x === '\\end' || x === undefined && ends()) break;
     }
     text();
     if (rows.length > 1 && rows.at(-1).length === 1 && !rows.at(-1)[0].length) rows.pop();
@@ -631,20 +683,23 @@ function formula(source, display) {
   function atom() {
     skip();
     const x = list[i++];
-    if (x === undefined) throw 0;
+    if (x === undefined) return ends();
     if (x === '{') {
-      const inner = many(['}']);
+      const old = font, inner = many(['}']);
+      font = old;
       i++;
       return row(inner);
     }
+    if (x === '~') return mm('mspace', {width: '.3em'});
     if (/^\d/.test(x)) return mm('mn', {}, styled(x, font));
     if (/^[\p{L}]/u.test(x)) return mm('mi', font === 'normal' ? {mathvariant: 'normal'} : {}, styled(x, font));
     if (x[0] !== '\\') return operator({'-': '−', '*': '∗', "'": '′'}[x] || x, '()[]|'.includes(x) ? {stretchy: 'false'} : {});
     const c = x.slice(1);
-    if (c in LETTERS) return mm('mi', {}, LETTERS[c]);
+    if (c in LETTERS) return mm('mi', /[Α-Ω]/.test(LETTERS[c]) ? {mathvariant: 'normal'} : {}, LETTERS[c]);
     if (c in LARGE) return operator(LARGE[c], {largeop: 'true', movablelimits: display ? 'false' : 'true'});
-    if (c in SIGNS) return operator(SIGNS[c]);
+    if (c in SIGNS) return operator(SIGNS[c], UPRIGHT.test(SIGNS[c]) ? {stretchy: 'false'} : {});
     if (NAMES.has(c)) return mm('mi', {}, c);
+    if (/^lim(sup|inf)$/.test(c)) return mm('mi', {}, c.replace('m', 'm '));
     if (c in SPACES) return mm('mspace', {width: SPACES[c]});
     if (c in FONTS) {
       const old = font;
@@ -653,7 +708,31 @@ function formula(source, display) {
       font = old;
       return y;
     }
-    if (/^[dtc]?frac$/.test(c)) return mm('mfrac', {}, group(), group());
+    if (c in SWITCHES) return font = SWITCHES[c], mm('mrow', {});
+    if (c in LABELLED) {
+      skip();
+      const below = list[i] === '[' && (i++, row(many([']']))), wide = x => mm('mpadded', {width: '+.8em', lspace: '.4em'}, x);
+      if (below) i++;
+      const above = wide(group()), arrow = operator(LABELLED[c], {stretchy: 'true'});
+      return below ? mm('munderover', {}, arrow, wide(below), above) : mm('mover', {}, arrow, above);
+    }
+    if (c in BRACES) return Object.assign(mm(c[0] === 'u' ? 'munder' : 'mover', {}, group(), operator(BRACES[c], {stretchy: 'true'})), {limits: true});
+    if (/^(overset|stackrel|underset)$/.test(c)) {
+      const mark = group();
+      return mm(c === 'underset' ? 'munder' : 'mover', {}, group(), mark);
+    }
+    if (c === 'substack') return skip(), i++, mm('mtable', {rowspacing: '.1em'}, ...rows('}'));
+    if (c === 'ce') return formula(chemistry(text()), display, open, true);
+    if (c === 'bmod') return mm('mrow', {}, mm('mspace', {width: '.25em'}), mm('mi', {}, 'mod'), mm('mspace', {width: '.25em'}));
+    if (c === 'pmod') return mm('mrow', {}, mm('mspace', {width: '.5em'}), operator('('), mm('mi', {}, 'mod'), mm('mspace', {width: '.3em'}), group(), operator(')'));
+    if (/^[bx]?cancel$/.test(c)) return mm('mrow', {class: 'gone'}, group());
+    if (/^[hv]?phantom$/.test(c)) return mm('mpadded', c[0] === 'v' ? {width: '0'} : c[0] === 'h' ? {height: '0', depth: '0'} : {}, mm('mphantom', {}, group()));
+    if (/^[hm]space$/.test(c)) return mm('mspace', {width: (/^\*?(-?[\d.]+(em|ex|px|pt|cm|mm|in))$/.exec(text().replace(/^\*$/, () => text())) || [, '.3em'])[1]});
+    if (/^(vspace|cline|color)$/.test(c)) return text(), mm('mrow', {}); // colours are those of the page
+    if (c === 'textcolor') return text(), group();
+    if (c === 'rule') return text(), text(), mm('mrow', {});
+    if (/^(math(op|ord|bin|rel|open|close|punct|inner)|ensuremath)$/.test(c)) return group();
+    if (/^([dtc]?|s|nice)frac$/.test(c)) return mm('mfrac', {}, group(), group());
     if (/^[dt]?binom$/.test(c)) return mm('mrow', {}, operator('('), mm('mfrac', {linethickness: '0'}, group(), group()), operator(')'));
     if (c === 'sqrt') {
       skip();
@@ -663,7 +742,8 @@ function formula(source, display) {
       i++;
       return mm('mroot', {}, group(), row(n));
     }
-    if (/^(text|textbf|textit|textrm|mbox|operatorname)$/.test(c)) return mm(c === 'operatorname' ? 'mi' : 'mtext', {}, text().replace(/\s+/g, '\u00a0'));
+    if (c === 'operatorname' && list[i] === '*') i++;
+    if (/^(text(bf|it|rm|sf|tt|sc|sl|md|up|normal)?|mbox|hbox|emph|operatorname)$/.test(c)) return mm(c === 'operatorname' ? 'mi' : 'mtext', {}, text().replace(/\s+/g, '\u00a0'));
     if (c in ABOVE) return mm('mover', {accent: 'true'}, group(), operator(ABOVE[c], {stretchy: /over|wide/.test(c) ? 'true' : 'false'}));
     if (c === 'underline') return mm('munder', {}, group(), operator('_', {stretchy: 'true'}));
     if (c === 'boxed') return mm('mrow', {class: 'boxed'}, group());
@@ -676,41 +756,47 @@ function formula(source, display) {
     if (/^([bB]ig+[lrm]?|middle)$/.test(c)) return operator(fence());
     if (c === 'begin') return table(text());
     if (c === 'not') return operator(atom().textContent + '\u0338');
-    if (/^(displaystyle|textstyle|limits|nolimits|nonumber|notag|hline)$/.test(c)) return mm('mrow', {});
+    if (/^((display|text|script|scriptscript)style|limits|nolimits|nonumber|notag|hline|tiny|(script|footnote|normal)size|small|[lL]arge|LARGE|[hH]uge|allowbreak|strut|mathstrut|[-/])$/.test(c)) return mm('mrow', {});
     if (/^(tag|label)$/.test(c)) return mm('mtext', {}, '\u2003(' + text() + ')');
     if (/^[{}%$#&_|]$/.test(c)) return operator(c === '|' ? '‖' : c, {stretchy: 'false'});
+    if (/^[a-zA-Z]/.test(c)) return mm('mi', {}, c);
     throw 0;
   }
-  function many(ends) {
+  function many(until) {
     const out = [];
     for (;;) {
       skip();
       const x = list[i];
       if (x === undefined) {
-        if (ends.length) throw 0;
+        if (until.length) ends();
         return out;
       }
-      if (ends.includes(x)) return out;
+      if (until.includes(x)) return out;
       if (x === '^' || x === '_') {
         const base = out.pop() || mm('mrow', {}), part = {};
         while (list[i] === '^' || list[i] === '_') {
           const side = list[i++];
+          const was = tight;
+          tight = true;
           part[side] = group();
+          tight = was;
           skip();
         }
-        const over = /^[∑∏∐⋃⋂⨁⨂]$|^(lim|max|min|sup|inf)$/.test(base.textContent) && display, k = (part._ ? 1 : 0) + (part['^'] ? 2 : 0);
+        const over = base.limits || display && /^[∑∏∐⋃⋂⨁⨂⨀⋁⋀⨆⨄]$|^(lim( ?sup| ?inf)?|max|min|sup|inf|arg ?max|arg ?min)$/.test(base.textContent), k = (part._ ? 1 : 0) + (part['^'] ? 2 : 0);
         out.push(mm((over ? [, 'munder', 'mover', 'munderover'] : [, 'msub', 'msup', 'msubsup'])[k], {}, base, ...(part._ ? [part._] : []), ...(part['^'] ? [part['^']] : [])));
       } else out.push(atom());
     }
   }
-  const inner = many([]);
-  return mm('math', display ? {display: 'block'} : {}, mm('mrow', {}, ...inner));
+  const inner = mm('mrow', {}, ...many([]));
+  return part ? inner : mm('math', display ? {display: 'block'} : {}, inner);
 }
+const ON = '\x03'; // stands at the end of a formula that is still being written
 const maths = (source, display) => {
+  const open = source.endsWith(ON), text = open ? source.slice(0, -1) : source;
   try {
-    return formula(source.trim(), display);
+    return formula(text.trim(), display, open);
   } catch {
-    return h('code', {}, source);
+    return h('code', {}, text);
   }
 };
 
@@ -890,6 +976,56 @@ function blocks(lines) {
   return out;
 }
 
+// The beginning of a text that is being written, as it will look: what has been opened is closed, and marks are left out until it is clear what they are.
+const OPENS = /\*\*|\b__|\b_$|`+|\$\$?|\\[([]?|\*(?=[^\s*]|$)|~(?:~(?=\S|$)|$)|\[[^\]]{0,80}\]?$/g;
+// What follows a $ that does not begin a formula: a price, or the rest of a name like $HOME. And what may still become one or the other.
+const PRICE = /^\s|^\d[\d.,]*[)\]!?;:"'»”%]*\s+(?:\p{L}{2,}|\p{L}\s+\p{L}{2,}|\()|(?:^|\s)\p{L}{3,}\s+\p{L}{2,}/u, UNCLEAR = /^[\d.,\s)\]!?;:"'»”%]*(?:\s\p{L}(?:\s\p{L}?)?)?\$?$/u;
+function closed(s) { // of the last line
+  s = s.replace(/(\*\*(?=\S)[^*]*)\*$/, '$1').replace(/\[([^\]]+)\]\([^)\s]*$/, '$1'); // the first half of an end, the words of a link
+  for (let from = 0;;) {
+    INLINE.lastIndex = OPENS.lastIndex = from;
+    const whole = INLINE.exec(s), m = OPENS.exec(s);
+    INLINE.lastIndex = OPENS.lastIndex = 0;
+    if (!m) return s;
+    if (whole && whole.index <= m.index && !/^\\[([]$/.test(whole[0])) {
+      from = whole.index + whole[0].length;
+      continue;
+    }
+    const [mark] = m, before = s.slice(0, m.index), rest = s.slice(from = m.index + mark.length);
+    if (!rest) return before;
+    if (mark[0] === '$' ? PRICE.test(rest) || rest.length > 400 : mark === '\\' || /^\s/.test(rest) || mark === '*' && /[\w*]$/.test(before)) continue; // a price, a product
+    if (/[$\\]/.test(mark[0])) return UNCLEAR.test(rest) ? before : before + mark + rest.replace(/\$$/, '').trimEnd() + ON + (mark[0] === '$' ? mark : mark === '\\(' ? '\\)' : '\\]');
+    const body = mark[0] === '`' ? rest.replace(/`+$/, '') : closed(rest.replace(/[*_~]$/, ''));
+    return body ? before + mark + body.trimEnd() + mark : before;
+  }
+}
+function growing(s) {
+  const lines = s.replace(/[\ud800-\udbff]$/, '').split('\n'), last = lines.length - 1; // not the first half of a character
+  let fence = null, sum = null, from = 0, over = -1; // a block of code, or a formula, that begins at that line, and where one has ended
+  lines.forEach((l, i) => {
+    if (sum) return l.includes(sum) && (sum = null, over = i);
+    const m = FENCE.exec(l), f = !fence && /^\s*(\\\[|\$\$)(.*)$/.exec(l);
+    if (fence ? new RegExp(`^ *${fence[0]}{${fence.length},} *$`).test(l) : m) fence ? (fence = null, over = i) : (fence = m[2], from = i);
+    else if (f && !f[2].includes(f[1] === '$$' ? '$$' : '\\]')) (sum = f[1] === '$$' ? '$$' : '\\]', from = i);
+  });
+  const upto = i => lines.slice(0, i).join('\n'), l = lines[last];
+  if (sum) {
+    const body = lines.slice(from).join('\n').trimStart().slice(2).replace(/\$$/, '');
+    return /^[\s\\]*$/.test(body) ? upto(from) : `${upto(from)}\n${sum === '$$' ? '$$' : '\\['}${body}${ON}${sum}`;
+  }
+  if (fence && from === last) return upto(from);
+  if (over === last) return lines.join('\n');
+  if (fence) return /^ *[`~]+$/.test(l) ? upto(last) : lines.join('\n');
+  const i = /^[\s|:-]*$/.test(l) ? last - 1 : last; // the names of a table: it is there at once
+  if (/^\s*\|[\s|]*[^\s|]/.test(lines[i]) && !/^\s*\|/.test(lines[i - 1])) {
+    if (grid(lines, i)) return s;
+    if (!/^\s*\|\s/.test(lines[i])) return upto(i); // or |x| = 3
+    const names = (i === last ? closed(l) : lines[i]).replace(/[\s|]+$/, '');
+    return names ? [...lines.slice(0, i), names + ' |', '|' + '-|'.repeat(cells(names).length)].join('\n') : upto(i);
+  }
+  return /^\s*(#{1,6}|[-*+•>_=~]+|\|[\s|:-]*|\d{1,9}[.)]?|`+|\$+|\\)\s*$/.test(l) ? upto(last) : [...lines.slice(0, last), closed(l)].join('\n'); // a line of nothing but marks
+}
+
 // Shows a text that may still grow: only what has changed is made again.
 function render(box, text) {
   const list = blocks(text.replace(/\t/g, '    ').split('\n'));
@@ -907,15 +1043,28 @@ function render(box, text) {
 // The model reads a file block by block, and a question may come at any time: what has been read stays, and of the rest go the
 // passages that have most to do with it. f.list: [title, text] of every page, sheet or file of an archive, which never change.
 // Those that nobody knows yet are missing.
+// In the texts for a model that can see, \0NAME\0 stands for a picture that it has been shown. f.sight: {name, fine}, fine: it has details
+// that are too small for this model. f.photo: its number among the pictures that are kept.
+const SIGHT = /\0(zerodram:(\d+)x(\d+)-[0-9a-f]{16})\0/g;
+const bare = s => s.includes('\0') ? s.replace(SIGHT, '') : s;
+const area = s => s.includes('\0') ? [...s.matchAll(SIGHT)].reduce((n, [, , rows, columns]) => n + rows * columns + 2, 0) : 0; // tokens
+const shaped = ({role, content}) => ({role, content: !area(content) ? content : content.split(SIGHT).flatMap((s, i) => i % 4 > 1 || !s ? [] : i % 4 ? {type: 'image_url', image_url: {url: s}} : {type: 'text', text: s})});
+const eyes = () => !!engine?.settings?.eyes, sees = f => !!f.sight && eyes();
 const sizes = new Map(); // how many tokens a text has, once the engine has counted them
-const tokens = text => sizes.get(text) ?? Math.ceil(text.length / 3.4);
+const tokens = text => sizes.get(text) ?? Math.ceil(bare(text).length / 3.4) + area(text);
 const stems = s => (s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) || []).filter(w => w.length > 2 || /\d/.test(w)).map(w => w.slice(0, 6));
 const VAGUE = new Set(stems('a document file book text page chapter summary summarise overview about what which who how tell explain content main points give this that these from with the and for are does ' +
   'documento libro testo pagina capitolo riassunto riassumi sintesi contenuto parla dice spiega spiegami principali punti quali quale cosa come chi questo questa questi degli delle della dello nella sono per con che una ' +
   'why when where can could would should does did has have had was were will its their there between into than then please ' +
   'perche quando dove quanto quanti quante puo puoi possono era erano hai hanno del dei dal dalla dai nel nei negli nelle sul sulla sui sugli sulle alla allo agli alle tra fra gli sua suo loro non piu anche fammi dimmi elenca descrivi differenza vuol dire significa'));
-const sections = f => f.list ||= f.pages > 1 ? f.text.split(/\n\n(?=\[[^\]\n]{1,80}\](?:\n|$))/).map(s => /^\[([^\]\n]+)\]\n?([^]*)$/.exec(s)?.slice(1) || ['', s]) : [['', f.text || '']];
-const sized = f => sections(f).reduce((n, [title, text]) => n + Math.ceil((title.length + text.length) / 3), 0); // tokens
+const words = f => (f.list || []).filter(Boolean).map(([, s]) => s).join('\n\n');
+const looks = new WeakMap(); // f.sight -> its section
+const viewed = f => {
+  if (!looks.has(f.sight)) looks.set(f.sight, [['', `\0${f.sight.name}\0` + (f.sight.fine && words(f).trim() ? `\n(Some of the writing in it is very small. This is what a program has recognised, perhaps with mistakes:)\n${words(f)}` : '')]]);
+  return looks.get(f.sight);
+};
+const sections = f => sees(f) ? viewed(f) : f.list ||= f.pages > 1 ? f.text.split(/\n\n(?=\[[^\]\n]{1,80}\](?:\n|$))/).map(s => /^\[([^\]\n]+)\]\n?([^]*)$/.exec(s)?.slice(1) || ['', s]) : [['', f.text || '']];
+const sized = f => sections(f).reduce((n, [title, text]) => n + Math.ceil((title.length + bare(text).length) / 3) + area(text), 0); // tokens
 const breathe = () => new Promise(done => { // the page can do something else for a moment
   const c = new MessageChannel();
   c.port1.onmessage = () => (c.port1.close(), done());
@@ -927,7 +1076,8 @@ const passages = f => sections(f).flatMap((part, s) => { // about 900 characters
     const [title, text] = part, out = [];
     let a = 0, b = 0;
     const close = () => {
-      if (text.slice(a, b).trim()) out.push({id: s * 1e5 + out.length, s, title, text, a, b, size: Math.ceil((b - a) / 3)});
+      const own = text.slice(a, b);
+      if (own.trim()) out.push({id: s * 1e5 + out.length, s, title, text, a, b, size: Math.ceil(bare(own).length / 3) + area(own)});
       a = b;
     };
     for (const p of text.match(/[^]+?(?:\n\s*\n|$)/g) || []) for (const x of p.length > 1200 ? p.match(/[^]{300,900}?[.!?\n]\s+|[^]{1,900}(?:\s|$)|[^]{1,900}/g) : [p]) {
@@ -940,10 +1090,10 @@ const passages = f => sections(f).flatMap((part, s) => { // about 900 characters
   return cuts.get(part);
 });
 const spell = p => { // the words of a passage
-  const words = stems(p.text.slice(p.a, p.b));
-  p.words = words.length;
+  const all = stems(bare(p.text.slice(p.a, p.b)));
+  p.words = all.length;
   p.count = new Map();
-  for (const w of words) p.count.set(w, (p.count.get(w) || 0) + 1);
+  for (const w of all) p.count.set(w, (p.count.get(w) || 0) + 1);
 };
 async function index(all) {
   let until = performance.now() + 8;
@@ -996,7 +1146,7 @@ async function extracts(files, question, most, how) {
   await index(files.flatMap(passages));
   return pick(files, question, most, how);
 }
-function pick(files, question, most, {later, given = new Map(), each = most} = {}) { // each: at most so many of one file
+function pick(files, question, most, {later, given = new Map(), each = most, sheets = 1 / 0} = {}) { // each: at most so many of one file. sheets: of so many pages
   const all = files.flatMap(f => passages(f).map(p => ({f, p}))), taken = new Set(), words = [...new Set(stems(question))].filter(w => !VAGUE.has(w));
   const mean = all.reduce((n, {p}) => n + p.words, 0) / all.length, rare = words.map(w => Math.log(1 + all.length / (1 + all.reduce((n, {p}) => n + p.count.has(w), 0)))), named = new Set();
   for (const [, a, b] of question.matchAll(PAGES)) for (let i = +a; i <= Math.min(+a + 60, +b || +a); i++) named.add('page ' + i);
@@ -1005,19 +1155,20 @@ function pick(files, question, most, {later, given = new Map(), each = most} = {
     return n + rare[i] * c * 2.2 / (c + .3 + .9 * p.words / mean);
   }, 0));
   const near = (x, i) => all[i]?.f === x.f ? score[i] : 0, value = all.map((x, i) => score[i] + .3 * Math.max(near(x, i - 1), near(x, i + 1)));
-  const top = Math.max(0, ...value), spent = new Map();
+  const top = Math.max(0, ...value), spent = new Map(), leaves = new Set();
   let left = most;
   const take = i => {
-    const {f, p} = all[i], own = spent.get(f) || 0;
-    if (taken.has(i) || p.size > left || own + p.size > each) return;
+    const {f, p} = all[i], own = spent.get(f) || 0, page = `${files.indexOf(f)} ${p.s}`;
+    if (taken.has(i) || p.size > left || own + p.size > each || leaves.size >= sheets && !leaves.has(page)) return;
     taken.add(i);
+    leaves.add(page);
     spent.set(f, own + p.size);
     left -= p.size + 5;
     if (p.then > p.id) take(all.findIndex(o => o.p.id === p.then)); // what belongs to it
   };
   if (!later) all.forEach((x, i) => x.p === passages(x.f)[0] && take(i)); // how a file begins
   all.forEach((x, i) => named.has(x.p.title) && take(i));
-  if (top) all.map((_, i) => i).filter(i => value[i] > (later ? .4 : .25) * top).sort((a, b) => value[b] - value[a]).forEach(take);
+  if (top && !all.some((x, i) => named.has(x.p.title) && taken.has(i))) all.map((_, i) => i).filter(i => value[i] > (later ? .4 : .25) * top).sort((a, b) => value[b] - value[a]).forEach(take);
   const even = later || named.size || left < most / 2 ? 0 : Math.floor(left / (all.reduce((n, {p}) => n + p.size, 0) / all.length * 1.1 + 5)); // few of them fit: some from everywhere
   for (let i = 0; i < even; i++) take(Math.floor((i + .5) * all.length / even));
   return files.map(f => ({file: f, ids: [...taken].sort((a, b) => a - b).filter(i => all[i].f === f && !given.get(f)?.has(all[i].p.id)).map(i => all[i].p.id)})).filter(p => p.ids.length);
@@ -1078,6 +1229,7 @@ const app = window.webkit?.messageHandlers?.app; // the app for the Mac does wha
 
 async function call(path, body, signal, more) { // more: headers
   const file = body instanceof Blob;
+  if (body?.messages) body = {...body, messages: body.messages.map(shaped)};
   const r = await fetch(path, {method: body ? 'POST' : 'GET', signal, body: file ? body : body && JSON.stringify(body),
     headers: {...(body && {'Content-Type': file ? 'application/octet-stream' : 'application/json'}), ...(file && {'X-Name': encodeURIComponent(body.name)}), ...more, ...(key && {Authorization: 'Bearer ' + key})}});
   if (r.status === 401) {
@@ -1092,6 +1244,50 @@ const whose = x => ({user: x.id, store: settings.shelf && !x.temporary});
 const forget = what => call('/engine/readings', what).then(poll, () => {}); // a server for others does not allow it
 const failure = ({message, code}) => Object.assign(new Error(message), {code});
 const reason = e => e.name === 'TypeError' ? t('offline') : e.code === 'context_length_exceeded' ? t('full') : e.message; // TypeError: nobody answers
+
+// Pictures are kept apart from the chats, since only their small versions are needed all the time.
+const kept = new Promise(done => {
+  const r = indexedDB.open('zerodram-pictures', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('pictures');
+  r.onsuccess = () => done(r.result);
+  r.onerror = () => done(null);
+});
+const photos = new Map(), stored = new Set(); // f.photo -> the picture, those of this window
+const frame = (id, picture) => kept.then(db => { // as bytes: a private window cannot keep a Blob
+  const all = db?.transaction('pictures', 'readwrite').objectStore('pictures');
+  picture ? all?.put(picture, id) : id ? all?.delete(id) : all?.clear();
+}).catch(() => {});
+const photo = async id => photos.get(id) || await kept.then(db => db && new Promise(done => {
+  const r = db.transaction('pictures').objectStore('pictures').get(id);
+  r.onsuccess = () => done(r.result && new Blob([r.result.bytes], {type: r.result.type}));
+  r.onerror = () => done(null);
+}));
+const pictures = x => [...new Set(Object.values(x.nodes).flatMap(n => n.files || []))].filter(f => f.photo);
+let looking = Promise.resolve();
+const present = (f, picture, signal) => looking = looking.catch(() => {}).then(async () => { // shows a picture to the model, one after the other
+  if (!eyes() || !picture || signal?.aborted) return;
+  const many = files.filter(o => o.picture).length, name = engine.model.file;
+  const r = await (await call('/see', new File([await printed(picture).catch(() => picture)], 'picture'), signal, f.sheet ? {'X-Most': 784} : many > 4 && {'X-Most': Math.max(256, Math.floor(4096 / many))})).json();
+  if (engine?.model?.file !== name) return;
+  f.sight = {name: r.name, fine: r.fine && !f.sheet}; // the text of a page is there already
+  bundles = new WeakMap();
+});
+async function visible(x, up, lost, signal) { // all pictures of a conversation. lost: the model does not remember them
+  if (eyes()) for (const f of new Set([...books(x, up), ...files])) if (f.photo && (lost || !f.sight)) {
+    await present(f, await photo(f.photo), signal).catch(() => lost && delete f.sight && (bundles = new WeakMap()));
+    signal?.throwIfAborted();
+  }
+}
+async function remembered(x, up, signal, work) {
+  await visible(x, up, false, signal);
+  try {
+    return await work();
+  } catch (e) {
+    if (e.code !== 'unknown_picture') throw e;
+    await visible(x, up, true, signal);
+    return work();
+  }
+}
 
 let asking = null;
 const login = () => asking ||= new Promise(done => {
@@ -1124,7 +1320,13 @@ const opened = new Promise(done => {
 });
 const shelf = () => store.transaction('talks', 'readwrite').objectStore('talks');
 const write = x => {
-  if (store && !x.temporary && Object.keys(x.nodes).length) shelf().put(x);
+  if (!store || x.temporary || !Object.keys(x.nodes).length) return;
+  shelf().put(x);
+  for (const {photo: id} of pictures(x)) if (photos.has(id) && !stored.has(id)) {
+    const picture = photos.get(id);
+    stored.add(id);
+    picture.arrayBuffer().then(bytes => frame(id, {type: picture.type, bytes}));
+  }
 };
 const fresh = temporary => ({id: crypto.randomUUID?.() || String(Math.random()).slice(2), title: '', time: Date.now(), nodes: {}, count: 0, at: 0, temporary: !!temporary});
 const put = (x, up, role, more) => {
@@ -1143,7 +1345,7 @@ const last = (x, n) => { // the newest message that follows this one
   }
 };
 // Files as the model gets them. It is told what comes from a picture, so that it does not pretend to see more.
-const bundles = new WeakMap();
+let bundles = new WeakMap(); // new when the model sees pictures that it did not see before, or the other way round
 const bundle = (own, text) => {
   if (!bundles.has(own)) bundles.set(own, text(own));
   return bundles.get(own);
@@ -1155,6 +1357,7 @@ const filed = n => {
 const said = n => filed(n) + n.text + (n.note ? `\n\n(${n.note})` : '');
 // parts: {file, ids} for passages of a file in their order, best: those that were looked for, partial: there is more. Or whole files,
 // {earlier} for passages of the conversation, {keys, text} for passages as they were noted by older versions.
+const own = p => p.file.sight ? passages(p.file).map(i => i.id) : p.ids; // a picture is there as a whole, whatever stands for it
 const papers = (parts, open) => { // open: more will come at the end
   let out = '', now = null, last, best = false;
   const cut = new Map(), quote = f => `"${f.name.replace(/["\n]/g, ' ')}"`; // file -> is there more of it?
@@ -1179,7 +1382,7 @@ const papers = (parts, open) => { // open: more will come at the end
       out += p.best ? `${last ? '\n\n(The file goes on after this. These' : '(This file is too long to be read as a whole. These'} are the passages${last ? ' of the rest' : ''} that ${p.best === 'gist' ? 'say most about it' : 'have most to do with the question'}:)\n\n` : '\n\n(Here the file goes on:)\n\n';
       [last, best] = [undefined, p.best];
     }
-    const [text, end] = script(p.file, p.ids, last);
+    const [text, end] = script(p.file, own(p), last);
     out += text;
     last = end || last;
     now.partial ||= p.partial;
@@ -1190,7 +1393,7 @@ const papers = (parts, open) => { // open: more will come at the end
   const some = [...cut].filter(([, more]) => more).map(([f]) => quote(f));
   return out + (some.length ? `(Only the beginning of ${some.join(', ')} is here.)\n\n` : '');
 };
-const begun = f => `<${f.picture ? 'picture' : 'file'} name="${f.name.replace(/["<>\n]/g, ' ')}"${f.files > 1 ? ` files="${f.files}"` : f.pages > 1 ? ` pages="${f.pages}"` : ''}>\n${f.picture ? '(You cannot see this picture. This was recognised in it:)\n' : ''}`;
+const begun = f => `<${f.picture ? 'picture' : 'file'} name="${f.name.replace(/["<>\n]/g, ' ')}"${f.files > 1 ? ` files="${f.files}"` : f.pages > 1 ? ` pages="${f.pages}"` : ''}>\n${f.picture && !sees(f) ? '(You cannot see this picture. This was recognised in it:)\n' : ''}`;
 const wrap = f => {
   if (f.earlier) return `<earlier>\n(Old passages of this conversation, word for word. Some of it may have changed since. Where your memory says something else, your memory is right.)\n${f.text}\n</earlier>\n\n`;
   return `${begun(f)}${f.keys ? '(This file is too long to be read as a whole. These are the passages that have most to do with the question:)\n' + f.text : entire(f)}\n</${f.picture ? 'picture' : 'file'}>\n\n`;
@@ -1212,25 +1415,26 @@ const firm = f => { // from this page on some may still be missing
   const i = f.ready || f.files || !files.includes(f) ? -1 : Array.from({length: f.pages || 0}, (_, i) => !f.list[i]).indexOf(true);
   return i < 0 ? 1 / 0 : i;
 };
-const usable = f => !f.error && sections(f).some(([, x]) => x.trim());
+const usable = f => !f.error && !(f.picture && !f.ready && eyes() && files.includes(f)) && sections(f).some(([, x]) => x.trim());
 const weigh = own => own.reduce((n, f) => n + sized(f), 0);
 const spare = (x, up) => engine.settings.context - (settings.press ? Math.min(4500, total(x, up)) : total(x, up)) - Math.min(4096, .25 * engine.settings.context); // room for files. Old messages may be compressed
 const lengthy = (x, up, own) => weigh(own) > Math.min(spare(x, up), own.every(f => f.whole) ? 1 / 0 : AHEAD);
 const books = (x, up) => [...new Set(path(x, up).flatMap(o => o.files || []))];
+const chance = (x, up) => !settings.think && books(x, up).some(sees) ? Math.min(settings.temperature, .3) : settings.temperature; // what a picture shows is no matter of chance
 const seen = (x, up, more = []) => { // file -> the passages of it that the model has in the conversation
   const out = new Map(), add = p => {
-    const f = p.file || p, ids = p.ids || !p.keys && !p.earlier && passages(f).map(i => i.id);
+    const f = p.file || p, ids = p.file ? own(p) : p.ids || !p.keys && !p.earlier && passages(f).map(i => i.id);
     if (ids) out.set(f, new Set([...out.get(f) || [], ...ids]));
   };
   for (const o of rest(x, up).way) (o.parts || o.files || []).forEach(add);
   more.forEach(add);
   return out;
 };
-const unread = (all, have) => all.flatMap(f => passages(f).filter(p => !have.get(f)?.has(p.id)).map(p => ({f, p})));
+const unread = (all, have) => [...all].sort((a, b) => sees(b) - sees(a)).flatMap(f => passages(f).filter(p => !have.get(f)?.has(p.id)).map(p => ({f, p})));
 const heavy = list => list.reduce((n, {p}) => n + p.size, 0);
-const load = parts => parts.reduce((n, {file, ids}) => { // tokens
-  const own = new Set(ids);
-  return file ? n + passages(file).reduce((m, p) => m + (own.has(p.id) && p.size), 0) : n;
+const load = parts => parts.reduce((n, part) => { // tokens
+  const all = new Set(part.file && own(part));
+  return part.file ? n + passages(part.file).reduce((m, p) => m + (all.has(p.id) && p.size), 0) : n;
 }, 0);
 const grouped = list => {
   const out = [];
@@ -1252,8 +1456,7 @@ const old = (x, up) => { // the messages that the model does not see any more, a
 const SOME = /\b(su|sul|sull|sullo|sulla|sui|sugli|sulle|riguardo|about|regarding)\b|\b(capitol\w+|paragraf\w+|sezion\w+|part[ei]|chapters?|sections?|parts?)\s+(\d|[ivx]+\b|su|del|di|of|on)/i;
 const SHORT = /\b(brev\w*|cort[oi]|poche|una frase|in \d+|brief\w*|short\w*|few|(one|a) sentence|tl;?dr)\b/i;
 function wish(text) {
-  PAGES.lastIndex = 0;
-  if (SOME.test(text) || PAGES.test(text)) return null;
+  if (SOME.test(text) || text.match(PAGES)) return null; // not PAGES.test(): the next search would begin where it has ended
   if (/\b(tradu[cz]|translat)/i.test(text)) return {parts: 2500};
   const digest = /\b(riassu|sintesi|sintetizz|schema\b|schemi\b|schematizz|appunti\b|punti (chiave|principali|salienti|importanti)|summar|outline|key points|(study )?notes\b|spiega\w* (tutt|bene tutt|(il|questo|questi|la|questa) (documento|file|testo|pdf|libro|dispensa|capitolo))|explain (all|everything|(this|the)( whole| entire)? (document|file|text|pdf|book|chapter)))/i.test(text);
   return digest && !SHORT.test(text) ? {parts: 8000} : digest || /\b(domande|quiz|flash ?cards?|questions|esercizi|exercises|test\b)/i.test(text) ? {all: true} : null;
@@ -1269,9 +1472,47 @@ function portion(x, up, task, have) {
   const from = place(a), to = place(b, true);
   return {portion: grouped(part), parts: grouped(part.filter(({f, p}) => !have.get(f)?.has(p.id))), where: from === to ? from : `the part from ${from} to ${to}`, last: part.length === left.length};
 }
+const LOOK = /\b(immagin[ei]|foto(grafi[ae])?|figur[ae]s?(?! out)|fig\.|disegn\w*|schermat[ae]|screenshots?|grafic[oi]|diagramm[ai]|illustrazion[ei]|pictures?|images?|photos?|drawings?|charts?|diagrams?|graphs?|illustrations?)(?!\w)/i;
 const SAME = /\b(document\w*|file|testo|pdf|libro|dispens\w+|pagine|text|book|pages)\b/i, REPLY = /\b(rispost\w+|dett\w|scritt\w|sopra|answer|above|said)\b/i;
+// Pages of a PDF as pictures, for what is drawn there. The file itself is at hand until this window is closed.
+const originals = new WeakMap(); // f -> the file as it came
+const SHEETS = 2; // so many pages for a question
+const depicts = text => LOOK.test(text) || !!text.match(PAGES); // does it ask for them? A page with a number is meant as it is
+const scant = f => originals.has(f) && f.pages <= SHEETS && sized(f) < 300 * f.pages; // there cannot be much but drawings
+async function leaf(x, n, parts, signal) { // adds the pages that a question is about, without those that are there already. n.look: it was an earlier one
+  const {text, parts: had = parts} = x.nodes[n.look] || {text: n.text}, held = [...new Set([...n.files || [], ...books(x, n.up)])].filter(f => originals.has(f)), there = books(x, n.id).flatMap(f => f.sheet || []);
+  const named = [...text.matchAll(PAGES)].flatMap(([, a, b]) => Array.from({length: Math.max(1, (+b || +a) - a + 1)}, (_, i) => +a + i)).slice(0, 2 * SHEETS), at = p => p.ids.map(id => [p.file, Math.floor(id / 1e5) + 1]);
+  await index(held.flatMap(passages));
+  let all = named.length ? held.flatMap(f => named.map(k => [f, k])) : pick(held, text, 1e6, {later: true, sheets: SHEETS}).flatMap(at);
+  if (!all.length) all = [...had.filter(p => held.includes(p.file) && p.best).flatMap(at), ...held.filter(f => f.pages <= SHEETS).flatMap(f => Array.from({length: f.pages}, (_, i) => [f, i + 1]))];
+  const mark = ([f, k]) => `${k} ${f.name}`, list = [...new Map(all.map(o => [mark(o), o])).values()].filter(o => o[1] <= o[0].pages && !there.includes(mark(o))).slice(0, named.length || SHEETS);
+  const found = await Promise.all(list.map(async ([f, k]) => {
+    const picture = await (await call('/read/page', originals.get(f), signal, {'X-Page': k})).blob(), id = crypto.randomUUID?.() || String(Math.random()).slice(2);
+    const own = {name: t('sheet', f.name, k), picture: true, pages: 1, list: [['', f.list?.[k - 1]?.[1] || '']], sheet: mark([f, k]), photo: id, thumb: await small(picture).catch(() => '')};
+    photos.set(id, picture);
+    await present(own, picture, signal);
+    return own;
+  }).map(p => p.catch(e => {
+    signal.throwIfAborted();
+    if (n.look) throw e; // else the text alone will do
+  })));
+  const seen = found.filter(f => f?.sight);
+  if (!seen.length) return;
+  n.files = [...n.files || [], ...seen];
+  parts.push(...grouped(unread(seen, new Map())));
+}
 async function seek(x, n, signal) { // what else of the files and of the old messages goes with a question
-  const own = n.files || [], all = own.length ? own : books(x, n.up), {gone, back, few} = old(x, n.up), parts = [...n.parts || []], have = seen(x, n.up, parts), open = unread(all, have), left = heavy(open);
+  if (n.look) { // the pages of an earlier question
+    const parts = [...n.parts || []];
+    await leaf(x, n, parts, signal);
+    n.parts = parts;
+    delete n.seek;
+    return;
+  }
+  const own = n.files || [], shelved = books(x, n.up), {gone, back, few} = old(x, n.up), parts = [...n.parts || []];
+  // Pictures always go as a whole. Old ones that the model does not see any more come again if somebody speaks of them.
+  parts.push(...grouped(unread((own.length ? own : LOOK.test(n.text) ? shelved.filter(sees).slice(-4) : []).filter(sees), seen(x, n.up, parts))));
+  const all = (own.length ? own : shelved).filter(f => !sees(f)), have = seen(x, n.up, parts), open = unread(all, have), left = heavy(open);
   const room = spare(x, n.up) - load(parts), whole = all.length > 0 && all.every(f => f.whole), aim = own.length || SAME.test(n.text) || n.text.length < 40 && !REPLY.test(n.text) ? wish(n.text) : null;
   if (all.length && aim?.parts && heavy(unread(all, new Map())) > 1.4 * aim.parts) {
     const task = {size: aim.parts, files: all}, read = load(parts.filter(p => !p.best)), next = portion(x, n.up, {...task, size: Math.min(task.size, Math.max(.9 * BLOCK, read))}, have);
@@ -1297,6 +1538,7 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
     const most = Math.min(PASSAGES, .3 * engine.settings.context, room);
     if (most > 200 && !satisfied(all, n.text, have, parts)) parts.push(...(await extracts(all, n.text + ' ' + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
   }
+  if (eyes() && (depicts(n.text) || own.some(scant))) await leaf(x, n, parts, signal);
   parts.push(...await recall(gone, n.text, few, back));
   const now = seen(x, n.up, parts);
   for (const f of own) if (unread([f], now).length || sections(f).length < f.pages) for (const p of parts) if (p.file === f) p.partial = true;
@@ -1311,7 +1553,11 @@ function satisfied(files, text, have, parts) {
   const all = files.flatMap(passages), own = files.flatMap(f => passages(f).filter(p => have.get(f)?.has(p.id)));
   return stems(text).every(w => VAGUE.has(w) || own.some(p => p.count.has(w)) || !all.some(p => p.count.has(w)));
 }
-function lacks(files, text, have, parts) { // how many tokens of them this question still needs, about
+function lacks(all, text, have, parts) { // how many tokens of them this question still needs, about
+  const files = all.filter(f => !sees(f)), eyed = heavy(unread(all.filter(sees), have));
+  return eyed + (files.length && missing(files, text, have, parts));
+}
+function missing(files, text, have, parts) {
   const left = heavy(unread(files, have)), aim = wish(text);
   if (aim || left <= LITTLE || files.every(f => f.whole)) return Math.min(left, aim?.parts || (aim && left > 2 * GIST && !files.every(f => f.whole) ? hint(files, left) : left));
   const open = files.flatMap(passages).filter(p => !p.count);
@@ -1409,7 +1655,7 @@ async function results(words, signal) { // {title, link, text} of the pages that
 async function wanted(x, n, signal) { // what to look for. Nothing: there is no need to
   const own = flat(n.text).slice(0, 200), before = path(x, n.up).filter(o => o.text).slice(-3).map(o => `${o.role === 'user' ? 'They asked' : 'The answer was'}: """${o.text.slice(0, 500)}"""\n`).join('');
   if (engine.model.thoughts === 'own') return [own]; // it cannot answer without thinking at length
-  const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `Today is ${day()}. Somebody wants to know something, and you can look it up with a search engine.\n\n${before}${before ? 'Now they ask' : 'They ask'}: """${n.text.slice(0, 2000)}"""${
+  const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `${(n.files || []).filter(sees).slice(0, 2).map(f => `\0${f.sight.name}\0\n`).join('')}Today is ${day()}. Somebody wants to know something, and you can look it up with a search engine.\n\n${before}${before ? 'Now they ask' : 'They ask'}: """${n.text.slice(0, 2000)}"""${
     n.files ? `\n(They have added: ${n.files.map(f => f.name).join(', ')})` : ''}\n\nWrite what you type into the search engine: one to three different searches, each on its own line, with the few words that matter, names and years included. Use the language of the question, and add one in English if the best pages are English. No quotation marks, no numbers in front, no explanation. If nothing has to be looked up, because it is only a greeting, a thank you, or something to do with a text that is already here, write only NO.`}],
     max_tokens: 100, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, signal);
   const lines = (await r.json()).choices[0].message.content.split('\n').map(s => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*|["“”«»`]/g, '').trim()).filter(Boolean);
@@ -1496,9 +1742,11 @@ const history = (x, up) => {
   })];
 };
 const effort = n => engine?.model?.thoughts && {reasoning_effort: engine.model.thoughts === 'choice' && (!settings.think || n?.task && !settings.deep) ? 'none' : settings.deep ? 'high' : 'low'};
-const THOUGHTS = {brief: 1000, deep: 8000}; // after so many tokens of thoughts the answer begins
+const THOUGHTS = {brief: 500, deep: 8000}; // after so many tokens of thoughts the answer begins
 const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|niente|togli|without|never|not|don.?t|remove)\b[^.!?\n]{0,30}(emoji|emoticon|faccin|smil)/i;
 const sober = (x, up) => !settings.emoji && ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
+const TONGUES = /alfabet|alphabet|cirillic|cyrillic|ideogra|kanji|hanzi|hiragana|katakana|hangul|cines|giappones|corean|mandarin|russ[oaie]\b|ucrain|bulgar|serb|arab|persian|ebraic|hindi|thailand|armen|georgian|tibet|chinese|japanese|korean|russian|ukrain|hebrew|thai\b|lingu[ae]|language|tradu[cz]|translat|etimolog|etymolog|unicode/i;
+const latin = (x, up) => ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => TONGUES.test(s)); // nobody speaks of other scripts: then one of their letters is a slip, unless the model is sure of it
 async function* replies(r) { // what comes line by line
   const from = r.body.pipeThrough(new TextDecoderStream()).getReader();
   for (let rest = ''; ;) {
@@ -1548,8 +1796,8 @@ function press(x, up = x.at) { // resolves to whether there is less to read now
       const at = whole ? up : cut.id, words = Math.round(Math.max(150, Math.min(900, total(x, at) / 10)));
       const own = new AbortController();
       me.stop.signal.addEventListener('abort', () => own.abort());
-      const r = await call('/v1/chat/completions', {messages: [...history(x, at), {role: 'user', content: BRIEF.replace('{0}', words)}], max_tokens: Math.floor(most - total(x, at) - task),
-        temperature: 0, stream: true, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none'})}, own.signal);
+      const r = await remembered(x, at, own.signal, () => call('/v1/chat/completions', {messages: [...history(x, at), {role: 'user', content: BRIEF.replace('{0}', words)}], max_tokens: Math.floor(most - total(x, at) - task),
+        temperature: 0, stream: true, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none'})}, own.signal));
       let text = '';
       for await (const j of events(r)) {
         text += j.choices?.[0]?.delta?.content || '';
@@ -1596,9 +1844,9 @@ async function count(x, at = x.at) {
   if (count.file !== engine.model.file) (sizes.clear(), count.file = engine.model.file);
   const {brief, way} = rest(x, at), mark = sign(x, at), messages = history(x, at);
   const texts = [...new Set([settings.system, BRIEF, BEFORE, brief?.text, ...way.flatMap(o => [filed(o), o.text])])].filter(s => s && !sizes.has(s));
-  const r = messages.length ? await (await call('/engine/tokens', {messages, texts, ...effort()})).json() : {tokens: [], prompt_tokens: 0};
+  const r = messages.length ? await (await call('/engine/tokens', {messages, texts: texts.map(bare), ...effort()})).json() : {tokens: [], prompt_tokens: 0};
   if (count.file !== engine?.model?.file) return;
-  texts.forEach((s, i) => sizes.set(s, r.tokens[i]));
+  texts.forEach((s, i) => sizes.set(s, r.tokens[i] + area(s)));
   counted = {mark, total: r.prompt_tokens};
 }
 
@@ -1613,6 +1861,7 @@ const hurried = text => { // the words of a question that is being written, if t
 };
 let typed = 0;
 const TINY = 600; // letters that the model reads at once anyway
+const long = messages => JSON.stringify(messages).length > TINY || messages.some(m => area(m.content));
 const along = run => run?.progress ? Math.max(0, Math.min(1, 1 - (run.progress.total - run.progress.done) / Math.max(1, run.size))) : 0; // how much of what is new, 0 to 1
 function foresee() {
   if (!engine?.model || !talk || live.size || pressing || shopping()) return;
@@ -1637,9 +1886,15 @@ function foresee() {
   });
 }
 async function ahead(me, run, mine) { // decides what comes next, and has it read
-  const {x, up} = me, all = mine.length ? mine : me.old, have = seen(x, up, me.parts), open = unread(all, have), {gone, back, few} = old(x, up), text = $('text').value, words = hurried(text), before = history(x, up);
+  const {x, up} = me, all = mine.length ? mine : me.old.filter(f => !sees(f)), have = seen(x, up, me.parts), open = unread(all, have), {gone, back, few} = old(x, up), text = $('text').value, words = hurried(text), before = history(x, up);
   let parts = [], room = spare(x, up) - load(me.parts);
-  if (!me.read && before.length && JSON.stringify(before).length > TINY) {} // the chat comes first
+  const eyed = open.filter(({f}) => sees(f));
+  if (!me.read && before.length && long(before)) {} // the chat comes first
+  else if (eyed.length) { // then the pictures
+    if (room > 0) parts = grouped(stretch(eyed, Math.min(FIRST, room)));
+    run.block = true;
+    run.last = heavy(open) <= load(parts);
+  }
   else if (words && words !== me.words && !(me.rounds > 2) && (open.length || gone.length)) {
     me.words = words;
     await Promise.all(mine.map(f => !f.ready && f.end && enough(f, text, f, 1.5, run.stop.signal)));
@@ -1674,13 +1929,18 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   run.draft = draft || me.draft;
   const past = me.read ? 0 : total(x, up); // the chat, if it is not in the memory any more
   run.size = past + load(parts) + tokens(draft);
-  const messages = [...before, {role: 'user', content: papers(run.parts, !draft) + draft}];
-  run.text = JSON.stringify(messages);
-  if (parts.length || run.text.length > TINY) {
+  await visible(x, up, false, run.stop.signal);
+  const talked = () => [...history(x, up), {role: 'user', content: papers(run.parts, !draft) + draft}];
+  run.text = JSON.stringify(talked());
+  if (parts.length || long(talked())) {
     tell();
     awake();
     run.start = performance.now();
-    const r = await call('/v1/chat/completions', {messages, continue_final_message: true, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...((draft || run.block && !run.last) && {store: false}), ...effort()}, run.stop.signal);
+    const r = await remembered(x, up, run.stop.signal, () => {
+      const messages = talked();
+      run.text = JSON.stringify(messages);
+      return call('/v1/chat/completions', {messages, continue_final_message: true, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...((draft || run.block && !run.last) && {store: false}), ...effort()}, run.stop.signal);
+    });
     for await (const j of events(r)) if (j.progress) (run.progress = j.progress, run.show ? run.show() : tell());
     if (run.size - past > .5 * BLOCK) me.rate = (run.size - past) / (performance.now() - run.start) * 1000;
   }
@@ -1717,7 +1977,7 @@ async function clear(x, up, me, n) { // before an answer
 
 async function answer(x, up, first, more) { // more: this answer goes on
   const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file}), stop = new AbortController(), at = {begun: null};
-  const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), seeks: up.seek};
+  const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), from: extent(n), seen: extent(n), seeks: !up.seek ? '' : up.look || eyes() && depicts(up.text) && books(x, up.id).some(f => originals.has(f)) ? 'looking' : 'search'};
   n.cut = n.halt = n.problem = undefined;
   live.set(n, me);
   awake();
@@ -1733,16 +1993,17 @@ async function answer(x, up, first, more) { // more: this answer goes on
     if (up.seek) {
       await Promise.all((up.files || []).map(f => arriving.has(f) && enough(f, up.text, arriving.get(f), f.files ? 2 : 4, stop.signal)));
       await seek(x, up, stop.signal);
-      me.seeks = false;
+      me.seeks = '';
       if (talk === x) draw();
     }
-    const seed = settings.seed === '' ? {} : {seed: Number(settings.seed) + (first ? 0 : n.id)}, messages = history(x, up.id);
-    await catchUp(JSON.stringify(messages), me, n);
-    const r = await call('/v1/chat/completions', {
-      messages: more ? [...messages, {role: 'assistant', content: n.text}] : messages, continue_final_message: !!more,
-      stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: settings.temperature, top_p: settings.top_p,
-      top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...seed, ...effort(up),
-    }, stop.signal);
+    const seed = settings.seed === '' ? {} : {seed: Number(settings.seed) + (first ? 0 : n.id)};
+    await visible(x, up.id, false, stop.signal);
+    await catchUp(JSON.stringify(history(x, up.id)), me, n);
+    const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
+      messages: [...history(x, up.id), ...(more ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!more,
+      stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: chance(x, up.id), top_p: settings.top_p,
+      top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), ...seed, ...effort(up),
+    }, stop.signal));
     for await (const j of events(r)) {
       const delta = j.choices?.[0]?.delta;
       if (j.progress) me.progress = j.progress;
@@ -1823,8 +2084,10 @@ async function enough(f, text, {end, key}, seconds, signal) {
 }
 const lines = new Map(); // conversation -> messages that wait for the end of the answer that is being written
 function send() {
+  send.soon = !ready() && !!engine?.model && files.some(f => !f.ready); // it goes when they are there
+  if (send.soon) buttons();
   if (!ready()) return;
-  const same = new Map(files.filter(usable).map(f => [f, (({name, list, pages, files, picture, thumb, whole}) => ({name, list, pages, files, picture, thumb, whole}))(f)])), run = early?.run;
+  const same = new Map(files.filter(usable).map(f => [f, (({name, list, pages, files, picture, thumb, whole, sight, photo}) => ({name, list, pages, files, picture, thumb, whole, sight, photo}))(f)])), run = early?.run;
   // What the model has read of them goes with the question, and what it is reading if that is over sooner than reading what is
   // needed from the beginning.
   const ours = early?.x === talk && early.id === placed(talk), text = $('text').value.trimStart();
@@ -1832,7 +2095,11 @@ function send() {
   const soon = ours && run?.text && lefts(run) + lasts(need(run)) < lasts(need(early) + (early.read ? 0 : total(talk, talk.at))), read = ours ? soon ? run.parts : early.parts : [];
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
-  for (const [f, copy] of same) if (!f.ready) (arriving.set(copy, f), f.copy = copy);
+  for (const [f, copy] of same) {
+    if (originals.has(f)) originals.set(copy, originals.get(f));
+    if (!f.ready) arriving.set(copy, f);
+    if (!f.ready || f.open) f.copy = copy;
+  }
   files = [];
   $('text').value = '';
   size();
@@ -1842,8 +2109,8 @@ function send() {
   lines.set(talk, [...(lines.get(talk) || []), m]);
   draw();
 }
-function submit(x, {text, own, at, parts}) {
-  const up = put(x, x.at, 'user', question(x, x.at, text, own, at === x.at ? parts : []));
+function submit(x, {text, own, at, parts, look}) {
+  const up = put(x, x.at, 'user', {...question(x, x.at, text, own, at === x.at ? parts : []), ...(look && {look})});
   x.title ||= headline(text || own[0].name);
   talks.set(x.id, x);
   write(x);
@@ -1885,13 +2152,36 @@ let down = true, due = new Set();
 const log = $('log');
 log.onscroll = () => down = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
 const follow = () => down && (log.scrollTop = log.scrollHeight);
-function paint(n) { // at the next frame
-  if (!due.size) requestAnimationFrame(() => {
-    due.forEach(n => shown.get(n)?.update());
-    due.clear();
-    follow();
-  });
+// The words come in groups, one for every pass of the engine, and now and then one is late. Here they flow evenly, about a tenth of a second behind.
+// Thirty pictures per second are enough for the eye.
+let painted = 0;
+function paint(n) {
+  if (!due.size) requestAnimationFrame(tick);
   due.add(n);
+}
+function tick(time) {
+  if (time - painted < 25) return requestAnimationFrame(tick);
+  painted = time;
+  const now = [...due];
+  due.clear();
+  now.forEach(n => {
+    const more = flow(n, time);
+    shown.get(n)?.update();
+    if (more) paint(n);
+  });
+  follow();
+}
+const extent = n => (n.thoughts || '').length + n.text.length;
+function flow(n, time) { // decides how many letters are to be seen. Returns whether others wait
+  const me = live.get(n), size = extent(n);
+  if (!me || size === me.seen) return false;
+  const past = Math.min(100, time - (me.last ?? time)), came = me.came ||= [[time, me.seen]];
+  me.last = time;
+  came.push([time, size]);
+  while (came.length > 2 && time - came[0][0] > 800) came.shift();
+  const speed = (size - came[0][1]) / Math.max(200, time - came[0][0]), left = size - me.seen; // letters per millisecond
+  me.seen = me.seen === me.from ? size : Math.min(size, me.seen + Math.max(1, Math.round(past * (speed + (left - 90 * speed) / 120)))); // the first ones come at once
+  return me.seen < size;
 }
 
 // Reads an answer aloud, except code. Another click ends it. Only voices of this computer: others would get the text.
@@ -1951,14 +2241,15 @@ function message(x, n) {
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
   let state = '', details = null, touched = false, warning = null;
   const update = () => {
-    const me = live.get(n), now = me ? n.text ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
+    const me = live.get(n), size = me ? Math.max(0, me.seen - (n.thoughts || '').length) : n.text.length; // so many letters are to be seen
+    const now = me ? size ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
     if (n.thoughts) {
       if (!details) {
         details = h('details', {class: 'thoughts', open: !!me && !n.text}, h('summary', {onclick: () => touched = true}), h('div', {class: 'text'}));
         before.replaceChildren(details);
       }
       details.firstChild.textContent = now === 'thoughts' ? t('thinking') + '…' : t('thoughts') + (n.spent ? ` · ${number(n.spent)} s` : '');
-      if (details.open || !me) render(details.lastChild, n.thoughts.trim());
+      if (details.open || !me) render(details.lastChild, me && !size ? growing(n.thoughts.slice(0, me.seen).trim()) : n.thoughts.trim());
       if (state === 'thoughts' && now !== 'thoughts' && !touched) details.open = false;
     } else if (now === 'reading') {
       const {done, total} = me.progress;
@@ -1966,7 +2257,7 @@ function message(x, n) {
       before.querySelector('span').textContent = t('reading', number(done), number(total));
       before.querySelector('i').style.width = done / total * 100 + '%';
     } else if (state !== now) before.replaceChildren();
-    render(body, n.text);
+    render(body, me ? growing(n.text.slice(0, size)) : n.text);
     if (from) cite(body, from, path(x, n.up).flatMap(o => o.role === 'user' && o.text.match(/https?:\/\/[^\s<>"'/]+/g) || []), used);
     if (now === 'done') {
       if (used.size) {
@@ -1990,9 +2281,12 @@ function message(x, n) {
         down = true;
         answer(x, x.nodes[n.up], true, n);
       }}, t('goon'))], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
-      else if (up?.short && n.id === x.at) body.after(warning = h('p', {class: 'small'}, t('some'), ' ', wholly(x)));
+      else if (n.id === x.at && !up?.task) {
+        const more = figures(x, up);
+        if (up?.short || more) body.after(warning = h('p', {class: 'small'}, up.short && [t('some'), ' ', wholly(x), more && ' · '], more));
+      }
     } else if (state !== now || now === 'wait') {
-      work.lastChild.textContent = now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks ? 'search' : engine?.model?.experts ? 'seek' : 'asked')) + '…' : '';
+      work.lastChild.textContent = now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
       if (!work.parentNode) foot.replaceChildren(...[work, which].filter(Boolean));
     }
     state = now;
@@ -2037,6 +2331,7 @@ function edit(x, n, box) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) (e.preventDefault(), done());
     if (e.key === 'Escape') draw();
   };
+  steady.delete(n);
   box.classList.add('editing');
   box.replaceChildren(field, h('div', {class: 'tools many'}, tool('close', t('close'), draw), tool('up', t('send'), done)));
   field.focus();
@@ -2046,6 +2341,7 @@ let view = 'talk'; // or 'models'
 let coming = null; // the file of the model that is being opened
 const opening = () => !engine?.model && (!engine || engine.opening || (!stock && !!settings.model)); // or will be in a moment
 const shopping = () => view === 'models' || (!engine?.model && !opening() && !path(talk).length);
+const steady = new WeakMap(); // an older message -> [what it shows, its element]. It stays as long as that is the same, with what is open or selected in it
 function draw() {
   const way = path(talk), top = log.scrollTop, shop = shopping();
   shown.clear();
@@ -2054,11 +2350,24 @@ function draw() {
   if (shop) log.replaceChildren(shelves());
   else if (!way.length) log.replaceChildren(welcome());
   else {
-    log.replaceChildren(...way.filter(n => !n.hidden).map(n => {
-      const m = message(talk, n);
+    const after = new Map(), speaks = voices().length > 0;
+    for (const o of Object.values(talk.nodes)) after.has(o.up) ? after.get(o.up).push(o) : after.set(o.up, [o]);
+    let found = null;
+    const boxes = way.flatMap((n, i) => {
+      const from = found, up = talk.nodes[n.up], same = after.get(n.up), old = i < way.length - 2 && !live.has(n) && !n.hidden;
+      if (n.found?.sources.length) found = n.found;
+      if (n.hidden) return [];
+      const sign = [same.length, same.indexOf(n), !!after.get(n.id)?.some(o => o.hidden), from, up?.portion, up?.hidden, speaks, LANG, n.text, n.thoughts, n.spent, n.use, n.problem, n.cut, n.halt,
+        n.files, n.parts, n.found, engine?.settings?.context];
+      let m = old && steady.get(n);
+      m = m && m[0].every((v, k) => v === sign[k]) ? m[1] : message(talk, n);
+      old ? steady.set(n, [sign, m]) : steady.delete(n);
       shown.set(n, m);
-      return m.box;
-    }), ...(lines.get(talk) || []).map(m => queued(talk, m)));
+      return [m.box];
+    }).concat((lines.get(talk) || []).map(m => queued(talk, m)));
+    const now = new Set(boxes);
+    [...log.childNodes].forEach(e => now.has(e) || e.remove());
+    boxes.forEach((e, i) => log.childNodes[i] === e || log.insertBefore(e, log.childNodes[i] || null));
     folded(talk);
   }
   log.scrollTop = top;
@@ -2102,7 +2411,7 @@ async function restock() {
   clearTimeout(restock.timer);
   try {
     const [a, b] = await Promise.all(['/library', '/engine/models'].map(async p => (await call(p)).json())), before = stock;
-    const sign = s => s && JSON.stringify([s.models.map(m => [m.state, m.error, startable(m), m.scout?.state]), s.files]);
+    const sign = s => s && JSON.stringify([s.models.map(m => [m.state, m.error, startable(m), m.scout?.state, m.eyes?.state]), s.files]);
     const place = f => a.models.findIndex(m => m.file === f.file) >>> 0; // those of the list first
     stock = {...a, files: b.models.sort((x, y) => place(x) - place(y))};
     if (sign(before) !== sign(stock)) shopping() || !engine?.model && !path(talk).length ? draw() : panel(false);
@@ -2112,15 +2421,16 @@ async function restock() {
     if (fresh) app?.postMessage('ready');
     if (fresh && engine && !engine.model && !engine.opening) use(fresh.file); // the first one
     else if (fresh?.copy && fresh.file === engine?.model?.file) change({model: fresh.file}); // another file is there now
-    if (before) pair.due = a.models.find(m => m.scout?.state === 'here' && before.models.some(o => o.id === m.id && o.scout?.state !== 'here'))?.file || pair.due;
+    if (before) pair.due = a.models.find(m => ['scout', 'eyes'].some(k => m[k]?.state === 'here' && before.models.some(o => o.id === m.id && o[k]?.state !== 'here')))?.file || pair.due;
     pair();
     awake();
   } catch {}
-  const quick = stock?.models.some(m => moving(m) || m.scout && moving(m.scout));
+  const quick = stock?.models.some(m => moving(m) || [m.scout, m.eyes].some(o => o && moving(o)));
   if (quick || shopping()) restock.timer = setTimeout(restock, quick ? 700 : 4000);
 }
-function pair() { // the file that makes a model faster has arrived: the engine opens both once nobody writes
-  if (!pair.due || pair.due !== engine?.model?.file || engine.settings.scout || live.size || pressing || early?.run) return;
+function pair() { // a file that makes a model faster, or lets it see, has arrived: the engine opens both once nobody writes
+  if (!pair.due || pair.due !== engine?.model?.file || live.size || pressing || early?.run) return;
+  if ([known(pair.due)?.scout, known(pair.due)?.eyes].some(o => o && moving(o))) return; // the other one is still coming
   pair.due = null;
   change({model: engine.model.file});
 }
@@ -2129,9 +2439,12 @@ const clock = s => s < 90 ? number(Math.ceil(s)) + ' s' : s < 5400 ? number(Math
 function progress() {
   const all = stock.models.filter(moving);
   for (const m of stock.models) {
-    const line = m.scout && moving(m.scout) && document.querySelector(`[data-id="${CSS.escape(m.id)}"] .swift`);
-    if (line) line.textContent = t('swiftly', bytes(m.scout.done), bytes(m.scout.bytes));
+    for (const [k, word] of [['scout', 'swiftly'], ['eyes', 'sightly']]) {
+      const line = m[k] && moving(m[k]) && document.querySelector(`[data-id="${CSS.escape(m.id)}"] .${k}`);
+      if (line) line.textContent = t(word, bytes(m[k].done), bytes(m[k].bytes));
+    }
   }
+  if (files.some(f => f.picture)) buttons();
   for (const m of all) {
     const card = document.querySelector(`[data-id="${CSS.escape(m.id)}"]`);
     if (!card) continue;
@@ -2222,7 +2535,7 @@ function card(m) { // of the list, or a file that nobody knows
     h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : bytes(m.bytes), (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
     moving(m) && [h('div', {class: 'track'}, h('i')), h('p', {class: 'small num how'})], m.copy > 0 && h('p', {class: 'small num'}, t(tight(m) ? 'tightcopy' : 'lightcopy', bytes(m.copy), bytes(m.bytes))), m.state === 'part' && h('p', {class: 'small num'}, held ? t('partly', bytes(m.done), bytes(m.bytes)) : `${t('stopped')} · ${bytes(m.done)} / ${bytes(goal(m))}`),
     m.error ? h('p', {class: 'problem'}, m.error) : here || held ? '' : startable(m) && m.state !== 'checking' ? h('p', {class: 'small'}, t('already')) : !moving(m) && short > 0 && h('p', {class: 'small'}, part ? t('partroom', bytes(most)) : t('noroom', bytes(short))),
-    (here || held) && !fixed && m.scout && m.scout.state !== 'here' && h('p', {class: 'small num swift'}, !moving(m.scout) && [t('swift', bytes(m.scout.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: m.id})}, t(m.scout.state === 'part' ? 'resume' : 'download')), m.scout.error && h('span', {class: 'problem'}, ' ' + m.scout.error)])),
+    (here || held) && !fixed && [['scout', 'swift'], ['eyes', 'sight']].map(([k, word]) => m[k] && m[k].state !== 'here' && h('p', {class: 'small num ' + k}, !moving(m[k]) && [t(word, bytes(m[k].bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: m.id})}, t(m[k].state === 'part' ? 'resume' : 'download')), m[k].error && h('span', {class: 'problem'}, ' ' + m[k].error)]))),
   !fixed && h('div', {class: 'acts'}, here || held ? [uses, m.experts && tool('tune', t('size'), () => resize(m)), tool('bin', t('erase'), () => erase(m.file, title(m.file), m.done || m.bytes, !m.id))]
     : moving(m) ? [uses, tool('pause', t('pause'), () => order({stop: m.id}))] : [uses, load, m.experts && tool('tune', t('size'), () => resize(m)), m.state === 'part' && tool('bin', t('erase'), () => order({remove: m.file}))]));
 }
@@ -2287,6 +2600,7 @@ function list() {
       if (pressing?.talk === x) pressing.stop.abort();
       talks.delete(x.id);
       if (store) shelf().delete(x.id);
+      for (const f of pictures(x)) frame(f.photo);
       forget({user: x.id});
       x.temporary = true;
       x === talk ? select(fresh()) : list();
@@ -2312,7 +2626,7 @@ function rename(x, name) {
   field.select();
 }
 function save(x) {
-  const text = '# ' + x.title + '\n\n' + path(x).filter(n => !n.hidden).map(n => (n.role === 'user' ? '## ' : '') + (n.role === 'user' ? said(n) : n.text)).join('\n\n') + '\n';
+  const text = '# ' + x.title + '\n\n' + path(x).filter(n => !n.hidden).map(n => (n.role === 'user' ? '## ' : '') + (n.role === 'user' ? bare(said(n)) : n.text)).join('\n\n') + '\n';
   const a = h('a', {download: x.title.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 40).trim() + '.md', href: URL.createObjectURL(new Blob([text], {type: 'text/markdown'}))});
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -2345,6 +2659,7 @@ async function poll() {
   if (!document.hidden) try {
     const old = engine, e = await (await call('/engine')).json();
     engine = e;
+    noticed();
     if (e.model) {
       const time = performance.now(), w = e.work, same = mark && w.tokens >= mark.tokens;
       if (!same || time - mark.time > 100) { // two answers at almost the same time say nothing about the speed
@@ -2375,6 +2690,7 @@ async function poll() {
   } catch {
     if (engine) {
       engine = mark = null;
+      noticed();
       panel(true);
     }
   }
@@ -2527,7 +2843,7 @@ function size() {
 }
 const pages = f => [f.files > 1 ? t('entries', number(f.files)) : f.pages > 1 && t('pages', number(f.pages)), usable(f) && t('about', number(+sized(f).toPrecision(3)))].filter(Boolean).join(' · ');
 const face = f => f.thumb ? h('img', {src: f.thumb, alt: ''}) : icon(f.picture ? 'image' : 'file');
-const chip = f => h('button', {type: 'button', class: 'file', title: t('sees'), onclick: () => peek(f)}, face(f), h('span', {class: 'grow'}, h('b', {}, f.name), h('span', {class: 'small num'}, pages(f))));
+const chip = f => f.picture && f.thumb ? h('button', {type: 'button', class: 'file photo', title: f.name, onclick: () => peek(f)}, h('img', {src: f.thumb, alt: f.name})) : h('button', {type: 'button', class: 'file', title: t('sees'), onclick: () => peek(f)}, face(f), h('span', {class: 'grow'}, h('b', {}, f.name), h('span', {class: 'small num'}, pages(f))));
 const spans = titles => { // 1–7, 12
   const all = [...new Set(titles.map(x => +/(?:^|\s)(\d+)$/.exec(x)?.[1]))].filter(Boolean).sort((a, b) => a - b), runs = [];
   for (const n of all) runs.at(-1)?.[1] === n - 1 ? runs.at(-1)[1] = n : runs.push([n, n]);
@@ -2539,6 +2855,11 @@ const given = parts => { // which passages of long files went with a question
   return h('button', {type: 'button', class: 'link small given', onclick: () => show(much, h('div', {class: 'in'}, h('p', {class: 'small'}, t('gavehint')),
     parts.map(p => [parts.length > 1 && h('h3', {}, p.name || p.file?.name), h('pre', {}, p.text || script(p.file, p.ids)[0])])), true)}, [much, where && t('onpages', where)].filter(Boolean).join(' · '));
 };
+const figures = (x, n) => eyes() && n?.parts?.some(p => originals.has(p.file)) && !n.files?.some(f => f.sheet) && h('button', {type: 'button', class: 'link', title: t('figureshint'), onclick: () => {
+  early?.run?.stop.abort();
+  down = true;
+  submit(x, {text: t('relook'), own: [], at: x.at, parts: [], look: n.id});
+}}, t('figures')); // after an answer that had only the text of some pages
 const wholly = x => { // a short summary was written from some of the passages. The model reads the rest while nobody waits, and then everything is there
   const all = books(x, x.at), ours = () => early?.x === x && early.id === placed(x) && early.parts.every(p => all.includes(p.file)) ? early : null;
   return h('button', {type: 'button', class: 'link', title: t('entirely', clock(heavy(unread(all, seen(x, x.at, ours()?.parts))) / (early?.rate || 600))), onclick: () => {
@@ -2547,14 +2868,18 @@ const wholly = x => { // a short summary was written from some of the passages. 
     submit(x, {text: t('reread'), own: [], at: x.at, parts: (ours()?.run?.text ? early.run : ours())?.parts || []});
   }}, t('wholly'));
 };
-const peek = f => show(f.name, h('div', {class: 'in'}, h('p', {class: 'small'}, f.picture ? t('seen') : t('sees')), h('pre', {}, entire(f))), true);
+const peek = async f => {
+  const picture = f.photo && await photo(f.photo).catch(() => null), whole = picture && h('img', {class: 'whole', src: URL.createObjectURL(picture), alt: f.name}), text = f.picture ? words(f).trim() : entire(f);
+  show(f.name, h('div', {class: 'in'}, whole, h('p', {class: 'small'}, !f.picture ? t('sees') : !sees(f) ? t('seen') : t(f.sight.fine && text ? 'letters' : 'looks')), text && !(sees(f) && !f.sight.fine) && h('pre', {}, text)), true);
+  if (whole) $('box').addEventListener('close', () => URL.revokeObjectURL(whole.src), {once: true});
+};
 const share = f => { // how much of a file the model has read, 0 to 1
   const own = parts => load((parts || []).filter(p => p.file === f)), done = own(early?.parts), run = early?.run;
   return (done + (run?.parts ? own(run.parts) - done : 0) * along(run)) / Math.max(1, load([{file: f, ids: passages(f).map(p => p.id)}]));
 };
 const told = f => {
   if (f.error) return f.error;
-  if (!usable(f)) return t('scanning') + '…';
+  if (!usable(f)) return t(f.picture && eyes() ? 'looking' : 'scanning') + '…';
   const part = f.ready ? share(f) : 0, lacks = f.ready ? 0 : f.pages - Object.keys(f.list).length;
   return [pages(f), lacks ? t('scans', number(lacks)) : part > .99 ? t('known') : part && early?.run && (f.whole || weigh(files.filter(usable)) <= AHEAD) && t('ahead', number(100 * part))].filter(Boolean).join(' · ');
 };
@@ -2571,10 +2896,34 @@ function chosen() {
   }))));
   files.forEach((f, i) => f.pages && !f.ready && ($('chosen').children[i].querySelector('.track i').style.width = Object.keys(f.list).length / f.pages * 100 + '%'));
 }
+const canvas = (b, scale) => { // on white
+  const c = h('canvas', {width: Math.max(1, Math.round(b.width * scale)), height: Math.max(1, Math.round(b.height * scale))}), g = c.getContext('2d', {willReadFrequently: true});
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(b, 0, 0, c.width, c.height);
+  return c;
+};
 const small = async file => { // a picture of the picture
-  const b = await createImageBitmap(file), s = Math.min(1, 160 / Math.min(b.width, b.height)), c = h('canvas', {width: Math.round(b.width * s), height: Math.round(b.height * s)});
-  c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', .7);
+  const b = await createImageBitmap(file);
+  return canvas(b, Math.min(1, 320 / Math.min(b.width, b.height), 960 / Math.max(b.width, b.height))).toDataURL('image/jpeg', .7);
+};
+const PIXELS = 2e6; // of a picture that is kept. The model sees at most half of them
+const smaller = async file => {
+  const b = await createImageBitmap(file), scale = Math.min(1, Math.sqrt(PIXELS / (b.width * b.height)));
+  if (scale === 1 && file.size < 2e6) return file;
+  return new Promise(done => canvas(b, scale).toBlob(done, file.type === 'image/png' ? 'image/png' : 'image/jpeg', .92));
+};
+const printed = async file => { // for the engine: PPM
+  const b = await createImageBitmap(file), c = canvas(b, Math.min(1, Math.sqrt(PIXELS / (b.width * b.height)))), from = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  const head = new TextEncoder().encode(`P6\n${c.width} ${c.height}\n255\n`), to = new Uint8Array(head.length + from.length / 4 * 3);
+  to.set(head);
+  for (let i = 0, o = head.length; i < from.length; i += 4) {
+    to[o++] = from[i];
+    to[o++] = from[i + 1];
+    to[o++] = from[i + 2];
+  }
+  return new Blob([to]);
 };
 // Archives and the files that are archives inside, such as those of office programs, are opened here, so it needs nothing else on
 // any computer. What is in them is unpacked one after the other, with a limit against files that pretend to be small.
@@ -2899,9 +3248,32 @@ async function album(list, signal, found) {
     leave();
   }
 }
+async function watch(file, f) { // a picture. The model looks at it if it can, and the writing in it is recognised here, for models that cannot
+  const mine = await smaller(file).catch(() => file);
+  f.photo = crypto.randomUUID?.() || String(Math.random()).slice(2);
+  photos.set(f.photo, mine);
+  f.thumb = await small(mine).catch(() => '');
+  chosen();
+  const over = p => p.then(() => null, e => e), text = over(recognised(file, f)).then(e => {
+    f.open = false;
+    handed(f);
+    return e;
+  });
+  f.open = true;
+  const blind = await over(present(f, mine, f.stop.signal));
+  // Models that see the letters need not wait for the text.
+  const problem = f.sight ? f.sight.fine && await Promise.race([text, new Promise(done => setTimeout(done, 4000))]) : await text;
+  f.stop.signal.throwIfAborted();
+  if (!f.sight && problem) throw blind || problem;
+}
+function handed(f) { // more of a file is known that is in a message already
+  if (!f.copy) return;
+  f.copy.pages = f.pages;
+  talks.forEach(x => Object.values(x.nodes).some(n => n.files?.includes(f.copy)) && write(x));
+}
 async function read(file, f) {
   if (file.holds) return gather(f, await file.holds);
-  if (f.picture && !f.depth) f.thumb = await small(file).catch(() => '');
+  if (f.picture && !f.depth) return watch(file, f);
   const finish = all => {
     f.list = all.map(([title, x]) => [title, tidy(x)]);
     f.pages = all.length;
@@ -2943,6 +3315,10 @@ async function read(file, f) {
     } catch {}
   }
   if (f.depth && !f.picture && !PAPER.test(file.name)) throw new Error(t('nothing'));
+  if (begins(0x25, 0x50, 0x44, 0x46)) originals.set(f, file);
+  return recognised(file, f);
+}
+async function recognised(file, f) { // by the program that comes with the engine
   if (!engine?.reader) throw new Error(t('noreader', file.name));
   const leave = await seat(f.stop.signal), all = [], faint = []; // all: the files of an archive
   let shown = 0;
@@ -2966,22 +3342,34 @@ async function read(file, f) {
     leave();
   }
   if (all.length) return gather(f, all);
-  if (!usable(f)) throw new Error(t('nothing'));
+  if (!words(f).trim()) throw new Error(t('nothing'));
+}
+function noticed() { // is another model open, which sees pictures, or does not?
+  if (noticed.eyes === eyes()) return;
+  noticed.eyes = eyes();
+  bundles = new WeakMap();
+  if (eyes()) for (const f of files) if (f.picture && f.ready && !f.sight && photos.has(f.photo)) {
+    f.ready = false;
+    f.end = present(f, photos.get(f.photo), f.stop.signal).then(() => f.error = '', () => {}).finally(() => settled(f));
+  }
+  chosen();
+  buttons();
+}
+function settled(f) {
+  f.ready = true;
+  foresee();
+  chosen();
+  buttons();
+  if (send.soon && ready()) send();
 }
 function take(from) {
   if (shopping()) view = 'talk', draw();
   for (const file of from) {
     const f = {name: file.name, list: [], picture: !file.holds && (/^image\/(?!svg)/.test(file.type) || PICTURE.test(file.name)), stop: new AbortController()};
     files = [...files, f];
-    f.end = read(file, f).catch(e => f.error = usable(f) ? '' : reason(e)).finally(() => {
-      f.ready = true;
-      if (f.copy) { // it is in a message already
-        f.copy.pages = f.pages;
-        talks.forEach(x => Object.values(x.nodes).some(n => n.files?.includes(f.copy)) && write(x));
-      }
-      foresee();
-      chosen();
-      buttons();
+    f.end = read(file, f).catch(e => f.error = !f.picture && usable(f) ? '' : reason(e)).finally(() => {
+      handed(f);
+      settled(f);
     });
   }
   chosen();
@@ -2997,13 +3385,16 @@ function buttons() {
   const busy = talk && writing(talk).length && !ready(), go = $('go'), own = files.filter(usable), long = !!engine?.model && !!talk && lengthy(talk, talk.at, own);
   go.replaceChildren(icon(busy ? 'stop' : 'up'));
   go.title = go.ariaLabel = t(busy ? 'stop' : talk && writing(talk).length ? 'line' : 'send');
-  go.disabled = !busy && !ready();
+  go.disabled = !busy && !ready() && !files.some(f => !f.ready);
+  go.classList.toggle('soon', !!send.soon);
   $('hint').textContent = long ? t('lengthy', number(weigh(own))) : t(settings.web && !engine?.fixed ? 'online' : 'hint');
   if (long && weigh(own) <= spare(talk, talk.at)) $('hint').append(' ', h('button', {class: 'link', title: t('entirely', clock(weigh(own) / (early?.rate || 600))), onclick: () => {
     for (const f of own) f.whole = true;
     buttons();
     foresee();
   }}, t('entire')));
+  const eye = !eyes() && !engine?.fixed && files.some(f => f.picture) && known(engine?.model?.file)?.eyes; // it could see them
+  if (eye && eye.state !== 'here') $('hint').replaceChildren(...moving(eye) ? [t('sightly', bytes(eye.done), bytes(eye.bytes))] : [t('sight', bytes(eye.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: known(engine.model.file).id})}, t('download'))]);
   $('web').hidden = !engine?.model || engine.fixed;
   $('web').setAttribute('aria-pressed', settings.web);
   const choice = engine?.model?.thoughts === 'choice', thinks = settings.think || !choice; // some always do
@@ -3129,6 +3520,7 @@ $('side').append(h('header', {}, logo(), h('b', {class: 'grow'}, 'ZeroDRAM'), to
   h('button', {id: 'new', type: 'button', class: 'entry', onclick: () => select(fresh())}, icon('add'), t('new')), h('button', {id: 'shop', type: 'button', class: 'entry', onclick: () => go('models')}, icon('shelf'), t('models'), h('span', {id: 'loading', class: 'num'})), h('input', {id: 'find', type: 'search', placeholder: t('find'), 'aria-label': t('find'), oninput: list}), h('div', {id: 'talks'}),
   h('footer', {}, tool('sun', t('look'), () => look(true)), tool('bin', t('wipe'), () => show(t('wipe'), h('div', {class: 'in'}, h('p', {}, t('sure')), h('button', {type: 'button', class: 'main', onclick: () => {
     if (store) shelf().clear();
+    frame();
     forget({all: true});
     talks.forEach(x => x.temporary = true);
     talks.clear();
@@ -3164,10 +3556,11 @@ $('ask').append(h('div', {id: 'chosen', class: 'files'}), h('textarea', {id: 'te
   }}, icon('many'), '×1'), h('span', {class: 'grow'}), h('button', {id: 'room', type: 'button', class: 'pill num', hidden: true, 'aria-label': t('space'), onclick: () => menu($('room'), space())}, ring(), h('span')), h('button', {id: 'model', type: 'button', class: 'pill', title: t('menu'), onclick: choose}, h('span', {id: 'name'}, '…'), icon('down')), h('button', {id: 'go'})));
 $('ask').onsubmit = e => {
   e.preventDefault();
-  if (ready()) send();
+  if (ready() || files.some(f => !f.ready) && !writing(talk).length) send();
   else stopping();
 };
 $('text').oninput = () => {
+  send.soon = false;
   size();
   buttons();
   typed = Date.now();

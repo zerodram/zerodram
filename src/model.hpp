@@ -1,5 +1,6 @@
 // The weight file and the model in memory.
 #pragma once
+#include "picture.hpp"
 #include "../include/zerodram.h"
 #include "errands.hpp"
 #include "feed.hpp"
@@ -10,10 +11,12 @@
 #include "purse.hpp"
 #include "text.hpp"
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace zd {
@@ -386,6 +389,7 @@ struct Scratch {
 
 namespace zd {
 class Bridge;
+class Eye;
 std::string beside(const char* name); // the path of a library that lies beside this one
 }
 
@@ -434,6 +438,18 @@ struct zd_model {
     std::unique_ptr<zd::Store> store; // the experts
     zd::Purse purse;                  // with a memory limit: what conversations and long texts can use
     size_t extra = 0;                 // of it for what nobody has counted, see level()
+    zd::Gallery gallery;              // what somebody has shown to it
+    std::shared_ptr<const zd::Eye> eye; // null: it is blind
+    // Tokens before a picture, in place of each part of it where only words count, and after it. -1: there is none.
+    int64_t sign[3] = {-1, 0, -1};
+    // What a message has in place of a picture.
+    std::vector<int64_t> framed(const zd::Picture& p) const {
+        std::vector<int64_t> o;
+        if (sign[0] >= 0) o.push_back(sign[0]);
+        for (int i = 0; i < p.size(); i++) o.push_back(p.id(i));
+        if (sign[2] >= 0) o.push_back(sign[2]);
+        return o;
+    }
     std::shared_ptr<zd::Bridge> way;  // to the neural engine, for long texts. It goes before these two
     bool asked = false;               // whether there is one
     std::atomic<int64_t> helped{0};   // tokens
@@ -467,6 +483,8 @@ struct zd_model {
     std::unique_ptr<zd::Spill> spill; // with conversations in files
     std::unique_ptr<zd::Card> card;   // on a GPU
     std::mutex pass;                  // with one of them, or experts, a single pass runs at a time
+    std::atomic<int> queue{0};        // so many wait for it
+    std::atomic<int64_t> served{0};   // and so many had it
     zd::Text text;
     std::string note;
     const zd::Isa* isa = nullptr;
@@ -533,6 +551,7 @@ struct zd_model {
 
 // zd_open_gpu is this for one conversation at a time. gpu -1: none.
 inline constexpr const char* NO_ROOM = "the conversation does not fit into the memory limit";
+inline constexpr const char* UNSEEN = "the model does not remember this picture, show it again";
 zd_model* open_model(const char* path, int threads, int flags, int64_t memory, int talks, int gpu = -1,
                      int64_t gpu_memory = 0, zd_model* guide = nullptr);
 // The smallest possible limit, without reading the weights.
@@ -557,8 +576,41 @@ class Lease {
 
 public:
     explicit Lease(zd_model* model) : m(model->guide ? model->guide : model) {
-        if (m->feed || m->spill || m->store || m->card) turn = std::unique_lock<std::mutex>(m->pass);
+        if (m->feed || m->spill || m->store || m->card) take();
         if (model != m) own = std::unique_lock<std::mutex>(model->pass);
+        fetch();
+    }
+
+    ~Lease() { bring(); }
+
+    Lease(const Lease&) = delete;
+    Lease& operator=(const Lease&) = delete;
+
+    // For long work that is no pass: if somebody waits for one, that comes first. What is in the scratch memory does not stay.
+    void rest() {
+        if (!turn || !m->queue.load(std::memory_order_relaxed)) return;
+        const int64_t now = m->served.load(std::memory_order_relaxed);
+        bring();
+        turn.unlock();
+        while (m->queue.load(std::memory_order_relaxed) && m->served.load(std::memory_order_relaxed) == now)
+            std::this_thread::sleep_for(std::chrono::microseconds(20));
+        take();
+        fetch();
+    }
+
+    Scratch* operator->() const { return s.get(); }
+
+    Scratch& operator*() const { return *s; }
+
+private:
+    void take() {
+        m->queue.fetch_add(1, std::memory_order_relaxed);
+        turn = std::unique_lock<std::mutex>(m->pass);
+        m->queue.fetch_sub(1, std::memory_order_relaxed);
+        m->served.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    void fetch() {
         {
             std::lock_guard<std::mutex> g(m->lock);
             if (!m->idle.empty()) {
@@ -574,18 +626,11 @@ public:
         m->idle.reserve(size_t(m->sets));
     }
 
-    ~Lease() {
+    void bring() {
         if (s) {
             std::lock_guard<std::mutex> g(m->lock);
             m->idle.push_back(std::move(s));
         }
     }
-
-    Lease(const Lease&) = delete;
-    Lease& operator=(const Lease&) = delete;
-
-    Scratch* operator->() const { return s.get(); }
-
-    Scratch& operator*() const { return *s; }
 };
 } // namespace zd

@@ -246,7 +246,11 @@ rounded here was rounded before.
   thinks, up to three tokens in a line. At last every matrix was fitted and rounded. In five other answers the guesses are right in 77.3% of the cases, with the original weights and all
   tokens in 77%, and before the training, with a table made from the texts of macOS, in 71.5%. [How they are used](architecture.md#5-many-tokens-one-pass). The scripts are in the branch
   `lab`, folders `v361/scout` and `v361/again`.
-* **Left out:** the part that sees pictures.
+* **The part that sees pictures** is a file of its own, too, with 287 MB. The original has 893: 27 layers for squares of 16 × 16 pixels, with 446 million weights of 16 bits. Now a weight has 5 bits on average.
+  They were rounded like all others: each matrix with factors for its inputs, one after the other, so that errors that matter little make up for others. How much a direction matters was measured with 46 pictures: 41 of those that come with
+  macOS for its users, and five drawings and texts of our own. Bits went where an error changes the vectors at the end most. The vectors differ from the original's by 11 to 17% of their length. That
+  sounds like much, but the model sees nearly the same. Of 500 tokens of small print it gets 12 wrong, with the original 10, and of 40 questions about drawings it answers 33, with the original 32
+  ([results](results.md#pictures)). None of these pictures had a part in the rounding. The scripts are in the branch `lab`, folder `v370/eye`.
 
 The compressor works like that for DeepSeek V4, with less memory: an L4 with 24 GB needs 2.5 minutes for each of the 40 layers, and the
 processor makes the table in the same time.

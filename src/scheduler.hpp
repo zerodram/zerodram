@@ -21,6 +21,11 @@ struct TooLong : std::invalid_argument {
     using std::invalid_argument::invalid_argument;
 };
 
+// The model has never seen a picture of this prompt, or does not remember it.
+struct Unseen : std::invalid_argument {
+    using std::invalid_argument::invalid_argument;
+};
+
 struct Options {
     double temperature = .2, top_p = .9; // temperature 0: always the best token
     int top_k = 40;
@@ -29,7 +34,7 @@ struct Options {
     std::vector<std::string> stop;
     bool guess = true; // false: one pass per token
     int thoughts = 0;  // most tokens of the thoughts, 0: no limit. Then the answer begins at the end of the line
-    std::optional<Plain> plain; // no emojis, except for these
+    Plain plain;       // what the answer shall not have
     bool keep = true;           // a long text may stay in a file, see shelf.hpp
     bool look = false;          // nothing is read: only how much of the prompt is known already
 };
@@ -58,6 +63,7 @@ public:
 private:
     friend class Scheduler;
     std::vector<int64_t> tokens;
+    Sights sights; // its pictures stay as long as it needs them
     Options o;
     std::string owner, name, text, ready; // name: of its conversation
     size_t sent = 0;

@@ -1,4 +1,5 @@
 // The forward pass, opening of weight files, sessions, and the C interface.
+#include "eye.hpp"
 #include "deep.hpp"
 #include "dive.hpp"
 #include "sweep.hpp"
@@ -22,8 +23,8 @@ constexpr int SEGMENT = 1024;
 
 // Threads for a pass, if the caller has no wish. Two cores stay free for other programs.
 int crew() {
-    const int all = int(std::thread::hardware_concurrency());
-    return std::max({1, std::min(all, 4), std::min(all - 2, 8)});
+    // Two more where they cannot be in the way of other programs, see power.hpp.
+    return Power::works() ? std::clamp(int(std::thread::hardware_concurrency()), Power::front, Power::front + 2) : Power::front;
 }
 
 template <class Fn> int guard(Fn&& f) noexcept {
@@ -650,6 +651,12 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         const int64_t n = at<NamedFile>(h.text)->mark < 0 ? at<NamedFile>(h.text)->bytes : at<TextFile>(h.text)->bytes;
         inside(h.text, n, 8);
         text.open(at<uint8_t>(h.text), n, h.vocab);
+        if (h.kind == 4)
+            for (int i = 0; i < 3; i++) {
+                std::vector<int64_t> t;
+                text.encode(std::array{"<|vision_start|>", "<|image_pad|>", "<|vision_end|>"}[size_t(i)], true, t);
+                if (t.size() == 1) sign[i] = t[0];
+            }
     }
     if (h.note) {
         inside(h.note, 4, 8);
@@ -1321,6 +1328,64 @@ bool zd_session::whole(int tokens) {
     return (past ? branched(*m, *z)->most(tokens) : Decoder(*m, *z).most(*this, n, tokens)) > 0;
 }
 
+int zd_eye(zd_model* m, const char* file) {
+    return guard([&] {
+        need(m && file && !m->guide, "invalid arguments");
+        need(m->h.kind == 4 && m->compact, "this model cannot see");
+        auto eye = std::make_shared<const zd::Eye>(file, *m);
+        std::lock_guard<std::mutex> g(m->lock);
+        m->eye = std::move(eye);
+        std::copy_n(m->eye->h.token, 3, m->sign);
+    });
+}
+
+int zd_see(zd_model* m, const uint8_t* rgb, int height, int width, int most, int* size, int64_t* ids, const int32_t* cancel) {
+    return guard([&] {
+        need(m && rgb && size, "invalid arguments");
+        std::shared_ptr<const zd::Eye> eye;
+        {
+            std::lock_guard<std::mutex> g(m->lock);
+            eye = m->eye;
+        }
+        need(eye != nullptr, "this model has no eye");
+        const auto wanted = eye->size(*m, rgb, height, width, most);
+        std::copy_n(wanted.begin(), 3, size);
+        if (!ids) return;
+        const auto p = eye->see(*m, rgb, height, width, {wanted[0], wanted[1]}, cancel);
+        for (int i = 0; i < p->size(); i++) ids[i] = p->id(i);
+    });
+}
+
+int zd_picture(zd_model* m, int rows, int columns, const float* vectors, int64_t* ids) {
+    return guard([&] {
+        need(m && vectors && ids && !m->guide && m->h.kind == 4 && rows > 0 && columns > 0 && rows <= 4096 / columns, "invalid arguments");
+        const size_t n = size_t(rows * columns) * size_t(m->h.dim);
+        for (size_t i = 0; i < n; i++) need(std::fabs(vectors[i]) < 65520, "a vector has numbers that do not fit into half precision");
+        auto p = std::make_shared<zd::Picture>();
+        p->rows = rows;
+        p->columns = columns;
+        p->mark(vectors, n * 4);
+        for (int i = 0; i < p->size(); i++) ids[i] = p->id(i);
+        if (m->gallery.find(p->id(0))) return;
+        Lease z(m);
+        const auto block = std::make_shared<Block>(n * 2, m->feed ? m->store.get() : nullptr);
+        float16_t* const o = reinterpret_cast<float16_t*>(block->data.p);
+        for (size_t i = 0; i < n; i += 4) save(o + i, vld1q_f32(vectors + i));
+        p->vector = {block, o};
+        m->gallery.add(std::move(p));
+    });
+}
+
+int zd_seen(zd_model* m, int64_t id, float* vectors) {
+    return guard([&] {
+        need(m && vectors, "invalid arguments");
+        const auto p = id < 0 && id >= INT32_MIN ? m->gallery.find(int32_t(id)) : nullptr;
+        need(p != nullptr, UNSEEN);
+        const size_t n = size_t(p->size()) * size_t(m->h.dim);
+        for (size_t i = 0; i < n; i += 4) vst1q_f32(vectors + i, load(p->vector.get() + i));
+    });
+}
+
 int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, const int32_t* cancel) {
     return zd_append_states(s, ids, n, domain, hidden, nullptr, 0, cancel);
 }
@@ -1332,7 +1397,7 @@ int zd_append_states(zd_session* s, const int64_t* ids, int n, int domain, float
         Busy b;
         b.take(s);
         need(n <= s->limit - s->n, "the session is full");
-        for (int i = 0; i < n; i++) need(ids[i] >= 0 && ids[i] < s->m->h.vocab, "invalid token");
+        for (int i = 0; i < n; i++) need(ids[i] >= (s->m->h.kind == 4 ? INT32_MIN : 0) && ids[i] < s->m->h.vocab, "invalid token");
         need(domain == ZD_ROW || (!s->m->compact && !s->m->feed),
              "the prompt domain needs an exact weight file and no memory limit");
         need(domain == ZD_ROW || !s->n || n == 1, "the prompt domain needs the whole prompt in one call");
@@ -1385,7 +1450,7 @@ int zd_run_states(const zd_lane* v, const int32_t* parent, float* const* states,
         Busy b;
         for (int i = 0; i < n; i++) {
             need(v[i].session && v[i].session->m == v[0].session->m, "invalid lane");
-            need(v[i].token >= 0 && v[i].token < v[0].session->m->words(), "invalid token");
+            need(v[i].token >= (v[0].session->m->h.kind == 4 ? INT32_MIN : 0) && v[i].token < v[0].session->m->words(), "invalid token");
             need(v[0].session->m->guide ? states && states[i] : !states || !states[i] || v[0].session->m->h.kind == 4, "there are no such states");
             if (!i || v[i - 1].session != v[i].session) {
                 b.take(v[i].session);
@@ -1678,12 +1743,27 @@ int64_t zd_decode(const zd_model* m, const int64_t* ids, int64_t n, char* text, 
 
 int64_t zd_chat(const zd_model* m, const char* const* roles, const char* const* texts, int n, int64_t* ids,
                 int64_t cap) {
+    return zd_chat_parts(m, roles, texts, nullptr, nullptr, n, ids, cap);
+}
+
+int64_t zd_chat_parts(const zd_model* m, const char* const* roles, const char* const* texts, const int64_t* const* pictures, const int* sizes,
+                      int n, int64_t* ids, int64_t cap) {
     int64_t c = -1;
     guard([&] {
         need(m && n > 0, "no messages");
         need(m->text.ready(), "the weight file has no tokenizer");
         std::vector<Message> talk;
-        for (int i = 0; i < n; i++) talk.push_back({roles[i], texts[i]});
+        for (int i = 0; i < n; i++) {
+            if (roles[i]) talk.push_back({roles[i], ""});
+            need(!talk.empty(), "the first part needs a role");
+            Message& o = talk.back();
+            if (texts[i]) o.text += texts[i];
+            if (!pictures || !pictures[i]) continue;
+            Message::Part p{o.text.size(), {pictures[i], pictures[i] + sizes[i]}};
+            if (m->sign[0] >= 0) p.token.insert(p.token.begin(), m->sign[0]);
+            if (m->sign[2] >= 0) p.token.push_back(m->sign[2]);
+            o.shown.push_back(std::move(p));
+        }
         const std::vector<int64_t> v = m->text.prompt(talk, false);
         c = int64_t(v.size());
         if (c <= cap) std::copy(v.begin(), v.end(), ids);

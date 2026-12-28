@@ -4,6 +4,7 @@
 #pragma once
 #include "experts.hpp"
 #include "model.hpp"
+#include "picture.hpp"
 #include <memory>
 #include <vector>
 
@@ -52,6 +53,7 @@ inline size_t whole_pages(size_t n) { return (n + size_t(PAGE) - 1) / size_t(PAG
 
 struct History {
     std::vector<int32_t> token; // all tokens
+    Sights sights;              // and the pictures among them
     int done = 0;               // so many are in the records. The others must be computed again
 
     virtual ~History() = default;

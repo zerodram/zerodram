@@ -69,6 +69,18 @@ struct Hybrid : Branched {
 
     static Flow& flow(const zd_session* s) { return static_cast<Flow&>(*s->past); }
     const FlowPlace& place(int l) const { return static_cast<const FlowShape&>(*m.shape).layer[size_t(l)]; }
+    // The angles of a place in a conversation. In a picture they belong to three positions, in turns.
+    void angles(const zd_session* s, int at, float* to) const {
+        const auto p = s->past->sights.where(at);
+        turned(m.cosines(), m.sines(), p[0], to);
+        if (p[0] == p[1] && p[0] == p[2]) return;
+        for (int k = 1; k < 3; k++) {
+            float o[3 * PAIRS];
+            turned(m.cosines(), m.sines(), p[size_t(k)], o);
+            for (int d = k; d < PAIRS; d += 3)
+                for (int j = 0; j < 3; j++) to[j * PAIRS + d] = o[j * PAIRS + d];
+        }
+    }
     float* first(int r) const { return a + size_t(r) * wa; }
     float* second(int r) const { return b + size_t(r) * wb; }
     const float* turn(int r) const { return angle.data() + size_t(r) * 3 * PAIRS; }
@@ -264,7 +276,8 @@ struct Hybrid : Branched {
     void words(const Flow& past, int pos, const std::vector<int64_t>& then, int64_t* o) const {
         const HybridFile& f = m.hy;
         const auto token = [&, n = int(past.token.size())](int t) {
-            return t < 0 ? f.stop : t < n ? int64_t(past.token[size_t(t)]) : then[size_t(t - n)];
+            const int64_t id = t < 0 ? f.stop : t < n ? int64_t(past.token[size_t(t)]) : then[size_t(t - n)];
+            return id < 0 ? m.sign[1] : id;
         };
         const int64_t one = token(pos - 1), two = one == f.stop ? f.stop : token(pos - 2);
         uint64_t mixed = uint64_t(token(pos)) * uint64_t(f.factor[0]) ^ uint64_t(one) * uint64_t(f.factor[1]);
@@ -480,27 +493,6 @@ struct Hybrid : Branched {
             for (int j = 0; j < 4; j++) vst1q_f32(o + d + 4 * j, load(v + d + 4 * j));
     }
 
-    // See Isa::sums.
-    static void sums4(const float* x, size_t xs, int rows, const float* s, size_t ss, int columns, int inner, float* o, size_t os, bool add) {
-        for (int from = 0; from < rows; from += 4)
-            for (int d = 0; d < columns; d += 16) {
-                F v[4][4];
-                for (int c = 0; c < 4; c++)
-                    for (int j = 0; j < 4; j++) v[c][j] = add ? vld1q_f32(o + size_t(from + c) * os + d + 4 * j) : vdupq_n_f32(0);
-                for (int i = 0; i < inner; i++) {
-                    const float *a = s + size_t(i) * ss + d, *b = x + size_t(i) * xs + from;
-                    UNROLL
-                    for (int j = 0; j < 4; j++) {
-                        const F w = vld1q_f32(a + 4 * j);
-                        UNROLL
-                        for (int c = 0; c < 4; c++) v[c][j] = vfmaq_n_f32(v[c][j], w, b[c]);
-                    }
-                }
-                for (int c = 0; c < 4; c++)
-                    for (int j = 0; j < 4; j++) vst1q_f32(o + size_t(from + c) * os + d + 4 * j, v[c][j]);
-            }
-    }
-
     // Working space for the states of a key head.
     struct Book {
         float state[UNIT * UNIT];      // of a value head
@@ -662,7 +654,7 @@ struct Hybrid : Branched {
                         v = vaddq_f32(v, j < at ? load(past.raw(p, j) + d) : rounded(vld1q_f32(first(q.first + j - at) + index + d)));
                     vst1q_f32(mean + d, vmulq_n_f32(v, 1.f / float(GROUP)));
                 }
-                turned(m.cosines(), m.sines(), pos - GROUP + 1, t);
+                angles(q.s, pos - GROUP + 1, t);
                 const Bytes k = past.index(p, pos / R);
                 k.scale[i / GROUP] = vector(mean, f.ik, t, UNIT, k.row(i / GROUP));
             };
@@ -1055,7 +1047,7 @@ struct Hybrid : Branched {
     void start() {
         single([&](int r, Arena&) {
             try {
-                token(*m.guide, line[size_t(r)].token, first(r));
+                word(line[size_t(r)], first(r));
             } catch (...) {
                 broken = true;
             }
@@ -1091,7 +1083,7 @@ struct Hybrid : Branched {
         announce();
         m.guide ? start() : begin();
         single([&](int r, Arena&) {
-            turned(m.cosines(), m.sines(), line[size_t(r)].pos, &angle[size_t(r) * 3 * PAIRS]);
+            angles(line[size_t(r)].s, line[size_t(r)].pos, &angle[size_t(r) * 3 * PAIRS]);
         });
         for (int l = 0; l < L; l++) {
             need(!(cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED)), "cancelled");

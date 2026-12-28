@@ -4,8 +4,8 @@ Large language models on computers with little memory. *([Italiano](README.it.md
 
 **Qwen4 35B, a chat model with 35 billion weights, in 4 GB of memory, or in 2. DeepSeek V4 Flash, with 284 billion, in 4 GB.** On your own
 computer, without a graphics card, without the internet after the download. On a MacBook Air, Qwen4 writes 36 tokens per second in 8 GB, 17 in 4 GB
-and 5.5 in 2 GB, or about 20 in long answers with the chip kept near 60 °C, and it reads a document of 50 pages in less than a minute. DeepSeek V4 is slow in so
-little memory: 1.3 tokens per second in 8 GB.
+and 5.5 in 2 GB, or about 20 in long answers with the chip kept near 60 °C, and it reads a document of 50 pages in less than a minute. It also sees
+photos, charts, drawings and the figures in a PDF. DeepSeek V4 is slow in so little memory: 1.3 tokens per second in 8 GB.
 
 **[App for the Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
 **[Program for Linux](https://github.com/zerodram/zerodram/releases/latest)** ·
@@ -20,7 +20,7 @@ is less than 5 MB of C++ without dependencies.
 
 | model | weights | file | runs with | good for |
 | --- | --- | --- | --- | --- |
-| [**Qwen4 35B**](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM) | 35 billion | 17.8 GB | 1 GB, better 6 to 8 | new: thinks first or answers at once, and long texts hardly slow it down |
+| [**Qwen4 35B**](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM) | 35 billion | 17.8 GB | 1 GB, better 6 to 8 | new: sees pictures, thinks first or answers at once, and long texts hardly slow it down |
 | [**DeepSeek V4 Flash**](https://huggingface.co/dgjy/DeepSeek-V4-Flash-0731-ZeroDRAM) | 284 billion | 114 GB, or 104 | 4 GB, better 64 or more | the hardest questions, with patience or a lot of memory |
 | [**gpt-oss 20B**](https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 11.5 GB | 1 GB, better 8 | reasoning, mathematics and code. Hardly different from the original, and quick with 8 GB |
 | [**Qwen3 30B**](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30.5 billion | 10.7 GB | 1 GB, better 4 to 8 | almost everything, in many languages. The quickest of the large ones and a smaller download: a good start |
@@ -53,9 +53,11 @@ a program that is ready to run, in the [releases](https://github.com/zerodram/ze
 **Files.** Drop PDFs, scans, photos, ZIP files and other archives, whole folders, or files from Word, Excel, PowerPoint, LibreOffice, Pages and Keynote on
 the page, several at once if you like, and ask. Nobody waits for the last page: the model reads while you write your question, and of what it has not read yet
 it gets the passages that have to do with the question. The page shows which ones. With one click it reads all of the file. It reads it only once: what it has
-understood stays on the disk, so a chat about a long document goes on in less than a second, even the next day. These models read only text, so ZeroDRAM
-reads the file for them, with the text recognition of macOS, or with Tesseract on Linux. That also happens on your computer. A model does not see
-the picture itself: it knows the words in it, and on a Mac a few words about what it shows.
+understood stays on the disk, so a chat about a long document goes on in less than a second, even the next day.
+
+**Pictures.** Qwen4 sees them: photos, charts, drawings, screens, handwriting. Ask for a figure in a PDF, or for "page 5", and it looks at the page itself, not only at its text. It looks at a
+picture for 0.7 to 3 seconds, while you write your question, and the memory limit stays what it was. This takes one more small file, 287 MB, that comes with the model. The other models read only
+text: for them the computer recognises the words in a picture, with the text recognition of macOS, or with Tesseract on Linux. [More about pictures](docs/server.md#pictures).
 
 **The internet, if you want it.** At first nothing leaves your computer. With the globe below the text the model may look something up: it writes
 what to search for, the page asks DuckDuckGo or Wikipedia, opens the best results, and gives the passages that matter to the model. The answer names
@@ -246,9 +248,12 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   no pauses, and the answers are the same
 --no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
                   less time. This leaves it out
+--no-eyes         a file MODEL.eyes beside MODEL.zdram lets it see pictures. This leaves it out
+--image FILE      run and chat: a picture that the question is about, for models with this file. It can come more than once. On a Mac all
+                  usual formats, on other computers those that ImageMagick knows, and PPM
 --no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
                   answers have the same bits as on every other computer
---threads N       threads that work on a pass (4 to 8, by the cores and the memory)
+--threads N       threads that work on a pass (4 to 10, by the cores and the memory)
 --context N       longest conversation in tokens (what the model allows)
 --system TEXT     instruction for the model
 --think           models that leave the choice: the answer begins with thoughts

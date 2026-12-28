@@ -8,6 +8,11 @@
 //   GET  /library         the models that can be downloaded, and how far the downloads are
 //   POST /read            the text of the document or picture in the body, whose name is in the header X-Name (encoded as in
 //                         an address). The answer has a line of JSON for every page as soon as it is read, see reader.mm
+//   POST /see             shows the picture in the body to the model, before somebody asks about it. The answer has its name: in a message
+//                         {"type": "image_url", "image_url": {"url": name}} stands for it, as long as the model remembers it. After that
+//                         a question with this name ends with the error unknown_picture, and somebody must show it again. Formats:
+//                         PPM, and with the reader many others. The header X-Most has the most tokens that it may take, 64 to 1024.
+//                         "fine" in the answer: it has details that are too small for the model
 //   POST /library         {"get": id}: begins a download or goes on with it. With "disk": at most so many bytes stay on the
 //                         disk, also of a complete file. {"stop": id}. {"remove": file}: deletes it
 // One thread per connection; the scheduler does the work.
@@ -15,6 +20,7 @@
 #include "child.hpp"
 #include "experts.hpp"
 #include "json.hpp"
+#include "pixels.hpp"
 #include "sha.hpp"
 #include "shelf.hpp"
 #include "web.hpp"
@@ -33,7 +39,7 @@
 
 namespace zd {
 namespace {
-constexpr size_t HEAD_LIMIT = 16384, BODY_LIMIT = 8 << 20, FILE_LIMIT = 256 << 20; // bytes
+constexpr size_t HEAD_LIMIT = 16384, BODY_LIMIT = 8 << 20, SIGHT_LIMIT = 64 << 20, FILE_LIMIT = 256 << 20; // bytes
 constexpr double REQUEST = 30, IDLE = 60;                  // seconds for a whole request, and between two
 constexpr std::string_view PAGE_HTML =
 #include "page.inc"
@@ -44,32 +50,8 @@ struct Refusal {
     std::string text;
 };
 
-// A temporary file without a name.
-struct Paper {
-    int n = -1;
-
-    Paper() {
-        const char* const place = std::getenv("TMPDIR");
-        std::string path = (place && *place ? std::string(place) : "/tmp") + "/zerodram-XXXXXX";
-        n = mkstemp(path.data());
-        if (n < 0) throw std::runtime_error("cannot make a temporary file");
-        unlink(path.c_str());
-        fcntl(n, F_SETFD, FD_CLOEXEC);
-    }
-
-    ~Paper() { close(n); }
-
-    Paper(const Paper&) = delete;
-    Paper& operator=(const Paper&) = delete;
-
-    void add(std::string_view s) {
-        while (!s.empty()) {
-            const ssize_t k = write(n, s.data(), s.size());
-            if (k < 0 && errno != EINTR) throw std::runtime_error("there is no room for a temporary file");
-            s.remove_prefix(size_t(std::max<ssize_t>(k, 0)));
-        }
-    }
-};
+constexpr const char* BLIND = "this model cannot see pictures";
+constexpr int SIGHT = 1024; // most tokens of a picture
 
 struct Request {
     std::string method, path, body;
@@ -170,8 +152,8 @@ public:
             length = size_t(std::stoul(n));
         } else if (r.method == "POST")
             throw Refusal{411, "send the length of the body"};
-        const bool document = r.method == "POST" && r.path == "/read";
-        if (length > (document ? FILE_LIMIT : BODY_LIMIT)) throw Refusal{413, "the body is too long"};
+        const bool document = r.method == "POST" && (r.path == "/read" || r.path == "/read/page");
+        if (length > (document ? FILE_LIMIT : r.method == "POST" && r.path == "/see" ? SIGHT_LIMIT : BODY_LIMIT)) throw Refusal{413, "the body is too long"};
         check(r);
         if (length && rest.size() < length && lower(std::string(r.get("expect"))) == "100-continue" &&
             !send("HTTP/1.1 100 Continue\r\n\r\n"))
@@ -280,21 +262,6 @@ double number(const Json& j, const char* k, double otherwise, double low, double
     return v->number;
 }
 
-// The text of a message, which is a string or a list of text parts.
-std::string content(const Json* c) {
-    if (!c) return {};
-    if (c->type == Json::TEXT) return c->text;
-    std::string s;
-    if (c->type != Json::LIST) throw Refusal{400, "content must be text"};
-    for (auto& p : c->list) {
-        const Json *t = p.get("type"), *x = p.get("text");
-        if (!t || t->text != "text" || !x || x->type != Json::TEXT)
-            throw Refusal{400, "only text content is supported"};
-        s += x->text;
-    }
-    return s;
-}
-
 std::string identity() {
     static thread_local std::random_device d;
     char b[33];
@@ -308,6 +275,22 @@ std::string base64(const uint8_t* p, size_t n) {
     for (size_t i = 0; i < n; i += 3) {
         const uint32_t x = uint32_t(p[i] << 16 | (i + 1 < n ? p[i + 1] : 0) << 8 | (i + 2 < n ? p[i + 2] : 0));
         for (size_t k = 0; k < 4; k++) o += i + k <= n ? digit[x >> (18 - 6 * k) & 63] : '=';
+    }
+    return o;
+}
+
+std::string from_base64(std::string_view s) {
+    std::string o;
+    uint32_t v = 0;
+    int bits = 0;
+    for (const char c : s) {
+        const int k = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' || c == '-' ? 62 : c == '/' || c == '_' ? 63 : -1;
+        if (k < 0) {
+            if (c == '=' || c == '\n' || c == '\r') continue;
+            throw Refusal{400, "the picture is not in base64"};
+        }
+        v = v << 6 | uint32_t(k);
+        if ((bits += 6) >= 8) o += char(v >> (bits -= 8) & 255);
     }
     return o;
 }
@@ -430,10 +413,8 @@ public:
 
     const Site& site;
     Library& library;
-    const std::string reader = [] { // a program that reads documents, if this build has one
-        const std::string path = own_folder() + "/zerodram-reader";
-        return access(path.c_str(), X_OK) ? std::string() : path;
-    }();
+    const std::string reader = reader_program(); // reads documents
+    std::mutex sight; // one picture after the other
     // Three documents at the same time, and a large one counts twice. Who came first is first.
     struct {
         std::mutex lock;
@@ -495,6 +476,8 @@ public:
             } catch (const Refusal& e) {
                 line.reply(e.code, "application/json", problem(e.text, e.code), false);
                 return;
+            } catch (const Unseen& e) {
+                if (!line.reply(409, "application/json", problem(e.what(), 409, "unknown_picture"), keep) || !keep) return;
             } catch (const std::invalid_argument& e) {
                 const char* name = dynamic_cast<const TooLong*>(&e) ? "context_length_exceeded" : "";
                 if (!line.reply(400, "application/json", problem(e.what(), 400, name), keep) || !keep) return;
@@ -549,14 +532,15 @@ private:
         if (at == "/library" && (get || post)) return json(house.library.describe());
         if (at == "/read" && post) return read(r);
         if (at == "/read/first" && post) return first(body(r)), json("{}");
+        if (at == "/read/page" && post) return sheet(r, keep);
         if (at == "/web" && post) return web(body(r), keep);
-        const bool tokens = at == "/engine/tokens";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/web" ||
-            (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens) && !post))
+        const bool tokens = at == "/engine/tokens", see = at == "/see";
+        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" ||
+            (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
-        if (!chat && !text && !tokens && at != "/health" && at != "/v1/models" && at != "/engine/experts")
+        if (!chat && !text && !tokens && !see && at != "/health" && at != "/v1/models" && at != "/engine/experts")
             throw Refusal{404, "unknown address"};
-        const Json j = post ? body(r) : Json();
+        const Json j = post && !see ? body(r) : Json();
         const std::shared_ptr<Host> h = house.get();
         if (at == "/v1/models")
             return json("{\"object\":\"list\",\"data\":[" +
@@ -570,6 +554,11 @@ private:
             return line.reply(200, "application/octet-stream", o, keep);
         }
         if (tokens) return json(count(*h, j));
+        if (see) {
+            const auto [p, fine] = show(*h, r.body, std::atoi(std::string(r.get("x-most")).c_str()));
+            return json("{\"name\":" + quote("zerodram:" + p->name()) + ",\"rows\":" + std::to_string(p->rows) + ",\"columns\":" +
+                        std::to_string(p->columns) + ",\"tokens\":" + std::to_string(h->model->framed(*p).size()) + (fine ? ",\"fine\":true}" : ",\"fine\":false}"));
+        }
         return answer(*h, j, chat, keep);
     }
 
@@ -585,14 +574,63 @@ private:
             throw Refusal{400, "whose texts?"};
     }
 
-    // The messages of a request.
-    static std::vector<Message> conversation(const Json& j) {
+    // Shows a picture to the model. file: as it came. most: tokens, 0 for as many as it needs. Returns whether it has details that are lost, too
+    std::pair<std::shared_ptr<const Picture>, bool> show(Host& host, std::string_view file, int most) {
+        zd_model* const m = host.model.get();
+        if (!m->eye) throw Refusal{400, BLIND};
+        const Pixels x = pixels(file, house.reader, [&] { return line.gone(); });
+        std::lock_guard<std::mutex> g(house.sight);
+        int size[3];
+        std::vector<int64_t> id(SIGHT);
+        Power::hurry(3);
+        if (zd_see(m, x.rgb.data(), x.height, x.width, std::clamp(most, 0, SIGHT), size, id.data(), nullptr)) throw std::runtime_error(zd_error());
+        const auto p = m->gallery.find(int32_t(id[0]));
+        if (!p) throw Unseen(UNSEEN);
+        return {p, size[2] != 0};
+    }
+
+    // What a message has for a picture. link: a name from /see, or the picture itself. detail: low, high or auto, for the latter.
+    std::vector<int64_t> picture(Host& host, std::string_view link, std::string_view detail) {
+        constexpr std::string_view OWN = "zerodram:";
+        if (!host.model->eye) throw Refusal{400, BLIND};
+        if (link.substr(0, OWN.size()) == OWN) {
+            Picture p;
+            if (!p.named(link.substr(OWN.size()))) throw Refusal{400, "there is no picture with this name"};
+            return host.model->framed(p);
+        }
+        const size_t comma = std::min(link.size(), link.find(','));
+        if (link.substr(0, 5) != "data:" || link.substr(0, comma).find(";base64") == link.npos)
+            throw Refusal{400, "a picture must be in the message itself: data:image/png;base64,.."};
+        return host.model->framed(*show(host, from_base64(link.substr(comma + 1)), detail == "low" ? 256 : detail == "high" ? SIGHT : 0).first);
+    }
+
+    // The messages of a request. Their content is a text, or a list of texts and pictures.
+    std::vector<Message> conversation(Host& host, const Json& j) {
         const Json* v = j.get("messages");
         if (!v || v->type != Json::LIST || v->list.empty()) throw Refusal{400, "messages must be a list"};
         std::vector<Message> talk;
         for (auto& x : v->list) {
-            const Json* r = x.get("role");
-            talk.push_back({r ? r->text == "developer" ? "system" : r->text : "", content(x.get("content"))});
+            const Json *r = x.get("role"), *c = x.get("content");
+            Message& o = talk.emplace_back();
+            o.role = r ? r->text == "developer" ? "system" : r->text : "";
+            if (c && c->type == Json::TEXT)
+                o.text = c->text;
+            else if (c && c->type != Json::LIST)
+                throw Refusal{400, "content must be text"};
+            else if (c)
+                for (auto& p : c->list) {
+                    const Json *t = p.get("type"), *s = p.get("text"), *link = p.get("image_url"), *detail = nullptr;
+                    if (link && link->type == Json::MAP) {
+                        detail = link->get("detail");
+                        link = link->get("url");
+                    }
+                    if (t && t->text == "text" && s && s->type == Json::TEXT)
+                        o.text += s->text;
+                    else if (t && t->text == "image_url" && link && link->type == Json::TEXT)
+                        o.shown.push_back({o.text.size(), picture(host, link->text, detail ? detail->text : "")});
+                    else
+                        throw Refusal{400, "only texts and pictures are supported"};
+                }
         }
         return talk;
     }
@@ -612,7 +650,7 @@ private:
         std::string o = "{";
         if (j.get("messages")) {
             const Json *known = j.get("known"), *more = j.get("continue_final_message"), *user = j.get("user");
-            std::vector<int64_t> prompt = t.prompt(conversation(j), thinks(j), more && more->yes, brief(j));
+            std::vector<int64_t> prompt = t.prompt(conversation(host, j), thinks(j), more && more->yes, brief(j));
             o += "\"prompt_tokens\":" + std::to_string(prompt.size()) + ",";
             if (known && known->yes)
                 o += "\"known\":" + std::to_string(host.scheduler->known(std::move(prompt), user && user->type == Json::TEXT ? user->text : "")) + ",";
@@ -651,7 +689,7 @@ private:
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
                "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
                ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"scout\":" +
-               yes(h && h->draft && h->draft->guide) + ",\"kernels\":" +
+               yes(h && h->draft && h->draft->guide) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
                quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
                (h ? describe(*h->model, file.substr(file.rfind('/') + 1)) + "," + memory_and_work(*h) : "null") + "}";
     }
@@ -769,6 +807,16 @@ private:
         return false;
     }
 
+    // A page of a PDF as a picture.
+    bool sheet(const Request& r, bool keep) {
+        if (house.reader.empty()) throw Refusal{501, "this program was built without a reader for documents"};
+        const int number = std::atoi(std::string(r.get("x-page")).c_str());
+        if (number < 1 || !r.file) throw Refusal{400, "which page?"};
+        const std::string o = made(house.reader, {"--page", std::to_string(number)}, *r.file, SIGHT_LIMIT, [&] { return line.gone(); });
+        if (o.compare(0, 2, "\xff\xd8")) throw Refusal{400, "this page cannot be shown"};
+        return line.reply(200, "image/jpeg", o, keep);
+    }
+
     // Some pages of the document that is being read are needed before the others.
     void first(const Json& j) {
         const Json *name = j.get("read"), *pages = j.get("pages");
@@ -882,20 +930,21 @@ private:
             if (const Json* v = j.get(k);
                 v && !(v->type == Json::BOOL && !v->yes) && !(v->type == Json::LIST && v->list.empty()))
                 throw Refusal{400, std::string(k) + " is not supported"};
-        const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji"), *store = j.get("store");
+        const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji"), *foreign = j.get("foreign"), *store = j.get("store");
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
         o.keep = !store || store->type != Json::BOOL || store->yes;
-        if (emoji && emoji->type == Json::BOOL) emoji->yes ? o.plain.reset() : void(o.plain.emplace());
+        if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
+        o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
         const bool stream = yes(j.get("stream")), usage = so && yes(so->get("include_usage")),
                    progress = so && yes(so->get("include_progress")), think = thinks(j);
         bool more = chat && yes(j.get("continue_final_message")); // the last message has no end yet
         std::vector<int64_t> prompt;
         if (chat) {
-            const std::vector<Message> talk = conversation(j);
+            const std::vector<Message> talk = conversation(host, j);
             more = more && (talk.back().role == "assistant" || !o.limit);
             for (const Message& x : talk)
-                if (o.plain && x.role != "assistant") o.plain->allow(x.text);
+                if (x.role != "assistant") o.plain.allow(x.text);
             prompt = m->text.prompt(talk, think, more, brief(j));
         } else {
             const Json* p = j.get("prompt");

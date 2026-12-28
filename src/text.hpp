@@ -81,6 +81,12 @@ std::string composed(std::string_view);
 
 struct Message {
     std::string role, text; // roles: system, user, assistant
+    // Tokens that are no text: pictures, see Picture. They stand before the byte `at` of the text.
+    struct Part {
+        size_t at;
+        std::vector<int64_t> token;
+    };
+    std::vector<Part> shown{}; // in order
 };
 
 class Text {
