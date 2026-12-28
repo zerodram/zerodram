@@ -18,6 +18,10 @@
 namespace zd {
 std::atomic<int> Power::wish{ZD_FULL}, Power::step{Power::TOP}, Power::neural{0};
 std::atomic<bool> Power::later{false};
+const int Power::front = [] {
+    const int all = int(std::thread::hardware_concurrency());
+    return std::max({1, std::min(all, 4), std::min(all - 2, 8)}); // two cores are for other programs
+}();
 static std::atomic<std::chrono::steady_clock::time_point> until{std::chrono::steady_clock::time_point{}}; // see hurry()
 thread_local Power::Guest* Power::guest = nullptr;
 static std::atomic<double> feigned{0};

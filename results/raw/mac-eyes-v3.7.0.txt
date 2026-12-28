@@ -1,0 +1,166 @@
+Pictures with Qwen4-35B-A3B in ZeroDRAM 3.7.0: MacBook Air M4 with 16 GB, macOS 27.3, Dec 27 and 28, 2026. The memory limit is that of the app, 8.59 GB.
+"original" is the part of the model that sees pictures with its original weights (893 MB, bfloat16), computed with numpy. "small" and "ours" are qwen4-35b.eyes (287 MB) in the engine.
+The model itself is the same file in all cases. All pictures are drawings and texts of our own: branch lab, folder v370.
+
+== 1. Small print: how much does the right text surprise the model, for each token? Wrong: less than half of all chances ==
+Four texts that had no part in the rounding of the weights, one pixel of the picture for one of the model:
+1.0 trains 6x15: original 0.1653 (6 wrong), small 0.1637 (6), blind 2.13 | 152 tokens, reference 2.6 s
+1.0 code 7x16: original 0.0031 (0 wrong), small 0.0079 (1), blind 0.86 | 99 tokens, reference 0.9 s
+1.0 notes 6x15: original 0.0842 (2 wrong), small 0.1012 (3), blind 3.30 | 107 tokens, reference 0.8 s
+1.0 recipe 5x22: original 0.0279 (2 wrong), small 0.0263 (2), blind 1.67 | 142 tokens, reference 0.9 s
+(1.0, 'original') 0.0768, 10 of 500 with less than half of all chances
+(1.0, 'small') 0.0805, 12 of 500 with less than half of all chances
+(1.0, 'blind') 1.9967, 238 of 500 with less than half of all chances
+The same with half as many pieces again where the picture has them:
+1.5 trains 6x15: original 0.1653 (6 wrong), small 0.1637 (6), blind 0.00 | 152 tokens, reference 0.7 s
+1.5 code 7x16: original 0.0031 (0 wrong), small 0.0079 (1), blind 0.00 | 99 tokens, reference 0.9 s
+1.5 notes 7x16: original 0.0182 (1 wrong), small 0.0287 (1), blind 0.00 | 107 tokens, reference 0.7 s
+1.5 recipe 6x22: original 0.0320 (2 wrong), small 0.0273 (1), blind 0.00 | 142 tokens, reference 0.9 s
+(1.5, 'original') 0.0639, 9 of 500 with less than half of all chances
+(1.5, 'small') 0.0652, 9 of 500 with less than half of all chances
+Four other texts, three of them (log, menu, letter) among the 46 pictures that were used for the rounding. Loss, and wrong tokens in brackets:
+original: lesson 0.0621 (3)  log 0.0040 (0)  menu 0.1224 (2)  letter 0.0029 (0)  | 0.0400, wrong 5 of 709
+small:    lesson 0.0742 (3)  log 0.0002 (0)  menu 0.1272 (2)  letter 0.0050 (0)  | 0.0433, wrong 5 of 709
+
+== 2. The same four texts from pictures three times as large, which the engine made smaller. The size is that of the font as the model gets it ==
+font 11 px: lesson 5x17 0.0891 (4)  log 5x13 0.0389 (2)  menu 6x9 0.1499 (3)  letter 5x18 0.0151 (1)  | 0.0664, wrong 10 of 709
+font 12 px: lesson 6x18 0.0386 (3)  log 5x15 0.0140 (1)  menu 6x9 0.1499 (3)  letter 5x19 0.0082 (1)  | 0.0425, wrong 8 of 709
+font 14 px: lesson 7x21 0.0615 (1)  log 6x17 0.0313 (1)  menu 6x10 0.1647 (4)  letter 6x23 0.0030 (0)  | 0.0560, wrong 6 of 709
+font 17 px: lesson 8x26 0.0050 (0)  log 8x21 0.0004 (0)  menu 8x12 0.1259 (2)  letter 7x28 0.0012 (0)  | 0.0231, wrong 2 of 709
+font 20 px: lesson 10x30 0.0139 (1)  log 9x25 0.0004 (0)  menu 9x15 0.1338 (3)  letter 9x33 0.0102 (1)  | 0.0289, wrong 5 of 709
+font 26 px: lesson 13x40 0.0261 (1)  log 12x32 0.0004 (0)  menu 12x19 0.1126 (2)  letter 12x43 0.0004 (0)  | 0.0265, wrong 3 of 709
+
+== 3. 40 questions about 28 drawings. Answers without chance. After the size: the loss of the right answer as it is written here, and what the model said ==
+original: as many pieces as the rule of the model gives. same: original weights, as many pieces as the engine takes. ours: the engine
+phenol: 'Fenolo' | original 18x18 0.72 'Fenolo' | same 16x16 1.53 'fenolo' | ours 16x16 4.29 'fenolo'
+nitrophenol: '4-nitrofenolo' | original 18x18 0.29 '4-nitrofenolo' | same 16x16 4.17 '4-idrossinitrobenzene' | ours 16x16 5.48 '4-idrossinitrobenzene'
+nitrophenol: 'Nitro' | original 18x18 3.20 'nitro' | same 16x16 0.31 'Nitro' | ours 16x16 0.85 'Nitro'
+toluene: 'Toluene' | original 18x18 1.73 'toluene' | same 16x16 1.59 'toluene' | ours 16x16 1.18 'toluene'
+aniline: 'Anilina' | original 18x18 0.29 'Anilina' | same 16x16 0.04 'Anilina' | ours 16x16 0.07 'Anilina'
+xylene: 'p-xilene' | original 18x18 7.39 'toluene' | same 16x16 5.62 'toluene' | ours 16x16 6.58 'toluene'
+benzoic: 'Acido benzoico' | original 18x18 5.26 'acido salicilico' | same 16x16 4.37 'Acido salicilico' | ours 16x16 4.28 'Acido salicilico'
+cyclohexane: 'Cicloesano' | original 18x18 4.29 'Benzene' | same 16x16 2.12 'Benzene' | ours 16x16 2.40 'Benzene'
+cyclohexanol: 'Cicloesanolo' | original 18x18 7.43 'cicloesolo' | same 16x16 6.86 'cicloesanolo' | ours 16x16 6.93 'Cicloesanolo'
+benzene: 'Benzene' | original 18x18 0.22 'Benzene' | same 16x16 0.06 'Benzene' | ours 16x16 0.06 'Benzene'
+benzene: '3' | original 18x18 0.00 '3' | same 16x16 0.02 '3' | ours 16x16 0.00 '3'
+cyclopentane: 'Ciclopentano' | original 18x18 4.16 'Cyclopentano' | same 16x16 2.88 'Ciclopentanolo' | ours 16x16 3.13 'cyclopentano'
+ethanol: 'Etanolo' | original 18x18 1.82 'etanol' | same 16x16 0.37 'Etanolo' | ours 16x16 0.95 'Etanolo'
+acetone: 'Acetone' | original 18x18 3.01 'acetone' | same 16x16 2.52 'acetone' | ours 16x16 3.96 'acetone'
+hexane: 'Esano' | original 18x18 1.94 'esano' | same 16x16 1.02 'esano' | ours 16x16 1.47 'esano'
+hexane: '6' | original 18x18 1.14 '7' | same 16x16 1.11 '7' | ours 16x16 0.32 '6'
+butanoic: 'Carbossile' | original 18x18 0.43 'Carbossile' | same 16x16 0.53 'Carbossile' | ours 16x16 0.17 'Carbossile'
+rain: 'Marzo' | original 18x18 1.24 'Mar' | same 16x16 5.04 'Mar' | ours 16x16 4.06 'Mar'
+rain: 'Giugno' | original 18x18 2.20 'Giu' | same 16x16 4.65 'Giu' | ours 16x16 2.85 'Giu'
+rain: '70' | original 18x18 0.12 '70' | same 16x16 0.59 '70' | ours 16x16 0.04 '70'
+votes: '75' | original 18x18 0.00 '75' | same 16x16 0.00 '75' | ours 16x16 0.00 '75'
+votes: '400' | original 18x18 2.04 '380' | same 16x16 4.53 '300' | ours 16x16 2.85 '300'
+temps: 'Forno 1' | original 18x18 4.22 'forno 1' | same 16x16 2.53 'forno 1' | ours 16x16 1.91 'forno 1'
+temps: 'Forno 2' | original 18x18 4.16 'forno 2' | same 16x16 3.76 'forno 2' | ours 16x16 5.39 'forno 2'
+clock3: '03:00' | original 18x18 0.01 '03:00' | same 16x16 0.00 '03:00' | ours 16x16 0.00 '03:00'
+clock7: '07:30' | original 18x18 0.19 '07:30' | same 16x16 0.04 '07:30' | ours 16x16 0.05 '07:30'
+clock10: '10:10' | original 18x18 0.04 '10:10' | same 16x16 0.06 '10:10' | ours 16x16 0.07 '10:10'
+dots4: '4' | original 18x18 0.00 '4' | same 16x16 0.01 '4' | ours 16x16 0.00 '4'
+dots7: '7' | original 18x18 0.18 '7' | same 16x16 3.53 '6' | ours 16x16 5.10 '6'
+dots5: '5' | original 18x18 3.30 '4' | same 16x16 7.25 '4' | ours 16x16 7.15 '4'
+dots9: '9' | original 18x18 5.00 '8' | same 16x16 3.06 '8' | ours 16x16 3.37 '8'
+order: 'Quadrato' | original 18x18 0.67 'Quadrato' | same 16x16 1.67 'Il quadrato.' | ours 16x16 1.55 ' quadrato'
+order: 'Verde' | original 18x18 0.38 'Verde' | same 16x16 0.99 'verde' | ours 16x16 1.21 'verde'
+table: '17' | original 18x18 0.02 '17' | same 16x16 0.02 '17' | ours 16x16 0.00 '17'
+table: 'Bruni' | original 18x18 0.08 'Bruni' | same 16x16 0.01 'Bruni' | ours 16x16 0.02 'Bruni'
+table: '7' | original 18x18 0.04 '7' | same 16x16 0.07 '7' | ours 16x16 0.01 '7'
+graph: 'D' | original 18x18 0.00 'D' | same 16x16 0.00 'D' | ours 16x16 0.01 'D'
+graph: '3' | original 18x18 0.13 '3' | same 16x16 0.14 '3' | ours 16x16 0.14 '3'
+flow: 'Taglio' | original 18x18 0.00 'Taglio' | same 16x16 0.00 'Taglio' | ours 16x16 0.00 'Taglio'
+flow: 'Cottura' | original 18x18 0.00 'Cottura' | same 16x16 0.00 'Cottura' | ours 16x16 0.00 'Cottura'
+original mean loss of the right answer 1.684, median 0.549
+same mean loss of the right answer 1.827, median 1.007
+ours mean loss of the right answer 1.948, median 1.065
+The questions:
+phenol: Quale molecola è disegnata? Rispondi solo con il nome.
+nitrophenol: Quale molecola è disegnata? Rispondi solo con il nome.
+nitrophenol: Oltre al gruppo OH, quale gruppo è legato all'anello? Rispondi con una sola parola.
+toluene: Quale molecola è disegnata? Rispondi solo con il nome.
+aniline: Quale molecola è disegnata? Rispondi solo con il nome.
+xylene: Quale molecola è disegnata? Rispondi solo con il nome.
+benzoic: Quale molecola è disegnata? Rispondi solo con il nome.
+cyclohexane: Quale molecola è disegnata? Rispondi solo con il nome.
+cyclohexanol: Quale molecola è disegnata? Rispondi solo con il nome.
+benzene: Quale molecola è disegnata? Rispondi solo con il nome.
+benzene: Quanti doppi legami ci sono nel disegno? Rispondi solo con un numero.
+cyclopentane: Quale molecola è disegnata? Rispondi solo con il nome.
+ethanol: Quale molecola è disegnata? Rispondi solo con il nome.
+acetone: Quale molecola è disegnata? Rispondi solo con il nome.
+hexane: Quale molecola è disegnata? Rispondi solo con il nome.
+hexane: Quanti atomi di carbonio ha questa molecola? Rispondi solo con un numero.
+butanoic: Quale gruppo funzionale ha questa molecola? Rispondi solo con il nome del gruppo.
+rain: In quale mese è piovuto di più? Rispondi con una parola.
+rain: In quale mese è piovuto di meno? Rispondi con una parola.
+rain: Quanti millimetri di pioggia ad aprile? Rispondi solo con un numero.
+votes: Quanti voti ha preso la lista B? Rispondi solo con un numero.
+votes: Quanti voti in totale? Rispondi solo con un numero.
+temps: Quale forno è più caldo dopo 4 ore? Rispondi solo con il nome.
+temps: Quale forno è più caldo dopo 1 ora? Rispondi solo con il nome.
+clock3: Che ora segna questo orologio? Rispondi solo con l'ora, come 04:15.
+clock7: Che ora segna questo orologio? Rispondi solo con l'ora, come 04:15.
+clock10: Che ora segna questo orologio? Rispondi solo con l'ora, come 04:15.
+dots4: Quanti cerchi verdi ci sono? Rispondi solo con un numero.
+dots7: Quanti cerchi verdi ci sono? Rispondi solo con un numero.
+dots5: Quanti cerchi verdi ci sono? Rispondi solo con un numero.
+dots9: Quanti cerchi verdi ci sono? Rispondi solo con un numero.
+order: Quale forma sta tra il cerchio e il triangolo? Rispondi con una parola.
+order: Di che colore è la forma a destra? Rispondi con una parola.
+table: Quanti punti ha fatto Danti nella gara 2? Rispondi solo con un numero.
+table: Chi ha vinto la gara 3? Rispondi solo con il cognome.
+table: Quanti punti ha fatto Costa nella gara 3? Rispondi solo con un numero.
+graph: A quale nodo è collegato E? Rispondi solo con la lettera.
+graph: Quante linee partono dal nodo C? Rispondi solo con un numero.
+flow: Che cosa viene subito dopo il lavaggio? Rispondi con una parola.
+flow: Qual è l'ultimo passo? Rispondi con una parola.
+
+== 4. Counting dots, and finding a letter in a table of 5 x 5, with 256, 400 and 1,024 pieces of the same picture. Pieces : answer, * if it is wrong, loss; the right answer at the end ==
+dots 4: 256:4 0.01 400:4 0.01 1024:4 0.00 4
+dots 4: 256:4 0.01 400:4 0.02 1024:4 0.16 4
+dots 5: 256:5 0.00 400:5 0.05 1024:5 0.00 5
+dots 5: 256:5 0.01 400:5 0.00 1024:5 0.01 5
+dots 6: 256:6 0.15 400:6 0.04 1024:5* 4.19 6
+dots 6: 256:5* 1.72 400:5* 3.17 1024:5* 0.89 6
+dots 7: 256:6* 3.48 400:6* 1.43 1024:6* 4.49 7
+dots 7: 256:7 0.09 400:7 0.55 1024:7 0.13 7
+dots 8: 256:8 0.47 400:8 0.34 1024:7* 6.12 8
+dots 8: 256:8 0.07 400:8 0.03 1024:7* 0.79 8
+dots 9: 256:8* 1.93 400:8* 4.59 1024:8* 6.45 9
+
+== 5. Time and memory: the server of the app, automatic power ==
+power auto, temperature 0, no thoughts. Seconds: looking (tokens of the picture), first word after that, tokens per second, first word of the next question
+peak before the first picture 1580 MB
+shapes, 640 x 640: 0.84 (16 x 16 = 256), 2.06, 37.4, 0.23 | 61 °C, peak 1793 MB
+  Quali forme ci sono, e di che colore? -> "Nell'immagine ci sono quattro forme, ciascuna di un colore diverso:\n\n1. **Cerchio rosso** – in alto a sinistra.\n2. **Triangolo verde** – in alto a destra.\n3. **Stella gialla** – in basso a sinistra.\n4. **Quadrato blu con il numero “42”** – in basso a destra.\n\nQuindi, le forme e i loro colori sono:\n\n- Cerchio: rosso\n- Triangolo: verde\n- Stella: giallo\n- Quadrato: blu (con il numero 42 all’interno)\n\nQueste sono le quattro forme presenti nell’immagine."
+  Quale forma è più a destra? -> "La forma più a destra è il **quadrato blu** (con il numero 42 all'interno), che si trova in basso a destra nell'immagine."
+chart, 640 x 640: 0.68 (16 x 16 = 256), 1.55, 36.3, 0.22 | 65 °C, peak 1919 MB
+  In quale mese si vendono più libri, e quanti? -> 'Il mese in cui si vendono più libri è **Aprile (Apr)**, con **41 libri venduti**.\n\nQuesto si può vedere dal grafico a barre: la barra corrispondente ad “Apr” è la più alta e ha il valore 41 sopra di essa, che indica il numero di libri venduti in quel mese.\n\n✅ Risposta: **Aprile, 41 libri**.'
+  E in quale mese meno? -> 'Il mese in cui si vendono **meno libri** è **Gennaio (Gen)**, con **12 libri venduti**.\n\nNel grafico, la barra di “Gen” è la più bassa e ha il valore 12 sopra di essa, indicando il numero minore di libri venduti rispetto agli altri mesi.\n\n✅ Risposta: **Gennaio, 12 libri**.'
+receipt, 640 x 640: 0.68 (16 x 16 = 256), 1.66, 36.5, 0.28 | 70 °C, peak 2044 MB
+  Quanto è il totale, e che cosa costa di più? -> 'Il totale della ricevuta è **34,65 €**.\n\nPer determinare quale prodotto costa di più, dobbiamo guardare il prezzo unitario di ogni articolo:\n\n- **Penna blu**: 1,20 €\n- **Quaderno A4**: 2,85 €\n- **Gomma**: 0,70 €\n- **Righello 30 cm**: 1,95 €\n\nConfrontando i prezzi:\n- 2,85 € (Quaderno A4) è il prezzo più alto.\n\nQuindi, il prodotto che costa di più è il **Quaderno A4**.\n\n**Risposta finale:**\nIl totale è **34,65 €** e il prodotto che costa di più è il'
+  Scrivi tutte le voci in una tabella. -> 'Ecco la tabella con tutte le voci della ricevuta:\n\n| Prodotto         | Quantità | Prezzo (€) |\n|------------------|-----------|-------------|\n| Penna blu        | 12        | 1,20        |\n| Quaderno A4      | 5         | 2,85        |\n| Gomma            | 3         | 0,70        |\n| Righello 30 cm   | 2         | 1,95        |\n| **Totale**       | —         | **34,65**   |\n\n> **Nota:** Il prezzo indicato è il prezzo unitario per ogni prodotto. Il totale è la somma dei costi di tutti gli articoli m'
+molecule, 640 x 640: 0.70 (16 x 16 = 256), 1.71, 35.4, 0.25 | 71 °C, peak 2170 MB
+  Quale molecola è disegnata? -> 'La molecola disegnata è il **fenolo** (o **idrossifenolo**).\n\nÈ composto da un anello aromatico di benzene con un gruppo ossidrile (-OH) legato a uno degli atomi di carbonio.'
+  Quanti atomi di carbonio ha? -> "La molecola disegnata ha **6 atomi di carbonio**.\n\nL'anello aromatico è un anello di benzene, che è composto da 6 atomi di carbonio disposti a formare un esagono."
+a timetable, 479 x 202: 0.25 (6 x 15 = 90), 1.33, 32.9, 0.26 | 70 °C, peak 2252 MB
+  Da quale binario parte il treno per Praga, e a che ora? -> 'Il treno per Praga (Praha hl.n.) parte dal **binario 11** alle **07:03**.\n\nSi tratta del treno **RB 23**.'
+  Quale treno non viaggia? -> 'Il treno che non viaggia è l\'**ICE 1507** per Leipzig, Erfurt, indicato come **"fällt aus"** (che significa "annullato" o "fuori servizio").'
+a program, 511 x 230: 0.31 (7 x 16 = 112), 1.78, 34.6, 0.42 | 72 °C, peak 2382 MB
+  What does this function return for [1, 2, 3, 4, 5, 6]? -> 'Let me trace through this function step by step.\n\n**Function signature:** `moving_average(values, width=5)`\n\n**Input:** `[1, 2, 3, 4, 5, 6]` with default width of 5\n\n**Step 1: Initial calculation**\n- `total = sum(values[:width]) = sum([1, 2, 3, 4, 5]) = 15`\n- `result = [total / width] = [15 / 5] = [3.0]`\n\n**Step 2: Loop through remaining elements**\nThe loop runs for `i` in `range(5, 6)`, so `i = 5` only.\n\n**Iteration'
+  What happens if width is 0? -> 'If `width` is 0, the function will raise a `ValueError`.\n\nHere is why:\n\n1.  **The Check:** The function starts with an `if` statement:\n    ```python\n    if width < 1 or width > len(values):\n        raise ValueError("bad width: {width}")\n    ```\n2.  **The Condition:** Since `0` is less than `1`, the condition `width < 1` evaluates to `True`.\n3.  **The Result:** The function immediately stops execution and raises the `ValueError` exception.'
+a recipe, 705 x 182: 0.37 (6 x 22 = 132), 2.01, 32.9, 0.25 | 71 °C, peak 2474 MB
+  How long do they bake, and at what temperature? -> 'Based on the recipe provided:\n\n- **Baking time:** 11 to 13 minutes  \n- **Oven temperature:** 175 °C\n\nThe edges should just begin to brown during this time.'
+  How much sugar does it need? -> 'According to the recipe, you need **140 g of sugar**.'
+notes, 508 x 212: 0.31 (7 x 16 = 112), 1.61, 34.1, 0.24 | 70 °C, peak 2489 MB
+  Che cosa deve portare Marta, ed entro quando? -> 'Secondo il testo, Marta deve portare i campioni 5, 9 e 17 entro venerdì.'
+  Quanto è il budget rimasto? -> 'Secondo il testo, il budget rimasto è di 3.480 euro.'
+a screen of 2940 x 1912, 2940 x 1912: 2.59 (22 x 34 = 748), 3.10, 30.1, 0.32 | 71 °C, peak 3129 MB
+  Che cosa si vede in questa schermata? Tre frasi. -> "Si vede un documento tecnico che descrive ZeroDRAM, un software per eseguire modelli linguistici su computer con poca memoria. Sono presenti link per scaricare il programma e i modelli, oltre a istruzioni per l'installazione su Mac e Linux. Infine, è visibile un'immagine con un cerchio rosso e un rettangolo blu, probabilmente un elemento grafico o un logo."
+  Qual è la prima riga di testo? -> 'La prima riga di testo è:\n\n`# ZeroDRAM`'
+shapes, question and picture at once: first word after 2.07
+chart, question and picture at once: first word after 1.59
+receipt, question and picture at once: first word after 1.65
+peak 3129 MB

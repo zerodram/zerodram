@@ -232,9 +232,14 @@ CASES = [
     ('$5 and $10', 'p($5 and $10)'),
     ('$x_i^2 \\le \\frac{1}{2}$', 'p(math(mrow(msubsup(mi(x)mi(i)mn(2))mo(≤)mfrac(mn(1)mn(2)))))'),
     ('\\(\\sqrt[3]{x}\\)', 'p(math(mrow(mroot(mi(x)mn(3)))))'),
-    ('$$\n\\sum_{k=1}^n k\n$$', 'div.class=scroll(math.display=block(mrow(munderover(mo(∑)mrow(mi(k)mo(=)mn(1))mi(n))mi(k))))'),
+    ('$$\n\\sum_{k=1}^n k\n$$', 'div.class=scroll(math.display=block(mrow(munderover(mo(∑)mrow(mi(k)mo.lspace=0.rspace=0(=)mn(1))mi(n))mi(k))))'),
     ('\\[ \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix} \\]', 'div.class=scroll(math.display=block(mrow(mrow(mo(()mtable(mtr(mtd(mi(a))mtd(mi(b)))mtr(mtd(mi(c))mtd(mi(d))))mo())))))'),
-    ('$\\unknown{x}$ $\\frac{1}$ ${$', 'p(code(\\unknown{x}) code(\\frac{1}) code({))'),
+    ('$\\unknown{x}$ $\\frac{1}$ ${$', 'p(math(mrow(mi(unknown)mi(x))) code(\\frac{1}) code({))'),
+    ('$A \\xrightarrow[\\Delta]{H^+} B \\rightleftharpoons C$', 'p(math(mrow(mi(A)munderover(mo(→)mpadded.width=+.8em.lspace=.4em(mi.mathvariant=normal(Δ))mpadded.width=+.8em.lspace=.4em(msup(mi(H)mo.lspace=0.rspace=0(+))))mi(B)mo(⇌)mi(C))))'),
+    ('$\\underbrace{a}_{n} \\overset{b}{c} {\\rm d}x \\pmod{n}$', 'p(math(mrow(munder(munder(mi(a)mo(⏟))mi(n))mover(mi(c)mi(b))mrow(mrow()mi.mathvariant=normal(d))mi(x)'
+     'mrow(mspace.width=.5em()mo(()mi(mod)mspace.width=.3em()mi(n)mo())))))'),
+    ('$\\ce{2H2 + O^2- <=> H3C-H}$', 'p(math(mrow(mrow(mn(2)mspace.width=.17em()msub(mi.mathvariant=normal(H)mn(2))mo(+)msup(mi.mathvariant=normal(O)mrow(mn(2)mo.lspace=0.rspace=0(−)))mo(⇌)'
+     'msub(mi.mathvariant=normal(H)mn(3))mi.mathvariant=normal(C)mo(−)mi.mathvariant=normal(H)))))'),
     # code, also while it is being written
     ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
      'span.class=k(return) span.class=s("a"))))'),
@@ -246,6 +251,11 @@ def page():
     text = FILE.read_text()
     assert text.startswith('R"page(<!doctype html>') and text.endswith('</html>\n)page"\n') and text.count(')page"') == 1
     return text[7:-8]
+
+GROWING = r'''
+const text = s => blocks(s.split('\n')).map(([, make]) => make().textContent).join('').replace(/\s+/g, ' ');
+console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => [text(s), Array.from({length: s.length + 1}, (_, i) => text(growing(s.slice(0, i))))])));
+'''
 
 
 class Page(unittest.TestCase):
@@ -442,6 +452,20 @@ class Page(unittest.TestCase):
         self.assertLess(out['after'][0], 1024 / 2)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_growing(self):
+        """An answer is shown while it is written. No mark is seen that means something, and nothing that goes away again."""
+        texts = ['The **light phase** makes `ATP`, and $E = h\\nu$ in *little* time costs 5$ or $7, so \\(x^2\\) ends, ~~no~~ **yes** [1]. See [here](https://a.it/b_c), [2].',
+                 '# Title\n\n- **one**: a\n- two\n  - deeper *still*\n\n1. first\n2. second `a*b`\n\n> **quoted**\n\n---\n\n2024 was a year. 12. No', '2 * 3 * 4 = 24, a_b_c ** 2 and __init__',
+                 'It is $6CO_2 + 6H_2O \\rightarrow C_6H_{12}O_6$ at $25 \\text{ C}$, for $10^{-7}$ or $20 a month, |x| = 3.\n\n'
+                 '$$\\Delta G = \\left(\\frac{\\partial H}{\\partial T}\\right)_p - \\sqrt{2}\\sum_{i=1}^n x_i$$\n\n| $T$ | **Name of it** |\n| :--- | ---: |\n| $\\alpha$ | $1$ |',
+                 'Look 🧪:\n\n| Name | Mass |\n|---|---:|\n| **H** | `1` |\n| He | $4$ |\n\nEnd.', 'So\n\n```python\nx = "**a🧪**" # `b`\n```\n\nand\n\n$$\n\\frac{a}{b}\n$$\n\n\\[a = b\\]\n\nend']
+        for source, (whole, shown) in zip(texts, self.run_script(GROWING, texts)):
+            self.assertEqual(shown[-1], whole)
+            for i, s in enumerate(shown):
+                self.assertTrue(whole.startswith(s.strip()), (source[:i], s))
+            late = max(i - max(j for j in range(i + 1) if shown[j] != shown[j - 1] or not j) for i in range(len(shown)))
+            self.assertLess(late, 32)  # letters that nobody sees yet
+
     def test_text(self):
         out = self.run_script(END, [c for c, _ in CASES])
         for (text, want), got in zip(CASES, out['answers']):

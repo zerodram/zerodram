@@ -505,7 +505,7 @@ class Engine(Tools):
         self.addCleanup(zd.power, 'full')
         self.addCleanup(warm, 0, 0)
         ids, want = tokens(9, 60), set()
-        with zd.Model(self.model('large', seed=60, **synthetic.SHAPES[2]), 4, memory=1) as m, m.session(100) as s:
+        with zd.Model(self.model('large', seed=60, **synthetic.SHAPES[2]), 10, memory=1) as m, m.session(100) as s:  # more than those that ask for fast cores
 
             def low(joules=0, degrees=-1, wait=.25):
                 """Some passes, as if so much energy had been used since the last ones, and as if the chip had this temperature. Do they

@@ -165,7 +165,9 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .code .c { color: var(--dim); font-style: italic; }
 :root[data-look=light] .code .s { color: #8a4b12; } :root[data-look=light] .code .n { color: #2f4f86; }
 math { font: 1.08em "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math; }
-math[display=block] { margin: .8em 0; overflow-x: auto; overflow-y: hidden; }
+math[display=block] { margin: 0; padding: .55em 0 .35em; overflow-x: auto; overflow-y: hidden; }
+math .boxed { border: 1px solid; padding: .3em .45em; }
+math .gone { background: linear-gradient(to top right, transparent calc(50% - .7px), currentColor calc(50% - .7px), currentColor calc(50% + .7px), transparent calc(50% + .7px)); }
 
 /* nothing written yet: the question stands in the middle */
 main.empty { justify-content: center; }
@@ -568,18 +570,33 @@ const mm = (tag, props, ...inner) => {
 const pairs = s => Object.fromEntries(s.trim().split(/\s+/).map(x => x.split('=')));
 const LETTERS = pairs(`alpha=α beta=β gamma=γ delta=δ epsilon=ϵ varepsilon=ε zeta=ζ eta=η theta=θ vartheta=ϑ iota=ι kappa=κ lambda=λ mu=μ nu=ν
   xi=ξ pi=π rho=ρ sigma=σ tau=τ upsilon=υ phi=ϕ varphi=φ chi=χ psi=ψ omega=ω Gamma=Γ Delta=Δ Theta=Θ Lambda=Λ Xi=Ξ Pi=Π Sigma=Σ
-  Phi=Φ Psi=Ψ Omega=Ω infty=∞ partial=∂ nabla=∇ hbar=ℏ ell=ℓ emptyset=∅ varnothing=∅ Re=ℜ Im=ℑ aleph=ℵ angle=∠ triangle=△ degree=°`);
+  Phi=Φ Psi=Ψ Omega=Ω infty=∞ partial=∂ nabla=∇ hbar=ℏ ell=ℓ emptyset=∅ varnothing=∅ Re=ℜ Im=ℑ aleph=ℵ angle=∠ triangle=△ degree=° omicron=ο varpi=ϖ varrho=ϱ
+  varsigma=ς varkappa=ϰ Upsilon=Υ hslash=ℏ wp=℘ imath=ı jmath=ȷ beth=ℶ measuredangle=∡ AA=Å angstrom=Å ohm=Ω celsius=°C textdegree=°
+  checkmark=✓ square=□ Box=□ blacksquare=■ Diamond=◇ lozenge=◊ bigstar=★ bigcirc=◯ blacktriangle=▲ euro=€ pounds=£ yen=¥ copyright=© S=§ P=¶`);
 const SIGNS = pairs(`times=× cdot=⋅ div=÷ pm=± mp=∓ ast=∗ star=⋆ circ=∘ bullet=∙ oplus=⊕ otimes=⊗ leq=≤ le=≤ geq=≥ ge=≥ neq=≠ ne=≠ approx=≈
   equiv=≡ sim=∼ simeq=≃ cong=≅ propto=∝ ll=≪ gg=≫ in=∈ notin=∉ ni=∋ subset=⊂ subseteq=⊆ supset=⊃ supseteq=⊇ cup=∪ cap=∩ setminus=∖
   forall=∀ exists=∃ neg=¬ lnot=¬ land=∧ wedge=∧ lor=∨ vee=∨ to=→ rightarrow=→ leftarrow=← leftrightarrow=↔ Rightarrow=⇒ Leftarrow=⇐
   Leftrightarrow=⇔ iff=⟺ implies=⟹ mapsto=↦ longrightarrow=⟶ uparrow=↑ downarrow=↓ mid=∣ parallel=∥ perp=⊥ ldots=… dots=… cdots=⋯
-  vdots=⋮ ddots=⋱ langle=⟨ rangle=⟩ lfloor=⌊ rfloor=⌋ lceil=⌈ rceil=⌉ prime=′ therefore=∴ because=∵ vdash=⊢ models=⊨ lbrace={ rbrace=}`);
-const LARGE = pairs('sum=∑ prod=∏ coprod=∐ int=∫ iint=∬ iiint=∭ oint=∮ bigcup=⋃ bigcap=⋂ bigoplus=⨁ bigotimes=⨂');
-const ABOVE = pairs('hat=^ widehat=^ bar=¯ overline=¯ vec=→ dot=˙ ddot=¨ tilde=~ widetilde=~ overrightarrow=→');
-const NAMES = new Set('sin cos tan cot sec csc arcsin arccos arctan sinh cosh tanh log ln lg exp lim max min sup inf det dim ker gcd deg arg Pr mod'.split(' '));
-const FONTS = {mathbf: 'bold', boldsymbol: 'bold', bm: 'bold', mathbb: 'double-struck', mathcal: 'script', mathfrak: 'fraktur', mathit: 'italic', mathrm: 'normal'};
-const SPACES = {',': '.17em', ':': '.22em', ';': '.28em', '!': '-.17em', ' ': '.3em', quad: '1em', qquad: '2em', thinspace: '.17em'};
-const BASES = {bold: [0x1d400, 0x1d41a, 0x1d7ce], 'double-struck': [0x1d538, 0x1d552, 0x1d7d8], script: [0x1d49c, 0x1d4b6], fraktur: [0x1d504, 0x1d51e]};
+  vdots=⋮ ddots=⋱ langle=⟨ rangle=⟩ lfloor=⌊ rfloor=⌋ lceil=⌈ rceil=⌉ prime=′ therefore=∴ because=∵ vdash=⊢ models=⊨ lbrace={ rbrace=}
+  rightleftharpoons=⇌ leftrightharpoons=⇋ longleftarrow=⟵ longleftrightarrow=⟷ Longrightarrow=⟹ Longleftarrow=⟸ Longleftrightarrow=⟺
+  Uparrow=⇑ Downarrow=⇓ updownarrow=↕ Updownarrow=⇕ nearrow=↗ searrow=↘ swarrow=↙ nwarrow=↖ hookrightarrow=↪ hookleftarrow=↩ gets=←
+  rightharpoonup=⇀ rightharpoondown=⇁ leftharpoonup=↼ leftharpoondown=↽ leadsto=⇝ rightsquigarrow=⇝ rightrightarrows=⇉ leftrightarrows=⇆
+  rightleftarrows=⇄ ominus=⊖ odot=⊙ oslash=⊘ uplus=⊎ sqcup=⊔ sqcap=⊓ amalg=⨿ ltimes=⋉ rtimes=⋊ bowtie=⋈ centerdot=⋅ cdotp=⋅ ldotp=. diamond=⋄
+  nexists=∄ nmid=∤ nparallel=∦ prec=≺ succ=≻ preceq=⪯ succeq=⪰ asymp=≍ approxeq=≊ doteq=≐ triangleq=≜ coloneqq=≔ nsim=≁ ncong=≇ leqslant=⩽
+  geqslant=⩾ lesssim=≲ gtrsim=≳ nleq=≰ ngeq=≱ nless=≮ ngtr=≯ subsetneq=⊊ supsetneq=⊋ nsubseteq=⊈ sqsubseteq=⊑ sqsupseteq=⊒ smallsetminus=∖
+  complement=∁ top=⊤ bot=⊥ dashv=⊣ vDash=⊨ between=≬ surd=√ smile=⌣ frown=⌢ triangleleft=◃ triangleright=▹ bigtriangleup=△ triangledown=▽
+  dagger=† ddagger=‡ dag=† ddag=‡ clubsuit=♣ diamondsuit=♢ heartsuit=♡ spadesuit=♠ colon=: backslash=\\ lvert=| rvert=| vert=| lVert=‖ rVert=‖
+  Vert=‖ dotsc=… dotsb=⋯ dotsm=⋯ dotsi=⋯`);
+const UPRIGHT = /[|‖⟨⟩⌊⌋⌈⌉{}↑↓↕⇑⇓⇕]/; // these must not get as high as what is beside them
+const LARGE = pairs('sum=∑ prod=∏ coprod=∐ int=∫ iint=∬ iiint=∭ oint=∮ bigcup=⋃ bigcap=⋂ bigoplus=⨁ bigotimes=⨂ bigodot=⨀ bigvee=⋁ bigwedge=⋀ bigsqcup=⨆ biguplus=⨄ oiint=∯');
+const ABOVE = pairs('hat=^ widehat=^ bar=¯ overline=¯ vec=→ dot=˙ ddot=¨ tilde=~ widetilde=~ overrightarrow=→ overleftarrow=← overleftrightarrow=↔ mathring=˚ acute=´ grave=` check=ˇ breve=˘');
+const NAMES = new Set('sin cos tan cot sec csc arcsin arccos arctan sinh cosh tanh coth log ln lg exp lim max min sup inf det dim ker hom gcd deg arg Pr mod'.split(' '));
+const FONTS = {mathbf: 'bold', boldsymbol: 'bold', bm: 'bold', pmb: 'bold', mathbb: 'double-struck', mathcal: 'script', mathscr: 'script', mathfrak: 'fraktur', mathit: 'italic', mathrm: 'normal', mathsf: 'sans', mathtt: 'mono', mathnormal: null};
+const SWITCHES = {rm: 'normal', bf: 'bold', it: 'italic', cal: 'script', sf: 'sans', tt: 'mono'}; // up to the end of the group
+const SPACES = {',': '.17em', ':': '.22em', '>': '.22em', ';': '.28em', '!': '-.17em', ' ': '.3em', quad: '1em', qquad: '2em', enspace: '.5em', thinspace: '.17em', medspace: '.22em', thickspace: '.28em', nobreakspace: '.3em', negthinspace: '-.17em'};
+const LABELLED = pairs('xrightarrow=→ xleftarrow=← xleftrightarrow=↔ xRightarrow=⇒ xLeftarrow=⇐ xLeftrightarrow=⇔ xrightleftharpoons=⇌ xleftrightharpoons=⇋ xmapsto=↦ xhookrightarrow=↪');
+const BRACES = pairs('underbrace=⏟ overbrace=⏞ underbracket=⎵ overbracket=⎴ underparen=⏝ overparen=⏜');
+const BASES = {bold: [0x1d400, 0x1d41a, 0x1d7ce], 'double-struck': [0x1d538, 0x1d552, 0x1d7d8], script: [0x1d49c, 0x1d4b6], fraktur: [0x1d504, 0x1d51e], sans: [0x1d5a0, 0x1d5ba, 0x1d7e2], mono: [0x1d670, 0x1d68a, 0x1d7f6]};
 const HOLES = {'double-struck': {C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ'}, script: {B: 'ℬ', E: 'ℰ', F: 'ℱ', H: 'ℋ', I: 'ℐ', L: 'ℒ', M: 'ℳ', R: 'ℛ', e: 'ℯ', g: 'ℊ', o: 'ℴ'}, fraktur: {C: 'ℭ', H: 'ℌ', I: 'ℑ', R: 'ℜ', Z: 'ℨ'}};
 const styled = (s, font) => [...s].map(c => {
   const base = BASES[font], a = c.charCodeAt(0);
@@ -589,10 +606,30 @@ const styled = (s, font) => [...s].map(c => {
   return String.fromCodePoint(x);
 }).join('');
 
-// LaTeX to MathML. Throws if there is something that it does not know.
-function formula(source, display) {
+// What chemists write, \ce{2H2 + O2 ->[heat] 2H2O}, as LaTeX.
+const chemistry = s => {
+  const ARROW = {'->': 'rightarrow', '<-': 'leftarrow', '<->': 'leftrightarrow', '<-->': 'leftrightarrow'}, out = [];
+  let after = false; // a letter, a bracket or the number that belongs to it
+  for (const [x, arrow, above, below, high, low, letters, number, sign] of s.matchAll(/(<<=>|<=>>|<=>|<-->|<->|->|<-)(?:\[([^\]]*)\])?(?:\[([^\]]*)\])?|\^(?:\{([^}]*)\}?|\S+)|_(?:\{([^}]*)\}?|\S)|\\[a-zA-Z]+|(\p{L}+)|(\d+(?:[.\/]\d+)?)|(\s+[+-]\s+|[+-])|\s+|[\s\S]/gu)) {
+    if (arrow) out.push(above || below ? `\\x${ARROW[arrow] || 'rightleftharpoons'}${below ? `[${chemistry(below)}]` : ''}{${chemistry(above || '')}}` : ARROW[arrow] ? '\\long' + ARROW[arrow] : '\\rightleftharpoons');
+    else if (x[0] === '^') out.push(`^{\\mathrm{${high ?? x.slice(1)}}}`);
+    else if (x[0] === '_') out.push(`_{\\mathrm{${low ?? x.slice(1)}}}`);
+    else if (letters) out.push(`\\mathrm{${letters}}`);
+    else if (number) out.push(after ? `_{${number}}` : number + '\\,');
+    else if (sign && after && sign === x.trim()) out.push(`^{${sign}}`);
+    else out.push(x === '*' || x === '.' ? '\\cdot ' : x + ' ');
+    after = !!letters || (x === ')' || x === ']') || (after && !!number) || x[0] === '_';
+  }
+  return out.join('').replace(/\^\{([+-])\}(?=\\mathrm)/g, '{$1}'); // a bond
+};
+
+// LaTeX to MathML. Names that it does not know stay names. Throws if something is missing. open: it is the beginning of a formula, and what is missing is empty.
+// part: of another one.
+function formula(source, display, open, part) {
   const list = source.match(/\\[a-zA-Z]+|\\[\s\S]|\d+(?:[.,]\d+)*|\s+|[\s\S]/gu) || [];
-  let i = 0, font = null;
+  if (open && list.at(-1)?.[0] === '\\') list.pop(); // a name may get longer
+  let i = 0, font = null, tight = false; // in an index or an exponent
+  const ends = () => { if (!open) throw 0; return mm('mrow', {}); };
   const skip = () => { while (/^\s/.test(list[i] || '')) i++; };
   const row = x => x.length === 1 ? x[0] : mm('mrow', {}, ...x);
   const text = () => { // the plain text of a group
@@ -601,7 +638,7 @@ function formula(source, display) {
     let depth = 0, s = '';
     do {
       const x = list[i++];
-      if (x === undefined) throw 0;
+      if (x === undefined) return ends(), s;
       depth += x === '{' ? 1 : x === '}' ? -1 : 0;
       if (depth && !(x === '{' && depth === 1)) s += x.replace(/^\\(?=[^a-zA-Z])/, '');
     } while (depth);
@@ -618,9 +655,14 @@ function formula(source, display) {
   const fence = () => {
     skip();
     const x = list[i++];
-    return x === '.' ? '' : x[0] === '\\' ? SIGNS[x.slice(1)] || (x === '\\|' ? '‖' : x.slice(1).replace(/^[lr]?vert$/i, '|')) : x;
+    return x === undefined ? (ends(), '') : x === '.' ? '' : x[0] === '\\' ? SIGNS[x.slice(1)] || (x === '\\|' ? '‖' : x.slice(1).replace(/^[lr]?vert$/i, '|')) : x;
   };
-  const operator = (x, more) => mm('mo', {...more}, x);
+  const operator = (x, more) => mm('mo', {...(tight ? {lspace: '0', rspace: '0'} : {}), ...more}, x);
+  const rows = until => { // of a table with one column
+    const out = [];
+    do out.push(many(['\\\\', until])); while (list[i++] === '\\\\');
+    return out.map(r => mm('mtr', {}, mm('mtd', {}, ...r)));
+  };
   function table(kind) {
     if (kind === 'array') text();
     const rows = [[[]]], sides = {pmatrix: '()', bmatrix: '[]', Bmatrix: '{}', vmatrix: '||', Vmatrix: '‖‖', cases: '{'}[kind.replace('*', '')] || '';
@@ -629,8 +671,7 @@ function formula(source, display) {
       const x = list[i++];
       if (x === '&') rows.at(-1).push([]);
       else if (x === '\\\\') rows.push([[]]);
-      else if (x === '\\end') break;
-      else throw 0;
+      else if (x === '\\end' || x === undefined && ends()) break;
     }
     text();
     if (rows.length > 1 && rows.at(-1).length === 1 && !rows.at(-1)[0].length) rows.pop();
@@ -642,20 +683,23 @@ function formula(source, display) {
   function atom() {
     skip();
     const x = list[i++];
-    if (x === undefined) throw 0;
+    if (x === undefined) return ends();
     if (x === '{') {
-      const inner = many(['}']);
+      const old = font, inner = many(['}']);
+      font = old;
       i++;
       return row(inner);
     }
+    if (x === '~') return mm('mspace', {width: '.3em'});
     if (/^\d/.test(x)) return mm('mn', {}, styled(x, font));
     if (/^[\p{L}]/u.test(x)) return mm('mi', font === 'normal' ? {mathvariant: 'normal'} : {}, styled(x, font));
     if (x[0] !== '\\') return operator({'-': '−', '*': '∗', "'": '′'}[x] || x, '()[]|'.includes(x) ? {stretchy: 'false'} : {});
     const c = x.slice(1);
-    if (c in LETTERS) return mm('mi', {}, LETTERS[c]);
+    if (c in LETTERS) return mm('mi', /[Α-Ω]/.test(LETTERS[c]) ? {mathvariant: 'normal'} : {}, LETTERS[c]);
     if (c in LARGE) return operator(LARGE[c], {largeop: 'true', movablelimits: display ? 'false' : 'true'});
-    if (c in SIGNS) return operator(SIGNS[c]);
+    if (c in SIGNS) return operator(SIGNS[c], UPRIGHT.test(SIGNS[c]) ? {stretchy: 'false'} : {});
     if (NAMES.has(c)) return mm('mi', {}, c);
+    if (/^lim(sup|inf)$/.test(c)) return mm('mi', {}, c.replace('m', 'm '));
     if (c in SPACES) return mm('mspace', {width: SPACES[c]});
     if (c in FONTS) {
       const old = font;
@@ -664,7 +708,31 @@ function formula(source, display) {
       font = old;
       return y;
     }
-    if (/^[dtc]?frac$/.test(c)) return mm('mfrac', {}, group(), group());
+    if (c in SWITCHES) return font = SWITCHES[c], mm('mrow', {});
+    if (c in LABELLED) {
+      skip();
+      const below = list[i] === '[' && (i++, row(many([']']))), wide = x => mm('mpadded', {width: '+.8em', lspace: '.4em'}, x);
+      if (below) i++;
+      const above = wide(group()), arrow = operator(LABELLED[c], {stretchy: 'true'});
+      return below ? mm('munderover', {}, arrow, wide(below), above) : mm('mover', {}, arrow, above);
+    }
+    if (c in BRACES) return Object.assign(mm(c[0] === 'u' ? 'munder' : 'mover', {}, group(), operator(BRACES[c], {stretchy: 'true'})), {limits: true});
+    if (/^(overset|stackrel|underset)$/.test(c)) {
+      const mark = group();
+      return mm(c === 'underset' ? 'munder' : 'mover', {}, group(), mark);
+    }
+    if (c === 'substack') return skip(), i++, mm('mtable', {rowspacing: '.1em'}, ...rows('}'));
+    if (c === 'ce') return formula(chemistry(text()), display, open, true);
+    if (c === 'bmod') return mm('mrow', {}, mm('mspace', {width: '.25em'}), mm('mi', {}, 'mod'), mm('mspace', {width: '.25em'}));
+    if (c === 'pmod') return mm('mrow', {}, mm('mspace', {width: '.5em'}), operator('('), mm('mi', {}, 'mod'), mm('mspace', {width: '.3em'}), group(), operator(')'));
+    if (/^[bx]?cancel$/.test(c)) return mm('mrow', {class: 'gone'}, group());
+    if (/^[hv]?phantom$/.test(c)) return mm('mpadded', c[0] === 'v' ? {width: '0'} : c[0] === 'h' ? {height: '0', depth: '0'} : {}, mm('mphantom', {}, group()));
+    if (/^[hm]space$/.test(c)) return mm('mspace', {width: (/^\*?(-?[\d.]+(em|ex|px|pt|cm|mm|in))$/.exec(text().replace(/^\*$/, () => text())) || [, '.3em'])[1]});
+    if (/^(vspace|cline|color)$/.test(c)) return text(), mm('mrow', {}); // colours are those of the page
+    if (c === 'textcolor') return text(), group();
+    if (c === 'rule') return text(), text(), mm('mrow', {});
+    if (/^(math(op|ord|bin|rel|open|close|punct|inner)|ensuremath)$/.test(c)) return group();
+    if (/^([dtc]?|s|nice)frac$/.test(c)) return mm('mfrac', {}, group(), group());
     if (/^[dt]?binom$/.test(c)) return mm('mrow', {}, operator('('), mm('mfrac', {linethickness: '0'}, group(), group()), operator(')'));
     if (c === 'sqrt') {
       skip();
@@ -674,7 +742,8 @@ function formula(source, display) {
       i++;
       return mm('mroot', {}, group(), row(n));
     }
-    if (/^(text|textbf|textit|textrm|mbox|operatorname)$/.test(c)) return mm(c === 'operatorname' ? 'mi' : 'mtext', {}, text().replace(/\s+/g, '\u00a0'));
+    if (c === 'operatorname' && list[i] === '*') i++;
+    if (/^(text(bf|it|rm|sf|tt|sc|sl|md|up|normal)?|mbox|hbox|emph|operatorname)$/.test(c)) return mm(c === 'operatorname' ? 'mi' : 'mtext', {}, text().replace(/\s+/g, '\u00a0'));
     if (c in ABOVE) return mm('mover', {accent: 'true'}, group(), operator(ABOVE[c], {stretchy: /over|wide/.test(c) ? 'true' : 'false'}));
     if (c === 'underline') return mm('munder', {}, group(), operator('_', {stretchy: 'true'}));
     if (c === 'boxed') return mm('mrow', {class: 'boxed'}, group());
@@ -687,41 +756,47 @@ function formula(source, display) {
     if (/^([bB]ig+[lrm]?|middle)$/.test(c)) return operator(fence());
     if (c === 'begin') return table(text());
     if (c === 'not') return operator(atom().textContent + '\u0338');
-    if (/^(displaystyle|textstyle|limits|nolimits|nonumber|notag|hline)$/.test(c)) return mm('mrow', {});
+    if (/^((display|text|script|scriptscript)style|limits|nolimits|nonumber|notag|hline|tiny|(script|footnote|normal)size|small|[lL]arge|LARGE|[hH]uge|allowbreak|strut|mathstrut|[-/])$/.test(c)) return mm('mrow', {});
     if (/^(tag|label)$/.test(c)) return mm('mtext', {}, '\u2003(' + text() + ')');
     if (/^[{}%$#&_|]$/.test(c)) return operator(c === '|' ? '‖' : c, {stretchy: 'false'});
+    if (/^[a-zA-Z]/.test(c)) return mm('mi', {}, c);
     throw 0;
   }
-  function many(ends) {
+  function many(until) {
     const out = [];
     for (;;) {
       skip();
       const x = list[i];
       if (x === undefined) {
-        if (ends.length) throw 0;
+        if (until.length) ends();
         return out;
       }
-      if (ends.includes(x)) return out;
+      if (until.includes(x)) return out;
       if (x === '^' || x === '_') {
         const base = out.pop() || mm('mrow', {}), part = {};
         while (list[i] === '^' || list[i] === '_') {
           const side = list[i++];
+          const was = tight;
+          tight = true;
           part[side] = group();
+          tight = was;
           skip();
         }
-        const over = /^[∑∏∐⋃⋂⨁⨂]$|^(lim|max|min|sup|inf)$/.test(base.textContent) && display, k = (part._ ? 1 : 0) + (part['^'] ? 2 : 0);
+        const over = base.limits || display && /^[∑∏∐⋃⋂⨁⨂⨀⋁⋀⨆⨄]$|^(lim( ?sup| ?inf)?|max|min|sup|inf|arg ?max|arg ?min)$/.test(base.textContent), k = (part._ ? 1 : 0) + (part['^'] ? 2 : 0);
         out.push(mm((over ? [, 'munder', 'mover', 'munderover'] : [, 'msub', 'msup', 'msubsup'])[k], {}, base, ...(part._ ? [part._] : []), ...(part['^'] ? [part['^']] : [])));
       } else out.push(atom());
     }
   }
-  const inner = many([]);
-  return mm('math', display ? {display: 'block'} : {}, mm('mrow', {}, ...inner));
+  const inner = mm('mrow', {}, ...many([]));
+  return part ? inner : mm('math', display ? {display: 'block'} : {}, inner);
 }
+const ON = '\x03'; // stands at the end of a formula that is still being written
 const maths = (source, display) => {
+  const open = source.endsWith(ON), text = open ? source.slice(0, -1) : source;
   try {
-    return formula(source.trim(), display);
+    return formula(text.trim(), display, open);
   } catch {
-    return h('code', {}, source);
+    return h('code', {}, text);
   }
 };
 
@@ -899,6 +974,56 @@ function blocks(lines) {
     }
   }
   return out;
+}
+
+// The beginning of a text that is being written, as it will look: what has been opened is closed, and marks are left out until it is clear what they are.
+const OPENS = /\*\*|\b__|\b_$|`+|\$\$?|\\[([]?|\*(?=[^\s*]|$)|~(?:~(?=\S|$)|$)|\[[^\]]{0,80}\]?$/g;
+// What follows a $ that does not begin a formula: a price, or the rest of a name like $HOME. And what may still become one or the other.
+const PRICE = /^\s|^\d[\d.,]*[)\]!?;:"'»”%]*\s+(?:\p{L}{2,}|\p{L}\s+\p{L}{2,}|\()|(?:^|\s)\p{L}{3,}\s+\p{L}{2,}/u, UNCLEAR = /^[\d.,\s)\]!?;:"'»”%]*(?:\s\p{L}(?:\s\p{L}?)?)?\$?$/u;
+function closed(s) { // of the last line
+  s = s.replace(/(\*\*(?=\S)[^*]*)\*$/, '$1').replace(/\[([^\]]+)\]\([^)\s]*$/, '$1'); // the first half of an end, the words of a link
+  for (let from = 0;;) {
+    INLINE.lastIndex = OPENS.lastIndex = from;
+    const whole = INLINE.exec(s), m = OPENS.exec(s);
+    INLINE.lastIndex = OPENS.lastIndex = 0;
+    if (!m) return s;
+    if (whole && whole.index <= m.index && !/^\\[([]$/.test(whole[0])) {
+      from = whole.index + whole[0].length;
+      continue;
+    }
+    const [mark] = m, before = s.slice(0, m.index), rest = s.slice(from = m.index + mark.length);
+    if (!rest) return before;
+    if (mark[0] === '$' ? PRICE.test(rest) || rest.length > 400 : mark === '\\' || /^\s/.test(rest) || mark === '*' && /[\w*]$/.test(before)) continue; // a price, a product
+    if (/[$\\]/.test(mark[0])) return UNCLEAR.test(rest) ? before : before + mark + rest.replace(/\$$/, '').trimEnd() + ON + (mark[0] === '$' ? mark : mark === '\\(' ? '\\)' : '\\]');
+    const body = mark[0] === '`' ? rest.replace(/`+$/, '') : closed(rest.replace(/[*_~]$/, ''));
+    return body ? before + mark + body.trimEnd() + mark : before;
+  }
+}
+function growing(s) {
+  const lines = s.replace(/[\ud800-\udbff]$/, '').split('\n'), last = lines.length - 1; // not the first half of a character
+  let fence = null, sum = null, from = 0, over = -1; // a block of code, or a formula, that begins at that line, and where one has ended
+  lines.forEach((l, i) => {
+    if (sum) return l.includes(sum) && (sum = null, over = i);
+    const m = FENCE.exec(l), f = !fence && /^\s*(\\\[|\$\$)(.*)$/.exec(l);
+    if (fence ? new RegExp(`^ *${fence[0]}{${fence.length},} *$`).test(l) : m) fence ? (fence = null, over = i) : (fence = m[2], from = i);
+    else if (f && !f[2].includes(f[1] === '$$' ? '$$' : '\\]')) (sum = f[1] === '$$' ? '$$' : '\\]', from = i);
+  });
+  const upto = i => lines.slice(0, i).join('\n'), l = lines[last];
+  if (sum) {
+    const body = lines.slice(from).join('\n').trimStart().slice(2).replace(/\$$/, '');
+    return /^[\s\\]*$/.test(body) ? upto(from) : `${upto(from)}\n${sum === '$$' ? '$$' : '\\['}${body}${ON}${sum}`;
+  }
+  if (fence && from === last) return upto(from);
+  if (over === last) return lines.join('\n');
+  if (fence) return /^ *[`~]+$/.test(l) ? upto(last) : lines.join('\n');
+  const i = /^[\s|:-]*$/.test(l) ? last - 1 : last; // the names of a table: it is there at once
+  if (/^\s*\|[\s|]*[^\s|]/.test(lines[i]) && !/^\s*\|/.test(lines[i - 1])) {
+    if (grid(lines, i)) return s;
+    if (!/^\s*\|\s/.test(lines[i])) return upto(i); // or |x| = 3
+    const names = (i === last ? closed(l) : lines[i]).replace(/[\s|]+$/, '');
+    return names ? [...lines.slice(0, i), names + ' |', '|' + '-|'.repeat(cells(names).length)].join('\n') : upto(i);
+  }
+  return /^\s*(#{1,6}|[-*+•>_=~]+|\|[\s|:-]*|\d{1,9}[.)]?|`+|\$+|\\)\s*$/.test(l) ? upto(last) : [...lines.slice(0, last), closed(l)].join('\n'); // a line of nothing but marks
 }
 
 // Shows a text that may still grow: only what has changed is made again.
@@ -1852,7 +1977,7 @@ async function clear(x, up, me, n) { // before an answer
 
 async function answer(x, up, first, more) { // more: this answer goes on
   const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file}), stop = new AbortController(), at = {begun: null};
-  const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), seeks: !up.seek ? '' : up.look || eyes() && depicts(up.text) && books(x, up.id).some(f => originals.has(f)) ? 'looking' : 'search'};
+  const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), from: extent(n), seen: extent(n), seeks: !up.seek ? '' : up.look || eyes() && depicts(up.text) && books(x, up.id).some(f => originals.has(f)) ? 'looking' : 'search'};
   n.cut = n.halt = n.problem = undefined;
   live.set(n, me);
   awake();
@@ -2027,13 +2152,36 @@ let down = true, due = new Set();
 const log = $('log');
 log.onscroll = () => down = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
 const follow = () => down && (log.scrollTop = log.scrollHeight);
-function paint(n) { // at the next frame
-  if (!due.size) requestAnimationFrame(() => {
-    due.forEach(n => shown.get(n)?.update());
-    due.clear();
-    follow();
-  });
+// The words come in groups, one for every pass of the engine, and now and then one is late. Here they flow evenly, about a tenth of a second behind.
+// Thirty pictures per second are enough for the eye.
+let painted = 0;
+function paint(n) {
+  if (!due.size) requestAnimationFrame(tick);
   due.add(n);
+}
+function tick(time) {
+  if (time - painted < 25) return requestAnimationFrame(tick);
+  painted = time;
+  const now = [...due];
+  due.clear();
+  now.forEach(n => {
+    const more = flow(n, time);
+    shown.get(n)?.update();
+    if (more) paint(n);
+  });
+  follow();
+}
+const extent = n => (n.thoughts || '').length + n.text.length;
+function flow(n, time) { // decides how many letters are to be seen. Returns whether others wait
+  const me = live.get(n), size = extent(n);
+  if (!me || size === me.seen) return false;
+  const past = Math.min(100, time - (me.last ?? time)), came = me.came ||= [[time, me.seen]];
+  me.last = time;
+  came.push([time, size]);
+  while (came.length > 2 && time - came[0][0] > 800) came.shift();
+  const speed = (size - came[0][1]) / Math.max(200, time - came[0][0]), left = size - me.seen; // letters per millisecond
+  me.seen = me.seen === me.from ? size : Math.min(size, me.seen + Math.max(1, Math.round(past * (speed + (left - 90 * speed) / 120)))); // the first ones come at once
+  return me.seen < size;
 }
 
 // Reads an answer aloud, except code. Another click ends it. Only voices of this computer: others would get the text.
@@ -2093,14 +2241,15 @@ function message(x, n) {
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
   let state = '', details = null, touched = false, warning = null;
   const update = () => {
-    const me = live.get(n), now = me ? n.text ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
+    const me = live.get(n), size = me ? Math.max(0, me.seen - (n.thoughts || '').length) : n.text.length; // so many letters are to be seen
+    const now = me ? size ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
     if (n.thoughts) {
       if (!details) {
         details = h('details', {class: 'thoughts', open: !!me && !n.text}, h('summary', {onclick: () => touched = true}), h('div', {class: 'text'}));
         before.replaceChildren(details);
       }
       details.firstChild.textContent = now === 'thoughts' ? t('thinking') + '…' : t('thoughts') + (n.spent ? ` · ${number(n.spent)} s` : '');
-      if (details.open || !me) render(details.lastChild, n.thoughts.trim());
+      if (details.open || !me) render(details.lastChild, me && !size ? growing(n.thoughts.slice(0, me.seen).trim()) : n.thoughts.trim());
       if (state === 'thoughts' && now !== 'thoughts' && !touched) details.open = false;
     } else if (now === 'reading') {
       const {done, total} = me.progress;
@@ -2108,7 +2257,7 @@ function message(x, n) {
       before.querySelector('span').textContent = t('reading', number(done), number(total));
       before.querySelector('i').style.width = done / total * 100 + '%';
     } else if (state !== now) before.replaceChildren();
-    render(body, n.text);
+    render(body, me ? growing(n.text.slice(0, size)) : n.text);
     if (from) cite(body, from, path(x, n.up).flatMap(o => o.role === 'user' && o.text.match(/https?:\/\/[^\s<>"'/]+/g) || []), used);
     if (now === 'done') {
       if (used.size) {
@@ -2182,6 +2331,7 @@ function edit(x, n, box) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) (e.preventDefault(), done());
     if (e.key === 'Escape') draw();
   };
+  steady.delete(n);
   box.classList.add('editing');
   box.replaceChildren(field, h('div', {class: 'tools many'}, tool('close', t('close'), draw), tool('up', t('send'), done)));
   field.focus();
@@ -2191,6 +2341,7 @@ let view = 'talk'; // or 'models'
 let coming = null; // the file of the model that is being opened
 const opening = () => !engine?.model && (!engine || engine.opening || (!stock && !!settings.model)); // or will be in a moment
 const shopping = () => view === 'models' || (!engine?.model && !opening() && !path(talk).length);
+const steady = new WeakMap(); // an older message -> [what it shows, its element]. It stays as long as that is the same, with what is open or selected in it
 function draw() {
   const way = path(talk), top = log.scrollTop, shop = shopping();
   shown.clear();
@@ -2199,11 +2350,24 @@ function draw() {
   if (shop) log.replaceChildren(shelves());
   else if (!way.length) log.replaceChildren(welcome());
   else {
-    log.replaceChildren(...way.filter(n => !n.hidden).map(n => {
-      const m = message(talk, n);
+    const after = new Map(), speaks = voices().length > 0;
+    for (const o of Object.values(talk.nodes)) after.has(o.up) ? after.get(o.up).push(o) : after.set(o.up, [o]);
+    let found = null;
+    const boxes = way.flatMap((n, i) => {
+      const from = found, up = talk.nodes[n.up], same = after.get(n.up), old = i < way.length - 2 && !live.has(n) && !n.hidden;
+      if (n.found?.sources.length) found = n.found;
+      if (n.hidden) return [];
+      const sign = [same.length, same.indexOf(n), !!after.get(n.id)?.some(o => o.hidden), from, up?.portion, up?.hidden, speaks, LANG, n.text, n.thoughts, n.spent, n.use, n.problem, n.cut, n.halt,
+        n.files, n.parts, n.found, engine?.settings?.context];
+      let m = old && steady.get(n);
+      m = m && m[0].every((v, k) => v === sign[k]) ? m[1] : message(talk, n);
+      old ? steady.set(n, [sign, m]) : steady.delete(n);
       shown.set(n, m);
-      return m.box;
-    }), ...(lines.get(talk) || []).map(m => queued(talk, m)));
+      return [m.box];
+    }).concat((lines.get(talk) || []).map(m => queued(talk, m)));
+    const now = new Set(boxes);
+    [...log.childNodes].forEach(e => now.has(e) || e.remove());
+    boxes.forEach((e, i) => log.childNodes[i] === e || log.insertBefore(e, log.childNodes[i] || null));
     folded(talk);
   }
   log.scrollTop = top;

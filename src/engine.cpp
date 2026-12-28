@@ -23,8 +23,8 @@ constexpr int SEGMENT = 1024;
 
 // Threads for a pass, if the caller has no wish. Two cores stay free for other programs.
 int crew() {
-    const int all = int(std::thread::hardware_concurrency());
-    return std::max({1, std::min(all, 4), std::min(all - 2, 8)});
+    // Two more where they cannot be in the way of other programs, see power.hpp.
+    return Power::works() ? std::clamp(int(std::thread::hardware_concurrency()), Power::front, Power::front + 2) : Power::front;
 }
 
 template <class Fn> int guard(Fn&& f) noexcept {

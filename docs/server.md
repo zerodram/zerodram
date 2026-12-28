@@ -177,7 +177,7 @@ can reach the server (`--host`), it opens none.
 * An answer that was stopped, or that reached its longest length, can go on.
 * **Messages wait in line.** What is sent while an answer is being written waits below it and goes to the model afterwards.
 * Thoughts of models that think are folded above the answer. While a long text is read, a bar shows how far the model is.
-* Tables, lists, code with colours, and formulas. All of it is built as text and plain elements: whatever a model writes, it cannot run
+* Tables, lists, code with colours, and formulas, also reactions with `\ce{...}`. All of it is built as text and plain elements: whatever a model writes, it cannot run
   anything on the page, and it cannot load pictures.
 * Conversations can be renamed, searched, saved as Markdown and deleted, or not be kept at all.
 * Light and dark, on the telephone too.

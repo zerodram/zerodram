@@ -71,7 +71,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   usual formats, on other computers those that ImageMagick knows, and PPM
 --no-neural       on a Mac with an Apple chip: the processor alone reads long texts. That takes several times as long, but the
                   answers have the same bits as on every other computer
---threads N       threads that work on a pass (4 to 8, by the cores and the memory)
+--threads N       threads that work on a pass (4 to 10, by the cores and the memory)
 --context N       longest conversation in tokens (what the model allows)
 --system TEXT     instruction for the model
 --think           models that leave the choice: the answer begins with thoughts

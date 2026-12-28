@@ -9,6 +9,10 @@
 // and all threads take them together: full power, the low clock, and the slow cores alone. The results are the same, and the step
 // can change at any time.
 //
+// There are more threads than those that ask for the fast cores: two for the cores that nobody else needs at the moment. They are in
+// the class of long tasks at most, so every other program comes first there. With them a pass for two tokens takes 7% less time and
+// 6% less energy.
+//
 // The same step draws 3 watts or 9, by what the system thinks of the computer at that time. So the engine looks ten times a
 // second at the energy that it has used, and goes to another step until the power is the right one. Between two steps it changes
 // back and forth. It never pauses.
@@ -35,6 +39,8 @@ public:
     static void set(int mode); // ZD_FULL, ZD_AUTO or ZD_COOL, for the whole process
     static int mode() { return wish.load(std::memory_order_relaxed); }
     static bool works(); // on this computer. Elsewhere nothing changes
+    // So many threads of a pool ask for the fast cores. Those with the next numbers never do.
+    static const int front;
     // Are there threads in a lower class now?
     static bool low() { return step.load(std::memory_order_relaxed) < TOP; }
 
@@ -89,7 +95,10 @@ private:
     enum Place { SLOW, LOW, FAST };
     static constexpr int TOP = FAST;
 
-    static int place(int id) { return std::max(step.load(std::memory_order_relaxed), int(id == READER ? LOW : SLOW)); }
+    static int place(int id) {
+        const int now = step.load(std::memory_order_relaxed);
+        return id == READER ? std::max(now, int(LOW)) : id < front ? now : std::min(now, int(LOW));
+    }
 
     static std::atomic<int> wish, step, neural;
     static std::atomic<bool> later;

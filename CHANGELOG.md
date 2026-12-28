@@ -15,6 +15,13 @@ format with a message.
 * Corrected: **short thoughts had no end.** The engine did not see that they had begun, so their limit was never applied: a riddle could take a minute of thoughts before the first word of the answer.
   And if the model ended its message inside of its thoughts there was no answer at all. Now the answer always comes. The limit is 500 tokens instead of 1,000: in a test with 26 questions as many answers
   are right, 25, and they begin after 10 seconds on average instead of 17.
+* **The words flow.** They came in small heaps, `**` and `$` were seen for a moment and then jumped, and a table or a formula was missing until its end was there. Now the page shows an answer in
+  even steps, up to 30 times per second, and always as it will look: tables grow cell by cell, formulas sign by sign. In a chat with 400 messages a new one appears after 4 ms instead of 190, as those
+  that have not changed stay.
+* **Formulas of chemists, and many more signs**: arrows with the conditions of a reaction above and below, equilibria, `\ce{...}`, braces, boxes, and some 150 other commands. One of them that the page did not
+  know turned the whole formula into code. Now only its name is left.
+* **Two more threads for the last two cores** of Macs with an Apple chip, in the class of long tasks, where every other program comes first: a pass takes 7% less time and 6% less energy. On a cool
+  MacBook Air answers of 150 to 300 tokens come with 40 to 46 tokens per second, before it was 38 to 45. Long answers still have the 21 to 29 per second that a fanless computer can keep up near 60 °C.
 * Corrected: a question with the number of a page, "explain page 5", often did not bring this page to the model.
 * **Fewer words in other alphabets by mistake.** Models that know many languages sometimes put a Chinese word into a sentence in another language. The page now takes letters of a script that is new in the chat
   only where the model is sure of them, `"foreign": false` for the server.

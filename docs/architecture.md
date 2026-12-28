@@ -140,8 +140,10 @@ were often slower than four.
 So the caller waits for blocks, not for threads. A thread that comes late finds nothing to do, and nobody waited for it. Every
 thread also compares its time per block with that of the caller, and a slow one leaves the last blocks of a step to the others.
 Without a memory limit the engine takes all cores but two, from four to eight threads (`--threads` changes this), and also with
-other busy programs eight are faster than four here. With a memory limit that makes it read weights again, four threads are enough:
-the disk decides, and every thread needs its own workspace.
+other busy programs eight are faster than four here. On a Mac with an Apple chip two more threads take the last two cores, but
+only in the class of long tasks: there every other program comes first. A pass for two tokens takes 7% less time with them and
+6% less energy. With a memory limit that makes it read weights again, four threads are enough: the disk decides, and every
+thread needs its own workspace.
 
 Long prompts for models with experts had another place where threads waited. Each takes up to 256 rows of an expert, and the results
 have to be added in the order of the experts, as sums of floating-point numbers depend on the order. When every thread waited for its
