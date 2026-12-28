@@ -1,5 +1,5 @@
 """Rounds the two matrices of the attention of a layer so that all errors do the same harm: queries, keys and values together, and the last one. The rounding with a trellis is
-large/round.cu of the project. The numbers stand as in the engine's file: see model() in large/gptoss.py. seen: v390/inputs.npz"""
+large/round.cu of the project. dense.py LAYERS SIGMA,..: tells what that does in the texts that were not used. The numbers stand as in the engine's file: see model() in large/gptoss.py. seen: v390/inputs.npz"""
 from light import *
 CU = os.environ.get('ENGINE', '/content/z') + '/large/round.cu'; SPLIT = [HE * HD, KV * HD, KV * HD]; turned = np.arange(HD // 2).reshape(-1, 16); turned = np.stack([turned, turned + HD // 2], 1).ravel(); heads_ = lambda n: (np.arange(n)[:, None] * HD + turned).ravel()
 PLACE = torch.from_numpy(np.concatenate([heads_(HE), HE * HD + heads_(KV), HE * HD + KV * HD + np.arange(KV * HD)])).to(dev)  # columns of q, k, v in the file
@@ -24,6 +24,7 @@ class Dense:
             z = (z.detach()[real] - self.zero[1]) / self.by[1]; rows = at[real]; u = t[rows]
             for h in gs: h = h[real]; need += h[u].square().sum(0); harm[rows] += h.square().sum(1)
             self.M2 += gram(z[u], self.power(w2[rows][u], w2[t])); u = learn[rows] & start[rows]; self.S2 += gram(z[u], w2[rows][u])
+        self.R, self.texts, self.x, self.G1 = R, texts, x, list(G1) if __name__ == '__main__' else None
         self.need1 = need / S / n; harm = harm / harm[t].mean(); X = (unit(x) * a.n1 - self.zero[0]) / self.by[0]; one = int(t.sum()); parts = lambda m: m.nonzero()[:, 0].split(30000); self.M1 = sum(gram(X[i], self.power(harm[i], harm[t])) for i in parts(t)) / one; self.S1 = sum(gram(X[i], harm[i]) for i in parts(learn & start)) / one; self.M2 /= one; self.S2 /= one
     def power(self, w, all_, lam=.5): return (w + 1e-2)**lam / ((all_ + 1e-2)**lam).mean()  # one in the mean
     def light(self, sg, o1=.03, lam=.5):
@@ -37,3 +38,11 @@ class Dense:
             for k, w in zip('qkv', back.split(SPLIT, 1)) if place is not None else [('o', back)]: a.b[k] = a.b[k] + (self.zero[0 if place is not None else 1] @ (a.W[k] - w)); a.W[k] = w.contiguous()
         return out
 def megabytes(x): return x['bits'] * x['q'].numel() / 8e6
+if __name__ == '__main__':
+    R = Rows(); f = Files(); seen = dict(np.load(HERE + '/inputs.npz'))
+    for l in [int(x) for x in sys.argv[1].split(',')]:
+        a = Layer(f, l); d = Dense(a, R, seen); W, b = dict(a.W), dict(a.b); want = d.texts.attend(a, d.x); t = R.t_test; log(f'layer {l}: statistics, {free():.1f} GB free')
+        for sg in [float(x) for x in sys.argv[2].split(',')]:
+            a.W, a.b = dict(W), dict(b); z = d.light(sg); off = d.texts.attend(a, d.x) - want; v = sum((g * off).sum(1).square() for g in d.G1) / len(d.G1) * .5e6; one = lambda m, k: float(v[m].sum()) / R.answers[k]
+            log(f'{l:2d} SIGMA {sg}:', ', '.join(f'{y["bits"]:.3f} bits, harm {y["harm"]:.0f}, relative error {y["rel"]:.4f}' for y in z), f'{sum(map(megabytes, z)):.2f} MB; harm in the test texts {one(t & ~R.t_start, 1):.0f} and {one(t & R.t_start, 1):.0f} at the start, in the others {one(R.t_learn & ~R.t_start, 0):.0f} and {one(R.t_learn & R.t_start, 0):.0f}')
+        del a, d, want, off, v; torch.cuda.empty_cache()
