@@ -19,7 +19,7 @@ def learn(cls, x, laps):
 def other(files, n, T):
     """Texts in many languages, of another model, with the tokens of this one"""
     from tokenizers import Tokenizer
-    d = np.load(os.environ.get('TALKS', '/content/w/talks.npz')); a = Tokenizer.from_file(os.environ.get('MODEL', '/content/m') + '/tokenizer.json'); b = Tokenizer.from_str(get(url(files.far.m, 'tokenizer.json')).decode()); f, p = d['first'], d['prompt']
+    d = np.load(os.environ.get('TALKS', '/content/w/talks.npz')); a = Tokenizer.from_file(os.environ.get('MODEL', '/content/m') + '/tokenizer.json'); b = Tokenizer.from_str(get(url(files.far.m, 'tokenizer-compat/tokenizer.json')).decode()); f, p = d['first'], d['prompt']
     text = '\n\n'.join(a.decode(d['ids'][f[i] + p[i]:f[i + 1]].tolist()) for i in range(len(p))); ids = np.array(b.encode(text, add_special_tokens=False).ids); some = np.linspace(0, len(ids) - T, n).astype(int); log(len(ids), 'tokens in other languages; one row begins:', repr(b.decode(ids[some[1]:some[1] + 30].tolist()))); return np.stack([ids[i:i + T] for i in some])
 def main():
     files = Net_Files(Far(1)); T = o['length']; ids, first = talks(os.environ.get('TEXTS', '/content/w/qwen.npz'), o['texts'], T); more = other(files, o['texts'], T); own = len(ids); ids = np.concatenate([ids, more]); first = np.concatenate([first, np.ones(len(more), int)]); net = Q.Net(files.config, T); g = Grams(files); total = g.first[-1] + g.prime[-1]
