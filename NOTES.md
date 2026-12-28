@@ -1002,3 +1002,17 @@ Qwen4, the same plan: one word 24.2 to 26.4 (22.0 when all experts are in memory
 long guesses dear. The scout .8 to 1.2 for a guess, its choice .2, the choice of the words .8 to 1.3. Words per second: 24.6 (cold), 50.1, 45.0, 47.9, 54.4, 44.8, 60.3, 54.8, median 49.0.
 
 **The tables** (`bench/open.py`, eight other questions, 150 tokens, automatic power, 8 s between them): Qwen4 with 8 GB 41.2, 3.8.0 37.5, again 42.2; 6 GB 31.9; 4 GB 18.0. So the gain is 11 to 24%, depending on the questions.
+
+# The lighter gpt-oss cannot program (Dec 29, 00:16)
+
+One whole answer of the new file in the real page was a function for the longest palindrome that could not work. So `v390/code/code.py`: 16 small tasks, every program is run. Exact file 16 of 16, lighter file 4, with short thoughts 5, Qwen4 14.
+With the network, the sieve and the neural engine switched off the lighter file writes the same words, so it is the file. `codekl.py`, `talks.py`: divergence .025 in talk, .036 in Italian, .076 in mathematics, .26 in code. `uses.py`, `who.py`:
+235 of the 768 experts work nearly only for code (65% of what code asks, 5% of what talk asks), and these have 2.1 bits on average, those for talk 3.9. 74% of what code asks goes to lighter experts, 27% of what talk asks.
+
+What was wrong with the way there:
+- the texts for the rounding were 184 conversations, few with code, and the harm was summed up over all words. An expert that is asked by a few words only gets few bits, however much these words need it. The sum must be taken for every kind of text, and the worst
+  kind must count.
+- the texts of the test had the same shares, so the average hid it. 700 questions with one letter as the answer do not ask the experts that write.
+- the numbers were known before anybody had read a whole answer. The rule from now on: 16 programs, some mathematics, some Italian, beside the original, before a file leaves the machine.
+
+The first 120 of the lighter experts by their share in code would bring the exact ones to 76% of what code asks, for .85 GB more (9.3 GB).

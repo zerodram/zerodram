@@ -10,14 +10,17 @@ tags: [zerodram, low-memory, moe, ssd-offload, reasoning, chat]
 
 # gpt-oss 20B for ZeroDRAM
 
-The open model of OpenAI with **21 billion weights in 8 GB of memory**, on a normal computer without a graphics card. One file of 11.5 GB instead of 13.8, or a **fast one of 8.5 GB**, for [ZeroDRAM](https://github.com/zerodram/zerodram).
+The open model of OpenAI with **21 billion weights in 8 GB of memory**, on a normal computer without a graphics card. One file of 11.5 GB instead of 13.8, for [ZeroDRAM](https://github.com/zerodram/zerodram). A second one of 8.5 GB is quicker, but only good for talk.
+
+> **Do not use `gpt-oss-20b-fast.zdram` for code.** We ran a test with code only after the upload (December 29, 2026): 16 small tasks in Python, and every program was run and checked. The first file got **16 right**, the fast one **4**, and 5 with short thoughts.
+> The texts that it was made with had little code in them, so the experts that know about code became too coarse. We will replace it. Until then the app does not offer it.
 
 It is strong in reasoning, mathematics and code. There are two files:
 
 | file | size | words like the original's first choice | tokens per second, limit 8 GB |
 | --- | --- | --- | --- |
 | `gpt-oss-20b.zdram` | 11.5 GB | 97.2%: its experts are kept bit by bit | 17 to 36, median 31 (version 3.3) |
-| `gpt-oss-20b-fast.zdram` | 8.5 GB | 92.8%: 425 of the 768 experts and the attention have fewer bits | 41 to 80, median 58 (version 3.8.1) |
+| `gpt-oss-20b-fast.zdram`, not for code | 8.5 GB | 92.8% in talk, 90% in code: 425 of the 768 experts and the attention have fewer bits | 56 to 74, median 64 (version 3.8.1) |
 
 The fast one fits completely into the memory of a computer with 16 GB, so nothing has to be read from the SSD while it answers. **It needs ZeroDRAM 3.8.1 or newer.**
 
@@ -69,7 +72,16 @@ The difference comes from the inputs of every matrix, which ZeroDRAM rounds to 8
 | original | 0 | 100% | 70.3% |
 | **`gpt-oss-20b-fast.zdram`** | **0.052** (median 0.005) | **92.8%** | **67.7%** |
 
-The 23 conversations were not used for the rounding of the weights, but they helped to decide which experts stay exact. So take the first file if every answer counts, and the fast one for chats. All measurements: [docs/results.md](https://github.com/zerodram/zerodram/blob/main/docs/results.md#gpt-oss-20b).
+The 23 conversations were not used for the rounding of the weights, but they helped to decide which experts stay exact. Neither they nor the exam show what is wrong with this file. Answers of the first file, given at once without thoughts, and how far the fast one is from it:
+
+| | tokens | divergence | same most likely token |
+| --- | --- | --- | --- |
+| talk | 690 | 0.025 | 94.5% |
+| the same in Italian | 690 | 0.036 | 94.3% |
+| mathematics | 690 | 0.076 | 94.9% |
+| **code** | 2,630 | **0.26** | **90.2%** |
+
+So take the first file, above all for code and mathematics. All measurements: [docs/results.md](https://github.com/zerodram/zerodram/blob/main/docs/results.md#gpt-oss-20b).
 
 ## What this is
 
