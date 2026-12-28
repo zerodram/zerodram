@@ -163,6 +163,30 @@ struct Decoder {
         each((n + s - 1) / s, [&](int g, Arena& a) { f(g * s, std::min(s, n - g * s), a); });
     }
 
+    // The inputs of a product of a few rows, in two steps: how large they are, from `range`, and then the numbers from..from+count of
+    // these k, a multiple of 16. Different threads can take different ones.
+    Quant unit4[FEW];
+    void measure(int k) {
+        const Arena& to = z.arena[0];
+        for (int r = 0; r < n; r++) {
+            const size_t at = size_t(r) * size_t(k);
+            unit4[r] = quant(range[size_t(r)]);
+            scale[size_t(r)] = unit4[r].scale;
+            shift[size_t(r)] = 0;
+            few[r] = {reinterpret_cast<int8_t*>(to.codes + at), to.rest + at, to.xs + at / 4};
+        }
+    }
+    void code(int r, const float* v, int from, int count) {
+        const Row& to = few[r];
+        uint8_t* const o = reinterpret_cast<uint8_t*>(const_cast<int8_t*>(to.x)) + from;
+        (m.compact ? zd::encode<false> : zd::encode<true>)(v + from, o, size_t(count), unit4[r]);
+        if (copied) {
+            std::memcpy(raw.data() + size_t(r) * size_t(D) + from, o, size_t(count));
+            origin[r] = unit4[r].zero;
+        }
+        halve(o, count, unit4[r].zero, o, const_cast<int8_t*>(to.rest) + from, const_cast<int32_t*>(to.sum) + from / 4);
+    }
+
     // Quantises the inputs of the next product. make(first row, rows, scratch, ranges) returns the values and sets
     // their ranges. In the prompt domain all rows share one scale: the ranges come first, and the values are made a
     // second time.
@@ -266,8 +290,12 @@ struct Decoder {
     static void token(const zd_model& m, int64_t id, float* y, const uint8_t* from = nullptr) {
         const int D = int(m.h.dim);
         alignas(16) int16_t e[8192];
-        const F u = vdupq_n_f32(m.first.t.panels ? m.column(m.first, int(m.seat[id]), e, from)
-                                                 : m.column(m.table, int(m.where[id]), e, from));
+        float by;
+        if (from || !m.recent.get(id, e, by)) {
+            by = m.first.t.panels ? m.column(m.first, int(m.seat[id]), e, from) : m.column(m.table, int(m.where[id]), e, from);
+            if (!from) m.recent.put(id, e, by);
+        }
+        const F u = vdupq_n_f32(by);
         const float* in = m.at<float>(m.h.input);
         for (int d = 0; d < D; d += 4)
             vst1q_f32(y + d, vmulq_f32(vcvtq_f32_s32(vmovl_s16(vld1_s16(e + d))), vmulq_f32(vld1q_f32(in + d), u)));
@@ -978,11 +1006,16 @@ struct Decoder {
                 m.store->release(j.expert);
             }
         }
-        each(n, [&](int r, Arena&) {
-            float* o = x + size_t(r) * size_t(D);
-            for (int k = 0; k < K; k++) {
-                const float *y = from[r * K + k], s = share[r * K + k];
-                for (int d = 0; d < D && s; d += 4) vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vld1q_f32(y + d), s));
+        // The results lie in the caches of many cores, so these add them up together, too.
+        constexpr int SOME = 256;
+        z.pool.run((D + SOME - 1) / SOME, [&](int i, int) {
+            const int end = std::min(D, (i + 1) * SOME);
+            for (int r = 0; r < n; r++) {
+                float* o = x + size_t(r) * size_t(D);
+                for (int k = 0; k < K; k++) {
+                    const float *y = from[r * K + k], s = share[r * K + k];
+                    for (int d = i * SOME; d < end && s; d += 4) vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vld1q_f32(y + d), s));
+                }
             }
         });
     }

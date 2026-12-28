@@ -175,6 +175,44 @@ int Sieve::count(int look) const {
     return n;
 }
 
+size_t Sieve::panel() const { return size_t(R * LINES + 16 * count(0)); }
+
+std::unique_ptr<const Narrow> Sieve::narrow(Pool& pool, std::vector<uint32_t> words, float small) const {
+    // The rough scores of its states are less exact, because the file was made for those of the model. Measured with the scout of
+    // Qwen4-35B-A3B: with these limits the best word is there in 713 of 714 cases, with half of them in 698.
+    static constexpr float MARGIN = 9;
+    static constexpr int WORDS[] = {8192, 128};
+    const size_t n = words.size(), size = panel(), groups = size_t(count(0));
+    if (!n || n % R || !(small > 0)) return nullptr;
+    auto o = std::make_unique<Narrow>();
+    o->word = std::move(words);
+    o->scale.resize(n);
+    o->miss.resize(n);
+    o->code = Map(n / R * size);
+    for (int i = 0; i < SieveFile::LOOKS; i++) {
+        o->margin[i] = MARGIN / small;
+        o->most[i] = WORDS[i];
+    }
+    const float16_t *const scale = at<float16_t>(h.scale[0]), *const miss = at<float16_t>(h.miss[0]);
+    pool.run(int(n / R), [&](int p, int) {
+        uint8_t* const to = o->code.p + size_t(p) * size;
+        for (size_t i = 0; i < R; i++) {
+            const size_t j = size_t(p) * R + i, w = o->word[j], c = w % R;
+            const uint8_t* const from = at<uint8_t>(h.code[0]) + w / R * size;
+            o->scale[j] = scale[w];
+            o->miss[j] = miss[w];
+            for (size_t k = 0; k < LINES / 4; k++) std::memcpy(to + (k * R + i) * 4, from + (k * R + c) * 4, 4);
+            const uint8_t* const a = from + R * LINES + c % 16;
+            uint8_t* const b = to + R * LINES + i % 16;
+            for (size_t g = 0; g < groups; g++) {
+                const int x = c < 16 ? a[g * 16] & 15 : a[g * 16] >> 4;
+                b[g * 16] = uint8_t(b[g * 16] | (i < 16 ? x : x << 4));
+            }
+        }
+    });
+    return o;
+}
+
 void Sieve::prepare(const float* x, State& s) const {
     const size_t D = size_t(h.dim);
     const float *aim = at<float>(h.aim), *back = at<float>(h.back), *fit = at<float>(h.fit);
@@ -230,9 +268,9 @@ void Sieve::prepare(const float* x, State& s) const {
 }
 
 // The scores of the 32 words of a panel for some states, after the first look: out [N][32].
-template <int N> void Sieve::scan(const State* const* s, int panel, float* out) const {
+template <int N> void Sieve::scan(const State* const* s, const First& t4, int number, float* out) const {
     const int G = count(0);
-    const uint8_t* p = at<uint8_t>(h.code[0]) + size_t(panel) * size_t(R * LINES + 16 * G);
+    const uint8_t* p = t4.code + size_t(number) * panel();
     int32x4_t line[N][2][8];
     for (auto& a : line)
         for (auto& b : a)
@@ -259,7 +297,7 @@ template <int N> void Sieve::scan(const State* const* s, int panel, float* out) 
             sum[r][3] = vaddw_high_u8(sum[r][3], y);
         }
     }
-    const float16_t *scale = at<float16_t>(h.scale[0]) + panel * R, *miss = at<float16_t>(h.miss[0]) + panel * R;
+    const float16_t *scale = t4.scale + number * R, *miss = t4.miss + number * R;
     for (int g = 0; g < 8; g++) {
         const F c = load(scale + 4 * g), e = load(miss + 4 * g);
         for (int r = 0; r < N; r++) {
@@ -275,7 +313,7 @@ template <int N> void Sieve::scan(const State* const* s, int panel, float* out) 
 
 // The score of a word after the second look, from that after the first one.
 float Sieve::second(const State& s, const uint32_t word, float score) const {
-    const uint8_t* const p = at<uint8_t>(h.code[0]) + size_t(word / R) * size_t(R * LINES + 16 * count(0)) + 4 * (word % R);
+    const uint8_t* const p = at<uint8_t>(h.code[0]) + size_t(word / R) * panel() + 4 * (word % R);
     float line = 0;
     for (int k = 0; k < LINES; k++) line += s.line[k] * float(int8_t(p[k / 4 * 4 * R + k % 4]));
     const auto number = [&](int64_t place) { return float(at<float16_t>(place)[word]); };
@@ -298,10 +336,13 @@ float Sieve::second(const State& s, const uint32_t word, float score) const {
     return number(h.scale[1]) * (first + (sum[0] + sum[1] + (sum[2] + sum[3]))) + line + h.allow[1] * s.size * number(h.miss[1]);
 }
 
-bool Sieve::find(Pool& pool, const float* x, int rows, int k, std::vector<uint32_t>* words) const {
+bool Sieve::find(Pool& pool, const float* x, int rows, int k, std::vector<uint32_t>* words, const Narrow* only) const {
     thread_local std::vector<State> own;
     thread_local std::vector<Picks> picks; // of every thread and state, then for every state together
-    const int T = pool.size(), panels = h.words / R;
+    const First first = only ? First{only->code.p, only->scale.data(), only->miss.data(), int(only->word.size()) / R}
+                             : First{at<uint8_t>(h.code[0]), at<float16_t>(h.scale[0]), at<float16_t>(h.miss[0]), h.words / R};
+    const float* const margin = only ? only->margin : h.margin;
+    const int *const most = only ? only->most : h.most, T = pool.size(), panels = first.panels;
     if (own.size() < size_t(rows)) own.resize(size_t(rows));
     if (picks.size() < size_t((T + 1) * rows)) picks.resize(size_t((T + 1) * rows));
     State* const state = own.data();
@@ -309,7 +350,7 @@ bool Sieve::find(Pool& pool, const float* x, int rows, int k, std::vector<uint32
     pool.run(rows, [&](int r, int) { prepare(x + size_t(r) * size_t(h.dim), state[r]); });
     for (int r = 0; r < rows; r++)
         if (!std::isfinite(state[r].size) || !std::isfinite(state[r].step) || !std::isfinite(state[r].low)) return false;
-    for (int i = 0; i < (T + 1) * rows; i++) found[i].reset(size_t(k), h.margin[0]);
+    for (int i = 0; i < (T + 1) * rows; i++) found[i].reset(size_t(k), margin[0]);
     std::atomic<float> top[ROWS];
     for (auto& t : top) t = NEVER;
     pool.run((panels + PANELS - 1) / PANELS, [&](int part, int id) {
@@ -320,13 +361,13 @@ bool Sieve::find(Pool& pool, const float* x, int rows, int k, std::vector<uint32
             for (int i = 0; i < n; i++) s[i] = state + r + i;
             for (int p = part * PANELS; p < std::min(panels, (part + 1) * PANELS); p++) {
                 if (n == 1)
-                    scan<1>(s, p, score);
+                    scan<1>(s, first, p, score);
                 else if (n == 2)
-                    scan<2>(s, p, score);
+                    scan<2>(s, first, p, score);
                 else if (n == 3)
-                    scan<3>(s, p, score);
+                    scan<3>(s, first, p, score);
                 else
-                    scan<4>(s, p, score);
+                    scan<4>(s, first, p, score);
                 for (int i = 0; i < n; i++) found[(id + 1) * rows + r + i].add(score + i * R, uint32_t(p * R), top[r + i]);
             }
         }
@@ -340,19 +381,22 @@ bool Sieve::find(Pool& pool, const float* x, int rows, int k, std::vector<uint32
     for (int r = 0; r < rows; r++) {
         Picks& o = found[r];
         o.join(found + rows + r, T, rows);
-        o.trim(size_t(h.most[0]));
+        o.trim(size_t(most[0]));
         if (o.v.size() < size_t(k)) return false;
         for (const Pick& p : o.v) all.push_back({r, p});
-        o.reset(size_t(k), h.margin[1]);
+        o.reset(size_t(k), margin[1]);
     }
     Item* const item = all.data();
     const int n = int(all.size()), blocks = (n + 31) / 32;
     pool.run(blocks, [&](int b, int) {
-        for (int i = b * 32; i < std::min(n, (b + 1) * 32); i++) item[i].p.score = second(state[item[i].row], item[i].p.word, item[i].p.score);
+        for (int i = b * 32; i < std::min(n, (b + 1) * 32); i++) {
+            Pick& p = item[i].p;
+            p.score = second(state[item[i].row], only ? only->word[p.word] : p.word, p.score);
+        }
     }, true);
     for (int i = 0; i < n; i++) found[item[i].row].add(item[i].p);
     for (int r = 0; r < rows; r++) {
-        found[r].trim(size_t(h.most[1]));
+        found[r].trim(size_t(most[1]));
         if (found[r].v.size() < size_t(k)) return false; // some scores are not numbers
         words[r].clear();
         for (const Pick& p : found[r].v) words[r].push_back(p.word);

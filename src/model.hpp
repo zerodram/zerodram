@@ -8,6 +8,7 @@
 #include "math.hpp"
 #include "pool.hpp"
 #include "power.hpp"
+#include "recent.hpp"
 #include "purse.hpp"
 #include "text.hpp"
 #include <atomic>
@@ -391,6 +392,7 @@ namespace zd {
 class Bridge;
 class Eye;
 class Sieve;
+struct Narrow;
 class Flare;
 std::string beside(const char* name); // the path of a library that lies beside this one
 }
@@ -399,6 +401,7 @@ struct zd_model {
     zd::Map file;                  // the whole file, or with a memory limit its last part
     zd::Map distant;               // then on a Mac the whole file for the experts, see Store
     zd::Map held, hints;           // with a memory limit: pieces and the table of guesses, if they stay in memory
+    mutable zd::Recent recent;     // then the vectors of the last tokens, too
     const uint8_t* base = nullptr; // where offset 0 of the file would be
     zd::Header h{};
     float skip = 0;   // experts with a smaller share are left out
@@ -443,6 +446,8 @@ struct zd_model {
     zd::Gallery gallery;              // what somebody has shown to it
     std::shared_ptr<const zd::Eye> eye; // null: it is blind
     std::shared_ptr<const zd::Sieve> sieve; // finds likely words quickly, or null
+    std::shared_ptr<const zd::Sieve> broad; // a scout: that of its model, and the part of it for its own words
+    std::shared_ptr<const zd::Narrow> narrow;
     std::shared_ptr<const zd::Flare> flare; // guesses several words at once, or null
     // Tokens before a picture, in place of each part of it where only words count, and after it. -1: there is none.
     int64_t sign[3] = {-1, 0, -1};

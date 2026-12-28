@@ -148,11 +148,11 @@ class Scout(unittest.TestCase):
 
     def test_program(self):
         """The answers are the same with it. If all that counts is the last token it knows as much as the model, up to what is not
-        among its tokens."""
+        among its tokens: without chance it is right, and with it the server also tries what is worth its time only now and then."""
         for idle in False, True:
             more = dict(small=dict(vocab=1024), grams=0) if idle else {}
             a, _, _, _ = self.pair(f'program{idle}', idle=idle, seed=6, calm=True, text=text(6), **more)
-            tried = right = 0
+            tried, right = [0, 0], [0, 0]
             for i, q in enumerate(TEXT):
                 options = '--temperature', ('.8', '0')[i % 2], '--seed', str(i), '--top-k', '10'  # it looks at 16 tokens
                 want = self.answer(a, q, *options, '--no-scout')
@@ -161,11 +161,12 @@ class Scout(unittest.TestCase):
                     with self.subTest(idle=idle, question=q, limit=limit):
                         got = self.answer(a, q, *options, *limit)
                         self.assertEqual(*([r[k] for k in ('text', 'state', 'tokens')] for r in (got, want)))
-                        tried += got['drafted']
-                        right += got['drafted_right']
-            self.assertGreater(tried, 5)
+                        tried[i % 2] += got['drafted']
+                        right[i % 2] += got['drafted_right']
+            self.assertGreater(min(tried), 5)
             if idle:
-                self.assertGreater(right, tried * .8)
+                self.assertGreater(right[0], tried[0] * .5)
+                self.assertGreater(right[1], tried[1] * .95)
 
     def test_damaged(self):
         """The model answers without it, and says why."""

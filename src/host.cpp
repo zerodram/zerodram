@@ -66,8 +66,9 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         a.ram |= !Cipher::usable();
         chosen = true;
 #ifdef __APPLE__
-        // With another quarter nearly all of its experts are in memory. It takes that only as long as nobody else needs it.
-        if (a.gpu < 0 && file_size(a.model) <= installed() / 10 * 7) easy = installed() / 4;
+        // It takes more as long as nobody else needs that: another quarter if nearly all of its experts are in memory then, and else an
+        // eighth. With that a pass of Qwen4-35B-A3B reads half as many.
+        if (a.gpu < 0) easy = file_size(a.model) <= installed() / 10 * 7 ? installed() / 4 : installed() / 8;
 #endif
     }
     const int flags = (a.memory && !a.ram && a.gpu < 0 ? ZD_DISK : 0) | (a.local ? ZD_LOCAL : 0) | (a.learn ? ZD_LEARN : 0) |

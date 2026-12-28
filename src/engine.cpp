@@ -954,6 +954,11 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             hints = Map(size_t(stop - last));
             hint = hints.p;
         }
+        // So do the vectors of the last tokens, if the table with all of them is on the disk.
+        if (first.t.panels && first.part.empty()) {
+            recent.shape(h.dim, std::clamp<int64_t>((memory - least) / 512 / (2 * h.dim), 0, 2048));
+            memory -= int64_t(recent.bytes());
+        }
         // More rows per pass and more reading ahead, if at least as much is left for weights. For experts this matters
         // more, because the rows of a prompt need nearly all of them.
         while (batch < (shape ? SEGMENT : E ? 4 * SEGMENT : SEGMENT / 4)) {
@@ -1106,7 +1111,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     // The feed closes it.
     if (!whole) {
-        resident = room(rest) + vectors + held.n + hints.n;
+        resident = room(rest) + vectors + held.n + hints.n + recent.bytes();
         feed.reset(new Feed(f.n, piece, slots));
         f.n = -1;
         purse.fill(unused, store.get(), limit);
