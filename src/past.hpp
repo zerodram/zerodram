@@ -78,7 +78,7 @@ struct Past : History {
     void follow(const History& other) override { *this = static_cast<const Past&>(other); }
 
     // Makes room for the tokens up to `n`, before a pass.
-    void grow(int n, Store* store) {
+    void grow(int n, Store* store) override {
         while (int(block.size()) * R < n) block.push_back(std::make_shared<Block>(shape->bytes, store));
         // The pass writes into the block that is not full.
         if (done % R && block[size_t(done / R)].use_count() > 1) {
@@ -115,7 +115,8 @@ struct Past : History {
     uint8_t* state_at(int place) override {
         return std::find_if(mark.begin(), mark.end(), [&](const Mark& i) { return i.at == place; })->sums->data.p;
     }
-    uint8_t* records(int number) override { return block[size_t(number)]->data.p; }
+    void save(int number, uint8_t* to) override { std::memcpy(to, block[size_t(number)]->data.p, shape->bytes); }
+    void load(int number, const uint8_t* from) override { std::memcpy(block[size_t(number)]->data.p, from, shape->bytes); }
 
     void begin(int place, const int32_t* text, Store* store) override {
         mark.clear();

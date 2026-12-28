@@ -563,7 +563,7 @@ void Deep::sweep(const int32_t* cancel) {
     end();
 }
 
-int Deep::most(int left) {
+int Deep::most(int left, int) {
     static constexpr int LEAST = 2 * Bridge::BLOCK;
     if (unaided || left < LEAST || D > 8192 || D % 64 || Q > Bridge::INNER || P != DeepLayerFile::PARTS || K > 8192 || P * rank > 16384 || int(m.h.experts) > 1024 ||
         m.flags & ZD_SCALAR || !m.bridge() || !m.bridge()->good())
@@ -576,7 +576,7 @@ int Deep::most(int left) {
 }
 #else
 void Deep::sweep(const int32_t*) {}
-int Deep::most(int) { return 0; }
+int Deep::most(int, int) { return 0; }
 #endif
 } // namespace
 } // namespace zd

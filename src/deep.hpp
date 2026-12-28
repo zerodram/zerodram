@@ -756,7 +756,7 @@ struct Deep : Branched {
 
     // A long text goes through every layer as a whole, see dive.hpp. most(): so many rows of `left` can do that.
     void sweep(const int32_t* cancel);
-    int most(int left) override;
+    int most(int left, int at) override;
 
     // Working space of a pass.
     void room(int rows) {

@@ -382,17 +382,20 @@ void Hybrid::sweep(const int32_t* cancel) {
     end();
 }
 
-int Hybrid::most(int left) {
+int Hybrid::most(int left, int at) {
     static constexpr int LEAST = 704; // the processor alone reads shorter texts as fast
     if (unaided || left < LEAST || D > Bridge::INNER || D % 64 || int(m.h.experts) > 1024 || !m.bridge() || !m.bridge()->good()) return 0;
     if (!m.feed) return left;
-    // The conversation needs memory for these tokens, too, and for the first ones of an answer.
-    const size_t kept = m.bridge()->kept(), fixed = Sweep::fixed(*this, Bridge::roomy(left)) + Sweep::beside(*this, std::min(left, Sweep::SHORT)) + m.shape->room(ROWS) + size_t(4 << 20);
-    return Bridge::part(kept + m.store->spare(), fixed, Sweep::line(*this), m.shape->bytes / R + 1, left, LEAST);
+    // The conversation needs memory for these tokens, too, and for the first ones of an answer. Their records stay there until the end of
+    // the pass, and what a layer has for those before them comes from the file.
+    const auto& f = static_cast<const FlowShape&>(*m.shape);
+    const size_t kept = m.bridge()->kept(), old = f.attic && f.attic->any() ? f.attic->extra(*m.store, size_t(at / R)) : 0, own = f.attic ? f.attic->body / R + 1 : 0,
+                 fixed = Sweep::fixed(*this, Bridge::roomy(left)) + Sweep::beside(*this, std::min(left, Sweep::SHORT)) + m.shape->room(ROWS) + old + size_t(4 << 20);
+    return Bridge::part(kept + m.store->spare(), fixed, Sweep::line(*this) + own, f.sheet / FlowShape::SPAN + 1, left, LEAST);
 }
 #else
 void Hybrid::sweep(const int32_t*) {}
-int Hybrid::most(int) { return 0; }
+int Hybrid::most(int, int) { return 0; }
 #endif
 } // namespace
 } // namespace zd

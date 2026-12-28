@@ -26,6 +26,7 @@ class Shelf(unittest.TestCase):
         synthetic.large(at / 'large.zdram', seed=3, positions=4096, calm=True, text=synthetic.tokenizer(np.random.default_rng(3))[0])
         synthetic.deep(at / 'deep.zdram', seed=4, positions=4096, text=text(4))
         hybrids.hybrid(at / 'hybrid.zdram', seed=6, positions=4096, text=text(6))
+        hybrids.hybrid(at / 'long.zdram', seed=7, positions=32768, text=text(7))
 
     @classmethod
     def tearDownClass(cls):
@@ -73,6 +74,67 @@ class Shelf(unittest.TestCase):
                                 text, cached = ask(begin + e)
                                 self.assertEqual(text, w)
                                 self.assertGreaterEqual(cached, LEAST)
+
+    def test_files_of_their_own(self):
+        """A long conversation has its records in a file already. The next programs go on from there, and nothing is written twice."""
+        parts = [self.long('long', n) for n in (9000, 3000, 3000)]
+        texts = [''.join(parts[:n]) + '?' for n in (1, 2, 3)]
+        with tempfile.TemporaryDirectory() as cache, zd.Model(Path(self.folder.name) / 'long.zdram', 1, 0, 1) as m:
+            names = lambda end: sorted(p.name for p in Path(cache).iterdir() if p.name.endswith(end))
+            size = lambda: sum(p.stat().st_size for p in Path(cache).iterdir())
+            memory = '--memory', str(m.stats()['least'] // 1_000_000 + 40)
+            with self.server('long', cache, '--readings', '0') as ask:
+                want = [ask(t)[0] for t in texts]
+            with self.server('long', cache, *memory) as ask:
+                self.assertEqual(ask(texts[0]), (want[0], 0))
+            whole = size()
+            self.assertEqual((len(names('.read')), len(names('.past'))), (1, 1))
+            for limit in memory, memory, ('--memory', str(m.stats()['least'] // 1_000_000 + 400)):
+                with self.subTest(limit=limit), self.server('long', cache, *limit) as ask:
+                    for t, w in zip(texts, want):
+                        text, cached = ask(t)
+                        self.assertEqual(text, w)
+                        self.assertGreaterEqual(cached, 8000)
+            # Each text is a third longer than the one before, so all three stay, but what they have in common is there once.
+            self.assertEqual(len(names('.read')), 3)
+            self.assertLess(size(), 2.2 * whole)
+            with self.server('long', cache, *memory) as ask:
+                self.assertGreater(ask(texts[2], store=False)[1], 8000)
+                self.assertEqual(ask.server.get('/engine')['readings'], size())
+                ask.server.json(dict(all=True), '/engine/readings')
+                self.assertEqual((names('.read'), ask.server.get('/engine')['readings']), ([], 0))
+                self.assertEqual(ask(texts[2], store=False)[0], want[2])
+            self.assertEqual(list(Path(cache).iterdir()), [])
+
+    def test_file_is_gone(self):
+        """Records in a file that is damaged or gone: the text is read again. A program that was killed leaves nothing for ever."""
+        begin = self.long('long', 9000)
+        with tempfile.TemporaryDirectory() as cache, zd.Model(Path(self.folder.name) / 'long.zdram', 1, 0, 1) as m:
+            memory = '--memory', str(m.stats()['least'] // 1_000_000 + 40)
+            file = lambda end: next(p for p in Path(cache).iterdir() if p.name.endswith(end))
+            with self.server('long', cache, *memory) as ask:
+                want = ask(begin + '?')[0]
+            read, past = file('.read').read_bytes(), file('.past').read_bytes()
+            for how in 'gone', 'short', 'damaged':
+                with self.subTest(how=how):
+                    now = file('.past')
+                    if how == 'gone':
+                        now.unlink()
+                    else:
+                        bad = bytearray(now.read_bytes())
+                        bad = bad[:len(bad) // 2] if how == 'short' else bytes(b ^ 1 for b in bad)
+                        now.write_bytes(bad)
+                    with self.server('long', cache, *memory) as ask:
+                        self.assertEqual(ask(begin + '?'), (want, 0))  # and it stays there again
+                    with self.server('long', cache, *memory) as ask:
+                        text, cached = ask(begin + '!')
+                        self.assertGreater(cached, 8000)
+                        self.assertEqual(len(list(Path(cache).iterdir())), 2)
+            (Path(cache) / ('0' * 32 + '.past')).write_bytes(past)
+            (Path(cache) / 'x.read').write_bytes(read[:1000])
+            with self.server('long', cache, *memory) as ask:
+                self.assertGreater(ask(begin + '.', store=False)[1], 8000)
+            self.assertEqual(len(list(Path(cache).iterdir())), 2)
 
     def test_whose(self):
         """Another user cannot notice what is there, and a conversation takes what it has left with it."""

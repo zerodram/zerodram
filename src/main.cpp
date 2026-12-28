@@ -84,7 +84,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --port N (8080)   --host ADDRESS (127.0.0.1)          --sessions N (8)  --cache MB (1024)
                   serve: conversations at once, memory for all of them. ZERODRAM_KEY: key that clients must send
 --readings MB     serve: long texts that have been read stay on the disk, up to so many MB in all, so nobody waits for the same
-                  one again (0, with --tied 4000)
+                  one again (0, with --tied 12000)
 --open            serve: opens the page in the browser
 --tied            serve: ends when its standard input ends, for programs that start it
 --json            run, bench, info: for programs
@@ -737,7 +737,7 @@ int light(const Arguments& a) {
 int server(Arguments& a) {
     if (Scheduler::Limits& l = a.settings.limits; true) {
         l.alone = a.tied;
-        if (l.shelf < 0) l.shelf = a.tied ? 4000000000 : 0;
+        if (l.shelf < 0) l.shelf = a.tied ? 12000000000 : 0;
         l.folder = Shelf::usual();
     }
     if (const char* k = std::getenv("ZERODRAM_KEY")) a.site.key = k;

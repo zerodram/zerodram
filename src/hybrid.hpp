@@ -636,15 +636,15 @@ struct Hybrid : Branched {
             const Flow& past = flow(q.s);
             const int at = line[size_t(q.first)].pos, end = at + q.count;
             const auto token = [&](int pos) {
-                const int r = q.first + pos - at, i = pos % R;
+                const int r = q.first + pos - at;
                 const float* x = first(r) + A;
                 int8_t code[512];
+                const uint8_t* const to = past.part(p, pos / past.shape->few);
                 for (int g = 0; g < G; g++) {
-                    const Bytes k = past.keys(p, pos / R, g), v = past.values(p, pos / R, g);
-                    k.scale[i] = vector(x + g * hd, f.nk + g * hd, turn(r), hd, code);
-                    place_key(code, hd, k.row(i / GROUP * GROUP), i % GROUP);
-                    v.scale[i] = narrow(x + (G + g) * hd, hd, code);
-                    place_value(code, hd, v.row(i / GROUP * GROUP), i % GROUP);
+                    *past.scale(p, 0, g, pos) = vector(x + g * hd, f.nk + g * hd, turn(r), hd, code);
+                    place_key(code, hd, past.row(to, 0, g, pos / GROUP * GROUP), pos % GROUP);
+                    *past.scale(p, 1, g, pos) = narrow(x + (G + g) * hd, hd, code);
+                    place_value(code, hd, past.row(to, 1, g, pos / GROUP * GROUP), pos % GROUP);
                 }
                 if (pos % GROUP != GROUP - 1) return;
                 float mean[UNIT], t[3 * PAIRS];
@@ -655,8 +655,8 @@ struct Hybrid : Branched {
                     vst1q_f32(mean + d, vmulq_n_f32(v, 1.f / float(GROUP)));
                 }
                 angles(q.s, pos - GROUP + 1, t);
-                const Bytes k = past.index(p, pos / R);
-                k.scale[i / GROUP] = vector(mean, f.ik, t, UNIT, k.row(i / GROUP));
+                const float scale = vector(mean, f.ik, t, UNIT, code);
+                past.leaf(p, pos / GROUP / Leaf::KEYS).put(pos / GROUP % Leaf::KEYS, code, scale);
             };
             z.pool.run((end + GROUP - 1) / GROUP - at / GROUP, [&](int i, int) {
                 for (int j = at / GROUP + i, pos = std::max(at, j * GROUP); pos < std::min(end, (j + 1) * GROUP); pos++) token(pos);
@@ -670,11 +670,65 @@ struct Hybrid : Branched {
     void choose_groups(int l) {
         const HybridLayer& f = m.hybrid[size_t(l)];
         const FlowPlace& p = place(l);
-        const int asks = m.hy.asks, reach = m.hy.reach;
+        constexpr int ASKS = Leaf::ASKS, FEW = 8, LINE = 16; // rows that a thread takes, and leaves that stay in its cache for them
+        const int asks = m.hy.asks, reach = m.hy.reach, fours = (asks + ASKS - 1) / ASKS;
         view.resize(size_t(n));
         seen4.resize(size_t(n));
-        single([&](int r, Arena&) {
-            const Line& q = line[size_t(r)];
+        far.clear();
+        int leaves = 0;
+        for (int r = 0; r < n; r++) {
+            const int pos = line[size_t(r)].pos, all = (pos + 1) / GROUP;
+            if (all > reach) {
+                far.push_back(r);
+                leaves = std::max(leaves, (all + Leaf::KEYS - 1) / Leaf::KEYS);
+                continue;
+            }
+            view[size_t(r)].clear();
+            for (int t = 0; t <= pos; t += R) view[size_t(r)].push_back({t, std::min(R, pos + 1 - t)});
+            seen4[size_t(r)] = pos + 1;
+        }
+        const int F4 = int(far.size());
+        if (!F4) return;
+        queries.assign(size_t(F4 * fours * ASKS) * size_t(UNIT), 0);
+        weigh.assign(size_t(F4 * fours * ASKS), 0);
+        z.pool.run(F4, [&](int i, int) {
+            const int r = far[size_t(i)];
+            const float* const t = turn(r);
+            for (int j = 0; j < asks; j++) {
+                float v[UNIT];
+                unit(first(r) + 2 * A + 2 * G * hd + j * UNIT, f.iq, v, UNIT, m.h.eps);
+                rope(v, v, t, t + PAIRS, 16, 2 * PAIRS);
+                weigh[size_t(i * fours * ASKS + j)] = narrow(v, UNIT, &queries[size_t(i * fours * ASKS + j) * size_t(UNIT)]);
+            }
+        }, true);
+        // With few rows, every thread searches a part of the index.
+        const int T = z.pool.size(), parts = F4 >= FEW * T / 2 ? 1 : std::clamp(leaves / 32, 1, 2 * T), bunches = (F4 + FEW - 1) / FEW;
+        if (bests.size() < size_t(F4 * parts)) bests.resize(size_t(F4 * parts));
+        z.pool.run(bunches * parts, [&](int i, int) {
+            const int from = i / parts * FEW, to = std::min(F4, from + FEW), low = leaves * (i % parts) / parts, high = leaves * (i % parts + 1) / parts;
+            for (int j = from; j < to; j++) bests[size_t(j * parts + i % parts)].begin(reach);
+            for (int e = high; e > low; e -= LINE)
+                for (int j = from; j < to; j++) {
+                    const Line& q = line[size_t(far[size_t(j)])];
+                    const Flow& past = flow(q.s);
+                    const int all = (q.pos + 1) / GROUP;
+                    Top& best = bests[size_t(j * parts + i % parts)];
+                    for (int k = std::min(e, (all + Leaf::KEYS - 1) / Leaf::KEYS); k-- > std::max(low, e - LINE);) {
+                        float score[Leaf::KEYS];
+                        for (int c = 0; c < fours; c++) {
+                            const size_t at = size_t((j * fours + c) * ASKS);
+                            past.leaf(p, k).scores(&queries[at * size_t(UNIT)], &weigh[at], c, score);
+                        }
+                        best.add(score, std::min(Leaf::KEYS, all - k * Leaf::KEYS), k * Leaf::KEYS);
+                    }
+                }
+        });
+        z.pool.run(F4, [&](int j, int) {
+            thread_local std::vector<int> best;
+            const int r = far[size_t(j)], pos = line[size_t(r)].pos, tail = (pos + 1) / GROUP * GROUP;
+            Top& all = bests[size_t(j * parts)];
+            for (int i = 1; i < parts; i++) all.add(bests[size_t(j * parts + i)]);
+            all.take(best);
             std::vector<Run>& o = view[size_t(r)];
             o.clear();
             const auto see = [&](int from, int count) {
@@ -683,50 +737,71 @@ struct Hybrid : Branched {
                 else
                     o.push_back({from, count});
             };
-            const int all = (q.pos + 1) / GROUP;
-            if (all <= reach) {
-                for (int t = 0; t <= q.pos; t += R) see(t, std::min(R, q.pos + 1 - t));
-                seen4[size_t(r)] = q.pos + 1;
-                return;
-            }
-            thread_local std::vector<float> score;
-            thread_local std::vector<int> best;
-            thread_local Best find;
-            constexpr int EIGHT = R / GROUP;
-            static_assert(EIGHT == 8 && UNIT == 128);
-            score.resize(size_t(all + EIGHT));
-            const Flow& past = flow(q.s);
-            const float* t = turn(r);
-            for (int j = 0; j < asks; j += 4) {
-                int8_t code[4 * UNIT] = {};
-                float own[4] = {};
-                for (int i = j; i < std::min(asks, j + 4); i++) {
-                    float v[UNIT];
-                    unit(first(r) + 2 * A + 2 * G * hd + i * UNIT, f.iq, v, UNIT, m.h.eps);
-                    rope(v, v, t, t + PAIRS, 16, 2 * PAIRS);
-                    own[i - j] = narrow(v, UNIT, code + (i - j) * UNIT);
+            for (const int g : best) see(g * GROUP, GROUP);
+            if (tail <= pos) see(tail, pos + 1 - tail);
+            seen4[size_t(r)] = reach * GROUP + pos + 1 - tail;
+        }, true);
+    }
+    std::vector<int> far;    // rows that search
+    std::vector<int8_t> queries; // of the index, and the scales of these
+    std::vector<float> weigh;
+    std::vector<Top> bests;
+
+    // Finds the parts of the records that the rows from `from` on see, and reads those that are in a file. Returns the first row that
+    // has to wait because there are too many. Rows of a text lie together, but in the last layer some are missing.
+    int gather(const FlowPlace& p, int from) {
+        const Flow::Shape& shape = *flow(line[size_t(from)].s).shape;
+        Attic& attic = *shape.attic;
+        const bool filed = attic.any();
+        const size_t some = size_t(shape.some), few = size_t(shape.few);
+        // whole: most of a long text is read by one row or the other, so what lies in between comes at once.
+        const auto fill = [&](int to, bool whole) { // and tells whether they fit
+            want.clear();
+            goes.clear();
+            where.clear();
+            for (int r = from, e; r < to; r = e) {
+                const Flow& past = flow(line[size_t(r)].s);
+                const size_t base = where.size(), all = past.block.size() * some;
+                where.resize(base + all);
+                for (e = r; e < to && line[size_t(e)].s == line[size_t(r)].s; e++) origin[size_t(e)] = base;
+                if (!filed) {
+                    for (size_t i = 0; i < all; i++) where[base + i] = past.part(p, int(i));
+                    continue;
                 }
-                for (int g = 0; g < all; g += EIGHT) {
-                    const Bytes x = past.index(p, g / EIGHT);
-                    int32_t s[4 * EIGHT];
-                    eight_scores<4>(x.x, code, s);
-                    for (int d = 0; d < EIGHT; d += 4) {
-                        const F scale = vld1q_f32(x.scale + d);
-                        F v = j ? vld1q_f32(&score[size_t(g + d)]) : vdupq_n_f32(0);
-                        for (int i = 0; i < 4; i++)
-                            v = vaddq_f32(v, vmulq_f32(vcvtq_f32_s32(vmaxq_s32(vld1q_s32(s + i * EIGHT + d), vdupq_n_s32(0))), vmulq_n_f32(scale, own[i])));
-                        vst1q_f32(&score[size_t(g + d)], v);
+                used.assign(all / 64 + 1, 0);
+                for (int i = r; i < e; i++)
+                    for (const Run& u : view[size_t(i)])
+                        for (size_t t = size_t(u.first) / few; t * few < size_t(u.first + u.count); t++) used[t / 64] |= uint64_t(1) << t % 64;
+                for (size_t k = 0; k < used.size(); k++) {
+                    if (whole && std::popcount(used[k]) >= 16) used[k] = ~uint64_t(0);
+                    for (uint64_t rest = used[k]; rest; rest &= rest - 1) {
+                        const size_t i = k * 64 + size_t(std::countr_zero(rest));
+                        if (i >= all) break;
+                        if (past.block[i / some]->here)
+                            where[base + i] = past.part(p, int(i));
+                        else {
+                            want.push_back({past.block[i / some].get(), int(size_t(p.look) * some + i % some)});
+                            goes.push_back(base + i);
+                        }
                     }
                 }
             }
-            best.resize(size_t(reach));
-            find(score.data(), all, reach, best.data());
-            for (const int g : best) see(g * GROUP, GROUP);
-            const int tail = all * GROUP;
-            if (tail <= q.pos) see(tail, q.pos + 1 - tail);
-            seen4[size_t(r)] = reach * GROUP + q.pos + 1 - tail;
-        });
+            if (want.empty()) return true;
+            if (!attic.fetch(want, z.pool)) return false;
+            for (size_t i = 0; i < want.size(); i++) where[goes[i]] = attic.at(want[i]);
+            return true;
+        };
+        origin.resize(size_t(n));
+        for (int to = n;; to = from + (to - from) / 2) {
+            if ((to - from >= 2 * R && fill(to, true)) || fill(to, false)) return to;
+            need(to - from > 1, NO_ROOM);
+        }
     }
+    std::vector<const uint8_t*> where; // the parts that a layer has of the records of every conversation
+    std::vector<size_t> origin;        // of a row: where those of its conversation begin
+    std::vector<Attic::Want> want;
+    std::vector<size_t> goes;          // where they belong
+    std::vector<uint64_t> used;        // parts of a conversation
 
     // Some heads of a row that have the same keys and values.
     void heads(const HybridLayer& f, const FlowPlace& p, int r, int from, int to) {
@@ -738,6 +813,7 @@ struct Hybrid : Branched {
         };
         thread_local Room o;
         const Flow& past = flow(line[size_t(r)].s);
+        const uint8_t* const* const parts = &where[origin[size_t(r)]];
         const int g = from / group, many = to - from;
         const size_t count = size_t(seen4[size_t(r)]), groups = (count + GROUP - 1) / GROUP, four = groups * GROUP;
         o.key.resize(groups);
@@ -745,15 +821,15 @@ struct Hybrid : Branched {
         o.unit.resize(four);
         o.scale.resize(four);
         size_t i = 0;
-        for (const Run& u : view[size_t(r)]) {
-            const Bytes k = past.keys(p, u.first / R, g), v = past.values(p, u.first / R, g);
-            for (int t = u.first % R, e = t + u.count; t < e; t += GROUP, i++) {
-                o.key[i] = k.row(t);
-                o.value[i] = v.row(t);
-                std::copy_n(k.scale + t, GROUP, &o.unit[i * GROUP]);
-                std::copy_n(v.scale + t, GROUP, &o.scale[i * GROUP]);
+        const int few = past.shape->few;
+        for (const Run& u : view[size_t(r)])
+            for (int t = u.first, e = t + u.count; t < e; t += GROUP, i++) {
+                const uint8_t* const at = parts[t / few];
+                o.key[i] = past.row(at, 0, g, t);
+                o.value[i] = past.row(at, 1, g, t);
+                std::copy_n(past.scale(p, 0, g, t), GROUP, &o.unit[i * GROUP]);
+                std::copy_n(past.scale(p, 1, g, t), GROUP, &o.scale[i * GROUP]);
             }
-        }
         std::fill(o.scale.begin() + ptrdiff_t(count), o.scale.end(), 0.f);
         float q[512], own[8];
         int8_t code[8 * 512];
@@ -802,7 +878,10 @@ struct Hybrid : Branched {
         int most = 8; // heads with the same keys
         while (group % most) most /= 2;
         const int step = n < 4 && most > 4 ? 4 : most, parts = H / step;
-        z.pool.run(n * parts, [&](int i, int) { heads(f, p, i / parts, i % parts * step, (i % parts + 1) * step); });
+        for (int from = 0, to; from < n; from = to) {
+            to = gather(p, from);
+            z.pool.run((to - from) * parts, [&](int i, int) { heads(f, p, from + i / parts, i % parts * step, (i % parts + 1) * step); });
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ experts
@@ -1124,9 +1203,20 @@ struct Hybrid : Branched {
         part.clear();
         Store* const lender = m.feed ? m.store.get() : nullptr;
         const auto block = [&] { return std::make_shared<Block>(static_cast<const FlowShape&>(*m.shape).state, lender); };
+        const auto after = [&](int r) { // the first row of the next text
+            int e = r + 1;
+            while (e < int(line.size()) && line[size_t(e)].s == line[size_t(r)].s) e++;
+            return e;
+        };
+        if (Attic* const attic = static_cast<const FlowShape&>(*m.shape).attic.get(); attic && lender) {
+            int many = 0;
+            for (int r = 0, e; r < int(line.size()); r = e)
+                if ((e = after(r)) - r >= R) many = std::max(many, line[size_t(r)].pos / R);
+            attic->ready(*lender, size_t(many));
+        }
         for (int r = 0, e; r < int(line.size()); r = e) {
             zd_session* s = line[size_t(r)].s;
-            for (e = r + 1; e < int(line.size()) && line[size_t(e)].s == s;) e++;
+            e = after(r);
             Flow& past = flow(s);
             need(line[size_t(r)].pos == past.done, "unexpected position");
             const int count = e - r, end = past.done + count;
@@ -1168,12 +1258,13 @@ struct Hybrid : Branched {
                 if (p.keeps(i.at)) past.add(i);
             past.state = std::move(p.state.back());
             past.done += p.count;
+            if (past.done / R != (past.done - p.count) / R) past.thin(m.feed ? m.store.get() : nullptr, z.pool);
         }
     }
 
     // A long text goes through every layer as a whole, see sweep.hpp. most(): so many rows of `left` can do that.
     void sweep(const int32_t* cancel);
-    int most(int left) override;
+    int most(int left, int at) override;
 
     // Memory for so many rows.
     void room(int rows) {

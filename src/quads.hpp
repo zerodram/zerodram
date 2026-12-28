@@ -2,8 +2,11 @@
 // a token, or the same number of four tokens, so nothing has to be turned around first. All sums are exact.
 #pragma once
 #include "port.hpp"
+#include "unroll.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <vector>
 
 namespace zd {
@@ -174,95 +177,137 @@ struct QuadSums {
 #endif
 };
 
-// The products of N vectors of 128 bytes with eight others: [N][8].
-template <int N> inline void eight_scores(const int8_t* x, const int8_t* q, int32_t* o) {
-#ifdef __aarch64__
-    for (int i = 0; i < 8; i += 2, x += 256) {
-        int32x4_t s[N][2][2];
-        for (auto& a : s)
-            for (auto& b : a)
-                for (auto& c : b) c = vdupq_n_s32(0);
-        for (int d = 0; d < 128; d += 32) {
-            const int8x16_t v[2][2] = {{vld1q_s8(x + d), vld1q_s8(x + d + 16)}, {vld1q_s8(x + 128 + d), vld1q_s8(x + 144 + d)}};
-            UNROLL
-            for (int j = 0; j < N; j++) {
-                const int8x16_t a = vld1q_s8(q + 128 * j + d), b = vld1q_s8(q + 128 * j + d + 16);
-                s[j][0][0] = vdotq_s32(s[j][0][0], v[0][0], a);
-                s[j][0][1] = vdotq_s32(s[j][0][1], v[0][1], b);
-                s[j][1][0] = vdotq_s32(s[j][1][0], v[1][0], a);
-                s[j][1][1] = vdotq_s32(s[j][1][1], v[1][1], b);
-            }
-        }
-        for (int j = 0; j < N; j++) {
-            const int32x4_t t = vpaddq_s32(vaddq_s32(s[j][0][0], s[j][0][1]), vaddq_s32(s[j][1][0], s[j][1][1]));
-            vst1_s32(o + 8 * j + i, vget_low_s32(vpaddq_s32(t, t)));
-        }
+// 32 vectors of 128 bytes with their scales: four numbers of each, then the next four.
+struct Leaf {
+    static constexpr int KEYS = 32, DIMS = 128, ASKS = 4;
+    int8_t key[DIMS / 4][KEYS][4];
+    float scale[KEYS];
+
+    void put(int i, const int8_t* x, float s) {
+        for (int d = 0; d < DIMS / 4; d++) std::memcpy(key[d][i], x + 4 * d, 4);
+        scale[i] = s;
     }
+    float get(int i, int8_t* x) const {
+        for (int d = 0; d < DIMS / 4; d++) std::memcpy(x + 4 * d, key[d][i], 4);
+        return scale[i];
+    }
+
+    // The scores of these keys for four queries [4][128] of a token: the sum of what is above zero, times own times scale.
+    // more: they are added to those of other queries.
+    void scores(const int8_t* query, const float* own, bool more, float* o) const {
+        int32_t sum[ASKS][KEYS];
+#ifdef __aarch64__
+        for (int h = 0; h < KEYS; h += 16) {
+            int32x4_t s[ASKS][4];
+            for (auto& a : s)
+                for (auto& b : a) b = vdupq_n_s32(0);
+            const int8_t* x = key[0][h];
+            for (int d = 0; d < DIMS; d += 16) {
+                const int8x16_t q[ASKS] = {vld1q_s8(query + d), vld1q_s8(query + DIMS + d), vld1q_s8(query + 2 * DIMS + d), vld1q_s8(query + 3 * DIMS + d)};
+                const auto quad = [&]<int E>() {
+                    const int8x16_t v[4] = {vld1q_s8(x), vld1q_s8(x + 16), vld1q_s8(x + 32), vld1q_s8(x + 48)};
+                    UNROLL
+                    for (int j = 0; j < ASKS; j++) {
+                        s[j][0] = vdotq_laneq_s32(s[j][0], v[0], q[j], E);
+                        s[j][1] = vdotq_laneq_s32(s[j][1], v[1], q[j], E);
+                        s[j][2] = vdotq_laneq_s32(s[j][2], v[2], q[j], E);
+                        s[j][3] = vdotq_laneq_s32(s[j][3], v[3], q[j], E);
+                    }
+                    x += 4 * KEYS;
+                };
+                quad.template operator()<0>();
+                quad.template operator()<1>();
+                quad.template operator()<2>();
+                quad.template operator()<3>();
+            }
+            for (int j = 0; j < ASKS; j++)
+                for (int c = 0; c < 4; c++) vst1q_s32(sum[j] + h + 4 * c, s[j][c]);
+        }
 #else
-    for (int j = 0; j < N; j++)
-        for (int i = 0; i < 8; i++) {
-            __m256i s = _mm256_setzero_si256();
-            for (int d = 0; d < 128; d += 16)
-                s = _mm256_add_epi32(s, _mm256_madd_epi16(_mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(x + 128 * i + d))),
-                                                          _mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(q + 128 * j + d)))));
-            const __m128i a = _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1)), b = _mm_hadd_epi32(a, a);
-            o[8 * j + i] = _mm_cvtsi128_si32(_mm_hadd_epi32(b, b));
+        __m256i q[ASKS][DIMS / 4];
+        for (int j = 0; j < ASKS; j++)
+            for (int d = 0; d < DIMS / 4; d++) {
+                int32_t four;
+                std::memcpy(&four, query + j * DIMS + 4 * d, 4);
+                q[j][d] = _mm256_cvtepi8_epi16(_mm_set1_epi32(four));
+            }
+        for (int h = 0; h < KEYS; h += 4) {
+            __m256i s[ASKS];
+            for (auto& v : s) v = _mm256_setzero_si256();
+            for (int d = 0; d < DIMS / 4; d++) {
+                const __m256i k = _mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(key[d][h])));
+                for (int j = 0; j < ASKS; j++) s[j] = _mm256_add_epi32(s[j], _mm256_madd_epi16(k, q[j][d]));
+            }
+            for (int j = 0; j < ASKS; j++)
+                _mm_storeu_si128(reinterpret_cast<__m128i*>(sum[j] + h), _mm_hadd_epi32(_mm256_castsi256_si128(s[j]), _mm256_extracti128_si256(s[j], 1)));
         }
 #endif
-}
-
-// The numbers of the `most` largest of some scores >= 0, in order. Of equal ones the first are taken.
-struct Best {
-    std::vector<uint32_t> bits, number; // of those that can still be among them
-    uint32_t last = 0;                  // the smallest one of the search before: the next is often close to it
-
-    void operator()(const float* score, int count, int most, int* o) {
-        bits.resize(size_t(count));
-        number.resize(size_t(count));
-        std::memcpy(bits.data(), score, size_t(count) * 4);
-        const uint32_t* from = nullptr; // number, if some have gone
-        size_t n = size_t(count);
-        // At least `most` are >= low, and fewer are >= high.
-        uint32_t low = 0, high = 0;
-        for (size_t i = 0; i < n; i++) high = bits[i] > high ? bits[i] : high;
-        high++;
-        const size_t want = size_t(most);
-        uint32_t middle = last - last / 256; // a bit less
-        for (bool first = true; high - low > 1; first = false) {
-            if (!first || middle <= low || middle >= high) middle = low + (high - low) / 2;
-            size_t c = 0;
-            {
-                uint32_t some = 0;
-                for (size_t i = 0; i < n; i++) some += bits[i] >= middle;
-                c = some;
-            }
-            if (c < want) {
-                high = middle;
-                continue;
-            }
-            low = middle;
-            if (c == want) break;
-            if (c > n - n / 4) continue;
-            size_t k = 0;
-            for (size_t i = 0; i < n; i++) {
-                const uint32_t v = bits[i];
-                bits[k] = v;
-                number[k] = from ? from[i] : uint32_t(i);
-                k += v >= middle;
-            }
-            from = number.data();
-            n = k;
+        for (int i = 0; i < KEYS; i += 4) {
+            const float32x4_t by = vld1q_f32(scale + i);
+            float32x4_t v = more ? vld1q_f32(o + i) : vdupq_n_f32(0);
+            for (int j = 0; j < ASKS; j++)
+                v = vaddq_f32(v, vmulq_f32(vcvtq_f32_s32(vmaxq_s32(vld1q_s32(sum[j] + i), vdupq_n_s32(0))), vmulq_n_f32(by, own[j])));
+            vst1q_f32(o + i, v);
         }
-        last = low;
-        size_t more = 0; // of the smallest ones
-        for (size_t i = 0; i < n; i++) more += bits[i] > low;
-        more = want - more;
-        size_t k = 0;
-        for (size_t i = 0; i < n && k < want; i++) {
-            if (bits[i] < low || (bits[i] == low && !more)) continue;
-            more -= bits[i] == low;
-            o[k++] = from ? int(from[i]) : int(i);
+    }
+};
+
+// The numbers of the `most` largest of many scores >= 0, which come from the last one to the first one. Of equal ones the first are
+// taken.
+class Top {
+    std::vector<uint64_t> all; // the score, and the number so that a smaller one is better
+    size_t n = 0, most = 0;
+    float low = -1; // no worse one is among them
+
+    void trim() {
+        if (n <= most) return;
+        std::nth_element(all.begin(), all.begin() + ptrdiff_t(most) - 1, all.begin() + ptrdiff_t(n), std::greater<>());
+        n = most;
+        const uint32_t bits = uint32_t(all[n - 1] >> 32);
+        std::memcpy(&low, &bits, 4);
+    }
+
+public:
+    void begin(int count) {
+        most = size_t(count);
+        n = 0;
+        low = -1;
+        all.resize(4 * most + 2 * Leaf::KEYS);
+    }
+
+    void add(const float* score, int count, int first) { // up to 32
+        float high = -1;
+#ifdef __aarch64__
+        if (count == Leaf::KEYS) {
+            float32x4_t v = vld1q_f32(score);
+            for (int i = 4; i < count; i += 4) v = vmaxq_f32(v, vld1q_f32(score + i));
+            high = vmaxvq_f32(v);
+        } else
+#endif
+            for (int i = 0; i < count; i++) high = std::max(high, score[i]);
+        if (high < low) return;
+        for (int i = 0; i < count; i++) {
+            uint32_t bits;
+            std::memcpy(&bits, score + i, 4);
+            all[n] = uint64_t(bits) << 32 | ~uint32_t(first + i);
+            n += score[i] >= low;
         }
+        if (n > 4 * most) trim();
+    }
+
+    void add(const Top& o) {
+        trim();
+        for (size_t i = 0; i < o.n; i++) {
+            if (n == all.size()) trim();
+            all[n++] = o.all[i];
+        }
+    }
+
+    void take(std::vector<int>& o) { // in order
+        trim();
+        o.resize(n);
+        for (size_t i = 0; i < n; i++) o[i] = int(~uint32_t(all[i]));
+        std::sort(o.begin(), o.end());
     }
 };
 } // namespace zd

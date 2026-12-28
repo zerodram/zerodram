@@ -82,13 +82,52 @@ class Hybrid(unittest.TestCase):
                 history(self, m, ids, want, np.random.default_rng(number), 2 if way[2] else 5)
                 self.assertEqual(m.stats()['weights_held'] > 0, way[2] > 0 or synthetic.PACKED)
 
+    def test_old_part_in_a_file(self):
+        """With a memory limit, the old part of a long conversation is in a file. That changes no result, also not after cuts and in copies."""
+        path, ids, size = self.model(seed=9, positions=32768), tokens(9, 16000), 16000
+        with zd.Model(path, 4) as m, m.session(size) as s:
+            want = np.concatenate([zd.run([(s, ids[i:i + 250])])[0] for i in range(0, size, 250)])
+            whole = s.size()
+            self.assertEqual(s.filed(), 0)
+        with zd.Model(path, 4, 0, 1) as m:
+            least = m.stats()['least']
+        for seed, threads in (0, 4), (1, 1):
+            rng, most, steps = np.random.default_rng(seed), 0, 0
+            with self.subTest(threads=threads), zd.Model(path, threads, 0, least + whole // 2) as m:
+                open_ = [m.session(size)]
+                while steps < 90:
+                    steps += 1
+                    i, what = rng.integers(len(open_)), rng.random()
+                    s, k = open_[i], int(rng.integers(1, 4000 if rng.random() < .5 else 40))
+                    n = len(s)
+                    if what < .45 and n < size:
+                        k = min(k, size - n)
+                        self.assertTrue(same(s.append(ids[n:n + k]), want[n + k - 1]))
+                    elif what < .65:  # tokens one after the other, for all of them
+                        for _ in range(3):
+                            some = [s for s in open_ if len(s) < size - 4]
+                            parts = [(s, ids[len(s):len(s) + int(rng.integers(1, 4))]) for s in some]
+                            before = [len(s) for s in some]
+                            for n, (_, x), h in zip(before, parts, zd.run(parts) if parts else []):
+                                self.assertTrue(same(h, want[n:n + len(x)]))
+                    elif what < .8:
+                        s.rewind(int(rng.integers(0, n + 1)) if rng.random() < .4 else max(0, n - int(rng.integers(1500))))
+                    elif what < .9 and len(open_) < 2:
+                        open_.append(s.fork())
+                    elif len(open_) > 1:
+                        open_.pop(i).close()
+                    most = max(most, max(s.filed() for s in open_))
+                for s in open_:
+                    s.close()
+                self.assertGreater(most, whole // 3)
+
     @unittest.skipIf(synthetic.PACKED, 'the conversation takes the place of unpacked experts, and here they are smaller')
     def test_long_conversation(self):
-        """Files that say 65,536 positions allow 262,144. What their tables lack is computed, and nearly the same as in a longer table."""
+        """Files that say 65,536 positions allow 1,048,576. What their tables lack is computed, and nearly the same as in a longer table."""
         many, ids, found = 1 << 16, tokens(3, (1 << 16) + 900), []
         for positions in many, 2 * many:
             with zd.Model(self.model(seed=3, looks=(1, 0), vocab=1024, calm=True, positions=positions), 4) as m, m.session(m.positions) as s:
-                self.assertEqual(m.positions, 4 * many if positions == many else positions)
+                self.assertEqual(m.positions, 16 * many if positions == many else positions)
                 s.append(ids[:many - 100])
                 found.append(np.concatenate([zd.run([(s, ids[i:i + 250])])[0] for i in range(many - 100, len(ids), 250)]))
         self.assertTrue(same(found[0][:100], found[1][:100]))
