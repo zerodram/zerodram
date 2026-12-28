@@ -28,7 +28,7 @@ class Shelf(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         way, start = self.path.strip('/'), 0
-        self.content = self.others.get(way, Shelf.content)
+        self.content = self.others.get(way, self.content)
         if way == 'moved':
             self.send_response(302)
             self.send_header('Location', '/good')
