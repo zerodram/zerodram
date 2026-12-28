@@ -97,12 +97,13 @@ struct Blocks {
 
     // number: of the matrix, so tables that are needed at the same time have different ones. g: the inputs are not yet v n - z, so
     // this becomes a part of the weights. times: what the weights are multiplied with.
-    Table table(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1) {
-        return std::move(tables(t, number, parts, g, times, t.t.panels * R)[0]);
+    Table table(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1, const Thin::Part* more = nullptr) {
+        return std::move(tables(t, number, parts, g, times, t.t.panels * R, more)[0]);
     }
 
     // One for every `widest` columns.
-    std::vector<Table> tables(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1, int widest = WIDEST) {
+    std::vector<Table> tables(Matrix& t, int number, int parts, const Gate* g = nullptr, float times = 1, int widest = WIDEST,
+                              const Thin::Part* more = nullptr) {
         const int K = t.t.k, all = t.t.panels * R;
         std::vector<Table> to(size_t((all + widest - 1) / widest));
         for (int i = 0; i < int(to.size()); i++) {
@@ -112,6 +113,11 @@ struct Blocks {
             o.w = &net.sheet(TABLE + i, number, K, o.columns);
             o.scale.resize(size_t(o.columns));
             o.bias.resize(size_t(o.columns));
+        }
+        std::vector<float> down; // [rank][K]
+        if (more) {
+            down.resize(size_t(more->rank) * size_t(K));
+            z.pool.run(more->rank / R, [&](int c, int) { more->turn(c, &down[size_t(c) * R * size_t(K)]); });
         }
         const auto some = [&](int first, int last) {
             z.pool.run(last - first, [&](int i, int id) {
@@ -130,6 +136,26 @@ struct Blocks {
                     v[0] = at(k);
                     v[1] = v[0] + 16;
                 });
+                const Columns c = t.columns(first + i, nullptr);
+                float extra[R] = {}; // of the bias
+                if (more) {
+                    std::vector<float> up(size_t(more->rank) * R), sum(size_t(K) * R);
+                    const float16_t* const u = more->row(first + i);
+                    float fit[R]; // the numbers of a column in units of those of the table
+                    for (int d = 0; d < R; d++) {
+                        const float one = float(c.scale[d]) * c.unit * times * B::DIGITS;
+                        fit[d] = one ? float(level[d]) / one : 0;
+                    }
+                    for (int j = 0; j < more->rank; j++)
+                        for (int d = 0; d < R; d++) {
+                            const float v = float(u[j * R + d]);
+                            up[size_t(j * R + d)] = v * fit[d] * more->unit[j];
+                            extra[d] += more->base[j] * v;
+                        }
+                    (m.isa->sums ? m.isa->sums : sums4)(down.data(), size_t(K), K, up.data(), R, R, more->rank, sum.data(), R, false);
+                    for (int k = 0; k < K; k++)
+                        for (int d = 0; d < R; d += 4) save(at(k) + d, vaddq_f32(load(at(k) + d), vld1q_f32(&sum[size_t(k) * R + size_t(d)])));
+                }
                 if (g) {
                     float square[R] = {};
                     for (int k = 0; k < K; k++) {
@@ -145,11 +171,10 @@ struct Blocks {
                         for (int d = 0; d < R; d += 4) save(at(k) + d, vmulq_f32(load(at(k) + d), vmulq_n_f32(vld1q_f32(much + d), float(g->n[k]))));
                 } else
                     for (int d = 0; d < R; d++) much[d] = float(level[d]);
-                const Columns c = t.columns(first + i, nullptr);
                 for (int d = 0; d < R; d++) {
                     const float by = float(c.scale[d]) * c.unit * times * B::DIGITS;
                     o.scale[size_t(p * R + d)] = by / much[d];
-                    o.bias[size_t(p * R + d)] = float(c.bias[d]) * c.base - less[d] * by;
+                    o.bias[size_t(p * R + d)] = float(c.bias[d]) * c.base - less[d] * by + extra[d];
                 }
             });
         };

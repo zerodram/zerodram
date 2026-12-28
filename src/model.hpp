@@ -11,6 +11,7 @@
 #include "recent.hpp"
 #include "purse.hpp"
 #include "text.hpp"
+#include "thin.hpp"
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -449,6 +450,9 @@ struct zd_model {
     std::shared_ptr<const zd::Sieve> broad; // a scout: that of its model, and the part of it for its own words
     std::shared_ptr<const zd::Narrow> narrow;
     std::shared_ptr<const zd::Flare> flare; // guesses several words at once, or null
+    std::shared_ptr<const zd::Thin> thin;   // what a fine-tuned model changes, or null
+    // Whose conversations are of use for this one? 32 bytes.
+    const uint8_t* self() const { return thin ? thin->digest : h.digest; }
     // Tokens before a picture, in place of each part of it where only words count, and after it. -1: there is none.
     int64_t sign[3] = {-1, 0, -1};
     // What a message has in place of a picture.

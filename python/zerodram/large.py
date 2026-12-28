@@ -600,6 +600,43 @@ def write_eye(path, e, model):
         f.write(whole(hashlib.sha256(whole(bytes(32))).digest()))
 
 
+def write_thin(path, model, parts):
+    """What makes a fine-tuned model of the hybrid one in the file `model`, which must lie beside the new file then: see src/thin.hpp. parts: for
+    every layer two times (D, U, base), or None if nothing changes. Its matrix M for queries, keys, values and gates becomes M + D @ U, with D
+    [inputs, rank] and U [rank, outputs], and its results get base [rank] @ U in addition. The second one belongs to the results of the layer.
+    The inputs are those of the file, whose units are not always those that write_large has got, see `lift`."""
+    with open(model, 'rb') as f:
+        head = f.read(4096)
+    layers, digest = struct.unpack_from('<q', head, 32)[0], head[DIGEST:DIGEST + 32]
+    need(head[:8] == MAGIC and struct.unpack_from('<q', head, 16)[0] == 4 and len(parts) == layers, 'this is not the model that has been changed')
+    name = Path(model).name.encode()
+    need(len(name) < 64, 'the name of the model is too long')
+    entry, data, at = [], [], -(-(256 + 2 * layers * 40) // 64) * 64
+    start = at
+
+    def put(x, kind):
+        nonlocal at
+        b, here = np.ascontiguousarray(x).astype(kind).tobytes(), at
+        data.append(b.ljust(-(-len(b) // 64) * 64, b'\0'))
+        at += len(data[-1])
+        return here
+
+    for part in (p for layer in parts for p in layer):
+        if part is None:
+            entry.append(struct.pack('<4i3q', *[0] * 7))
+            continue
+        D, U, base = part
+        (k, r), n = D.shape, U.shape[1]
+        need(U.shape[0] == r == len(base) and k % 4 == r % 32 == n % 32 == 0, 'these changes do not fit into a file')
+        d, u = (np.array([lift(v) for v in x]) for x in (D.T, U))  # every direction has units of its own
+        D, U = D * d, U * u[:, None]
+        entry.append(struct.pack('<4i3q', k, r, n, 0, put([1 / (d * u), np.asarray(base, 'd') / u], '<f4'), put(D.T.reshape(-1, 32, k).swapaxes(1, 2), '<f2'),
+                                 put(U.reshape(r, -1, 32).swapaxes(0, 1), '<f2')))
+    rest = (name.ljust(64, b'\0').ljust(256 - 88, b'\0') + b''.join(entry)).ljust(start - 88, b'\0') + b''.join(data)
+    front = struct.pack('<8s2q32s', b'ZDTHIN01', at, layers, digest)
+    Path(path).write_bytes(front + hashlib.sha256(front + bytes(32) + rest).digest() + rest)
+
+
 def finish(path, far):
     seal(path, far, checksum)
     with open(path, 'r+b') as f:

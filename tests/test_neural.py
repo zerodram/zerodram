@@ -139,6 +139,21 @@ class Neural(unittest.TestCase):
                         again, _ = self.read(name, ids, memory=memory, library=self.loops)
                         self.assertTrue(np.array_equal(got, again))
 
+    def test_changes(self):
+        """A model that is another one with thin changes, see src/thin.hpp. Here they are a part of the weights."""
+        ids = tokens(5, LONG + 8)
+        for name, rank in ('mixed', 32), ('wide', 64), ('broad', 32):
+            m = hybrids.hybrid(self.path / 'other.zdram', 66, share=.2, calm=True, positions=4096, **HYBRIDS[name])
+            hybrids.changes(self.path / 'changed.zdram', self.path / 'other.zdram', m, rank=rank)
+            want, _ = self.read('changed', ids, 0, library=self.loops)
+            other, _ = self.read('other', ids, 0, library=self.loops)
+            self.assertGreater(np.median(largest_error(want, other)), .2)
+            for memory in 0, 1 << 30:
+                with self.subTest(name=name, memory=memory):
+                    got, rows = self.read('changed', ids, memory=memory, library=self.loops)
+                    self.assertEqual(rows, LONG)
+                    self.assertLess(np.median(largest_error(got, want)), .1)
+
     def test_exact(self):
         """The engine is closer to numbers without any rounding than the processor is."""
         lengths = range(2048, 2150, 20)
