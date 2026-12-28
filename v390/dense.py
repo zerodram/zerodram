@@ -23,9 +23,9 @@ class Dense:
             with torch.enable_grad(): Y = torch.cat([y @ a.W[k] + a.b[k] for k in 'qkv'], -1).requires_grad_(); z = heads(a, *Y.split(SPLIT, -1)); out = z @ a.W['o']; gs = [torch.autograd.grad(out, Y, G1[i][at] * real[..., None], retain_graph=i + 1 < S)[0] for i in range(S)]
             z = (z.detach()[real] - self.zero[1]) / self.by[1]; rows = at[real]; u = t[rows]
             for h in gs: h = h[real]; need += h[u].square().sum(0); harm[rows] += h.square().sum(1)
-            self.M2 += gram(z[u], self.power(w2[rows][u])); u = learn[rows] & start[rows]; self.S2 += gram(z[u], w2[rows][u])
-        self.need1 = need / S / n; harm = harm / harm[t].mean(); X = (unit(x) * a.n1 - self.zero[0]) / self.by[0]; one = int(t.sum()); parts = lambda m: m.nonzero()[:, 0].split(30000); self.M1 = sum(gram(X[i], self.power(harm[i])) for i in parts(t)) / one; self.S1 = sum(gram(X[i], harm[i]) for i in parts(learn & start)) / one; self.M2 /= one; self.S2 /= one
-    def power(self, w, lam=.5): return (w + 1e-2)**lam
+            self.M2 += gram(z[u], self.power(w2[rows][u], w2[t])); u = learn[rows] & start[rows]; self.S2 += gram(z[u], w2[rows][u])
+        self.need1 = need / S / n; harm = harm / harm[t].mean(); X = (unit(x) * a.n1 - self.zero[0]) / self.by[0]; one = int(t.sum()); parts = lambda m: m.nonzero()[:, 0].split(30000); self.M1 = sum(gram(X[i], self.power(harm[i], harm[t])) for i in parts(t)) / one; self.S1 = sum(gram(X[i], harm[i]) for i in parts(learn & start)) / one; self.M2 /= one; self.S2 /= one
+    def power(self, w, all_, lam=.5): return (w + 1e-2)**lam / ((all_ + 1e-2)**lam).mean()  # one in the mean
     def light(self, sg, o1=.03, lam=.5):
         """Numbers, kinds and steps of both matrices. a.W gets what they mean. sg: SIGMA in millionths"""
         a, out, sg = self.a, [], sg * 1e-6
@@ -33,7 +33,7 @@ class Dense:
             M = M.double(); M.diagonal().add_(o1 * M.diagonal().mean()); M += S.double(); L = torch.linalg.cholesky(M.flip(0, 1)); U = torch.linalg.solve_triangular(L, torch.eye(len(M), dtype=torch.double, device=dev), upper=False).flip(0, 1).float()
             W = W * by[:, None]; W, need = (W[:, place], need[place]) if place is not None else (W, need); size = W.square().mean(0).sqrt(); need = need.clamp(min=float(need.median()) * 1e-3); c = torch.maximum(torch.minimum(sg * need.rsqrt() * gmean(U.diagonal()), .7 * size), W.abs().amax(0) / 3900); q, kind = trellis(W, U, c, lam); V = q.float() * (c / 4); E_ = torch.linalg.solve_triangular(U.T, V - W, upper=False); harm = float((E_.square().sum(0) * need).sum()) * .5e6; out.append(dict(q=q, kind=kind, c=c, size=W.norm(dim=0), harm=harm, bits=float(((kind & 15).float() - 1).clamp(min=0).mean()) + 1 / 16, rel=float((V - W).norm() / W.norm())))
             back = torch.empty_like(V); back[:, place if place is not None else slice(None)] = V; back /= by[:, None]
-            if place is not None: a.W['q'], a.W['k'], a.W['v'] = (x.contiguous() for x in back.split(SPLIT, 1))
-            else: a.W['o'] = back
+            # The engine takes the mean off the inputs first, and what the exact matrix makes of it is a part of the bias.
+            for k, w in zip('qkv', back.split(SPLIT, 1)) if place is not None else [('o', back)]: a.b[k] = a.b[k] + (self.zero[0 if place is not None else 1] @ (a.W[k] - w)); a.W[k] = w.contiguous()
         return out
 def megabytes(x): return x['bits'] * x['q'].numel() / 8e6
