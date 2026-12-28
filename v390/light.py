@@ -12,16 +12,17 @@ class Rows:
     """What is known of all texts: kept on the disk"""
     def __init__(self, tests=8):
         d = np.load(WORK + '/rows.npz'); self.first, self.say, self.ids = d['first'], d['say'], d['ids']; self.n = len(self.ids); self.text = np.repeat(np.arange(len(self.first) - 1), np.diff(self.first)); self.place = np.arange(self.n) - self.first[self.text]; self.test = self.text % tests == 0
-        t = lambda x: torch.from_numpy(x).to(dev); self.t_test, self.t_start = t(self.test), t(self.place < START); self.answers = [int((self.say & (self.test == k)).sum()) for k in (False, True)]  # words of the model to learn from, and to test with
+        some = os.environ.get('LEARN'); self.learn = ~self.test if not some else ~self.test & np.isin(self.text % tests, [int(x) for x in some.split(',')])  # LEARN=1,3,5: only these texts of every eight
+        t = lambda x: torch.from_numpy(x).to(dev); self.t_test, self.t_learn, self.t_start = t(self.test), t(self.learn), t(self.place < START); self.answers = [int((self.say & k).sum()) for k in (self.learn, self.test)]  # words of the model to learn from, and to test with
     def load(self, name, where=slice(None), s=()): return torch.from_numpy(np.array(np.load(WORK + f'/{name}.npy', mmap_mode='r')[(*s, where)])).to(dev), torch.from_numpy(np.load(WORK + f'/{name}-size.npy')[(*s, where)]).to(dev).float()
 class Bench:
     def __init__(self, a, R):
         self.a, self.R = a, R; x, r = R.load(f'x-{a.l}'); texts = Texts(np.diff(R.first)); g, s = R.load(f'g-{a.l}'); self.g, self.gs = g, s  # changes [samples, rows, D], their sizes
-        y = x.float() * r[:, None]; del x; y = y + texts.attend(a, y); c = self.c = (unit(y) * a.n2).half(); del y; self.best, self.share, score = choose(a, c.float()); self.rank = torch.empty(R.n, E, dtype=torch.uint8, device=dev).scatter_(1, score.argsort(1, descending=True), torch.arange(E, dtype=torch.uint8, device=dev).expand(R.n, E)); self.groups = groups(self.best); learn = ~R.t_test & ~R.t_start; lay = learn.nonzero()[:, 0]
+        y = x.float() * r[:, None]; del x; y = y + texts.attend(a, y); c = self.c = (unit(y) * a.n2).half(); del y; self.best, self.share, score = choose(a, c.float()); self.rank = torch.empty(R.n, E, dtype=torch.uint8, device=dev).scatter_(1, score.argsort(1, descending=True), torch.arange(E, dtype=torch.uint8, device=dev).expand(R.n, E)); self.groups = groups(self.best); learn = R.t_learn & ~R.t_start; lay = learn.nonzero()[:, 0]
         some = lay[torch.linspace(0, len(lay) - 1, 9000, device=dev).long()]; self.X = c[some].float(); self.LA = gram(self.X) / len(some); self.X = self.X[::3]; self.GG = sum(gram(g[i][lay[j:j + 30000]].float() * s[i][lay[j:j + 30000], None]) for i in range(len(g)) for j in range(0, len(lay), 30000)) / len(g) / len(lay)
         test = (R.t_test & ~R.t_start).nonzero()[:, 0]; self.GT = sum(gram(g[i][test].float() * s[i][test, None]) for i in range(len(g))) / len(g) / len(test)
     def rows(self, e, test, most=0):
-        r, k = self.groups[e]; t = self.R.t_test[r]; t = t if test else ~t; r, k = r[t], k[t]
+        r, k = self.groups[e]; t = (self.R.t_test if test else self.R.t_learn)[r]; r, k = r[t], k[t]
         if most and len(r) > most:  # the common beginning stays
             s = self.R.t_start[r]; u = (~s).nonzero()[:, 0]
             if len(u) > most: u = u[torch.randperm(len(u), generator=torch.Generator(dev).manual_seed(e), device=dev)[:most]]; many = float((~s).sum()) / most; q = torch.cat([s.nonzero()[:, 0], u]); return r[q], self.share[r[q], k[q]], torch.cat([torch.ones(int(s.sum()), device=dev), torch.full((len(u),), many, device=dev)])
@@ -39,7 +40,7 @@ class Bench:
             else: x = M.diagonal().rsqrt(); v[i] = x.clamp(max=float(x.median()) / o['floor'])
         for i, e in enumerate(es):
             A, ab, B, bb = a.expert(e); r, p, m = self.rows(e, False, o['rows']); start = R.t_start[r]; t = ~start; X = self.c[r].float(); y = X @ A + ab; many = float(m[t].sum()); use = float((p[t]**2 * m[t]).sum()) / R.answers[0]; one = max(many, 1)
-            near = ((self.rank[:, e] >= TOP) & (self.rank[:, e] < 12) & ~R.t_test & ~R.t_start).nonzero()[:, 0]; near = near[torch.randperm(len(near), generator=torch.Generator(dev).manual_seed(e), device=dev)[:6000]]; XN = self.c[near].float(); n = o['own'] * many, o['near'] * len(near), o['prior']; n1, n2, n3 = (x / sum(n) for x in n)
+            near = ((self.rank[:, e] >= TOP) & (self.rank[:, e] < 12) & R.t_learn & ~R.t_start).nonzero()[:, 0]; near = near[torch.randperm(len(near), generator=torch.Generator(dev).manual_seed(e), device=dev)[:6000]]; XN = self.c[near].float(); n = o['own'] * many, o['near'] * len(near), o['prior']; n1, n2, n3 = (x / sum(n) for x in n)
             MY = torch.zeros(2 * H, 2 * H, device=dev); sl = torch.zeros(2 * H, 2 * H, device=dev); la = torch.zeros(len(r), device=dev); lb = torch.zeros(len(r), device=dev); k = 0
             for s in range(S): g = self.g[s, r].float() * (self.gs[s, r] * p)[:, None]; dy = hidden_back(y, g @ B.T); la += dy.square().sum(1) / S; lb += g.square().sum(1) / S; MY += gram(dy[t], m[t]) / S / R.answers[0]
             del dy, g
