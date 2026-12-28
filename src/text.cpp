@@ -647,7 +647,7 @@ int Text::place(const std::vector<int64_t>& prompt) const {
 
 bool Text::musing(const std::vector<int64_t>& prompt) const {
     if (begins >= 0) return place(prompt) == 1;
-    for (size_t i = prompt.size(); i && i + 8 > prompt.size(); i--) {
+    for (size_t i = prompt.size(); i && i + 8 + quick.size() > prompt.size(); i--) {
         if (prompt[i - 1] == closes) return false;
         if (prompt[i - 1] == opens) return opens >= 0;
     }

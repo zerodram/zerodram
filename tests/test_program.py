@@ -50,20 +50,25 @@ def draw(token, weight, seed, position):
     return max(zip(token, weight), key=lambda x: -x[1] / math.log((mix(here, x[0]) >> 11) / 2**53))[0]
 
 
+def pick(m, h, place, temperature, seed, top_k=40, top_p=.9):
+    """The next token after the state h, the one with this number in its text."""
+    token, score = (x[0].tolist() for x in m.select(h, top_k if temperature else 1, not temperature))
+    if not temperature:
+        return token[0]
+    weight = [math.exp((x - score[0]) / temperature) for x in score]
+    share = list(itertools.accumulate(weight))
+    end = bisect.bisect_left(share, top_p * share[-1]) + 1
+    return draw(token[:end], weight, seed, place)
+
+
 def follow(m, ids, temperature, seed, most=60, top_k=40, top_p=.9, last=lambda token: token < 4):
     """The tokens of a text and those after it. last: is this one of the special tokens of the synthetic tokenizer?"""
     ids = ids.tolist()
     with m.session(300) as s:
         h = s.append(ids)
         for _ in range(most):
-            token, score = (x[0].tolist() for x in m.select(h, top_k if temperature else 1, not temperature))
-            if temperature:
-                weight = [math.exp((x - score[0]) / temperature) for x in score]
-                share = list(itertools.accumulate(weight))
-                end = bisect.bisect_left(share, top_p * share[-1]) + 1
-                token = [draw(token[:end], weight, seed, len(ids))]
-            ids.append(token[0])
-            if last(token[0]):
+            ids.append(pick(m, h, len(ids), temperature, seed, top_k, top_p))
+            if last(ids[-1]):
                 break
             h = s.append(ids[-1:])
     return ids

@@ -258,15 +258,19 @@ class Seeing(unittest.TestCase):
         self.assertLessEqual(self.show(painted(8, 400, 400), X_Most='64')['tokens'], 66)
         inside = 'data:image/x-portable-pixmap;base64,' + base64.b64encode(ppm(rgb)).decode()
         a, b = (self.json(self.ask(url, 'What is it?')) for url in (seen['name'], inside))
-        blind, other = (self.json(self.ask(*x, 'What is it?')) for x in ((), (self.show(painted(8, 120, 90))['name'],)))
+        blind = self.json(self.ask('What is it?'))
         words = lambda r: r['choices'][0]['message']['content']
         self.assertEqual(words(a), words(b))
-        self.assertEqual(len({words(a), words(blind), words(other)}), 3)
         self.assertEqual(a['usage']['prompt_tokens'], blind['usage']['prompt_tokens'] + seen['tokens'])
         again = self.ask('And what else?', before=[*self.ask(seen['name'], 'What is it?')['messages'], dict(role='assistant', content=words(a))])
         self.assertGreater(self.json(again)['usage']['prompt_tokens_details']['cached_tokens'], seen['tokens'])
         count = self.json(dict(messages=self.ask(seen['name'], 'What is it?')['messages']), '/engine/tokens')
         self.assertEqual(count['prompt_tokens'], a['usage']['prompt_tokens'])
+        # One short answer of a model that knows nothing may be the same for two pictures.
+        other = self.show(255 - painted(8, 120, 90) // 4)['name']
+        answers = {tuple(words(self.json(self.ask(*x, q, max_tokens=60))) for q in ('What is it?', 'What do you see?', 'Tell me more of it'))
+                   for x in ((), (seen['name'],), (other,))}
+        self.assertEqual(len(answers), 3)
 
     def test_together(self):
         """Pictures and answers at the same time."""

@@ -15,7 +15,7 @@ import numpy as np
 
 import zerodram as zd
 import synthetic
-from test_program import PROGRAM, TEXT, follow, write_model
+from test_program import PROGRAM, TEXT, follow, pick, write_model
 from zerodram.text import deepseek, harmony
 
 LOCAL = b'Host: localhost\r\n'
@@ -350,6 +350,54 @@ class Thoughts(Server):
         super().tearDownClass()
         cls.folder.cleanup()
 
+    @staticmethod
+    def plain(m, ids, seed, most, budget=0):
+        """The text of an answer. When it stops inside of its thoughts, or when they have taken long enough, the answer itself follows. What
+        tells the model that is no part of the text."""
+        last = lambda t: 994 <= t < 997 or t > 1001
+        opens, closes = (int(m.encode(x, special=True)[0]) for x in ('<think>', '</think>'))
+        over, hint = '</think>\n\n', 'Considering the limited time by the user, I have to give the solution based on the thinking directly now.\n'
+        ids, out, text, count, used = [int(t) for t in ids], [], '', 0, 0
+        musing = [t for t in ids if t in (opens, closes)][-1:] == [opens]
+        session = m.session(len(ids) + most + 60)
+        h, fed = session.append(ids), len(ids)
+        while count < most:
+            h = session.append(ids[fed:]) if fed < len(ids) else h
+            fed = len(ids)
+            t = pick(m, h, len(ids), 2, seed, 1000, 1)
+            count += 1
+            end = last(t)
+            if end and not musing:
+                break
+            if not end:
+                ids, out = [*ids, t], [*out, t]
+                musing = musing and t != closes
+                used += musing
+            so_far, late = text + m.decode(out), used - budget
+            line, full = so_far.endswith('\n'), so_far[-1:] in ('.', '!', '?') and not so_far[-2:-1].isdigit()
+            if musing and (end or budget and late >= 0 and (line or full and late >= budget // 16 + 16 or late >= budget // 8 + 32)):
+                new = [] if line else m.encode('\n' if end else '\n\n').tolist()
+                new += ([] if end else m.encode(hint).tolist()) + m.encode(over, special=True).tolist()
+                ids, count, musing = ids + [int(t) for t in new], count + len(new), False
+                text, out = text + m.decode(out) + over, []
+        session.close()
+        return text + m.decode(out)
+
+    def test_long_thoughts(self):
+        """After some tokens of thoughts the answer begins, also when the model shall think briefly, with a sentence of its own at the beginning."""
+        talk, some = [dict(role='user', content='A')], 0
+        with zd.Model(self.model) as m:
+            for effort, quick in (('high', ''), ('low', 'I will work through this step by step, write every step only once, check the result once, and then answer.\n')):
+                ids = m.encode(f'<|im_start|><｜User｜>A<｜Assistant｜><think>{quick}', special=True)
+                for seed in range(12):
+                    first, found, rest = self.plain(m, ids, seed, 200, 20).partition('</think>')
+                    body = dict(messages=talk, max_tokens=200, temperature=2, top_k=1000, top_p=1, seed=seed, reasoning_effort=effort, thinking_budget=20)
+                    got = self.json(body)['choices'][0]['message']
+                    self.assertTrue(found, (effort, seed))
+                    self.assertEqual((got.get('reasoning_content', ''), got['content']), (first, rest.lstrip('\n')), (effort, seed))
+                    some += bool(got['content'])
+        self.assertGreater(some, 6)
+
     def test_thoughts(self):
         """The prompt, and the two parts of the answer, against a plain implementation."""
         user, talk = '<｜User｜>', [dict(role='user', content='A'), dict(role='assistant', content='x</think>\n\nB'), dict(role='user', content='C')]
@@ -359,8 +407,7 @@ class Thoughts(Server):
                 prompt = f'<|im_start|>{user}A<｜Assistant｜></think>B<|im_end|>{user}C<｜Assistant｜>{begin}'
                 ids = m.encode(prompt, special=True)
                 for seed in range(200 if begin != '</think>' else 10):
-                    out = follow(m, ids, 2, seed, 40, 1000, 1, lambda t: 994 <= t < 997 or t > 1001)[len(ids):]
-                    text = m.decode(out)
+                    text = self.plain(m, ids, seed, 40)
                     first, found, rest = text.partition('</think>') if begin != '</think>' else ('', '', text)
                     if seed >= 10 and not (found and first and rest):  # rare in the answers of a random model
                         continue

@@ -12,6 +12,9 @@ format with a message.
 * **Figures in a PDF.** A question about a figure, or about "page 5", brings the page itself as a picture, not only its text. With a scientific PDF of 198 MB and 229 pages the answer begins after 4.7
   seconds. After other answers a click on *Look at the figures, too* does the same.
 * **Only as many tokens as the details of a picture need**: 256 for most photos, up to 1,024 for a screen full of small print. The text that was recognised comes along if letters are too small for the model.
+* Corrected: **short thoughts had no end.** The engine did not see that they had begun, so their limit was never applied: a riddle could take a minute of thoughts before the first word of the answer.
+  And if the model ended its message inside of its thoughts there was no answer at all. Now the answer always comes. The limit is 500 tokens instead of 1,000: in a test with 26 questions as many answers
+  are right, 25, and they begin after 10 seconds on average instead of 17.
 * Corrected: a question with the number of a page, "explain page 5", often did not bring this page to the model.
 * **Fewer words in other alphabets by mistake.** Models that know many languages sometimes put a Chinese word into a sentence in another language. The page now takes letters of a script that is new in the chat
   only where the model is sure of them, `"foreign": false` for the server.

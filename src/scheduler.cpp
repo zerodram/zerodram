@@ -963,7 +963,7 @@ void Scheduler::pass() {
                 const size_t had = s.tokens.size();
                 add(s, t);
                 written++;
-                more = hit && s.answer && s.tokens.size() == had + 1; // or its thoughts are over
+                more = hit && s.answer && s.tokens.size() == had + 1 && s.tokens.back() == t; // or its thoughts are over
                 if (!more) break;
                 p->way.push_back(hit);
                 if (scout) s.note(s.fed, p->after[size_t(hit) - 1], m->state());
@@ -1047,39 +1047,43 @@ void Scheduler::add(Seat& s, int64_t t) {
         Power::hurry(5);
     }
     const size_t before = a.text.size();
-    if (!m->text.next(t, a.place, a.text)) {
+    const bool end = !m->text.next(t, a.place, a.text);
+    if (end && !a.musing) {
         finish(s, Answer::STOP);
         return;
     }
-    if (a.o.plain.letters && a.text.size() > before) a.o.plain.allow(std::string_view(a.text).substr(before - std::min<size_t>(before, 3))); // it was sure of them
-    s.push(t);
-    size_t longest = 0, cut = std::string::npos;
-    for (auto& x : a.o.stop) longest = std::max(longest, x.size());
-    for (auto& x : a.o.stop) cut = std::min(cut, a.text.find(x, before - std::min(before, longest - 1)));
-    if (cut != std::string::npos) {
-        a.text.resize(cut);
-        finish(s, Answer::STOP);
-        return;
+    if (!end) {
+        if (a.o.plain.letters && a.text.size() > before) a.o.plain.allow(std::string_view(a.text).substr(before - std::min<size_t>(before, 3))); // it was sure of them
+        s.push(t);
+        size_t longest = 0, cut = std::string::npos;
+        for (auto& x : a.o.stop) longest = std::max(longest, x.size());
+        for (auto& x : a.o.stop) cut = std::min(cut, a.text.find(x, before - std::min(before, longest - 1)));
+        if (cut != std::string::npos) {
+            a.text.resize(cut);
+            finish(s, Answer::STOP);
+            return;
+        }
+        a.musing = m->text.musing(a.musing, t, a.place);
+        a.mused += a.musing;
     }
-    a.musing = m->text.musing(a.musing, t, a.place);
-    a.mused += a.musing;
-    if (const int most = a.o.thoughts; a.musing && most && a.mused >= most) {
+    // Its thoughts have taken long enough. Or it wants to stop inside of them, and the answer is still missing.
+    if (const int most = a.o.thoughts; a.musing && (end || (most && a.mused >= most))) {
         // At the end of a line, soon also at the end of a sentence, and then anywhere.
         const std::string& x = a.text;
         const size_t n = x.size();
         const bool line = n && x[n - 1] == '\n', full = n > 1 && std::strchr(".!?", x[n - 1]) && !std::isdigit(uint8_t(x[n - 2]));
         const int late = a.mused - most;
-        if (line || (full && late >= most / 16 + 16) || late >= most / 8 + 32) {
+        if (end || line || (full && late >= most / 16 + 16) || late >= most / 8 + 32) {
             const auto write = [&](const std::vector<int64_t>& v) {
                 for (int64_t i : v) s.push(i);
                 a.numbers.written += int(v.size());
             };
             if (!line && !m->text.hint().empty()) {
                 std::vector<int64_t> gap;
-                m->text.encode("\n\n", false, gap);
+                m->text.encode(end ? "\n" : "\n\n", false, gap);
                 write(gap);
             }
-            write(m->text.hint());
+            if (!end) write(m->text.hint());
             write(m->text.finish());
             for (int64_t i : m->text.finish()) m->text.next(i, a.place, a.text);
             a.musing = false;

@@ -1617,7 +1617,7 @@ const history = (x, up) => {
   })];
 };
 const effort = n => engine?.model?.thoughts && {reasoning_effort: engine.model.thoughts === 'choice' && (!settings.think || n?.task && !settings.deep) ? 'none' : settings.deep ? 'high' : 'low'};
-const THOUGHTS = {brief: 1000, deep: 8000}; // after so many tokens of thoughts the answer begins
+const THOUGHTS = {brief: 500, deep: 8000}; // after so many tokens of thoughts the answer begins
 const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|niente|togli|without|never|not|don.?t|remove)\b[^.!?\n]{0,30}(emoji|emoticon|faccin|smil)/i;
 const sober = (x, up) => !settings.emoji && ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
 const TONGUES = /alfabet|alphabet|cirillic|cyrillic|ideogra|kanji|hanzi|hiragana|katakana|hangul|cines|giappones|corean|mandarin|russ[oaie]\b|ucrain|bulgar|serb|arab|persian|ebraic|hindi|thailand|armen|georgian|tibet|chinese|japanese|korean|russian|ukrain|hebrew|thai\b|lingu[ae]|language|tradu[cz]|translat|etimolog|etymolog|unicode/i;

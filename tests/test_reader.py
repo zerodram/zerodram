@@ -213,7 +213,6 @@ class Reader(unittest.TestCase):
         self.assertTrue(page['seen'])
         self.assertSeen(page)
 
-    @unittest.skipUnless(MAC, 'only macOS brings a reader for office files along')
     def pixels(self, data, most):
         with tempfile.TemporaryFile() as f:
             f.write(data)
@@ -270,6 +269,7 @@ class Reader(unittest.TestCase):
             r = subprocess.run([READER, '--pixels', '1000'], stdin=f, capture_output=True, timeout=60)
         self.assertNotEqual(r.stdout[:2], b'P6')
 
+    @unittest.skipUnless(MAC, 'only macOS brings a reader for office files along')
     def test_office(self):
         page, = self.read('letter.docx', docx(LINES))
         self.assertEqual(page['text'].split('\n')[:3], LINES)
