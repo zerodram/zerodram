@@ -276,19 +276,20 @@ processor makes the table in the same time.
 * **Thoughts are messages of their own**, in another channel. The engine shows them like those of other models. With `--think`, or "think" in
   the page, the model thinks as long as with OpenAI's setting *medium*, otherwise it answers at once.
 
-### The lighter file
+### A lighter file that cannot program
 
-`gpt-oss-20b-fast.zdram` has 8.5 GB in place of 11.5, so all of it fits into the memory of a computer with 16 GB, and every pass reads less. 343 of the 768 experts are those of
-the original. The other 425 have 2 bits per weight in place of 4, and the attention has about 5 in place of 8.
+We made a second file with 8.5 GB in place of 11.5, `gpt-oss-20b-fast.zdram`. All of it fits into the memory of a computer with 16 GB, and it answers with 64 tokens per second where the exact file has 34. **The app does not
+offer it, since it writes wrong programs.** It is worth telling why, because our first measurements did not show it.
 
-* **The harm decides, not the error.** For 96,000 words of conversations that the model had written itself, on 184 subjects, we calculated how the chances of the next word change with the result of every expert. An error
-  is weighed with that, so a unit that hardly matters for the answers may be coarse. The same goes for every input.
-* **Every expert gets the bits that it needs**, so that one more bit helps equally anywhere. Those that would need more than 3.25 stay as they are, and so do those that did more harm than others in conversations of a test.
-  In the first layers a quarter of them stays, in the last ones three quarters.
-* **All blocks have their bits stored as they are**, without the rule that saves one of them in our other files ([format](format.md)). That costs 0.1 to 0.2 bits per weight, and
-  a product takes a third less time.
-* **What it costs:** in 23 conversations that it was not made with, the divergence from the original is 0.052, half of the words are below 0.005, and the most likely word is the same in 93 of 100 cases. In 700 questions
-  of MMLU, answered with one letter at once, it has 67.7% right and the original 70.3%. So the exact file stays in the list.
+* **How it was made.** For 96,000 words of conversations that the model had written itself, on 184 subjects, we calculated how the chances of the next word change with the result of every expert. An error was weighed with that,
+  and every expert got the bits that it needed for the same harm. 343 of the 768 experts stayed as they are, the other 425 have 2 bits per weight, and the attention has about 5 in place of 8.
+* **What we measured first.** In 23 other conversations the divergence from the original was 0.052, and the most likely word was the same in 93 of 100 cases. In 700 questions of MMLU, answered with one letter, it had 67.7% right, the original 70.3%.
+* **What we measured last.** 16 small tasks in Python, and every program was run. The exact file had 16 right, the lighter one 4, and 5 with short thoughts. In programs its divergence is 0.26, ten times as much as in talk (0.025).
+* **Why.** Experts have subjects. 235 of the 768 work nearly only for code: two thirds of what code asks goes to them, and 5% of what talk asks. Few of the 184 conversations had code in them, so errors in these experts seemed to do no harm, and they
+  became the coarsest of all, with 2.1 bits, while those for talk kept 3.9. The average over the texts of the test had just as little code in it, and an exam with letters asks for none.
+
+So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. A lighter file with more code in its texts is what we work on next. Raw results:
+[gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ### The first file
 

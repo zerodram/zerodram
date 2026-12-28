@@ -10,7 +10,7 @@ There are two kinds, since the makers of the models went two ways.
 | model | file | the network | what it starts from | a guess is right |
 | --- | --- | --- | --- | --- |
 | Qwen4 35B | `qwen4-35b.scout`, 240 MB | one more layer, trained together with the model, by Alibaba | what the model has computed for the last word, and the word after it | 3 of 4 |
-| gpt-oss 20B fast | `gpt-oss-20b-fast.scout`, 386 MB | eight layers that fill several empty places at once: DFlare, by Tencent | what seven layers of the model have made of the last 256 words and of the first 16 | 3 of 4, see below |
+| gpt-oss 20B, [not in the app yet](#what-it-costs-and-what-it-brings) | 386 MB | eight layers that fill several empty places at once: DFlare, by Tencent | what seven layers of the model have made of the last 256 words and of the first 16 | 3 of 4, see below |
 
 ## Several words in one go
 
@@ -43,15 +43,30 @@ score for every word, and the share of the best one among the first 16 says it w
 engine follows how often it was right lately in this conversation. A guess goes along if it brings more words per second than the pass does without it.
 
 If many experts have to come from the disk, the time for those of the guesses is more than what the guesses save. So this network is only used if
-the memory limit has room for four fifths of the model's file. That is why the list of models has it only for the lighter file of gpt-oss.
+the memory limit has room for four fifths of the model's file. For gpt-oss 20B that is 9.7 GB, and half of the memory of a computer with 24 GB.
 
 Whoever asks it pays for the answer, also if no guess is sure enough to go along. In some texts that is so most of the time, and a warm computer, which has less power
 for wide passes, gains less from a guess. So the engine compares: what eight passes with the network promise, in words, against the passes without it that fit into the same time. If that is
 less, the network rests for 48 passes, and twice as long every time that it fails again. None of this changes a word of the answer.
 
+## What it costs, and what it brings
+
+With Qwen4 the guesses made answers 16 to 24% faster when they were new ([measured](results.md#qwen4-35b)). Its network is one layer and takes 2 milliseconds, and a second word in a pass costs [a third](architecture.md) of the first.
+
+For gpt-oss they bring nothing yet, though they are right just as often. Milliseconds on a MacBook Air M4, with a [lighter file](large.md#a-lighter-file-that-cannot-program) that fits into memory as a whole:
+
+| words in the pass | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| the pass | 13 to 16 | 19 to 22 | 26 to 29 | 31 to 35 |
+| the network, and the choice of its words | | 5 to 6 | 6 to 7 | 7 to 9 |
+
+The experts of gpt-oss are large, so a second word costs nearly half of the first, and the network reads its 386 MB for every guess, a quarter to a third of what a pass with one word reads. With three of four guesses right, two words together take as
+long as one after the other. Eight questions had 64 tokens per second with it and 63 without in the middle, and 56 to 74 against 61 to 69 from the slowest to the quickest one: texts that are easy to guess gain, the others lose a little.
+So the app does not fetch such a file. It would pay with fewer bits, or with fewer layers than eight, and that is still to be done.
+
 ## What was changed
 
-The original has 767 million weights in 16 bits, 1.5 GB. For every guess nearly all of them are read, so `gpt-oss-20b-fast.scout` has 4 bits. They were
+The original has 767 million weights in 16 bits, 1.5 GB. For every guess nearly all of them are read, so our file has 4 bits. They were
 rounded layer by layer with what goes into every matrix in answers of the model: what the rounding of one weight does wrong, those that say the same
 make up for. It has four places in place of eight, since the later ones are seldom right. The program that does it is
 [`large/flare.py`](../large/flare.py), and it takes five minutes on a laptop.
@@ -70,8 +85,8 @@ this project.
 writes one from a DFlare network, and `Session.ahead` in Python shows what it guesses:
 
 ```python
-m = zd.Model('gpt-oss-20b-fast.zdram')
-m.flare('gpt-oss-20b-fast.scout')
+m = zd.Model('gpt-oss-20b.zdram')
+m.flare('gpt-oss-20b.scout')
 with m.session(4096) as s:
     s.append(ids[:-1])
     word, score = m.select(s.ahead(ids[-1], 3), 4)   # four likely words for each of the next three places

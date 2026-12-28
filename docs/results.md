@@ -554,7 +554,34 @@ read the same texts, which no decision has used:
 * The divergence is about four times that of Qwen3 30B, although the file has more bits for a weight. The original itself is less sure of
   these texts, and small errors move more of its probabilities. The loss says how much worse it predicts the texts: 1% on average.
 
-On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each. Version 3.6.1, at full power, with the small file that
+On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each, with automatic power and 8 seconds between them
+([mac-qwen4-v3.8.1.jsonl](../results/raw/mac-qwen4-v3.8.1.jsonl)), in this order:
+
+| version | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3.8.1 | 8 GB | 41.2 (39.5 to 46.4) | 0.9 (0.5 to 1.0) | 8.0 GB | 8.02 GB | 2.05 | 26 | 31 |
+| 3.8.0 | 8 GB | 37.5 (35.0 to 40.2) | 0.8 (0.5 to 1.0) | 8.0 GB | 8.01 GB | 1.86 | 24 | 29 |
+| 3.8.1 | 8 GB | 42.2 (39.8 to 45.3) | 0.9 (0.5 to 1.0) | 7.9 GB | 8.02 GB | 2.08 | 26 | 31 |
+| 3.8.1 | 6 GB | 31.9 (28.9 to 34.3) | 1.3 (1.0 to 1.4) | 5.9 GB | 6.02 GB | 2.02 | 47 | 59 |
+| 3.8.1 | 4 GB | 18.0 (15.4 to 21.8) | 1.6 (1.4 to 1.7) | 4.0 GB | 4.02 GB | 1.90 | 97 | 126 |
+| 3.8.1 | 3 GB | 11.8 (11.0 to 14.3) | 1.7 (1.5 to 1.8) | 3.0 GB | 3.02 GB | 1.94 | 146 | 192 |
+
+That is 11% more than version 3.8.0. Eight other questions, with up to 300 tokens each, both versions in turn ([mac-app-v3.8.1.txt](../results/raw/mac-app-v3.8.1.txt)). Both write the same texts:
+
+| version | tokens per second | median | hottest sensor, before the first answer and after the last ones |
+| --- | --- | --- | --- |
+| 3.8.0 | 27 to 43 | 35.7 | 41 °C, 70 °C |
+| 3.8.1 | 31 to 54 | 42.7 | 47 °C, 71 °C |
+| 3.8.1 | 31 to 55 | 41.8 | 46 °C, 73 °C |
+| 3.8.0 | 25 to 40 | 32.5 | 46 °C, 72 °C |
+
+That is 24% more. With one word in a pass whose experts are all in memory, a pass takes 22 milliseconds, with two 27. The matrices that every word needs have 1.17 GB, its experts 0.42, and the memory of
+this computer gives about 100 GB per second. So most of what is left is reading memory, and only smaller matrices would change that.
+
+**Swift Qwen4**, the add-on, against Qwen4: twelve questions that need some thoughts and have one right answer, in the deep mode of the app (same file). Both have 12 of 12 right. Swift Qwen4 took 5,568 tokens in place of
+6,055, its thoughts were 21% shorter, and it was done in 160 instead of 194 seconds. This is a small test. UkisAI [says more](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B) about the model in 16 bits.
+
+Version 3.6.1, at full power, with the small file that
 [guesses the next tokens](architecture.md#5-many-tokens-one-pass) and without it. The rows with 8 GB ran in the order with, without, before its training, with, without
 ([mac-qwen4-v3.6.1.jsonl](../results/raw/mac-qwen4-v3.6.1.jsonl), rows from 19:09 on. Those before are from the afternoon, with the file before its training and on battery):
 
@@ -716,6 +743,46 @@ computer does not get hot ([mac-gptoss-v3.3.0.jsonl](../results/raw/mac-gptoss-v
   answers came 6% and 4% faster, although the SSD gave 1.9 instead of 2.2 GB per second in the later measurement.
 * With a fixed text, one token after the other, the same change brought more: 33 instead of 39 ms per token with 8 GB, 68 instead of 84 with 6 GB, 151
   instead of 173 with 4 GB. So this is not what an answer gains.
+
+### Version 3.8.1, and a lighter file
+
+The eight questions of `bench/open.py`, with automatic power and 8 seconds between them ([mac-gptoss-v3.8.1.jsonl](../results/raw/mac-gptoss-v3.8.1.jsonl)). Its guesses come from the text itself, without a [network](scout.md#what-it-costs-and-what-it-brings):
+
+| gpt-oss-20b.zdram | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3.8.1 | 8 GB | 33.6 (18.5 to 43.9) | 1.0 (0.5 to 1.6) | 7.9 GB | 7.98 GB | 1.02 | 3.8 | 48 |
+| 3.8.0 | 8 GB | 28.0 (15.2 to 38.8) | 0.9 (0.6 to 1.3) | 7.6 GB | 7.59 GB | 1.02 | 4.0 | 52 |
+
+* The gain comes from the choice of a word, which takes 0.4 milliseconds in place of 4 ([how](selection.md#likely-words-without-the-whole-table)), and from less waiting between the steps of a pass.
+* An expert has 12.9 MB, and with this limit a token misses four of them. The SSD needs about 15 milliseconds for that, half of the time of a token. That is why the answers differ so much: a subject whose experts are there is quick.
+* Without a limit the app begins with half of the memory and takes some more while nobody else needs it ([how much](large.md)).
+
+`gpt-oss-20b-fast.zdram`, a file with 8.46 GB, is quicker and not in the list of the app, since it cannot program ([why](large.md#a-lighter-file-that-cannot-program)):
+
+| gpt-oss-20b-fast.zdram, 3.8.1 | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| with guesses | 8 GB | 63.5 (56.1 to 74.3) | 0.2 (0.1 to 0.4) | 7.2 GB | 7.99 GB | 2.09 | 0.5 | 3 |
+| without | 8 GB | 62.7 (60.7 to 69.4) | 0.2 (0.1 to 0.3) | 7.9 GB | 7.98 GB | 1.01 | 0.1 | 1 |
+| with guesses | 8 GB | 63.6 (59.9 to 70.9) | 0.2 (0.1 to 0.4) | 7.5 GB | 7.99 GB | 1.87 | 0.5 | 3 |
+| with guesses | 6 GB | 35.8 (23.2 to 48.7) | 0.7 (0.5 to 1.0) | 5.9 GB | 5.98 GB | 1.02 | 4.5 | 39 |
+| with guesses | 4 GB | 9.4 (7.9 to 16.7) | 1.4 (1.2 to 1.6) | 3.9 GB | 3.98 GB | 1.01 | 21 | 212 |
+
+| what it reads | tokens | divergence | half of the tokens are below | same best token |
+| --- | --- | --- | --- | --- |
+| 23 conversations that the original has written, against the original on a graphics card | 10,005 | 0.052 | 0.005 | 92.8% |
+| 6 answers of the exact file, English and Italian | 1,380 | 0.030 | 0.003 | 94.4% |
+| 3 answers with mathematics | 690 | 0.076 | 0.000 | 94.9% |
+| 19 programs | 2,630 | 0.258 | 0.003 | 90.2% |
+
+| 16 small tasks in Python, every program was run | right |
+| --- | --- |
+| `gpt-oss-20b.zdram`, at once | 16 |
+| `gpt-oss-20b-fast.zdram`, at once | 4 |
+| `gpt-oss-20b-fast.zdram`, with short thoughts | 5 |
+| `qwen4-35b.zdram`, at once | 14 |
+
+Of 700 questions of MMLU, answered with one letter and without thoughts, the original has 70.3% right and the lighter file 67.7%. In 38 questions only the original was right, in 20 only the file.
+Raw results: [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ## Power and heat
 

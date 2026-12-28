@@ -86,7 +86,7 @@ the speed, never the text. There are four sources:
   even if their probabilities are almost equal, because each one rolls its own dice. Here every token draws a time of its own, which depends only
   on the seed, the position and the token, and is the shorter the larger its probability. The first one wins. That gives every token exactly its
   probability, and a draft model that draws with the same dice agrees unless it really sees the text in another way.
-* *A small file beside the model*, for Qwen4 and gpt-oss: [scout.md](scout.md). Qwen4 was trained together with a layer that guesses. It takes what the model has just computed for the last
+* *A small file beside the model*, for Qwen4, and one can make another kind for gpt-oss: [scout.md](scout.md). Qwen4 was trained together with a layer that guesses. It takes what the model has just computed for the last
   token, and the token that was chosen after it, and says what may follow. A guess costs 2 milliseconds, a fifteenth of a pass, because the layer starts from what the
   model has thought already. `qwen4-35b.scout` has this layer in 240 MB, with the 65,536 most useful of the 248,320 tokens, trained further with answers of the rounded model, and is right in 3 of 4 cases. It
   draws with the dice that the model will use, like a draft model, but with half the temperature, because it is less sure of the best token than the model will be. For a second guess it goes on from its own result.

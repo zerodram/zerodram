@@ -107,5 +107,16 @@ python flare.py gpt-oss-20b.zdram net inputs.npz gpt-oss-20b.scout answers/*.txt
 Both take texts like those that the model writes, best of all its own answers: 10,000 words are enough for `sieve.py`, 24,000 for `flare.py`. At the
 end `sieve.py` tells how often the file misses a word that could be drawn.
 
+**A model that is another one plus little.** Whoever trains Qwen4-35B-A3B further and changes only its attention gets a file of 51 megabytes with `thin.py`: the change
+of every matrix as the product of two thin ones, for a computer that has the file of the original already. That is how Swift Qwen4 was made ([docs/format.md](../docs/format.md#a-model-that-is-another-one-plus-little)):
+
+```bash
+python thin.py thin.npz qwen4-35b.zdram swift-qwen4-35b.zdram         # a minute, only numpy. What thin.npz holds: see the beginning of the script
+```
+
+**Before you give a file to others, let it write programs, and run them.** Sixteen small tasks take two minutes. A lighter file of gpt-oss-20b had good numbers in conversations and in an exam with 700 questions, and then
+4 of 16 programs right where the original has all of them ([what went wrong](../docs/large.md#a-lighter-file-that-cannot-program)). The scripts of that file and of this test are in the branch
+[lab](https://github.com/zerodram/zerodram/tree/lab/v390).
+
 `compress.py compare model --data texts.npz --file qwen3-30b.zdram` lets the engine itself answer the test texts, and with `--gguf FILE`
 it measures GGUF files. `--after 4` takes other texts than `run` does.
