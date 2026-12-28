@@ -522,9 +522,13 @@ class Engine(Tools):
                 zd.power(mode)
                 self.assertEqual(low(), expected)
             zd.power('auto')
-            at_rest = low(-1e6)  # True if the system is hot or saves energy
+
+            def at_rest():  # True if the system is hot or saves energy, which may change during the test
+                return low(-1e6)
+
+            at_rest()
             self.assertEqual([low(1000), low(100), low(100)], 3 * [apple])  # as if a pass had drawn some hundred watts
-            self.assertEqual(low(-3000), at_rest)
+            self.assertEqual(low(-3000), at_rest())
             for i in range(12):  # another step in the middle of a pass
                 low(100 * (-1)**i, wait=.11)
 
@@ -533,9 +537,9 @@ class Engine(Tools):
                 time.sleep(.2)
                 return low(0, degrees)
 
-            self.assertEqual(after(40), at_rest)
+            self.assertEqual(after(40), at_rest())
             hot = [low(4, 90) for _ in range(12)]  # it needs some seconds to see that
-            self.assertEqual((hot[-1], after(90), after(40)), (apple, apple, at_rest))
+            self.assertEqual((hot[-1], after(90), after(40)), (apple, apple, at_rest()))
             with self.assertRaises(ValueError):
                 zd.power('much')
 

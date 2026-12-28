@@ -1466,14 +1466,19 @@ const old = (x, up) => { // the messages that the model does not see any more, a
 // What somebody wants from a file as a whole. {parts: n}: it can be done bit by bit, with so many tokens each. {all}: only when everything
 // has been read. Else a question, for which some passages are enough.
 const DOUBT = /\b(capitol\w+|paragraf\w+|sezion\w+|part[ei]|chapters?|sections?|parts?)\s+(\d|[ivx]+\b|su|del|di|of|on)/i;
-const SHORT = /\b(brev\w*|cort[oi]|poche|una frase|in \d+|brief\w*|short\w*|few|(one|a) sentence|tl;?dr|\d+ (punti|concetti|righe|frasi|parole|key|points|lines|sentences|words))\b/i;
-const FILLER = /^(?:(?:il|lo|la|i|gli|le|l|un[oa]?|d[ie]|del|dello|della|dell|dei|degli|delle|quest[oaei]?|tutt[oaei]?|inter[oaei]|mi[oae]|miei|tuo|tua|the|ogni|each|every|this|these|that|all|whole|entire|of|my|your|an?|some|complet\w*|dettagliat\w*|brev\w+|chiar\w+|general\w+|bell\w+|buon\w*|sol[oa]|short|detailed|clear|good|full)\b['’\s]*)+/i;
-const WHOLE = /^(test[oi]|document\w*|files?|pdf|libr[oi]|dispens\w+|lezion\w+|articol\w+|appunt\w+|allegat\w+|material\w+|pagin[ae]|slides?|present\w+|contenut\w+|punti|cose|cui|texts?|books?|papers?|articles?|chapters?|capitol[oi]|pages?|notes|contents?|attach\w+|everything|it)(?![\p{L}\d])/iu;
-const ASIDE = /^(in|into|to|con|with|e|ed|and|please|grazie|così|che|entro|usando|using|from|da|dal|dall|dalla|dai|dalle|dagli|partire|as|come|a|al|bene|meglio|well|now|adesso|ora|poi|then|so|studiare|studio|esame|ripass\w+|favore|imparare|domani|me|exam|study\w*|revis\w+)(?![\p{L}\d])/iu;
+const COUNT = '(?:\\d+|un[ao]?|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|dodici|quindici|venti|trenta|cento|a|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)';
+const MOST = '(?:(?:(?:al |un |a )?(?:massimo|max|maximum)|circa|più o meno|about|around|at most|not more than|no more than|only|just|sol[eoi])(?: di| of)?\\s+)';
+// How long something shall be: "in tre frasi", "di massimo 200 parole", "a two-line".
+const LENGTH = new RegExp(`(?:\\b(?:in|di|con|entro|of|with|within|under)\\s+${MOST}*|\\b${MOST}+)${COUNT}\\s+(?:brev[ei] |short |single )?(?:parol[ae]|rig(?:a|he)|fras[ei]|punt[oi]|paragraf[oi]|concett[oi]|words?|lines?|sentences?|(?:bullet )?points?|paragraphs?)\\b|\\b${COUNT}-(?:word|line|sentence|point|paragraph|page)\\b`, 'gi');
+const SHORT = /\b(brev\w*|cort[oi]|veloc\w*|rapid\w*|quick\w*|poche|una frase|in \d+|brief\w*|short\w*|few|gist|(one|a) sentence|tl;?dr|\d+ (punti|concetti|righe|frasi|parole|key|points|lines|sentences|words))\b/i;
+const FILLER = /^(?:(?:il|lo|la|i|gli|le|l|un[oa]?|d[ie]|del|dello|della|dell|dei|degli|delle|quest[oaei]?|tutt[oaei]?|inter[oaei]|mi[oae]|miei|tuo|tua|the|ogni|each|every|this|these|that|all|whole|entire|of|my|your|an?|some|complet\w*|dettagliat\w*|brev\w+|chiar\w+|general\w+|bell\w+|buon\w*|sol[oa]|ordinat\w+|schematic\w+|sintetic\w+|veloc\w+|rapid\w+|semplic\w+|quick|simple|short|detailed|clear|good|full)\b['’\s]*)+/i;
+const WHOLE = /^(test[oi]|document\w*|files?|pdf|libr[oi]|dispens\w+|lezion\w+|articol\w+|appunt\w+|allegat\w+|material\w+|pagin[ae]|slides?|present\w+|contenut\w+|punti|cose|cui|texts?|books?|papers?|articles?|chapters?|capitol[oi]|pages?|notes|contents?|attach\w+|everything|it|programma|argomenti|topics|essays?|reports?|thesis|contract\w*|contratt\w+|letter[ae]?|story|racconto|sagg[io]\w*|tesi|tema(?! d)|relazione(?! (tra|fra|di|del))|cv|curriculum)(?![\p{L}\d])/iu;
+const ASIDE = /^(in|into|to|con|with|e|ed|and|please|grazie|così|che|entro|usando|using|from|da|dal|dall|dalla|dai|dalle|dagli|partire|as|come|a|al|bene|meglio|well|now|adesso|ora|poi|then|so|studiare|studio|esame|ripass\w+|favore|imparare|domani|me|exam|study\w*|revis\w+|su|sul|sullo|sulla|sui|sugli|sulle|about|on)(?![\p{L}\d])/iu;
+const CITED = /["“«](?![^"”»]*\.\w{2,5}["”»])[^"”»]{1,300}["”»]|\b(la parola|il termine|la frase|the (word|term|phrase|expression|sentence))\b|\bl['’]espressione\b/i; // a few words, not the file
 const MAKE = '\\b(?:fa|fai|fam+i|facci|far[emc]\\w*|fate\\w*|cre[ai]\\w*|scriv\\w*|prepar\\w*|gener[ai]\\w*|produ[cr]\\w*|elabor\\w*|dam+i|darmi|dai|voglio|vorrei|serv[eo]\\w*|bisogno|propon\\w*|invent\\w*|make|write|give|create|prepare|take|generate|need|want)\\b[^.?!\\n]{0,30}?\\b';
 const overall = (rest, open) => { // is this about all of a file? rest: what stands behind the word that says what to do. open: a name without an article is one for it
   const s = rest.trimStart(), noun = s.replace(FILLER, '').replace(/^(per|for)\s+/i, '').replace(FILLER, '');
-  return !/^[\p{L}\d]/u.test(noun) || WHOLE.test(noun) || ASIDE.test(noun) || /^\S+\.\w{2,5}\b/.test(noun) || !!open && noun === s;
+  return !/^[\p{L}\d]/u.test(noun) || WHOLE.test(noun) || ASIDE.test(noun) || /^\S+\.\w{2,5}\b/.test(noun) || !!open && noun === s && !/^(quell\w+|ciò|quanto|what)(?!.{0,12}(importan|conta|serve|c['’]è|matters|is in))/i.test(noun);
 };
 const wants = (text, words, open) => { // does it ask for one of these, and about everything?
   for (const m of text.matchAll(new RegExp(words, 'gi'))) if (overall(text.slice(m.index + m[0].length), open)) return true;
@@ -1481,14 +1486,17 @@ const wants = (text, words, open) => { // does it ask for one of these, and abou
 };
 function wish(text) {
   if (DOUBT.test(text) || text.match(PAGES)) return null; // not PAGES.test(): the next search would begin where it has ended
+  const bare = text.replace(LENGTH, ' '), short = bare !== text || SHORT.test(text);
+  text = bare;
   for (const m of text.matchAll(/\b(su|sul|sull|sullo|sulla|sui|sugli|sulle|riguardo|about|regarding)\b['’]?/gi)) if (!overall(text.slice(m.index + m[0].length))) return null; // about something
   const asks = /^\W*((e|ma|and|but|allora|so)\s+)?(come|perch[eé]|cos[ae]|cos['’]\S+|che|chi|quale?|quali|quando|dove|what|why|how|when|where|who|which|do|does|did|is|are)(?![\p{L}])/iu.test(text), task = !asks || /\b(riassum|summari[sz]e (this|the|it))/i.test(text);
-  if (wants(text, '\\btradu(ci\\w*|r\\w+|ca|ciamo)\\b|' + MAKE + 'traduzione\\b|^\\W*(la |una )?traduzione\\b') || task && wants(text, '\\btranslate\\b')) return {parts: 2500};
-  const digest = task && wants(text, '\\bri+as+un?[a-zàèéìòù]*|\\bsummar\\w*', true) || !asks && wants(text, '\\b(sintetizz|schematizz)[a-zàèéìòù]*') || wants(text, '\\b((punti|concetti|idee|parti|cose|informazioni) (chiave|principali|salienti|fondamentali|(più )?importanti)|(key|main) (points|ideas)|spiega\\w*( bene)?(?= (tutt|(il|questo|questi|la|questa) (documento|file|testo|pdf|libro|dispensa|capitolo)))|explain(?= (all|everything|(this|the)( whole| entire)? (document|file|text|pdf|book|chapter))))') ||
+  if (!CITED.test(text) && (wants(text, '\\btradu(ci\\w*|r\\w+|ca|ciamo)\\b|' + MAKE + 'traduzione\\b|^\\W*(la |una )?traduzione\\b') || task && wants(text, '\\btranslate\\b'))) return {parts: 2500};
+  const digest = task && wants(text, '\\bri+as+un?[a-zàèéìòù]*|\\bsummar\\w*', true) || !asks && wants(text, '\\b(sintetizz|schematizz)[a-zàèéìòù]*') || wants(text, '\\b((punti|concetti|idee|parti|cose|informazioni) (chiave|principali|salienti|fondamentali|(più )?importanti)|(key|main) (points|ideas)|gist|spiega\\w*( bene)?(?= (tutt|(il|questo|questi|la|questa) (documento|file|testo|pdf|libro|dispensa|capitolo)))|explain(?= (all|everything|(this|the)( whole| entire)? (document|file|text|pdf|book|chapter))))') ||
     !asks && wants(text, '(' + MAKE + '|^\\W*((una?|uno|degli|gli|lo|la|an?|some|study|breve|short) )*)(sintesi|schem[ai]|mapp[ae]( concettual[ei])?|appunti|(study )?notes|outline)\\b');
-  if (digest) return SHORT.test(text) ? {all: true} : {parts: 8000};
-  if (/^\W*tl;?dr\b/i.test(text) || !asks && wants(text, '\\b(analizz\\w*|analy[sz]e|commenta\\w*|valuta\\w*|recensi\\w*|corregg\\w*|proofread|review)\\b')) return {all: true};
-  return !asks && wants(text, '(' + MAKE + '|\\b(chiedimi|ask me)\\b[^.?!\\n]{0,30}?\\b|^\\W*(?=[^?]*$)(\\d+ |delle |un |a |some )?)(domand[ae]|domandine|quiz|flash ?cards?|questions|esercizi|exercises|test|verifica)( a (risposta|scelta) multipla)?\\b|\\b(interrogami|interrogarmi|mettimi alla prova|(quiz|test) me)\\b', true) ? {all: true} : null;
+  if (digest) return short ? {all: true} : {parts: 8000};
+  if (/^\W*tl;?dr\b/i.test(text) || !asks && wants(text, '\\b(analizz\\w*|analy[sz]e|commenta\\w*|valuta\\w*|recensi\\w*|proofread|review|(corregg\\w*|correct)( ((tutti )?gli|i|(all )?the|all) (error[ei]|refusi|mistakes|errors|typos)( di (grammatica|ortografia|battitura|italiano))?)?)\\b') ||
+    wants(text, '\\b((cosa|che) ne pensi|what do you think|(che|quale) voto (daresti|dai|metteresti)( a)?|dam+i un (voto|parere|giudizio))\\b')) return {all: true};
+  return !asks && wants(text, '(' + MAKE + '|\\b(chiedimi|ask me)\\b[^.?!\\n]{0,30}?\\b|^\\W*(?=[^?]*$)(' + COUNT + ' |delle |some )?)(domand[ae]|domandine|quiz|flash ?cards?|questions|esercizi|exercises|test|verifica)( a (risposta|scelta) multipla| di (verifica|ripasso|controllo|autovalutazione|comprensione|esame)| (di|con|with|of) ' + COUNT + '( \\w+)? (domande|esercizi|questions|exercises))?\\b|\\b(interrogami|interrogarmi|mettimi alla prova|(quiz|test) me)\\b', true) ? {all: true} : null;
 }
 // The next part of what is done bit by bit: which passages, and what the model shall do with them.
 function portion(x, up, task, have) {

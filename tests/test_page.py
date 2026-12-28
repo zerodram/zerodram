@@ -356,6 +356,37 @@ class Page(unittest.TestCase):
         self.assertEqual(sorted(five['ids'] + five['rest']), out['all'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_wishes(self):
+        """Is a sentence a wish for a file as a whole, or a question for which some passages of it are enough?"""
+        kinds = dict(
+            bits='''Riassumi questo documento|riassumilo|Fammi un riassunto dettagliato|Fai una sintesi completa del documento|Riassumi bene tutto quanto|riassunto
+                Prepara degli appunti ordinati da questo file|Fammi uno schema per ripassare|puoi schematizzare il contenuto?|Riassumi la relazione|Riassumi ciò che è importante
+                Mi puoi fare un riassunto per l'esame di domani?|Fammi una mappa concettuale del testo|Quali sono i punti principali del testo?|Summarize the attached report
+                Can you summarize this for me?|Make study notes from this pdf|Write a detailed summary of the whole file|Outline this chapter''',
+            short='''Riassumi in tre frasi|Riassumi tutto in due righe|Sintetizza in massimo cento parole|Dammi un riassunto di circa 300 parole|Un riassunto veloce
+                fammi un breve riassunto di massimo 200 parole|Riassumi la lettera in due frasi|riassunto in poche righe|Summarize the document in five sentences
+                give me a two-line summary|Give me the gist in one paragraph|Summarize this in three bullet points|Short summary please''',
+            language='''Traduci tutto in inglese|traducimelo|Puoi tradurre il documento in spagnolo?|Mi traduci questa lettera?|Voglio la traduzione del documento in tedesco
+                Please translate everything into English|Can you translate the document to French?''',
+            all='''Fammi dieci domande di verifica|Creami un quiz a risposta multipla|Interrogami|Fammi un quiz di quindici domande|Preparami un test su tutto il programma
+                Generami venti flashcard|Quiz me on this|Correggi gli errori di grammatica|Correggi i refusi|Proofread this essay|Che voto daresti a questo tema?
+                Cosa ne pensi di questo testo?|Dammi un parere sul testo|Valuta questo tema''',
+            question='''Riassumi il capitolo 3|Riassumi la fotosintesi|Riassumi le differenze tra RNA e DNA|Riassumi quello che hai appena detto|riassumimi il ciclo di Krebs in tre frasi
+                Fammi un riassunto del metabolismo dei grassi in cinque punti|Spiegami la sintesi di Williamson|Come avviene la sintesi del glicogeno?|Dove avviene la sintesi dei lipidi?
+                Che differenza c'è tra trascrizione e traduzione?|Traduci la parola enhancer|Traduci in inglese il termine "legame a ponte"|Come si traduce promoter?
+                Quando si usa il test del chi quadro?|Fammi due domande sulla glicolisi|Fammi una domanda difficile sul ciclo di Calvin|Correggi il mio ragionamento: l'entropia diminuisce sempre
+                Analizza la figura 5|Commenta il grafico a pagina 12|Scrivi un tema sulla libertà|In quali appunti si parla di tautomeria?|In tre frasi, che cos'è un enzima?
+                Che voto prende chi sbaglia due domande?|Quante pagine ha il documento?|Scrivi una lettera di presentazione|Rifallo più corto|Continua
+                Summarize the results of the second experiment|Translate "chromatin" into Italian|Which tests were used in the study?|What does the summary at the end say about costs?
+                Is there a review of the literature in it?|Who is the author of the report?|Explain the notes on page 9''')
+        kinds = {k: [s.strip() for line in v.split('\n') for s in line.split('|')] for k, v in kinds.items()}
+        meaning = dict(bits=dict(parts=8000), short=dict(all=True), language=dict(parts=2500), all=dict(all=True), question=None)
+        out = iter(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(wish)));", [s for v in kinds.values() for s in v], True))
+        for kind, sentences in kinds.items():
+            for s in sentences:
+                with self.subTest(s): self.assertEqual(next(out), meaning[kind])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_pictures(self):
         """A model that sees gets the picture itself, and once more if it does not remember it. Others get what was recognised in it."""
         names = ['zerodram:%dx%d-%016x' % x for x in ((3, 4, 1), (5, 6, 2))]
