@@ -1,8 +1,8 @@
 """Rounds the experts of a layer of gpt-oss-20b so that all errors do the same harm, and tells the harm in texts that were not used. See oss.py and grad.py.
-MORE: a second folder like WORK with texts that are only to learn from"""
+MORE: a second folder like WORK with texts that are only to learn from. WIDE: a folder of wide.py with the inputs of many more texts, without gradients"""
 from oss import *
 START = 53  # words that all chats begin with
-BASE = dict(two=1, dA=.03, dB=.03, vA=.1, vB=.1, near=.3, prior=1000., own=1., ownA=16000., ownB=32000., lam=0., power=.5, price=1., cap=.5, most=7, zeros=1, second=.03, floor=1e-3, bias=1, refit=1, sort=1, batch=16, rows=48000)
+BASE = dict(two=1, dA=.03, dB=.03, vA=.1, vB=.1, near=.3, prior=1000., own=1., ownA=16000., ownB=32000., lam=0., power=.5, price=1., cap=.5, most=7, zeros=1, second=.03, floor=1e-3, bias=1, refit=1, sort=1, batch=16, rows=48000, wide=1., most_wide=60000)
 PART = 12000
 def options(words): o = dict(BASE); o.update({k: type(BASE[k])(float(v)) for k, v in (w.split('=') for w in words)}); return o
 def gram(x, w=None): x = x if w is None else x * w.sqrt()[:, None]; return x.T @ x
@@ -30,6 +30,18 @@ class Bench:
         self.c = c; self.best, self.share, score = (torch.cat(z) for z in zip(*(choose(a, x.float()) for x in c.split(50000)))); self.rank = torch.empty(R.n, E, dtype=torch.uint8, device=dev).scatter_(1, score.argsort(1, descending=True), torch.arange(E, dtype=torch.uint8, device=dev).expand(R.n, E)); self.groups = groups(self.best)
         g = R.load(f'g-{a.l}'); S = self.S = max(len(z) for z, _ in g); self.g = [torch.cat([z[s] for z, _ in g if len(z) > s]) for s in range(S)]; self.gs = [torch.cat([w[s] * (S / len(z))**.5 for z, w in g if len(z) > s]) for s in range(S)]; del g  # texts with fewer draws have them in the first ones, and larger
         lay = (R.t_learn & ~R.t_start).nonzero()[:, 0]; some = lay[torch.linspace(0, len(lay) - 1, 9000, device=dev).long()]; self.X = c[some].float(); self.LA = gram(self.X) / len(some); self.X = self.X[::3]; self.GG = self.spread(lay); self.GT = self.spread((R.t_test & ~R.t_start).nonzero()[:, 0])
+        self.wide = None
+        if 'WIDE' in os.environ and os.path.exists(f"{os.environ['WIDE']}/x-{a.l}.npy"):
+            p = os.environ['WIDE']; first = np.load(p + '/rows.npz')['first']; x, r = np.load(f'{p}/x-{a.l}.npy', mmap_mode='r'), torch.from_numpy(np.load(f'{p}/x-{a.l}-size.npy')).to(dev).float(); n = int(os.environ.get('WIDE_TEXTS', len(first) - 1)); self.w = torch.empty(int(first[n]), D, dtype=F16, device=dev); i = 0
+            while i < n:
+                j = max(i + 1, int(np.searchsorted(first[:n + 1], first[i] + 60000, side='right')) - 1); u, v = int(first[i]), int(first[j]); y = torch.from_numpy(np.array(x[u:v])).to(dev).float() * r[u:v, None]; y = y + Texts(np.diff(first[i:j + 1])).attend(a, y); self.w[u:v] = unit(y) * a.n2; i = j
+            late = torch.from_numpy(np.arange(first[n]) - np.repeat(first[:n], np.diff(first[:n + 1])) >= START).to(dev); best, share, _ = (torch.cat(z) for z in zip(*(choose(a, x.float()) for x in self.w.split(50000)))); self.wide = [(r[late[r]], share[r[late[r]], k[late[r]]]) for r, k in groups(best)]; log(f'layer {a.l}: {n} more texts, {len(self.w)} rows')
+    def others(self, e, most):
+        """The rows of an expert in the texts without gradients, and how much they count: one in the mean"""
+        if self.wide is None: return None
+        r, p = self.wide[e]
+        if len(r) > most: q = torch.randperm(len(r), generator=torch.Generator(dev).manual_seed(e), device=dev)[:int(most)]; r, p = r[q], p[q]
+        return (r, p / p.mean()) if len(r) > 50 else None
     def change(self, s, r):
         """How the logarithm of the share of a drawn word changes with the result of the layer in these rows"""
         g, z = self.g[s], self.gs[s]
@@ -56,7 +68,7 @@ class Bench:
         def expert(e, order): A, ab, B, bb = a.expert(e); k = columns_of(order); return A[:, k], ab[k], B[order], bb
         for i, e in enumerate(es):
             A, ab, B, bb = a.expert(e); r, p, m = self.rows(e, False, o['rows']); start = R.t_start[r]; t = ~start; many = float(m[t].sum()); use = float((p[t]**2 * m[t]).sum()) / R.answers[0]; one = max(many, 1); parts = torch.arange(len(r), device=dev).split(PART)
-            near = ((self.rank[:, e] >= TOP) & (self.rank[:, e] < 12) & R.t_learn & ~R.t_start).nonzero()[:, 0]; near = near[torch.randperm(len(near), generator=torch.Generator(dev).manual_seed(e), device=dev)[:6000]]; XN = self.c[near].float(); n = o['own'] * many, o['near'] * len(near), o['prior']; n1, n2, n3 = (x / sum(n) for x in n)
+            near = ((self.rank[:, e] >= TOP) & (self.rank[:, e] < 12) & R.t_learn & ~R.t_start).nonzero()[:, 0]; near = near[torch.randperm(len(near), generator=torch.Generator(dev).manual_seed(e), device=dev)[:6000]]; XN = self.c[near].float(); wd = self.others(e, o['most_wide']) if o['wide'] else None; n = o['own'] * many, o['near'] * len(near), o['prior'], o['wide'] * len(self.wide[e][0]) if wd else 0.; n1, n2, n3, n4 = (x / sum(n) for x in n)
             MY, sl, la, lb, k = torch.zeros(2 * H, 2 * H, device=dev), torch.zeros(2 * H, 2 * H, device=dev), torch.zeros(len(r), device=dev), torch.zeros(len(r), device=dev), 0; energy = torch.full((H,), 1e-12, device=dev)
             for q in parts:
                 y = self.c[r[q]].float() @ A + ab; u = t[q]; energy += (m[q][u] * p[q][u].square()) @ hidden(y[u]).square()
@@ -70,31 +82,38 @@ class Bench:
                 k = columns_of(order); A, ab, B, MY = A[:, k], ab[k], B[order], MY[k][:, k]  # units that need about the same bits stand together
             W[i] = A; columns(i, MY, o['vA']); M = n2 * gram(XN) / max(len(near), 1) + n3 * self.LA; first, ws = merged(R.t_same[r[start]], w[start] * n1 / one) if start.any() else (None, None); begin = r[start][first] if start.any() else r[start]
             for q in parts: u = q[t[q]]; M += gram(self.c[r[u]].float(), w[u]) * (n1 / one)
-            steps(i, M, self.c[begin].float() if len(begin) else None, ws); wbs = merged(R.t_same[r[start]], wb[start] * n1 / one)[1] if start.any() else None; guess[i] = float((W[i].square().mean(0).sqrt() / c[i]).log2().mean()); keep.append((r, p, m, w, wb, near, (n1 / one, n2, n3), use, many, order, begin, wbs, parts)); del sl, MY, M
+            if wd:
+                for q in torch.arange(len(wd[0]), device=dev).split(PART): M += gram(self.w[wd[0][q]].float(), wd[1][q]) * (n4 / len(wd[0]))
+            steps(i, M, self.c[begin].float() if len(begin) else None, ws); wbs = merged(R.t_same[r[start]], wb[start] * n1 / one)[1] if start.any() else None; guess[i] = float((W[i].square().mean(0).sqrt() / c[i]).log2().mean()); keep.append((r, p, m, w, wb, near, (n1 / one, n2, n3, n4), use, many, order, begin, wbs, parts, wd)); del sl, MY, M
         dear = guess + .25 > limit; stay = [i for i in range(N) if not dear[i]]; out = [dict(e=e, skip=True, use=keep[i][7], guess=guess[i]) for i, e in enumerate(es) if dear[i]]
         if len(stay) < N: es, keep, guess = [es[i] for i in stay], [keep[i] for i in stay], guess[stay]; N = len(es); W = W[stay]; U = U[stay]; V = V[stay] if o['two'] else None; c, v = c[stay], v[stay]
         if not N: return out
         bit = torch.full((N,), o['price'] * 4 / 3 * sg**2, device=dev); qa, ka, ea = settle(W, U, c, bit, V, None if o['two'] else 1 / v, o['most'], o['zeros']); ca, abs_ = c, [None] * N; W = V = v = None; W, V, c, v = new(H, D), new(D, D) if o['two'] else None, new(D), new(D)
         for i, e in enumerate(es):
-            r, p, m, w, wb, near, (n1, n2, n3), use, many, order, begin, wbs, parts = keep[i]; A, ab, B, bb = expert(e, order); ab2 = ab; t = ~R.t_start[r]
+            r, p, m, w, wb, near, (n1, n2, n3, n4), use, many, order, begin, wbs, parts, wd = keep[i]; A, ab, B, bb = expert(e, order); ab2 = ab; t = ~R.t_start[r]; far = [(wd[0][q], wd[1][q]) for q in torch.arange(len(wd[0]), device=dev).split(PART)] if wd else []
             if o['refit'] and many > 50:
                 fit = Fit()
                 for q in parts: X = self.c[r[q]].float(); fit.add(X @ qa[i].float(), X @ A + ab, w[q])
+                for q, u in far: X = self.w[q].float(); fit.add(X @ qa[i].float(), X @ A + ab, u * o['wide'])
                 ca[i], ab2 = fit.solve(ca[i])
             abs_[i] = ab2; A2 = qa[i].float() * ca[i]; C, G, h2 = 0, 0, None
             for q, w in [(r[q[t[q]]], n1 * wb[q[t[q]]]) for q in parts] + [(near, torch.full((len(near),), n2 / max(len(near), 1), device=dev)), (None, torch.full((len(self.X),), n3 / len(self.X), device=dev)), (begin, wbs)]:
                 if q is not None and not len(q): continue
                 if q is begin: M = G.clone()
                 X = self.X if q is None else self.c[q].float(); h, h2 = hidden(X @ A + ab), hidden(X @ A2 + ab2); C = C + h2.T @ (((h - h2) @ B) * w[:, None]); G = G + gram(h2, w)
+            for q, u in far: X = self.w[q].float(); h, h2 = hidden(X @ A + ab), hidden(X @ A2 + ab2); u = u * (n4 / len(wd[0])); C = C + h2.T @ (((h - h2) @ B) * u[:, None]); x = gram(h2, u); G += x; M += x if len(begin) else 0
+            if far and len(begin): h2 = hidden(self.c[begin].float() @ A2 + ab2)
             if not len(begin): M, h2 = G.clone(), None
             Q = G.double(); Q.diagonal().add_(o['second'] * M.diagonal().mean()); W[i] = B + torch.linalg.solve(Q, C.double()).float(); MG = sum(gram(self.change(s, r[u]) * p[u, None], m[u]) for s in range(S) for u in (q[t[q]] for q in parts)) / S / R.answers[0]
             columns(i, (MG * many + self.GG * use * o['ownB']) / (many + o['ownB']), o['vB']); steps(i, M, h2, wbs)
         qb, kb, eb = settle(W, U, c, bit, V, None if o['two'] else 1 / v, o['most'], o['zeros'])
         for i, e in enumerate(es):
-            r, p, m, w, wb, near, _, use, many, order, begin, wbs, parts = keep[i]; A, ab, B, bb = expert(e, order); ab2 = abs_[i]; t = ~R.t_start[r]
+            r, p, m, w, wb, near, _, use, many, order, begin, wbs, parts, wd = keep[i]; A, ab, B, bb = expert(e, order); ab2 = abs_[i]; t = ~R.t_start[r]
             if many > 50 and (o['refit'] or o['bias']):
                 fit = Fit(); A2, B2 = qa[i].float() * ca[i], qb[i].float()
                 for q in parts: X = self.c[r[q]].float(); fit.add(hidden(X @ A2 + ab2) @ B2, hidden(X @ A + ab) @ B + bb, wb[q])
+                if wd:
+                    for q in torch.arange(len(wd[0]), device=dev).split(PART): X = self.w[wd[0][q]].float(); fit.add(hidden(X @ A2 + ab2) @ B2, hidden(X @ A + ab) @ B + bb, wd[1][q] * o['wide'])
                 if o['refit']: c[i], bb = fit.solve(c[i])
                 else: y = fit.x / fit.s; bb = (y[1] - y[0] * c[i]).float()
             out.append(dict(e=e, qa=qa[i], ka=ka[i], ca=ca[i], ab=ab2, qb=qb[i], kb=kb[i], cb=c[i], bb=bb, harm=float(ea[i] + eb[i]) * .5e6, use=use, guess=guess[i]))
