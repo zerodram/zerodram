@@ -32,7 +32,7 @@ class Grams(Q.Grams):
         flat = torch.as_tensor(rows).flatten(); out = torch.empty(len(flat), Q.UNIT, dtype=torch.bfloat16); order = flat.argsort(); ends = torch.bincount(flat // self.size, minlength=len(self.names)).cumsum(0).tolist()
         def one(i):
             o = order[ends[i - 1] if i else 0:ends[i]]
-            if len(o): out[o] = self.files.far.raw(self.names[i])[flat[o] - i * self.size]
+            if len(o): out[o] = self.files.far.raw(self.names[i])[flat[o] - i * self.size] if i < int(os.environ.get('SHARDS', 1 << 30)) else 0  # SHARDS: for tests
         with concurrent.futures.ThreadPoolExecutor(4) as pool: list(pool.map(one, range(len(ends))))
         return out.view(*rows.shape, Q.UNIT)
 def names(i, linear): return [f'{P}layers.{i}.' + (f'linear_attn.{k}' if linear else f'self_attn.{k}') + '.weight' for k in (('in_proj_qkv', 'in_proj_z', 'out_proj') if linear else ('q_proj', 'k_proj', 'v_proj', 'o_proj'))]
