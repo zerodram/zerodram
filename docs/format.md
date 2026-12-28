@@ -209,6 +209,11 @@ what the model has computed for a token, and from the token that was chosen afte
 the gates, 256 experts and the one for all tokens. After `HybridFile` follows `ScoutFile` (`src/model.hpp`, 48 bytes): a matrix for the four branches that the model has after its last
 layer, one for the vector of the next token, what the inputs of both are multiplied with and what is then taken away, and the numbers that its 65,536 tokens have in the model.
 
+**The other kind of such a file**, for gpt-oss, is a network that guesses several tokens at once. It begins with `ZDFLARE1`. The first 4,096 bytes are
+`FlareFile` in `src/flare.hpp`: the size of the file, the shape of the network, which layers of the model it uses, how sure its guesses are, the digest of the
+model's file and its own one, and from byte 512 on a CRC-32C of every megabyte of the rest. The weights have 4 bits, in panels of 16 outputs, with a
+factor for every input and a step and a bias for every output. [scout.md](scout.md) says how it works.
+
 ## The eye
 
 `NAME.eyes` beside the file of a model lets it see pictures. The first 16,384 bytes are `EyeFile` in `src/eye.hpp`: the magic number `ZDEYES01`, the size of the file, the shape of the network, the three
