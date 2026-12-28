@@ -6,8 +6,8 @@ for w in words[:]:
     k, v = w.split('=')
     if k in more: more[k] = float(v); words.remove(w)
 o = options(words); R = Rows(); wide = Rows(os.environ['MORE']) if 'MORE' in os.environ else R; f = Files(); seen = dict(np.load(HERE + '/inputs.npz')); looks = 0; out = WORK + f'/out/{tag}'; os.makedirs(out, exist_ok=True); inside = np.flatnonzero(R.test); lens = np.diff(R.first)[::8]; T = Texts(lens); emb = f.raw('model.embed_tokens.weight'); x = emb[torch.from_numpy(R.ids[inside].astype('i8'))].float().to(dev); del emb; want = torch.from_numpy(np.load(WORK + '/end.npy', mmap_mode='r')[inside]); say = torch.from_numpy(R.say[inside])
-total, exact, every, last = 0, 0, [], Last(f); log(len(inside), 'rows to test with,', int(say.sum()), 'words of the model')
-def divergence(x): k = last.compare(want[say].to(dev), x[say.to(dev)]); return k
+total, exact, every = 0, 0, []; log(len(inside), 'rows to test with,', int(say.sum()), 'words of the model')
+def divergence(x): k = Last(f).compare(want[say].to(dev), x[say.to(dev)]); return k
 for l in range(L):
     a = Layer(f, l); res = []; saved = {}; mine = 0; b = Bench(a, wide) if more['experts'] and l >= more['first'] else None
     for i in range(0, E if b else 0, o['batch']):
