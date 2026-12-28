@@ -2,7 +2,7 @@
 first messages of oasst2 (Apache-2.0) in eight languages. OUT: ids, first (where every text begins), prompt (tokens before the answer), kind"""
 from oss import *
 from tokenizers import Tokenizer
-out, most = sys.argv[1], int(sys.argv[2]); BATCH = int(sys.argv[3]) if len(sys.argv) > 3 else 80; LONG = 600; ROOM = 900; rng = np.random.default_rng(11)
+out, most = sys.argv[1], int(sys.argv[2]); BATCH = int(sys.argv[3]) if len(sys.argv) > 3 else 72; LONG = 550; ROOM = 800; rng = np.random.default_rng(11)
 tok = Tokenizer.from_file(MODEL + '/tokenizer.json'); enc = lambda s: tok.encode(s, add_special_tokens=False).ids; STOP = set(enc('<|return|><|call|>'))
 FIRST = '<|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.\nKnowledge cutoff: 2024-06\n\nReasoning: %s\n\n# Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|>'
 ORDERS = ['Rispondi in italiano.', 'Rispondi in modo breve.', 'Do not use emojis.', 'Answer in the language of the user. Be precise and brief.', 'Sei un tutor paziente: spiega passo per passo.', 'You are a senior engineer. Give complete code.', 'Usa tabelle quando servono, niente emoji.']
@@ -15,7 +15,7 @@ def oasst():
     for lang, n in dict(it=60, en=90, es=40, fr=40, de=40, ru=30, zh=30, **{'pt-BR': 20}).items(): x = d[d.lang == lang].text.tolist(); x = [t for t in dict.fromkeys(x) if 12 < len(t) < 1500]; got += [x[i] for i in rng.permutation(len(x))[:n]]
     return got
 Q = [(q, 'own') for q in own]; more = [(q, 'oasst') for q in oasst()]; log(len(own), 'own questions,', len(more), 'others'); Q = [x for i, x in enumerate(Q)] + more; Q = [Q[i] for i in rng.permutation(len(Q))]; levels = ['none', 'low', 'medium']
-todo = [(prompt(q, levels[(i + i // 3) % 3], ORDERS[rng.integers(len(ORDERS))] if rng.random() < .3 else None), k) for i, (q, k) in enumerate(Q)]; todo = [(p, k) for p, k in todo if len(p) < 300]; todo.reverse()
+todo = [(prompt(q, levels[(i + i // 3) % 3], ORDERS[rng.integers(len(ORDERS))] if rng.random() < .3 else None), k) for i, (q, k) in enumerate(Q)]; todo = [(p, k) for p, k in todo if len(p) < ROOM - LONG]; todo.reverse()
 f = Files(); layers = [Layer(f, l) for l in range(L)]; emb = f.raw('model.embed_tokens.weight'); last = Last(f)
 for a in layers:
     for x in 'qkvo': a.W[x] = a.W[x].half()

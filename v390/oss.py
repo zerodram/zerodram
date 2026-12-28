@@ -1,6 +1,7 @@
 """gpt-oss-20b as it was published, on one graphics card with 16 GB: one layer after the other for all texts at once, forwards and backwards; and what
 rounds its experts. Matrices are [inputs, outputs]; the first matrix of an expert has 16 gates and 16 of what they multiply in turn, as in the engine."""
 import ctypes, glob, json, math, os, struct, subprocess, sys, time
+os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True'); os.environ.setdefault('PYTORCH_ALLOC_CONF', 'expandable_segments:True')
 import numpy as np, torch
 D = H = 2880; HD, HE, KV, E, TOP, L = 64, 64, 8, 32, 4, 24; EPS, WINDOW = 1e-5, 128; VOCAB = 201088
 F32, F16 = torch.float32, torch.float16; dev = torch.device('cuda'); HERE = os.path.dirname(os.path.abspath(__file__)); WORK = os.environ.get('WORK', '/content/w'); MODEL = os.environ.get('MODEL', '/content/m')
