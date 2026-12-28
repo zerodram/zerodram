@@ -945,3 +945,17 @@ Now it takes the sentence apart: does it order something to be made, of the whol
 Without thoughts after the words for thoughts: 16 of 16, 1,878 tokens instead of 2,328. In the app with a manual of 250 pages the first thought comes after .8 s, before it was 3 minutes.
 
 **The time for reading (`bench/million.py` on v380)**: 560 tokens/s at the beginning, with 1.2 million tokens half as fast: n / 560 × (1 + n / 2.4e6) s fits all marks from 35,000 to a million within 4%.
+
+**3.8.0 is out (28 December, 08:31).** Merge 6e7cd30, 19 of 19 checks. Normal answers of 260-300 tokens, automatic power, each from a cool chip: 3.8.0 40.4, 42.5, 34.4, 42.0, 39.3, 38.6 tokens/s,
+3.7.0 35.9, 39.7, 41.5, 40.5, 38.9.
+
+## After 3.8: where the seconds go before the first word
+
+- **A question in another language than the text** waited 8.5 s: 3.5 s for the other words (60 tokens at most), 4.6 s for the passages. Branch `v381` asks for the words while the question is being written:
+  6.0 s with Enter at once, 3.8 s with a pause of three seconds, 7.1 s if the first words say little ("Come faccio a cercare all'..."). To do: leave out words like *faccio, senza, uno, all* (`quiz2.py` tells
+  whether the search for passages suffers), and a test.
+- **Some passages after 91,000 tokens** (`tail.py`): 20 new tokens .8 s, 253 2.3 s, 452 2.9 s, 871 3.6 s, 2,059 4.9 s, 4,129 7.5 s. Not the disk: with 11.5 GB instead of 8.59 a third less is read and the time stays.
+  The disk gives 3.45 GB/s to two readers of whole experts, more readers bring nothing (`io/wide.cpp`).
+- **The memory of the neural engine** goes back 50 ms after a text, and macOS needs 1 to 3 s to take it. A text that comes meanwhile waits in `Bridge::kept()`. The page sends long files in blocks with a small pause, so
+  every block waits .7 to 1.5 s. With `moment.patch` (the memory stays for two seconds, or until an answer begins) blocks are read 6 % faster (605-631 against 577-586 tokens/s), but a question in the middle of the
+  reading gets its first word no sooner (3.2 to 5.0 s against 3.3 to 3.7 s). Not in the engine yet.

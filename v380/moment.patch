@@ -1,0 +1,67 @@
+diff --git a/src/bridge.hpp b/src/bridge.hpp
+index 50a67f8..fab103c 100644
+--- a/src/bridge.hpp
++++ b/src/bridge.hpp
+@@ -80,8 +80,9 @@ public:
+     static int roomy(int rows) { return rows <= BLOCK ? BLOCK : rows <= 2 * BLOCK ? 2 * BLOCK : FULL; }
+ 
+     // A text that uses the engine, one at a time. It needs bytes(room) in place of experts, for sheets with this room and for the
+-    // rest. They stay here for a moment after it, because its next part may follow, and because the system needs a second to take
+-    // the memory of the sheets back. So a short text uses the ones of a long one that are still here.
++    // rest. They stay here for a moment after it, because its next part may follow, and because the system needs a second or two to
++    // take the memory of the sheets back. So a short text uses the ones of a long one that are still here. If an answer begins, they
++    // go at once: that needs the experts.
+     class Text {
+     public:
+         template <class Fn> Text(Bridge& b, Purse* from, int rows, Fn&& need, const int32_t* cancel) : way(b), alone(b.text) {
+@@ -126,6 +127,13 @@ public:
+         change.wait(g, [&] { return stage < GOES; });
+         return owed;
+     }
++    // Passes without the engine have begun, so an answer is being written.
++    void apart() {
++        std::lock_guard<std::mutex> g(lock);
++        if (stage != RESTS) return;
++        stage = GOES;
++        change.notify_all();
++    }
+     // For somebody who needs these bytes: waits until the system has them back. False: there are none.
+     bool leaves() {
+         std::unique_lock<std::mutex> g(lock);
+@@ -377,7 +385,7 @@ private:
+             const auto news = [&, now = stage] { return over || !queue.empty() || stage != now; };
+             bool late = stage == GOES;
+             if (stage == RESTS)
+-                late = !change.wait_until(g, since + std::chrono::milliseconds(50), news);
++                late = !change.wait_until(g, since + std::chrono::milliseconds(MOMENT), news);
+             else if (!late)
+                 change.wait(g, news);
+             if (late) leave(g);
+@@ -403,6 +411,7 @@ private:
+     std::chrono::steady_clock::time_point again, since; // when it may work after a failure, when the last text was done
+     enum Stage { FREE, WORKS, RESTS, GOES, LEAVES } stage = FREE;
+     std::mutex text;
++    static constexpr int MOMENT = 2000;      // milliseconds
+     static constexpr size_t OWN = 40 << 20;  // the system's libraries need this from the first text on,
+     static constexpr size_t BUSY = 64 << 20; // and this as long as there is one, in place of it
+     Purse* lender = nullptr;
+@@ -420,6 +429,7 @@ public:
+         using Failure::Failure;
+     };
+     bool idle() { return true; }
++    void apart() {}
+     static constexpr int BLOCK = 1024;
+     static std::shared_ptr<Bridge> make() { return nullptr; }
+     bool leaves() { return false; }
+diff --git a/src/engine.cpp b/src/engine.cpp
+index 831af14..acb4b29 100644
+--- a/src/engine.cpp
++++ b/src/engine.cpp
+@@ -1469,6 +1469,7 @@ int zd_run_states(const zd_lane* v, const int32_t* parent, float* const* states,
+         zd_model* m = v[0].session->m;
+         try {
+             Lease z(m);
++            if (m->way) m->way->apart();
+             if (m->shape)
+                 branched(*m, *z)->lanes(v, n, states);
+             else

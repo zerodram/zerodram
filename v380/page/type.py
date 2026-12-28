@@ -16,6 +16,7 @@ note('read');
 for (const q of %s) {
   $('text').focus(); const t0 = performance.now();
   for (const letter of q) { $('text').value += letter; $('text').oninput(); await pause(1000 / 7); }
+  await pause(1000 * %s);
   note('typed', q, JSON.stringify(early?.parts.filter(p => p.best).map(p => [p.ids?.length, !!p.again])), !!early?.run, 'words', early?.words);
   const enter = performance.now(), since = () => +((performance.now() - enter) / 1000).toFixed(2); $('ask').requestSubmit(); await soon();
   let n = null, spoken = 0; while (since() < 40) { n = [...live.keys()][0] || n; if (n?.text && !spoken) spoken = since(); if (n && !live.size) break; await soon(); }
@@ -23,7 +24,7 @@ for (const q of %s) {
   note('answer', JSON.stringify({first: spoken, all: since(), given: up.parts?.filter(p => p.best).map(p => [p.ids?.length, p.again ? 'again' : 'best']), text: up.parts?.filter(p => p.again).map(p => script(p.file, p.ids)[0].slice(0, 80))}), n?.text.slice(0, 500));
   await pause(1000);
 }
-return JSON.stringify(out);''' % json.dumps(Q)
+return JSON.stringify(out);''' % (json.dumps(Q), os.environ.get('PAUSE', '0'))
 r = subprocess.run(['perl', '-e', 'alarm 112; exec @ARGV', app + '/Contents/MacOS/ZeroDRAM', '--picture', S + '/t/mega/page/type.png', JS], capture_output=True, text=True, env={**os.environ, 'ZERODRAM_OPEN': file, 'ZERODRAM_CACHE': cache, 'ZERODRAM_FOLDER': S + '/t/pair/models'})
 try:
     for l in json.loads(r.stdout): print(*l)
