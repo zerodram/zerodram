@@ -1048,3 +1048,46 @@ and 2.5 GB; one block 203 and 1.85 GB. It is one block now. A layer has 484 mill
 **Layers with a window** give back their old records (`zd_session::trim`): 26.6 -> 6.7 KB a token for Muse Glimmer in long conversations. What stays: the last window + 1,024 tokens, and the same before the place where the last answer began.
 
 **What I removed from the Mac**: 776 files of my own experiments, 71 GB by their names, 41 GB on the disk: old tables of n-grams, statistics, clones. All of them can be computed again.
+
+# A finer table of n-grams for Qwen4 is not worth its place (Dec 29, 05:28)
+
+`v390/qwen/harm.py`: our file reads 16 texts of 256 tokens (six answers of Qwen4 itself, two each: Italian, code, pages, public code, public talk), and only the 48,882 rows of the table that they use are exchanged. Everything else is the file of
+today. Divergence from the run with the original rows, same first word, loss of the text:
+
+| rows | share of the energy that is lost, in these texts | states differ by | divergence | same first word | loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| original | 0 | 0 | 0 | 1 | 1.4616 |
+| 3 bits (7.68 GB) | .0224 | .031 | .0240 | .943 | 1.4737 |
+| 2 bits (5.12 GB) | .0787 | .044 | .0367 | .932 | 1.4601 |
+| 1.5 bits, rounded once more (3.84 GB) | .1519 | .058 | .0507 | .923 | 1.4765 |
+| 1.5 bits, those of the file | .15 | .111 | .1139 | .890 | 1.4446 |
+
+- The file is best with its own rows: the layers after them were fitted while these errors were there. With the original rows it is no better, in no kind of text but the pages (2.19 against 2.22).
+- Errors of the table grow into the answers slowly: a seventh of the energy (3 bits for 1.5) halves the divergence. So of the .24 that the whole file has, 2 bits could take away about .014 and 3 bits .027, if all layers were fitted again,
+  for 1.3 and 3.8 GB more on the disk. The bits are worth more in the layers.
+
+# Blocks without the trellis for matrices that every token needs (Dec 29, 05:28)
+
+`v390/joint/weigh.py`: all products of a pass, once with the blocks of the file, once with blocks of the same widths that have all their bits (random numbers, a fifth of them with a bit more, so that the error would be the same). Four layers of the
+shape of Muse Glimmer, 2.39 bits stored, a cool MacBook Air M4, ten threads:
+
+| rows | trellis, ms | GB/s | all bits, ms | GB/s |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 7.27 | 79 | 6.0 to 6.2 | 101 to 104 |
+| 2 | 9.15 | 63 | 6.5 | 96 |
+| 4 | 15.5 | 37 | 11.6 | 54 |
+| 8 | 24.5 | 23 | 22.4 | 28 |
+
+With one row the memory is the limit now (about 105 GB/s), no longer the arithmetic.
+
+The same with the matrices of Qwen4 that every token needs (1.17 GB, 5.52 bits stored; a joint block has 8 bits at most, so the 0.2 bits more for the same error are lost to the blocks of 9 to 13 bits, and the size stays the same):
+
+| rows | trellis, ms | all bits, about the same size, ms | all bits, one more for every weight (1.32 GB), ms |
+| ---: | ---: | ---: | ---: |
+| 1 | 13.2 to 14.6 | 12.7 | 13.9 |
+| 2 | 14.4 | 13.2 | 14.4 |
+| 3 | 19.5 | 16.2 | 17.1 |
+| 4 | 21.8 | 17.7 | 18.5 |
+
+- Here the memory is the limit even with one row (81 to 92 GB/s), so the blocks bring less than in a file with 2.4 bits: 3 to 4 ms of a pass with three or four words, about a millisecond of the others.
+- The last column could be made from the file of today without any loss when it is opened (bit 1 written down instead of following from its neighbours), at the price of .15 GB of memory.

@@ -1,0 +1,138 @@
+--- /private/tmp/claude-501/s/054643510231/scratchpad/big/muse/src/engine.cpp	2026-12-29 05:27:27
++++ src/engine.cpp	2026-12-29 05:22:32
+@@ -928,9 +928,7 @@
+                 if (!sight(int(i)) == all) place[i] = std::exchange(segment, segment + widths[i]);
+             if (all) lasting = segment;
+         }
+-        most = 0;
+-        for (const size_t n : widths) most = std::max(most, n);
+-        usual = most;
++        for (const size_t n : widths) most = usual = std::max(most, n);
+     }
+     if (deep4) shape.reset(new PastShape(*this));
+     if (mixed) shape.reset(new FlowShape(*this, threads));
+@@ -1985,3 +1983,124 @@
+     return 0;
+ }
+ }
++
++// EXPERIMENT: how long the products of all matrices of a pass take, as they are in the file (way 0), and with blocks that have all their bits, whose numbers are
++// random (way 1: so many have a bit more as `more` says).
++#include "joint.hpp"
++#include <random>
++namespace {
++struct Copy {
++    std::vector<uint8_t> all;
++    std::vector<std::vector<uint32_t>> at;
++    std::vector<Tree> tree;
++};
++void convert(const std::vector<const Tree*>& from, double more, Copy& to) {
++    std::mt19937_64 rng(1);
++    std::uniform_real_distribution<double> u;
++    size_t room = 0;
++    for (const Tree* t : from) room += size_t(t->panels) * size_t(t->k) * R; // more than enough: 8 bits
++    to.all.resize(room);
++    size_t at = 0;
++    for (const Tree* t : from) {
++        std::vector<uint32_t> place;
++        for (int p = 0; p < t->panels; p++) {
++            at = (at + 15) / 16 * 16 + 128;
++            place.push_back(uint32_t(at / 16));
++            const uint8_t* q = t->base + size_t(t->grid[p]) * 16;
++            for (int first = 0; first < t->k / 4; first += SECTION) {
++                const uint16_t* count = reinterpret_cast<const uint16_t*>(q);
++                const uint8_t* group = q + 2 * KINDS;
++                int n = 0, size = 0;
++                std::vector<std::pair<int, int>> b;
++                for (int i = 0; i < KINDS; i++)
++                    for (int c = 0; c < count[i]; c++, n++) {
++                        const Kind k = KIND[i];
++                        size += k.bits - 1;
++                        const int bits = std::clamp(k.bits - 1 + (u(rng) < more), 1, k.by == 2 ? 8 : 7);
++                        b.push_back({k.by == 2 ? bits - 1 : bits + 7, group[n]});
++                    }
++                q = group + (n + 15) / 16 * 16 + size_t(size) * 16;
++                std::sort(b.begin(), b.end());
++                uint16_t* const c = reinterpret_cast<uint16_t*>(&to.all[at]);
++                std::fill_n(c, KINDS, uint16_t(0));
++                for (auto& x : b) c[x.first]++;
++                at += 2 * KINDS;
++                for (auto& x : b) to.all[at++] = uint8_t(x.second);
++                at = (at + 15) / 16 * 16;
++                size_t need = 0;
++                for (auto& x : b) need += size_t(Joint::kind(x.first).bits) * 16;
++                for (size_t i = 0; i < need; i += 8) {
++                    const uint64_t v = rng();
++                    std::memcpy(&to.all[at + i], &v, 8);
++                }
++                at += need;
++            }
++        }
++        to.at.push_back(std::move(place));
++        Tree x = *t;
++        x.joint = true;
++        to.tree.push_back(x);
++    }
++    to.all.resize(at);
++    to.all.shrink_to_fit();
++    for (size_t i = 0; i < to.tree.size(); i++) {
++        to.tree[i].base = to.all.data();
++        to.tree[i].grid = to.at[i].data();
++    }
++}
++} // namespace
++extern "C" __attribute__((visibility("default"))) int zd_weigh(zd_model* m, int way, double more, int rows, int laps, double* out) {
++    std::vector<const Tree*> all;
++    for (auto& l : m->hybrid)
++        for (auto& x : l.m)
++            if (x.t.panels) all.push_back(&x.t);
++    if (m->hybrid.empty())
++        for (auto& l : m->l)
++            for (auto& x : l.m)
++                if (x.t.panels) all.push_back(&x.t);
++    Copy copy;
++    if (way) {
++        convert(all, more, copy);
++        for (size_t i = 0; i < all.size(); i++) all[i] = &copy.tree[i];
++    }
++    double bytes = 0, weights = 0;
++    int widest = 0;
++    for (const Tree* t : all) {
++        widest = std::max(widest, t->k);
++        weights += double(t->k) * t->panels * R;
++        for (int p = 0; p < t->panels; p++)
++            if (way)
++                blocks<Joint>(*t, p, [&]<int B, int T>(int, const uint8_t*, int n, const uint8_t*) { bytes += n * 16. * B; });
++            else
++                blocks<Grid>(*t, p, [&]<int B, int T>(int, const uint8_t*, int n, const uint8_t*) { bytes += n * 16. * (B - 1); });
++    }
++    std::mt19937 rng(2);
++    std::vector<int8_t> x(size_t(rows) * size_t(widest)), rest(size_t(widest) + 64);
++    for (auto& v : x) v = int8_t(int(rng() % 255) - 127);
++    std::vector<int32_t> sum(size_t(rows) * size_t(widest / 4));
++    std::vector<Row> row;
++    for (int r = 0; r < rows; r++) {
++        for (int g = 0; g < widest / 4; g++)
++            for (int i = 0; i < 4; i++) sum[size_t(r * widest / 4 + g)] += x[size_t(r * widest + 4 * g + i)];
++        row.push_back({&x[size_t(r * widest)], rest.data(), &sum[size_t(r * widest / 4)]});
++    }
++    Lease z(m);
++    std::vector<double> t;
++    for (int lap = 0; lap < laps; lap++) {
++        const auto a = std::chrono::steady_clock::now();
++        for (const Tree* w : all)
++            z->pool.run(w->panels, [&](int p, int) {
++                alignas(16) int32_t acc[FEW * R];
++                grid_dot(*w, p, rows, row.data(), acc);
++                static std::atomic<int> sink;
++                sink.store(acc[3], std::memory_order_relaxed);
++            });
++        t.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count());
++    }
++    std::sort(t.begin(), t.end());
++    out[0] = t[t.size() / 2];
++    out[1] = bytes;
++    out[2] = weights;
++    out[3] = t[0];
++    return 0;
++}
