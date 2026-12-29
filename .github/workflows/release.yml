@@ -1,0 +1,62 @@
+# The files for download. GitHub's computers make them from the source of a version, and certify that they did. Everybody can check a file that way:
+#   gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write # for the certificate
+  attestations: write
+jobs:
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./app.sh dist && ditto -c -k --norsrc --noextattr --keepParent dist/ZeroDRAM.app ZeroDRAM-mac.zip
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ZeroDRAM-mac.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: ZeroDRAM-mac.zip
+  linux: # for systems from 2022 on
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
+    env:
+      CXX: g++-12
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          ./build.sh made/ZeroDRAM -static-libstdc++ -static-libgcc && ldd made/ZeroDRAM/zerodram
+          rm made/ZeroDRAM/libzerodram.so && cp LICENSE NOTICE README.md README.it.md made/ZeroDRAM
+          tar czf ZeroDRAM-linux-$(uname -m).tar.gz -C made ZeroDRAM
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ZeroDRAM-linux-*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.os }}
+          path: ZeroDRAM-linux-*.tar.gz
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          install: mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-lld
+      - run: ./build.sh made/ZeroDRAM && rm made/ZeroDRAM/libzerodram.dll && cp LICENSE NOTICE README.md README.it.md made/ZeroDRAM
+        shell: msys2 {0}
+      - run: ./made/ZeroDRAM/zerodram.exe version && Compress-Archive made/ZeroDRAM ZeroDRAM-windows.zip
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ZeroDRAM-windows.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: ZeroDRAM-windows.zip
