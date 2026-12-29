@@ -1027,7 +1027,19 @@ def compress(files, S, train, test, names, o):
     CH, PART = chunks(Nt, 16 * T) + [slice(Nt + t.start, Nt + t.stop) for t in chunks(N - Nt, 16 * T)], 1 << 15
     unit = lambda imp: .5 / imp.sqrt()
 
-    for i, L in Loader(files, net, range(count)):
+    # An interrupted run goes on from the states that it has kept, if nothing else has changed since then.
+    begin, same = 0, {k: v for k, v in vars(o).items() if isinstance(v, (int, float)) and k != 'every'}
+    same |= {k: os.stat(k).st_mtime_ns for k in (o.data, o.statistics)}
+    if o.states and os.path.exists(o.states):
+        old = torch.load(o.states, mmap=True)
+        if old['same'] == same:
+            begin, rate.sums = old['layer'], old['sums']
+            X.copy_(old['X'])
+            Y.copy_(old['Y'])
+            log(f'goes on with layer {begin}')
+        del old
+
+    for i, L in Loader(files, net, range(begin, count)):
         tick = time.time()
         if dev == 'cuda':
             torch.cuda.reset_peak_memory_stats()
@@ -1179,6 +1191,8 @@ def compress(files, S, train, test, names, o):
         weight /= weight[:Nt].mean()
         for part, mm in zip(parts, ms):
             got, hs = [], []
+            # The activations are kept for the second use, but not those of an ordinary layer, or of experts that nearly every token takes.
+            keeps = L.R is not None and sum(len(rows[e][0]) for e in range(part.start, part.stop)) * w < 1 << 29
             for e in range(part.start, part.stop):
                 row, slot = rows[e]
                 M, D = L.m(e), L.d(e)
@@ -1188,7 +1202,7 @@ def compress(files, S, train, test, names, o):
                     r, g = row[t], share[row[t], slot[t]]
                     v, k = mm(zy(r), e - part.start), r < Nt
                     y, v = zx(r[k]) @ M, gated(v)
-                    hs[-1].append(v if L.R is not None else None)  # those of an ordinary layer are too many
+                    hs[-1].append(v if keeps else None)
                     r, g, v = r[k], g[k], v[k]
                     m.add(v, torch.cat([gated(y), left[r] * g[:, None]], 1), g.square() * weight[r])
                 a, b, mu, my = m.moments()
@@ -1242,6 +1256,11 @@ def compress(files, S, train, test, names, o):
             log(f'layer {i}: {rate} | error {d.mean():.4f} new text {new[~asks].mean():.4f} exam '
                 f'{new[asks].mean():.4f} same experts {agree:.3f} | '
                 f'{asked:.2f} per token | {time.time() - tick:.1f} s, {torch.cuda.max_memory_allocated() / 1e9:.1f} GB')
+        if o.states and (i + 1) % o.every == 0 and i + 1 < count:
+            if out:
+                out.last.result()  # all layers before are on the disk
+            torch.save(dict(same=same, layer=i + 1, sums=rate.sums, X=X.cpu(), Y=Y.cpu()), o.states + '.part')
+            os.replace(o.states + '.part', o.states)
     bits, weights = rate.total()
     log(f'{bits / 8e9:.3f} GB for {weights / 1e9:.2f} billion weights, {bits / weights:.3f} bits for each, '
         f'{time.time() - start:.0f} s')
@@ -1372,7 +1391,8 @@ def main(kind=Files, description=__doc__, **defaults):
     p.add_argument('--tests', type=int, default=4, help='texts of every kind for the test')
     p.add_argument('--after', type=int, default=0, help='compare: not the first texts of every kind')
     p.add_argument('--exam', type=int, default=96, help='texts with exam questions for the test')
-    p.add_argument('--every', type=int, default=6, help='layers between tests')
+    p.add_argument('--every', type=int, default=6, help='layers between tests, and between the states that are kept')
+    p.add_argument('--states', help='run: file for the states between two layers. The same command goes on from there after an interruption')
     p.add_argument('--parts', help='folder for finished layers')
     p.add_argument('--tune', help='folder for what tune.py needs')
     p.add_argument('--keep', help='file for the last states of the test texts, see check.py')

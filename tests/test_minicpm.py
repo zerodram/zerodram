@@ -127,8 +127,16 @@ class Compressor(unittest.TestCase):
                                                env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name)).stdout
             data = '--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96
             run('statistics', folder, *data, '--rows', 32)
-            said = run('run', folder, *data, '--rows', 64, '--parts', folder / 'parts', *STEPS, '--cache', 8, '--prior', 16)
+            whole = ('run', folder, *data, '--rows', 64, '--parts', folder / 'parts', *STEPS, '--cache', 8, '--prior', 16, '--every', 3, '--states',
+                     folder / 'states.pt')
+            said = run(*whole)
             print(said)
+            # One that was interrupted goes on, and writes the same files.
+            files = {path.name: path.read_bytes() for path in (folder / 'parts').iterdir()}
+            for path in (folder / 'parts').glob('3.*'):
+                path.unlink()
+            self.assertIn('goes on with layer 3', run(*whole))
+            self.assertEqual(files, {path.name: path.read_bytes() for path in (folder / 'parts').iterdir()})
             run('join', folder, '--parts', folder / 'parts', '--out', folder / 'm.zdram', '--positions', 1024)
             again = run('compare', folder, *data[:2], '--length', 96, '--file', folder / 'm.zdram')
             print(again)
