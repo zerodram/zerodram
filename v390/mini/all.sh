@@ -24,6 +24,6 @@ made
 [ -f $W/mini.zdram ] || { step join; python3 minicpm.py join $O --parts $W/parts --out $W/mini.tmp && mv $W/mini.tmp $W/mini.zdram; keep mini.zdram; }
 [ -f $W/mini.scout ] || { step predictor; python3 spark.py $W/mini.zdram $M-DSpark $W/statistics.pt $W/texts.npz $W/scout.tmp $M && mv $W/scout.tmp $W/mini.scout; keep mini.scout; }
 only
-[ -f $W/mini.sieve ] || { step sieve; mkdir -p $W/tok; for f in tokenizer.json tokenizer_config.json chat_template.jinja; do curl -sfL -o $W/tok/$f https://huggingface.co/$M/resolve/main/$f; done; python3 $L/words.py $W/texts.npz $W/mini.i32 $W/tok/tokenizer.json; python3 sieve.py $W/mini.zdram $W/sieve.tmp $W/mini.i32 && mv $W/sieve.tmp $W/mini.sieve; keep mini.sieve; }
+[ -f $W/mini.sieve ] || { step sieve; mkdir -p $W/tok; for f in tokenizer.json tokenizer_config.json chat_template.jinja; do curl -sfL -o $W/tok/$f https://huggingface.co/$M/resolve/main/$f; done; python3 $L/words.py $W/texts.npz $W/mini.i32 $W/tok/tokenizer.json; python3 sieve.py $W/mini.zdram $W/new.sieve $W/mini.i32 && mv $W/new.sieve $W/mini.sieve; keep mini.sieve; }
 [ -f $W/exam.jsonl ] || { step exam; bash $L/exam.sh $W/mini.zdram $W/exam.tmp && mv $W/exam.tmp $W/exam.jsonl; keep exam.jsonl; }
 wait; step done; ls -l $W/mini.{zdram,scout,sieve}; sha256sum $W/mini.{zdram,scout,sieve}
