@@ -439,7 +439,7 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
             std::atomic<bool> bad{false};
             z->pool.run(h.pieces, [&](int i, int) {
                 try {
-                    std::vector<uint8_t> own;
+                    std::vector<uint8_t> record;
                     const uint8_t* p;
                     size_t n, at;
                     if (const size_t k = size_t(i); k < states) {
@@ -453,15 +453,15 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
                     } else {
                         const size_t b = first + k - others;
                         n = b < less ? m.lasting : each;
-                        own.resize(n);
-                        if (s.past) s.past->save(int(b), own.data());
-                        uint8_t* to = own.data();
+                        record.resize(n);
+                        if (s.past) s.past->save(int(b), record.data());
+                        uint8_t* to = record.data();
                         for (int l = 0; l < int(m.h.layers) && !s.past; l++) {
                             if (b < less && m.sight(l)) continue;
                             s.fetch(l, int(b), 0, m.width(l), to);
                             to += m.width(l);
                         }
-                        p = own.data();
+                        p = record.data();
                         at = place.size() * one + other.place.size() + upto(b - first, less);
                     }
                     sum[size_t(i)] = crc32c(p, n);

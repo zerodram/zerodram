@@ -123,7 +123,7 @@ class Flash(unittest.TestCase):
         dim = len(m['norm'])
         n = spark.Net(Sparks(seed, dim, **net)) if second else flash.Net(Source(seed, dim, **net))
         n.empty, n.spot, n.size, n.first, n.raw = torch.tensor(rng.normal(size=dim), dtype=torch.float), rng.permutation(dim), np.exp(.3 * rng.normal(size=dim)), .5, 1.7
-        n.cap = (shape.get('muse') or dict(cap=0))['cap']
+        n.cap = (shape.get('muse') or {}).get('cap', 0)
         for names in [n.WHOLE, n.GATE] + [x for l in range(n.count) for x in n.names(l)]:
             if names[0] not in n.fixed:
                 n.rounded[names[0]] = flash.round_off(n.weights(names))[0]

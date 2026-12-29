@@ -83,6 +83,11 @@ a word that is a token stays whole. For its tokens this is the same as merges in
 merge reaches. The section has these as whole words. We compared 1.1 million tokens with the original: real texts, every character of
 Unicode and every token.
 
+MiniCPM 5 is again of the kind with merges, but up to three digits belong together there, counted from the left, and a space does not join them. Its original
+gives the first numbers to names such as `<s>`. Here the names come last, so every token has another number than in the original: `from_minicpm` in
+`python/zerodram/text.py` returns the new ones, too. 6,959 texts in many languages, programs, calculations and strings of strange characters, 4.9 million letters, become the same tokens as with
+the published tokenizer.
+
 ## Large models
 
 Format 7 is for models of the Qwen3 type, with and without experts, and format 10, described at the end of this section, for relatives such as gpt-oss. The numbers are for Qwen3-30B-A3B: 48 layers with 128 experts
@@ -246,10 +251,12 @@ what the model has computed for a token, and from the token that was chosen afte
 the gates, 256 experts and the one for all tokens. After `HybridFile` follows `ScoutFile` (`src/model.hpp`, 48 bytes): a matrix for the four branches that the model has after its last
 layer, one for the vector of the next token, what the inputs of both are multiplied with and what is then taken away, and the numbers that its 65,536 tokens have in the model.
 
-**The other kind of such a file**, for gpt-oss, is a network that guesses several tokens at once. It begins with `ZDFLARE1`. The first 4,096 bytes are
+**The other kind of such a file** is a network that guesses several tokens at once. It begins with `ZDFLARE1` for gpt-oss, and with `ZDFLARE2` for Muse Glimmer and MiniCPM 5. The first 4,096 bytes are
 `FlareFile` in `src/flare.hpp`: the size of the file, the shape of the network, which layers of the model it uses, how sure its guesses are, the digest of the
 model's file and its own one, and from byte 512 on a CRC-32C of every megabyte of the rest. The weights have 4 bits, in panels of 16 outputs, with a
-factor for every input and a step and a bias for every output. [scout.md](scout.md) says how it works.
+factor for every input and a step and a bias for every output. [scout.md](scout.md) says how it works. A file of the second kind has `FlashFile` behind `FlareFile`, two tables that say how well a token
+follows another one, and a checksum of every two megabytes. The number `next` there says what a place guesses: the token that belongs there (Muse Glimmer), or the one after it (MiniCPM 5), so that the place of the last
+token guesses, too.
 
 ## The eye
 
