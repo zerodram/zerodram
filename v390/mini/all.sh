@@ -14,6 +14,7 @@ if [ ! -f $W/mini.zdram ] && [ ! -f $O/done ]; then
   done; touch $O/done
 fi
 [ -f $W/texts.npz ] || { step texts; python3 -W ignore minicpm_texts.py $O $W/texts.npz; keep texts.npz; }
+if python3 $L/begin.py $W/texts.npz 0; then keep texts.npz; fi
 P="--data $W/texts.npz --statistics $W/statistics.pt"
 [ -f $W/statistics.pt ] || { step statistics; python3 minicpm.py statistics $O $P --rows $SEEN --fast; keep statistics.pt; }
 made
