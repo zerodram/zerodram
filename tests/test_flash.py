@@ -84,7 +84,7 @@ class Flash(unittest.TestCase):
 
     def test_against_the_original(self):
         """Its states, for texts that are shorter and longer than what it knows of them, and the way through the best words."""
-        for seed, (shape, net) in enumerate(((dict(), dict()), (MUSE, dict(layers=3, heads=8, kv=1, hidden=128, after=[1, 2, 3], group=32)), (dict(dim=256), dict(head=64, after=[1])))):
+        for seed, (shape, net) in enumerate(((dict(), dict()), (MUSE, dict(layers=3, heads=8, kv=1, hidden=128, after=[1, 2, 3], group=16)), (dict(dim=256), dict(head=64, after=[1])))):
             a, b, n = self.pair(f'original{seed}', seed, net=net, **shape)
             ids, back = tokens(seed, 330), torch.tensor(np.argsort(n.spot))
             with zd.Model(a, 3) as m:

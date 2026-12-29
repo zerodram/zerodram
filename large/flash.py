@@ -186,7 +186,7 @@ def round_off(w, *seen, damp=.01, block=128):
     all_ = [m.mul_(fit[t]).mul_(fit[t, None]) for (m, _), t in zip(seen, parts)]
     g = torch.cat([m.diagonal() for m in all_]) if seen else fit.square()
     form = lambda x, y: sum(((x[:, t] @ m) * y[:, t]).sum(1) for m, t in zip(all_, parts)) if seen else (x * y) @ g
-    usual = ((v.square() @ g) / g.sum()).sqrt()
+    usual = ((v.square() @ g) / g.sum()).sqrt() + 1e-30
     step, least = torch.zeros_like(usual), torch.full_like(usual, torch.inf)
     for a in np.geomspace(.18, .55, 12):
         s = (a * usual)[:, None]
@@ -222,7 +222,7 @@ def write(path, model, net, empty, spot, size, first, raw, vocab, places=8, hell
     f = lambda x: torch.as_tensor(x).float().cpu().numpy()
     spot, size, D, w = np.asarray(spot), f(size), net.D, lambda name: f(net.t[name + '.weight'])
     words, records = hello if hello else (np.full(FIRST, -1), np.zeros((FIRST, net.count * net.G * 2 * net.HD)))
-    end = w('norm')
+    end = w('norm').copy()
     end[spot] *= size
     data = [f(empty), spot.astype('<i4'), net.speed.numpy().astype('<f8'), end.astype('<f4'), np.asarray(words).astype('<i4'), np.asarray(records).astype('<f2')]
     states = (np.arange(len(net.after))[:, None] * D + spot).ravel()
