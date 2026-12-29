@@ -169,8 +169,12 @@ def factor(m, damp):
             break
         damp *= 3
     del m
-    x = torch.eye(len(u), device=u.device)
-    return torch.linalg.solve_triangular(u, x, upper=False, out=x).flip(0, 1)
+    x = torch.zeros_like(u)
+    for t in chunks(len(u), 4096):  # all columns at once need the memory twice
+        a, b = t.start, min(t.stop, len(u))
+        x[a:, a:b] = torch.linalg.solve_triangular(u[a:, a:], torch.eye(len(u) - a, b - a, device=u.device), upper=False)
+    del u
+    return x.flip(0, 1)
 
 
 def round_off(w, *seen, damp=.01, block=128):
@@ -195,9 +199,12 @@ def round_off(w, *seen, damp=.01, block=128):
         e = ((v / s).round().clamp(-8, 7) * s - v).square() @ g
         step, least = torch.where(e < least, s[:, 0], step), torch.minimum(e, least)
     q = (v / step[:, None]).round().clamp(-8, 7)
-    for m, part in zip(all_, parts):
-        order, count = (-g[part]).argsort(), len(m)
-        u, t = factor(m[order][:, order], damp * g[part].mean()), v[:, part][:, order]
+    for k, part in zip(range(len(all_)), parts):
+        order, count, there = (-g[part]).argsort(), len(all_[k]), all_[k].device
+        kept, m = all_[k].cpu(), [all_[k][order]]  # the hidden units of a large network leave no room for one more
+        all_[k] = None
+        m.append(m.pop()[:, order])
+        u, t = factor(m.pop(), damp * g[part].mean()), v[:, part][:, order]
         now = torch.empty_like(t)
         for b in range(0, count, block):
             e = min(count, b + block)
@@ -209,6 +216,7 @@ def round_off(w, *seen, damp=.01, block=128):
             t[:, e:] -= wrong @ u[b:e, e:]
         q[:, part] = now[:, order.argsort()]
         del u, t, now
+        all_[k] = kept.to(there)
     best = form(q, v) / form(q, q).clamp(min=1e-30)  # the best step for these codes
     step = torch.where((best > .5 * step) & (best < 2 * step), best, step)
     off = q * step[:, None] - v
