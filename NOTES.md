@@ -1016,3 +1016,35 @@ What was wrong with the way there:
 - the numbers were known before anybody had read a whole answer. The rule from now on: 16 programs, some mathematics, some Italian, beside the original, before a file leaves the machine.
 
 The first 120 of the lighter experts by their share in code would bring the exact ones to 76% of what code asks, for .85 GB more (9.3 GB).
+
+# 3.8.1 is out (Dec 29, 04:22)
+
+All 31 groups of tests passed on the Mac (slow cores), and all checks of the pull request. In the real page: a document of 113,000 tokens read in 184 s, the first word 3.2 s after Enter, the right answer; a reading that 3.8.0 had saved is used by
+3.8.1 (60 KB of text ready in .8 s, first word .14 s). Swift: 15 of 16 programs right.
+
+# Where the bytes of a word go, and what others do (Dec 29, morning)
+
+**Qwen4's dense part** (`v390/qwen/bits4.py`): 1,191 MB in our file. 30 layers with a recurrence: the matrix 2048 -> 12,352 has 16.7 MB (5.3 bits), the one back 6.6, gates and router 7.0. 10 layers with attention: 13.5, 6.5, the same rest. The
+n-grams' matrix 16 MB. ISTA's own GGUF files (`v390/ista/gguf.py`, only the heads are read): recurrences 4.8 to 5.5 bits, attention 4.6 to 6.1, gates and the shared expert 8.4, routers not rounded at all. So their dense part is no smaller
+than ours, and there is nothing to gain by copying their choice.
+
+**Public predictors for Qwen4**, from their cards: DFlash 2 of RadixArk (5 layers, .79 GB) has 2.8 to 3.0 words a pass in talk, 4.5 to 5.8 in code and mathematics, with 7 guesses; DSpine 2 of Tencent 2.7 in talk, 4.25 in the mean of eight
+tests. The scout of our file is right in .768, .699, .687 of its guesses at places 1 to 3, that is 2.7 words a pass with three. In talk there is nothing to gain. For code and mathematics it has not been measured. A row more costs 5 ms, and 10 to 13 if
+its experts come from the disk: that is what limits long guesses here, not the guesses.
+
+# Muse Glimmer 1.5 (Dec 29, morning)
+
+**The predictor with the true weights** (four whole conversations, three answers of the model itself and one text with code; the network as published, states of the original; 176 places, only while the text is what the model says itself, so this is what
+an open conversation would see at best). Right up to place 1, 2, 3 ..: 15 empty places .85 .70 .66 .63 .59 .53 .52 .48 .47 .44 .42 .41 .39 .39 .39, 7.86 in the sum; 7 places .84 .71 .65 .61 .58 .53 .52, 4.43; 4 places .85 .72 .66 .60, 2.83.
+Without the tables of pairs 7.73. With only the first 16 and the last 256 tokens, as in the engine: 7.98 and 4.51, so nothing is lost; with 16 and 64: 3.68. The right word is among the sixteen in .93 .82 .70 .62 .55 .48 .43. On texts that are cut anywhere
+it is only 1.68: such texts are no test for a predictor.
+
+**A pass on the Mac** (`v390/muse/make.py`, `pass.py`: four layers of the true shape with random numbers, 2.39 bits stored, 7.8 GB for 52 layers; open, 40 to 54 °C). 1, 2, 3, 4, 5, 6, 8, 12, 16 rows: 107.5, 120.8, 166.5, 185.9, 216.3, 236.8, 285.6, 377.8, 383.3 ms.
+So 9.3 words a second without guesses, and 16 rows cost as much as 12: with 15 places a pass could bring 9 words in about 420 ms, 21 a second at best. One row reads 73 GB/s.
+
+**Reading** (`v390/muse/long.py`): the processor alone 111 tokens a second. The neural engine was closed to models with more than 16,384 hidden units because of one array. With 4,096 tokens and three blocks at once: 218, but 3.1 GB of memory for a while; two blocks 221
+and 2.5 GB; one block 203 and 1.85 GB. It is one block now. A layer has 484 million weights, .97 GB in half precision, and that is most of it.
+
+**Layers with a window** give back their old records (`zd_session::trim`): 26.6 -> 6.7 KB a token for Muse Glimmer in long conversations. What stays: the last window + 1,024 tokens, and the same before the place where the last answer began.
+
+**What I removed from the Mac**: 776 files of my own experiments, 71 GB by their names, 41 GB on the disk: old tables of n-grams, statistics, clones. All of them can be computed again.
