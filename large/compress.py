@@ -1020,12 +1020,12 @@ def compress(files, S, train, test, names, o):
         if out:
             unit_k, unit_v = (x / 127 for x in s['shape'])
             all_k, all_v = (x.repeat_interleave(net.H // net.G, 0).flatten() for x in (unit_k, unit_v))
-            unit = torch.ones(L.A.shape[1], device=dev)
-            unit[sum(net.cut[:2]):sum(net.cut[:3])] = 1 / unit_v.flatten()
+            units = torch.ones(L.A.shape[1], device=dev)  # of the columns
+            units[sum(net.cut[:2]):sum(net.cut[:3])] = 1 / unit_v.flatten()
             if L.qn is None:
-                unit[:sum(net.cut[:2])] = torch.cat([all_k, 1 / unit_k.flatten()])
-            record = dict(m=[fa.parts(unit=unit), fo.parts()], n1=f(L.n1 * fa.a[0]), z1=f(fa.zero[0] * fa.a[0]), ao=f(fo.a[0] * all_v),
-                          zo=f(fo.zero[0] * fo.a[0]), cache=f(width.view(net.G, -1, 16)), unit=f(unit),
+                units[:sum(net.cut[:2])] = torch.cat([all_k, 1 / unit_k.flatten()])
+            record = dict(m=[fa.parts(unit=units), fo.parts()], n1=f(L.n1 * fa.a[0]), z1=f(fa.zero[0] * fa.a[0]), ao=f(fo.a[0] * all_v),
+                          zo=f(fo.zero[0] * fo.a[0]), cache=f(width.view(net.G, -1, 16)), unit=f(units),
                           **({} if L.qn is None else dict(nq=f(L.qn * unit_k), nk=f(L.kn / unit_k))))
         if o.tune:
             kept = dict(A=fa.saved(), O=fo.saved(), qn=L.qn.cpu(), kn=L.kn.cpu(), n1=L.n1.cpu(), n2=L.n2.cpu(),
