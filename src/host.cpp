@@ -49,9 +49,10 @@ bool travels(const std::string& path) {
 #ifdef __APPLE__
 // The pages of a file leave the memory, unless a program has it open. What was written just now goes to the disk first.
 void forget(const std::string& path) {
-    const int f = open(path.c_str(), O_RDONLY | O_CLOEXEC);
     struct stat s;
-    if (f >= 0 && !flock(f, LOCK_EX | LOCK_NB) && !fstat(f, &s) && s.st_size > 0)
+    if (stat(path.c_str(), &s) || !S_ISREG(s.st_mode) || !s.st_size || s.st_flags & SF_DATALESS) return; // the last ones lie in the cloud
+    const int f = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (f >= 0 && !flock(f, LOCK_EX | LOCK_NB))
         if (void* const p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_SHARED, f, 0); p != MAP_FAILED) {
             msync(p, size_t(s.st_size), MS_SYNC | MS_INVALIDATE);
             munmap(p, size_t(s.st_size));
@@ -87,11 +88,16 @@ int64_t installed() {
 
 #ifdef __APPLE__
 void leave(const std::string& folder, const std::vector<std::string>& except) {
-    for (const Found& x : weight_files(folder)) {
-        const std::string path = (folder.empty() ? "" : folder == "/" ? folder : folder + "/") + x.file;
-        if (std::find(except.begin(), except.end(), path) != except.end()) continue;
-        for (const std::string& file : {path, with(path, ".scout"), with(path, ".sieve"), with(path, ".eyes")}) forget(file);
+    DIR* const d = opendir(folder.empty() ? "." : folder.c_str());
+    if (!d) return;
+    while (const dirent* e = readdir(d)) { // this reads nothing of the files
+        const std::string file = (folder.empty() ? "" : folder == "/" ? folder : folder + "/") + e->d_name;
+        const size_t dot = file.rfind('.');
+        const std::string_view ending = dot == std::string::npos ? "" : std::string_view(file).substr(dot);
+        if (ending != ".zdram" && ending != ".scout" && ending != ".sieve" && ending != ".eyes") continue;
+        if (std::find(except.begin(), except.end(), file.substr(0, dot) + ".zdram") == except.end()) forget(file);
     }
+    closedir(d);
 }
 #else
 void leave(const std::string&, const std::vector<std::string>&) {} // there the engine has copies of its own
