@@ -14,10 +14,10 @@ P="--data $W/texts.npz --statistics $W/statistics.pt --size $SIZE --rows $ROWS"
 [ -f $W/statistics.pt ] || { step statistics; python3 glimmer.py statistics $M $P --work $W/states; keep statistics.pt; rm -rf $W/states; }
 [ -f $W/better.pt ] || { step measure; python3 glimmer.py measure $M $P --out $W/better.tmp && mv $W/better.tmp $W/better.pt; keep better.pt; }
 made; P=${P/statistics.pt/better.pt}
-for stop in 18 36 0; do  # so another machine can go on from there
+for stop in 9 18 27 36 45 0; do  # so another machine can go on from there
   at=$(ls $W/layers 2> /dev/null | sed -n 's/^state-\([0-9]*\)-X.npy$/\1/p')
   if [ -f $W/layers/whole.pickle ] || [ $stop != 0 -a ${at:-0} -ge $stop ]; then continue; fi
-  step "run until ${stop/#0/the end}"; python3 glimmer.py run $M $P --parts $W/layers --after 1 13 25 37 49 --every 18 --stop $stop; keep layers
+  step "run until ${stop/#0/the end}"; python3 glimmer.py run $M $P --parts $W/layers --after 1 13 25 37 49 --every 9 --stop $stop; keep layers
 done
 [ -f $W/muse.zdram ] || { step join; python3 glimmer.py join $M --parts $W/layers --out $W/muse.tmp && mv $W/muse.tmp $W/muse.zdram; keep muse.zdram; }
 [ -f $W/muse.scout ] || { step predictor; python3 flash.py $W/muse.zdram $M-assistant $W/layers $W/scout.tmp $M && mv $W/scout.tmp $W/muse.scout; keep muse.scout; }
