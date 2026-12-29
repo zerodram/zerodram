@@ -50,6 +50,9 @@ python/zerodram/zerodram serve --open
 `get` alone lists the models. A download that was interrupted goes on where it stopped, and every file is checked. On Linux there is also
 a program that is ready to run, in the [releases](https://github.com/zerodram/zerodram/releases/latest).
 
+**You have a GGUF file already?** The program opens the files for llama.cpp as they are: gpt-oss, Qwen3 with experts and Qwen3 without. Choose *Open a GGUF file…* in the app, or write
+`zerodram chat MODEL.gguf`. Nothing is converted or copied, and the memory limit holds for them as well. [Which files, how fast, and how it works](docs/gguf.md).
+
 **Files.** Drop PDFs, scans, photos, ZIP files and other archives, whole folders, or files from Word, Excel, PowerPoint, LibreOffice, Pages and Keynote on
 the page, several at once if you like, and ask. Nobody waits for the last page: the model reads while you write your question, and of what it has not read yet
 it gets the passages that have to do with the question. The page shows which ones. With one click it reads all of the file. It reads it only once: what it has
@@ -189,7 +192,7 @@ Compared with the common files of Qwen3 30B for llama.cpp, on the same texts:
 | UD-IQ2_M | 10.8 GB | 0.072 | 76.3% |
 | UD-Q2_K_XL | 11.8 GB | 0.073 | 76.7% |
 
-The files for llama.cpp have to fit into memory as a whole to run at a normal speed.
+ZeroDRAM opens the first two of them as well ([GGUF files](docs/gguf.md)).
 
 ## Why it needs so little
 
@@ -224,7 +227,8 @@ zerodram bench MODEL [options]          speed and memory
 zerodram info  MODEL                    what the file holds
 zerodram version
 
-MODEL             a weight file, or the name of a model that was downloaded with get
+MODEL             a weight file, or the name of a model that was downloaded with get. GGUF files can be opened as they
+                  are, without a copy: gpt-oss, Qwen3 and Qwen3 with experts. Of several files the first one
 
 --memory MB       limit for the whole program, with the same results: weights that do not fit are read from
                   the file again and again, conversations stay in a temporary file, encrypted with a key
@@ -280,7 +284,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --port N (8080)   --host ADDRESS (127.0.0.1)          --sessions N (8)  --cache MB (1024)
                   serve: conversations at once, memory for all of them. ZERODRAM_KEY: key that clients must send
 --readings MB     serve: long texts that have been read stay on the disk, up to so many MB in all, so nobody waits for the same
-                  one again (0, with --tied 4000)
+                  one again (0, with --tied 12000)
 --open            serve: opens the page in the browser
 --tied            serve: ends when its standard input ends, for programs that start it
 --json            run, bench, info: for programs
@@ -317,12 +321,23 @@ with zd.Model('compact-135m-fast.zdram', memory=20e6, flags=zd.DISK) as model, m
 
 The C interface is [include/zerodram.h](include/zerodram.h).
 
+## Does this wear out the SSD?
+
+No. An SSD wears out by writing, and the weights are only read. With a limit of 4 GB Qwen4 35B gave ten answers, two of them about a document of 5,600 words: the program read 310 GB for that and wrote 0.26 GB, nearly all of it what
+it had understood of the document. These are the things that the program writes:
+
+* what it has understood of a long document, so that nobody waits for the same document twice: at most 12 GB in the app. A button in the panel empties it, and temporary chats leave nothing;
+* with a memory limit, the part of a long chat for which the memory has no room, in an encrypted file that is gone when the program ends;
+* a few small files about a model, such as which experts are asked often.
+
+macOS writes, too, when it runs out of memory and has to move other programs to the disk. A limit is there to avoid just that.
+
 ## Limits
 
-* **Only these models.** The program does not read files for llama.cpp, and models with other kinds of layers need work.
+* **Not every model.** It opens its own files and [some GGUF files](docs/gguf.md). Models with other kinds of layers need work.
 * **A compressed model is not the original**, and no model is always right.
 * **With little memory the SSD decides the speed**, and it stays busy: with a limit of 2 GB Qwen4 35B reads about 400 MB
-  per token. It only reads; the conversations are the only thing that is written. An external or old disk is much slower.
+  per token. An external or old disk is much slower.
 * **Long files take time** the first time. On the MacBook Air Qwen4 35B reads 100 pages in about two minutes, and the processor alone, as on Linux
   or a Mac with an Intel processor, needs three to four times as long. The page begins with it while you write. A conversation can have 1,048,576
   tokens with Qwen4, 131,072 with gpt-oss and 32,768 with Qwen3. With a limit of 3 GB it is 483,296 with Qwen4, with 2 GB 28,640. The chat page compresses a chat
