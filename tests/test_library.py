@@ -114,7 +114,7 @@ class Library(unittest.TestCase):
         for way in 'good', 'moved', 'broken':
             Shelf.asked.clear()
             r = self.run_get(way)
-            self.assertEqual((r.returncode, r.stdout.strip()), (0, f'{self.models}/{way}.zdram'), r.stderr)
+            self.assertEqual((r.returncode, Path(r.stdout.strip())), (0, self.models / f'{way}.zdram'), r.stderr)
             self.assertEqual((self.models / (way + '.zdram')).read_bytes(), Shelf.content)
             self.assertFalse(self.part(way).exists())
         self.assertEqual(len(Shelf.asked), 4 + 1)  # it went on after every interruption
@@ -218,7 +218,7 @@ class Library(unittest.TestCase):
         r = subprocess.run([PROGRAM, 'info', 'change'], capture_output=True, text=True, env=self.env)
         self.assertIn('zerodram get change', r.stderr)
         r = self.run_get('change')
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, f'{self.models}/change.zdram'), r.stderr)
+        self.assertEqual((r.returncode, Path(r.stdout.strip())), (0, self.models / 'change.zdram'), r.stderr)
         self.assertEqual(sorted(x.name for x in self.models.iterdir()), ['change.zdram', 'root.scout', 'root.zdram'])
         # The server: both answer, each in its own way. If the other file leaves, this model cannot be used until it is back.
         self.serve()
@@ -247,7 +247,7 @@ class Library(unittest.TestCase):
     def test_server(self):
         p, state, until = self.serve(), self.state, self.until
         all = self.get('/library')
-        self.assertEqual(all['folder'], str(self.models))
+        self.assertEqual(Path(all['folder']), self.models)
         self.assertEqual({m['state'] for m in all['models']}, {'none'})
         self.assertEqual(all['models'][0]['en'], '"quoted"')
         self.assertIsNone(self.get('/engine')['model'])

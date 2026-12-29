@@ -4,6 +4,7 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,8 @@ folder = None
 
 def setUpModule():
     global folder
+    if sys.platform == 'win32':
+        raise unittest.SkipTest('there is no NVIDIA part for Windows yet')
     built = Path(zd.core.__file__).with_name('libzerodram_cuda.so')
     if os.environ.get('ZERODRAM_CUDA') or (built.exists() and shutil.which('nvidia-smi')):
         return

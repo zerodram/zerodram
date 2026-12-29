@@ -16,8 +16,10 @@
 #include <numeric>
 #include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
 #include <tuple>
 #include <unistd.h>
+#include <utility>
 
 namespace zd {
 namespace {
@@ -689,6 +691,11 @@ void Source::seal(std::unique_lock<std::mutex>& g) {
     if (quit || more) return;
     loading = false;
     const std::string name = path + ".part";
+    // The end of the file goes, so what is known of it moves elsewhere. Windows would keep the file as it is as long as it is mapped.
+    if (void* const own = mmap(nullptr, wide, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); read && sha == hex && own != MAP_FAILED) {
+        std::memcpy(own, map, wide);
+        munmap(std::exchange(map, static_cast<uint8_t*>(own)), wide);
+    }
     if (!read) {
         error = "cannot read " + name;
         dead = true;

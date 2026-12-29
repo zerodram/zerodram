@@ -132,7 +132,7 @@ class Sieve(unittest.TestCase):
 
     def test_rules(self):
         """The limits in files from before version 4 belong to another rule, so the engine takes its own ones, which are those of a file made today."""
-        a, b, c = (self.folder / f'rules.{x}' for x in ('zdram', 'sieve', 'old'))
+        a, b = (self.folder / f'rules.{x}' for x in ('zdram', 'sieve'))
         synthetic.large(a, seed=4)
         with zd.Model(a, 2) as m:
             H = states(m, 4, 400)
@@ -147,6 +147,7 @@ class Sieve(unittest.TestCase):
                     struct.pack_into('<4f', head, 76, *limits[2:])
                 head[232:264] = bytes(32)
                 head[232:264] = hashlib.sha256(head).digest()
+                c = self.folder / f'rules.{rule}'  # the model has the one before in use
                 c.write_bytes(head + data[4096:])
                 if not limits:
                     with self.assertRaises(zd.Error):

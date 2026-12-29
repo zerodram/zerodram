@@ -789,6 +789,7 @@ class Engine(Tools):
                 self.assertLessEqual(parts(), before)
             self.assertGreater(m.stats()['experts_read'], 64)
 
+    @unittest.skipIf(sys.platform == 'win32', 'no limit for files there')
     def test_full_disk(self):
         """A write that fails changes nothing: the session keeps its length and can go on."""
         for kind in ('compact', 'exact', 'large'):

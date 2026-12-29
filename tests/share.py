@@ -33,6 +33,8 @@ if __name__ == '__main__':
     for _, name, packed in shares(parts)[share - 1]:
         print(f'\n== {name}' + ' with packed experts' * packed, flush=True)
         env = {k: v for k, v in os.environ.items() if k != 'ZERODRAM_STORAGE'} | ({'ZERODRAM_STORAGE': '1'} if packed else {})
+        if sys.platform == 'win32':
+            env['PYTHONPATH'] = os.pathsep.join([os.path.join(os.path.dirname(os.path.abspath(__file__)), 'windows'), env.get('PYTHONPATH', '')])
         if subprocess.run([sys.executable, '-c', RUN, name], env=env).returncode:
             failed.append(name + ' (packed)' * packed)
     sys.exit('failed: ' + ', '.join(failed) if failed else 0)

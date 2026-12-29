@@ -585,7 +585,7 @@ class Page(unittest.TestCase):
                 self.assertRegex(' '.join(words).replace('  ', ' ') + ' ', '^' + re.escape(text) + r'\s')
         self.assertEqual(asked[out['still'] - 1][0::2], [[words[0]], False])
         self.assertEqual(asked[-1][0::2], [[''.join(words)], False])
-        self.assertEqual([open for *_, open, _ in asked].count(False), 2)
+        self.assertEqual([open for *_, open, _ in asked].count(False), 2, asked)
         self.assertEqual(len({(t, a[2]) for t, a in zip(texts, asked)}), len(asked))
         self.assertEqual((out['fits'], out['needed']), ([True, True, False], [True, False, True, False]))
 

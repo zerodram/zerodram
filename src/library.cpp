@@ -246,7 +246,14 @@ void Library::remove(const std::string& file) {
     if (!a && !b && !c) throw std::invalid_argument("there is no such file, or it cannot be deleted");
 }
 
-std::string Library::add(const std::string& path) {
+std::string Library::add(const std::string& given) {
+#if defined(_WIN32)
+    const std::string path = slashes(given);
+    constexpr const char* NO_LINK = "Windows allows a link to a file on another drive only in its developer mode. Move the file to the drive of ";
+#else
+    const std::string& path = given;
+    constexpr const char* NO_LINK = "cannot write into the folder ";
+#endif
     if (!Guest::named(path)) throw std::invalid_argument("this is not a GGUF file");
     if (!absolute(path)) throw std::invalid_argument("the whole path of the file is needed");
     std::vector<std::string> from = Guest::files(path);
@@ -268,7 +275,7 @@ std::string Library::add(const std::string& path) {
         for (size_t j = 0; j < to.size(); j++) {
             struct stat s;
             if (!lstat(to[j].c_str(), &s) && S_ISLNK(s.st_mode)) unlink(to[j].c_str()); // it leads nowhere any more
-            if (symlink(from[j].c_str(), to[j].c_str())) throw std::runtime_error("cannot write into the folder " + folder);
+            if (symlink(from[j].c_str(), to[j].c_str())) throw std::runtime_error(NO_LINK + folder);
         }
         return mine;
     }

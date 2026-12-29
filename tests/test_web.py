@@ -54,6 +54,7 @@ def stand_in(folder, pages):
     return dict(os.environ, PATH=f'{folder}:{os.environ["PATH"]}')
 
 
+@unittest.skipIf(sys.platform == 'win32', 'only a program can stand in for curl there, and not a script')
 class Web(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

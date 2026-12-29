@@ -157,7 +157,7 @@ class Source(unittest.TestCase):
         """A part of a model. share: of its file, may be on the disk."""
         size = len(Shelf.files[name])
         r = self.bring(name, '--disk', size * share / 1e6)
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, f'{self.models}/{name}.zdram'), r.stderr)
+        self.assertEqual((r.returncode, Path(r.stdout.strip())), (0, self.models / f'{name}.zdram'), r.stderr)
         self.assertIn('comes from the network', r.stderr)
         part = self.models / f'{name}.zdram.part'
         self.assertFalse((self.models / f'{name}.zdram').exists())
