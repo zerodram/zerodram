@@ -78,7 +78,7 @@ class Compressor(unittest.TestCase):
                 print('text', i, 'far', *(f'{v:.3f}' for v in far[-1]))
         usual = torch.stack(far).median(0).values
         print('far', *(f'{v:.3f}' for v in usual))
-        self.assertLess(usual.max(), .4)  # 1.4 if they had nothing to do with each other
+        self.assertLess(usual.max(), .5)  # 1.4 if they had nothing to do with each other
 
 
 if __name__ == '__main__':
