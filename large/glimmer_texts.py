@@ -5,6 +5,7 @@ train: about 400 rows of 1,024 tokens. More than half are conversations of the m
 test, names: 8 rows from each of 7 kinds of sources, and the 14 passages of a public comparison of GGUF files, dev72372672/
 Muse-Glimmer-1.5-30B-GGUF-quant-comparison-KLD-benchmark-12GB, one at the beginning of each row. A sample that has 24 tokens in a row in common with a test is
 left out.
+own, own_test: which of the tokens the model itself writes: the messages of the assistant, and pages without a conversation. See `weights` in compress.py.
 
 The data sets are read in small pieces, so little of them is downloaded. MODEL: the original, a folder or its place on huggingface.co."""
 import itertools
@@ -15,13 +16,14 @@ import urllib.request
 import numpy as np
 
 import texts as other
-from compress import log
+from compress import OWN, log, signed
 from texts import LENGTH, PAGES, WEB, WIKI, encode, fs, grams, table, tok, turns
 from zerodram.text import glimmer
 
 ROWS, MOST = 400, 1000  # MOST: tokens of a document
 FULL = 512  # tokens of a passage of the public comparison
-BEGIN, OVER, STOP = (tok.convert_tokens_to_ids(f'<|{x}|>') for x in ('begin_of_text', 'end_of_text', 'eot'))
+BEGIN, OVER, START, STOP = (tok.convert_tokens_to_ids(f'<|{x}|>') for x in ('begin_of_text', 'end_of_text', 'start', 'eot'))
+NAME, = encode('assistant')
 SYSTEM = {k: encode(glimmer(n)[0]) for k, n in dict(low=8, medium=32, high=256, xhigh=512).items()}
 rng = np.random.default_rng(3)
 
@@ -30,16 +32,22 @@ def template(strength, messages, **more):
     return encode(tok.apply_chat_template(messages, tokenize=False, reasoning_effort=strength, **more))
 
 
+def own(tokens):
+    """With a sign on what the model writes: all behind its name, up to the end of its turn. That may be several messages, each with the name of who shall
+    read it."""
+    return signed(tokens, START, STOP, lambda t, i: i + 2 if t[i + 1:i + 2] == [NAME] else None)
+
+
 def headed(strength, tokens):
     """A conversation with the first message that the engine writes: that of version 1.5 without the date."""
-    return SYSTEM[strength] + tokens[tokens.index(STOP) + 1:]
+    return SYSTEM[strength] + own(tokens[tokens.index(STOP) + 1:])
 
 
 def pair(question, answer):
     return headed('low', template('low', [dict(role='user', content=question), dict(role='assistant', content=answer)]))
 
 
-def own(places, each):
+def talks(places, each):
     """Conversations that version 1.0 has written, whose tokens are the same, from some places [0, 1) of the file. It begins with short thoughts
     and ends with long ones."""
     path = 'datasets/DaoCloud/Muse-Glimmer-OPB-100K/muse_opb_onpolicy_100k.jsonl'
@@ -62,7 +70,7 @@ def agents(skip, step):
         for c in (c for m in chat for c in m.get('tool_calls', ())):
             a = c['function']['arguments']
             c['function'] = dict(c['function'], arguments=json.loads(a) if isinstance(a, str) else a)
-        yield template(r['reasoning_strength'], chat, tools=json.loads(r['tools']))
+        yield own(template(r['reasoning_strength'], chat, tools=json.loads(r['tools'])))
 
 
 def world(skip, languages=None):
@@ -83,7 +91,7 @@ def pages(docs):
     for t in docs:
         if t and len(t) > 800:
             a = rng.integers(len(t) - 12000 + 1) if len(t) > 12000 else 0
-            yield [BEGIN] * int(a == 0) + encode(t[a:a + 12000]) + [OVER]
+            yield [BEGIN] * int(a == 0) + [x | OWN for x in encode(t[a:a + 12000]) + [OVER]]
 
 
 def languages(which, skip):
@@ -95,15 +103,16 @@ def languages(which, skip):
 
 
 def pack(docs, count, most=MOST):
-    """Rows of tokens. Of a long document they get one part, often the first one."""
+    """Rows of tokens, and which of them the model writes. Of a long document they get one part, often the first one."""
     buf = []
     while len(buf) < count * LENGTH:
         t = next(docs)
         if len(t) > most:
             a = 0 if rng.random() < .4 else rng.integers(len(t) - most + 1)
             t = t[a:a + most]
-        buf += t
-    return np.array(buf[:count * LENGTH], 'i4').reshape(count, LENGTH)
+        buf += [t[0] & ~OWN, *t[1:]]  # nobody can know what comes after another text
+    rows = np.array(buf[:count * LENGTH], 'i4').reshape(count, LENGTH)
+    return rows & (OWN - 1), rows >= OWN
 
 
 def passages():
@@ -127,7 +136,8 @@ def passages():
         t = np.array([BEGIN] + tok(text, add_special_tokens=False, split_special_tokens=True)['input_ids'], 'i4')
         rows, rest = t[:count * FULL].reshape(count, FULL), t[count * FULL:]
         rows[:, 0] = BEGIN
-        yield f'public {name}', np.concatenate([rows, np.resize(rest, (count, LENGTH - FULL))], 1)
+        rows = np.concatenate([rows, np.resize(rest, (count, LENGTH - FULL))], 1)
+        yield f'public {name}', (rows, np.ones(rows.shape, bool))
 
 
 def pieces(x):
@@ -140,33 +150,38 @@ def fronts():
     """What stands in front of all conversations, and what the tasks for the shell have in common."""
     tools = json.loads(next(table('Satgoy152/Muse-Glimmer-SWE-Gym-2k/train/train-*', ['tools']))['tools'])
     known = [pieces(np.array([x])) for n, s in SYSTEM.items() for x in (s, template(n, [dict(role='user', content='?')], tools=tools))]
-    tasks, often = np.unique(np.concatenate([np.unique(pieces(np.array([x]))) for x in itertools.islice(agents(0, 400), 4)]), return_counts=True)
+    tasks, often = np.unique(np.concatenate([np.unique(pieces(np.array([x]) & (OWN - 1))) for x in itertools.islice(agents(0, 400), 4)]), return_counts=True)
     return np.concatenate([[np.uint64(0)], *(x.ravel() for x in known), tasks[often > 1]])
 
 
 def main():
     italian = ['Italian']
-    tests = dict(own=(own(rng.permutation(np.linspace(.01, .99, 24)), 1), MOST), agent=(agents(1500, 25), MOST), world=(world(0), MOST),
+    tests = dict(own=(talks(rng.permutation(np.linspace(.01, .99, 24)), 1), MOST), agent=(agents(1500, 25), MOST), world=(world(0), MOST),
                  italian=(world(0, italian), MOST), code=(code(0), MOST), web=(pages(other.texts(WEB)), MOST), pages=(languages(0, 0), 300))
-    samples = dict(own=(own(rng.permutation(np.linspace(.003, .997, 200)), 2), .50), agent=(agents(0, 9), .15), world=(world(20000), .05),
+    samples = dict(own=(talks(rng.permutation(np.linspace(.003, .997, 200)), 2), .50), agent=(agents(0, 9), .15), world=(world(20000), .05),
                    italian=(world(60000, italian), .02), code=(code(5000), .08), web=(pages(other.texts(WEB, which=2)), .05), pages=(languages(-1, 1000), .15))
     assert abs(sum(share for _, share in samples.values()) - 1) < 1e-9
     test, train = [(name, pack(docs, 8, most)) for name, (docs, most) in tests.items()] + list(passages()), []
-    for name, rows in test:
-        log('test', name, rows.shape, repr(tok.decode(rows[0, :30])))
+    for name, (rows, says) in test:
+        r, t = next(iter(np.argwhere(says[:, 5:] & ~says[:, 4:-1])), (0, 0))  # where it begins to write
+        log('test', name, rows.shape, f'{says.mean():.2f} its own', repr(tok.decode(rows[r, t:t + 5])), '|', repr(tok.decode(rows[r, t + 5:t + 25])))
     for name, (docs, share) in samples.items():
-        train.append(pack(docs, round(ROWS * share)))
-        log('samples', name, train[-1].shape, repr(tok.decode(train[-1][1, :30])))
-    names, test = np.array([name for name, rows in test for _ in rows]), np.concatenate([rows for _, rows in test])
-    same, left = np.setdiff1d(pieces(test), fronts()), []
-    for name, rows in zip(samples, train):
+        rows, says = pack(docs, round(ROWS * share))
+        train.append((rows, says))
+        log('samples', name, rows.shape, f'{says.mean():.2f} its own', repr(tok.decode(rows[1, :30])))
+    names, own_test = np.array([name for name, (rows, _) in test for _ in rows]), np.concatenate([says for _, (_, says) in test])
+    test = np.concatenate([rows for _, (rows, _) in test])
+    same, left, owns = np.setdiff1d(pieces(test), fronts()), [], []
+    for name, (rows, says) in zip(samples, train):
         found = np.isin(pieces(rows), same)
         left.append(rows[~found.any(1)])
+        owns.append(says[~found.any(1)])
         example = tok.decode(rows[np.unravel_index(found.argmax(), found.shape)[0]][found.argmax() % found.shape[1]:][:24])
         log(f'{name}: {len(rows) - len(left[-1])} of {len(rows)} samples have something in common with a test', repr(example) * bool(found.any()))
-    train = rng.permutation(np.concatenate(left))
+    order = rng.permutation(sum(len(x) for x in left))
+    train, says = np.concatenate(left)[order], np.concatenate(owns)[order]
     train[:, 0] = test[:, 0] = BEGIN  # a part from the middle of a text, too: without it some layers cannot see where the text begins
-    np.savez(sys.argv[2], train=train, test=test, names=names)
+    np.savez(sys.argv[2], train=train, own=says, test=test, names=names, own_test=own_test)
     log(len(train), 'samples are left')
 
 

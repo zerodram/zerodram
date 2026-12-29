@@ -22,12 +22,35 @@ TOOL = Path(muse.__file__).with_name('glimmer.py')
 
 @unittest.skipUnless(importlib.util.find_spec('torch') and importlib.util.find_spec('safetensors'), 'needs torch and safetensors')
 class Compressor(unittest.TestCase):
+    def test_own_words(self):
+        """What the model itself writes gets a sign, also if its turn has several messages. The answers before these words count."""
+        from compress import OWN, signed, weights
+        begin, end, name, other = range(1, 5)
+        text = [begin, other, 7, 8, end, begin, name, 9, begin, name, 10, end, 13, begin, other, 11, end, begin, name, 12]
+        got = signed(text, begin, end, lambda t, i: i + 2 if t[i + 1] == name else None)
+        self.assertEqual([x & (OWN - 1) for x in got], text)
+        self.assertEqual([i for i, x in enumerate(got) if x >= OWN], [7, 8, 9, 10, 11, 19])
+        self.assertEqual(weights(np.array([[False, True, True, False]])).tolist(), [[2, 2, 0, 0]])
+
+    def test_steps(self):
+        """The step for a number of bits is found for weights of any size."""
+        import torch
+
+        from glimmer import coarse
+        W = torch.randn(256, 512)
+        for size in 1e-9, 1e-3, 1, 1e6:
+            (got,), harm, step = coarse([(W * size, torch.ones(256, 1), torch.ones(512))], 2.3)
+            p = torch.unique((got / step).round(), return_counts=True)[1] / W.numel()
+            self.assertAlmostEqual(-(p * p.log2()).sum().item(), 2.3, delta=.02)
+            self.assertAlmostEqual(harm / (got - W * size).double().square().sum().item(), .5, delta=1e-3)
+
     def test_all_steps(self):
         with tempfile.TemporaryDirectory() as d:
             folder = Path(d)
             test_muse.original(folder)
-            text = np.random.default_rng(3).integers(0, 544, (112, 96))
-            np.savez(folder / 'texts.npz', train=text[:104], test=text[104:], names=['one'] * 4 + ['two'] * 4)
+            rng = np.random.default_rng(3)
+            text, own = rng.integers(0, 544, (112, 96)), np.repeat(rng.random((112, 12)) < .6, 8, 1)  # it writes about half of the words itself
+            np.savez(folder / 'texts.npz', train=text[:104], test=text[104:], names=['one'] * 4 + ['two'] * 4, own=own[:104], own_test=own[104:])
             run = lambda tool, *more: subprocess.run([sys.executable, tool, *map(str, more)], check=True, stdout=subprocess.PIPE, text=True,
                                                      env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name)).stdout
             said, data = [], ('--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96)
@@ -43,9 +66,9 @@ class Compressor(unittest.TestCase):
             self.assertAlmostEqual((folder / 'm.zdram').stat().st_size / .0035e9, 1, delta=.05)
             source, kl = muse.Original(muse.Weights(folder)), []
             with zd.Model(folder / 'm.zdram') as model:
-                for ids, want in zip(text[104:], source.run(list(text[104:]))):
+                for ids, its, want in zip(text[104:], own[104:], source.run(list(text[104:]))):
                     with model.session(200) as s:
-                        kl.append(gptoss.compare(source.scores(want), model.scores(zd.run([(s, ids)])[0]))[0][:-1].mean())
+                        kl.append(gptoss.compare(source.scores(want), model.scores(zd.run([(s, ids)])[0]))[0][:-1][its[1:]].mean())
             expected = float(re.search(r'all others +KL ([0-9.]+)', said[3])[1])  # what the compressor says about the same texts
             print(f'KL {np.mean(kl):.4f}, expected {expected:.4f}')
             self.assertLess(expected, .3)

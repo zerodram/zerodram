@@ -4,6 +4,7 @@ train, kinds: about 400 rows of 1,024 tokens, and what kind of text each of them
 rounded with texts of one kind spoils the others: a file of gpt-oss that had seen little code could not write programs. So programs, calculations, thoughts,
 work with tools, conversations and pages in many languages all have their part.
 test, names: 8 rows of every kind. A sample that has 24 tokens in a row in common with a test is left out.
+own, own_test: which of the tokens the model itself writes: the messages of the assistant, and pages without a conversation. See `weights` in compress.py.
 
 The data sets are read in small pieces, so little of them is downloaded. MODEL: folder with the tokenizer of the original."""
 import itertools
@@ -13,16 +14,23 @@ import sys
 import numpy as np
 
 import texts as other
-from compress import log
+from compress import OWN, log, signed
 from texts import LENGTH, MATH, PAGES, WEB, WIKI, encode, fs, grams, table, tok, turns
 
 ROWS, MOST = 400, 1000  # MOST: tokens of a document
 BEGIN, OVER, START, STOP = (tok.convert_tokens_to_ids(x) for x in ('<s>', '</s>', '<|im_start|>', '<|im_end|>'))
+NAME, = encode('assistant')
 rng = np.random.default_rng(5)
 
 
+def answer(tokens, i):
+    """Where the answer begins in the message that begins at i: behind the line with the name."""
+    if tokens[i + 1:i + 2] == [NAME]:
+        return next((j + 1 for j in range(i + 1, len(tokens)) if '\n' in tok.decode([tokens[j]])), None)
+
+
 def talk(messages, **more):
-    return encode(tok.apply_chat_template(messages, tokenize=False, **more))
+    return signed(encode(tok.apply_chat_template(messages, tokenize=False, **more)), START, STOP, answer)
 
 
 def pair(question, answer):
@@ -88,7 +96,7 @@ def pages(docs):
     for t in docs:
         if t and len(t) > 800:
             a = rng.integers(len(t) - 12000 + 1) if len(t) > 12000 else 0
-            yield [BEGIN] * int(a == 0) + encode(t[a:a + 12000]) + [OVER]
+            yield [BEGIN] * int(a == 0) + [x | OWN for x in encode(t[a:a + 12000]) + [OVER]]
 
 
 def languages(which, skip):
@@ -100,15 +108,16 @@ def languages(which, skip):
 
 
 def pack(docs, count, most=MOST):
-    """Rows of tokens. Of a long document they get one part, often the first or the last one."""
+    """Rows of tokens, and which of them the model writes. Of a long document they get one part, often the first or the last one."""
     buf = []
     while len(buf) < count * LENGTH:
         t = next(docs)
         if len(t) > most:
             a = rng.choice([0, len(t) - most, rng.integers(len(t) - most + 1)], p=[.35, .15, .5])
             t = t[a:a + most]
-        buf += t
-    return np.array(buf[:count * LENGTH], 'i4').reshape(count, LENGTH)
+        buf += [t[0] & ~OWN, *t[1:]]  # nobody can know what comes after another text
+    rows = np.array(buf[:count * LENGTH], 'i4').reshape(count, LENGTH)
+    return rows & (OWN - 1), rows >= OWN
 
 
 def pieces(x):
@@ -128,23 +137,27 @@ def main():
                    italian=(world(60000, italian), .04), world=(world(20000), .10), web=(pages(other.texts(WEB, which=2)), .04), pages=(languages(-1, 1000), .15))
     assert abs(sum(share for _, share in samples.values()) - 1) < 1e-9
     test, train = [(name, pack(docs, 8, most)) for name, (docs, most) in tests.items()], []
-    for name, rows in test:
-        log('test', name, rows.shape, repr(tok.decode(rows[0, :30])))
+    for name, (rows, own) in test:
+        r, t = next(iter(np.argwhere(own[:, 5:] & ~own[:, 4:-1])), (0, 0))  # where it begins to write
+        log('test', name, rows.shape, f'{own.mean():.2f} its own', repr(tok.decode(rows[r, t:t + 5])), '|', repr(tok.decode(rows[r, t + 5:t + 25])))
     for name, (docs, share) in samples.items():
-        train.append(pack(docs, round(ROWS * share)))
-        log('samples', name, train[-1].shape, repr(tok.decode(train[-1][1, :30])))
-    names, test = np.array([name for name, rows in test for _ in rows]), np.concatenate([rows for _, rows in test])
-    same, left, kinds = np.setdiff1d(pieces(test), [np.uint64(0)]), [], []
-    for name, rows in zip(samples, train):
+        rows, own = pack(docs, round(ROWS * share))
+        train.append((rows, own))
+        log('samples', name, rows.shape, f'{own.mean():.2f} its own', repr(tok.decode(rows[1, :30])))
+    names, own_test = np.array([name for name, (rows, _) in test for _ in rows]), np.concatenate([own for _, (_, own) in test])
+    test = np.concatenate([rows for _, (rows, _) in test])
+    same, left, kinds, owns = np.setdiff1d(pieces(test), [np.uint64(0)]), [], [], []
+    for name, (rows, own) in zip(samples, train):
         found = np.isin(pieces(rows), same)
         left.append(rows[~found.any(1)])
+        owns.append(own[~found.any(1)])
         kinds += [name] * len(left[-1])
         example = tok.decode(rows[np.unravel_index(found.argmax(), found.shape)[0]][found.argmax() % found.shape[1]:][:24])
         log(f'{name}: {len(rows) - len(left[-1])} of {len(rows)} samples have something in common with a test', repr(example) * bool(found.any()))
     order = rng.permutation(len(kinds))
     train = np.concatenate(left)[order]
     train[:, 0] = test[:, 0] = BEGIN  # as in all conversations, a part from the middle of a text, too
-    np.savez(sys.argv[2], train=train, kinds=np.array(kinds)[order], test=test, names=names)
+    np.savez(sys.argv[2], train=train, kinds=np.array(kinds)[order], own=np.concatenate(owns)[order], test=test, names=names, own_test=own_test)
     log(len(order), 'samples are left')
 
 

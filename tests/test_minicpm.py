@@ -120,8 +120,9 @@ class Compressor(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             folder = Path(d)
             w = original(folder)
-            text = np.random.default_rng(3).integers(0, 544, (104, 96))
-            np.savez(folder / 'texts.npz', train=text[:96], test=text[96:], names=['one'] * 4 + ['two'] * 4, kinds=['a', 'b'] * 48)
+            rng = np.random.default_rng(3)
+            text, own = rng.integers(0, 544, (104, 96)), np.repeat(rng.random((104, 12)) < .6, 8, 1)  # it writes about half of the words itself
+            np.savez(folder / 'texts.npz', train=text[:96], test=text[96:], names=['one'] * 4 + ['two'] * 4, kinds=['a', 'b'] * 48, own=own[:96], own_test=own[96:])
             run = lambda *more: subprocess.run([sys.executable, TOOL, *map(str, more)], check=True, stdout=subprocess.PIPE, text=True,
                                                env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name)).stdout
             data = '--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96
@@ -133,9 +134,10 @@ class Compressor(unittest.TestCase):
             print(again)
             kl = []
             with zd.Model(folder / 'm.zdram') as model:
-                for ids in text[96:]:
+                for ids, its in zip(text[96:], own[96:]):
                     with model.session(200) as s:
-                        kl.append(divergence(reference(w, ids), model.scores(zd.run([(s, ids)])[0])).mean())
+                        kl.append(divergence(reference(w, ids), model.scores(zd.run([(s, ids)])[0]))[:-1][its[1:]])
+            kl = np.concatenate(kl)
             expected, other = (float(re.search(r'all +KL ([0-9.]+)', x)[1]) for x in (said, again))
             print(f'KL {np.mean(kl):.4f}, the compressor said {expected:.4f}, and with the engine {other:.4f}')
             self.assertLess(np.mean(kl), .1)

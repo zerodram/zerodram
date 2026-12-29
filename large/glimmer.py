@@ -32,7 +32,8 @@ os.environ.setdefault('PYTORCH_ALLOC_CONF', 'expandable_segments:True')
 import numpy as np
 import torch
 
-from compress import Matrix, Net, Shapes, Statistics, cached, chunks, codes, dev, fisher, gated, level, log, nest, pairs, rounded, size, spread, valid, widths
+from compress import (Matrix, Net, Shapes, Statistics, cached, chunks, codes, dev, fisher, gated, level, log, nest, pairs, rounded, size, spread, valid,
+                      weights, widths)
 from muse import LAYER, MATRICES, NORMS, TOP, shape
 from zerodram.large import CLOSED, GATED, ready, write_large
 
@@ -280,29 +281,32 @@ def forward(source, net, ids, folder):
     return state, S
 
 
-def ends(source, net, ids, state, S):
-    """The gradients of the last states: tokens are drawn from the answers of the original. And what the token tables need to know."""
+def ends(source, net, ids, counts, state, S, all):
+    """The gradients of the last states: tokens are drawn from the answers of the original. And what the token tables need to know. counts: see `weights` in
+    compress.py. all: more texts, which only tell how often every token goes in."""
     head, last = source(HEAD).to(dev).to(HALF), source(TOP + 'norm.weight').to(dev).float()
     gen, N, g, nll = torch.Generator(dev).manual_seed(0), len(state), torch.empty(state.shape, device=dev), []
     wide, often, second = (torch.zeros(n, device=dev) for n in (len(head), len(head), (net.D, net.D)))
-    after = torch.cat([ids[:, 1:], ids[:, :1]], 1).flatten()
+    after, counts = torch.cat([ids[:, 1:], ids[:, :1]], 1).flatten(), counts.flatten()
     for t in chunks(N, 1024):
-        x = state[t].float().requires_grad_()
+        x, w = state[t].float().requires_grad_(), counts[t]
         with torch.enable_grad():
             h = net.unit(x) * last
         s, slope = net.scores(h.detach(), head)
         p = s.softmax(-1)
         nll.append(-p.gather(1, after[t, None]).clamp(min=1e-30).log())
-        second += h.detach().T @ h.detach()
-        often += p.sum(0)
-        wide += (p * (1 - p) * slope.square()).sum(0)
+        second += (h.detach() * w[:, None]).T @ h.detach()
+        often += w @ p
+        wide += w @ (p * (1 - p) * slope.square())
         drawn = torch.multinomial(p, 1, generator=gen)
         p.scatter_add_(1, drawn, -torch.ones_like(drawn, dtype=torch.float))
-        h.backward(scaled(p.mul_(slope), head) * net.by)
+        h.backward(scaled(p.mul_(slope).mul_(w[:, None].sqrt()), head) * net.by)
         g[t] = x.grad
-    nll = torch.cat(nll).view(len(ids), -1)[:, :-1].mean(1)
-    log(f'mean loss of the texts {nll.mean():.4f}, of each:', ' '.join(f'{x:.2f}' for x in nll.tolist()))
-    S.update(p=wide / N * net.by**2, often=often / N, head=second / N, last=last)
+    nll, w = torch.cat(nll).view(len(ids), -1), (counts > 0).view(len(ids), -1)
+    mean = lambda w: ' '.join(f'{x:.2f}' for x in ((nll * w).sum(1) / w.sum(1)).tolist())
+    log(f'mean loss of what the model writes {nll[w].mean():.4f}, in every text:', mean(w), '| of what others write:', mean(~w))
+    often = (often / N + torch.bincount(all.flatten(), minlength=len(head)).to(dev) / all.numel()) / 2
+    S.update(p=wide / N * net.by**2, often=often, head=second / N, last=last)
     return g
 
 
@@ -372,13 +376,14 @@ class Ordered(Statistics):
         return s
 
 
-def statistics(source, ids, o):
-    net, ids = Glimmer(source, ids.shape[1]), torch.as_tensor(ids, device=dev).long()
+def statistics(source, rows, own, o):
+    """With the last rows. All of them tell how often a token comes."""
+    net, ids = Glimmer(source, rows.shape[1]), torch.as_tensor(rows[-o.few:], device=dev).long()
     os.makedirs(o.work, exist_ok=True)
     put = lambda v: v.cpu() if torch.is_tensor(v) else [x.cpu() for x in v] if isinstance(v, list) and torch.is_tensor(v[0]) else v
     if not os.path.exists(o.work + '/all.pt'):
         state, S = forward(source, net, ids, o.work)
-        g = ends(source, net, ids, state, S)
+        g = ends(source, net, ids, weights(own[-o.few:]), state, S, torch.as_tensor(rows))
         del state
         backward(source, net, g, S, o.work)
         del g
@@ -399,8 +404,11 @@ def coarse(group, bits):
         step, need = 2**((low + high) / 2), 0.
         for W, x, y in group:
             some = slice(None, None, max(1, W.shape[1] // 512))
-            q = (W[:, some].float() * x * (y[some] / step)).round_().clamp_(-127, 127)
-            p = torch.bincount(q.flatten().long() + 127).double() / q.numel()
+            q = (W[:, some].float() * x * (y[some] / step)).round_()
+            if (q.abs() > 127).float().mean() > .02:  # by far too small a step
+                need = math.inf
+                break
+            p = torch.bincount(q.clamp_(-127, 127).flatten().long() + 127).double() / q.numel()
             need -= torch.xlogy(p, p).sum().item() / math.log(2) * W.numel()
         low, high = ((low + high) / 2, high) if need > bits * count else (low, (low + high) / 2)
     for W, x, y in group:
@@ -415,13 +423,14 @@ def coarse(group, bits):
     return out, harm, step
 
 
-def measure(source, ids, o):
+def measure(source, ids, own, o):
     """How far the answers move if only one part of the model is rounded: the table for the input, the heads of a layer, its hidden units, or the last
     table. A few tokens have gradients that are far larger than what can happen to them, for no answer gets worse than wrong. They say too much about
     what is important, above all in the first layers. So the statistics of every part get a factor: the divergence that was found, over the one that they
     had expected."""
     net, S, N = Glimmer(source, ids.shape[1]), torch.load(o.statistics, weights_only=False), ids.size
     ids, start, harm, take = torch.as_tensor(ids, device=dev).long().flatten(), time.time(), {}, lambda k, i: S[k, i].to(dev)
+    counts = weights(own).flatten().cpu()
     W, by = words(source, net)
     # States of the original, with another table, and for every layer with other heads and with other hidden units
     parts = ['first'] + [(k, i) for i in range(net.count) for k in 'am']
@@ -461,9 +470,10 @@ def measure(source, ids, o):
         for v in range(len(parts)):
             q = answers(Z[v + 1, t], head) if v + 1 < len(Z) else answers(Z[0, t], other)
             far[v, t] = (p.exp() * (p - q)).sum(-1).cpu()
-    kl = dict(zip(parts, far.mean(1).tolist()))
+    kl = dict(zip(parts, (far @ counts / N).tolist()))
     by = {k: max(kl[k], 1e-7) / harm[k] for k in parts}
-    show = lambda k: f'{kl[k]:.5f} ({by[k]:.2g} times what was expected; the median {far[parts.index(k)].median():.5f})'
+    show = lambda k: (f'{kl[k]:.5f} ({by[k]:.2g} times what was expected; the median {far[parts.index(k)][counts > 0].median():.5f}, where others write '
+                      f'{far[parts.index(k)][counts == 0].mean():.5f})')
     log('divergence with a rounded first table', show('first'), '| last table', show('last'))
     for i in range(net.count):
         log(f'layer {i}: heads', show(('a', i)), '| hidden units', show(('m', i)))
@@ -820,16 +830,17 @@ class Parts:
         return i, get('X'), get('Y').to(dev), rest
 
 
-def compare(net, X, Y, first, second, ids, kinds):
-    """The answers for the last states X and Y, with a table and a vector each. Of rows whose kind begins with `public` only the tokens 256 to 510 count,
-    as in the comparisons of GGUF files with llama.cpp."""
+def compare(net, X, Y, first, second, ids, kinds, own):
+    """The answers for the last states X and Y, with a table and a vector each. Those count that come before a token that the model itself writes. Of rows
+    whose kind begins with `public` only the tokens 256 to 510 count, as in the comparisons of GGUF files with llama.cpp."""
     sums = {}
     for r, kind in enumerate(kinds):
         t = slice(r * net.T, (r + 1) * net.T)
         p, q = (net.scores(net.unit(Z[t].to(dev).float()) * last, head)[0].log_softmax(-1) for Z, (head, last) in ((X, first), (Y, second)))
-        a, b = (256, 511) if kind.startswith('public') else (0, net.T - 1)
-        after = ids[r, a + 1:b + 1, None]
-        p, q = p[a:b], q[a:b]
+        at = torch.arange(256, 511, device=dev) if kind.startswith('public') else torch.as_tensor(np.flatnonzero(own[r][1:]), device=dev)
+        if not len(at):
+            continue
+        after, p, q = ids[r, at + 1, None], p[at], q[at]
         v = (p.exp() * (p - q)).sum(-1), -p.gather(1, after)[:, 0], -q.gather(1, after)[:, 0], (p.argmax(-1) == q.argmax(-1)).float()
         sums.setdefault(kind, []).append([x.mean().item() for x in v])
     for name, some in ('all others', [k for k in sums if not k.startswith('public')]), ('all public', [k for k in sums if k.startswith('public')]):
@@ -840,7 +851,7 @@ def compare(net, X, Y, first, second, ids, kinds):
         log(f'  {name:12s} KL {kl:.4f}  loss {a:.4f} -> {b:.4f}  same first choice {same:.3f}')
 
 
-def run(source, train, test, kinds, o):
+def run(source, train, test, kinds, own, o):
     net, S = Glimmer(source, train.shape[1]), torch.load(o.statistics, weights_only=False)
     stats, start, out, resid = Ordered(S, net), time.time(), Parts(o.parts), S['resid'].to(dev)
     ids, samples = torch.as_tensor(np.concatenate([train, test]), device=dev).long(), train.size
@@ -907,7 +918,7 @@ def run(source, train, test, kinds, o):
         torch.save(dict(want=X, got=Y.cpu(), resid=resid.cpu(), ids=ids.cpu(), kinds=kinds, samples=samples), o.keep)
     X, Y = X[samples:].to(dev), Y[samples:].clone()
     head = source(HEAD).to(dev)[:, resid].to(HALF)
-    compare(net, X, Y, (head, last), (second.table(HALF), again), ids[len(train):], kinds)
+    compare(net, X, Y, (head, last), (second.table(HALF), again), ids[len(train):], kinds, own)
 
 
 def join(source, o):
@@ -964,13 +975,15 @@ def main():
     if o.task == 'join':
         return join(source, o)
     data = np.load(o.data)
-    rows = data['train'][:, :o.length]
+    rows, test = data['train'][:, :o.length], data['test'][:, :o.length]
+    own, own_test = (data[k][:, :o.length] if k in data else np.ones(x.shape, bool) for k, x in (('own', rows), ('own_test', test)))
     if o.task == 'statistics':
-        return statistics(source, rows[-o.few:], o)
+        return statistics(source, rows, own, o)
     if o.task == 'measure':
-        return measure(source, rows[::max(1, len(rows) // 12)][:12, :512], o)
+        some = slice(None, 12 * max(1, len(rows) // 12), max(1, len(rows) // 12))
+        return measure(source, rows[some, :512], own[some, :512], o)
     assert o.rows + o.few <= len(rows) and o.rows % 8 == 0
-    run(source, rows[:o.rows], data['test'][:, :o.length], [str(x) for x in data['names']], o)
+    run(source, rows[:o.rows], test, [str(x) for x in data['names']], own_test, o)
 
 
 if __name__ == '__main__':
