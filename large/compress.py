@@ -591,7 +591,7 @@ def settled(W, U, a, c, lam):
     for w, u, x, y in zip(W, U, a.expand(E, k), c.expand(E, n)):
         w, u, y = (np.ascontiguousarray(z.numpy(), 'f') for z in (w / x[:, None], u / x, y / 4))
         q, kind = np.empty((k, n), 'i2'), np.empty((k // 4, n // 32), 'u1')
-        library().zd_settle(w.ctypes.data, k, n, u.ctypes.data, y.ctypes.data, 3.83 * lam, 2, 12, 0, 2, q.ctypes.data, kind.ctypes.data)
+        library().zd_settle(w.ctypes.data, k, n, u.ctypes.data, y.ctypes.data, 3.83 * lam, 2, 13, 0, 2, q.ctypes.data, kind.ctypes.data)
         out.append((torch.from_numpy(q), torch.from_numpy(kind)))
     return tuple(torch.stack(x) for x in zip(*out))
 
