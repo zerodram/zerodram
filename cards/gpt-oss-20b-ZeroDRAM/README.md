@@ -13,7 +13,7 @@ tags: [zerodram, low-memory, moe, ssd-offload, reasoning, chat]
 The open model of OpenAI with **21 billion weights in 8 GB of memory**, on a normal computer without a graphics card. One file of 11.5 GB instead of 13.8, for [ZeroDRAM](https://github.com/zerodram/zerodram). A second one of 10.5 GB is quicker.
 
 > **`gpt-oss-20b-fast.zdram` is a new file since December 29, 2026.** The first one, with 8,456,175,616 bytes, wrote wrong programs: of 16 small tasks it had 4 right. If you have it, please load the new one, with 10,544,218,112 bytes.
-> [What went wrong, and what is different now](https://github.com/zerodram/zerodram/blob/mini/docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program).
+> [What went wrong, and what is different now](https://github.com/zerodram/zerodram/blob/main/docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program).
 
 It is strong in reasoning, mathematics and code. There are two files:
 
@@ -23,13 +23,13 @@ It is strong in reasoning, mathematics and code. There are two files:
 | `gpt-oss-20b-fast.zdram` | 10.5 GB | 681 kept bit by bit, 87 that are rarely asked with 1.6 bits per weight | 118 of 120 | 20 to 64, median 49 |
 
 Speed on a MacBook Air (M4, 16 GB, no fan) with version 3.8.1, eight questions one after the other, the limit of the memory chosen by ZeroDRAM. **The fast file needs ZeroDRAM 3.8.1 or newer.** Nearly all of it fits into the memory of a computer with 16 GB, so
-little has to be read from the SSD while it answers. The app offers the first file.
+little has to be read from the SSD while it answers. The app offers both files from version 3.8.2 on.
 
 A token needs only 4 of the 32 experts in each of the 24 layers. If they do not fit into the memory, ZeroDRAM reads them from the SSD when they are needed, foresees the next ones, and keeps those in memory that are used most.
 
 ## Use it
 
-**With the app for the Mac:** [download it](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), open it, choose *gpt-oss 20B*. It downloads this file by itself.
+**With the app for the Mac:** [download it](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), open it, choose *gpt-oss 20B* or *gpt-oss 20B fast*. It downloads the file by itself.
 
 **In a terminal, on a Mac or Linux:**
 
@@ -86,7 +86,7 @@ Two calculations more or less are chance. How far the fast file is from the firs
 | science | 604 | 0.021 | 93.9% |
 | **all** | 3,850 | **0.013** | **96.1%** |
 
-These are small tests. If an answer has to be as good as this model can make it, take the first file. All measurements: [docs/results.md](https://github.com/zerodram/zerodram/blob/mini/docs/results.md#a-lighter-file).
+These are small tests. If an answer has to be as good as this model can make it, take the first file. All measurements: [docs/results.md](https://github.com/zerodram/zerodram/blob/main/docs/results.md#a-lighter-file).
 
 ## What this is
 
