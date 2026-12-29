@@ -1010,10 +1010,10 @@ def compress(files, S, train, test, names, o):
         for t in CH:
             hx = net.attention(norm(X[t], L.n1) @ L.A, L) @ L.O
             x, y = X[t].float(), Y[t].float()
-            X[t] = (x + hx).to(small)
             if t.start < Nt:
                 r = (x + hx).square().mean(1)
                 m.add(attention(fa(norm(y, L.n1))), hx + o.correct * (x - y), r.mean() / r)
+            X[t] = (x + hx).to(small)  # not before: without --fast x is a part of X
         fo = product('o', m, L.O, fisher(s['go']))
         for t in CH:
             Y[t] = (Y[t].float() + fo(attention(fa(norm(Y[t], L.n1))))).to(small)
