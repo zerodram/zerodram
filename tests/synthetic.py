@@ -238,11 +238,11 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
         m['first'] = w, kind, half(1 / length(w)), order
         m['table'] = *m['first'][:3], np.asarray(after)[order]
         w, kind, scale = (x.copy() for x in m['table'][:3])  # what follows changes nothing
-    t = vocab // 4  # see ties()
+    t = vocab // 128 * 32  # see ties()
     w[:dim // 2, 2 * t:3 * t], kind[:dim // 8, t // 16:3 * t // 32] = w[:dim // 2, :t], kind[:dim // 8, :t // 32]
-    w[:, 3 * t:], kind[:, 3 * t // 32:] = w[:, t:2 * t], kind[:, t // 32:t // 16]
+    w[:, 3 * t:4 * t], kind[:, 3 * t // 32:t // 8] = w[:, t:2 * t], kind[:, t // 32:t // 16]
     scale[2 * t:3 * t] = scale[:t]
-    scale[3 * t:] = scale[t:2 * t] * 1.002
+    scale[3 * t:4 * t] = scale[t:2 * t] * 1.002
     scale[:] = half(scale)
     if not calm:  # columns that are longer than a number of half precision can be
         w[:, PATH], kind[:, 0] = 2 * (2 * ruled(rng.integers(-4096, 4096, (dim, 32))) + 1), 13
