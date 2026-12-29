@@ -397,13 +397,14 @@ def aside(x, folder):
         return torch.frombuffer(mmap.mmap(f.fileno(), x.nbytes), dtype=x.dtype).view(x.shape).copy_(x)
 
 
-def statistics(files, ids, out, layers=None, more=None, batch=16):
+def statistics(files, ids, out, layers=None, more=None, batch=0):
     """What the compression needs to know: Fisher information of the outputs of all products and of the cache, moments
     of the inputs, routes, orders of the dimensions. ids [rows, T]. more: texts for the tuning, only the answers of the
-    original are kept."""
+    original are kept. batch: so many at once. Every expert of a token needs memory until their gradients are there, so there are fewer of
+    them if a token has more experts."""
     c = files.config
     net, count = files.net(ids.shape[1]), layers or c['num_hidden_layers']
-    T, D = net.T, net.D
+    T, D, batch = net.T, net.D, batch or max(1, 128 // net.top)
     ids = torch.as_tensor(ids, device=dev).long()
     N, parts = ids.numel(), chunks(len(ids), batch)
     table = files('model.embed_tokens.weight').float()
