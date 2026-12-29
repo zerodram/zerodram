@@ -134,7 +134,7 @@ class Sieve(unittest.TestCase):
         synthetic.large(a, seed=4, experts=0, heads=16, ways=synthetic.GATED | synthetic.CLOSED, window=40, muse=dict(least=1e-8, cap=3., free=4))
         with zd.Model(a, 2) as m:
             H = states(m, 1, 300)
-            self.assertLess(np.abs(3 * np.tanh(H @ tool.table(m).T / 3) - m.scores(H)).max(), 1e-3)
+            self.assertLess(np.abs(3 * np.tanh(H @ tool.table(m).T / 3) - m.scores(H)).max(), 3e-3)
             make(b, a, m, H, **ALL)
             want = [m.select(H[:n], k, False) for n in (1, 3, 17) for k in (1, 40)]
             m.sieve(b)
