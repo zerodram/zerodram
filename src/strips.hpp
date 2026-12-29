@@ -1,8 +1,10 @@
 // Products with the weights of GGUF files as they lie there: a strip has all weights of one output, in blocks of 32 or 256 weights that follow each
 // other. A block has whole numbers of a few bits and one or two factors for every 16 or 32 of them.
 #pragma once
+#include "math.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace zd {
 // A row of k inputs: whole numbers from -127 to 127, with a unit for every 32 of them. Some blocks add the same number to 16 or 32 weights, so the sums
@@ -20,6 +22,24 @@ struct Fed {
 // k: a multiple of 32. out: Fed::bytes(k), on a multiple of 4.
 void feed(const float* x, size_t k, uint8_t* out);
 
+// The matrix unit is quicker if there are many rows, but it needs whole numbers with one unit for all weights of an output, and codes with one unit for all
+// inputs of a row. So that nothing gets lost each input is divided by its largest size in all rows, and its weights are multiplied with that. These are the
+// sizes of k inputs.
+class Sizes {
+    std::vector<float> seen, less; // [threads][k], and 1/size
+    size_t k = 0;
+
+public:
+    std::vector<int16_t> part;         // [k]: 32767 * size / the largest one of 32
+    std::vector<float> top[2], mean[2]; // the largest one of 32 and their mean, for every 32 inputs and for every 16
+
+    void start(size_t inputs, size_t threads);
+    void look(size_t thread, const float* x, int rows, size_t stride);
+    void end();
+    // The codes of a row.
+    Quant code(const float* x, uint8_t* out) const;
+};
+
 // A kind of blocks.
 struct Blocks {
     static constexpr int ROWS = 4;
@@ -29,6 +49,11 @@ struct Blocks {
     void (*read)(const uint8_t* strip, size_t k, float* w);
     // One number for each of up to ROWS rows of inputs. It does not depend on the other rows. Null: weights that are ordinary numbers.
     void (*dot)(const uint8_t* strip, size_t k, const Fed* in, int rows, float* y);
+    // The weights times the sizes are low + 128*high times the unit that it returns. It is a small part of their usual size, so nearly all have no high
+    // part, and rounding costs much less than the few bits of the file have cost. mark [k/4]: not 0 where one of four has it. In high
+    // and mark nothing else may change, both begin with zeros.
+    // sum: of these numbers. All rows' sums of products fit into 32 bits. Null: as above.
+    float (*whole)(const uint8_t* strip, size_t k, const Sizes& size, int8_t* low, int8_t* high, uint32_t* mark, int32_t* sum);
 
     size_t strip(size_t k) const { return k / size_t(count) * size_t(bytes); }
 };

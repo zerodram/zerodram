@@ -380,6 +380,7 @@ struct Arena {
     alignas(16) int32_t sum[R];
     uint16_t* list;
     int two = 0;
+    alignas(16) float unit[R]; // of these columns, if they are weights of another program, see Crowd
     explicit Arena(const Header&);
 
     void unfold(const Tree& t, int p) { two = tree_unfold(t, p, panel, sum, list, second); }

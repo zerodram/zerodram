@@ -91,6 +91,8 @@ struct Decoder {
     const float limit;         // files of kind 3: of the gates and of what they multiply
     const bool bounded;        // see Ways
     const Guest* const guest;  // if the weights are those of another program: it has them
+    Sizes sizes;               // then, in passes with many rows: of the inputs of the next product
+    bool sizing = false;              // this is the first look at the inputs, for that
     std::vector<Line> line; // the rows of the pass
     std::vector<Branch> branch;
     std::vector<int> ways;
@@ -195,10 +197,24 @@ struct Decoder {
     // second time.
     template <class Fn> void encode(int k, int stride, Fn&& make) {
         if (guest) {
-            const size_t wide = Fed::bytes(size_t(k));
+            const size_t K = size_t(k), wide = Fed::bytes(K), step = size_t(stride);
+            if (!direct) {
+                sizes.start(K, z.arena.size());
+                sizing = true;
+                rows([&](int r, int c, Arena& a) { sizes.look(size_t(&a - z.arena.data()), make(r, c, a, &range[size_t(r)]), c, step); });
+                sizing = false;
+                sizes.end();
+            }
             rows([&](int r, int c, Arena& a) {
                 const float* v = make(r, c, a, &range[size_t(r)]);
-                for (int i = 0; i < c; i++) feed(v + size_t(i) * size_t(stride), size_t(k), codes + size_t(r + i) * wide);
+                for (int i = 0; i < c && (direct || copied); i++) feed(v + size_t(i) * step, K, codes + size_t(r + i) * wide);
+                if (direct) return;
+                for (int i = 0; i < c; i++) {
+                    const Quant q = sizes.code(v + size_t(i) * step, copied ? plain + size_t(r + i) * K : a.codes + size_t(i) * K);
+                    scale[size_t(r + i)] = q.scale;
+                    shift[size_t(r + i)] = m.isa->bias - q.zero;
+                }
+                if (!copied) m.isa->pack(a.codes, c, K, codes + size_t(r) * K);
             });
             return;
         }
@@ -236,7 +252,6 @@ struct Decoder {
 
     // Do the experts need the codes of their inputs besides the packed ones?
     bool kept() {
-        if (guest) return false;
         if (!direct) return plain; // the last layer of a long pass can have a few rows
         if (m.aide) raw.resize(size_t(FEW) * size_t(D));
         return bool(m.aide);
@@ -264,7 +279,10 @@ struct Decoder {
             z.pool.run((last - first + step - 1) / step, [&](int i, int id) {
                 Arena& a = z.arena[size_t(id)];
                 for (int p = first + i * step, e = std::min(last, p + step); p < e; p++) {
-                    if (!direct && !guest) a.unfold(t.t, p);
+                    if (!direct && guest)
+                        t.strips->unfold(p, sizes, *m.isa, a);
+                    else if (!direct)
+                        a.unfold(t.t, p);
                     for (int r = 0; r < n; r += CHUNKS) f(p, a, r, std::min(CHUNKS, n - r));
                 }
             }, direct);
@@ -291,11 +309,15 @@ struct Decoder {
     // columns.
     void times(const Matrix& t, int p, Arena& a, int r, int c, float low, float high, float* out, int stride,
                bool add) {
-        if (guest) {
+        if (guest && direct) {
             t.strips->times(p, codes + size_t(r) * Fed::bytes(size_t(t.t.k)), c, out, size_t(stride), add);
             return;
         }
         dots(t, p, a, r, c);
+        if (guest) {
+            Crowd::results(a, c, &shift[size_t(r)], &scale[size_t(r)], t.strips->bias.data() + size_t(p) * size_t(R), out, size_t(stride), add);
+            return;
+        }
         neon_floats(a.acc, c, t.columns(p, direct ? nullptr : a.sum), &shift[size_t(r)], &scale[size_t(r)], low, high,
                     out, size_t(stride), add);
     }
@@ -370,7 +392,7 @@ struct Decoder {
                 norm(i, second ? f.h2 : f.h1, second ? f.z2 : f.z1, a.row, c, D, m.h.eps, v);
             else
                 norm(i, second ? f.n2 : f.n1, a.row, c, D, m.h.eps, v);
-            for (int j = 0; j < c && guest && second && m.h.experts; j++) // the router of a guest has ordinary numbers
+            for (int j = 0; j < c && guest && second && m.h.experts && !sizing; j++) // the router of a guest has ordinary numbers
                 guest->route(l, a.row + size_t(j) * size_t(D), D, int(m.h.experts), reinterpret_cast<float*>(extra) + size_t(r + j) * size_t(m.h.experts));
             return a.row;
         });
@@ -928,7 +950,11 @@ struct Decoder {
 
     // chunk() for an expert of a guest.
     void visit(int id, const uint8_t* at, const User* u, int c, Arena& a) {
-        Fed in[CHUNKS];
+        if (c > FEW || (m.flags & ZD_SCALAR)) {
+            visits(id, at, u, c, a);
+            return;
+        }
+        Fed in[FEW];
         for (int i = 0; i < c; i++) in[i] = Fed(codes + size_t(u[i].row) * Fed::bytes(size_t(D)), size_t(D));
         for (int p = 0; p < M / 16; p++) inner(id, at, p, in, c, a, a.units);
         for (int i = 0; i < c; i++) {
@@ -939,6 +965,65 @@ struct Decoder {
         for (int p = 0; p < D / R; p++) {
             outer(id, at, p, in, c, a);
             for (int i = 0; i < c; i++) std::memcpy(a.sent + i * D + p * R, a.row + i * R, R * 4);
+        }
+    }
+
+    // The same with unpacked weights.
+    void visits(int id, const uint8_t* at, const User* u, int c, Arena& a) {
+        const size_t E = size_t(m.h.experts), e = size_t(id) % E;
+        const Guest::Level& y = guest->level[size_t(id) / E];
+        const auto& part = guest->part[size_t(id)];
+        float own[CHUNKS], bias[R] = {};
+        int32_t move[CHUNKS];
+        for (int k = 0; k < c; k += R) {
+            const int count = std::min(R, c - k);
+            for (int i = 0; i < count; i++) {
+                const size_t r = size_t(u[k + i].row);
+                std::memcpy(a.codes + i * D, plain + r * size_t(D), size_t(D));
+                own[k + i] = scale[r];
+                move[k + i] = shift[r];
+            }
+            m.isa->pack(a.codes, count, size_t(D), a.many + size_t(k) * size_t(D));
+        }
+        // Products with the strips that begin at these 32 places, for inputs with these sizes. Results [c][32] in a.row.
+        const uint8_t* strip[R];
+        const auto once = [&](const Blocks* const* kind, int k, const Sizes& of) {
+            Crowd::unfold(kind, strip, size_t(k), of, *m.isa, a);
+            a.multiply(*m.isa, a.many, c, size_t(k));
+            Crowd::results(a, c, move, own, bias, a.row, R, false);
+        };
+        Extent unused{vdupq_n_f32(0), vdupq_n_f32(0)};
+        for (int p = 0; p < M; p += 16) {
+            for (size_t j = 0; j < 2; j++)
+                for (size_t i = 0; i < 16; i++) {
+                    strip[16 * j + i] = at + part[j] + (size_t(p) + i) * y.strip[j];
+                    if (y.bias[j]) bias[16 * j + i] = y.bias[j][e * size_t(M) + size_t(p) + i];
+                }
+            once(y.kind, D, sizes);
+            for (int i = 0; i < c; i++) gate(a.row + i * R, nullptr, nullptr, a.units + i * M + p, unused);
+        }
+        thread_local Sizes hidden;
+        hidden.start(size_t(M), 1);
+        hidden.look(0, a.units, c, size_t(M));
+        hidden.end();
+        for (int k = 0; k < c; k += R) {
+            const int count = std::min(R, c - k);
+            for (int i = 0; i < count; i++) {
+                const Quant q = hidden.code(a.units + (k + i) * M, a.codes + i * M);
+                own[k + i] = q.scale;
+                move[k + i] = m.isa->bias - q.zero;
+            }
+            m.isa->pack(a.codes, count, size_t(M), a.many + size_t(k) * size_t(M));
+        }
+        const Blocks* const last[2] = {y.kind[2], y.kind[2]};
+        std::fill_n(bias, R, 0.f);
+        for (int p = 0; p < D; p += R) {
+            for (size_t i = 0; i < size_t(R); i++) {
+                strip[i] = at + part[2] + (size_t(p) + i) * y.strip[2];
+                if (y.bias[2]) bias[i] = y.bias[2][e * size_t(D) + size_t(p) + i];
+            }
+            once(last, M, hidden);
+            for (int i = 0; i < c; i++) std::memcpy(a.sent + i * D + p, a.row + i * R, R * 4);
         }
     }
 
@@ -2020,10 +2105,10 @@ struct Decoder {
     void space(int rows) {
         borrow(m, z, rows, direct);
         const size_t N = size_t(rows), own = N * size_t(D) * 4, wide = N * size_t(std::max(width, M)) * 4,
-                     packed = guest    ? N * Fed::bytes(size_t(std::max({D, M, A})))
+                     packed = guest    ? (N + R - 1) / R * R * Fed::bytes(size_t(std::max({D, M, A})))
                               : direct ? 0
                                        : (N + R - 1) / R * R * size_t(std::max({D, M, A})),
-                     also = m.h.experts && !direct && !guest ? N * size_t(D) : 0, all = own + wide + packed + also + spare(N);
+                     also = m.h.experts && !direct ? N * size_t(D) : 0, all = own + wide + packed + also + spare(N);
         if (z.work.n < all) z.work = Map(all);
         x = reinterpret_cast<float*>(z.work.p);
         w = reinterpret_cast<float*>(z.work.p + own);

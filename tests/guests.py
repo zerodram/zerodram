@@ -318,9 +318,11 @@ def small(path, name='gpt-oss', seed=1, dense=Q8_0, inner=MXFP4, layers=3, dim=2
 
 class Slow:
     """What such a model gives, in FP64 with the steps of the engine: inputs of a product with 8 bits and a unit for every 32 of them, bytes in the cache, queries
-    of 14 bits, and half precision for the vectors before a product. Matrices of ordinary numbers get 8 bits like Q8_0. paths: the files of the model."""
+    of 14 bits, and half precision for the vectors before a product. Matrices of ordinary numbers get 8 bits like Q8_0. paths: the files of the model.
+    exact: without all these steps."""
 
-    def __init__(self, *paths):
+    def __init__(self, *paths, exact=False):
+        self.exact = exact
         self.files = [File(p) for p in paths]
         m = self.files[0].meta
         self.name = m['general.architecture']
@@ -331,7 +333,9 @@ class Slow:
         if (name, part) not in self.known:
             f = next(f for f in self.files if name in f.at)
             w = f(name, part)
-            if name.startswith('blk') and ('_norm.' in name or '_sinks.' in name):
+            if self.exact:
+                pass
+            elif name.startswith('blk') and ('_norm.' in name or '_sinks.' in name):
                 w = w.astype('f2').astype('d')
             elif len(f.at[name][1]) > 1 and SIZE[f.at[name][0]][0] == 1 and name.endswith('.weight') and 'ffn_gate_inp' not in name and name != 'token_embd.weight':
                 w = self.eight(w)
@@ -350,6 +354,8 @@ class Slow:
 
     def product(self, x, name, part=None):
         w = self.w(name + '.weight', part)
+        if self.exact:
+            return x @ w.T + (self.w(name + '.bias', part) if self.has(name + '.bias') else 0)
         y = x.astype('f').reshape(len(x), -1, 32)
         unit = np.abs(y).max(2, keepdims=True) / np.float32(127)
         code = np.rint(np.divide(y, unit, out=np.zeros_like(y), where=unit > 0))
@@ -377,11 +383,13 @@ class Slow:
             return np.concatenate([a * np.cos(angle) - b * np.sin(angle), b * np.cos(angle) + a * np.sin(angle)], -1)
 
         def kept(y):
+            if self.exact:
+                return y
             scale = (np.abs(y).max(-1, keepdims=True) / 127).astype('f2').astype('d')
             return np.clip(np.rint(y / scale), -128, 127) * scale
         q, k, v = turn(q), kept(turn(k)), kept(v)
         step = np.abs(q).max(-1, keepdims=True) / 8127
-        q, place = np.rint(q / step) * step, np.arange(T)[:, None] - np.arange(T)
+        q, place = q if self.exact else np.rint(q / step) * step, np.arange(T)[:, None] - np.arange(T)
         hidden = (place < 0) | (place >= c['attention.sliding_window'] if self.name == 'gpt-oss' and i % 2 == 0 else False)
         y = np.empty((T, H, hd))
         for h in range(H):

@@ -512,6 +512,37 @@ void Strips::times(int p, const uint8_t* fed, int rows, float* out, size_t strid
     }
 }
 
+void Crowd::unfold(const Blocks* const* kind, const uint8_t* const* strip, size_t k, const Sizes& size, const Isa& isa, Arena& a) {
+    thread_local std::vector<int8_t> high; // zeros between calls
+    thread_local std::vector<uint32_t> mark;
+    if (high.size() < k * size_t(R)) high.resize(k * size_t(R));
+    mark.assign(k / 4, 0);
+    int8_t* const low = reinterpret_cast<int8_t*>(a.codes);
+    for (size_t c = 0; c < size_t(R); c++) a.unit[c] = kind[c / 16]->whole(strip[c], k, size, low + c * k, high.data() + c * k, mark.data(), &a.sum[c]);
+    isa.pack(a.codes, R, k, reinterpret_cast<uint8_t*>(a.panel));
+    a.two = 0;
+    for (size_t g = 0; g < k / 4; g++) {
+        if (!mark[g]) continue;
+        for (size_t c = 0; c < size_t(R); c++) {
+            int8_t* const from = high.data() + c * k + 4 * g;
+            std::memcpy(a.second + size_t(a.two) * 128 + 4 * c, from, 4);
+            std::memset(from, 0, 4);
+        }
+        a.list[a.two++] = uint16_t(g);
+    }
+}
+
+void Crowd::results(const Arena& a, int rows, const int32_t* shift, const float* scale, const float* bias, float* out, size_t stride, bool add) {
+    const int32_t* n = a.acc;
+    for (int r = 0; r < rows; r++, n += R, out += stride)
+        for (int c = 0; c < R; c += 4) {
+            const F v = vcvtq_f32_s32(vmlaq_n_s32(vld1q_s32(n + c), vld1q_s32(a.sum + c), shift[r])), u = vmulq_n_f32(vld1q_f32(a.unit + c), scale[r]);
+            F y = bias ? vfmaq_f32(vld1q_f32(bias + c), v, u) : vmulq_f32(v, u);
+            if (add) y = vaddq_f32(y, vld1q_f32(out + c));
+            vst1q_f32(out + c, y);
+        }
+}
+
 void Guest::route(int layer, const float* x, int dim, int experts, float* score) const {
     constexpr int ONCE = 8;
     const Level& y = level[size_t(layer)];

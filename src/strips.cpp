@@ -42,10 +42,10 @@ B spread(const uint8_t* p) {
     return vtstq_u8(vqtbl1q_u8(vld1q_u8(v), vld1q_u8(place)), vld1q_u8(bit));
 }
 
-// Every kind of blocks says how many weights and bytes a block has, how many factors there are for 32 weights, and whether something is added to
-// them. open: the factors of up to 256 weights, and what is added. values: the whole numbers number 32j to 32j+31 of these weights.
+// Every kind of blocks says how many weights and bytes a block has, how many factors there are for 32 weights, the largest whole number, and whether
+// something is added to them. open: the factors of up to 256 weights, and what is added. values: the whole numbers number 32j to 32j+31 of these weights.
 struct Q80 { // eight bits
-    static constexpr int COUNT = 32, BYTES = 34, PARTS = 1;
+    static constexpr int COUNT = 32, BYTES = 34, PARTS = 1, MOST = 127;
     static constexpr bool ADDS = false;
     static void open(const uint8_t* p, int n, float* by, float*) {
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j);
@@ -57,7 +57,7 @@ struct Q80 { // eight bits
 };
 
 struct Q40 {
-    static constexpr int COUNT = 32, BYTES = 18, PARTS = 1;
+    static constexpr int COUNT = 32, BYTES = 18, PARTS = 1, MOST = 8;
     static constexpr bool ADDS = false;
     static void open(const uint8_t* p, int n, float* by, float*) {
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j);
@@ -69,7 +69,7 @@ struct Q40 {
 };
 
 struct Q41 {
-    static constexpr int COUNT = 32, BYTES = 20, PARTS = 1;
+    static constexpr int COUNT = 32, BYTES = 20, PARTS = 1, MOST = 15;
     static constexpr bool ADDS = true;
     static void open(const uint8_t* p, int n, float* by, float* add) {
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j), add[j] = half(p + BYTES * j + 2);
@@ -81,7 +81,7 @@ struct Q41 {
 };
 
 struct Q50 {
-    static constexpr int COUNT = 32, BYTES = 22, PARTS = 1;
+    static constexpr int COUNT = 32, BYTES = 22, PARTS = 1, MOST = 16;
     static constexpr bool ADDS = false;
     static void open(const uint8_t* p, int n, float* by, float*) {
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j);
@@ -94,7 +94,7 @@ struct Q50 {
 };
 
 struct Q51 {
-    static constexpr int COUNT = 32, BYTES = 24, PARTS = 1;
+    static constexpr int COUNT = 32, BYTES = 24, PARTS = 1, MOST = 31;
     static constexpr bool ADDS = true;
     static void open(const uint8_t* p, int n, float* by, float* add) {
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j), add[j] = half(p + BYTES * j + 2);
@@ -121,7 +121,7 @@ template <class T> void look_up(const uint8_t* p, const int8_t* table, int8x16_t
 }
 
 struct MXFP4 {
-    static constexpr int COUNT = 32, BYTES = 17, PARTS = 1;
+    static constexpr int COUNT = 32, BYTES = 17, PARTS = 1, MOST = 12;
     static constexpr bool ADDS = false;
     alignas(16) static constexpr int8_t TABLE[16] = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};
     static void open(const uint8_t* p, int n, float* by, float*) {
@@ -134,7 +134,7 @@ struct MXFP4 {
 alignas(16) constexpr int8_t UNEVEN[16] = {-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113};
 
 struct IQ4NL {
-    static constexpr int COUNT = 32, BYTES = 18, PARTS = 1;
+    static constexpr int COUNT = 32, BYTES = 18, PARTS = 1, MOST = 127;
     static constexpr bool ADDS = false;
     static void open(const uint8_t* p, int n, float* by, float*) {
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j);
@@ -143,7 +143,7 @@ struct IQ4NL {
 };
 
 struct IQ4XS { // factor, two bits and four bits of eight smaller ones, numbers
-    static constexpr int COUNT = 256, BYTES = 136, PARTS = 1;
+    static constexpr int COUNT = 256, BYTES = 136, PARTS = 1, MOST = 127;
     static constexpr bool ADDS = false;
     static void open(const uint8_t* p, int, float* by, float*) {
         const float d = half(p);
@@ -164,7 +164,7 @@ void sixes(const uint8_t* p, float d, float less, float* by, float* add) {
 }
 
 struct Q4K { // two factors, sixes, numbers: 32 low halves of 32 bytes, then the high ones
-    static constexpr int COUNT = 256, BYTES = 144, PARTS = 1;
+    static constexpr int COUNT = 256, BYTES = 144, PARTS = 1, MOST = 15;
     static constexpr bool ADDS = true;
     static void open(const uint8_t* p, int, float* by, float* add) { sixes(p + 4, half(p), half(p + 2), by, add); }
     static void values(const uint8_t* p, int j, int8x16_t& a, int8x16_t& b) {
@@ -175,7 +175,7 @@ struct Q4K { // two factors, sixes, numbers: 32 low halves of 32 bytes, then the
 };
 
 struct Q5K { // the same with the fifth bits before the numbers: bit j of 32 bytes
-    static constexpr int COUNT = 256, BYTES = 176, PARTS = 1;
+    static constexpr int COUNT = 256, BYTES = 176, PARTS = 1, MOST = 31;
     static constexpr bool ADDS = true;
     static void open(const uint8_t* p, int, float* by, float* add) { sixes(p + 4, half(p), half(p + 2), by, add); }
     static void values(const uint8_t* p, int j, int8x16_t& a, int8x16_t& b) {
@@ -194,7 +194,7 @@ B pair(const uint8_t* p, int i) {
 }
 
 struct Q6K { // numbers, 128 times four bits and then two bits, 16 factors, and the one of all
-    static constexpr int COUNT = 256, BYTES = 210, PARTS = 2;
+    static constexpr int COUNT = 256, BYTES = 210, PARTS = 2, MOST = 32;
     static constexpr bool ADDS = false;
     static void open(const uint8_t* p, int, float* by, float*) {
         const float d = half(p + 208);
@@ -210,7 +210,7 @@ struct Q6K { // numbers, 128 times four bits and then two bits, 16 factors, and 
 };
 
 struct Q3K { // bit j of 32 bytes says that 4 is not taken away, then two bits of every number, 16 factors of six bits, and the one of all
-    static constexpr int COUNT = 256, BYTES = 110, PARTS = 2;
+    static constexpr int COUNT = 256, BYTES = 110, PARTS = 2, MOST = 4;
     static constexpr bool ADDS = false;
     static void open(const uint8_t* p, int, float* by, float*) {
         const float d = half(p + 108);
@@ -226,7 +226,7 @@ struct Q3K { // bit j of 32 bytes says that 4 is not taken away, then two bits o
 };
 
 struct Q2K { // 16 factors of four bits and 16 numbers to take away, numbers of two bits, and the factors of all
-    static constexpr int COUNT = 256, BYTES = 84, PARTS = 2;
+    static constexpr int COUNT = 256, BYTES = 84, PARTS = 2, MOST = 3;
     static constexpr bool ADDS = true;
     static void open(const uint8_t* p, int, float* by, float* add) {
         const float d = half(p + 80), less = half(p + 82);
@@ -337,11 +337,94 @@ template <class T> void dot(const uint8_t* p, size_t k, const Fed* in, int rows,
     }
 }
 
-template <class T> constexpr Blocks kind(const char* name, int type) { return {name, type, T::COUNT, T::BYTES, read<T>, dot<T>}; }
+// A weight is by*q + add. With 16 bits: z = q times a power of two, or if something is added, (by*q + add) / (its largest size) * 2^14, and the number is
+// z * f / 2^15, where f = factor * size / unit is a product with 16 bits, too. Many of these numbers of so few bits lie exactly between two whole ones,
+// and the instruction rounds all of them up. Together that would be an error of the whole sum, so every other z is smaller by one: these go down.
+template <class T> float whole(const uint8_t* p, size_t k, const Sizes& size, int8_t* low, int8_t* high, uint32_t* mark, int32_t* total) {
+    constexpr int P = T::PARTS, BITS = 8 * T::BYTES / T::COUNT, LARGEST = 127 * 128;
+    constexpr int UP = [] { int n = 0; while (T::MOST << (n + 1) < 1 << 15) n++; return n; }(); // 8 or more
+    constexpr float FINE = BITS > 7 ? 80 : BITS > 5 ? 40 : 20, REACH = T::ADDS ? float(T::MOST) / 2 : float(T::MOST), USUAL = .4f * REACH;
+    constexpr size_t PARTS = 1024;
+    alignas(16) float by[PARTS + 16], add[PARTS + 16];
+    alignas(16) int16_t factor[PARTS + 16], times[PARTS + 16], plus[PARTS + 16];
+    const size_t step = GROUP / T::COUNT * T::BYTES, parts = k / 32 * P;
+    std::fill_n(by + parts / 16 * 16, 16, 0.f);
+    if (T::ADDS) std::fill_n(add + parts / 16 * 16, 16, 0.f);
+    for (size_t at = 0; at < k; at += GROUP) T::open(p + at / GROUP * step, int(std::min(GROUP, k - at) / 32), by + at / 32 * P, add + at / 32 * P);
+    const float *top = size.top[P - 1].data(), *mean = size.mean[P - 1].data();
+    // What is in the middle between the smallest and the largest number, and how far these are from zero.
+    const auto middle = [&](size_t j) { return T::ADDS ? vabsq_f32(vfmaq_f32(vld1q_f32(add + j), vld1q_f32(by + j), vdupq_n_f32(REACH))) : vdupq_n_f32(0); };
+    const auto reach = [&](size_t j) { return vfmaq_f32(middle(j), vabsq_f32(vld1q_f32(by + j)), vdupq_n_f32(REACH)); };
+    F sum = vdupq_n_f32(0), most = sum;
+    for (size_t j = 0; j < parts; j += 4) {
+        const F m = middle(j), b = vabsq_f32(vld1q_f32(by + j));
+        sum = vfmaq_f32(sum, vfmaq_f32(m, b, vdupq_n_f32(USUAL)), vld1q_f32(mean + j));
+        most = vmaxq_f32(most, vmulq_f32(vfmaq_f32(m, b, vdupq_n_f32(REACH)), vld1q_f32(top + j)));
+    }
+    const float unit = std::max(vaddvq_f32(sum) / (float(parts) * FINE), vmaxvq_f32(most) / float(LARGEST));
+    const float per = unit > 1e-30f && unit < 1e30f ? 1 / unit : 0; // zeros, or no numbers: then the results are none, either
+    const auto put = [](int16_t* o, F a, F b) { vst1q_s16(o, vcombine_s16(vqmovn_s32(vcvtnq_s32_f32(a)), vqmovn_s32(vcvtnq_s32_f32(b)))); };
+    for (size_t j = 0; j < parts; j += 8) {
+        const auto scaled = [&](size_t i) { return vmulq_n_f32(vmulq_f32(T::ADDS ? reach(i) : vld1q_f32(by + i), vld1q_f32(top + i)), per * (T::ADDS ? 2.f : float(1 << (15 - UP)))); };
+        put(factor + j, scaled(j), scaled(j + 4));
+        if (!T::ADDS) continue;
+        const auto share = [&](const float* v, size_t i) { return vdivq_f32(vmulq_n_f32(vld1q_f32(v + i), 1 << 14), vmaxq_f32(reach(i), vdupq_n_f32(1e-36f))); };
+        put(times + j, share(by, j), share(by, j + 4));
+        put(plus + j, share(add, j), share(add, j + 4));
+    }
+    const int16_t* part = size.part.data();
+    const int8x16_t one = vdupq_n_s8(1);
+    alignas(16) static constexpr int8_t EVEN[2][2][16] = {{{0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1}, {0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1}},
+                                                          {{0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1}, {}}}; // the low bytes, and what is added to the high ones, for f < 0, too
+    int32x4_t all = vdupq_n_s32(0);
+    int32x4_t rest = vdupq_n_s32(0); // the high digits
+    for (size_t at = 0; at < k; at += 32, part += 32) {
+        const size_t j = at / 32 * P;
+        int8x16_t q[2];
+        T::values(p + at / GROUP * step, int(at % GROUP / 32), q[0], q[1]);
+        int16x8_t v[4];
+        UNROLL for (size_t h = 0; h < 2; h++) {
+            const size_t i = j + h * (P - 1);
+            int16x8_t a, b;
+            if constexpr (T::ADDS) {
+                const int16x8_t z = vdupq_n_s16(plus[i]), y = vdupq_n_s16(times[i]);
+                a = vmlaq_s16(z, vmovl_s8(vget_low_s8(q[h])), y), b = vmlaq_s16(z, vmovl_high_s8(q[h]), y);
+            } else {
+                const auto& even = EVEN[factor[i] < 0];
+                const int8x16_t y = vld1q_s8(even[0]), z = vqaddq_s8(vshlq_n_s8(q[h], UP - 8), vld1q_s8(even[1])); // -128 stays
+                a = vreinterpretq_s16_s8(vzip1q_s8(y, z)), b = vreinterpretq_s16_s8(vzip2q_s8(y, z));
+            }
+            const int16x8_t f = vdupq_n_s16(factor[i]);
+            v[2 * h] = vqrdmulhq_s16(a, vqrdmulhq_s16(vld1q_s16(part + 16 * h), f));
+            v[2 * h + 1] = vqrdmulhq_s16(b, vqrdmulhq_s16(vld1q_s16(part + 16 * h + 8), f));
+        }
+        const uint16x8_t large = vorrq_u16(vorrq_u16(vreinterpretq_u16_s16(vabsq_s16(v[0])), vreinterpretq_u16_s16(vabsq_s16(v[1]))),
+                                           vorrq_u16(vreinterpretq_u16_s16(vabsq_s16(v[2])), vreinterpretq_u16_s16(vabsq_s16(v[3]))));
+        if (vmaxvq_u16(large) > 127) {
+            UNROLL for (size_t h = 0; h < 4; h++) {
+                const int16x8_t n = vmaxq_s16(vminq_s16(v[h], vdupq_n_s16(LARGEST)), vdupq_n_s16(-LARGEST)),
+                                up = vreinterpretq_s16_u16(vandq_u16(vreinterpretq_u16_s16(vrshrq_n_s16(n, 7)), vcgtq_s16(vabsq_s16(n), vdupq_n_s16(127))));
+                const int8x8_t digits = vmovn_s16(up);
+                v[h] = vsubq_s16(n, vshlq_n_s16(up, 7));
+                rest = vaddq_s32(rest, vaddq_s32(vmovl_s16(vget_low_s16(up)), vmovl_high_s16(up)));
+                vst1_s8(high + at + 8 * h, digits);
+                uint32_t* const o = mark + (at + 8 * h) / 4;
+                vst1_u32(o, vorr_u32(vld1_u32(o), vreinterpret_u32_s8(digits)));
+            }
+        }
+        const int8x16_t a = vuzp1q_s8(vreinterpretq_s8_s16(v[0]), vreinterpretq_s8_s16(v[1])), b = vuzp1q_s8(vreinterpretq_s8_s16(v[2]), vreinterpretq_s8_s16(v[3]));
+        vst1q_s8(low + at, a), vst1q_s8(low + at + 16, b);
+        all = vdotq_s32(vdotq_s32(all, a, one), b, one);
+    }
+    *total = vaddvq_s32(all) + 128 * vaddvq_s32(rest);
+    return unit;
+}
+
+template <class T> constexpr Blocks kind(const char* name, int type) { return {name, type, T::COUNT, T::BYTES, read<T>, dot<T>, whole<T>}; }
 
 const Blocks KINDS[] = {
-    {"F32", 0, 1, 4, [](const uint8_t* p, size_t k, float* w) { std::memcpy(w, p, 4 * k); }, nullptr},
-    {"F16", 1, 1, 2, [](const uint8_t* p, size_t k, float* w) { for (size_t i = 0; i < k; i++) w[i] = half(p + 2 * i); }, nullptr},
+    {"F32", 0, 1, 4, [](const uint8_t* p, size_t k, float* w) { std::memcpy(w, p, 4 * k); }, nullptr, nullptr},
+    {"F16", 1, 1, 2, [](const uint8_t* p, size_t k, float* w) { for (size_t i = 0; i < k; i++) w[i] = half(p + 2 * i); }, nullptr, nullptr},
     kind<Q40>("Q4_0", 2),
     kind<Q41>("Q4_1", 3),
     kind<Q50>("Q5_0", 6),
@@ -355,7 +438,7 @@ const Blocks KINDS[] = {
     kind<IQ4NL>("IQ4_NL", 20),
     kind<IQ4XS>("IQ4_XS", 23),
     {"BF16", 30, 1, 2,
-     [](const uint8_t* p, size_t k, float* w) { for (size_t i = 0; i < k; i++) w[i] = __builtin_bit_cast(float, uint32_t(p[2 * i] | p[2 * i + 1] << 8) << 16); }, nullptr},
+     [](const uint8_t* p, size_t k, float* w) { for (size_t i = 0; i < k; i++) w[i] = __builtin_bit_cast(float, uint32_t(p[2 * i] | p[2 * i + 1] << 8) << 16); }, nullptr, nullptr},
     kind<MXFP4>("MXFP4", 39),
 };
 } // namespace
@@ -383,13 +466,77 @@ void feed(const float* x, size_t k, uint8_t* out) {
         *unit++ = one, *sum++ = float(s + t) * one, *half++ = float(s) * one, *half++ = float(t) * one;
     }
 }
+
+void Sizes::start(size_t inputs, size_t threads) {
+    k = inputs;
+    seen.assign(threads * k, 0.f);
+}
+
+void Sizes::look(size_t thread, const float* x, int rows, size_t stride) {
+    float* const s = seen.data() + thread * k;
+    for (int r = 0; r < rows; r++, x += stride)
+        for (size_t i = 0; i < k; i += 4) vst1q_f32(s + i, vmaxq_f32(vld1q_f32(s + i), vabsq_f32(vld1q_f32(x + i))));
+}
+
+void Sizes::end() {
+    float* const s = seen.data();
+    for (size_t t = k; t < seen.size(); t += k)
+        for (size_t i = 0; i < k; i += 4) vst1q_f32(s + i, vmaxq_f32(vld1q_f32(s + i), vld1q_f32(s + t + i)));
+    part.resize(k), less.resize(k);
+    for (size_t h = 0; h < 2; h++) top[h].assign((k / 32 << h) + 8, 0.f), mean[h].assign((k / 32 << h) + 8, 0.f);
+    for (size_t j = 0; j < k / 32; j++) {
+        float* const v = s + 32 * j;
+        float most = 0, sum = 0;
+        for (size_t i = 0; i < 32; i++) {
+            if (v[i] < 1e-20f) v[i] = 1; // a product with zeros
+            less[32 * j + i] = 1 / v[i];
+            most = std::max(most, v[i]);
+            sum += v[i];
+        }
+        for (size_t i = 0; i < 32; i++) part[32 * j + i] = int16_t(std::nearbyintf(v[i] / most * 32767));
+        for (size_t h = 0; h < 2; h++) std::fill_n(top[h].data() + (j << h), 1 << h, most), std::fill_n(mean[h].data() + (j << h), 1 << h, sum / 32);
+    }
+}
+
+Quant Sizes::code(const float* x, uint8_t* out) const {
+    F lo = vdupq_n_f32(0), hi = lo;
+    for (size_t i = 0; i < k; i += 4) {
+        const F v = vmulq_f32(vld1q_f32(x + i), vld1q_f32(less.data() + i));
+        lo = vminq_f32(lo, v);
+        hi = vmaxq_f32(hi, v);
+    }
+    const Quant q = quant({vminvq_f32(lo), vmaxvq_f32(hi)});
+    const F s = vdupq_n_f32(1.f / q.scale);
+    const int16x8_t z = vdupq_n_s16(int16_t(q.zero));
+    const auto four = [&](size_t i) { return vreinterpretq_s16_s32(vcvtnq_s32_f32(vmulq_f32(vmulq_f32(vld1q_f32(x + i), vld1q_f32(less.data() + i)), s))); };
+    const auto eight = [&](size_t i) { return vaddq_s16(vuzp1q_s16(four(i), four(i + 4)), z); };
+    for (size_t i = 0; i < k; i += 16) vst1q_u8(out + i, vqmovun_high_s16(vqmovun_s16(eight(i)), eight(i + 8)));
+    return q;
+}
 } // namespace zd
 
 int64_t zd_strip(uint32_t type, const uint8_t* strip, int64_t k, const float* x, int rows, float* out) {
     const zd::Blocks* b = zd::blocks(type);
-    if (!b || k <= 0 || k % 32 || k % b->count || rows < 0 || rows > zd::Blocks::ROWS || (rows && !b->dot)) return 0;
+    if (!b || k <= 0 || k % 32 || k % b->count || rows < -1 || rows > zd::Blocks::ROWS || (rows && !b->dot) || k > 1 << 14) return 0;
     if (out && !rows) b->read(strip, size_t(k), out);
-    if (out && rows) {
+    if (out && rows < 0) {
+        zd::Sizes size;
+        size.start(size_t(k), 1);
+        size.look(0, x, 1, 0);
+        size.end();
+        std::vector<int8_t> low(size_t(k), 0), high(size_t(k), 0);
+        std::vector<uint32_t> mark(size_t(k / 4), 0);
+        int32_t sum = 0;
+        const float unit = b->whole(strip, size_t(k), size, low.data(), high.data(), mark.data(), &sum);
+        for (size_t i = 0; i < size_t(k); i++) {
+            const int n = low[i] + 128 * high[i];
+            out[i] = unit * float(n);
+            sum -= n;
+            if (high[i] && !mark[i / 4]) return -1;
+        }
+        if (sum) return -1;
+    }
+    if (out && rows > 0) {
         const size_t size = zd::Fed::bytes(size_t(k));
         std::vector<uint8_t> room(size * size_t(rows));
         zd::Fed in[zd::Blocks::ROWS];

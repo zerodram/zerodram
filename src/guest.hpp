@@ -32,6 +32,14 @@ inline void strips(const Blocks& b, const uint8_t* at, size_t strip, int k, int 
     }
 }
 
+// Products of passes with many rows, see Sizes.
+struct Crowd {
+    // The weights of 32 outputs as Arena::unfold() leaves them, and their units. kind: of the first 16 and of the others. strip: of every output.
+    static void unfold(const Blocks* const* kind, const uint8_t* const* strip, size_t k, const Sizes&, const Isa&, Arena&);
+    // The results: sums of these numbers times codes, with a scale and a zero point for every row. bias: of every output, or null.
+    static void results(const Arena&, int rows, const int32_t* shift, const float* scale, const float* bias, float* out, size_t stride, bool add);
+};
+
 // A matrix whose outputs come from one table or several.
 struct Strips {
     int k = 0;                       // inputs
@@ -41,6 +49,9 @@ struct Strips {
 
     // The outputs 32*p .. 32*p+31 for rows of inputs that feed() has made, one after the other.
     void times(int p, const uint8_t* fed, int rows, float* out, size_t stride, bool add) const;
+    void unfold(int p, const Sizes& size, const Isa& isa, Arena& a) const {
+        Crowd::unfold(kind.data() + 2 * p, row.data() + size_t(p) * size_t(R), size_t(k), size, isa, a);
+    }
 };
 
 struct Guest {

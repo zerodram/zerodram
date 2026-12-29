@@ -54,6 +54,35 @@ class Strips(unittest.TestCase):
                     for rows in 1, 2, 3:  # a row does not depend on the others
                         np.testing.assert_array_equal(got[rows], got[4][:rows])
 
+    def test_sizes(self):
+        """Weights times sizes, as whole numbers times a unit: the unit is small, and the rounding has no direction."""
+        rng = np.random.default_rng(3)
+        for kind in BLOCKS:
+            count, size = SIZE[kind]
+            with self.subTest(kind=NAMES[kind]):
+                far, usual = [], []
+                for k in (256, 768, 2816) * 8 if count == 256 else (32, 96, 288, 1440, 2880) * 8:
+                    data = np.frombuffer(noise(rng, kind, k // count), 'u1')
+                    x = np.abs(rng.normal(size=(64, k))).max(0).astype('f')
+                    x[rng.integers(0, k)] *= 20
+                    out = np.empty(k, 'f')
+                    self.assertEqual(library().zd_strip(kind, address(data), k, address(x), -1, address(out)), k // count * size)
+                    want = weights(kind, data.tobytes()).ravel() * x.astype('d')
+                    mean = np.abs(want).mean()
+                    np.testing.assert_allclose(out, want, rtol=2e-3, atol=.1 * mean)
+                    far.append((out - want) / mean)
+                    usual.append(np.sqrt((far[-1]**2).mean()))
+                self.assertLess(np.mean(usual), .025)
+                self.assertLess(abs(np.concatenate(far).mean()), .003)
+        zero = np.zeros(1024, 'f')
+        for kind in BLOCKS:  # no weights, no inputs, and numbers that are too large
+            data, out = np.zeros(SIZE[kind][1] * (256 // SIZE[kind][0]), 'u1'), np.ones(256, 'f')
+            for x in zero, zero + 1, zero + np.float32(3e38):
+                library().zd_strip(kind, address(data), 256, address(x), -1, address(out))
+                self.assertTrue((out == 0).all() or x[0] > 1, NAMES[kind])
+            data[:] = 255
+            library().zd_strip(kind, address(data), 256, address(zero + 1), -1, address(out))
+
     def test_unknown(self):
         self.assertEqual(library().zd_strip(4, None, 256, None, 0, None), 0)
         self.assertEqual(library().zd_strip(guests.Q4_K, None, 32, None, 0, None), 0)
@@ -78,39 +107,61 @@ class Models(unittest.TestCase):
         cls.at = Path(cls.folder.name)
         cls.paths = [guests.small(cls.at / f'{i}.gguf', name, i, **more) for i, (name, more) in enumerate(cls.KINDS)]
         cls.ids = np.random.default_rng(5).integers(0, 376, 70).tolist()
-        cls.got = []
+        cls.got, cls.few = [], []  # all at once, and at most eight at a time
         for p in cls.paths:
-            with zd.Model(p) as m, m.session(80) as s:
+            with zd.Model(p) as m, m.session(80) as s, m.session(80) as t:
                 cls.got.append(zd.run([(s, cls.ids)])[0])
+                cls.few.append(np.concatenate([zd.run([(t, cls.ids[i:i + 8])])[0] for i in range(0, 70, 8)]))
 
     @classmethod
     def tearDownClass(cls):
         cls.folder.cleanup()
 
     def test_states(self):
-        """A number that is just between two steps can be rounded in the other way, and what follows is a little different then: about as much as the rounding
-        itself matters. With one layer this is rare, and the first token shows how close the calculation is."""
+        """A few tokens at a time go through the blocks as they are. There the reference does the same steps. A number that is just between two steps can be
+        rounded in the other way, and what follows is a little different then: about as much as the rounding itself matters. With one layer this is rare, and
+        the first token shows how close the calculation is."""
         for i, (name, more) in enumerate(self.KINDS):
             with self.subTest(name=name, **more):
                 path = guests.small(self.at / 'one.gguf', name, 7, **{**more, 'layers': 1})
                 with zd.Model(path) as m, m.session(80) as s:
-                    far = away(zd.run([(s, self.ids)])[0], guests.Slow(path).run(self.ids))
+                    far = away(np.concatenate([zd.run([(s, self.ids[i:i + 8])])[0] for i in range(0, 70, 8)]), guests.Slow(path).run(self.ids))
                 self.assertLess(far[0], 1e-5)
                 self.assertLess(np.median(far), 5e-3)
                 self.assertLess(np.quantile(far, .9), 1.5e-2)
-                self.assertLess(np.median(away(self.got[i], guests.Slow(self.paths[i]).run(self.ids))), .03)
+                self.assertLess(np.median(away(self.few[i], guests.Slow(self.paths[i]).run(self.ids))), .03)
+
+    def test_many(self):
+        """Many tokens at a time are multiplied with other whole numbers. Both ways have to be about as close to a calculation in which nothing is rounded."""
+        for i, (name, more) in enumerate(self.KINDS):
+            far = [[], []]
+            for seed in range(4):
+                path = guests.small(self.at / 'one.gguf', name, 50 + seed, **{**more, 'layers': 1})
+                want = guests.Slow(path, exact=True).run(self.ids)
+                with zd.Model(path) as m, m.session(80) as s, m.session(80) as t:
+                    far[0].append(away(zd.run([(s, self.ids)])[0], want))
+                    far[1].append(away(np.concatenate([zd.run([(t, self.ids[i:i + 8])])[0] for i in range(0, 70, 8)]), want))
+            many, few = (np.median(np.concatenate(x)) for x in far)
+            with self.subTest(name=name, many=many, few=few, **more):
+                self.assertLess(many, .025)
+                self.assertLess(few, .02)
 
     def test_ways(self):
-        """The same numbers with little memory, with any number of threads, and however the tokens come."""
-        for path, want in zip(self.paths, self.got):
-            for more in dict(memory=1), dict(memory=1, threads=1), dict(threads=3), dict(memory=12 << 20, threads=2):
+        """The same numbers with little memory and with any number of threads. The sizes of the inputs in a pass matter only if it has more than eight tokens."""
+        parts = [(0, 1), (1, 3), (3, 11), (11, 40), (40, 41), (41, 70)]
+        for path, want, few in zip(self.paths, self.got, self.few):
+            with zd.Model(path) as m, m.session(80) as s:
+                mixed = [zd.run([(s, self.ids[a:b])])[0] for a, b in parts]
+            np.testing.assert_array_equal(np.concatenate(mixed[:3]), few[:11])
+            self.assertLess(np.median(away(np.concatenate(mixed), few)), .06)
+            for more in dict(memory=1), dict(memory=1, threads=1), dict(threads=3), dict(memory=12 << 20, threads=2), dict(flags=zd.NEON), dict(flags=zd.SCALAR):
                 with self.subTest(file=path.name, **more), zd.Model(path, **more) as m, m.session(80) as s, m.session(80) as t:
                     np.testing.assert_array_equal(zd.run([(s, self.ids)])[0], want)
-                    parts = [zd.run([(t, self.ids[a:b])])[0] for a, b in ((0, 1), (1, 3), (3, 40), (40, 41), (41, 70))]
-                    np.testing.assert_array_equal(np.concatenate(parts), want)
+                    for (a, b), x in zip(parts, mixed):
+                        np.testing.assert_array_equal(zd.run([(t, self.ids[a:b])])[0], x)
                     with t.fork() as u:
-                        u.rewind(33)
-                        np.testing.assert_array_equal(np.concatenate(zd.run([(u, self.ids[33:60])])), want[33:60])
+                        u.rewind(41)
+                        np.testing.assert_array_equal(zd.run([(u, self.ids[41:70])])[0], mixed[5])
 
     def test_scores(self):
         for path, h in zip(self.paths, self.got):
