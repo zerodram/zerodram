@@ -2088,9 +2088,13 @@ struct Decoder {
 
     void through(const int32_t* cancel) {
         if (m.card) return graphics(cancel);
-        int far = 0;
-        for (auto& i : line) far = std::max(far, i.pos + 1);
-        m.reach(far);
+        int far = 0, last = 0;
+        for (const Line& q : line) {
+            far = std::max(far, q.pos);
+            last = std::max(last, q.place);
+        }
+        m.reach(far + 1);
+        z.reach(last + 1);
         // Single tokens need little memory.
         count();
         if (!sweeps) space(n);
@@ -2149,6 +2153,8 @@ struct Decoder {
     template <class Fn> void store(bool read, Fn&& f) {
         Spill* spill = m.spill.get();
         if (!spill) {
+            for (const Line& q : line)
+                if (!q.way) q.s->widen(q.place + 1);
             f(spill);
             return;
         }

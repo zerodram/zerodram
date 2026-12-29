@@ -366,7 +366,7 @@ constexpr int CHUNKS = 8 * R; // most rows that are multiplied with a panel in o
 constexpr int SEGMENT = 1024;
 int crew(); // threads for a pass, if the caller has no wish
 
-// Scratch of one thread. Pages are touched only as far as a call needs them.
+// Scratch of one thread, for conversations of up to so many positions. Pages are touched only as far as a call needs them.
 struct Arena {
     Map raw;
     uint8_t *codes, *packed, *pick;
@@ -381,7 +381,7 @@ struct Arena {
     uint16_t* list;
     int two = 0;
     alignas(16) float unit[R]; // of these columns, if they are weights of another program, see Crowd
-    explicit Arena(const Header&);
+    Arena(const Header&, int64_t positions);
 
     void unfold(const Tree& t, int p) { two = tree_unfold(t, p, panel, sum, list, second); }
 
@@ -409,6 +409,11 @@ struct Scratch {
     size_t lent = 0;  // so much of it comes from the experts
     std::unique_ptr<Errands> errands; // rows of the table of n-grams that are on their way
     Scratch(const Header&, int threads);
+    void reach(int64_t positions); // before a pass: so long is the longest conversation
+
+private:
+    const Header& h;
+    int64_t positions = 0; // that the arenas have room for
 };
 } // namespace zd
 

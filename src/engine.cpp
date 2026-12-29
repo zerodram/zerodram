@@ -48,12 +48,12 @@ void zd::report(const char* s) noexcept {
     } catch (...) {}
 }
 
-Arena::Arena(const Header& h) {
+Arena::Arena(const Header& h, int64_t positions) {
     // The attention of kinds 3 and 4 needs nothing from here.
     const bool deep = h.kind >= 3;
     const size_t wide = deep ? 0 : size_t(h.head ? h.head : HD), D = size_t(h.dim),
                  K = deep ? size_t(GROUPS * 4) : std::max({D, size_t(h.hidden), size_t(h.heads) * wide}),
-                 P = deep ? size_t(R) : size_t(h.positions + 63) / 32 * 32, Q = h.kind ? 1 : size_t(h.heads / h.kv);
+                 P = deep ? size_t(R) : size_t(positions + 63) / 32 * 32, Q = h.kind ? 1 : size_t(h.heads / h.kv);
     size_t n = 0;
     auto take = [&](size_t b) {
         const size_t at = n;
@@ -98,8 +98,15 @@ Arena::Arena(const Header& h) {
     sent = f(19);
 }
 
-Scratch::Scratch(const Header& h, int threads) : pool(threads) {
-    for (int i = 0; i < threads; i++) arena.emplace_back(h);
+Scratch::Scratch(const Header& header, int threads) : pool(threads), h(header) { reach(1); }
+
+void Scratch::reach(int64_t to) {
+    if (to <= positions) return;
+    const int64_t all = std::max(to, std::min(h.positions, int64_t(std::bit_ceil(uint64_t(std::max<int64_t>(to, 2048))))));
+    positions = 0;
+    arena.clear(); // there are never both
+    for (int i = 0; i < pool.size(); i++) arena.emplace_back(h, all);
+    positions = all;
 }
 
 zd_model::zd_model() = default;
@@ -136,7 +143,7 @@ zd_session::zd_session(zd_model* model, int c) : m(model), limit(c), cap((c + R 
         m->refs.fetch_add(1, std::memory_order_relaxed);
         return;
     }
-    kv = Map(m->spill ? open_size() : m->compact ? size_t(cap / R) * m->segment : size_t(region(int(m->h.layers))));
+    kv = Map(m->spill ? open_size() : m->compact ? size_t(cap / R) * m->segment : size_t(region(int(m->h.layers))), !m->spill);
     if (!m->compact) start.resize(size_t(m->h.layers) * size_t(cap / R + 1));
     if (m->spill) {
         std::string path = Cache::passing() + "/zerodram-XXXXXX";
@@ -213,12 +220,21 @@ void zd_session::rewind(int k) {
     }
 }
 
+void zd_session::widen(int positions) {
+    if (file >= 0 || positions <= given * R) return;
+    const int to = std::min(cap / R, (positions + R - 1) / R + 7);
+    const size_t each = m->compact ? m->segment : m->most;
+    for (int l = 0; l < (m->compact ? 1 : int(m->h.layers)); l++)
+        if (!Map::ready(kv.p + region(l) + size_t(given) * each, size_t(to - given) * each)) throw std::bad_alloc();
+    given = to;
+}
+
 int zd_session::claim(int panels) {
     if (file < 0 || !m->compact) return 0;
     panels = std::max(held, std::min(panels, int((lent + m->purse.spare()) / m->segment)));
     const size_t all = pages(panels);
     if (all <= lent) return panels;
-    if (!ram.p) ram = Map(pages(cap / R)); // the same unit as for `lent`
+    if (!ram.p) ram = Map(pages(cap / R), true); // the same unit as for `lent`
     if (!m->purse.lend(all - lent)) return held;
     Map::reuse(ram.p + lent, all - lent);
     lent = all;
@@ -242,6 +258,7 @@ void zd_session::begin(int tokens) {
 
 void zd_session::accept(int panel, const uint8_t* records) {
     std::vector<uint8_t> room;
+    widen((panel + 1) * R);
     for (int l = 0; l < int(m->h.layers); l++) {
         const uint8_t* const p = records + m->place[size_t(l)];
         const size_t bytes = m->width(l);
@@ -1689,6 +1706,7 @@ zd_session* zd_fork(const zd_session* s) {
              "cannot share the cache");
 #else
         const int panels = (s->n + R - 1) / R;
+        o->widen(s->n);
         if (s->m->compact)
             std::memcpy(o->kv.p, s->kv.p, size_t(panels) * s->m->segment);
         else

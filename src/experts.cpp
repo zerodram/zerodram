@@ -45,9 +45,9 @@ Store::Store(int fd, const uint8_t* mapped, const ExpertFile* f, int count, int 
     need(most >= 1, "the memory limit is too small for the experts");
     // Twice as many frames as experts of the usual size fit.
     frame.resize(std::min(size_t(count), 2 * all * size_t(count) / sum + 1));
-    buffer = Map(base ? 1 : frame.size() * width * size_t(PAGE));
+    buffer = Map(base ? 1 : frame.size() * width * size_t(PAGE), true);
     for (size_t i = frame.size(); i--;) {
-        if (!base) Map::renew(place(int(i)), width * size_t(PAGE));
+        if (!base) Map::renew(place(int(i)), width * size_t(PAGE), true);
         idle.push_back(int(i));
     }
     rate.resize(entry.size());
@@ -772,7 +772,7 @@ void Store::weigh() {
 void Store::empty(int i) {
     Frame& f = frame[size_t(i)];
     if (!f.pages) return;
-    Map::renew(place(i), width * size_t(PAGE));
+    Map::renew(place(i), width * size_t(PAGE), true);
     used -= f.pages;
     f.pages = 0;
 }
@@ -1073,12 +1073,15 @@ void Store::read(Desk& own) {
                 }
                 try {
                     const bool test = !known || source;
+                    if (!base && !Map::ready(const_cast<uint8_t*>(p), size_t(e.size) * size_t(PAGE))) throw std::bad_alloc();
                     if (form)
                         ok = expand(id, test, own);
                     else {
                         holds = bring(id, hold);
                         ok = !test || check(id, p, f.bytes);
                     }
+                } catch (const std::bad_alloc&) {
+                    lost = "there is not enough memory";
                 } catch (...) {}
                 if (source) source->drop(id);
                 if (!source || own.left) break;

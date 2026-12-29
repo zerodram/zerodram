@@ -93,7 +93,6 @@ namespace {
 constexpr DWORD EVERYBODY = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
 constexpr DWORD REMOVE = 0x10000;   // the right DELETE, whose name sys/socket.h takes away
 constexpr int64_t VIEW = 65536;      // the part of a file that is mapped begins at a multiple of this
-constexpr uintptr_t STEP = 1 << 18;  // memory comes in pieces of so many bytes
 constexpr int MANY = 8192;           // files and connections
 constexpr DWORD MARK = PAGE_READONLY; // memory that we have reserved can be told from that of others: nobody else asks for this without using it
 
@@ -137,31 +136,26 @@ HANDLE event() { // every thread waits for its own reads
     return e.h;
 }
 
-// Gives memory to those pages of our mappings that have none yet. False: there is none, or they do not belong to us.
-bool commit(const void* at, size_t n) {
-    bool ours = false;
-    for (uintptr_t p = uintptr_t(at), end = p + n; p < end;) {
-        MEMORY_BASIC_INFORMATION m;
-        if (!VirtualQuery(reinterpret_cast<void*>(p), &m, sizeof m)) return false;
-        const uintptr_t from = uintptr_t(m.BaseAddress), to = from + m.RegionSize;
-        const bool own = m.Type == MEM_PRIVATE && m.AllocationProtect == MARK;
-        if (own && m.State == MEM_RESERVE) {
-            const uintptr_t a = std::max(from, p / STEP * STEP), b = std::min(to, (std::min(end, to) + STEP - 1) / STEP * STEP);
-            if (!VirtualAlloc(reinterpret_cast<void*>(a), b - a, MEM_COMMIT, PAGE_READWRITE)) {
-                std::fputs("zerodram: there is not enough memory\n", stderr);
-                return false;
-            }
-        }
-        ours = own; // another thread may have been here in the meantime
-        p = to;
-    }
-    return ours;
-}
-
+// Somebody uses memory of ours that nobody has asked for, see Map::ready(). The tests end here, so that this cannot stay. A user's program gets the page and
+// goes on, but this is slow.
 LONG CALLBACK touched(EXCEPTION_POINTERS* e) {
     const EXCEPTION_RECORD& r = *e->ExceptionRecord;
-    const bool page = r.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r.NumberParameters > 1 && r.ExceptionInformation[0] < 2;
-    return page && commit(reinterpret_cast<void*>(r.ExceptionInformation[1]), 1) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
+    if (r.ExceptionCode != EXCEPTION_ACCESS_VIOLATION || r.NumberParameters < 2 || r.ExceptionInformation[0] > 1) return EXCEPTION_CONTINUE_SEARCH;
+    void* const p = reinterpret_cast<void*>(r.ExceptionInformation[1]);
+    static std::mutex one;
+    std::lock_guard<std::mutex> g(one);
+    MEMORY_BASIC_INFORMATION m;
+    if (!VirtualQuery(p, &m, sizeof m) || m.Type != MEM_PRIVATE || m.AllocationProtect != MARK) return EXCEPTION_CONTINUE_SEARCH;
+    if (m.State == MEM_COMMIT) return EXCEPTION_CONTINUE_EXECUTION; // another thread has been here in the meantime
+    if (GetEnvironmentVariableW(L"ZERODRAM_STRICT", nullptr, 0)) {
+        const uintptr_t code = uintptr_t(r.ExceptionAddress), base = uintptr_t(GetModuleHandleW(L"libzerodram.dll"));
+        std::fprintf(stderr, "zerodram: the code at %llx %s memory that nobody has asked for: byte %llu of a mapping\n",
+                     (unsigned long long)(base && base < code ? code - base : code), r.ExceptionInformation[0] ? "writes" : "reads",
+                     (unsigned long long)(uintptr_t(p) - uintptr_t(m.AllocationBase)));
+        std::fflush(stderr);
+        TerminateProcess(GetCurrentProcess(), 3);
+    }
+    return VirtualAlloc(p, 1, MEM_COMMIT, PAGE_READWRITE) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
 }
 
 struct Start {
@@ -176,7 +170,6 @@ struct Start {
 } start;
 
 ssize_t move(HANDLE h, bool write, void* p, size_t n, int64_t at) {
-    commit(p, n); // the system does not do it for us
     size_t all = 0;
     while (all < n) {
         const DWORD part = DWORD(std::min<size_t>(n - all, 64 << 20));
@@ -536,10 +529,17 @@ int closedir(DIR* d) {
     return 0;
 }
 
-// Memory. A mapping reserves only addresses, and a page gets memory when somebody touches it, see touched().
+// Memory. With MAP_NORESERVE a mapping is only a range of addresses until mprotect() asks for its pages.
 void* mmap(void* at, size_t n, int allowed, int kind, int f, int64_t from) {
     if (kind & MAP_ANON) {
-        void* const p = at && kind & MAP_FIXED ? (VirtualFree(at, n, MEM_DECOMMIT) ? at : nullptr) : VirtualAlloc(nullptr, n, MEM_RESERVE, MARK);
+        const bool later = kind & MAP_NORESERVE, part = at && kind & MAP_FIXED;
+        void* p = part ? at : VirtualAlloc(nullptr, n, MEM_RESERVE, later ? MARK : PAGE_READWRITE);
+        if (p && part && !VirtualFree(p, n, MEM_DECOMMIT)) p = nullptr;
+        if (p && !later && !VirtualAlloc(p, n, MEM_COMMIT, PAGE_READWRITE)) {
+            bad();
+            if (!part) VirtualFree(p, 0, MEM_RELEASE);
+            return MAP_FAILED;
+        }
         if (!p) bad();
         return p ? p : MAP_FAILED;
     }
@@ -561,6 +561,8 @@ int munmap(void* p, size_t) {
     if (!VirtualQuery(p, &m, sizeof m)) return bad();
     return (m.Type == MEM_PRIVATE ? VirtualFree(m.AllocationBase, 0, MEM_RELEASE) : UnmapViewOfFile(m.AllocationBase)) ? 0 : bad();
 }
+
+int mprotect(void* p, size_t n, int) { return VirtualAlloc(p, n, MEM_COMMIT, PAGE_READWRITE) ? 0 : bad(); }
 
 int madvise(void* p, size_t n, int how) {
     MEMORY_BASIC_INFORMATION m;

@@ -1,5 +1,7 @@
 """Python reads this by itself when this folder is on its path, as tests/share.py puts it on Windows. So the tests can stay as they are: programs are asked
-to end instead of being killed, and the system takes away what somebody still has open when a folder goes."""
+to end instead of being killed, and the system takes away what somebody still has open when a folder goes. The engine ends at once if it uses memory that it
+has not asked for, see src/windows/posix.cpp."""
+import os
 import signal
 import subprocess
 import tempfile
@@ -24,5 +26,6 @@ class Program(subprocess.Popen):
             super().send_signal(signal.CTRL_BREAK_EVENT)
 
 
+os.environ['ZERODRAM_STRICT'] = '1'
 signal.SIGKILL = 9
 tempfile.TemporaryDirectory, subprocess.Popen = Folder, Program
