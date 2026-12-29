@@ -2,12 +2,12 @@
 (src/grid.hpp), attention heads have 64 or 128 dimensions with normalised queries and keys, and a layer can have many
 experts, which stay in the file until a token needs them. DeepSeek V4 (kind 3, format 8) and hybrid models such as
 Qwen4-35B-A3B (kind 4, format 9) have other layers. See docs/format.md."""
-import fcntl
 import hashlib
 import json
 import os
 import struct
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
@@ -358,6 +358,18 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
     return size
 
 
+one = threading.Lock()
+
+
+def pread(file, n, at):
+    """What stands at a place of the file. Windows has no os.pread, so there the threads read one after the other."""
+    if hasattr(os, 'pread'):
+        return os.pread(file, n, at)
+    with one:
+        os.lseek(file, at, os.SEEK_SET)
+        return os.read(file, n)
+
+
 class Journal:
     """Keeps a conversion inside the same file safe: how far it is, the new places of the experts, and an expert that must be
     written over itself. There are two copies of the state, so that one of them is always good."""
@@ -384,7 +396,7 @@ class Journal:
             return False
         new = self.state[3].view(old.dtype)
         for i in order[[0, self.state[1] - 1]] if 0 < self.state[1] <= len(order) else order[[0, -1]] if self.state[1] else ():
-            b = os.pread(file, int(new['bytes'][i]), int(new['at'][i]) & (1 << 43) - PAGE)
+            b = pread(file, int(new['bytes'][i]), int(new['at'][i]) & (1 << 43) - PAGE)
             if len(b) != new['bytes'][i] or checksum(b) != new['check'][i]:
                 return False
         return True
@@ -424,6 +436,7 @@ def settle(f):
     """What was written is on the disk now, even if the power fails."""
     f.flush()
     if sys.platform == 'darwin':
+        import fcntl
         fcntl.fcntl(f.fileno(), fcntl.F_FULLFSYNC)
     else:
         os.fsync(f.fileno())
@@ -437,14 +450,14 @@ def repack(source, target, packed=True, jobs=4):
     dll, same = library(), os.path.exists(target) and os.path.samefile(source, target)
     need(packed or not same, 'experts that get larger need another file')
     temporary, notes = Path(target) if same else Path(target).with_suffix('.tmp'), f'{target}.repack'
-    a = os.open(source, os.O_RDONLY)
-    top = bytearray(os.pread(a, FIRST, 0))
+    a = os.open(source, os.O_RDONLY | getattr(os, 'O_BINARY', 0))
+    top = bytearray(pread(a, FIRST, 0))
     h, more = struct.unpack_from(HEADER, top), struct.unpack_from('<' + MORE, top, struct.calcsize(HEADER))
     kind, storage, layers, dim, hidden, size = *h[2:7], h[11]
     count, far, directory = layers * (more[1] + (kind > 2)), more[3], more[8]
     need(h[0] == MAGIC and kind > 1 and count, 'this is not a model with experts')
     need(h[1] != 10 or not more[-1] & (FOURS | JOINT), 'the experts of this model are as small as they get')
-    old = np.frombuffer(os.pread(a, 16 * count, directory), [('at', '<i8'), ('bytes', '<u4'), ('check', '<u4')])
+    old = np.frombuffer(pread(a, 16 * count, directory), [('at', '<i8'), ('bytes', '<u4'), ('check', '<u4')])
     if same and storage and os.path.exists(notes):  # perhaps only the last step is missing
         with Journal(notes, size, count) as journal:
             last = journal.state
@@ -465,7 +478,7 @@ def repack(source, target, packed=True, jobs=4):
         return out[:n].copy()
 
     def job(i):
-        b = np.frombuffer(os.pread(a, int(old['bytes'][i]), int(place[i])), 'u1')
+        b = np.frombuffer(pread(a, int(old['bytes'][i]), int(place[i])), 'u1')
         need(checksum(b) == old['check'][i], 'an expert is damaged')
         c = change(b, packed)
         need(np.array_equal(change(c, not packed), b), 'an expert does not come back')
@@ -483,7 +496,7 @@ def repack(source, target, packed=True, jobs=4):
             f.write(b)
 
         for x in range(0, 0 if same else at, 1 << 24):
-            f.write(os.pread(a, min(1 << 24, at - x), x))
+            f.write(pread(a, min(1 << 24, at - x), x))
         if same and journal.state and journal.belongs(a, size, order, new):
             _, done, at, entries = journal.state
             new = entries.view(new.dtype).copy()
@@ -529,7 +542,7 @@ def repack(source, target, packed=True, jobs=4):
             step = 1 << 24 if not same else min(1 << 24, start - at)
             need(step > 0, 'the experts do not get smaller')
             for x in range(start + (done - count) * step, size, step):
-                b = os.pread(a, min(step, size - x), x)
+                b = pread(a, min(step, size - x), x)
                 if same and at + x - start + len(b) > free:
                     clear(count + (x - start) // step, end, x)
                 write(b, at + x - start)

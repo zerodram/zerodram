@@ -24,6 +24,18 @@ from test_program import PROGRAM
 UNIT = 16384
 
 
+def taken(path):
+    """What a file takes on the disk. It has holes where nothing has arrived."""
+    if sys.platform != 'win32':
+        return path.stat().st_blocks * 512
+    import ctypes
+    high = ctypes.c_uint32()
+    size = ctypes.WinDLL('kernel32').GetCompressedFileSizeW
+    size.restype = ctypes.c_uint32
+    low = size(str(path), ctypes.byref(high))
+    return high.value << 32 | low
+
+
 def arrived(path):
     """What there is of a download: bytes, all bytes, limit."""
     size = path.stat().st_size
@@ -172,7 +184,7 @@ class Source(unittest.TestCase):
             for memory in 0, 1:
                 self.assertTrue(same(self.states(path, ids, memory), want), (name, memory))
                 self.assertLessEqual(arrived(part)[0], limit)
-                self.assertLessEqual(part.stat().st_blocks * 512, limit + (4 << 20))
+                self.assertLessEqual(taken(part), limit + (4 << 20))
             self.assertTrue(Shelf.asked)
             data = Shelf.files[name]
             with open(part, 'rb') as f:  # what is there is right
@@ -199,7 +211,7 @@ class Source(unittest.TestCase):
                 here, total, limit = arrived(part)
                 self.assertEqual((total, limit), (size, int(size * share)))
                 self.assertTrue(limit * .8 < here <= limit, (here, limit))
-                self.assertLessEqual(part.stat().st_blocks * 512, limit + (4 << 20))
+                self.assertLessEqual(taken(part), limit + (4 << 20))
                 with zd.Model(path, 2, 0, 1) as m:
                     m.session(9).append(usual)
                 if learn:  # what is usual here has stayed. A wrong forecast may still ask for others
