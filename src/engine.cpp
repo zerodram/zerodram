@@ -4,6 +4,7 @@
 #include "deep.hpp"
 #include "dive.hpp"
 #include "sieve.hpp"
+#include "sift.hpp"
 #include "sweep.hpp"
 #include "whole.hpp"
 #include "sha.hpp"
@@ -101,7 +102,23 @@ Scratch::Scratch(const Header& h, int threads) : pool(threads) {
 }
 
 zd_model::zd_model() = default;
-zd_model::~zd_model() { shape = nullptr; } // the store has lent it memory
+zd_model::~zd_model() {
+    apprentice = nullptr; // it still uses this one
+    shape = nullptr;      // the store has lent it memory
+}
+bool zd_model::adopt(std::shared_ptr<const zd::Sieve> made, bool lend) {
+    if (guest) { // from now on the table of the results is needed only for exact choices
+        guest->loan.asked = -1e9;
+        look(false);
+    }
+    const int64_t more = made->bytes();
+    if (lend && purse.limited() && !purse.lend(size_t(more))) return false;
+    std::lock_guard<std::mutex> g(lock);
+    beside += more - (sieve ? sieve->bytes() : 0);
+    sieve = std::move(made);
+    return true;
+}
+
 zd_model::Claim::~Claim() {
     if (f >= 0) ::close(f);
 }
@@ -1377,17 +1394,29 @@ int zd_eye(zd_model* m, const char* file) {
 int zd_sieve(zd_model* m, const char* file) {
     return guard([&] {
         need(m && file && !m->guide && !m->card, "invalid arguments");
-        std::shared_ptr<const zd::Sieve> sieve;
-        {
-            Lease z(m);
-            sieve = std::make_shared<const zd::Sieve>(file, *m, z->pool);
-        }
-        m->beside += sieve->bytes();
-        std::lock_guard<std::mutex> g(m->lock);
-        if (m->sieve) m->beside -= m->sieve->bytes();
-        m->sieve = std::move(sieve);
+        Lease z(m);
+        m->adopt(std::make_shared<const zd::Sieve>(file, *m, z->pool), false);
     });
 }
+
+int zd_study(zd_model* m, const char* file) {
+    return guard([&] {
+        need(m && file && *file && !m->guide && !m->card && m->compact, "invalid arguments");
+        Lease z(m);
+        if (!access(file, F_OK)) {
+            std::shared_ptr<const zd::Sieve> made;
+            try {
+                made = std::make_shared<const zd::Sieve>(file, *m, z->pool);
+            } catch (const std::exception&) {
+                // It is damaged, and another one will take its place.
+            }
+            if (made) return need(m->adopt(std::move(made), true), "no memory for the rough copy of the token table");
+        }
+        m->apprentice = std::make_unique<zd::Apprentice>(*m, file);
+    });
+}
+
+int zd_quick(zd_model* m) { return m && m->quick(); }
 
 int zd_flare(zd_model* m, const char* file) {
     return guard([&] {
@@ -1897,6 +1926,7 @@ int zd_stats(zd_model* m, int64_t* o) {
     o[3] = m->selections;
     o[4] = m->exact;
     o[5] = m->feed ? int64_t(m->resident + m->feed->bytes() + (m->store ? m->store->bytes() : 0)) : 0;
+    if (m->guest && !m->guest->loan.taken) o[5] -= int64_t(m->guest->loan.bytes);
     o[6] = m->spill ? int64_t(m->spill->bytes()) : 0;
     o[7] = m->feed ? m->least : 0;
     return 0;

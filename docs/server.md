@@ -25,6 +25,9 @@ help, the file is deleted. `zerodram get` does the same in a terminal, and both 
 
 Weight files that you put there yourself appear as well. Deleting a model on the page deletes its file.
 
+**A GGUF file that you already have** can stay where it is: *Open a GGUF file…* on the page, or the menu and the window of the app, puts a link to it into the folder (`POST /library` with `{"add": "/path/to/MODEL.gguf"}`).
+Deleting it on the page deletes only the link. [Which files work](gguf.md#which-files).
+
 Qwen4 comes with a second, small file, `qwen4-35b.scout` with 240 MB, which guesses the next words and makes answers faster
 ([how](scout.md)). It is loaded together with the model and deleted with it. For a model that is there without it, the page
 offers it, and so does `zerodram get qwen4-35b`. Any other model works in the same way if a file with its name and the ending `.scout` lies beside it.

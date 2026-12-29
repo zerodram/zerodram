@@ -268,7 +268,7 @@ void Store::clear(int tokens, bool more) {
     packed = -1;
     breathe();
     busy = true;
-    if (crowd || laid < plate.size()) work.notify_all();
+    if (crowd || std::any_of(plate.begin(), plate.end(), [](const Plate& a) { return a.there != a.needed; })) work.notify_all();
 }
 
 void Store::rest() {
@@ -578,31 +578,45 @@ void Store::ground(const std::vector<std::pair<const uint8_t*, size_t>>& tables)
     std::lock_guard<std::mutex> g(lock);
     for (const auto& [p, n] : tables) {
         const uintptr_t from = reinterpret_cast<uintptr_t>(p) / PAGE * PAGE, to = (reinterpret_cast<uintptr_t>(p) + n + PAGE - 1) / PAGE * PAGE;
-        for (uintptr_t at = from; at < to; at += MUCH) plate.push_back({reinterpret_cast<uint8_t*>(at), std::min(MUCH, to - at), false});
+        for (uintptr_t at = from; at < to; at += MUCH) plate.push_back({p, reinterpret_cast<uint8_t*>(at), std::min(MUCH, to - at)});
         under += to - from;
     }
     work.notify_all();
 }
 
-// Brings the next piece of the ground into memory, or lets go of all after a pause. False: there is nothing to do. Only one reader calls it, and
-// between two pieces it cares for experts, so nobody has to wait long.
+void Store::ground(const uint8_t* table, bool needed) {
+    std::lock_guard<std::mutex> g(lock);
+    for (Plate& a : plate) {
+        if (a.table != table || a.needed == needed) continue;
+        madvise(a.p, a.n, needed ? MADV_NORMAL : MADV_RANDOM); // whoever looks at a few rows needs only these
+        a.needed = needed;
+        under = needed ? under + a.n : under - a.n;
+    }
+    work.notify_all();
+}
+
+// Brings the next piece of the ground into memory, or lets go of one that is not needed, or of any after a pause. False: there is nothing to do.
+// Only one reader calls it, and between two pieces it cares for experts, so nobody has to wait long.
 bool Store::lay(std::unique_lock<std::mutex>& g) {
-    if (busy || now() - ended <= PAUSE) {
-        if (laid == plate.size()) return false;
-        Plate& a = plate[laid++];
+    const bool rest = !busy && now() - ended > PAUSE;
+    for (Plate& a : plate) {
+        if (a.there == (a.needed && !rest)) continue;
+        const bool needed = a.needed, locked = std::exchange(a.held, false);
+        a.there = !a.there;
         g.unlock();
-        a.held = !mlock(a.p, a.n);
-        if (!a.held) madvise(a.p, a.n, MADV_WILLNEED);
+        bool firm = false;
+        if (needed && !rest) {
+            firm = !mlock(a.p, a.n);
+            if (!firm) madvise(a.p, a.n, MADV_WILLNEED);
+        } else {
+            if (locked) munlock(a.p, a.n);
+            if (!needed) msync(a.p, a.n, MS_INVALIDATE);
+        }
         g.lock();
+        a.held = firm;
         return true;
     }
-    if (!laid) return false;
-    laid = 0;
-    g.unlock();
-    for (Plate& a : plate)
-        if (std::exchange(a.held, false)) munlock(a.p, a.n);
-    g.lock();
-    return true;
+    return false;
 }
 
 // The pages of those that were replaced leave the memory.

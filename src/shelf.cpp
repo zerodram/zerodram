@@ -1,5 +1,6 @@
 #include "shelf.hpp"
 #include "attic.hpp"
+#include "cache.hpp"
 #include "sha.hpp"
 #include <atomic>
 #include <cstdio>
@@ -133,13 +134,7 @@ std::vector<Entry> entries(const std::string& folder, const char* end = END) {
     return v;
 }
 
-bool make_folder(const std::string& path) {
-    for (size_t at = 1; at != std::string::npos;) {
-        at = path.find('/', at + 1);
-        mkdir(path.substr(0, at).c_str(), 0700); // it may be there already
-    }
-    return !access(path.c_str(), W_OK);
-}
+bool make_folder(const std::string& path) { return Cache::make(path); }
 
 // A file with a text that was recognised.
 struct Seen {
@@ -219,17 +214,7 @@ int64_t room(const std::string& folder) {
 }
 } // namespace
 
-std::string Shelf::usual() {
-    if (const char* own = std::getenv("ZERODRAM_CACHE"); own && *own) return own;
-    const char* const home = std::getenv("HOME");
-    if (!home || !*home) return "";
-#if defined(__APPLE__)
-    return std::string(home) + "/Library/Caches/ZeroDRAM/readings";
-#else
-    const char* const cache = std::getenv("XDG_CACHE_HOME");
-    return (cache && *cache ? std::string(cache) : std::string(home) + "/.cache") + "/zerodram/readings";
-#endif
-}
+std::string Shelf::usual() { return Cache::folder(); }
 
 size_t Shelf::state() const { return m.shape ? m.shape->state_bytes() : 0; }
 size_t Shelf::record() const { return m.shape ? m.shape->bytes : m.segment; }

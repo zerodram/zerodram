@@ -415,6 +415,7 @@ struct Scratch {
 namespace zd {
 class Bridge;
 class Eye;
+class Apprentice;
 class Sieve;
 struct Narrow;
 class Flare;
@@ -476,6 +477,14 @@ struct zd_model {
     zd::Gallery gallery;              // what somebody has shown to it
     std::shared_ptr<const zd::Eye> eye; // null: it is blind
     std::shared_ptr<const zd::Sieve> sieve; // finds likely words quickly, or null
+    std::unique_ptr<zd::Apprentice> apprentice; // makes one while the model writes, see sift.hpp, or null
+    // Uses this one from now on. lend: its memory comes from the experts. False: they do not have so much. Called under the lease of a pass.
+    bool adopt(std::shared_ptr<const zd::Sieve>, bool lend);
+    bool quick() { // has it one?
+        std::lock_guard<std::mutex> g(lock);
+        return sieve != nullptr;
+    }
+    void look(bool all); // a guest: see there
     std::shared_ptr<const zd::Sieve> broad; // a scout: that of its model, and the part of it for its own words
     std::shared_ptr<const zd::Narrow> narrow;
     std::shared_ptr<const zd::Flare> flare; // guesses several words at once, or null

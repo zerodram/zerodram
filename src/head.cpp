@@ -4,6 +4,7 @@
 #include "card.hpp"
 #include "guest.hpp"
 #include "sieve.hpp"
+#include "sift.hpp"
 #include <cfenv>
 #if defined(__FAST_MATH__)
 #error "Certified selection needs strict floating point semantics"
@@ -315,12 +316,6 @@ extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int stric
             graphics(m, x, rows, k, strict, ids, scores);
             return 0;
         }
-        if (m->guest) {
-            Lease z(m);
-            m->guest->select(z->pool, D, x, rows, k, strict, ids, scores);
-            m->selections += rows;
-            return 0;
-        }
         const auto known = [&] { // the numbers of the words of a scout in the model
             for (int i = 0; i < rows * k && m->guide; i++) ids[i] = m->scout.words[ids[i]];
         };
@@ -330,6 +325,21 @@ extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int stric
             sieve = own->sieve;
         }
         Lease z(m);
+        if (m->apprentice && m->apprentice->add(x, rows)) {
+            if (auto made = m->apprentice->take()) m->adopt(std::move(made), true);
+            m->apprentice = nullptr;
+        }
+        if (m->guest) {
+            std::vector<uint32_t> words[Sieve::ROWS];
+            const bool some = sieve && sieve->find(z->pool, x, rows, k, words);
+            m->look(!some);
+            if (some)
+                m->guest->select(z->pool, D, x, rows, k, words, ids, scores);
+            else
+                m->guest->select(z->pool, D, x, rows, k, strict, ids, scores);
+            m->selections += rows;
+            return 0;
+        }
         if (sieve) {
             const std::shared_ptr<const Narrow> only = m->guide ? narrow(m, *z, sieve) : nullptr;
             if ((only || !m->guide) && sifted(m, *z, *sieve, only.get(), x, rows, k, ids, scores)) {

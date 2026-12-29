@@ -69,6 +69,8 @@ public:
     // Other tables that every pass needs, also pages of mapped files. As long as the engine works the system cannot take them, see lay(). Called before the
     // first pass.
     void ground(const std::vector<std::pair<const uint8_t*, size_t>>& tables);
+    // From now on the passes need this one of them, or none does and its pages leave the memory.
+    void ground(const uint8_t* table, bool needed);
     // So many bytes of the buffer are only for memory that nobody else needs. They are pages of the file, which the system can take
     // at any time. False: they are copies, and there is no such memory.
     bool ease(size_t bytes);
@@ -248,14 +250,15 @@ private:
     size_t floor = 0, top = 0;           // of `all`, never lent. The largest `used`
     int64_t peak = 0;                    // see mostly()
     size_t held = 0, may = size_t(-1);   // pages that the system cannot take, and how many there may be
-    // The ground in pieces, those that a pass needs first in front. The first `laid` are in memory, and if the system agrees they stay there.
+    // The ground in pieces, those that a pass needs first in front.
     struct Plate {
+        const uint8_t* table;
         uint8_t* p;
         size_t n;
-        bool held;
+        bool needed = true, there = false, held = false; // there: in memory. held: and the system cannot take it
     };
-    std::vector<Plate> plate;
-    size_t laid = 0, under = 0;          // under: the bytes of all
+    std::vector<Plate> plate;            // the readers use it, so it does not change after the first pass
+    size_t under = 0;                    // the bytes of all that are needed
     size_t part[3]{}, lent[3]{};         // pages that only these borrow, and what they have now
     size_t away = 0;                     // pages that the system has got back
     size_t ours = size_t(-1);            // the others are only for memory that nobody else needs

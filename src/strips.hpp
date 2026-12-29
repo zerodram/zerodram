@@ -20,6 +20,8 @@ struct Fed {
     Fed(const uint8_t* p, size_t k)
         : x(reinterpret_cast<const int8_t*>(p)), unit(reinterpret_cast<const float*>(p + 2 * k)), sum(unit + k / 32), half(sum + k / 32) {}
     static constexpr size_t bytes(size_t k) { return (2 * k + k / 2 + 63) & ~size_t(63); }
+    // The length of the difference to the inputs from which it was made.
+    float left(const float* from, size_t k) const;
 };
 
 // k: a multiple of 32. out: Fed::bytes(k), on a multiple of 4.

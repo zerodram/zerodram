@@ -1,10 +1,13 @@
 // See guest.hpp.
 #include "guest.hpp"
+#include "cache.hpp"
 #include "experts.hpp"
 #include "json.hpp"
 #include "sha.hpp"
 #include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <string_view>
 #include <sys/stat.h>
@@ -115,10 +118,14 @@ public:
             } else
                 pass(v.type, 1);
             v.end = r.p;
-            if (key == "general.alignment") align = int64_t(number(v));
+            if (key == "general.alignment") {
+                const double x = number(v);
+                need(x >= 8 && x <= 1 << 16, SHORT);
+                align = int64_t(x);
+            }
             if (!file || key.substr(0, 6) == "split.") value.insert_or_assign(std::string(key), v);
         }
-        need(align >= 8 && align <= 1 << 16 && align % 8 == 0, SHORT);
+        need(align % 8 == 0, SHORT);
         std::vector<Tensor*> mine;
         for (uint64_t i = 0; i < tensors; i++) {
             const std::string name(r.text());
@@ -340,11 +347,9 @@ std::vector<uint8_t> vocabulary(const Gguf& f, int64_t vocab) {
     while (last > first && type(last - 1) == UNUSED) last--;
     need(first < last, SHORT);
     std::vector<std::string> word(static_cast<size_t>(first));
-    size_t letters = 0;
     for (size_t i = 0; i < word.size(); i++) {
         need(plain(token[i], word[i]), SHORT);
-        letters += word[i].size();
-        need(word[i].size() < 1 << 15 && letters < size_t(1) << 28, SHORT);
+        need(word[i].size() <= 1 << 10, SHORT); // the longest ones of these vocabularies have 128 letters
     }
     int64_t singles = 0;
     while (singles < first && word[size_t(singles)].size() == 1) singles++;
@@ -463,9 +468,9 @@ std::vector<uint8_t> eight(const Gguf::Tensor& t) {
             t.kind->read(t.at + size_t(r) * t.strip, k, w.data());
             uint8_t* b = o.data() + size_t(r) * strip;
             for (size_t i = 0; i < k; i += 32, b += 34) {
-                float most = 0;
-                for (size_t j = i; j < i + 32; j++) most = std::max(most, std::fabs(w[j]));
-                need(most < 1e12f, "this GGUF file has weights that are no numbers");
+                float most = 0, sum = 0; // only the sum shows that something is not a number
+                for (size_t j = i; j < i + 32; j++) most = std::max(most, std::fabs(w[j])), sum += std::fabs(w[j]);
+                need(sum < 1e12f, "this GGUF file has weights that are no numbers");
                 const float16_t unit = float16_t(most / 127);
                 std::memcpy(b, &unit, 2);
                 const float by = float(unit) > 0 ? 1 / float(unit) : 0;
@@ -477,20 +482,62 @@ std::vector<uint8_t> eight(const Gguf::Tensor& t) {
 }
 
 // The files of a model. The others of a model in several files have the same name with another number.
-std::vector<std::string> names(const std::string& path, int64_t count) {
-    std::vector<std::string> o{path};
-    if (count < 2) return o;
-    char end[48];
-    std::snprintf(end, sizeof end, "-00001-of-%05d.gguf", int(count));
-    const size_t n = std::strlen(end);
-    if (path.size() <= n || path.compare(path.size() - n, n, end)) refuse("this model has several files: open the first one, whose name ends with " + std::string(end));
-    for (int i = 2; i <= int(count); i++) {
-        std::snprintf(end, sizeof end, "-%05d-of-%05d.gguf", i, int(count));
-        o.push_back(path.substr(0, path.size() - n) + end);
+// The number of a file among those of its model, and how many there are. 1 of 1: the name says nothing about others.
+constexpr size_t ENDING = 20; // -00001-of-00003.gguf
+
+std::pair<int, int> numbered(const std::string& path) {
+    int part = 0, all = 0, n = 0;
+    const bool good = path.size() > ENDING && std::sscanf(path.c_str() + path.size() - ENDING, "-%5d-of-%5d.gguf%n", &part, &all, &n) == 2 && n == int(ENDING) &&
+                      part >= 1 && part <= all && all <= 1000;
+    return good ? std::pair(part, all) : std::pair(1, 1);
+}
+} // namespace
+
+std::vector<std::string> Guest::files(const std::string& path) {
+    const int count = numbered(path).second;
+    std::vector<std::string> o;
+    if (count < 2) return {path};
+    for (int i = 1; i <= count; i++) {
+        char end[48];
+        std::snprintf(end, sizeof end, "-%05d-of-%05d.gguf", i, count);
+        o.push_back(path.substr(0, path.size() - ENDING) + end);
     }
     return o;
 }
-} // namespace
+
+std::string Guest::stem(const std::string& path) {
+    return path.substr(0, path.size() - (numbered(path).second > 1 ? ENDING : named(path) ? 5 : 0));
+}
+
+int64_t Guest::size(const std::string& path) {
+    int64_t n = 0;
+    for (const std::string& f : files(path)) {
+        struct stat s;
+        if (stat(f.c_str(), &s) || !S_ISREG(s.st_mode)) return 0;
+        n += s.st_size;
+    }
+    return n;
+}
+
+bool Guest::dense(const std::string& path) {
+    const Volume v(files(path)[0]);
+    Gguf f;
+    f.add(v.map.p, v.bytes, 0);
+    return !f.whole(std::string(f.word("general.architecture")) + ".expert_count", 0);
+}
+
+Guest::Volume::Volume(const std::string& path) {
+    struct stat s;
+    fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0 || fstat(fd, &s) || !S_ISREG(s.st_mode)) refuse("a file of this model is missing or cannot be read: " + path.substr(path.rfind('/') + 1));
+    need(s.st_size >= HEAD, SHORT);
+    bytes = s.st_size;
+    void* p = mmap(nullptr, size_t(bytes), PROT_READ, MAP_SHARED, fd, 0);
+    need(p != MAP_FAILED, "cannot map the weight file");
+    map.p = static_cast<uint8_t*>(p);
+    map.n = size_t(bytes);
+    need(known(map.p), SHORT);
+}
 
 Guest::Volume::~Volume() {
     if (fd >= 0) ::close(fd);
@@ -618,18 +665,93 @@ void Guest::scores(Pool& pool, int dim, int64_t vocab, const float* x, int rows,
     });
 }
 
-void Guest::select(Pool& pool, int dim, const float* x, int rows, int count, bool strict, uint32_t* ids, float* scores) const {
-    struct Word {
-        float score;
-        uint32_t id;
+namespace {
+struct Word {
+    float score;
+    uint32_t id;
 
-        bool operator<(const Word& o) const { return score != o.score ? score > o.score : id < o.id; }
+    bool operator<(const Word& o) const { return score != o.score ? score > o.score : id < o.id; }
+};
+} // namespace
+
+// The pages of single words. After some thousand different ones all leave the memory. (To ask the disk for them in advance does not help: it brings some
+// 50,000 of them a second, no matter who asks.)
+void Guest::touch(const std::vector<uint32_t>* likely, int rows) {
+    const uintptr_t start = reinterpret_cast<uintptr_t>(last.at) / PAGE, end = (reinterpret_cast<uintptr_t>(last.at) + size_t(last.count) * last.strip + PAGE - 1) / PAGE;
+    size_t& pages = loan.pages;
+    const auto mark = [&] {
+        for (int r = 0; r < rows; r++)
+            for (uint32_t id : likely[r]) {
+                const uintptr_t from = reinterpret_cast<uintptr_t>(last.at) + size_t(id) * last.strip;
+                for (uintptr_t p = from / PAGE; p <= (from + last.strip - 1) / PAGE; p++) pages += !std::exchange(loan.seen[p - start], uint8_t(1));
+            }
     };
+    loan.seen.resize(end - start);
+    mark();
+    if (pages * size_t(PAGE) <= loan.some) return;
+    msync(reinterpret_cast<void*>(start * PAGE), (end - start) * PAGE, MS_INVALIDATE);
+    std::fill(loan.seen.begin(), loan.seen.end(), uint8_t(0));
+    pages = 0;
+    mark();
+}
+
+void Guest::select(Pool& pool, int dim, const float* x, int rows, int count, const std::vector<uint32_t>* likely, uint32_t* ids, float* scores) {
+    constexpr size_t ONCE = 8;
+    if (loan.bytes && !loan.taken) touch(likely, rows);
+    struct Task {
+        int row;
+        size_t from;
+    };
+    std::vector<std::vector<Word>> all(static_cast<size_t>(rows));
+    std::vector<Task> task;
+    for (int r = 0; r < rows; r++) {
+        all[size_t(r)].resize(likely[r].size());
+        for (size_t i = 0; i < likely[r].size(); i += ONCE) task.push_back({r, i});
+    }
+    pool.run(int(task.size()), [&](int t, int) {
+        thread_local std::vector<float> w;
+        w.resize(size_t(dim));
+        const auto [r, from] = task[size_t(t)];
+        for (size_t i = from; i < std::min(likely[r].size(), from + ONCE); i++) {
+            const uint32_t id = likely[r][i];
+            last.read(id, size_t(dim), w.data());
+            all[size_t(r)][i] = {product(w.data(), x + r * dim, size_t(dim)), id};
+        }
+    }, true);
+    for (int r = 0; r < rows; r++) {
+        std::vector<Word>& v = all[size_t(r)];
+        need(v.size() >= size_t(count), "nonfinite result");
+        std::partial_sort(v.begin(), v.begin() + count, v.end());
+        for (int i = 0; i < count; i++) {
+            ids[r * count + i] = v[size_t(i)].id;
+            scores[r * count + i] = v[size_t(i)].score;
+        }
+    }
+}
+
+// The products of digits are so close to the exact ones that they find the words, and these get their exact scores. strict: this must be sure. The difference
+// of the two products is at most the length of a row of the table times the length of what the digits leave of the state, and what is lost by rounding
+// 32-bit numbers in both of them, which `LOST` times the lengths of both covers several times. So if the last word of those that are found is worse than
+// the last one that is wanted by twice as much, no other word can be better. Else, and as long as nobody knows the length of the longest row, all words get
+// their exact scores.
+void Guest::select(Pool& pool, int dim, const float* x, int rows, int count, bool strict, uint32_t* ids, float* scores) {
     constexpr int SOME = 16, ONCE = 64; // rows and words at a time
     const size_t D = size_t(dim), wide = Fed::bytes(D);
+    const float LOST = float(D / 2 + 256) * 0x1p-24f;
     const int V = int(last.count);
     need(count <= V, "invalid selection");
-    // The products with 8 bits are close enough to find the words, and these get their exact scores.
+    if (strict && !longest) {
+        std::vector<float> most(size_t(pool.size()));
+        pool.run((V + ONCE - 1) / ONCE, [&](int task, int id) {
+            thread_local std::vector<float> w;
+            w.resize(D);
+            for (int j = task * ONCE; j < std::min(V, (task + 1) * ONCE); j++) {
+                last.read(j, D, w.data());
+                most[size_t(id)] = std::max(most[size_t(id)], product(w.data(), w.data(), D));
+            }
+        });
+        longest = std::sqrt(*std::max_element(most.begin(), most.end())) * 1.001f;
+    }
     const size_t want = size_t(std::min(V, 2 * count + 16)), T = size_t(pool.size());
     std::vector<uint8_t> room(SOME * wide + 64);
     uint8_t* const fed = room.data() + (64 - reinterpret_cast<uintptr_t>(room.data()) % 64) % 64;
@@ -650,21 +772,16 @@ void Guest::select(Pool& pool, int dim, const float* x, int rows, int count, boo
             b.bar = -std::numeric_limits<float>::infinity();
         }
         Fed in[SOME];
+        float wrong[SOME]; // so much at most
         for (int r = 0; r < c; r++) {
             feed(x + size_t(at + r) * D, D, fed + size_t(r) * wide);
             in[r] = Fed(fed + size_t(r) * wide, D);
+            wrong[r] = longest * (in[r].left(x + size_t(at + r) * D, D) + LOST * std::sqrt(product(x + size_t(at + r) * D, x + size_t(at + r) * D, D)));
         }
         pool.run((V + ONCE - 1) / ONCE, [&](int task, int id) {
             float y[SOME * ONCE];
             const int first = task * ONCE, n = std::min(ONCE, V - first);
-            if (strict) {
-                std::vector<float> w(D);
-                for (int j = 0; j < n; j++) {
-                    last.read(first + j, D, w.data());
-                    for (int r = 0; r < c; r++) y[r * ONCE + j] = product(w.data(), x + size_t(at + r) * D, D);
-                }
-            } else
-                strips(*last.kind, last.at + size_t(first) * last.strip, last.strip, dim, n, in, c, nullptr, y, ONCE);
+            strips(*last.kind, last.at + size_t(first) * last.strip, last.strip, dim, n, in, c, nullptr, y, ONCE);
             for (int r = 0; r < c; r++) {
                 Best& b = best[size_t(id) * SOME + size_t(r)];
                 for (int j = 0; j < n; j++) {
@@ -686,13 +803,23 @@ void Guest::select(Pool& pool, int dim, const float* x, int rows, int count, boo
             }
             cut(all, want);
             need(all.size() >= size_t(count), "nonfinite result");
-            if (!strict)
-                pool.run(int(all.size()), [&](int i, int) {
-                    thread_local std::vector<float> w;
-                    w.resize(D);
-                    last.read(all[size_t(i)].id, D, w.data());
-                    all[size_t(i)].score = product(w.data(), x + size_t(at + r) * D, D);
-                });
+            if (strict && all.size() < size_t(V)) {
+                std::nth_element(all.begin(), all.begin() + count - 1, all.end());
+                float least = all[0].score;
+                for (const Word& o : all) least = std::min(least, o.score);
+                if (!(least < all[size_t(count) - 1].score - 2 * wrong[r])) { // too many are as good
+                    all.resize(size_t(V));
+                    for (size_t i = 0; i < all.size(); i++) all[i].id = uint32_t(i);
+                }
+            }
+            pool.run(int((all.size() + ONCE - 1) / ONCE), [&](int task, int) {
+                thread_local std::vector<float> w;
+                w.resize(D);
+                for (size_t i = size_t(task) * ONCE; i < std::min(all.size(), size_t(task + 1) * ONCE); i++) {
+                    last.read(all[i].id, D, w.data());
+                    all[i].score = product(w.data(), x + size_t(at + r) * D, D);
+                }
+            });
             std::partial_sort(all.begin(), all.begin() + count, all.end());
             for (int i = 0; i < count; i++) {
                 ids[size_t(at + r) * size_t(count) + size_t(i)] = all[size_t(i)].id;
@@ -711,27 +838,16 @@ void zd_model::visit(const char* path, int64_t memory) {
     Guest& o = *guest;
     Gguf f;
     int64_t start = 0;
-    std::vector<std::string> all{path};
+    const std::vector<std::string> all = Guest::files(path);
     h.bytes = 0;
     for (size_t i = 0; i < all.size(); i++) {
-        Guest::Volume v;
-        struct stat s;
-        v.fd = ::open(all[i].c_str(), O_RDONLY | O_CLOEXEC);
-        if (v.fd < 0 || fstat(v.fd, &s) || !S_ISREG(s.st_mode)) refuse(i ? "a file of this model is missing: " + all[i].substr(all[i].rfind('/') + 1) : "cannot open the weight file");
-        need(s.st_size >= HEAD, SHORT);
-        v.bytes = s.st_size;
-        void* p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_SHARED, v.fd, 0);
-        need(p != MAP_FAILED, "cannot map the weight file");
-        v.map.p = static_cast<uint8_t*>(p);
-        v.map.n = size_t(s.st_size);
-        need(Guest::known(v.map.p), SHORT);
+        Guest::Volume v(all[i]);
         const int64_t data = f.add(v.map.p, v.bytes, int(i));
         h.bytes += v.bytes;
         if (!i) {
             start = data;
-            const int64_t count = f.whole("split.count", 1);
-            need(count <= 1000 && !f.whole("split.no", 0), "open the first file of this model");
-            all = names(path, count);
+            if (std::max<int64_t>(1, f.whole("split.count", 1)) != int64_t(all.size()) || f.whole("split.no", 0))
+                refuse("this model has several files: their names must end with -00001-of-0000N.gguf, as when they were made, and all of them must be there");
         }
         o.volume.push_back(std::move(v));
     }
@@ -1067,11 +1183,12 @@ void zd_model::visit(const char* path, int64_t memory) {
         if (memory > 0 && E && memory < 8 * space(threads)) threads = std::min(threads, 4);
     }
     size_t fixed = o.small.n + ways.n + o.section.size();
-    for (const auto& p : solid) fixed += (p.second + 2 * size_t(PAGE) - 1) / size_t(PAGE) * size_t(PAGE);
+    const auto rounded = [](size_t n) { return (n + 2 * size_t(PAGE) - 1) / size_t(PAGE) * size_t(PAGE); };
+    for (const auto& p : solid) fixed += rounded(p.second);
     for (const auto& p : o.numbers) fixed += p.size() * sizeof(float);
     for (const auto& p : o.made) fixed += p.size();
     if (!E) { // all weights are needed for every word
-        for (const auto& [p, n] : solid) {
+        if (memory >= 0) for (const auto& [p, n] : solid) {
             const uintptr_t from = reinterpret_cast<uintptr_t>(p) / PAGE * PAGE;
             madvise(reinterpret_cast<void*>(from), reinterpret_cast<uintptr_t>(p) + n - from, MADV_WILLNEED);
         }
@@ -1087,7 +1204,10 @@ void zd_model::visit(const char* path, int64_t memory) {
     }
     for (const Guest::Volume& u : o.volume) o.slices.file.push_back(u.fd);
     const auto fine = [](int, const uint8_t*, size_t) { return true; }; // such a file has no checksums
-    auto habits = flags & ZD_LEARN ? std::make_unique<Habits>(path, h.bytes, size_t(L * E)) : nullptr;
+    // What this computer knows about the experts lies in our own folder, and not beside a file that belongs to other programs as well.
+    std::string known;
+    if (flags & ZD_LEARN && memory >= 0) known = Cache::about(Cache::name(h.digest));
+    auto habits = known.empty() ? nullptr : std::make_unique<Habits>(known, h.bytes, size_t(L * E));
     if (!memory) {
         batch = SEGMENT;
         store.reset(new Store(-1, o.region.p, expert, int(L * E), int(E), 0, 0, 0, 0, fine, nullptr, nullptr, std::move(habits)));
@@ -1107,6 +1227,11 @@ void zd_model::visit(const char* path, int64_t memory) {
         if (memory - least <= 4 * more) break;
         memory -= more;
         batch *= 2;
+    }
+    // At first the table of the results has its memory as a loan from the experts.
+    if (const size_t n = rounded(size_t(o.last.count) * o.last.strip); ready && n >= 16 * size_t(PAGE)) {
+        o.loan.some = std::min(Guest::Loan::MUCH, n / 8 / size_t(PAGE) * size_t(PAGE));
+        buffer += o.loan.bytes = n - o.loan.some;
     }
     buffer += size_t(std::max<int64_t>(0, memory - least)) + windows;
     const size_t talk = flags & ZD_DISK ? size_t(talks * (longest / R)) * segment : 0,
@@ -1132,4 +1257,22 @@ void zd_model::visit(const char* path, int64_t memory) {
     need(copy >= 0, "cannot read the weight file");
     feed.reset(new Feed(copy, {}, 3));
     purse.fill(unused, store.get(), limit);
+    if (o.loan.bytes && !(o.loan.taken = purse.lend(o.loan.bytes))) store->ground(o.last.at, false);
+}
+
+// Somebody looks at the scores of all words, or only at those of some. Called under the lease of a pass, so the experts can lend their memory.
+void zd_model::look(bool all) {
+    Guest::Loan& o = guest->loan;
+    if (!o.bytes) return;
+    const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (all) {
+        o.asked = now;
+        if (o.taken || !purse.lend(o.bytes)) return; // without it the table comes from the disk, as far as the system does not have it
+        store->ground(guest->last.at, o.taken = true);
+    } else if (o.taken && now - o.asked > Guest::Loan::LONG) {
+        store->ground(guest->last.at, o.taken = false);
+        purse.give(o.bytes);
+        std::fill(o.seen.begin(), o.seen.end(), uint8_t(0));
+        o.pages = 0;
+    }
 }

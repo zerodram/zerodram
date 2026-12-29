@@ -59,7 +59,7 @@ a full evaluation of up to 1,024 candidates would cost more than it is worth. Gr
 ## Likely words without the whole table
 
 A look at the whole table reads 350 MB for Qwen4 and 270 MB for gpt-oss: 3 and 4 milliseconds for one state, a tenth of the time of a word,
-and nearly all of these words have no chance. A small file beside the model, `MODEL.sieve`, has a rough copy of the table, and the quick
+and nearly all of these words have no chance. A small file, `MODEL.sieve`, has a rough copy of the table, and the quick
 scores (`exact=0`, k ≤ 64, at most 16 states at once) then need three looks:
 
 1. **All words, 192 bytes each.** Sixteen directions of the state have most of the score, and every word has a byte for each of them. The rest
@@ -67,23 +67,31 @@ scores (`exact=0`, k ≤ 64, at most 16 states at once) then need three looks:
    1, 2, 4, 8 or 16, the important ones in small groups, and the word has 4 bits for a group: which of 16 centres is the nearest one. For
    a state the engine computes once what every centre would give, rounds that to a byte, and then an instruction of the processor looks up
    16 words at a time and the sums stay in 16 bits.
-2. **Up to 8,192 of them, 192 bytes more.** Everything that is at most 14 below the best word goes on, and in any case the k best. The second
-   part of the file describes in the same way what the first one has left over.
-3. **Up to 512 of them in the table itself.** What is at most 11 below the best one gets its real quick score, from the same integers `d0` and `d1`
-   as in a look at the whole table. On average these are 70 words.
+2. **Up to 8,192 of them, 192 bytes more.** The second part of the file describes in the same way what the first one has left over.
+3. **Up to 512 of them in the table itself.** They get their real quick score, from the same integers `d0` and `d1` as in a look at the whole table.
+   Half of the time these are at most 50 words, on average 90 for Qwen4 and 160 for gpt-oss.
 
-So a score is never an estimate: every word that comes out has the same bits as without the file. What can happen is that a word is missing. To
-make this rare a word enters each look with a bonus, twice (then once) the usual error of its copy, which the file states for every word.
+So a score is never an estimate: every word that comes out has the same bits as without the file. What can happen is that a word is missing.
+
+**Which words go on?** The file states for every word how wrong its estimate usually is. So a word has a highest score, its estimate and one and a half times
+(after the second look: once) this error, and one that is as good as sure, its estimate less the same. It goes on if its highest score is at most 8 below the best
+sure score of all words, and the k best go on in any case. Before version 4 the best estimate counted together with its error, and of the few words that were missing, most had lost against a
+number that no word had: the table later gave the "best" one less. With the best *sure* score the same files lose far fewer, in the same time:
 
 | | Qwen4 | gpt-oss-20b |
 | --- | --- | --- |
-| one state, without and with it | 3.0 and 0.45 ms | 4.0 and 0.42 ms |
-| three states | 6.5 and 1.1 ms | 7.2 and 1.0 ms |
-| the first word is another one | 0 of 1,825 states | 0 of 4,000 states |
-| a word is missing that could be drawn (temperature 0.6, top-p 0.95) | 0 of 1,825 | 2 of 4,000, chance 0.7 and 0.9 % |
+| one state, without and with it | {{Q1}} ms | {{G1}} ms |
+| three states | {{Q3}} ms | {{G3}} ms |
+| the first word is another one | 0 of 3,418 states | 0 of 3,354 states |
+| a word is missing that could be drawn (temperature 0.6, top-p 0.95) | 0 of 3,418, before 0 | 2 of 3,354, before 10 |
 | the file | 98 MB | 80 MB |
 
 The states come from answers of the models that were not used for the file. Greedy answers, `exact=1`, do not ask it, and `--no-sieve` leaves it
 out. The pages of the file are clean, so the system can take them back at any time. The idea to compare codes of a few bits with tables that fit
-into a register is known as product quantization, from the search in large collections of pictures. [`large/sieve.py`](../large/sieve.py) makes the
-file in two minutes on a laptop.
+into a register is known as product quantization, from the search in large collections of pictures.
+
+**A model without such a file makes one by itself.** This is what happens with [GGUF files](gguf.md). What the copy has to know about the states is which directions are large, and how large their numbers
+usually are. The first 1,024 words that the model writes say that well enough: we made six copies for gpt-oss, each from 768 or 1,536 words of a few out of twelve conversations, and with none of them one of the
+3,386 choices in all twelve lost a word that could be drawn. Two slow threads make the file while the model goes on writing. It is always the same one, bit for bit, and lies with the other
+things that can be made again, on a Mac in `~/Library/Caches/ZeroDRAM`, so the next time it is there from the start. It has averages, and no words of yours. For our own large models [`large/sieve.py`](../large/sieve.py)
+makes the file, from many more states.

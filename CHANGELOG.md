@@ -3,6 +3,13 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.0
+
+* **Opens GGUF files as they are.** Whoever has gpt-oss, Qwen3 30B or Coder, or a Qwen3 without experts for llama.cpp or LM Studio can use the same file here: `zerodram chat MODEL.gguf`, or *Open a GGUF file…* in the
+  app. Nothing is converted or copied, and the memory limit works as with our own files. [Which files, how fast, and how it works](docs/gguf.md).
+* **Fewer words get lost.** The small file that says which words are likely ([how](docs/selection.md#likely-words-without-the-whole-table)) has a better rule: of 3,354 choices of gpt-oss 20B two now miss a word that could have been drawn, before it was ten. The files are the same.
+* **A model without this small file makes it by itself**, from the first 1,024 words that it writes.
+
 ## 3.8.3
 
 * **Quicker while you use the computer.** The model shares the memory with your browser and everything else. Until now it gave back more than a gigabyte as soon as another program needed some, and

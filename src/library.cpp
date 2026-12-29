@@ -1,5 +1,6 @@
 // The list, and where its files are. source.cpp does the downloads.
 #include "library.hpp"
+#include "guest.hpp"
 #include "habits.hpp"
 #include "json.hpp"
 #include <algorithm>
@@ -218,10 +219,17 @@ void Library::end(const std::string& file) {
 }
 
 void Library::remove(const std::string& file) {
-    if (file.empty() || file[0] == '.' || file.find('/') != file.npos || file.size() < 7 || file.compare(file.size() - 6, 6, ".zdram"))
+    const bool guest = Guest::named(file);
+    if (file.empty() || file[0] == '.' || file.find('/') != file.npos || (!guest && (file.size() < 7 || file.compare(file.size() - 6, 6, ".zdram"))))
         throw std::invalid_argument("not the name of a weight file");
-    stop(file);
     const std::string path = folder + "/" + file;
+    if (guest) {
+        bool gone = false;
+        for (const std::string& f : Guest::files(path)) gone |= !unlink(f.c_str());
+        if (!gone) throw std::invalid_argument("there is no such file, or it cannot be deleted");
+        return;
+    }
+    stop(file);
     Source::discard(path);
     const bool a = !unlink(path.c_str()), b = !unlink((path + ".part").c_str()), c = !unlink(Slim::place(path).c_str());
     unlink(Habits::place(path).c_str());
@@ -232,6 +240,35 @@ void Library::remove(const std::string& file) {
         unlink((other + ".part").c_str());
     }
     if (!a && !b && !c) throw std::invalid_argument("there is no such file, or it cannot be deleted");
+}
+
+std::string Library::add(const std::string& path) {
+    if (!Guest::named(path)) throw std::invalid_argument("this is not a GGUF file");
+    if (path[0] != '/') throw std::invalid_argument("the whole path of the file is needed, from / on");
+    std::vector<std::string> from = Guest::files(path);
+    if (least_memory(from[0].c_str(), 0, 0, 1) < 0) throw std::invalid_argument(zd_error()); // this opens it as far as is needed to know
+    make_folder(folder);
+    for (std::string& f : from)
+        if (char* const real = realpath(f.c_str(), nullptr)) { // the folder of the models, or another link, can be on the way
+            f = real;
+            std::free(real);
+        }
+    const std::string first = Guest::files(path)[0], name = first.substr(first.rfind('/') + 1), stem = Guest::stem(name), ending = name.substr(stem.size());
+    std::lock_guard<std::mutex> g(lock);
+    for (int i = 1; i < 100; i++) { // two files with one name
+        const std::string mine = stem + (i > 1 ? "-" + std::to_string(i) : "") + ending;
+        const std::vector<std::string> to = Guest::files(folder + "/" + mine);
+        struct stat a, b;
+        if (!stat(to[0].c_str(), &a) && !stat(from[0].c_str(), &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) return mine; // it is there already
+        if (std::any_of(to.begin(), to.end(), [](const std::string& f) { return !access(f.c_str(), F_OK); })) continue;
+        for (size_t j = 0; j < to.size(); j++) {
+            struct stat s;
+            if (!lstat(to[j].c_str(), &s) && S_ISLNK(s.st_mode)) unlink(to[j].c_str()); // it leads nowhere any more
+            if (symlink(from[j].c_str(), to[j].c_str())) throw std::runtime_error("cannot write into the folder " + folder);
+        }
+        return mine;
+    }
+    throw std::invalid_argument("there are too many files with this name");
 }
 
 Library::Now Library::own(const Offer& o) {

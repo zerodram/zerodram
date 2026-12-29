@@ -166,9 +166,9 @@ def build(W, H, scan=192, second=192, common=50000, seed=0):
     return out
 
 
-def write(path, model, parts, allow=(2, 1), margin=(14, 11), most=(8192, 512)):
-    """The file for this model. allow: words get so much more than their score, in units of how wrong it usually is. margin: those with
-    scores up to so much below the best one go on, but at most so many."""
+def write(path, model, parts, allow=(1.5, 1), margin=(8, 8), most=(8192, 512)):
+    """The file for this model. allow: a score can be so much wrong, in units of how wrong it usually is. margin: after each look the words go on
+    that can be up to so much below what one of them has for sure, but at most so many."""
     V, D = parts['lines'].shape[0], parts['aim'].shape[1]
     first, second = parts['looks']
     G = first['codes'].shape[1]
@@ -196,7 +196,7 @@ def write(path, model, parts, allow=(2, 1), margin=(14, 11), most=(8192, 512)):
     sums = [check(image[i:].ctypes.data, min(PIECE, at - i)) for i in range(HEAD, at, PIECE)]
 
     def head(own):
-        h = struct.pack('<8sq5i10i4fi13q', b'ZDSIEVE1', at, D, V, LINES, *most, *first['sizes'], *second['sizes'], *allow, *margin, 0, *places)
+        h = struct.pack('<8sq5i10i4fi13q', b'ZDSIEVE1', at, D, V, LINES, *most, *first['sizes'], *second['sizes'], *allow, *margin, 1, *places)
         return (h + digest + own).ljust(512, b'\0') + struct.pack(f'<{len(sums)}I', *sums).ljust(HEAD - 512, b'\0')
 
     if len(sums) > (HEAD - 512) // 4:

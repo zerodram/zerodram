@@ -13,6 +13,7 @@
 #include "model.hpp"
 #include "strips.hpp"
 #include <array>
+#include <atomic>
 #include <deque>
 #include <memory>
 #include <string>
@@ -116,6 +117,16 @@ struct Guest {
 
     // Is this the start of such a file?
     static bool known(const uint8_t* top) { return !std::memcmp(top, "GGUF", 4); }
+    // Has it the name of one?
+    static bool named(const std::string& path) { return path.size() > 5 && !path.compare(path.size() - 5, 5, ".gguf"); }
+    // All files of a model: a large one can have several, whose names end with -00001-of-00003.gguf and so on. path: any of them.
+    static std::vector<std::string> files(const std::string& path);
+    // The path without its ending.
+    static std::string stem(const std::string& path);
+    // The bytes of all its files, 0 if one of them is missing.
+    static int64_t size(const std::string& path);
+    // Does every word need all weights? Then nothing would be gained by a limit for the memory. Throws if it cannot be read.
+    static bool dense(const std::string& path);
 
     // One row of blocks for every token.
     struct Table {
@@ -127,6 +138,19 @@ struct Guest {
         void read(int64_t token, size_t k, float* w) const { kind->read(at + size_t(token) * strip, k, w); }
     };
     Table words, last; // of the input tokens, and of the results
+
+    // The table of the results stays in memory only as long as somebody looks at all of it. With a rough copy of it (see sieve.hpp) that is
+    // seldom, and until then the experts have this memory. See zd_model::look().
+    struct Loan {
+        static constexpr double LONG = 60;            // seconds
+        static constexpr size_t MUCH = 64 << 20;      // for the pages of single words at most
+        size_t some = 0;                              // for these pages here
+        size_t bytes = 0;                             // what the experts get, or 0: the table always stays
+        std::atomic<bool> taken{false};               // it is in memory
+        double asked = -1e9;                          // when somebody has looked at all of it
+        std::vector<uint8_t> seen;                    // its pages that single words have brought into memory
+        size_t pages = 0;
+    } loan;
 
     struct Level { // the experts of a layer
         const float *router = nullptr, *lean = nullptr; // [experts][dim], and what is added, or null
@@ -150,7 +174,7 @@ struct Guest {
         int64_t bytes = 0;
         Map map;
 
-        Volume() = default;
+        explicit Volume(const std::string& path); // throws if it is no such file
         Volume(Volume&& o) noexcept : fd(std::exchange(o.fd, -1)), bytes(o.bytes), map(std::move(o.map)) {}
         ~Volume();
     };
@@ -161,7 +185,13 @@ struct Guest {
     // The scores of the experts of a layer for a row of inputs.
     void route(int layer, const float* x, int dim, int experts, float* score) const;
     // The likely words of some rows, the best one first, and the scores of all words.
-    void select(Pool& pool, int dim, const float* x, int rows, int count, bool strict, uint32_t* ids, float* scores) const;
+    void select(Pool& pool, int dim, const float* x, int rows, int count, bool strict, uint32_t* ids, float* scores);
+    // The same, but only of the words in likely[row], see Sieve::find.
+    void select(Pool& pool, int dim, const float* x, int rows, int count, const std::vector<uint32_t>* likely, uint32_t* ids, float* scores);
     void scores(Pool& pool, int dim, int64_t vocab, const float* x, int rows, float* out) const;
+
+private:
+    void touch(const std::vector<uint32_t>* likely, int rows);
+    float longest = 0; // the length of the longest row of the last table, or 0: nobody has looked yet
 };
 } // namespace zd

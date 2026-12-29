@@ -1,9 +1,11 @@
 """Files with a rough copy of a token table: the words that the engine finds with them have the scores that they have without."""
+import hashlib
 import importlib.util
 import json
 import struct
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -41,7 +43,7 @@ class Copy:
         h = struct.unpack_from('<8sq5i10i4fi13q', raw)
         self.D, self.V, lines, *self.most = h[2:7]
         self.groups, self.allow, self.margin, place = (h[7:12], h[12:17]), h[17:19], h[19:21], h[22:]
-        self.none = h[21]
+        self.rule = h[21]
         read = lambda i, kind, n: np.frombuffer(raw, kind, n, place[i])
         self.aim, self.back = (read(i, '<f4', lines * self.D).reshape(lines, -1) for i in (0, 1))
         self.fit, self.order = read(2, '<f4', self.D), [read(i, '<u2', self.D) for i in (3, 4)]
@@ -123,10 +125,64 @@ class Sieve(unittest.TestCase):
         synthetic.large(a, seed=5)
         with zd.Model(a, 2) as m:
             H = states(m, 5, 500)
-            make(b, a, m, H[:300], 80, 80, margin=(14, 11), most=(300, 100))
+            make(b, a, m, H[:300], 80, 80, margin=(8, 8), most=(300, 100))
             states_, chance = tool.test(m, H[300:], b)
             self.assertLess(states_, .05)
             self.assertLess(chance, 1e-3)
+
+    def test_rules(self):
+        """The limits in files from before version 4 belong to another rule, so the engine takes its own ones, which are those of a file made today."""
+        a, b, c = (self.folder / f'rules.{x}' for x in ('zdram', 'sieve', 'old'))
+        synthetic.large(a, seed=4)
+        with zd.Model(a, 2) as m:
+            H = states(m, 4, 400)
+            make(b, a, m, H[:300], 28, 14)
+            self.assertEqual(Copy(b).rule, 1)
+            data = bytearray(b.read_bytes())
+            for rule, limits in (0, (64, 64, 0., 0., 1e-3, 1e-3)), (1, (64, 64, 0., 0., 1e-3, 1e-3)), (2, None):  # with these many words are missing
+                head = bytearray(data[:4096])
+                struct.pack_into('<i', head, 92, rule)
+                if limits:
+                    struct.pack_into('<2i', head, 28, *limits[:2])
+                    struct.pack_into('<4f', head, 76, *limits[2:])
+                head[232:264] = bytes(32)
+                head[232:264] = hashlib.sha256(head).digest()
+                c.write_bytes(head + data[4096:])
+                if not limits:
+                    with self.assertRaises(zd.Error):
+                        m.sieve(c)
+                    continue
+                m.sieve(b)
+                want = m.select(H[300:316], 40, False)
+                m.sieve(c)
+                got = m.select(H[300:316], 40, False)
+                self.assertEqual(same(got[0], want[0]) and same(got[1], want[1]), rule == 0)
+
+    def test_study(self):
+        """A model of any kind without such a file makes one from the states of the words that somebody chooses."""
+        kinds = dict(compact=synthetic.compact, large=synthetic.large, deep=synthetic.deep, hybrid=hybrids.hybrid)
+        for name, write in kinds.items():
+            a, b = (self.folder / f'study-{name}.{x}' for x in ('zdram', 'sieve'))
+            write(a, seed=5)
+            for memory in 0, 1 << 24:
+                with self.subTest(name, memory=memory), zd.Model(a, 2, memory=memory) as m:
+                    b.unlink(missing_ok=True)
+                    H = states(m, 6, 400)
+                    want, greedy = m.select(H[:16], 40, False), m.select(H[:16], 3)
+                    m.study(b)
+                    end, i = time.time() + 20, 0
+                    while not m.stats()['quick'] and time.time() < end:
+                        m.select(H[i % 400:i % 400 + 7], 40, False)
+                        i += 7
+                    self.assertTrue(m.stats()['quick'])
+                    self.assertEqual(Copy(b).rule, 1)
+                    ids, scores = m.select(H[:16], 40, False)
+                    self.assertGreater(np.mean([np.isin(x, y).mean() for x, y in zip(want[0], ids)]), .98)
+                    for r in range(16):
+                        there = dict(zip(want[0][r].tolist(), want[1][r].tolist()))
+                        self.assertTrue(all(there.get(w, s) == s for w, s in zip(ids[r].tolist(), scores[r].tolist())))
+                    self.assertTrue(same(m.select(H[:16], 3)[1], greedy[1]))
+                    m.sieve(b)  # it is an ordinary file
 
     def test_scout(self):
         """A network that guesses for the model finds its words with the same file. It knows only some of them, by nearly the same rows."""

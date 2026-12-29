@@ -155,6 +155,7 @@ ARM __m128i vbslq_u8(__m128i m, __m128i a, __m128i b) {
 ARM __m128i vmulq_n_s16(__m128i a, int16_t b) { return _mm_mullo_epi16(a, _mm_set1_epi16(b)); }
 ARM __m128i vmulq_n_s32(__m128i a, int32_t b) { return _mm_mullo_epi32(a, _mm_set1_epi32(b)); }
 ARM __m128i vmlaq_s16(__m128i a, __m128i b, __m128i c) { return _mm_add_epi16(a, _mm_mullo_epi16(b, c)); }
+ARM __m128i vmlaq_n_s16(__m128i a, __m128i b, int16_t c) { return vmlaq_s16(a, b, _mm_set1_epi16(c)); }
 ARM __m128i vmlaq_s32(__m128i a, __m128i b, __m128i c) { return _mm_add_epi32(a, _mm_mullo_epi32(b, c)); }
 ARM __m128i vmlaq_n_s32(__m128i a, __m128i b, int32_t c) { return vmlaq_s32(a, b, _mm_set1_epi32(c)); }
 ARM __m128i vcltq_s32(__m128i a, __m128i b) { return _mm_cmplt_epi32(a, b); }

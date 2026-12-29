@@ -1,4 +1,5 @@
 // The zerodram program.
+#include "guest.hpp"
 #include "json.hpp"
 #include "pixels.hpp"
 #include "server.hpp"
@@ -29,7 +30,8 @@ zerodram bench MODEL [options]          speed and memory
 zerodram info  MODEL                    what the file holds
 zerodram version
 
-MODEL             a weight file, or the name of a model that was downloaded with get
+MODEL             a weight file, or the name of a model that was downloaded with get. GGUF files can be opened as they
+                  are, without a copy: gpt-oss, Qwen3 and Qwen3 with experts. Of several files the first one
 
 --memory MB       limit for the whole program, with the same results: weights that do not fit are read from
                   the file again and again, conversations stay in a temporary file, encrypted with a key
@@ -514,11 +516,11 @@ int info(Host& host, const Arguments& a) {
     zd_info(m, v);
     std::printf(
         "%s\n%s weights, %s storage: %s, %.2f bits per weight (%.1f million weights)\n%lld layers of %lld dimensions, "
-        "%lld tokens, up to %lld positions\none conversation: %s%.0f bytes per token\nkernels: %s. checksum verified\n",
+        "%lld tokens, up to %lld positions\none conversation: %s%.0f bytes per token\nkernels: %s. %s\n",
         a.settings.model.c_str(), h.kind ? KIND_NAME[h.kind] : "exact INT8", h.storage ? "coded" : "plain",
         size(h.bytes).c_str(), double(h.bytes) * 8 / weights(*m), weights(*m) / 1e6, (long long)h.layers,
         (long long)h.dim, (long long)h.vocab, (long long)h.positions, h.kind ? "" : "about ", double(v[9]) / 32,
-        m->isa->name);
+        m->isa->name, m->guest ? "a GGUF file has no checksum" : "checksum verified");
     if (h.experts)
         std::printf("%lld experts in every layer, a token uses %s%lld of them%s\n", (long long)h.experts,
                     m->skip > 0 ? "up to " : "", (long long)h.top, m->shared ? ", and one that all tokens share" : "");
@@ -637,6 +639,7 @@ void find(std::string& model, bool local) {
     if (model.empty() || model.find('/') != model.npos || !stat(model.c_str(), &s)) return;
     Library library(Library::usual_folder());
     const Offer* const o = library.find(model);
+    if (const std::string own = library.folder + "/" + model; !o && Guest::named(model) && !stat(own.c_str(), &s)) model = own;
     if (!o) return;
     const auto n = library.now(*o);
     if (!n.ready) throw std::runtime_error(o->id + " is not on this computer yet. This downloads it: zerodram get " + o->id);
@@ -730,6 +733,7 @@ int get(const Arguments& a) {
 int light(const Arguments& a) {
     struct stat s;
     if (stat(a.settings.model.c_str(), &s)) throw std::runtime_error("cannot read " + a.settings.model);
+    if (Guest::named(a.settings.model)) throw std::runtime_error("lighter copies can only be made of our own files, not of GGUF files");
     Slim made(a.folder, a.settings.model, "", int64_t(s.st_size), a.wish);
     if (!wait([&] { return made.now(); })) {
         std::fputs("zerodram: stopped. The same command goes on from here\n", stderr);

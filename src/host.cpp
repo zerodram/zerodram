@@ -1,8 +1,10 @@
 // See host.hpp.
 #include "host.hpp"
+#include "cache.hpp"
 #include "cipher.hpp"
 #include "experts.hpp"
 #include "flare.hpp"
+#include "guest.hpp"
 #include "json.hpp"
 #include "source.hpp"
 #include "thin.hpp"
@@ -11,6 +13,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <fstream>
+#include <mutex>
 #include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -23,6 +26,7 @@ constexpr int64_t OWN = 3000000; // code, stacks, heap
 // 0: there is none, or it cannot be used yet.
 int64_t file_size(const std::string& path) {
     struct stat s;
+    if (Guest::named(path)) return Guest::size(path);
     if (!stat(path.c_str(), &s)) return S_ISREG(s.st_mode) ? int64_t(s.st_size) : 0;
     Source::Now now; // it is still on its way
     return Source::look(path, now) && now.ready() ? now.bytes : 0;
@@ -59,6 +63,9 @@ void forget(const std::string& path) {
         }
     if (f >= 0) close(f);
 }
+
+std::mutex watch;
+std::string visitor; // the GGUF file that was open last
 #endif
 } // namespace
 
@@ -81,6 +88,11 @@ int64_t installed() {
 
 #ifdef __APPLE__
 void leave(const std::string& folder, const std::vector<std::string>& except) {
+    {
+        std::lock_guard<std::mutex> g(watch);
+        if (!visitor.empty() && std::find(except.begin(), except.end(), visitor) == except.end())
+            for (const std::string& f : Guest::files(std::exchange(visitor, ""))) forget(f);
+    }
     DIR* const d = opendir(folder.empty() ? "." : folder.c_str());
     if (!d) return;
     while (const dirent* e = readdir(d)) { // this reads nothing of the files
@@ -107,7 +119,8 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
     int64_t own = scout.empty() ? 0 : whole_file(scout);
     int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
-    if (const int64_t half = installed() / 2; !a.memory && half && file_size(base) + own + rough > half && (a.gpu < 0 || !travels(base))) {
+    if (const int64_t half = installed() / 2; !a.memory && half && file_size(base) + own + rough > half && (a.gpu < 0 || !travels(base)) &&
+                                              !(Guest::named(base) && Guest::dense(base))) {
         a.memory = half;
         a.ram |= !Cipher::usable();
         chosen = true;
@@ -158,12 +171,22 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         if (!draft) useless(scout), own = 0;
     }
     if (rough && zd_sieve(model.get(), sieve.c_str())) useless(sieve), rough = 0;
+    // A model without such a file makes its own, if a look at all of its words takes milliseconds.
+    if (a.sieve && !model->sieve && a.gpu < 0 && model->compact && model->h.vocab * model->h.dim > 100 << 20)
+        if (const std::string mine = Cache::about(Cache::name(model->h.digest) + ".sieve"); !mine.empty()) {
+            if (zd_study(model.get(), mine.c_str())) useless(mine);
+            if (model->sieve) Cache::used(mine);
+        }
     if (const std::string eyes = with(base, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str())) useless(eyes);
     least = OWN + model->least + rough + own + (draft && !draft->guide ? draft->least : 0);
     if (a.memory && model->feed) a.memory = std::max(a.memory, least);
-    const size_t slash = a.model.rfind('/');
-    name = slash == std::string::npos ? a.model : a.model.substr(slash + 1);
+    name = a.model.substr(a.model.rfind('/') + 1);
     if (const size_t e = name.rfind(".zdram"); e != std::string::npos && e) name.resize(e);
+    if (model->guest) name = Guest::stem(name);
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> g(watch);
+    if (model->guest) visitor = a.model;
+#endif
 }
 
 void Host::work() {
@@ -248,12 +271,15 @@ std::vector<Found> weight_files(const std::string& folder) {
         while (const dirent* e = readdir(d)) {
             std::string f = e->d_name;
             if (f.size() > 5 && !f.compare(f.size() - 5, 5, ".part")) f.resize(f.size() - 5);
-            if (f.size() < 7 || f[0] == '.' || f.compare(f.size() - 6, 6, ".zdram")) continue;
             const std::string path = (folder.empty() ? "" : folder + "/") + f;
+            const bool guest = Guest::named(f);
+            // One entry for all files of a model. A projector belongs to a model that sees, and is none.
+            if (f[0] == '.' || (guest ? Guest::files(f)[0] != f || f.find("mmproj") != f.npos : f.size() < 7 || f.compare(f.size() - 6, 6, ".zdram"))) continue;
             try {
-                base_of(path); // it is there
+                if (!guest) base_of(path); // it is there
             } catch (const std::exception&) { continue; }
-            if (const int64_t n = file_size(path)) v.push_back({f, n});
+            struct stat s;
+            if (const int64_t n = file_size(path)) v.push_back({f, n, !lstat(path.c_str(), &s) && S_ISLNK(s.st_mode)});
         }
         closedir(d);
     }

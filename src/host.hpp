@@ -34,7 +34,7 @@ struct Host {
     Settings settings; // the limit is the one that is used
     bool chosen = false; // nobody has asked for the limit, but the file is large
     int64_t easy = 0;    // so much memory it takes besides, while nobody else needs it, see zd_ease
-    std::string name;  // of the file, without .zdram
+    std::string name;  // of the file, without its ending
     int64_t least = 0; // the smallest possible limit
     double opening = 0; // seconds
     Handle model{nullptr, zd_close}, draft{nullptr, zd_close};
@@ -43,7 +43,7 @@ struct Host {
 
 // The pages of the models in this folder leave the memory of the system, but not those of files that are open or named here. The system keeps
 // the pages of a file that was closed, and cannot know that nobody wants them any more: for a program that needs memory it would first pack
-// more of the others.
+// more of the others. A GGUF file can lie in any folder and belong to other programs, too: of them only the last one that was open here goes.
 void leave(const std::string& folder, const std::vector<std::string>& except = {});
 
 // Memory of this computer, 0 if it is not known.
@@ -66,10 +66,11 @@ std::string memory_and_work(Host&);                             // memory, sessi
 std::string describe(const zd_model&, const std::string& file); // what the file holds
 
 struct Found {
-    std::string file; // without the folder
+    std::string file; // without the folder. If the model has several files, the first one
     int64_t bytes;
+    bool link; // it lies elsewhere
 };
 
-// The weight files of a folder, by name.
+// The weight files of a folder, by name: our own and GGUF files.
 std::vector<Found> weight_files(const std::string& folder);
 } // namespace zd

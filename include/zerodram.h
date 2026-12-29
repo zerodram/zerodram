@@ -148,6 +148,14 @@ int zd_eye(zd_model*, const char* file);
    k <= 64) after a look at a seventh of the table. They have the same scores as without it. The file stays in memory, clean pages that the
    system does not count for this program. Nobody else uses the model during zd_sieve. */
 int zd_sieve(zd_model*, const char* file);
+/* The same for a model that came without such a file: this is where its own one is or will be. If there is none the model makes it by itself, from the
+   states of the first 1024 words that somebody chooses. That takes some seconds in the background, and zd_select uses it from then on. Its memory comes from
+   that of the experts. Nobody else uses the model during zd_study. */
+int zd_study(zd_model*, const char* file);
+/* 1 if such a file is in use, by zd_sieve or zd_study. */
+int zd_quick(zd_model*);
+/* Makes such a file at once, from states of words that the model has written [count, dim], at least 256 of them. */
+int zd_sift(zd_model*, const char* file, const float* states, int64_t count);
 
 /* A small file beside a model of kind 2 that guesses several tokens at once, from what the model has thought of those before them. It
    stays in memory like that of zd_sieve. From then on the sessions keep what it needs, 4 MB each. Nobody else uses the model during
@@ -261,7 +269,7 @@ void zd_others(const int64_t* numbers);
    0: what its sensors say. Less: as if there were none. */
 void zd_warm(double joules, float degrees);
 /* For tests: a strip of k weights as GGUF files of this type have it, k a multiple of 32 or 256. rows 0: the weights [k]. Up to 4: the products with
-   so many rows of inputs [rows, k], as the engine calculates them, whose numbers are rounded to 8 bits first. Returns the size of the strip in bytes,
+   so many rows of inputs [rows, k], as the engine calculates them, whose numbers are rounded first. Returns the size of the strip in bytes,
    0 if the type is not known. out may be NULL. */
 int64_t zd_strip(uint32_t type, const uint8_t* strip, int64_t k, const float* x, int rows, float* out);
 

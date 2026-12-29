@@ -1,5 +1,7 @@
 """GGUF files, opened as they are."""
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -70,14 +72,14 @@ class Strips(unittest.TestCase):
                     usual.append(np.sqrt((far[-1]**2).mean()))
                 self.assertLess(np.mean(usual), .025)
                 self.assertLess(abs(np.concatenate(far).mean()), .003)
-        zero = np.zeros(1024, 'f')
+        zero, one = np.zeros(1024, 'f'), np.ones(1024, 'f')
         for kind in BLOCKS:  # no weights, no inputs, and numbers that are too large
             data, out = np.zeros(SIZE[kind][1] * (256 // SIZE[kind][0]), 'u1'), np.ones(256, 'f')
-            for x in zero, zero + 1, zero + np.float32(3e38):
+            for x in zero, one, one * np.float32(3e38):
                 library().zd_strip(kind, address(data), 256, address(x), -1, address(out))
                 self.assertTrue((out == 0).all() or x[0] > 1, NAMES[kind])
             data[:] = 255
-            library().zd_strip(kind, address(data), 256, address(zero + 1), -1, address(out))
+            library().zd_strip(kind, address(data), 256, address(one), -1, address(out))
 
     def test_unknown(self):
         self.assertEqual(library().zd_strip(4, None, 256, None, 0, None), 0)
@@ -188,11 +190,81 @@ class Models(unittest.TestCase):
         for memory in 0, 1:
             with zd.Model(first, memory=memory) as m, m.session(80) as s:
                 np.testing.assert_array_equal(zd.run([(s, self.ids)])[0], want)
-        with self.assertRaisesRegex(zd.Error, 'first'):
-            zd.Model(first.with_name('parts-00002-of-00003.gguf'))
+        with zd.Model(first.with_name('parts-00002-of-00003.gguf')) as m, m.session(80) as s:  # any of them names the model
+            np.testing.assert_array_equal(zd.run([(s, self.ids)])[0], want)
+        alone = self.at / 'alone.gguf'
+        alone.write_bytes(first.read_bytes())
+        with self.assertRaisesRegex(zd.Error, 'several files'):
+            zd.Model(alone)
         first.with_name('parts-00003-of-00003.gguf').unlink()
         with self.assertRaisesRegex(zd.Error, 'parts-00003-of-00003.gguf'):
             zd.Model(first)
+
+    def opened(self, path, **more):
+        """What a file with something wrong in it says, or the numbers if it can be used all the same."""
+        try:
+            with zd.Model(path, threads=2, **more) as m, m.session(80) as s:
+                h = zd.run([(s, [t % min(m.vocab, 376) for t in self.ids[:12]])])[0]
+                return m.select(h[-1:], 1)[1]
+        except zd.Error as e:
+            return str(e)
+
+    def test_damaged(self):
+        """A file can come from anywhere. Whatever is wrong in it, it is refused with a reason, or it answers something."""
+        rng, count = np.random.default_rng(11), int(os.environ.get('ZERODRAM_DAMAGE', 150))
+        for i in 0, 2, 4:
+            whole = self.paths[i].read_bytes()
+            path, head = self.at / 'damaged.gguf', len(whole) - sum(len(x[2]) for x in guests.load(self.paths[i])[1].values())
+            head = min(head, len(whole) - 1)
+            for size in {0, 3, 4, 23, 24, len(whole) - 1, *rng.integers(24, len(whole), 12).tolist()}:
+                path.write_bytes(whole[:size])
+                with self.subTest(name=path.name, size=size):
+                    self.assertIsInstance(self.opened(path), str)
+            path.write_bytes(whole)
+            said = set()
+            with open(path, 'r+b', 0) as f:
+                for _ in range(count):
+                    n = int(rng.choice([1, 4, 8]))
+                    at = int(rng.integers(0, head - n))
+                    new = int(rng.choice([0, 1, 2, 31, 255, 1 << 31, (1 << 32) - 1, 1 << 40, 1 << 63, (1 << 64) - 1, int(rng.integers(0, 1 << 62))])) % (1 << 8 * n)
+                    f.seek(at)
+                    f.write(new.to_bytes(n, 'little'))
+                    said.add(str(self.opened(path, memory=int(rng.integers(0, 2)))))
+                    f.seek(at)
+                    f.write(whole[at:at + n])
+            self.assertGreater(len(said), 4)
+            self.assertFalse([x for x in said if 'std::' in x or 'bad_alloc' in x])
+            self.assertNotIsInstance(self.opened(path), str)
+
+    def test_numbers(self):
+        """Weights that are no numbers."""
+        for i, (name, more) in enumerate(self.KINDS):
+            meta, tensors = guests.load(self.paths[i])
+            for part in 'output_norm', 'blk.1.attn_q', 'blk.1.attn_k', 'blk.1.ffn_gate_exps' if name != 'qwen3' else 'blk.1.ffn_gate', 'token_embd':
+                kind, sizes, data = tensors[part + '.weight']
+                for new in b'\x00\x00\xc0\x7f', b'\x00\x00\x80\x7f', b'\xff' * 4:  # no number, no end, and all bits
+                    with self.subTest(name=name, part=part, kind=NAMES.get(kind, kind), new=new):
+                        path = self.at / 'numbers.gguf'
+                        guests.save(path, meta, tensors | {part + '.weight': (kind, sizes, new * (len(data) // 4) + data[len(data) // 4 * 4:])})
+                        said = self.opened(path)
+                        self.assertTrue(isinstance(said, str) or np.isfinite(said).all(), said)
+
+    def test_strange(self):
+        """Files that are right, but not for this program."""
+        def say(more={}, name='gpt-oss', change=None, **k):
+            path = guests.small(self.at / 'strange.gguf', name, 3, more=more, **k)
+            if change:
+                meta, tensors = guests.load(path)
+                guests.save(path, meta, change(tensors))
+            return self.opened(path)
+        self.assertIn('llama', say({'general.architecture': 'llama'}))
+        self.assertIn('blk.1.attn_k.weight', say(change=lambda t: {k: v for k, v in t.items() if k != 'blk.1.attn_k.weight'}))
+        self.assertIn('blk.2.ffn_down_exps.weight', say(change=lambda t: t | {'blk.2.ffn_down_exps.weight': (17, *t['blk.2.ffn_down_exps.weight'][1:])}))
+        for more in {'gpt-oss.block_count': None}, {'gpt-oss.attention.head_count': 3}, {'gpt-oss.expert_used_count': 33}, {'gpt-oss.rope.freq_base': 0.}, {'tokenizer.ggml.model': 'llama'}, \
+                {'tokenizer.ggml.tokens': None}, {'gpt-oss.embedding_length': 512}, {'gpt-oss.attention.layer_norm_rms_epsilon': -1.}:
+            with self.subTest(**more):
+                self.assertIsInstance(say(more), str)
+        self.assertIsInstance(say({'tokenizer.chat_template': '{{ messages }}'}, 'qwen3moe'), str)
 
     def test_words(self):
         texts = ' '.join(guests.SPEECH), ' the fox and  the sea', 'thee other then', ' wind out went'
@@ -219,6 +291,140 @@ class Models(unittest.TestCase):
         with zd.Model(self.paths[0]) as m:
             text = m.decode(m.chat(chat))
             self.assertIn('Reasoning: low', text)
+
+
+class Choice(unittest.TestCase):
+    """The likely words without a look at the whole table. It leaves the memory, and the experts have more of it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.at = Path(cls.folder.name)
+        cls.path = guests.small(cls.at / 'many.gguf', vocab=2048, experts=64, positions=2000)
+        cls.ids = np.random.default_rng(6).integers(0, 376, 1300)
+        with zd.Model(cls.path) as m:
+            cls.states = cls.run_all(m)
+        with zd.Model(cls.path, 2, memory=1) as m:
+            cls.memory = m.stats()['least'] + (4 << 20)  # for some of the experts, which have 20 MB
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    @classmethod
+    def run_all(cls, m):
+        with m.session(1300) as s:
+            return np.concatenate([zd.run([(s, cls.ids[i:i + 100])])[0] for i in range(0, 1300, 100)])
+
+    @staticmethod
+    def best(scores, count):
+        order = np.lexsort((np.broadcast_to(np.arange(scores.shape[1]), scores.shape), -scores))[:, :count]
+        return order, np.take_along_axis(scores, order, 1)
+
+    def equal(self, got, want):
+        np.testing.assert_array_equal(got[0], want[0])
+        np.testing.assert_array_equal(got[1], want[1])
+
+    def test_exact(self):
+        """Exact choices give the words and scores of a look at everything, also for states like noise, for none at all, and for words with the same score."""
+        rng = np.random.default_rng(7)
+        noise_ = rng.normal(size=(12, 256)) * 10.**np.repeat([-6, 0, 6], 4)[:, None]
+        noise_[3], noise_[5, 1:], noise_[7, 9] = 0, 0, 1e4
+        states = np.concatenate([self.states[:30], noise_]).astype('f')
+        for kind in guests.Q8_0, guests.Q4_K, guests.Q6_K, guests.Q4_0, guests.IQ4_NL, guests.F16:
+            path = guests.small(self.at / 'exact.gguf', vocab=2048, dense=kind)
+            meta, tensors = guests.load(path)
+            kind, sizes, data = tensors['output.weight']
+            rows = np.frombuffer(data, 'u1').reshape(2048, -1).copy()
+            rows[[900, 40, 1700]] = rows[7]
+            guests.save(path, meta, tensors | {'output.weight': (kind, sizes, rows.tobytes())})
+            for threads in 1, 4:
+                with self.subTest(kind=NAMES.get(kind, kind), threads=threads), zd.Model(path, threads) as m:
+                    scores = m.scores(states)
+                    for count in 1, 3, 40, 1000:
+                        self.equal(m.select(states, count, True), self.best(scores, count))
+                        self.equal(m.select(states[31], count, True), self.best(scores[31:32], count))
+
+    def made(self, m, file, states, some=7):
+        """Chooses words until the copy is in use. False: this does not happen."""
+        m.study(file)
+        end, i = time.time() + 5, 0
+        while time.time() < end and not m.stats()['quick']:
+            m.select(states[i % 1200:i % 1200 + some], 40)
+            i += some
+        self.assertTrue(i > 1024 or not m.stats()['quick'])
+        return m.stats()['quick']
+
+    def test_study(self):
+        """The program makes the rough copy by itself, always the same one, and with it all likely words are there with their scores."""
+        for threads, memory, some in (1, 0, 7), (4, 0, 16), (2, 1, 5), (2, self.memory, 3):
+            with self.subTest(threads=threads, memory=memory), zd.Model(self.path, threads, memory=memory) as m:
+                file = self.at / 'own.sieve'
+                file.unlink(missing_ok=True)
+                h = self.states[1200:]
+                want, exact = m.select(h, 40), m.select(h, 5, True)
+                self.assertEqual(self.made(m, file, self.states, some), memory != 1)  # with the least memory there is none to spare
+                for _ in range(2):
+                    ids, scores = m.select(h, 40)
+                    p = np.exp(want[1] - want[1][:, :1])
+                    lost = np.array([~np.isin(a, b) for a, b in zip(want[0], ids)])
+                    self.assertLess((p * lost).sum() / p.sum(), 1e-3)
+                    self.assertEqual({(r, w): s for r in range(100) for w, s in zip(want[0][r], want[1][r]) if w in ids[r]},
+                                     {(r, w): s for r in range(100) for w, s in zip(ids[r], scores[r]) if w in want[0][r]})
+                    self.equal(m.select(h, 5, True), exact)  # the whole table is back for this
+                    np.testing.assert_array_equal(self.run_all(m)[:200], self.states[:200])
+
+    def test_same_file(self):
+        """It depends only on the first states, and not on how many come at once, or on the number of threads."""
+        files = []
+        for threads, some in (1, 1), (4, 16), (2, 5):
+            file = self.at / f'same{threads}.sieve'
+            with zd.Model(self.path, threads) as m:
+                m.study(file)
+                for i in range(0, 1200, some):
+                    m.select(self.states[i:i + some], 40)
+                end = time.time() + 60
+                while not file.exists() and time.time() < end:
+                    time.sleep(.05)
+            files.append(file.read_bytes())
+        self.assertEqual(files[0], files[1])
+        self.assertEqual(files[0], files[2])
+
+    def test_again(self):
+        """What is there is used at once. A damaged file, or one of another model, is made again."""
+        file = self.at / 'again.sieve'
+        other = guests.small(self.at / 'other.gguf', seed=9, vocab=2048)
+        with zd.Model(self.path, 2, memory=self.memory) as m:
+            self.assertTrue(self.made(m, file, self.states))
+        good = file.read_bytes()
+        with zd.Model(self.path, 2, memory=self.memory) as m:
+            m.study(file)
+            self.assertTrue(m.stats()['quick'])
+        file.write_bytes(good[:-9] + bytes([good[-9] ^ 1]) + good[-8:])
+        with zd.Model(self.path, 2, memory=self.memory) as m:
+            self.assertTrue(self.made(m, file, self.states))
+        self.assertEqual(file.read_bytes(), good)
+        with zd.Model(other) as m:
+            self.assertTrue(self.made(m, file, self.states))
+        self.assertNotEqual(file.read_bytes(), good)
+
+    def test_nowhere(self):
+        """If the file cannot be written, everything stays as it was. The model can be closed at any time."""
+        with zd.Model(self.path) as m:
+            want = m.select(self.states[:16], 40)
+            m.study(self.at / 'nothing' / 'here.sieve')
+            for i in range(0, 1200, 16):
+                m.select(self.states[i:i + 16], 40)
+            time.sleep(1)
+            self.assertFalse(m.stats()['quick'])
+            for _ in range(3):
+                self.equal(m.select(self.states[:16], 40), want)
+        for wait in 0, .02, .1, .3:
+            with self.subTest(wait=wait), zd.Model(self.path) as m:
+                m.study(self.at / f'closed{wait}.sieve')
+                for i in range(0, 1200, 16):
+                    m.select(self.states[i:i + 16], 40)
+                time.sleep(wait)
 
 
 if __name__ == '__main__':

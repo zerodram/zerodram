@@ -137,12 +137,15 @@ class File:
     """Reads such a file. at: {name: (kind, sizes with the numbers of a strip first, where it begins)}."""
 
     def __init__(self, path):
-        self.data, self.p, self.meta, self.at = np.memmap(path, 'u1', 'r'), 4, {}, {}
+        self.data, self.p, self.item, self.meta, self.at = np.memmap(path, 'u1', 'r'), 4, None, {}, {}
         assert bytes(self.data[:4]) == b'GGUF' and self.number(4) == 3
         tensors, pairs = self.number(10), self.number(10)
+        self.kinds = {}
         for _ in range(pairs):
             key = self.value(TEXT)
-            self.meta[key] = self.value(self.number(4))
+            kind = self.number(4)
+            self.meta[key] = self.value(kind)
+            self.kinds[key] = kind, self.item
         for _ in range(tensors):
             name = self.value(TEXT)
             sizes = tuple(self.number(10) for _ in range(self.number(4)))
@@ -162,8 +165,8 @@ class File:
             self.p += n
             return bytes(self.data[self.p - n:self.p]).decode()
         if kind == LIST:
-            item, n = self.number(4), self.number(10)
-            return [self.value(item) for _ in range(n)]
+            self.item, n = self.number(4), self.number(10)
+            return [self.value(self.item) for _ in range(n)]
         return self.number(kind)
 
     def __call__(self, name, part=None):
@@ -192,13 +195,21 @@ def pack(value, kind=None):
     return struct.pack('<I' + LETTERS[kind], kind, value)
 
 
-def save(path, meta, tensors, edge=32, version=3, numbers=()):
-    """tensors: {name: (kind, sizes, bytes)}. numbers: this is one of several files."""
+def load(path):
+    """What save() needs to write this file again."""
+    f = File(path)
+    meta = {k: [(f.kinds[k][1], x) for x in v] if f.kinds[k][0] == LIST else (f.kinds[k][0], v) for k, v in f.meta.items()}
+    size = lambda kind, sizes: int(np.prod(sizes)) // SIZE[kind][0] * SIZE[kind][1]
+    return meta, {k: (kind, sizes, bytes(f.data[at:at + size(kind, sizes)])) for k, (kind, sizes, at) in f.at.items()}
+
+
+def save(path, meta, tensors, edge=32, version=3):
+    """tensors: {name: (kind, sizes, bytes)}."""
     key = lambda s: struct.pack('<Q', len(s.encode())) + s.encode()
     head, body = b'GGUF' + struct.pack('<IQQ', version, len(tensors), len(meta)), b''
     head += b''.join(key(k) + pack(v) for k, v in meta.items())
     for name, (kind, sizes, data) in tensors.items():
-        assert len(data) == np.prod(sizes) // SIZE[kind][0] * SIZE[kind][1]
+        assert kind not in SIZE or len(data) == np.prod(sizes) // SIZE[kind][0] * SIZE[kind][1]
         head += key(name) + struct.pack(f'<I{len(sizes)}QIQ', len(sizes), *sizes, kind, len(body))
         body += data + bytes(-len(data) % edge)
     path.write_bytes(head + bytes(-len(head) % edge) + body)

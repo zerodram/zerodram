@@ -531,8 +531,12 @@ private:
         if (at == "/engine" && (get || post)) return json(engine());
         if (at == "/engine/models" && get) return json(models());
         if (at == "/engine/readings" && post) return forget(body(r)), json(engine());
-        if (at == "/library" && post) fetch(body(r));
-        if (at == "/library" && (get || post)) return json(house.library.describe());
+        if (at == "/library" && (get || post)) {
+            const std::string added = post ? fetch(body(r)) : "";
+            std::string all = house.library.describe();
+            if (!added.empty()) all.insert(1, "\"added\":" + quote(added) + ",");
+            return json(all);
+        }
         if (at == "/read" && post) return read(r);
         if (at == "/read/first" && post) return first(body(r)), json("{}");
         if (at == "/read/page" && post) return sheet(r, keep);
@@ -703,7 +707,7 @@ private:
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
                "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
                ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"scout\":" +
-               yes(h && ((h->draft && h->draft->guide) || h->model->flare)) + ",\"sieve\":" + yes(h && h->model->sieve) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
+               yes(h && ((h->draft && h->draft->guide) || h->model->flare)) + ",\"sieve\":" + yes(h && h->model->quick()) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
                quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
                (h ? describe(*h->model, file.substr(file.rfind('/') + 1)) + "," + memory_and_work(*h) : "null") + "}";
     }
@@ -711,7 +715,7 @@ private:
     std::string models() {
         std::string o;
         for (auto& f : weight_files(house.library.folder))
-            o += (o.empty() ? "" : ",") + ("{\"file\":" + quote(f.file)) + ",\"bytes\":" + std::to_string(f.bytes) + "}";
+            o += (o.empty() ? "" : ",") + ("{\"file\":" + quote(f.file)) + ",\"bytes\":" + std::to_string(f.bytes) + (f.link ? ",\"link\":true}" : "}");
         return "{\"models\":[" + o + "]}";
     }
 
@@ -876,7 +880,8 @@ private:
         } catch (const std::exception&) { return false; }
     }
 
-    void fetch(const Json& j) {
+    // Downloads, copies and what else happens to the files of the folder. Returns the name of one that has just come from elsewhere.
+    std::string fetch(const Json& j) {
         if (house.fixed) throw Refusal{403, "other computers can reach this server, so its models are fixed"};
         const auto text = [&](const char* k) {
             const Json* v = j.get(k);
@@ -888,9 +893,12 @@ private:
             const Offer* const o = house.library.find(id);
             Settings s = house.wanted();
             if (!o || !disk || disk >= o->bytes || !uses(s.model, o->file) || access(s.model.c_str(), F_OK))
-                return house.library.get(id, disk);
-            return house.change(s, [&] { house.library.get(id, disk); }); // it is open, and will be another file
+                house.library.get(id, disk);
+            else
+                house.change(s, [&] { house.library.get(id, disk); }); // it is open, and will be another file
+            return {};
         }
+        if (const std::string path = text("add"); !path.empty()) return house.library.add(path);
         if (const std::string id = text("light"); !id.empty()) {
             Slim::Wish w;
             w.bytes = int64_t(number(j, "bytes", 0, 1, 1e13));
@@ -910,17 +918,19 @@ private:
                 s.skip = s.prefer = 0;
                 house.change(s);
             }
-            return house.library.light(id, w);
+            house.library.light(id, w);
+            return {};
         }
-        if (const std::string id = text("stop"); !id.empty()) return house.library.stop(id);
+        if (const std::string id = text("stop"); !id.empty()) return house.library.stop(id), "";
         const std::string file = text("remove");
-        if (file.empty()) throw Refusal{400, "get, light, stop or remove?"};
+        if (file.empty()) throw Refusal{400, "get, add, light, stop or remove?"};
         if (Settings s = house.wanted(); uses(s.model, file)) { // it is open
             s.model.clear();
             s.skip = s.prefer = 0;
             house.change(s);
         }
         house.library.remove(file);
+        return {};
     }
 
     bool answer(Host& host, const Json& j, bool chat, bool keep) {

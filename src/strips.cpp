@@ -478,6 +478,21 @@ void feed(const float* x, size_t k, uint8_t* out) {
     }
 }
 
+float Fed::left(const float* from, size_t k) const {
+    F all = vdupq_n_f32(0);
+    for (size_t i = 0; i < k; i += 32)
+        for (size_t j = 0; j < 32; j += 16) {
+            const int8x16_t high = vld1q_s8(x + 2 * i + j), low = vld1q_s8(x + 2 * i + 32 + j);
+            const int16x8_t v[] = {vmlaq_n_s16(vmovl_s8(vget_low_s8(low)), vmovl_s8(vget_low_s8(high)), 128), vmlaq_n_s16(vmovl_high_s8(low), vmovl_high_s8(high), 128)};
+            for (size_t t = 0; t < 4; t++) {
+                const F there = vcvtq_f32_s32(t % 2 ? vmovl_high_s16(v[t / 2]) : vmovl_s16(vget_low_s16(v[t / 2]))),
+                        d = vfmsq_n_f32(vld1q_f32(from + i + j + 4 * t), there, unit[i / 32]);
+                all = vfmaq_f32(all, d, d);
+            }
+        }
+    return std::sqrt(vaddvq_f32(all)) * 1.001f;
+}
+
 void Sizes::start(size_t inputs, size_t threads) {
     k = inputs;
     seen.assign(threads * k, 0.f);
@@ -499,7 +514,7 @@ void Sizes::end() {
         float* const v = s + 32 * j;
         float most = 0, sum = 0;
         for (size_t i = 0; i < 32; i++) {
-            if (v[i] < 1e-20f) v[i] = 1; // a product with zeros
+            if (!(v[i] >= 1e-20f && v[i] < 1e30f)) v[i] = 1; // a product with zeros, or a model that calculates nonsense
             less[32 * j + i] = 1 / v[i];
             most = std::max(most, v[i]);
             sum += v[i];

@@ -36,12 +36,13 @@ class Lane(C.Structure):
 # p pointer, i int, l int64, f float, d double, s string, - nothing
 FUNCTIONS = dict(
     error='s', open='psiil', open_gpu='psiilil', close='-p', skip='ipf', prefer='ipf', rough='ipf', info='ipp', tier='sp', names='ippp',
-    note='sp', stats='ipp', moved='lp', helped='lp',
-    session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp', filed='lp', truncate='ipi',
-    append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi', scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
-    encode='lpslipl', decode='lpplpl', chat='lpppipl',
-    sieve='ips', flare='ips', ahead='iplip', ease='ipl', eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
-    unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp', joints='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', others='-p', power='ii', warm='-df', strip='luplpip', round='-piipppip', settle='-piippfiiiipp')
+    note='sp', stats='ipp', moved='lp', helped='lp', session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp',
+    filed='lp', truncate='ipi', append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi',
+    scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip', encode='lpslipl', decode='lpplpl',
+    chat='lpppipl', sieve='ips', study='ips', quick='ip', sift='ipspl', flare='ips', ahead='iplip', ease='ipl', eye='ips',
+    see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl', unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp',
+    joints='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', others='-p', power='ii', warm='-df',
+    strip='luplpip', round='-piipppip', settle='-piippfiiiipp')
 KINDS = {'p': C.c_void_p, 'i': C.c_int, 'u': C.c_uint32, 'l': C.c_int64, 'f': C.c_float, 'd': C.c_double, 's': C.c_char_p, '-': None}
 
 _library = None
@@ -211,6 +212,17 @@ class Model:
         """Finds likely words for sampling faster, `select` with exact=False, with the rough copy of the token table in this file."""
         check(self.dll.zd_sieve(self.h, str(path).encode()))
 
+    def study(self, path):
+        """The same for a model without such a file: it makes its own one at this path while it is used, unless it is there already."""
+        check(self.dll.zd_study(self.h, str(path).encode()))
+
+    def sift(self, path, states):
+        """Makes such a file from states of words that the model has written [count, dim]."""
+        x = np.ascontiguousarray(states, 'f')
+        if x.ndim != 2 or x.shape[1] != self.dim:
+            raise ValueError('wrong states')
+        check(self.dll.zd_sift(self.h, str(path).encode(), x.ctypes.data, len(x)))
+
     def eye(self, path):
         """Lets a hybrid model see, with the file of its eye."""
         check(self.dll.zd_eye(self.h, str(path).encode()))
@@ -259,7 +271,7 @@ class Model:
         self.dll.zd_stats(self.h, a.ctypes.data)
         names = ('file', 'scratch', 'scratch_sets', 'selections', 'exact_scores', 'weights_held', 'disk_workspace',
                  'least', 'experts', 'experts_read', 'gpu', 'experts_copied')
-        return dict(zip(names, a.tolist()), moved=self.dll.zd_moved(self.h), neural=self.dll.zd_helped(self.h))
+        return dict(zip(names, a.tolist()), moved=self.dll.zd_moved(self.h), neural=self.dll.zd_helped(self.h), quick=bool(self.dll.zd_quick(self.h)))
 
     def close(self):
         if self.h:

@@ -51,15 +51,15 @@ def fields(text, *defaults):
 
 def usage(pid):
     """What macOS counted for a process that was not waited for: memory now, at most and with the pages of files, bytes
-    from the disk, and the energy of the processor cores in millijoule. The disk, the memory chips and the graphics
-    processor are not in the energy."""
+    from the disk and to it, and the energy of the processor cores in millijoule. The disk, the memory chips and the
+    graphics processor are not in the energy."""
     if sys.platform != 'darwin':
         return {}
     b = C.create_string_buffer(1024)
     if C.CDLL(None).proc_pid_rusage(pid, 6, b):
         raise SystemExit('cannot read the counters of the process')
     v = struct.unpack_from('<42Q', b, 16)  # rusage_info_v6 after its first 16 bytes
-    return dict(ended=v[9] > 0, memory=v[7], peak=v[28], resident=v[6], disk_read=v[16], energy_mj=round(v[40] / 1e6))
+    return dict(ended=v[9] > 0, memory=v[7], peak=v[28], resident=v[6], disk_read=v[16], disk_written=v[17], energy_mj=round(v[40] / 1e6))
 
 
 def call(program, *args):

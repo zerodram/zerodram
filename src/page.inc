@@ -402,8 +402,14 @@ const WORDS = {
     needed: 'These need it, too, and will not work without it: {0}.',
     begin: 'Choose your first model',
     beginhint: 'It is downloaded once. From then on everything works without the internet.',
-    mine: 'Other files in this folder',
+    mine: 'Your own files',
     folder: 'Folder',
+    gguf: 'Open a GGUF file',
+    ggufhint: 'Do you have a model as a GGUF file already? It is used as it is and stays where it is. So far gpt-oss and Qwen3, also with experts.',
+    where: 'Where is it? The whole path of the file:',
+    linked: 'stays where it is',
+    unlink: 'Take {0} out of the list? The file stays where it is.',
+    takeout: 'Take out',
     greet: ['Good morning', 'Good afternoon', 'Good evening'],
     state: '{0} weights, {1} of memory',
     scans: 'recognising the writing, {0} pages left',
@@ -484,8 +490,14 @@ const WORDS = {
     needed: 'Serve anche a questi, che senza non funzionano: {0}.',
     begin: 'Scegli il tuo primo modello',
     beginhint: 'Si scarica una volta sola. Da quel momento funziona tutto senza internet.',
-    mine: 'Altri file in questa cartella',
+    mine: 'I tuoi file',
     folder: 'Cartella',
+    gguf: 'Apri un file GGUF',
+    ggufhint: 'Hai già un modello in un file GGUF? Si usa così com\'è e resta dov\'è. Per ora gpt-oss e Qwen3, anche con esperti.',
+    where: 'Dove si trova? Il percorso completo del file:',
+    linked: 'resta dov\'è',
+    unlink: 'Togliere {0} dall\'elenco? Il file resta dov\'è.',
+    takeout: 'Togli',
     greet: ['Buongiorno', 'Buon pomeriggio', 'Buonasera'],
     state: '{0} di pesi, {1} di memoria',
     scans: 'riconosco la scrittura, mancano {0} pagine',
@@ -2486,7 +2498,8 @@ const compare = box => { // how large the model is, and how little memory it tak
 // ---------------------------------------------------------------------------------------------------------- the models
 let stock = null; // what can be downloaded and what is there
 const known = file => stock?.models.find(m => m.file === file);
-const title = file => known(file)?.name || (engine?.model?.file === file && engine.model.note?.source) || file.replace(/\.zdram$/, '');
+const GGUF = /(-\d{5}-of-\d{5})?\.gguf$/i;
+const title = file => known(file)?.name || (engine?.model?.file === file && !GGUF.test(file) && engine.model.note?.source) || file.replace(/\.zdram$/, '').replace(GGUF, '');
 const moving = m => m.state === 'loading' || m.state === 'checking';
 const goal = m => m.limit ? Math.min(m.limit, m.bytes) : m.bytes; // how much of it will be on the disk
 const EXTRAS = {swift: ['scout', 'sieve'], sight: ['eyes']}, extras = m => Object.values(EXTRAS).flat().map(k => m?.[k]).filter(Boolean); // small files that make a model faster, and that let it see
@@ -2503,7 +2516,8 @@ async function restock() {
     stock = {...a, files: b.models.sort((x, y) => place(x) - place(y))};
     if (sign(before) !== sign(stock)) shopping() || !engine?.model && !path(talk).length ? draw() : panel(false);
     progress();
-    if (!before && engine && !engine.model && !engine.opening && !engine.fixed && b.models.some(f => f.file === settings.model)) use(settings.model); // as last time
+    if (!before && window.asked) adopt(window.asked); // the app was opened with this file
+    else if (!before && engine && !engine.model && !engine.opening && !engine.fixed && b.models.some(f => f.file === settings.model)) use(settings.model); // as last time
     const done = before ? a.models.filter(m => m.state === 'here' && before.models.some(o => o.id === m.id && moving(o))) : [], fresh = done.find(m => m.of) || done[0]; // that one has brought the other one
     if (fresh) app?.postMessage('ready');
     if (fresh && engine && !engine.model && !engine.opening) use(fresh.file); // the first one
@@ -2566,10 +2580,29 @@ function use(file) {
     change({model: file});
   }
 }
+async function adopt(path) { // a GGUF file that lies somewhere on this computer. The app calls this, too
+  try {
+    const {added} = await (await call('/library', {add: path})).json();
+    while (engine?.opening) await new Promise(done => setTimeout(done, 100)); // the model from last time
+    await restock();
+    live.size || pressing ? go('models') : use(added);
+  } catch (e) {
+    show(t('failed'), h('div', {class: 'in'}, h('p', {class: 'problem'}, reason(e))));
+  }
+}
+function guest() { // which one? A page never learns where a file lies, the app does
+  if (app) return app.postMessage('gguf');
+  const field = h('input', {type: 'text', placeholder: '/…/….gguf', 'aria-label': t('where'), spellcheck: false, onkeydown: e => e.key === 'Enter' && on()}), on = () => {
+    const path = field.value.trim().replace(/^(['"])(.*)\1$/, '$2'); // as it was copied
+    if (path) ($('box').close(), adopt(path));
+  };
+  show(t('gguf'), h('div', {class: 'in'}, h('p', {}, t('ggufhint')), h('p', {}, t('where')), field, h('div', {class: 'acts'}, plain(t('close'), () => $('box').close()), plain(t('use'), on, true))));
+  field.focus();
+}
 const plain = (label, onclick, main) => h('button', {type: 'button', class: main ? 'main' : 'plain', onclick}, label);
-function erase(file, name, size, mine) {
+function erase(file, name, size, mine, link) {
   const others = stock.models.filter(m => root(m)?.file === file && stock.files.some(f => f.file === m.file)).map(m => m.name);
-  show(t('erase'), h('div', {class: 'in'}, h('p', {}, t(mine ? 'erasemine' : 'erasing', name, bytes(size))), others.length ? h('p', {}, t('needed', others.join(', '))) : '', h('div', {class: 'acts'}, plain(t('close'), () => $('box').close()), plain(t('remove'), () => {
+  show(t('erase'), h('div', {class: 'in'}, h('p', {}, t(link ? 'unlink' : mine ? 'erasemine' : 'erasing', name, bytes(size))), others.length ? h('p', {}, t('needed', others.join(', '))) : '', h('div', {class: 'acts'}, plain(t('close'), () => $('box').close()), plain(t(link ? 'takeout' : 'remove'), () => {
     $('box').close();
     order({remove: file}).then(poll);
   }, true))));
@@ -2622,11 +2655,11 @@ function card(m) { // of the list, or a file that nobody knows
   const uses = now ? h('span', {class: 'using'}, icon('done'), t('using')) : startable(m) && plain(t('use'), () => use(m.file), here || held);
   load.disabled = short > 0 && !part && !m.copy && !lightest(m).length;
   return h('article', {class: 'card', 'data-id': m.id}, h('div', {class: 'grow'}, h('h3', {}, title(m.file), m.maker && h('span', {class: 'small'}, m.maker), m === best && h('span', {class: 'advised'}, t('advised'))), m.id && h('p', {}, m[LANG] || m.en),
-    h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', root(m)?.state === 'here' ? t('beside', bytes(m.bytes), root(m).name, about(m.least), about(m.good)) : t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : bytes(m.bytes), (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
+    h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', root(m)?.state === 'here' ? t('beside', bytes(m.bytes), root(m).name, about(m.least), about(m.good)) : t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : [bytes(m.bytes), GGUF.test(m.file) && ' · GGUF', m.link && ' · ' + t('linked')], (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
     moving(m) && [h('div', {class: 'track'}, h('i')), h('p', {class: 'small num how'})], m.copy > 0 && h('p', {class: 'small num'}, t(tight(m) ? 'tightcopy' : 'lightcopy', bytes(m.copy), bytes(m.bytes))), m.state === 'part' && h('p', {class: 'small num'}, held ? t('partly', bytes(m.done), bytes(m.bytes)) : `${t('stopped')} · ${bytes(m.done)} / ${bytes(goal(m))}`),
     m.error ? h('p', {class: 'problem'}, m.error) : here || held ? '' : startable(m) && m.state !== 'checking' ? h('p', {class: 'small'}, t('already')) : !moving(m) && short > 0 && h('p', {class: 'small'}, part ? t('partroom', bytes(most)) : t('noroom', bytes(short))),
     (here || held) && !fixed && Object.keys(EXTRAS).map(word => [word, absent(m, word)]).map(([word, o]) => o && h('p', {class: 'small num ' + word}, !moving(o) && [t(word, bytes(o.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: m.id})}, t(o.state === 'part' ? 'resume' : 'download')), o.error && h('span', {class: 'problem'}, ' ' + o.error)]))),
-  !fixed && h('div', {class: 'acts'}, here || held ? [uses, m.experts && tool('tune', t('size'), () => resize(m)), tool('bin', t('erase'), () => erase(m.file, title(m.file), m.done || m.bytes, !m.id))]
+  !fixed && h('div', {class: 'acts'}, here || held ? [uses, m.experts && tool('tune', t('size'), () => resize(m)), tool('bin', t('erase'), () => erase(m.file, title(m.file), m.done || m.bytes, !m.id, m.link))]
     : moving(m) ? [uses, tool('pause', t('pause'), () => order({stop: m.id}))] : [uses, load, m.experts && tool('tune', t('size'), () => resize(m)), m.state === 'part' && tool('bin', t('erase'), () => order({remove: m.file}))]));
 }
 function shelves() {
@@ -2634,7 +2667,7 @@ function shelves() {
   if (!stock) return box;
   const mine = stock.files.filter(f => !known(f.file));
   box.append(h('h1', {}, first ? t('begin') : t('models')), h('p', {class: 'small'}, first ? t('beginhint') + ' ' : '', stock.free >= 0 ? t('room', bytes(stock.free)) : '', app ? [' · ', h('button', {type: 'button', class: 'link', onclick: () => app.postMessage('folder')}, t('folder'))] : ''),
-    ...stock.models.map(card), ...(mine.length ? [h('h2', {}, t('mine')), ...mine.map(card)] : []), engine?.fixed ? h('p', {class: 'small'}, t('fixed')) : '');
+    ...stock.models.map(card), ...(mine.length ? [h('h2', {}, t('mine')), ...mine.map(card)] : []), h('p', {class: 'small'}, engine?.fixed ? t('fixed') : [t('ggufhint'), ' ', h('button', {type: 'button', class: 'link', id: 'gguf', onclick: guest}, t('gguf'))]));
   requestAnimationFrame(progress);
   return box;
 }
@@ -3455,6 +3488,7 @@ function settled(f) {
   if (send.soon && ready()) send();
 }
 function take(from) {
+  if (GGUF.test(from[0]?.name)) return guest(); // a model is nothing to read
   if (shopping()) view = 'talk', draw();
   for (const file of from) {
     const f = {name: file.name, list: [], picture: !file.holds && (/^image\/(?!svg)/.test(file.type) || PICTURE.test(file.name)), stop: new AbortController()};

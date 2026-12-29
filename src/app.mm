@@ -9,12 +9,14 @@
 #import <Cocoa/Cocoa.h>
 #import <IOKit/ps/IOPSKeys.h>
 #import <IOKit/ps/IOPowerSources.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <WebKit/WebKit.h>
 
 #include <arpa/inet.h>
 #include <initializer_list>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <utility>
 
 namespace {
 constexpr int FIRST = 47381, PORTS = 40; // the chats belong to the address of the page, so it is the same every time
@@ -82,6 +84,11 @@ bool save(NSBitmapImageRep* picture, NSString* path) {
     return [[picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:path atomically:YES];
 }
 
+NSString* quoted(NSString* s) { // for a script
+    NSData* const d = [NSJSONSerialization dataWithJSONObject:@[s] options:0 error:nil];
+    return [[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] stringByAppendingString:@"[0]"];
+}
+
 int icon(NSString* folder) {
     for (const int points : {16, 32, 128, 256, 512})
         for (const int scale : {1, 2}) {
@@ -124,6 +131,21 @@ int icon(NSString* folder) {
 }
 } // namespace
 
+// A GGUF file that somebody drops on the window is a model. The page would only get its bytes, and not learn where it lies.
+@interface Page : WKWebView
+@property (copy) void (^model)(NSURL*);
+@end
+
+@implementation Page
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)what {
+    NSArray<NSURL*>* const all = [what.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
+    if (all.count < 1 || ![all[0].pathExtension.lowercaseString isEqual:@"gguf"]) return [super performDragOperation:what];
+    [self draggingExited:what]; // for the page it is over
+    self.model(all[0]);
+    return YES;
+}
+@end
+
 @interface App : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler>
 @property NSString *picture, *script; // --picture
 @property NSSize size;
@@ -131,14 +153,15 @@ int icon(NSString* folder) {
 
 @implementation App {
     NSWindow* window;
-    WKWebView* view;
+    Page* view;
     NSTask* task;
     NSPipe* life; // the program ends when nobody holds the other end any more, also if this app crashes
     NSString *key, *address, *log;
     id<NSObject> work; // answers and downloads: the computer does not fall asleep
     NSOpenPanel *next, *open; // the one for the next time, and the one that somebody sees
+    NSURL* asked; // a model that the page does not know yet
     int port;
-    bool leaving;
+    bool leaving, there; // there: the page
 }
 
 // ---------------------------------------------------------------------------------------------------- the program
@@ -232,6 +255,9 @@ int icon(NSString* folder) {
     [view.configuration.userContentController removeAllUserScripts];
     NSString* s = [NSString stringWithFormat:@"if (location.origin === '%@') sessionStorage.setItem('key', '%@');", address, key];
     if (self.picture) s = [s stringByAppendingString:@"Object.defineProperty(document, 'hidden', {get: () => false});"]; // no window
+    if (asked) s = [s stringByAppendingFormat:@"window.asked = %@;", quoted(asked.path)];
+    asked = nil;
+    there = false;
     [view.configuration.userContentController addUserScript:[[WKUserScript alloc] initWithSource:s
                                                                                    injectionTime:WKUserScriptInjectionTimeAtDocumentStart
                                                                                 forMainFrameOnly:YES]];
@@ -245,7 +271,9 @@ int icon(NSString* folder) {
     c.preferences.tabFocusesLinks = YES;
     if (self.picture) c.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     const NSRect size = NSMakeRect(0, 0, self.size.width, self.size.height);
-    view = [[WKWebView alloc] initWithFrame:size configuration:c];
+    view = [[Page alloc] initWithFrame:size configuration:c];
+    __weak App* const me = self;
+    view.model = ^(NSURL* u) { [me adopt:u]; };
     view.navigationDelegate = self;
     view.UIDelegate = self;
     [view setValue:@NO forKey:@"drawsBackground"]; // no white flash
@@ -278,6 +306,23 @@ int icon(NSString* folder) {
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication*)__unused a { return YES; }
 - (void)applicationWillTerminate:(NSNotification*)__unused n { [self finish]; }
 - (void)run:(NSString*)script { [view evaluateJavaScript:script completionHandler:nil]; }
+
+// GGUF files: from the menu "Open with", from the Dock, from the window, and from the page.
+- (void)adopt:(NSURL*)u {
+    if (there) [self run:[NSString stringWithFormat:@"adopt(%@)", quoted(u.path)]];
+    else asked = u;
+}
+- (void)application:(NSApplication*)__unused a openURLs:(NSArray<NSURL*>*)all {
+    if (all.count && all[0].isFileURL) [self adopt:all[0]];
+}
+- (void)gguf:(id)__unused from {
+    NSOpenPanel* const p = [NSOpenPanel openPanel];
+    p.allowedContentTypes = @[[UTType typeWithFilenameExtension:@"gguf"]];
+    p.message = words(@"The file stays where it is.", @"Il file resta dov'è.");
+    [p beginWithCompletionHandler:^(NSModalResponse r) {
+        if (r == NSModalResponseOK && p.URL) [self adopt:p.URL];
+    }];
+}
 - (void)windowWillEnterFullScreen:(NSNotification*)__unused n { [self run:@"document.documentElement.classList.add('full')"]; }
 - (void)windowDidExitFullScreen:(NSNotification*)__unused n { [self run:@"document.documentElement.classList.remove('full')"]; }
 
@@ -285,6 +330,7 @@ int icon(NSString* folder) {
     if (![m.body isKindOfClass:NSString.class] || !m.frameInfo.isMainFrame) return;
     NSString* const what = m.body;
     if ([what isEqual:@"folder"]) return [self folder:nil];
+    if ([what isEqual:@"gguf"]) return [self gguf:nil];
     if ([what isEqual:@"drag"] && NSApp.currentEvent) return [window performWindowDragWithEvent:NSApp.currentEvent];
     if ([what isEqual:@"zoom"]) {
         NSString* const wish = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"];
@@ -388,6 +434,8 @@ int icon(NSString* folder) {
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView*)__unused w { [self show]; }
 - (void)webView:(WKWebView*)__unused w didFinishNavigation:(WKNavigation*)__unused n {
+    there = true;
+    if (asked) [self adopt:std::exchange(asked, nil)];
     if (!self.picture) return [self prepareLater:.3];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         [view callAsyncJavaScript:self.script ?: @"return document.body.innerText"
@@ -427,6 +475,7 @@ void menus(App* app) {
     m = menu(words(@"File", @"File"));
     own(m, words(@"New chat", @"Nuova chat"), @selector(chat:), @"n");
     own(m, words(@"Models", @"Modelli"), @selector(models:), @"");
+    own(m, words(@"Open a GGUF file…", @"Apri un file GGUF…"), @selector(gguf:), @"o");
     own(m, words(@"Show the folder of the models", @"Mostra la cartella dei modelli"), @selector(folder:), @"");
     [m addItem:NSMenuItem.separatorItem];
     [m addItemWithTitle:words(@"Close", @"Chiudi") action:@selector(performClose:) keyEquivalent:@"w"];

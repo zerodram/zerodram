@@ -244,11 +244,12 @@ picture smaller, looks which places lose more than 30% of their contrast, and ta
 | `src/sweep.hpp`, `recurrence.hpp`, `whole.hpp`, `gaze.hpp`, `soft.hpp`, `dive.hpp`, `fleet.hpp` | long texts in one sweep: Qwen4, the models with attention, DeepSeek V4, experts |
 | `src/attic.cpp`, `flow.hpp`, `past.hpp` | the old part of a very long conversation in a file, what a session of Qwen4 and of DeepSeek V4 keeps |
 | `src/quads.hpp`, `unit.hpp` | the search in the index of a conversation, who uses the matrix unit |
-| `src/shelf.cpp` | texts that have been read, on the disk |
+| `src/shelf.cpp`, `cache.hpp` | texts that have been read, on the disk, and the folder for what can be made again |
 | `src/eye.cpp`, `picture.hpp`, `pixels.cpp` | what a model sees: the network for pictures, their places in a conversation, pictures from files |
 | `src/web.cpp`, `reader.mm` | opening public pages for the chat page, reading PDFs and pictures |
 | `src/exact.cpp` | the cache of exact files |
-| `src/head.cpp` | token selection |
+| `src/head.cpp`, `sieve.cpp`, `sift.cpp` | token selection, likely words without the whole table, and making the file for that |
+| `src/guest.cpp`, `strips.cpp` | GGUF files: opening them, products with their blocks |
 | `src/cipher.cpp`, `sha.hpp`, `map.hpp`, `pool.hpp` | encryption, checksum, pages, threads |
 | `src/system.cpp` | what the system says about memory: of the process, and whether other programs need some |
 | `src/text.cpp`, `unicode.inc` | tokenizer |

@@ -30,9 +30,9 @@ struct SieveFile {
     // The numbers of a row, divided by their usual size in a state, are in groups, and every group has a code of 4 bits: the
     // number of its nearest centre. So many groups have 1, 2, 4, 8 and 16 numbers.
     int32_t groups[LOOKS][KINDS];
-    float allow[LOOKS];      // a word gets so much more than its score, times `miss` and the size of the state
-    float margin[LOOKS];     // words with less than the best score minus this do not go on, if there are enough others
-    int32_t none;
+    float allow[LOOKS];      // the score of a word can be so much wrong, times `miss` and the size of the state
+    float margin[LOOKS];     // the words that go on may have this much less than one of them has for sure
+    int32_t rule;            // 1. In files from before version 4 it is 0, and their three limits belong to another rule
     int64_t aim, back, fit;  // floats: [lines][dim], what the lines get of a state and what they take from it, and [dim], times the rest
     int64_t order[LOOKS];    // uint16 [dim]: the numbers in the order of the groups
     int64_t centre[LOOKS];   // floats, for every number in this order 16
@@ -46,20 +46,29 @@ struct SieveFile {
 };
 static_assert(sizeof(SieveFile) == 264);
 
+// Which words go on after a look.
+struct Limits {
+    float allow[SieveFile::LOOKS], margin[SieveFile::LOOKS];
+    int most[SieveFile::LOOKS];
+    bool sure; // the best score counts without what it can be wrong, otherwise with it
+};
+
 // A network that guesses for a model knows only some of its words, and its states belong to rows that are nearly the same but for their
 // size. So this has the first part of these words side by side, and what is right for the model finds likely guesses, too.
 struct Narrow {
     std::vector<uint32_t> word; // their numbers in the model
     std::vector<float16_t> scale, miss;
     Map code;
-    float margin[SieveFile::LOOKS];
-    int most[SieveFile::LOOKS];
+    Limits limits;
 };
 
 class Sieve {
 public:
     static constexpr int MOST = 64; // words that somebody can ask for
     static constexpr int ROWS = 16; // for more states at once the look at the whole table is as quick
+
+    // What a file made today has. Half of the time at most 50 words then need the table, on average 160 for gpt-oss-20b and 90 for Qwen4-35B-A3B.
+    static constexpr Limits USUAL{{1.5f, 1}, {8, 8}, {8192, 512}, true};
 
     // Throws if this file does not belong to the model, or is damaged.
     Sieve(const char* path, const zd_model&, Pool&);
@@ -88,10 +97,12 @@ private:
     int count(int look) const;
     void prepare(const float* x, State&) const;
     size_t panel() const; // bytes for 32 words
-    template <int N> void scan(const State* const* s, const First&, int panel, float* out) const;
-    float second(const State&, uint32_t word, float score) const;
+    // The highest scores that the words of a panel can have, and the best that one of them has for sure.
+    template <int N> void scan(const State* const* s, const First&, const Limits&, int panel, float* out, float* sure) const;
+    float second(const State&, const Limits&, uint32_t word, float score, float& sure) const;
 
     SieveFile h;
+    Limits limits;
     const uint8_t* base = nullptr;
 };
 } // namespace zd
