@@ -209,7 +209,7 @@ struct Whole : Blocks {
         const int K = all.slots;
         std::atomic<bool> bad{false};
         each(b, [&](int r, int i) {
-            float score[1024 + R];
+            float score[1024 + R], real[1024];
             fetch(router, y, i, grow[size_t(r)], score);
             F most = vdupq_n_f32(0);
             for (int e = 0; e < router.columns; e += 4) most = vmaxq_f32(most, vabsq_f32(vld1q_f32(score + e)));
@@ -217,7 +217,8 @@ struct Whole : Blocks {
                 bad = true;
                 return;
             }
-            all.choose(score, 1, m.without(l), &pick[size_t(r) * size_t(K)], &share[size_t(r) * size_t(K)]);
+            if (all.sigmoids) all.judge(m.l[size_t(l)], score, real);
+            all.choose(score, 1, m.without(l), &pick[size_t(r) * size_t(K)], &share[size_t(r) * size_t(K)], all.sigmoids ? real : nullptr);
         });
         if (bad) net.stop("the neural engine has returned what is not a number");
         return 0;
@@ -298,7 +299,7 @@ struct Whole : Blocks {
         net.x = input;
         net.grow = grow;
         all.net = &net;
-        all.mixture(l, E, pick.data(), share.data(), nullptr);
+        all.mixture(l, E + m.shared, pick.data(), share.data(), nullptr);
         all.net = nullptr;
         m.store->sure(!all.broken);
     }

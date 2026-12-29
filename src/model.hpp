@@ -77,6 +77,10 @@ enum Ways : uint16_t {
     JOINT = 16,  // the blocks of the experts are those of joint.hpp
     GATED = 32,  // version 12: the first matrix has one more output for every number that the heads return, and its sigmoid says how much of it counts
     CLOSED = 64, // version 12: what the attention returns, and what the hidden units do, is normalised before the state gets it
+    // Version 12: the share of an expert is the sigmoid of its score, divided by the sum of those that are taken and multiplied with
+    // MuseFile::scale. A number for every expert is added to its sigmoid before the best ones are taken; these follow the widths of the
+    // layer, in FP32. And one more expert, the last one of a layer, is used by every token with a share of 1.
+    SIGMOIDS = 128,
 };
 constexpr float STEEP = 1.702f, BOUND = 7;
 
@@ -88,12 +92,13 @@ struct LayerFile {
     int32_t pad;
 };
 
-// Files of kind 2 and version 12: what follows the header. Muse Glimmer needs it.
+// Files of kind 2 and version 12: what follows the header. Muse Glimmer and MiniCPM5 need it.
 struct MuseFile {
     float least;  // what eps is, for the normalisations of CLOSED
     float cap;    // the score s of a word becomes cap*tanh(s/cap). 0: it stays
     int32_t free; // the last one of every so many layers sees the whole text and no positions, and `window` is that of the others. 0: see `window`
-    int32_t rest[5];
+    float scale;  // the sum of the shares, see SIGMOIDS
+    int32_t rest[4];
 };
 
 // Files of kind 3: what follows the header.
@@ -277,6 +282,7 @@ struct Layer {
     float q, k, v, so, g, u, d;
     const float16_t *nq = nullptr, *nk = nullptr, *sink = nullptr; // sink: see SINKS, one for every head
     const float16_t *c1 = nullptr, *c2 = nullptr;                  // what the results are multiplied with, see CLOSED
+    const float* bias = nullptr;                                   // see SIGMOIDS
 };
 
 // A layer of DeepSeek V4. The state of a token has four branches, and a small function of the whole state says how they
@@ -424,7 +430,7 @@ struct zd_model {
     std::vector<uint8_t> gone; // those that are not on this computer and are not asked, see ZD_LOCAL. Empty: there are none
 
     const uint8_t* without(int64_t layer) const {
-        return gone.empty() ? nullptr : gone.data() + layer * (h.experts + (h.kind >= 3));
+        return gone.empty() ? nullptr : gone.data() + layer * (h.experts + shared);
     }
 
     std::vector<zd::Layer> l;
@@ -447,7 +453,7 @@ struct zd_model {
     size_t state() const; // numbers of what guesses start from: the four branches, or the states after some layers, see flare.hpp
     // Tokens have numbers below this one.
     int64_t words() const { return guide ? guide->h.vocab : h.vocab; }
-    int shared = 0;                 // kinds 3 and 4: experts that every token uses, after the others of a layer
+    int shared = 0;                 // kinds 3 and 4, and SIGMOIDS: experts that every token uses, after the others of a layer
     std::unique_ptr<zd::HistoryShape> shape; // of their conversations
     zd::Matrix table{};
     zd::Index where;

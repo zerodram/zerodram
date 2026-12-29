@@ -63,7 +63,8 @@ struct TextFile {
 // they stay as they are and marks count as letters. There a merge can use later tokens, and its parts can be -1 and the
 // number of a word that no merge makes: only a whole word becomes this token. Those words come last, after the default
 // system message. 4: as for gpt-oss, also with such words. There more than one pair can make a token: the parts of the merges are
-// followed by the number of the other pairs, and by these, each as two parts and the token.
+// followed by the number of the other pairs, and by these, each as two parts and the token. 5: as for MiniCPM 5: up to three digits
+// are cut out first, and what lies between them is cut as for Qwen 2, without composing its characters.
 // With mark -2 the names are followed by nine texts, which stand before the first message, before and after a message of
 // the system, of the user and of the assistant, before an answer, and before an answer with thoughts if the model leaves
 // that choice. Names of tokens in them are these tokens. The default system message comes last. With mark -3 there is a
@@ -150,7 +151,7 @@ private:
     // Tokens: with names, single bytes from `lowest` on, merges from `first` on.
     int64_t named = 0, lowest = 0, first = 0, merges = 0;
     bool wide = false, modern = false; // modern: some tokens at the end have names
-    enum Rules { GPT2, QWEN, DEEPSEEK, QWEN4, OPENAI } rules = GPT2;
+    enum Rules { GPT2, QWEN, DEEPSEEK, QWEN4, OPENAI, DIGITS } rules = GPT2;
     const uint32_t* others = nullptr; // pairs of tokens with more than one, see NamedFile
     int64_t other = 0;                // number of these
 

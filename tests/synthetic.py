@@ -4,7 +4,7 @@ import numpy as np
 
 from zerodram import convert as cv
 from zerodram.convert import NAMES
-from zerodram.large import BOUND, BOUNDED, CLOSED, FOURS, GATED, JOINT, RAW, SINKS, STEEP, expert, repack, speeds
+from zerodram.large import BOUND, BOUNDED, CLOSED, FOURS, GATED, JOINT, RAW, SIGMOIDS, SINKS, STEEP, expert, repack, speeds
 from zerodram.large import write_large as write_plain
 from zerodram.text import characters, glimmer, harmony, named, section
 
@@ -183,6 +183,8 @@ SHAPES = (dict(experts=0, two=False), dict(experts=0, kv=2, heads=4), dict(share
           dict(head=64, heads=8, ways=RAW | BOUNDED | FOURS | SINKS, window=40), dict(ways=RAW, window=7),
           dict(ways=FOURS | SINKS, share=.1), dict(head=64, heads=8, ways=RAW | BOUNDED | JOINT | SINKS, window=40), dict(ways=JOINT, share=.1),
           dict(ways=JOINT | FOURS | RAW),
+          dict(kv=2, heads=32, top=16, ways=RAW | GATED | SIGMOIDS, muse=dict(scale=3.66)),
+          dict(experts=64, top=3, share=.2, ways=JOINT | SIGMOIDS, window=20, muse=dict(cap=20., scale=1.5)),
           dict(experts=0, heads=16, layers=5, ways=GATED | CLOSED, window=40, muse=dict(least=1e-8, cap=3., free=4)),
           dict(experts=0, heads=4, kv=2, head=64, two=False, ways=CLOSED | SINKS, muse=dict(least=1e-3, cap=0., free=0)),
           dict(ways=GATED | JOINT, window=9, muse=dict(least=0., cap=20., free=2)))
@@ -223,14 +225,16 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
                     zo=small(heads * head), **({} if ways & RAW else dict(nq=vector(kv, head), nk=vector(kv, head))),
                     cache=rng.integers(2, 9, (kv, 2 * head // 64, 16)), **({} if experts else dict(zd=small(hidden))),
                     **(dict(sink=(2 * noise(heads)).astype('f2').astype('f')) if ways & SINKS else {}),
-                    **(dict(c1=vector(dim), c2=vector(dim)) if ways & CLOSED else {}))
+                    **(dict(c1=vector(dim), c2=vector(dim)) if ways & CLOSED else {}),
+                    **(dict(bias=(.2 * noise(experts)).astype('f')) if ways & SIGMOIDS else {}))
 
     def table():
         w, kind = grid(rng, dim, vocab)
         return w, kind, half(np.exp(.3 * noise(vocab)) / length(w)), rng.permutation(vocab)
 
+    own = int(ways & SIGMOIDS > 0)  # an expert that all tokens use
     m = dict(kv=kv, heads=heads, head=head, hidden=hidden, theta=theta, speed=speeds(theta, head), eps=1e-6,
-             ways=ways, window=window, muse=muse, top=top if experts else 0, count=experts, share=share, often=rng.random((layers, experts))**4, norm=np.exp(.2 * noise(dim)), input=np.exp(.2 * noise(dim)) * (3 if after is None else 100), table=table(),
+             ways=ways, window=window, muse=muse, top=top if experts else 0, count=experts, share=share, often=np.c_[rng.random((layers, experts))**4, np.ones((layers, own))], norm=np.exp(.2 * noise(dim)), input=np.exp(.2 * noise(dim)) * (3 if after is None else 100), table=table(),
              first=table() if two else None, layers=[layer() for _ in range(layers)])
     w, kind, scale, _ = m['table']
     if after is not None:
@@ -252,7 +256,7 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
     if ways & FOURS and ways & JOINT:  # some matrices of either kind
         make = lambda *a: (exact if rng.random() < .5 else whole)(*a)
     size, middle = (16, lambda n: np.zeros(n, 'f')) if ways & BOUNDED else (2, small)  # some units reach the limits
-    m['experts'] = [(make(dim, 2 * hidden, size), make(hidden, dim, 1), middle(hidden)) for _ in range(layers * experts)]
+    m['experts'] = [(make(dim, 2 * hidden, size), make(hidden, dim, 1), middle(hidden)) for _ in range(layers * (experts + own))]
     write_large(path, m, (expert(*e, joint=bool(ways & JOINT)) for e in m['experts']), positions, text)
     return m
 
@@ -465,7 +469,7 @@ class LargeReference(Reference):
 
     def run(self, ids):
         m, hd = self.m, self.m['head']
-        muse = m.get('muse') or dict(free=0)
+        muse = dict(least=0, cap=0, free=0) | (m.get('muse') or {})
         close = lambda y, f, k: y / np.sqrt((y * y).mean() + muse['least']) * f[k] if m['ways'] & CLOSED else y
         if m['ways'] & RAW:
             unit = lambda x, w, g: x
@@ -504,14 +508,19 @@ class LargeReference(Reference):
                     x = x + close(self.product(self.gated(self.product(a, f['m'][2]), f['zd']), f['m'][3]), f, 'c2')
                     continue
                 score = self.product(a, f['m'][2])
+                sigmoids = m['ways'] & SIGMOIDS
+                part = 1 / (1 + np.exp(-score)) if sigmoids else score
+                by = part + f['bias'] if sigmoids else score
                 if self.gone is not None:
-                    score = np.where(self.gone[l], -np.inf, score)
-                best = np.sort(np.lexsort((np.arange(len(score)), -score))[:m['top']])
-                share = softmax(score[best])
+                    by = np.where(self.gone[l], -np.inf, by)
+                best = np.sort(np.lexsort((np.arange(len(by)), -by))[:m['top']])
+                share = part[best] / part[best].sum() if sigmoids else softmax(score[best])
                 best, share = best[share >= m['share']], share[share >= m['share']]
                 self.routes.append(best)
+                if sigmoids:  # and the one that all tokens use
+                    best, share = np.append(best, len(score)), np.append(share * muse['scale'], 1)
                 for e, s in zip(best, share):
-                    gate, down, mean = m['experts'][l * len(score) + e]
+                    gate, down, mean = m['experts'][l * (len(score) + bool(sigmoids)) + e]
                     x = x + s * self.product(self.gated(self.product(a, gate), mean), down)
             out.append(self.unit(x) * m['norm'])
         return np.array(out)

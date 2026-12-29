@@ -88,7 +88,7 @@ struct Decoder {
     const float root;          // 1/sqrt(hd)
     const int slots;           // most experts of a token
     const float limit;         // files of kind 3: of the gates and of what they multiply
-    const bool bounded, gated, closed; // see Ways
+    const bool bounded, gated, closed, sigmoids; // see Ways
     std::vector<Line> line; // the rows of the pass
     std::vector<Branch> branch;
     std::vector<int> ways;
@@ -149,6 +149,7 @@ struct Decoder {
           bounded(m.h.ways & BOUNDED),
           gated(m.h.ways & GATED),
           closed(m.h.ways & CLOSED),
+          sigmoids(m.h.ways & SIGMOIDS),
           flare(m.flare) {}
 
     // f(task, scratch). Small steps for one or two rows stay on this thread.
@@ -398,12 +399,12 @@ struct Decoder {
             if (!near(best[i]) && std::find(expert, expert + K, best[i]) == expert + K) m.store->want(first + best[i]);
     }
 
-    void prefer(const float* score, const uint8_t* gone, int first, int* expert, float* share, bool want) {
-        prefer(score, first, expert, want, [&](const float* v) { choose(v, 1, gone, expert, share, score); });
+    void prefer(const float* score, const uint8_t* gone, int first, int* expert, float* share, bool want, const float* real = nullptr) {
+        prefer(score, first, expert, want, [&](const float* v) { choose(v, 1, gone, expert, share, real ? real : score); });
     }
 
     // Layers of experts. Every row goes to the `top` experts with the highest scores of the router and adds their
-    // results, weighted by the softmax of these scores, in the order of the experts.
+    // results, weighted by the softmax of these scores, in the order of the experts. SIGMOIDS: see there.
 
     struct User {
         int row, slot; // the expert is this one of the row
@@ -419,11 +420,20 @@ struct Decoder {
     std::vector<Job> job;
     std::vector<User> user;
 
-    // The experts of c rows from their scores [c][experts]. -1: its share is too small.
-    // gone: experts that cannot be asked, or null. real: the scores for the shares, if others decide who is taken.
+    // SIGMOIDS: what decides who is taken, in place of the scores of a row, and the sigmoids, which the shares are made of.
+    void judge(const Layer& f, float* score, float* real) const {
+        for (int e = 0; e < int(m.h.experts); e += 4) {
+            const F v = sigmoid(vld1q_f32(score + e));
+            vst1q_f32(real + e, v);
+            vst1q_f32(score + e, vaddq_f32(v, vld1q_f32(f.bias + e)));
+        }
+    }
+
+    // The experts of c rows [c][slots] from their scores [c][experts]. -1: its share is too small.
+    // gone: experts that cannot be asked, or null. real: the scores for the shares, if others decide who is taken. SIGMOIDS: see judge().
     void choose(const float* score, int c, const uint8_t* gone, int* expert, float* share, const float* real = nullptr) const {
         const int E = int(m.h.experts), K = int(m.h.top);
-        for (int r = 0; r < c; r++, score += E, expert += K, share += K) {
+        for (int r = 0; r < c; r++, score += E, expert += slots, share += slots, real += real ? E : 0) {
             // The best ones so far, sorted. Equal scores: the lower number first.
             int k = 0;
             for (int e = 0; e < E; e++) {
@@ -449,31 +459,38 @@ struct Decoder {
             }
             float sum = 0;
             for (int i = 0; i < K; i++) {
-                share[i] = vgetq_lane_f32(power(vdupq_n_f32((share[i] - top) * 1.44269504f)), 0);
+                if (!sigmoids) share[i] = vgetq_lane_f32(power(vdupq_n_f32((share[i] - top) * 1.44269504f)), 0);
                 sum += share[i];
             }
             for (int i = 0; i < K; i++) {
                 share[i] /= sum;
                 if (share[i] < m.skip) expert[i] = -1;
+                if (sigmoids) share[i] *= m.muse.scale;
             }
+            if (sigmoids) expert[K] = E, share[K] = 1;
         }
     }
 
     void experts(int l) {
         const Layer& f = m.l[size_t(l)];
-        const int E = int(m.h.experts), K = int(m.h.top);
+        const int E = int(m.h.experts), K = slots, N = E + m.shared;
         float* score = reinterpret_cast<float*>(extra);
-        int* pick = reinterpret_cast<int*>(score + size_t(n) * size_t(E));
+        float* const real = sigmoids ? score + size_t(n) * size_t(E) : nullptr;
+        const auto of = [&](int r) { return real ? real + size_t(r) * size_t(E) : nullptr; };
+        int* pick = reinterpret_cast<int*>(score + size_t(sigmoids ? 2 * n : n) * size_t(E));
         float* share = reinterpret_cast<float*>(pick + n * K);
         uint8_t* more = reinterpret_cast<uint8_t*>(share + n * K);
         product(m.l[size_t(l)].m[2], 1, [&](int p, Arena& a, int r, int c) {
             times(f.m[2], p, a, r, c, 1, 1, score + size_t(r) * size_t(E) + p * R, E, false);
         });
+        rows([&](int r, int c, Arena&) {
+            for (int i = r; i < r + c && sigmoids; i++) judge(f, score + size_t(i) * size_t(E), of(i));
+            choose(score + size_t(r) * size_t(E), c, m.without(l), pick + r * K, share + r * K, of(r));
+        });
         if (foretold) m.foresight.learn(l, score + size_t(n - 1) * size_t(E));
-        rows([&](int r, int c, Arena&) { choose(score + size_t(r) * size_t(E), c, m.without(l), pick + r * K, share + r * K); });
         for (int r = 0; r < n && loose; r++)
-            prefer(score + size_t(r) * size_t(E), m.without(l), l * E, pick + r * K, share + r * K, true);
-        mixture(l, E, pick, share, more);
+            prefer(score + size_t(r) * size_t(E), m.without(l), l * N, pick + r * K, share + r * K, true, of(r));
+        mixture(l, N, pick, share, more);
     }
 
     // Adds the results of these experts to x. E: experts of a layer in the file. more: working space.
@@ -533,7 +550,8 @@ struct Decoder {
         static constexpr float LIMIT[AHEAD] = {1, 1.5f, 1.5f}; // measured with gpt-oss-20b
         foretold = m.store && m.ways.n && m.store->scarce();
         if (!foretold) return;
-        const int E = int(m.h.experts), K = int(m.h.top), layers = std::min(int(m.h.layers) - l, direct ? AHEAD : 1);
+        // slots, K: those of a row, and those that the router chooses. The others are always there.
+        const int E = int(m.h.experts), K = int(m.h.top), N = E + m.shared, layers = std::min(int(m.h.layers) - l, direct ? AHEAD : 1);
         const auto side = [&](int t) { return reinterpret_cast<const float16_t*>(m.ways.p) + size_t(t) * size_t(2 * D); };
         float* score = reinterpret_cast<float*>(extra);
         if (direct) {
@@ -574,31 +592,36 @@ struct Decoder {
             });
         }
         const int count = layers * n;
-        int* pick = reinterpret_cast<int*>(score + size_t(count) * size_t(E));
-        float* share = reinterpret_cast<float*>(pick + count * K);
-        certain.resize(size_t(count * K));
+        float* const real = score + size_t(count) * size_t(E); // SIGMOIDS
+        int* pick = reinterpret_cast<int*>(real + size_t(sigmoids ? count : 0) * size_t(E));
+        float* share = reinterpret_cast<float*>(pick + count * slots);
+        certain.resize(size_t(count * slots));
         const auto some = [&](int r, int c) {
             for (const int end = r + c; r < end; r++) {
                 const int i = r / n, t = l + i;
                 const uint8_t* gone = m.without(t);
                 float* const s = score + size_t(r) * size_t(E);
+                float* const v = sigmoids ? real + size_t(r) * size_t(E) : nullptr;
+                if (v) judge(m.l[size_t(t)], s, v);
                 const float* miss = m.foresight.missed(t, i);
                 for (int e = 0; e < E; e++) s[e] += miss[e];
                 if (r % n == n - 1) m.foresight.tell(t, i, s);
                 const auto decide = [&](const float* by) {
-                    int* const p = pick + r * K;
-                    choose(by, 1, gone, p, share + r * K, by == s ? nullptr : s);
+                    int* const p = pick + r * slots;
+                    const float* const part = share + r * slots;
+                    choose(by, 1, gone, p, share + r * slots, v ? v : by == s ? nullptr : s);
                     float next = -1e30f; // the best one of the others
                     for (int e = 0; e < E; e++)
                         if (!(gone && gone[e]) && std::find(p, p + K, e) == p + K) next = std::max(next, by[e]);
                     for (int k = 0; k < K; k++) {
                         if (p[k] < 0) continue;
-                        const float above = m.skip > 0 ? std::log(share[r * K + k] / m.skip) : 1e30f; // its share must be large enough, too
-                        certain[size_t(r * K + k)] = m.foresight.sure(t, i, std::min(by[p[k]] - next, above));
+                        // its share must be large enough, too
+                        const float above = m.skip <= 0 ? 1e30f : v ? v[p[k]] * (1 - m.skip * m.muse.scale / part[k]) : std::log(part[k] / m.skip);
+                        certain[size_t(r * slots + k)] = m.foresight.sure(t, i, std::min(by[p[k]] - next, above));
                     }
                 };
                 decide(s);
-                if (loose) prefer(s, t * E, pick + r * K, false, decide);
+                if (loose) prefer(s, t * N, pick + r * slots, false, decide);
             }
         };
         if (direct)
@@ -608,22 +631,22 @@ struct Decoder {
         order.clear();
         vague.clear();
         for (int i = 0; i < layers; i++) {
-            hope.assign(size_t(E), 0);
-            likely.assign(size_t(E), -1);
-            for (int j = i * n * K; j < (i + 1) * n * K; j++)
+            hope.assign(size_t(N), 0);
+            likely.assign(size_t(N), -1);
+            for (int j = i * n * slots; j < (i + 1) * n * slots; j++)
                 if (pick[j] >= 0) {
                     hope[size_t(pick[j])] = std::max(hope[size_t(pick[j])], share[j]);
-                    likely[size_t(pick[j])] = std::max(likely[size_t(pick[j])], std::max(certain[size_t(j)], 0.f));
+                    likely[size_t(pick[j])] = pick[j] == E ? 1e30f : std::max(likely[size_t(pick[j])], std::max(certain[size_t(j)], 0.f));
                 }
             const size_t first = order.size();
-            for (int e = 0; e < E; e++)
-                if (likely[size_t(e)] >= 0) order.push_back((l + i) * E + e);
+            for (int e = 0; e < N; e++)
+                if (likely[size_t(e)] >= 0) order.push_back((l + i) * N + e);
             std::sort(order.begin() + ptrdiff_t(first), order.end(), [&](int a, int b) {
-                const float u = likely[size_t(a % E)], v = likely[size_t(b % E)];
+                const float u = likely[size_t(a % N)], v = likely[size_t(b % N)];
                 return u != v ? u > v : a < b;
             });
             for (size_t j = first; j < order.size(); j++) {
-                const size_t e = size_t(order[j] % E);
+                const size_t e = size_t(order[j] % N);
                 vague.push_back(uint8_t((hope[e] < faint ? 1 : 0) | (likely[e] < LIMIT[i] ? 2 : 0)));
             }
         }
@@ -1976,9 +1999,9 @@ struct Decoder {
     // Working space for experts: scores, choice and shares, and for a few rows the hidden units with their codes and all
     // results. The last layer of a long pass can have a few rows.
     size_t spare(size_t N) const {
-        const size_t E = size_t(m.h.experts), K = size_t(slots);
-        return E ? N * (E + 2 * K) * 4 + std::min(N, size_t(FEW)) * (K * size_t(7 * M + 4 * D) +
-                                                                     size_t(AHEAD) * (size_t(7 * D) + 4 * E + 8 * K))
+        const size_t E = size_t(m.h.experts), K = size_t(slots), marks = sigmoids ? 2 * E : E;
+        return E ? N * (marks + 2 * K) * 4 + std::min(N, size_t(FEW)) * (K * size_t(7 * M + 4 * D) +
+                                                                     size_t(AHEAD) * (size_t(7 * D) + 4 * marks + 8 * K))
                  : 0;
     }
 

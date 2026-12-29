@@ -15,7 +15,7 @@ import numpy as np
 import synthetic
 import zerodram as zd
 from zerodram.convert import read_compact, write_compact
-from zerodram.large import BOUNDED, CLOSED, FOURS, GATED, JOINT, RAW, SINKS, expert, ready, write_large
+from zerodram.large import BOUNDED, CLOSED, FOURS, GATED, JOINT, RAW, SIGMOIDS, SINKS, expert, ready, write_large
 
 VOCAB = 1024
 
@@ -335,7 +335,9 @@ class Engine(Tools):
                                       dict(ways=BOUNDED, two=False), dict(ways=FOURS), dict(ways=RAW | BOUNDED | JOINT), dict(ways=JOINT),
                                       dict(ways=RAW | FOURS | JOINT),
                                       dict(experts=0, heads=16, ways=GATED | CLOSED, window=30, muse=dict(least=1e-8, cap=3., free=3)),
-                                      dict(heads=4, kv=2, ways=GATED | SINKS, window=30, muse=dict(least=0., cap=20., free=1)))):
+                                      dict(heads=4, kv=2, ways=GATED | SINKS, window=30, muse=dict(least=0., cap=20., free=1)),
+                                      dict(heads=4, kv=2, top=7, ways=RAW | GATED | SIGMOIDS, muse=dict(scale=3.66)),
+                                      dict(share=.2, ways=JOINT | SIGMOIDS, muse=dict(scale=.8)))):
             for layers, most in ((1, 1e-3), (3, .04)):
                 path, ids = self.model('large', seed=seed, layers=layers, calm=True, **shape), tokens(seed, 40)
                 reference = synthetic.LargeReference(self.source)
@@ -365,8 +367,8 @@ class Engine(Tools):
         x = self.source
         want = [(-1, 0, x['table'][0])] + ([(-1, 1, x['first'][0])] if x['first'] else [])
         want += [(l, i, w[0]) for l, f in enumerate(x['layers']) for i, w in enumerate(f['m'])]
-        want += [(e // x['count'], 4 + 2 * (e % x['count']) + i, w[0]) for e, parts in enumerate(x['experts'])
-                 for i, w in enumerate(parts[:2])]
+        count = x['count'] + bool(x['ways'] & SIGMOIDS)
+        want += [(e // count, 4 + 2 * (e % count) + i, w[0]) for e, parts in enumerate(x['experts']) for i, w in enumerate(parts[:2])]
         for layer, i, w in want:
             k, n = w.shape
             o = np.empty((n // 32, k // 4, 32, 4), 'i2')

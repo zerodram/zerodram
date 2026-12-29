@@ -19,10 +19,10 @@ from .core import Error, last_error, library
 
 VERSION = {2: 7, 3: 8, 4: 9}
 RAW, BOUNDED, FOURS, SINKS, JOINT = 1, 2, 4, 8, 16  # how layers can differ from the others of kind 2, format 10: see Ways in src/model.hpp
-GATED, CLOSED = 32, 64  # the same, only in files of format 12
+GATED, CLOSED, SIGMOIDS = 32, 64, 128  # the same, only in files of format 12
 STEEP, BOUND = 1.702, 7  # BOUNDED: units are g*sigmoid(STEEP*g)*(u+1) with g up to BOUND and u between -BOUND and BOUND
 MORE = '4q' + 'q2f' + '2q' + 'fI'  # what the header has after that of format 5
-MUSE_MORE = '<2f6i'  # and what follows in files of format 12
+MUSE_MORE = '<2fif4i'  # and what follows in files of format 12
 DEEP_MORE = '<2q4f2q4i2f4i'  # the same in files of kind 3
 DEEP_LAYER = '<' + 'q2f' * 12 + '3q2i'
 HYBRID_MORE = '<q2Q12i', '<6q' + 'q2f' * 2 + 'q'  # the same for files of kind 4, with the place of the n-grams between them
@@ -205,8 +205,9 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
     an expert with a smaller share in the result for a token is left out (0: none). often [layers, experts], if it is
     known: the share of the tokens that use an expert, in many kinds of texts. ways, window: see Ways in src/model.hpp and
     Header. With RAW the layers have no nq and nk, with SINKS they have sink [heads], with CLOSED c1 and c2 [dim], and with GATED
-    the first matrix has the columns of the gates after those of the values.
-    muse: only with GATED or CLOSED. least, cap, free: see MuseFile.
+    the first matrix has the columns of the gates after those of the values. With SIGMOIDS they have bias [experts], and the last
+    expert of every layer is the one that all tokens use.
+    muse: only with GATED, CLOSED or SIGMOIDS. least, cap, free, scale: see MuseFile. What is not there is 0.
     speed: see `speeds`.
     norm: vector of the last normalisation. input: vector of the token table.
     table: (numbers, kind, scale, tokens) for `blocks`, with the columns in the order of `tokens`.
@@ -231,8 +232,9 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
     dim, vocab = w.shape
     layers = [l if 'ready' in l else wide(l) for l in m['layers']]
     large, deep, hybrid, muse = vocab > 65536, *(m.get(k) for k in ('deep', 'hybrid', 'muse'))
-    kind4, own = 4 if hybrid else 3 if deep else 2, bool(deep or hybrid)  # own: layers with one more expert
+    kind4, own = 4 if hybrid else 3 if deep else 2, bool(deep or hybrid)
     ways = m.get('ways', 0) | m.get('window', 0) << 16
+    common = own or bool(ways & SIGMOIDS)  # layers with one more expert
     if hybrid:
         up = lift(*hybrid['last'][2:])
         close, (down,) = larger(up, hybrid['last'][2:], hybrid['last'][0])
@@ -289,14 +291,14 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
                                  f.put(flat(l['full'], '<f4')),
                                  0 if l['hash'] is None else f.put(np.ascontiguousarray(l['hash'], 'u1')), l['ratio'], 0)
                 continue
-            cache = f.put(l['cache'].astype('u1'))
+            cache = f.put(np.concatenate([l['cache'].astype('u1').ravel()] + ([np.asarray(l['bias'], '<f4').view('u1')] if ways & SIGMOIDS else [])))
             b += struct.pack(LAYER, *(x for y in matrices for x in y), front, cache, *[1.] * 7, 0)
         head['layer'] = f.put(b)
         if deep:
             tail = struct.pack(DEEP_MORE, head.pop('layer'), *last, deep['query'], 8, deep['rank'], deep['choice'],
                                deep['limit'], deep['scale'], *[0] * 4)
         if muse:
-            tail = struct.pack(MUSE_MORE, muse['least'], muse['cap'], muse['free'], *[0] * 5)
+            tail = struct.pack(MUSE_MORE, *(muse.get(k, 0) for k in ('least', 'cap', 'free', 'scale')), *[0] * 4)
         if hybrid:
             g, mask = hybrid['grams'], sum(int(l.get('looks', 0)) << i for i, l in enumerate(layers))
             shape = [0] * 7
@@ -323,7 +325,7 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
         if m['top']:
             experts = iter(experts)
             count = m['count']
-            number = len(m['layers']) * (count + own)
+            number = len(m['layers']) * (count + common)
             directory = f.put(np.zeros((number, 2), '<i8'))
         far = (f.at + 1024 + FIRST - 1) // FIRST * FIRST  # reads can go beyond the last item
         f.f.truncate(far)
@@ -345,7 +347,7 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
             entries = np.zeros(number, [('at', '<i8'), ('bytes', '<u4'), ('check', '<u4')])
             for i in range(len(entries)):
                 b = np.frombuffer(next(experts), 'u1').copy()
-                b[:4].view('<f4')[:] /= layers[i // (count + own)]['more']  # the unit of its first matrix
+                b[:4].view('<f4')[:] /= layers[i // (count + common)]['more']  # the unit of its first matrix
                 entries[i] = f.put(b, PAGE), len(b), checksum(b)
             need(next(experts, None) is None, 'too many experts')
             if m.get('often') is not None:

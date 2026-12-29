@@ -74,7 +74,7 @@ std::pair<int64_t, int64_t> outline(int file, int64_t bytes) {
     Header h;
     const bool good = pread(file, &h, sizeof h, 0) == ssize_t(sizeof h) && !std::memcmp(h.magic, "ZDARBOR", 8) && h.bytes == bytes;
     const bool large = good && h.kind >= 2 && h.experts > 0;
-    const int64_t n = large && h.layers > 0 && h.layers <= 128 && h.experts <= 1024 ? h.layers * (h.experts + (h.kind >= 3)) : 0;
+    const int64_t n = large && h.layers > 0 && h.layers <= 128 && h.experts <= 1024 ? h.layers * (h.experts + (h.kind >= 3 || (h.version == 12 && h.ways & SIGMOIDS))) : 0;
     if (!good || (large && (!n || h.expert < HEAD || h.expert > bytes - n * int64_t(sizeof(ExpertFile)))))
         throw std::runtime_error("this is not a weight file");
     return {n, h.expert};

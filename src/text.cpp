@@ -311,7 +311,7 @@ void Text::open(const uint8_t* p, int64_t bytes, int64_t vocab) {
     modern = format < 0 && format >= -3;
     if (modern) {
         const NamedFile* f = reinterpret_cast<const NamedFile*>(p);
-        need(f->bytes == bytes && f->split >= QWEN && f->split <= OPENAI && f->singles > 0 && f->singles <= 256 && f->merges >= 0 &&
+        need(f->bytes == bytes && f->split >= QWEN && f->split <= DIGITS && f->singles > 0 && f->singles <= 256 && f->merges >= 0 &&
              f->names > 0 && int64_t(f->singles) + f->merges <= f->named && int64_t(f->named) + f->names <= vocab);
         wide = true;
         rules = Rules(f->split);
@@ -553,6 +553,7 @@ template <class Cut> void Text::split(std::string_view text, Cut&& cut) const {
         if (const size_t m = k == OTHER ? shortened(text, c[i].at, qwen) : 0) {
             e = i + m;
         } else if (k == NUMBER_) { // stands alone
+            while (rules == DIGITS && e < std::min(n, i + 3) && c[e].kind == NUMBER_) e++;
         } else if (qwen) {
             // One other character and letters, a space and others with the ends of lines after them, spaces up to the
             // last end of a line, spaces.
@@ -568,7 +569,7 @@ template <class Cut> void Text::split(std::string_view text, Cut&& cut) const {
                 while (last > i && !line(last - 1)) last--;
                 if (last > i)
                     e = last;
-                else if (e < n && e - i > 1) // the last one belongs to the next word
+                else if (e < n && e - i > 1 && !(rules == DIGITS && c[e].kind == NUMBER_)) // the last one belongs to the next word
                     e--;
             }
         } else {

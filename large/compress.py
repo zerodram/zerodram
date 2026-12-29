@@ -71,6 +71,19 @@ class Files:
         t = self.handles[f].get_tensor(name)
         return where.copy_(t) if torch.is_tensor(where) else t.to(where)
 
+    # What is different in other families, see minicpm.py.
+
+    def net(self, T):
+        return Net(self.config, T)
+
+    def layer(self, i):
+        return Layer(self, i)
+
+    def text(self):
+        """The vocabulary for the file, and the numbers that the tokens get there, or None if they stay the same."""
+        from zerodram.text import from_json
+        return from_json(f'{self.path}/tokenizer.json'), None
+
 
 class Gguf:
     """The weights of a GGUF file (or of its parts) under the names of the original."""
@@ -78,6 +91,8 @@ class Gguf:
                  self_attn_o_proj='attn_output', self_attn_q_norm='attn_q_norm', self_attn_k_norm='attn_k_norm',
                  input_layernorm='attn_norm', post_attention_layernorm='ffn_norm', mlp_gate='ffn_gate_inp',
                  mlp_gate_proj='ffn_gate', mlp_up_proj='ffn_up', mlp_down_proj='ffn_down')
+
+    layer = Files.layer
 
     def __init__(self, paths, config):
         from gguf import GGUFReader
@@ -153,10 +168,12 @@ class Layer:
             v = getattr(self, k)
             setattr(self, k, None if v is None else v.to(dev).float())
         fast, h = net.fast, self.M.shape[1] // 2
-        heads = torch.arange(net.H + 2 * net.G, device=dev)[:, None] * net.HD
+        heads = torch.arange(self.A.shape[1] // net.HD, device=dev)[:, None] * net.HD
         turned = torch.cat([(heads[:net.H + net.G] + fast).flatten(),
                             (heads[net.H + net.G:] + torch.arange(net.HD, device=dev)).flatten()])
-        self.A, self.qn, self.kn = self.A[:, turned], self.qn[fast], self.kn[fast]
+        self.A = self.A[:, turned]
+        if self.qn is not None:
+            self.qn, self.kn = self.qn[fast], self.kn[fast]
         self.M = self.M.to(dev)[:, pairs(torch.arange(h, device=dev))].transpose(1, 2).contiguous()
         self.D = self.D.to(dev).transpose(1, 2).contiguous()
         return self
@@ -164,12 +181,9 @@ class Layer:
     def reorder(self, net, resid, value, hidden):
         """New numbers for the dimensions of the residual stream [D], of the values [G, HD], of the hidden units [E, h].
         """
-        n = (net.H + net.G) * net.HD
-        first = torch.arange(net.G, device=dev)[:, None] * net.HD
-        self.A = self.A[resid][:, torch.cat([torch.arange(n, device=dev), n + (first + value).flatten()])]
-        s = net.H // net.G
-        heads = torch.arange(net.H, device=dev)[:, None] * net.HD + value.repeat_interleave(s, 0)
-        self.O, self.n1, self.n2 = self.O[heads.flatten()][:, resid], self.n1[resid], self.n2[resid]
+        columns, heads = places(net, value, self.A.shape[1] > sum(net.cut[:3]))
+        self.A = self.A[resid][:, columns]
+        self.O, self.n1, self.n2 = self.O[heads][:, resid], self.n1[resid], self.n2[resid]
         if self.R is not None:
             self.R = self.R[resid]
         h = hidden.shape[1]
@@ -193,10 +207,10 @@ class Loader:
         self.pool = concurrent.futures.ThreadPoolExecutor(1)
 
     def __iter__(self):
-        wait = self.pool.submit(Layer, self.files, self.order[0])
+        wait = self.pool.submit(self.files.layer, self.order[0])
         for k, i in enumerate(self.order):
             layer = wait.result().cuda(self.net)
-            wait = self.pool.submit(Layer, self.files, self.order[k + 1]) if k + 1 < len(self.order) else None
+            wait = self.pool.submit(self.files.layer, self.order[k + 1]) if k + 1 < len(self.order) else None
             yield i, layer
             del layer
         self.pool.shutdown()
@@ -222,6 +236,7 @@ class Net:
         turn = torch.arange(T, device=dev)[:, None] * torch.tensor(self.speed, dtype=torch.float32, device=dev)
         self.cos, self.sin = turn.cos().view(T, -1, 16), turn.sin().view(T, -1, 16)
         self.cut = [self.H * self.HD, self.G * self.HD, self.G * self.HD]
+        self.more = {}  # what else `write_large` has to know
 
     def rms(self, x):
         return (x.square().mean(-1, keepdim=True) + self.eps).sqrt()
@@ -260,6 +275,13 @@ class Net:
             one = torch.zeros(len(z), 1, dtype=torch.long, device=dev)
             return one, torch.ones(len(z), 1, device=dev)
         return self.route(z @ L.R)
+
+    def packed(self, L, record, experts):
+        """A layer as the file has it. experts: arguments of large.expert."""
+        if L.R is not None:
+            return record, experts
+        (gate, down, zd), = experts
+        return record | dict(m=record['m'] + [gate, down], zd=zd), ()
 
 
 def gated(y):
@@ -337,13 +359,21 @@ class Shapes:
         return [(x / x.mean(1, keepdim=True)).sqrt() for x in (k, v)]
 
 
+def places(net, value, gates):
+    """The columns of A for an order of the values [G, HD], and the outputs of the heads."""
+    n, own = (net.H + net.G) * net.HD, torch.arange(net.G, device=dev)[:, None] * net.HD
+    heads = (torch.arange(net.H, device=dev)[:, None] * net.HD + value.repeat_interleave(net.H // net.G, 0)).flatten()
+    parts = [torch.arange(n, device=dev), n + (own + value).flatten(), n + net.G * net.HD + heads]
+    return torch.cat(parts[:2 + gates]), heads
+
+
 def orders(net, L, s):
     """Orders of values and hidden units that bring small numbers together, and what the layer says about the order of
     the residual stream: levels of its dimensions as inputs and as outputs, times the number of weights."""
     a = L.A * fisher(s['ga']).sqrt() * spread(s['z1'], s['u1'])
     o = L.O * fisher(s['go']).sqrt() * spread(s['z3'], s['u3'])
     G, H, HD = net.G, net.H, net.HD
-    size, use = level(a[:, (H + G) * HD:], 0).view(G, HD), level(o, 1).view(G, H // G, HD).mean(1)
+    size, use = level(a[:, (H + G) * HD:(H + 2 * G) * HD], 0).view(G, HD), level(o, 1).view(G, H // G, HD).mean(1)
     value = torch.stack([nest(size[g], use[g], 32) for g in range(G)])
     ins, outs = a.shape[1] * level(a, 1), o.shape[0] * level(o, 0)
     if L.R is not None:
@@ -363,8 +393,8 @@ def statistics(files, ids, out, layers=None, more=None, batch=16):
     of the inputs, routes, orders of the dimensions. ids [rows, T]. more: texts for the tuning, only the answers of the
     original are kept."""
     c = files.config
-    net, count = Net(c, ids.shape[1]), layers or c['num_hidden_layers']
-    T, D, E = net.T, net.D, max(net.E, 1)
+    net, count = files.net(ids.shape[1]), layers or c['num_hidden_layers']
+    T, D = net.T, net.D
     ids = torch.as_tensor(ids, device=dev).long()
     N, parts = ids.numel(), chunks(len(ids), batch)
     table = files('model.embed_tokens.weight').float()
@@ -386,9 +416,9 @@ def statistics(files, ids, out, layers=None, more=None, batch=16):
             a = a.to(dev).float()
             x = a / net.rms(a) * L.n1
             seen(1, x)
-            q, k, v = net.split(x @ L.A, L)
+            q, k, v, *more_ = net.split(x @ L.A, L)
             shapes.add(k, v)
-            x = net.attend(q, k, v)
+            x = net.attend(q, k, v, *more_)
             seen(3, x)
             y = a + x @ L.O
             x = y / net.rms(y) * L.n2
@@ -428,8 +458,8 @@ def statistics(files, ids, out, layers=None, more=None, batch=16):
     del head
     ins, outs = 0, 0
     for i, L in Loader(files, net, range(count - 1, -1, -1)):
-        zero = lambda *s: torch.zeros(*s, device=dev)
-        ga, go, gm, gd, gr = zero(L.A.shape[1]), zero(D), zero(E, L.M.shape[2]), zero(E, D), zero(E)
+        zero, E = lambda *s: torch.zeros(*s, device=dev), len(L.M)
+        ga, go, gm, gd, gr = zero(L.A.shape[1]), zero(D), zero(E, L.M.shape[2]), zero(E, D), zero(1 if L.R is None else L.R.shape[1])
         uses, power, hid = zero(E), zero(E), zero(E, L.D.shape[1])
         harm, shape = [0, 0], S['shape', i]
         for b, a in enumerate(states.pop()):
@@ -506,8 +536,7 @@ class Statistics:
         s = {k[0]: v.to(dev) if torch.is_tensor(v) else [x.to(dev) for x in v]
              for k, v in self.S.items() if isinstance(k, tuple) and k[1] == i and k[0] != 'routes'}
         v, h = s['value'], s['hidden']
-        n = (net.H + net.G) * net.HD
-        s['ga'] = torch.cat([s['ga'][:n], s['ga'][n:].view(net.G, -1).gather(1, v).flatten()])
+        s['ga'] = s['ga'][places(net, v, len(s['ga']) > sum(net.cut[:3]))[0]]
         s['go'], s['gd'], s['hid'] = s['go'][r], s['gd'][:, r], s['hid'].gather(1, h)
         back = pairs(torch.arange(h.shape[1], device=dev)).argsort()
         s['gm'] = s['gm'].gather(1, back[pairs(h)])
@@ -862,10 +891,9 @@ class Output:
         np.save(f'{self.folder}/{i}.npy', np.array(sizes))
         self.send(f'{i}.experts', f'{i}.npy')
 
-    def join(self, o):
-        """Writes the file. o.tuned: what tune.py has found."""
+    def join(self, o, text):
+        """Writes the file. o.tuned: what tune.py has found. text: see Files."""
         from zerodram.large import write_large
-        from zerodram.text import from_json
         start, m = time.time(), pickle.load(open(f'{self.folder}/whole.pickle', 'rb'))
         count = len([x for x in os.listdir(self.folder) if x.endswith('.pickle')]) - 1
         layers = m['layers'] = [pickle.load(open(f'{self.folder}/{i}.pickle', 'rb')) for i in range(count)]
@@ -895,15 +923,18 @@ class Output:
                         jobs.append(self.pool.submit(tuned, f.read(n), l['up'][e], change))
                 yield from (j.result() for j in jobs)
 
-        n = write_large(o.out, m, experts() if m['top'] else (), o.positions, from_json(f'{o.model}/tokenizer.json'),
-                        {k: v for k, v in note.items() if v}, os.cpu_count())
+        section, number = text
+        for k in 'table', 'first':
+            if number is not None and m[k]:
+                m[k] = *m[k][:3], number[m[k][3]]
+        n = write_large(o.out, m, experts() if m['top'] else (), o.positions, section, {k: v for k, v in note.items() if v}, os.cpu_count())
         log(f'{o.out}: {n / 1e9:.3f} GB, {time.time() - start:.0f} s')
 
 
 def compress(files, S, train, test, names, o):
     c = files.config
     T, count = train.shape[1], o.layers or c['num_hidden_layers']
-    net, E = Net(c, T), max(c.get('num_experts', 0), 1)
+    net = files.net(T)
     net.share = o.share
     S = Statistics(S, net)
     ids = torch.as_tensor(np.concatenate([train, test]), device=dev).long()
@@ -936,7 +967,7 @@ def compress(files, S, train, test, names, o):
         f = lambda x: x.cpu().numpy()
         whole = dict(kv=net.G, heads=net.H, head=net.HD, hidden=0, speed=net.speed, eps=net.eps,
                      top=net.top if net.E else 0, count=net.E, share=o.share if net.E else 0, norm=f(last * second.a),
-                     input=f(first.a), table=second.parts(), first=None if tied else first.parts())
+                     input=f(first.a), table=second.parts(), first=None if tied else first.parts()) | net.more
     del table, head, first, second
     bits, loss = widths(S, count, o.cache)
     log(f'cache: {bits.float().mean().item():.2f} bits, expected divergence {loss:.4f}')
@@ -948,7 +979,7 @@ def compress(files, S, train, test, names, o):
         torch.cuda.reset_peak_memory_stats()
         s = S.layer(i)
         L.reorder(net, S.resid, s['value'], s['hidden'])
-        width = bits[i]
+        width, E = bits[i], len(L.M)
 
         def norm(x, n):
             x = x.float()
@@ -963,9 +994,9 @@ def compress(files, S, train, test, names, o):
 
         def attention(y):
             """The student's: its keys and values come from the compressed cache."""
-            q, k, v = net.split(y, L)
+            q, k, v, *more = net.split(y, L)
             k, v = (cached(x, u, width[:, j]) for j, (x, u) in enumerate(zip((k, v), s['shape'])))
-            return net.attend(q, k, v)
+            return net.attend(q, k, v, *more)
 
         # queries, keys, values
         m = Sums(*L.A.shape)
@@ -987,12 +1018,14 @@ def compress(files, S, train, test, names, o):
             Y[t] = (Y[t].float() + fo(attention(fa(norm(Y[t], L.n1))))).to(small)
         if out:
             unit_k, unit_v = (x / 127 for x in s['shape'])
-            ones = torch.ones((net.H + net.G) * net.HD, device=dev)
-            shares = unit_v.repeat_interleave(net.H // net.G, 0).flatten()
-            record = dict(m=[fa.parts(unit=torch.cat([ones, 1 / unit_v.flatten()])), fo.parts()],
-                          n1=f(L.n1 * fa.a[0]), z1=f(fa.zero[0] * fa.a[0]), ao=f(fo.a[0] * shares),
-                          zo=f(fo.zero[0] * fo.a[0]), nq=f(L.qn * unit_k), nk=f(L.kn / unit_k),
-                          cache=f(width.view(net.G, -1, 16)), unit=f(torch.cat([ones, 1 / unit_v.flatten()])))
+            all_k, all_v = (x.repeat_interleave(net.H // net.G, 0).flatten() for x in (unit_k, unit_v))
+            unit = torch.ones(L.A.shape[1], device=dev)
+            unit[sum(net.cut[:2]):sum(net.cut[:3])] = 1 / unit_v.flatten()
+            if L.qn is None:
+                unit[:sum(net.cut[:2])] = torch.cat([all_k, 1 / unit_k.flatten()])
+            record = dict(m=[fa.parts(unit=unit), fo.parts()], n1=f(L.n1 * fa.a[0]), z1=f(fa.zero[0] * fa.a[0]), ao=f(fo.a[0] * all_v),
+                          zo=f(fo.zero[0] * fo.a[0]), cache=f(width.view(net.G, -1, 16)), unit=f(unit),
+                          **({} if L.qn is None else dict(nq=f(L.qn * unit_k), nk=f(L.kn / unit_k))))
         if o.tune:
             kept = dict(A=fa.saved(), O=fo.saved(), qn=L.qn.cpu(), kn=L.kn.cpu(), n1=L.n1.cpu(), n2=L.n2.cpu(),
                         bits=width.cpu(), shape=[x.cpu() for x in s['shape']])
@@ -1136,14 +1169,10 @@ def compress(files, S, train, test, names, o):
         if out:
             whole['hidden'] = h
             record.update(n2=f(L.n2 * common[0]), z2=f(mean * common[0]), up=np.stack(ups))
-            if L.R is None:
-                (gate, down, zd), = blobs
-                record['m'] += [gate, down]
-                record['zd'] = zd
-            else:
+            if L.R is not None:
                 record['m'].append(fr.parts())
                 record['often'] = f(s['uses'] / S.S['N'])
-            out.layer(i, record, blobs if L.R is not None else ())
+            out.layer(i, *net.packed(L, record, blobs))
         if o.tune:
             saving.result()
             saving = saver.submit(torch.save, kept, f'{o.tune}/{i}.pt')
@@ -1218,14 +1247,18 @@ def compare(first, second, net, X, Y, ids, names):
         log(f'  mmlu   right answers {a:.3f} -> {b:.3f} of {len(right)} questions')
 
 
-def engine(path, test, skip):
-    """What the engine answers with a weight file: a function that gives the scores for the test text with a number."""
+def engine(path, test, skip, number=None):
+    """What the engine answers with a weight file: a function that gives the scores for the test text with a number. number: those that
+    the tokens have in the file, if they are other ones."""
     try:
         m = zd.Model(path, gpu=0, skip=skip)
     except zd.Error:
         m = zd.Model(path, skip=skip)
     log(f'{path}: {m.stats()["file"] / 1e9:.2f} GB, {m.tier}')
-    table = torch.as_tensor(m.scores(np.eye(m.dim, dtype='f')), device=dev)  # a score is linear in the state
+    table = m.scores(np.eye(m.dim, dtype='f'))  # a score is linear in the state
+    if number is not None:
+        test, table = number[test], table[:, number]
+    table = torch.as_tensor(table, device=dev)
 
     def scores(row):
         with m.session(test.shape[1]) as s:
@@ -1237,7 +1270,7 @@ def engine(path, test, skip):
 def evaluate(files, other, test, names, skip=0):
     """Runs the original and something else over the test texts: other weights, or the engine with a weight file."""
     c, T = files.config, test.shape[1]
-    net, n, start = Net(c, T), c['num_hidden_layers'], time.time()
+    net, n, start = files.net(T), c['num_hidden_layers'], time.time()
     ids, own = torch.as_tensor(test, device=dev).long().flatten(), isinstance(other, str)
     sources = [files] if own else [files, other]
     states = [f('model.embed_tokens.weight', 'cpu')[ids.cpu()].to(dev).float() for f in sources]
@@ -1248,12 +1281,13 @@ def evaluate(files, other, test, names, skip=0):
             for s in chunks(len(Z), 8 * T):
                 Z[s] = layer(net, W, Z[s])
     log(f'{time.time() - start:.0f} s')
-    compare(last_product(files), engine(other, test, skip) if own else last_product(other), net, states[0],
+    compare(last_product(files), engine(other, test, skip, files.text()[1]) if own else last_product(other), net, states[0],
             None if own else states[1], ids, names)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__.split('\n')[0],
+def main(kind=Files, description=__doc__, **defaults):
+    """kind: how the original is read. defaults: other ones for the options."""
+    p = argparse.ArgumentParser(description=description.split('\n')[0],
                                 formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     p.add_argument('what', choices=['statistics', 'run', 'join', 'compare'])
     p.add_argument('model', help='folder of the original')
@@ -1293,11 +1327,13 @@ def main():
     p.add_argument('--gguf', help='compare: a GGUF file or its parts')
     p.add_argument('--file', help='compare: a weight file, for the engine')
     p.add_argument('--skip', type=float, default=0, help='compare: the engine leaves out experts with a smaller share')
+    p.set_defaults(**defaults)
     o = p.parse_args()
     torch.backends.cuda.matmul.allow_tf32 = o.fast
+    files = kind(o.model)
     if o.what == 'join':
-        return Output(o.parts).join(o)
-    files, data = Files(o.model), np.load(o.data)
+        return Output(o.parts).join(o, files.text())
+    data = np.load(o.data)
     if o.what == 'statistics':
         rows = data['train'][:, :o.length]
         return statistics(files, rows[-o.rows:], o.statistics, o.layers, rows[-o.rows - o.more:-o.rows])

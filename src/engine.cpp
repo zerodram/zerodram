@@ -485,8 +485,9 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     compact = h.kind != 0;
     if (h.version != 10 && !late) h.ways = h.window = 0;
     if (late) std::memcpy(&muse, top + sizeof h, sizeof muse);
-    need(h.ways < 2 * (late ? CLOSED : JOINT) && (!(h.ways & (BOUNDED | FOURS | JOINT)) || h.experts) && !(h.ways & (FOURS | JOINT) && h.storage) &&
-             !(h.ways & CLOSED && h.experts) && muse.least >= 0 && muse.least < 1 && muse.cap >= 0 && muse.cap < 1e4f && muse.free >= 0 && muse.free <= 128,
+    need(h.ways < 2 * (late ? SIGMOIDS : JOINT) && (!(h.ways & (BOUNDED | FOURS | JOINT | SIGMOIDS)) || h.experts) && !(h.ways & (FOURS | JOINT) && h.storage) &&
+             !(h.ways & CLOSED && h.experts) && muse.least >= 0 && muse.least < 1 && muse.cap >= 0 && muse.cap < 1e4f && muse.free >= 0 && muse.free <= 128 &&
+             (!(h.ways & SIGMOIDS) || (muse.scale > 0 && muse.scale < 1e4f)),
          "unsupported geometry");
     // The part of the file that opening reads.
     const int64_t stop = large ? h.far : h.bytes;
@@ -544,19 +545,19 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         flows = 2 * (hy.keys + V) * UNIT + 2 * padded(V);
         looks = 2 * (h.heads + h.kv) * hd + (hy.asks + 1) * UNIT;
     }
-    if (deep4 || mixed) {
-        shared = 1;
-        flags &= ~ZD_DISK; // conversations always stay in memory
-    }
+    const bool other = deep4 || mixed; // layers that are not those of kind 2
+    if (other) flags &= ~ZD_DISK; // conversations always stay in memory
+    shared = other || h.ways & SIGMOIDS;
+    need(h.top + shared <= 32, "unsupported geometry");
     const bool gated = h.ways & GATED, closed = h.ways & CLOSED;
     const int64_t turns = (h.positions + 15) / 16 * 4096, G = h.kv, A = h.heads * hd, W = (h.heads + 2 * G) * hd + (gated ? A : 0),
-                  K = shared ? GROUPS * 4 : std::max({h.dim, h.hidden, A}), E = h.experts,
+                  K = other ? GROUPS * 4 : std::max({h.dim, h.hidden, A}), E = h.experts,
                   each1 = E + shared; // experts of a layer
     const int64_t last = h.guess ? int64_t(h.guess) * GuessFile::PAGE : stop;
     need(h.guess >= 0 && last >= h.small + SPARE && last <= stop - (h.guess ? 2 * GuessFile::PAGE : 0), DAMAGED);
     need(compact || (h.turn >= h.small && h.turn % 64 == 0 && h.turn <= last && turns <= last - h.turn), DAMAGED);
     const Piece rest{h.small, compact ? last : h.turn};
-    vectors = size_t(shared ? 0 : compact ? (4 * h.dim + 2 * A + (E ? 0 : h.hidden) + (large && !(h.ways & RAW) ? 2 * G * hd : 0) + (h.ways & SINKS ? h.heads : 0) + (closed ? 2 * h.dim : 0)) * 2 : h.dim * 8);
+    vectors = size_t(other ? 0 : compact ? (4 * h.dim + 2 * A + (E ? 0 : h.hidden) + (large && !(h.ways & RAW) ? 2 * G * hd : 0) + (h.ways & SINKS ? h.heads : 0) + (closed ? 2 * h.dim : 0)) * 2 : h.dim * 8);
     // Pages that a pass touches at most, for conversations of up to 2048 tokens: scratch of the threads and rows of a
     // prompt.
     const int64_t longest = std::min<int64_t>((h.positions + R - 1) / R * R, 2048),
@@ -565,13 +566,13 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
                         : mixed ? 4 * (2 * four + 2 * h.dim + 8 + std::max(flows, looks) +
                                        std::max({hy.keys * hy.twins * UNIT, A, int64_t(hy.grams * hy.size)})) + K
                                 : 4 * (h.dim + std::max({W, h.hidden, closed ? h.dim : 0})) + K,
-                  own = shared ? 0
+                  own = other ? 0
                         : compact ? longest * (4 * hd + 16)
                                 : longest * (128 * h.heads / G + 64) + CHUNK * HD * 4 + h.heads / G * R * HD * 8;
     batch = SEGMENT / 8;
     // Experts: a thread has the rows of one, and a few rows need the results of all.
     chunk = size_t(K + 4 * h.hidden + 4 * h.dim);
-    line = size_t(row + h.dim + 4 * (E + 2 * (h.top + shared)));
+    line = size_t(row + h.dim + 4 * ((h.ways & SIGMOIDS ? 2 : 1) * E + 2 * (h.top + shared)));
     const auto crowd = [&](int64_t t, int64_t rows) {
         return E ? t * std::min<int64_t>(rows, CHUNKS) * int64_t(chunk) + rows * (int64_t(line) - row) +
                        FEW * (h.top + shared) * (7 * h.hidden + 4 * h.dim)
@@ -589,12 +590,12 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     least = space(threads);
     if (source) {
-        need(!graphics || shared, "a GPU needs the complete file, and the download has only begun");
+        need(!graphics || other, "a GPU needs the complete file, and the download has only begun");
         need(E, "the download of this model has only begun");
         if (!memory) memory = h.bytes + h.bytes / 4 + 2 * least; // room for everything, but not as a mapping
     }
     // Packed experts cannot be used where they lie in the file, and those that go to a GPU leave the memory.
-    if (((h.storage && large) || (graphics && shared)) && !memory) {
+    if (((h.storage && large) || (graphics && other)) && !memory) {
         const int64_t all = int64_t(sysconf(_SC_PHYS_PAGES)) * sysconf(_SC_PAGESIZE);
         memory = std::min(2 * h.bytes, all / 4 * 3) + 2 * least;
     }
@@ -675,7 +676,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     else
         inside(h.layer, h.layers * int64_t(sizeof(LayerFile)), 64);
     if (compact) {
-        const int64_t angles = (128 + (h.positions + 127) / 128) * (shared ? Branched::PAIRS : hd / 2);
+        const int64_t angles = (128 + (h.positions + 127) / 128) * (other ? Branched::PAIRS : hd / 2);
         floats(h.cos, angles);
         floats(h.sin, angles);
         if (deep4) {
@@ -854,7 +855,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             need(hy.gram >= h.far && hy.gram % Hybrid::SHEET == 0 && bytes <= h.bytes && hy.gram <= h.bytes - bytes, DAMAGED);
         }
     }
-    for (int64_t i = 0; !shared && i < h.layers; i++) {
+    for (int64_t i = 0; !other && i < h.layers; i++) {
         const LayerFile& y = at<LayerFile>(h.layer)[i];
         need(y.front >= HEAD && y.front % 64 == 0 && y.front <= h.small - int64_t(vectors), DAMAGED);
         const uint8_t* p = whole ? base + y.front : front.p;
@@ -893,8 +894,12 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             o.nq = half(back -= G * hd);
         }
         if (compact) {
-            inside(y.cache, G * hd / 2, 16);
+            inside(y.cache, G * hd / 2 + (h.ways & SIGMOIDS ? 4 * E : 0), 16);
             const uint8_t* b = at<uint8_t>(y.cache);
+            if (h.ways & SIGMOIDS) {
+                o.bias = at<float>(y.cache + G * hd / 2);
+                numbers(o.bias, E);
+            }
             auto stream = [&] {
                 Stream c;
                 for (int g = 0; g < 16; g++, b++) {
@@ -1041,7 +1046,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             batch *= 2;
             slots = 4;
         }
-        const double share = graphics && !shared ? 0 : std::max(0., double(memory - least) / sum);
+        const double share = graphics && !other ? 0 : std::max(0., double(memory - least) / sum);
         // Evenly spread, so reading overlaps with computing.
         for (size_t i = 0; i < piece.size(); i++) {
             const size_t n = room(piece[i]);
@@ -1253,7 +1258,7 @@ zd_model* open_model(const char* path, int threads, int flags, int64_t memory, i
             m->least += s.st_size;
         } else
             m->open(path, memory, gpu >= 0);
-        if (gpu >= 0 && m->shared) {
+        if (gpu >= 0 && m->h.kind > 2) {
             m->aide = helper(*m, gpu, gpu_memory);
             m->store->share(*m->aide);
         } else if (gpu >= 0) {
