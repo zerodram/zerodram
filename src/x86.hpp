@@ -95,7 +95,7 @@ ARM __m128 vcombine_f32(__m128 a, __m128 b) { return _mm_movelh_ps(a, b); }
 // Other names for the same bits.
 SAME(vreinterpretq_s8_u8) SAME(vreinterpretq_s8_s16) SAME(vreinterpretq_s8_s32) SAME(vreinterpretq_s8_u32)
 SAME(vreinterpretq_s16_u8) SAME(vreinterpretq_s16_u16) SAME(vreinterpretq_s16_s32) SAME(vreinterpretq_s32_s16)
-SAME(vreinterpretq_s32_s8) SAME(vreinterpretq_s64_s32) SAME(vreinterpretq_u8_s64)
+SAME(vreinterpretq_s32_s8) SAME(vreinterpretq_s64_s32) SAME(vreinterpretq_u8_s64) SAME(vreinterpretq_s64_s8) SAME(vreinterpretq_s8_s64)
 SAME(vreinterpretq_s32_u32) SAME(vreinterpretq_u8_u16) SAME(vreinterpretq_u8_s16) SAME(vreinterpretq_u8_u32) SAME(vreinterpretq_u8_u64)
 SAME(vreinterpretq_u8_s8) SAME(vreinterpretq_u8_s32) SAME(vreinterpretq_s32_u8) SAME(vreinterpretq_u16_s16)
 SAME(vreinterpretq_u16_u8) SAME(vreinterpretq_u32_s32) SAME(vreinterpretq_u32_u8) SAME(vreinterpret_u32_u8)
@@ -116,13 +116,14 @@ TWO(vorrq_u8, _mm_or_si128) TWO(vorrq_u16, _mm_or_si128) TWO(vorrq_s32, _mm_or_s
 TWO(veorq_u8, _mm_xor_si128) TWO(veorq_u32, _mm_xor_si128) TWO(veorq_s32, _mm_xor_si128) TWO(veor_u8, _mm_xor_si128)
 TWO(vaddq_u8, _mm_add_epi8) TWO(vaddq_s16, _mm_add_epi16) TWO(vaddq_s32, _mm_add_epi32) TWO(vaddq_u32, _mm_add_epi32)
 TWO(vaddq_u64, _mm_add_epi64) TWO(vsubq_u8, _mm_sub_epi8) TWO(vsubq_s16, _mm_sub_epi16) TWO(vsubq_s32, _mm_sub_epi32)
+TWO(vsubq_u16, _mm_sub_epi16)
 TWO(vqaddq_u8, _mm_adds_epu8) TWO(vqsubq_u8, _mm_subs_epu8) TWO(vminq_u8, _mm_min_epu8) TWO(vceqq_u8, _mm_cmpeq_epi8)
 TWO(vcgtq_s8, _mm_cmpgt_epi8) TWO(vcgtq_s16, _mm_cmpgt_epi16) TWO(vminq_s16, _mm_min_epi16) TWO(vmaxq_s16, _mm_max_epi16) TWO(vmaxq_s32, _mm_max_epi32)
 TWO(vqrdmulhq_s16, _mm_mulhrs_epi16) // but not for -32768 times itself
 TWO(vqaddq_u16, _mm_adds_epu16) TWO(vminq_u16, _mm_min_epu16) TWO(vpaddq_s16, _mm_hadd_epi16)
 TWO(vzip1q_u8, _mm_unpacklo_epi8) TWO(vzip2q_u8, _mm_unpackhi_epi8) TWO(vzip1q_s16, _mm_unpacklo_epi16)
 TWO(vzip2q_s16, _mm_unpackhi_epi16) TWO(vzip1q_s32, _mm_unpacklo_epi32) TWO(vzip2q_s32, _mm_unpackhi_epi32)
-TWO(vzip1q_s64, _mm_unpacklo_epi64) TWO(vzip2q_s64, _mm_unpackhi_epi64)
+TWO(vzip1q_s64, _mm_unpacklo_epi64) TWO(vzip2q_s64, _mm_unpackhi_epi64) TWO(vpaddq_s32, _mm_hadd_epi32)
 #undef TWO
 ARM __m128i vmvnq_u8(__m128i a) { return _mm_xor_si128(a, _mm_set1_epi8(-1)); }
 ARM __m128i vbicq_u8(__m128i a, __m128i b) { return _mm_andnot_si128(b, a); }
@@ -136,6 +137,7 @@ ARM int16_t vmaxvq_s16(__m128i a) {
     a = _mm_max_epi16(a, _mm_shuffle_epi32(a, 1));
     return int16_t(_mm_extract_epi16(_mm_max_epi16(a, _mm_srli_epi32(a, 16)), 0));
 }
+ARM uint16_t vminvq_u16(__m128i a) { return uint16_t(_mm_cvtsi128_si32(_mm_minpos_epu16(a))); }
 ARM int16_t vaddvq_s16(__m128i a) {
     a = _mm_madd_epi16(a, _mm_set1_epi16(1));
     a = _mm_add_epi32(a, _mm_unpackhi_epi64(a, a));
@@ -178,6 +180,11 @@ ARM float32x4x2_t vtrnq_f32(__m128 a, __m128 b) {
 }
 // Numbers of the lanes below 16.
 ARM __m128i vqtbl1q_u8(__m128i a, __m128i i) { return _mm_shuffle_epi8(a, i); }
+ARM __m128i vaddw_u8(__m128i a, __m128i b) { return _mm_add_epi16(a, _mm_cvtepu8_epi16(b)); }
+ARM __m128i vaddw_high_u8(__m128i a, __m128i b) { return _mm_add_epi16(a, _mm_unpackhi_epi8(b, _mm_setzero_si128())); }
+ARM __m128i vmovl_u16(__m128i a) { return _mm_cvtepu16_epi32(a); }
+ARM __m128i vmovl_high_u16(__m128i a) { return _mm_unpackhi_epi16(a, _mm_setzero_si128()); }
+ARM __m128 vcvtq_f32_u32(__m128i a) { return _mm_cvtepi32_ps(a); } // only for numbers below 2^31
 
 // Shifts and others with a constant.
 template <int N> ARM __m128i arm_left8(__m128i a) {

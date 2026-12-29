@@ -312,6 +312,7 @@ struct Whole : Blocks {
             need(l != 1 || !m.fault.exchange(false, std::memory_order_relaxed), "interrupted");
             layer(l, l + 1 == L);
             if (E && l + 1 < L) experts(l);
+            if (l + 1 < L) all.note(l);
             if (s.seen) s.seen->store(all.line[0].pos + int(int64_t(n) * (l + 1) / (L + 1)), std::memory_order_relaxed);
         }
         m.helped += n;

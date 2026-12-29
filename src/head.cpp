@@ -2,6 +2,7 @@
 // reaches the k-th best lower bound are evaluated in FP32. The result equals a full evaluation. Proof:
 // docs/selection.md.
 #include "card.hpp"
+#include "sieve.hpp"
 #include <cfenv>
 #if defined(__FAST_MATH__)
 #error "Certified selection needs strict floating point semantics"
@@ -226,6 +227,76 @@ void graphics(zd_model* m, const float* x, int rows, int k, bool strict, uint32_
     }
     m->selections += rows;
 }
+
+// The part of the sieve of a model for the words of its scout.
+std::shared_ptr<const Narrow> narrow(zd_model* m, Scratch& z, const std::shared_ptr<const Sieve>& sieve) {
+    if (m->broad == sieve) return m->narrow;
+    const int D = int(m->h.dim), V = int(m->h.vocab);
+    alignas(16) int16_t a[8192], b[8192];
+    double both = 0, square = 0;
+    for (int w = 0; w < V; w += (V + 63) / 64) { // the size of the rows of the scout, against those of the model
+        const float s = m->column(m->table, int(m->where[w]), a), t = m->guide->column(m->guide->table, int(m->guide->where[m->scout.words[w]]), b);
+        double u = 0, v = 0;
+        for (int i = 0; i < D; i++) u += double(a[i]) * b[i], v += double(b[i]) * b[i];
+        both += u * double(s) * double(t);
+        square += v * double(t) * double(t);
+    }
+    m->narrow = sieve->narrow(z.pool, {m->scout.words, m->scout.words + V}, float(both / square));
+    m->broad = sieve;
+    return m->narrow;
+}
+
+// The quick scores of the words that the sieve leaves, the same as those of Track::panel. False: it does not know. only: the part of the
+// sieve for a scout.
+bool sifted(zd_model* m, Scratch& z, const Sieve& sieve, const Narrow* only, const float* x, int rows, int k, uint32_t* ids, float* scores) {
+    struct Item {
+        size_t row;
+        Candidate c;
+    };
+    const size_t D = size_t(m->h.dim);
+    std::vector<uint32_t> words[Sieve::ROWS];
+    Query q[Sieve::ROWS];
+    thread_local std::vector<int8_t> digits; // two rows for every state, then zeros
+    thread_local std::vector<int32_t> sums;  // of every four of them
+    thread_local std::vector<Item> all;
+    thread_local std::vector<Candidate> best;
+    digits.assign((size_t(rows) * 2 + 1) * D, 0);
+    sums.resize(size_t(rows) * 2 * D / 4);
+    for (size_t r = 0; r < size_t(rows); r++) q[r] = split(x + r * D, int(D), 1.f, &digits[2 * r * D], &digits[(2 * r + 1) * D]);
+    for (size_t i = 0; i < sums.size(); i += 4) vst1q_s32(&sums[i], vpaddlq_s16(vpaddlq_s8(vld1q_s8(&digits[4 * i]))));
+    if (!sieve.find(z.pool, x, rows, k, words, only)) return false;
+    all.clear();
+    for (size_t r = 0; r < size_t(rows); r++)
+        for (uint32_t w : words[r]) all.push_back({r, {0, 0, m->where[w], w}});
+    Item* const item = all.data();
+    const int8_t *const digit = digits.data(), *const rest = digit + size_t(rows) * 2 * D;
+    const int32_t* const sum = sums.data();
+    const Matrix& w = m->table;
+    std::atomic<bool> good{true};
+    z.pool.run(int(all.size()), [&](int i, int id) {
+        try {
+            Item& o = item[i];
+            const int p = int(o.c.spot / R), c = int(o.c.spot % R);
+            Tree t = w.t;
+            t.base = m->panel(w, p);
+            const Row two[] = {{digit + 2 * o.row * D, rest, sum + 2 * o.row * D / 4}, {digit + (2 * o.row + 1) * D, rest, sum + (2 * o.row + 1) * D / 4}};
+            int32_t* const acc = z.arena[size_t(id)].acc;
+            tree_dot(t, p, 2, two, acc);
+            const float scale = float(reinterpret_cast<const Names*>(t.base + w.start(p))->scale[c]) * w.unit;
+            o.c.score = std::fma(float(acc[R + c]), q[o.row].ratio, float(acc[c])) * scale;
+        } catch (...) {
+            good = false;
+        }
+    }, true);
+    if (!good) return false; // the look at the whole table says why
+    for (size_t r = 0, i = 0; r < size_t(rows); r++) {
+        best.clear();
+        for (; i < all.size() && all[i].row == r; i++) best.push_back(all[i].c);
+        choose(m, best, x + r * D, q[r].unit, k, false, ids + r * size_t(k), scores + r * size_t(k));
+    }
+    m->selections += rows;
+    return true;
+}
 } // namespace
 
 float zd_model::score(const int16_t* row, const float* x, float scale) const {
@@ -243,7 +314,22 @@ extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int stric
             graphics(m, x, rows, k, strict, ids, scores);
             return 0;
         }
+        const auto known = [&] { // the numbers of the words of a scout in the model
+            for (int i = 0; i < rows * k && m->guide; i++) ids[i] = m->scout.words[ids[i]];
+        };
+        std::shared_ptr<const Sieve> sieve;
+        if (zd_model* const own = m->guide ? m->guide : m; !strict && k <= Sieve::MOST && rows <= Sieve::ROWS) {
+            std::lock_guard<std::mutex> g(own->lock);
+            sieve = own->sieve;
+        }
         Lease z(m);
+        if (sieve) {
+            const std::shared_ptr<const Narrow> only = m->guide ? narrow(m, *z, sieve) : nullptr;
+            if ((only || !m->guide) && sifted(m, *z, *sieve, only.get(), x, rows, k, ids, scores)) {
+                known();
+                return 0;
+            }
+        }
         const Matrix& w = m->table;
         const int T = z->pool.size();
         for (int at = 0; at < rows; at += R / 2) {
@@ -326,8 +412,7 @@ extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int stric
             }
             m->selections += c;
         }
-        if (m->guide)
-            for (int i = 0; i < rows * k; i++) ids[i] = m->scout.words[ids[i]];
+        known();
         return 0;
     } catch (const std::exception& e) {
         zd::report(e.what());

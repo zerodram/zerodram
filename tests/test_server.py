@@ -516,6 +516,21 @@ class Exchange(unittest.TestCase):
                 got = json.loads(Server.call(dict(messages=talk, max_tokens=1, reasoning_effort=effort))[1])
                 self.assertEqual(got['usage']['prompt_tokens'], want, effort)
 
+    def test_while_it_is_read(self):
+        """A question whose beginning is still being read by another request waits for that. Nothing is read twice, and the answer is the same."""
+        write_model(self.dir / 'long.zdram', positions=8192)
+        self.change(model='long.zdram', context=8000)
+        text, early = 'Some words that are known before the question. ' * 150, []
+        ask = lambda s, **more: Server.json(dict(messages=[dict(role='user', content=s)], max_tokens=8, temperature=0) | more)
+        reader = threading.Thread(target=lambda: early.append(ask(text, max_tokens=0, continue_final_message=True)))
+        reader.start()
+        while reader.is_alive() and not Server.json(None, '/health', 'GET')['sessions']['active']:
+            time.sleep(.001)
+        got = ask(text + TEXT[0])
+        reader.join()
+        self.assertGreater(got['usage']['prompt_tokens_details']['cached_tokens'], early[0]['usage']['prompt_tokens'] - 20)
+        self.assertEqual(got['choices'], ask(text + TEXT[0], user='calm')['choices'])
+
     def test_same_beginning(self):
         """The first tokens say whether the model shall think. A long chat that goes on in the other way can keep them."""
         frames = (*deepseek('<|im_start|>', '<|im_end|>'), '<|im_end|><|im_end|>')

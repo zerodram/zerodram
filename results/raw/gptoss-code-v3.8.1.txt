@@ -1,0 +1,140 @@
+gpt-oss-20b-fast.zdram and code. MacBook Air M4 (Mac16,12, 16 GB), December 29, 2026, version 3.8.1 at 5bbe5b7. Scripts: branch lab, v390/code/.
+
+code.py: 16 small tasks in Python ("Write a Python function `is_valid(s)` that ... Only the code."), one after the other in an open server, temperature .6, top_p .95, top_k 40, the same seeds
+for all, at most 1,500 tokens. Every program runs in a sandbox with tests that nobody has shown to the model. A line: result, round, task, tokens of the answer, what went wrong.
+
+== gpt-oss-20b-fast.zdram (8.46 GB), answers at once
+WRONG 0 longest_palindrome 130 WRONG
+right 0 to_roman 163
+WRONG 0 merge 154 WRONG
+WRONG 0 is_valid 83 WRONG
+WRONG 0 group_anagrams 151 WRONG
+WRONG 0 primes 262 WRONG
+WRONG 0 edit_distance 170 WRONG
+WRONG 0 rotate 40 WRONG
+WRONG 0 evaluate 282 WRONG
+right 0 top_k 73
+WRONG 0 next_permutation 163 TypeError: 'str' object is not callable
+WRONG 0 spiral 318 WRONG
+right 0 compress 36
+WRONG 0 knapsack 231 WRONG
+WRONG 0 topological 213 WRONG
+right 0 median 122
+4 of 16 right, 2591 words, 36 s
+
+== the same without the network that guesses, and without the network, the sieve and the neural engine: the same words
+4 of 16 right, 2591 words, 60 s
+4 of 16 right, 2591 words, 78 s
+
+== gpt-oss-20b.zdram (11.45 GB, the experts of OpenAI bit by bit), answers at once
+right 0 longest_palindrome 193
+right 0 to_roman 167
+right 0 merge 123
+right 0 is_valid 87
+right 0 group_anagrams 52
+right 0 primes 150
+right 0 edit_distance 199
+right 0 rotate 40
+right 0 evaluate 363
+right 0 top_k 79
+right 0 next_permutation 128
+right 0 spiral 215
+right 0 compress 94
+right 0 knapsack 91
+right 0 topological 178
+right 0 median 246
+16 of 16 right, 2405 words, 94 s
+
+== gpt-oss-20b-fast.zdram, with short thoughts (reasoning effort low)
+right 0 longest_palindrome 257
+WRONG 0 to_roman 178 WRONG
+WRONG 0 merge 479 WRONG
+right 0 is_valid 152
+right 0 group_anagrams 179
+WRONG 0 primes 158 WRONG
+WRONG 0 edit_distance 636 ModuleNotFoundError: No module named 'numpy'
+WRONG 0 rotate 219 WRONG
+WRONG 0 evaluate 553 too long
+right 0 top_k 147
+WRONG 0 next_permutation 171 WRONG
+WRONG 0 spiral 299 WRONG
+WRONG 0 compress 120 too long
+WRONG 0 knapsack 382 TypeError: 'NoneType' object cannot be interpreted as an integer
+WRONG 0 topological 1151 WRONG
+right 0 median 216
+5 of 16 right, 5297 words, 141 s
+
+== qwen4-35b.zdram (17.76 GB), answers at once
+right 0 longest_palindrome 221
+WRONG 0 to_roman 186 WRONG
+WRONG 0 merge 89 IndexError: list index out of range
+right 0 is_valid 89
+right 0 group_anagrams 56
+right 0 primes 108
+right 0 edit_distance 190
+right 0 rotate 43
+right 0 evaluate 317
+right 0 top_k 63
+right 0 next_permutation 218
+right 0 spiral 233
+right 0 compress 106
+right 0 knapsack 150
+right 0 topological 222
+right 0 median 80
+14 of 16 right, 2371 words, 76 s
+
+codekl.py: the fast file reads the 16 right programs of the exact one. Divergence of its chances for every next word from those of the exact file.
+longest_palindrome    192 words, kl mean 0.457 median 0.0186, same best 0.828, loss 0.092 -> 0.572
+to_roman              166 words, kl mean 0.044 median 0.0000, same best 0.988, loss 0.068 -> 0.108
+merge                 122 words, kl mean 0.340 median 0.0050, same best 0.877, loss 0.097 -> 0.408
+is_valid               86 words, kl mean 0.094 median 0.0010, same best 0.965, loss 0.042 -> 0.106
+group_anagrams         51 words, kl mean 0.175 median 0.0010, same best 0.902, loss 0.088 -> 0.287
+primes                149 words, kl mean 0.266 median 0.0071, same best 0.866, loss 0.055 -> 0.307
+edit_distance         198 words, kl mean 0.093 median 0.0001, same best 0.955, loss 0.032 -> 0.150
+rotate                 39 words, kl mean 0.194 median 0.0030, same best 0.897, loss 0.037 -> 0.244
+evaluate              362 words, kl mean 0.150 median 0.0012, same best 0.923, loss 0.058 -> 0.219
+top_k                  78 words, kl mean 0.113 median 0.0008, same best 0.949, loss 0.129 -> 0.207
+next_permutation      127 words, kl mean 0.671 median 0.0564, same best 0.827, loss 0.075 -> 0.789
+spiral                214 words, kl mean 0.169 median 0.0003, same best 0.958, loss 0.029 -> 0.224
+compress               93 words, kl mean 0.198 median 0.0026, same best 0.946, loss 0.049 -> 0.263
+knapsack               90 words, kl mean 0.216 median 0.0086, same best 0.911, loss 0.021 -> 0.275
+topological           177 words, kl mean 0.365 median 0.0106, same best 0.864, loss 0.105 -> 0.437
+median                245 words, kl mean 0.446 median 0.0061, same best 0.849, loss 0.097 -> 0.605
+all 2389: kl 0.2575, median 0.0023, same best 0.9046
+
+talks.py: the same with answers of the exact file to questions of four kinds, always the most likely word, at most 230 words each, at once without thoughts.
+talk 0 230 kl 0.015 median 0.0014 same 0.970
+talk 1 230 kl 0.033 median 0.0100 same 0.926
+talk 2 230 kl 0.028 median 0.0028 same 0.939
+italian 0 230 kl 0.051 median 0.0027 same 0.917
+italian 1 230 kl 0.031 median 0.0030 same 0.935
+italian 2 230 kl 0.026 median 0.0031 same 0.978
+maths 0 230 kl 0.021 median 0.0000 same 0.987
+maths 1 230 kl 0.084 median 0.0005 same 0.948
+maths 2 230 kl 0.124 median 0.0024 same 0.913
+code 0 51 kl 0.404 median 0.0200 same 0.882
+code 1 133 kl 0.305 median 0.0224 same 0.842
+code 2 57 kl 0.055 median 0.0001 same 0.965
+talk      690: kl 0.0252, median 0.0027, same best 0.9449
+italian   690: kl 0.0357, median 0.0029, same best 0.9435
+maths     690: kl 0.0764, median 0.0003, same best 0.9493
+code      241: kl 0.2668, median 0.0114, same best 0.8797
+
+who.py: how often these texts ask every expert (code: 19 programs, talk: 6 answers), and how it is stored in the fast file. An exact expert has 4.125 bits per weight.
+exact experts 343 light 425 mean MB of the light ones 6.35
+tokens 2630.0 1378.0 uses per token and layer 4.0 4.0
+code: 25.6% of all uses go to exact experts, mean size 7.71 MB
+talk: 73.2% of all uses go to exact experts, mean size 11.50 MB
+mostly talk   261 experts, 82% exact, mean bits 3.87, share of code uses 5%, of talk uses 66%
+more talk     126 experts, 45% exact, mean bits 3.25, share of code uses 11%, of talk uses 16%
+more code     146 experts, 23% exact, mean bits 2.59, share of code uses 19%, of talk uses 12%
+mostly code   235 experts, 16% exact, mean bits 2.07, share of code uses 65%, of talk uses 5%
+0 exact 6 code uses in exact 9% talk 28% | 1 exact 7 code uses in exact 11% talk 41% | 2 exact 9 code uses in exact 6% talk 62%
+3 exact 7 code uses in exact 5% talk 51% | 4 exact 10 code uses in exact 12% talk 61% | 5 exact 5 code uses in exact 9% talk 41%
+6 exact 17 code uses in exact 34% talk 83% | 7 exact 14 code uses in exact 16% talk 68% | 8 exact 13 code uses in exact 12% talk 76%
+9 exact 12 code uses in exact 9% talk 69% | 10 exact 11 code uses in exact 8% talk 72% | 11 exact 12 code uses in exact 22% talk 79%
+12 exact 16 code uses in exact 31% talk 86% | 13 exact 14 code uses in exact 15% talk 86% | 14 exact 14 code uses in exact 12% talk 82%
+15 exact 14 code uses in exact 16% talk 76% | 16 exact 15 code uses in exact 18% talk 72% | 17 exact 15 code uses in exact 23% talk 82%
+18 exact 17 code uses in exact 33% talk 77% | 19 exact 19 code uses in exact 28% talk 88% | 20 exact 21 code uses in exact 48% talk 91%
+21 exact 25 code uses in exact 75% talk 95% | 22 exact 23 code uses in exact 68% talk 95% | 23 exact 27 code uses in exact 93% talk 96%
+light experts by their share in code: first 60 0.43 120 0.68 200 0.85 of 425 | MB more for 60, 120, 200: [0.44, 0.85, 1.36]

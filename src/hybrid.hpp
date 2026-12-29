@@ -88,27 +88,66 @@ struct Hybrid : Branched {
 
     // Results of a matrix for all rows.
     void multiply(Matrix& t, float* out, size_t stride) {
-        if (direct && t.t.grid && t.t.k > 4 * SECTION * 4 && t.t.panels < 2 * z.pool.size()) {
-            across(t, out, stride);
-            return;
-        }
         product(t, 1, [&](int p, Arena& s, int r, int c) {
             times(t, p, s, r, c, 1, 1, out + size_t(r) * stride + p * R, int(stride), false);
         });
     }
 
-    // The same for a few rows and a matrix with many inputs and few results. It has too few panels for the threads, most of
-    // which would wait for the last one, so they share its inputs, too. The sums are integers: their order does not matter.
-    void across(Matrix& t, float* out, size_t stride) {
-        const int T = z.pool.size(), parts = (t.t.k / 4 + SECTION - 1) / SECTION, row = n * R;
+    // The same with what a fine-tuned model adds, see thin.hpp. x [n][step]: the inputs.
+    void multiply(Matrix& t, float* out, size_t stride, const Thin::Part* more, const float* x, size_t step) {
+        if (!more) return multiply(t, out, stride);
+        inner.resize(size_t(n) * Thin::MOST);
+        const auto down = [&](int r, int) { more->down(x + size_t(r) * step, &inner[size_t(r) * Thin::MOST]); };
+        z.pool.run(n, down, true);
+        product(t, 1, [&](int p, Arena& s, int r, int c) {
+            float* const o = out + size_t(r) * stride + p * R;
+            times(t, p, s, r, c, 1, 1, o, int(stride), false);
+            for (int i = 0; i < c; i++) more->up(&inner[size_t(r + i) * Thin::MOST], p, o + size_t(i) * stride);
+        });
+    }
+    std::vector<float> inner; // [n][Thin::MOST]
+    const Thin::Part* thin(int l, int i) const { return m.thin ? m.thin->part(l, i) : nullptr; }
+
+    // The same for a few rows and a matrix with many inputs v [n][stride] and few results. It has too few panels for the threads, most
+    // of which would wait for the last one, so they share its inputs, too. The sums are integers: their order does not matter. The first
+    // one that needs a part of the inputs makes their codes. measure() has been called.
+    void across(Matrix& t, const float* v, float* out, size_t stride) {
+        const int T = z.pool.size(), k = t.t.k, parts = (k / 4 + SECTION - 1) / SECTION, row = n * R;
+        std::atomic<int> step[64] = {}; // of every part: 1: somebody makes them, 2: they are there
+        need(parts <= 64, "invalid weight file");
+        const auto make = [&](int i) {
+            int s = step[i].load(std::memory_order_acquire);
+            if (!s && step[i].compare_exchange_strong(s, 1, std::memory_order_acq_rel)) {
+                const int from = i * SECTION * 4;
+                for (int r = 0; r < n; r++) code(r, v + size_t(r) * stride, from, std::min(SECTION * 4, k - from));
+                publish(step[i], 2);
+            } else
+                for (Moment moment; (s = step[i].load(std::memory_order_acquire)) != 2;)
+                    if (!moment.over())
+                        doze(step[i], s);
+                    else
+                        step[i].wait(s, std::memory_order_acquire);
+        };
+        if (!t.t.grid || t.t.panels >= 2 * T) {
+            const int more = std::exchange(hunches, 0);
+            z.pool.run(more + parts, [&](int i, int id) { i < more ? suspect(i, id) : make(i - more); });
+            multiply(t, out, stride);
+            return;
+        }
         const auto some = [&](int first, int count) {
             const size_t own = size_t(count * row) + R; // the last ones only keep the threads apart
             sums.assign(own * size_t(T), 0);
-            z.pool.run(count * parts, [&](int i, int id) {
+            // The tasks of foresee() are here, too: the inputs of the routers first, their panels as soon as those are there.
+            const int more = std::exchange(hunches, 0), lead = more ? layers4 * n : 0, then = lead + std::min(T, count * parts);
+            z.pool.run(count * parts + more, [&](int i, int id) {
+                if (i < lead) return suspect(i, id);
+                if (i >= then && i < then + more - lead) return suspect(i - then + lead, id);
+                i -= i < then ? lead : more;
                 int32_t *acc = z.arena[size_t(id)].acc, *to = sums.data() + own * size_t(id) + i / parts * row;
+                make(i % parts);
                 grid_dot(t.t, first + i / parts, n, few, acc, i % parts, i % parts + 1);
                 for (int j = 0; j < row; j += 4) vst1q_s32(to + j, vaddq_s32(vld1q_s32(to + j), vld1q_s32(acc + j)));
-            }, true);
+            }, true, more ? then + more - lead : 0);
             for (int p = 0; p < count; p++) {
                 int32_t* acc = sums.data() + p * row;
                 for (int i = 1; i < T; i++)
@@ -142,35 +181,82 @@ struct Hybrid : Branched {
     }
 
     // ------------------------------------------------------------------------------------------------ gates
+    // In a pass with a few rows the threads share every step here, and what one of them has just computed is used at once, before
+    // another core needs it: the result of a block goes to a branch right before this is read again, and the shares of the branches
+    // are never written down.
+    bool owed = false;            // y still belongs to the branches
+    const Gate* leveled = nullptr; // the branches have been divided by their size for this gate
+    void join() {
+        if (direct)
+            owed = true;
+        else
+            Branched::join();
+    }
+    void settle() {
+        if (std::exchange(owed, false)) Branched::join();
+    }
+
+    // Branch k of row r, divided by its size, for the gate behind it. Returns the smallest and the largest number, or 0.
+    Range level(const Gate& f, int r, int k) {
+        const float *s = state(r) + k * D, q = size[BRANCHES * r + k] = inverse(s, D, 1.f / float(D));
+        float* o = first(r) + k * D;
+        const float16_t *n1 = f.n + k * D, *z1 = f.z + k * D;
+        F lo[4], hi[4];
+        for (int j = 0; j < 4; j++) lo[j] = hi[j] = vdupq_n_f32(0);
+        for (int d = 0; d < D; d += 16)
+            UNROLL
+            for (int j = 0; j < 4; j++) {
+                const int e = d + 4 * j;
+                const F t = vsubq_f32(vmulq_f32(vmulq_n_f32(vld1q_f32(s + e), q), load(n1 + e)), load(z1 + e));
+                vst1q_f32(o + e, t);
+                lo[j] = vminq_f32(lo[j], t);
+                hi[j] = vmaxq_f32(hi[j], t);
+            }
+        for (F& u : lo) u = vnegq_f32(u);
+        return {-vmaxvq_f32(merged(lo, true)), vmaxvq_f32(merged(hi, true))};
+    }
+    static Range both(Range a, Range b) { return {std::min(a.lo, b.lo), std::max(a.hi, b.hi)}; }
+
+    // All of them, for a few rows.
+    void level(const Gate& f) {
+        Range one[FEW * BRANCHES];
+        z.pool.run(n * BRANCHES, [&](int i, int) {
+            const int r = i / BRANCHES, k = i % BRANCHES;
+            if (owed) {
+                const float *v = y + size_t(r) * size_t(D), w = after[i];
+                float* o = state(r) + k * D;
+                for (int d = 0; d < D; d += 4) vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vld1q_f32(v + d), w));
+            }
+            one[i] = level(f, r, k);
+        });
+        owed = false;
+        leveled = &f;
+        for (int r = 0; r < n; r++) {
+            Range all;
+            for (int k = 0; k < BRANCHES; k++) all = both(all, one[r * BRANCHES + k]);
+            range[size_t(r)] = all;
+        }
+    }
+
     // The branches become the input of the next block, in codes. f(row): the shares of its result are in the columns
     // after the inner numbers.
-    void look(const Gate& f, Matrix& down, Matrix& up, bool shared) {
+    void look(const Gate& f, Matrix& down, bool shared) {
         const int rank = m.hy.rank;
-        encode(BRANCHES * D, int(wa), [&](int r, int c, Arena&, Range* v) {
-            for (int i = r; i < r + c; i++) {
-                F lo[4], hi[4];
-                for (int k = 0; k < 4; k++) lo[k] = hi[k] = vdupq_n_f32(0);
-                for (int k = 0; k < BRANCHES; k++) {
-                    const float* s = state(i) + k * D;
-                    float* o = first(i) + k * D;
-                    const float q = size[BRANCHES * i + k] = inverse(s, D, 1.f / float(D));
-                    const float16_t *n1 = f.n + k * D, *z1 = f.z + k * D;
-                    for (int d = 0; d < D; d += 16)
-                        UNROLL
-                        for (int j = 0; j < 4; j++) {
-                            const int e = d + 4 * j;
-                            const F t = vsubq_f32(vmulq_f32(vmulq_n_f32(vld1q_f32(s + e), q), load(n1 + e)), load(z1 + e));
-                            vst1q_f32(o + e, t);
-                            lo[j] = vminq_f32(lo[j], t);
-                            hi[j] = vmaxq_f32(hi[j], t);
-                        }
+        if (direct) {
+            if (leveled != &f) level(f);
+            leveled = nullptr;
+            measure(BRANCHES * D);
+            across(down, a, a, wa);
+        } else {
+            encode(BRANCHES * D, int(wa), [&](int r, int c, Arena&, Range* v) {
+                for (int i = r; i < r + c; i++) {
+                    v[i - r] = {};
+                    for (int k = 0; k < BRANCHES; k++) v[i - r] = both(v[i - r], level(f, i, k));
                 }
-                for (F& u : lo) u = vnegq_f32(u);
-                v[i - r] = {-vmaxvq_f32(merged(lo, true)), vmaxvq_f32(merged(hi, true))};
-            }
-            return first(r);
-        });
-        multiply(down, a, wa);
+                return first(r);
+            });
+            multiply(down, a, wa);
+        }
         encode(rank, int(wa), [&](int r, int c, Arena&, Range* v) {
             for (int i = r; i < r + c; i++) {
                 float* o = first(i);
@@ -183,8 +269,54 @@ struct Hybrid : Branched {
             }
             return first(r);
         });
-        multiply(up, a, wa);
     }
+
+    // The input of a block for a few rows, from the inner numbers. about: what foresee() remembers of the shares, or null. False: not all of
+    // these weights are in memory at the same time.
+    bool open(const Gate& f, Matrix& up, float* about) {
+        if (!direct || (m.feed && up.part.size() != 1)) return false;
+        const int some = up.t.panels / BRANCHES; // panels of a branch
+        if (m.feed) up.t.base = m.feed->take(up.part[0].piece);
+        ends.resize(size_t(some * n));
+        z.pool.run(some, [&](int p, int id) {
+            Arena& s = z.arena[size_t(id)];
+            alignas(16) float u[BRANCHES][FEW * R];
+            for (int k = 0; k < BRANCHES; k++) // short panels: the memory may as well look for the next ones now
+                for (int i = 0; i < 8; i++) __builtin_prefetch(up.t.base + up.start(p + k * some) + 128 * i);
+            for (int k = 0; k < BRANCHES; k++) times(up, p + k * some, s, 0, n, 1, 1, u[k], R, false);
+            for (int k = 0; k < BRANCHES; k++)
+                for (int i = 0; i < n * R; i += 4) vst1q_f32(u[k] + i, sigmoid(vld1q_f32(u[k] + i)));
+            for (int r = 0; r < n; r++) {
+                const float *from = state(r) + p * R, *q = size + BRANCHES * r;
+                float* o = y + size_t(r) * size_t(D) + p * R;
+                F lo = vdupq_n_f32(0), hi = lo;
+                for (int d = 0; d < R; d += 4) {
+                    F t = vdupq_n_f32(0);
+                    UNROLL
+                    for (int k = 0; k < BRANCHES; k++)
+                        t = vfmaq_f32(t, vmulq_f32(vld1q_f32(u[k] + r * R + d), vmulq_n_f32(vld1q_f32(from + k * D + d), q[k])),
+                                      load(f.w + k * D + p * R + d));
+                    t = vsubq_f32(t, load(f.s + p * R + d));
+                    vst1q_f32(o + d, t);
+                    lo = vminq_f32(lo, t);
+                    hi = vmaxq_f32(hi, t);
+                }
+                ends[size_t(p * n + r)] = {vminvq_f32(lo), vmaxvq_f32(hi)};
+            }
+            for (int k = 0; k < BRANCHES && about; k++)
+                for (int d = 0; d < R; d += 4) notice(about, f.w, k * D + p * R + d, vld1q_f32(u[k] + (n - 1) * R + d));
+        }, true);
+        if (m.feed) m.feed->drop(up.part[0].piece);
+        for (int r = 0; r < n; r++) {
+            Range all;
+            for (int p = 0; p < some; p++) all = both(all, ends[size_t(p * n + r)]);
+            range[size_t(r)] = all;
+        }
+        measure(D);
+        for (int r = 0; r < n; r++) code(r, y + size_t(r) * size_t(D), 0, D);
+        return true;
+    }
+    std::vector<Range> ends;
 
     // The sum of the branches of a row, with weights of 16 or 32 bits.
     template <class T> void mix(int r, const T* w, const float16_t* less, float* o) const {
@@ -205,10 +337,16 @@ struct Hybrid : Branched {
         }
     }
 
-    // The input of a block, from the gate before it. keep: the experts need its codes.
-    void gate(const Gate& f, Matrix& down, Matrix& up, bool keep) {
-        look(f, down, up, true);
-        copied = keep && kept();
+    // The input of a block, from the gate before it. l: the experts of this layer need its codes, or -1.
+    void gate(const Gate& f, Matrix& down, Matrix& up, int l) {
+        look(f, down, true);
+        float* const about = l >= 0 && m.ways.n ? through(l) : nullptr;
+        copied = l >= 0 && kept();
+        if (open(f, up, about)) {
+            copied = false;
+            return;
+        }
+        multiply(up, a, wa);
         encode(D, D, [&](int r, int c, Arena&, Range* v) {
             for (int i = r; i < r + c; i++) {
                 float* o = y + size_t(i) * size_t(D);
@@ -218,6 +356,7 @@ struct Hybrid : Branched {
             return y + size_t(r) * size_t(D);
         });
         copied = false;
+        if (about) notice(l, first(n - 1));
     }
 
     // ------------------------------------------------------------------------------------------------ n-grams
@@ -357,6 +496,7 @@ struct Hybrid : Branched {
 
     // Adds it to the branches.
     void lexical(HybridLayer& f) {
+        settle();
         grams(-1);
         const int size4 = m.hy.grams * m.hy.size;
         encode(size4, int(wb), [&](int r, int c, Arena&, Range* v) {
@@ -793,6 +933,7 @@ struct Hybrid : Branched {
             Top& all = bests[size_t(j * parts)];
             for (int i = 1; i < parts; i++) all.add(bests[size_t(j * parts + i)]);
             all.take(best);
+            if (best.size() < size_t(reach)) broken = true; // not a number
             std::vector<Run>& o = view[size_t(r)];
             o.clear();
             const auto see = [&](int from, int count) {
@@ -805,6 +946,7 @@ struct Hybrid : Branched {
             if (tail <= pos) see(tail, pos + 1 - tail);
             seen4[size_t(r)] = reach * GROUP + pos + 1 - tail;
         }, true);
+        need(!broken, "nonfinite result");
     }
     std::vector<int> far;    // rows that search
     std::vector<int8_t> queries; // of the index, and the scales of these
@@ -959,12 +1101,10 @@ struct Hybrid : Branched {
     float* through(int l) const { return reinterpret_cast<float*>(m.ways.p) + size_t(l) * size_t(BRANCHES * D); }
 
     // The input of the router of a layer as far as it is known now. The gate in between would take too long: here every number
-    // of a branch counts as much as in the last tokens.
-    void near4(int l, int r, float* v) const {
+    // of a branch counts as much as in the last tokens. by: 1/rms of the branches.
+    void near4(int l, int r, const float* by, float* v) const {
         const float *w = through(l), *u = state(r);
         const float16_t* s = m.hybrid[size_t(l)].gate[1].s;
-        float by[BRANCHES];
-        for (int k = 0; k < BRANCHES; k++) by[k] = inverse(u + k * D, D, 1.f / float(D));
         for (int d = 0; d < D; d += 4) {
             F t = vnegq_f32(load(s + d));
             for (int k = 0; k < BRANCHES; k++)
@@ -973,114 +1113,136 @@ struct Hybrid : Branched {
         }
     }
 
-    // Asks for the experts that this layer and the next ones will probably take, before the older tokens are looked at. See
-    // Foresight for how sure that is.
+    // Asks for the experts that this layer and the next one will probably take, before the older tokens are looked at. See Foresight for
+    // how sure that is. In a pass with a few rows the threads do this beside the first product of the layer, see across(): first the
+    // inputs of the routers, for every row and layer, then the panels of the routers, which wait for them. Who computes the last panel
+    // of a layer looks which experts are the best, and the last one of all asks for them.
+    static constexpr int AHEAD = 2; // layers. A third one is not worth its time, measured with Qwen4-35B-A3B
+    struct Hunch {
+        std::atomic<int> rows{0}, ready{0}, panels{0}; // those that are missing, and whether all rows are there
+        Row row[FEW];
+        float unit[FEW];
+    } hunch[AHEAD];
+    std::atomic<int> unknown{0};            // layers
+    int layer4 = 0, layers4 = 0, hunches = 0; // the first one, how many, tasks
+
     void foresee(int l) {
         foretold = m.store && m.ways.n && m.store->scarce();
         if (!foretold) return;
-        static constexpr float LIMIT[Foresight::FAR] = {.5f, 1, 1}; // one that is less sure is not read. Measured
-        const int E = int(m.h.experts), N = E + 1, T = slots, layers = direct ? std::min(int(m.h.layers) - l, Foresight::FAR) : 1;
-        guess.resize(size_t(layers * n * T));
+        const int P = m.hybrid[size_t(l)].m[7].t.panels;
+        layer4 = l;
+        layers4 = direct ? std::min(int(m.h.layers) - l, AHEAD) : 1;
+        guess.resize(size_t(layers4 * n * slots));
         sure.resize(guess.size());
         much.resize(guess.size());
-        // score receives the mean error, too.
-        const auto best = [&](int i, int r, float* score) {
-            const int t = l + i;
-            const float* miss = m.foresight.missed(t, i);
-            for (int e = 0; e < E; e += 4) vst1q_f32(score + e, vaddq_f32(vld1q_f32(score + e), vld1q_f32(miss + e)));
-            if (r == n - 1) m.foresight.tell(t, i, score);
-            const size_t to = size_t((i * n + r) * T);
-            int* pick = &guess[to];
-            float share[33];
-            const uint8_t* gone = m.without(t);
-            const auto decide = [&](const float* by) {
-                choose(by, 1, gone, pick, share, score);
-                float next = -1e30f;
-                for (int e = 0, k = 0; e < E; e++) {
-                    while (k < T - 1 && (pick[k] < 0 || pick[k] < e)) k++;
-                    if (!(k < T - 1 && pick[k] == e) && !(gone && gone[e])) next = std::max(next, by[e]);
-                }
-                for (int k = 0; k < T - 1; k++) {
-                    if (pick[k] < 0) continue;
-                    const float above = m.skip > 0 ? std::log(share[k] / m.skip) : 1e30f; // its share must be large enough, too
-                    sure[to + size_t(k)] = m.foresight.sure(t, i, std::min(by[pick[k]] - next, above));
-                    much[to + size_t(k)] = share[k];
-                }
-            };
-            decide(score);
-            if (loose) Decoder::prefer(score, t * N, pick, false, decide);
-            pick[T - 1] = -1;
-        };
         if (direct) {
-            // First the inputs of every layer. The panels of its router wait for them, and who computes the last one decides.
-            struct Early {
-                std::atomic<int> ready{0}, left{0};
-                Row row[FEW];
-                float unit[FEW];
-            } early4[Foresight::FAR];
-            constexpr size_t WIDE = 1024 + R;
-            const int P = m.hybrid[size_t(l)].m[7].t.panels;
-            forecast.resize(size_t(layers * n) * (WIDE + size_t(D) * 3 / 4));
-            float* const score = forecast.data();
-            for (int i = 0; i < layers; i++) early4[i].left = P;
-            z.pool.run(layers * (1 + P), [&](int task, int id) {
-                Arena& s = z.arena[size_t(id)];
-                if (task < layers) {
-                    Early& e = early4[task];
-                    for (int j = 0; j < n; j++) {
-                        uint8_t* code = reinterpret_cast<uint8_t*>(score + size_t(layers * n) * WIDE) + size_t((task * n + j) * 3 * D);
-                        near4(l + task, j, s.row);
-                        const Quant q = quant(span(s.row, D));
-                        zd::encode<false>(s.row, code, size_t(D), q);
-                        e.row[j] = halve(code, D, q.zero, code, reinterpret_cast<int8_t*>(code + D), reinterpret_cast<int32_t*>(code + 2 * D));
-                        e.unit[j] = q.scale;
-                    }
-                    publish(e.ready, 1);
-                    return;
-                }
-                const int i = (task - layers) / P, p = (task - layers) % P;
-                Early& e = early4[i];
-                for (Moment moment; !e.ready.load(std::memory_order_acquire);)
-                    if (!moment.over())
-                        doze(e.ready, 0);
-                    else
-                        e.ready.wait(0, std::memory_order_acquire);
-                const Matrix& router = m.hybrid[size_t(l + i)].m[7]; // these weights stay in memory
-                Tree t = router.t;
-                for (const zd::Part& o : router.part)
-                    if (p >= o.first && p < o.last) t.base = m.feed->kept(o.piece);
-                const Side* side = reinterpret_cast<const Side*>(t.base + router.start(p));
-                const int32_t no[FEW] = {};
-                float* const to = score + size_t(i * n) * WIDE;
-                tree_dot(t, p, n, e.row, s.acc);
-                neon_floats(s.acc, n, {nullptr, side->scale, side->bias, router.unit, router.base}, no, e.unit, 1, 1, to + p * R, WIDE, false);
-                if (e.left.fetch_sub(1, std::memory_order_acq_rel) == 1)
-                    for (int j = 0; j < n; j++) best(i, j, to + size_t(j) * WIDE);
-            });
-        } else {
-            encode(D, D, [&](int first4, int c, Arena&, Range* v) {
-                for (int i = 0; i < c; i++) {
-                    float* o = y + size_t(first4 + i) * size_t(D);
-                    near4(l, first4 + i, o);
-                    v[i] = span(o, D);
-                }
-                return y + size_t(first4) * size_t(D);
-            });
-            Matrix router = m.hybrid[size_t(l)].m[7];
-            for (const zd::Part& o : router.part) {
-                router.t.base = m.feed->kept(o.piece);
-                z.pool.run(o.last - o.first, [&](int q, int id) {
-                    Arena& s = z.arena[size_t(id)];
-                    const int p = o.first + q;
-                    s.unfold(router.t, p);
-                    for (int j = 0; j < n; j += CHUNKS) times(router, p, s, j, std::min(CHUNKS, n - j), 1, 1, second(j) + p * R, int(wb), false);
-                });
+            forecast.resize(size_t(layers4 * n) * (WIDE + size_t(D) * 3 / 4));
+            for (int i = 0; i < layers4; i++) {
+                hunch[i].rows = n;
+                hunch[i].ready = 0;
+                hunch[i].panels = P;
             }
-            single([&](int j, Arena&) { best(0, j, second(j)); });
+            unknown = layers4;
+            hunches = layers4 * (n + P);
+            return;
         }
+        encode(D, D, [&](int first4, int c, Arena&, Range* v) {
+            for (int i = 0; i < c; i++) {
+                float *o = y + size_t(first4 + i) * size_t(D), by[BRANCHES];
+                for (int k = 0; k < BRANCHES; k++) by[k] = inverse(state(first4 + i) + k * D, D, 1.f / float(D));
+                near4(l, first4 + i, by, o);
+                v[i] = span(o, D);
+            }
+            return y + size_t(first4) * size_t(D);
+        });
+        Matrix router = m.hybrid[size_t(l)].m[7];
+        for (const zd::Part& o : router.part) {
+            router.t.base = m.feed->kept(o.piece);
+            z.pool.run(o.last - o.first, [&](int q, int id) {
+                Arena& s = z.arena[size_t(id)];
+                const int p = o.first + q;
+                s.unfold(router.t, p);
+                for (int j = 0; j < n; j += CHUNKS) times(router, p, s, j, std::min(CHUNKS, n - j), 1, 1, second(j) + p * R, int(wb), false);
+            });
+        }
+        single([&](int j, Arena&) { best(0, j, second(j)); });
+        demand();
+    }
+
+    // One of the tasks of a pass with a few rows.
+    static constexpr size_t WIDE = 1024 + R; // scores of a row
+    void suspect(int task, int id) {
+        const int P = m.hybrid[size_t(layer4)].m[7].t.panels, lead = layers4 * n;
+        Arena& s = z.arena[size_t(id)];
+        if (task < lead) {
+            const int i = task / n, j = task % n;
+            Hunch& e = hunch[i];
+            uint8_t* code = reinterpret_cast<uint8_t*>(forecast.data() + size_t(lead) * WIDE) + size_t(task * 3 * D);
+            near4(layer4 + i, j, size + BRANCHES * j, s.row);
+            const Quant q = quant(span(s.row, D));
+            zd::encode<false>(s.row, code, size_t(D), q);
+            e.row[j] = halve(code, D, q.zero, code, reinterpret_cast<int8_t*>(code + D), reinterpret_cast<int32_t*>(code + 2 * D));
+            e.unit[j] = q.scale;
+            if (e.rows.fetch_sub(1, std::memory_order_acq_rel) == 1) publish(e.ready, 1);
+            return;
+        }
+        const int i = (task - lead) / P, p = (task - lead) % P;
+        Hunch& e = hunch[i];
+        for (Moment moment; !e.ready.load(std::memory_order_acquire);)
+            if (!moment.over())
+                doze(e.ready, 0);
+            else
+                e.ready.wait(0, std::memory_order_acquire);
+        const Matrix& router = m.hybrid[size_t(layer4 + i)].m[7]; // these weights stay in memory
+        Tree t = router.t;
+        for (const zd::Part& o : router.part)
+            if (p >= o.first && p < o.last) t.base = m.feed->kept(o.piece);
+        const Side* side = reinterpret_cast<const Side*>(t.base + router.start(p));
+        const int32_t no[FEW] = {};
+        float* const to = forecast.data() + size_t(i * n) * WIDE;
+        tree_dot(t, p, n, e.row, s.acc);
+        neon_floats(s.acc, n, {nullptr, side->scale, side->bias, router.unit, router.base}, no, e.unit, 1, 1, to + p * R, WIDE, false);
+        if (e.panels.fetch_sub(1, std::memory_order_acq_rel) > 1) return;
+        for (int j = 0; j < n; j++) best(i, j, to + size_t(j) * WIDE);
+        if (unknown.fetch_sub(1, std::memory_order_acq_rel) == 1) demand();
+    }
+
+    // The experts that a row will probably take in layer layer4 + i, and how sure that is. score receives the mean error, too.
+    void best(int i, int r, float* score) {
+        const int E = int(m.h.experts), T = slots, t = layer4 + i;
+        const float* miss = m.foresight.missed(t, i);
+        for (int e = 0; e < E; e += 4) vst1q_f32(score + e, vaddq_f32(vld1q_f32(score + e), vld1q_f32(miss + e)));
+        if (r == n - 1) m.foresight.tell(t, i, score);
+        const size_t to = size_t((i * n + r) * T);
+        int* pick = &guess[to];
+        float share[33];
+        const uint8_t* gone = m.without(t);
+        const auto decide = [&](const float* by) {
+            choose(by, 1, gone, pick, share, score);
+            float next = -1e30f;
+            for (int e = 0, k = 0; e < E; e++) {
+                while (k < T - 1 && (pick[k] < 0 || pick[k] < e)) k++;
+                if (!(k < T - 1 && pick[k] == e) && !(gone && gone[e])) next = std::max(next, by[e]);
+            }
+            for (int k = 0; k < T - 1; k++) {
+                if (pick[k] < 0) continue;
+                const float above = m.skip > 0 ? std::log(share[k] / m.skip) : 1e30f; // its share must be large enough, too
+                sure[to + size_t(k)] = m.foresight.sure(t, i, std::min(by[pick[k]] - next, above));
+                much[to + size_t(k)] = share[k];
+            }
+        };
+        decide(score);
+        if (loose) Decoder::prefer(score, t * (E + 1), pick, false, decide);
+        pick[T - 1] = -1;
+    }
+
+    // Asks for all of them.
+    void demand() {
+        const int E = int(m.h.experts), N = E + 1, T = slots;
+        static constexpr float LIMIT = .5f; // one that is less sure is not read. More of them cost as much as they bring, measured
         order.clear();
         vague.clear();
-        for (int i = 0; i < layers; i++) {
+        for (int i = 0; i < layers4; i++) {
             chance.assign(size_t(N), -1);
             heavy.assign(size_t(N), 0);
             for (size_t j = size_t(i * n * T); j < size_t((i + 1) * n * T); j++)
@@ -1091,41 +1253,42 @@ struct Hybrid : Branched {
             chance[size_t(E)] = 1e30f; // all tokens use it
             heavy[size_t(E)] = 1;
             const size_t from = order.size();
-            order.push_back((l + i) * N + E);
+            order.push_back((layer4 + i) * N + E);
             for (int e = 0; e < E; e++)
-                if (chance[size_t(e)] >= 0) order.push_back((l + i) * N + e);
+                if (chance[size_t(e)] >= 0) order.push_back((layer4 + i) * N + e);
             std::sort(order.begin() + ptrdiff_t(from) + 1, order.end(), [&](int u, int v) {
                 const float s = chance[size_t(u % N)], t = chance[size_t(v % N)];
                 return s != t ? s > t : u < v;
             });
             for (size_t j = from; j < order.size(); j++) {
                 const size_t e = size_t(order[j] % N);
-                vague.push_back(uint8_t((heavy[e] < faint ? 1 : 0) | (chance[e] < LIMIT[i] ? 2 : 0)));
+                vague.push_back(uint8_t((heavy[e] < faint ? 1 : 0) | (chance[e] < LIMIT ? 2 : 0)));
             }
         }
         m.store->foresee(order.data(), int(order.size()), vague.data());
     }
 
-    // What the gate before the experts has let through for the last row, for foresee().
-    void notice(int l, const float* u) {
-        if (!m.ways.n) return;
-        const float16_t* w = m.hybrid[size_t(l)].gate[1].w;
-        float* const o = through(l);
-        for (int d = 0; d < BRANCHES * D; d += 4) {
-            const F v = vld1q_f32(o + d);
-            vst1q_f32(o + d, vfmaq_n_f32(v, vsubq_f32(vmulq_f32(sigmoid(vld1q_f32(u + d)), load(w + d)), v), 1.f / 16));
-        }
+    // What the gate before the experts has let through for the last row, for foresee(). d: the place of these four shares.
+    static void notice(float* o, const float16_t* w, int d, F share) {
+        const F v = vld1q_f32(o + d);
+        vst1q_f32(o + d, vfmaq_n_f32(v, vsubq_f32(vmulq_f32(share, load(w + d)), v), 1.f / 16));
+    }
+    void notice(int l, const float* u) { // u: what the shares are made of
+        for (int d = 0; d < BRANCHES * D && m.ways.n; d += 4) notice(through(l), m.hybrid[size_t(l)].gate[1].w, d, sigmoid(vld1q_f32(u + d)));
     }
 
     void experts(int l) {
         HybridLayer& f = m.hybrid[size_t(l)];
         const int E = int(m.h.experts), T = slots;
-        gate(f.gate[1], f.m[5], f.m[6], true);
-        notice(l, first(n - 1));
+        gate(f.gate[1], f.m[5], f.m[6], l);
         int* pick = reinterpret_cast<int*>(extra);
         float* share = reinterpret_cast<float*>(pick + n * T);
         multiply(f.m[7], b, wb);
-        if (foretold) m.foresight.learn(l, second(n - 1));
+        const auto known = [this, l] { m.foresight.learn(l, second(n - 1)); };
+        if (foretold && direct && !net)
+            meanwhile = known;
+        else if (foretold)
+            known();
         single([&](int r, Arena&) {
             const float* score = second(r);
             choose(score, 1, m.without(l), pick + r * T, share + r * T);
@@ -1136,6 +1299,7 @@ struct Hybrid : Branched {
         });
         x = y;
         mixture(l, E + 1, pick, share, reinterpret_cast<uint8_t*>(share + n * T));
+        meanwhile = nullptr;
         m.store->sure(!broken);
         join();
     }
@@ -1146,6 +1310,7 @@ struct Hybrid : Branched {
     void results() { only(wanted); }
 
     template <class Fn> void only(Fn&& these) {
+        settle();
         size_t k = 0;
         for (size_t r = 0; r < line.size(); r++)
             if (these(line[r])) {
@@ -1167,9 +1332,10 @@ struct Hybrid : Branched {
     void learn(int l) {
         HybridLayer& f = m.hybrid[size_t(l)];
         if (f.m[0].t.panels) lexical(f);
+        if (direct) level(f.gate[0]);
         foresee(l);
-        gate(f.gate[0], f.m[1], f.m[2], false);
-        multiply(f.m[3], a, wa);
+        gate(f.gate[0], f.m[1], f.m[2], -1);
+        multiply(f.m[3], a, wa, thin(l, 3), y, size_t(D));
         if (f.looks)
             remember(l);
         else
@@ -1183,7 +1349,7 @@ struct Hybrid : Branched {
             for (int i = 0; i < c; i++) v[i] = span(second(r + i), wide4);
             return second(r);
         });
-        multiply(f.m[4], y, size_t(D));
+        multiply(f.m[4], y, size_t(D), thin(l, 4), b, wb);
         join();
     }
 
@@ -1248,13 +1414,15 @@ struct Hybrid : Branched {
         rest(l);
         experts(l);
         if (std::any_of(line.begin(), line.end(), [](const Line& i) { return i.state; })) {
+            settle();
             single([&](int r, Arena&) {
                 if (float* const to = line[size_t(r)].state) std::memcpy(to, state(r), size_t(BRANCHES * D) * 4);
             });
             only([](const Line& i) { return i.hidden; });
             if (!n) return;
         }
-        look(m.tail.g, m.tail.m[0], m.tail.m[1], false);
+        look(m.tail.g, m.tail.m[0], false);
+        multiply(m.tail.m[1], a, wa);
         single([&](int r, Arena&) { mix(r, m.at<float>(m.h.norm), nullptr, line[size_t(r)].hidden); });
     }
 

@@ -41,9 +41,10 @@ namespace zd {
 namespace {
 constexpr size_t HEAD_LIMIT = 16384, BODY_LIMIT = 24 << 20, SIGHT_LIMIT = 64 << 20, FILE_LIMIT = 256 << 20; // bytes
 constexpr double REQUEST = 30, IDLE = 60;                  // seconds for a whole request, and between two
-constexpr std::string_view PAGE_HTML =
+constexpr char PAGE_TEXT[] = // GCC does not count the letters of a longer text than 262,144 itself
 #include "page.inc"
     ;
+constexpr std::string_view PAGE_HTML{PAGE_TEXT, sizeof PAGE_TEXT - 1};
 
 struct Refusal {
     int code;
@@ -701,7 +702,7 @@ private:
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
                "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
                ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"scout\":" +
-               yes(h && h->draft && h->draft->guide) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
+               yes(h && ((h->draft && h->draft->guide) || h->model->flare)) + ",\"sieve\":" + yes(h && h->model->sieve) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
                quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
                (h ? describe(*h->model, file.substr(file.rfind('/') + 1)) + "," + memory_and_work(*h) : "null") + "}";
     }
@@ -865,6 +866,15 @@ private:
                           "X-Status: " + std::to_string(p.status) + "\r\nX-Type: " + safe(p.type) + "\r\nX-Link: " + safe(p.link) + "\r\n");
     }
 
+    // Does a model need this file? It can be a change of another one.
+    bool uses(const std::string& model, const std::string& file) const {
+        const std::string path = house.library.folder + "/" + file;
+        if (model == path || !Thin::known(model.c_str())) return model == path;
+        try {
+            return Thin::base(model.c_str()) == path;
+        } catch (const std::exception&) { return false; }
+    }
+
     void fetch(const Json& j) {
         if (house.fixed) throw Refusal{403, "other computers can reach this server, so its models are fixed"};
         const auto text = [&](const char* k) {
@@ -876,7 +886,7 @@ private:
             const int64_t disk = int64_t(number(j, "disk", 0, 0, 1e13));
             const Offer* const o = house.library.find(id);
             Settings s = house.wanted();
-            if (!o || !disk || disk >= o->bytes || s.model != house.library.folder + "/" + o->file || access(s.model.c_str(), F_OK))
+            if (!o || !disk || disk >= o->bytes || !uses(s.model, o->file) || access(s.model.c_str(), F_OK))
                 return house.library.get(id, disk);
             return house.change(s, [&] { house.library.get(id, disk); }); // it is open, and will be another file
         }
@@ -894,7 +904,7 @@ private:
             // while the copy grows.
             const Offer* const o = house.library.find(id);
             Settings s = house.wanted();
-            if (o && s.model == house.library.folder + "/" + o->file && access(s.model.c_str(), F_OK)) {
+            if (o && uses(s.model, o->file) && access(s.model.c_str(), F_OK)) {
                 s.model.clear();
                 s.skip = s.prefer = 0;
                 house.change(s);
@@ -904,7 +914,7 @@ private:
         if (const std::string id = text("stop"); !id.empty()) return house.library.stop(id);
         const std::string file = text("remove");
         if (file.empty()) throw Refusal{400, "get, light, stop or remove?"};
-        if (Settings s = house.wanted(); s.model == house.library.folder + "/" + file) { // it is open
+        if (Settings s = house.wanted(); uses(s.model, file)) { // it is open
             s.model.clear();
             s.skip = s.prefer = 0;
             house.change(s);

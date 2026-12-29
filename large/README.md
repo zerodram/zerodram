@@ -93,5 +93,30 @@ python gptoss.py make model gpt-oss-20b.zdram inputs.npz
 python gptoss.py check model gpt-oss-20b.zdram texts.npz        # arrays of tokens: its answers and those of the original
 ```
 
+**Two small files that go with a model** need only numpy and the engine. They lie beside `NAME.zdram`, have its name, and belong to exactly
+this file. `sieve.py` makes the rough copy of the token table with which the engine finds the likely next words quickly
+([docs/selection.md](../docs/selection.md)). `flare.py` makes the file that guesses several words at once for gpt-oss-20b, from a network that
+Tencent has published for this ([docs/scout.md](../docs/scout.md)):
+
+```bash
+python sieve.py qwen4-35b.zdram qwen4-35b.sieve answers/*.txt                         # two minutes, 4 GB of memory more than the model
+hf download AngelSlim/Gpt-oss-20b-dflare --local-dir net
+python flare.py gpt-oss-20b.zdram net inputs.npz gpt-oss-20b.scout answers/*.txt      # five minutes. inputs.npz: from `gptoss.py measure`
+```
+
+Both take texts like those that the model writes, best of all its own answers: 10,000 words are enough for `sieve.py`, 24,000 for `flare.py`. At the
+end `sieve.py` tells how often the file misses a word that could be drawn.
+
+**A model that is another one plus little.** Whoever trains Qwen4-35B-A3B further and changes only its attention gets a file of 51 megabytes with `thin.py`: the change
+of every matrix as the product of two thin ones, for a computer that has the file of the original already. That is how Swift Qwen4 was made ([docs/format.md](../docs/format.md#a-model-that-is-another-one-plus-little)):
+
+```bash
+python thin.py thin.npz qwen4-35b.zdram swift-qwen4-35b.zdram         # a minute, only numpy. What thin.npz holds: see the beginning of the script
+```
+
+**Before you give a file to others, let it write programs, and run them.** Sixteen small tasks take two minutes. A lighter file of gpt-oss-20b had good numbers in conversations and in an exam with 700 questions, and then
+4 of 16 programs right where the original has all of them ([what went wrong](../docs/large.md#a-lighter-file-that-cannot-program)). The scripts of that file and of this test are in the branch
+[lab](https://github.com/zerodram/zerodram/tree/lab/v390).
+
 `compress.py compare model --data texts.npz --file qwen3-30b.zdram` lets the engine itself answer the test texts, and with `--gguf FILE`
 it measures GGUF files. `--after 4` takes other texts than `run` does.

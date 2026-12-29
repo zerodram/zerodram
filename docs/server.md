@@ -26,10 +26,14 @@ help, the file is deleted. `zerodram get` does the same in a terminal, and both 
 Weight files that you put there yourself appear as well. Deleting a model on the page deletes its file.
 
 Qwen4 comes with a second, small file, `qwen4-35b.scout` with 240 MB, which guesses the next words and makes answers faster
-([how](architecture.md#5-many-tokens-one-pass)). It is loaded together with the model and deleted with it. For a model that is there without it, the page
+([how](scout.md)). It is loaded together with the model and deleted with it. For a model that is there without it, the page
 offers it, and so does `zerodram get qwen4-35b`. Any other model works in the same way if a file with its name and the ending `.scout` lies beside it.
 
-A third file, `qwen4-35b.eyes` with 287 MB, lets Qwen4 [see pictures](#pictures). It comes and goes in the same way.
+A third file, `qwen4-35b.sieve` with 98 MB or `gpt-oss-20b.sieve` with 80, finds the likely next words without a look at all of them
+([how](selection.md#likely-words-without-the-whole-table)), and a fourth one, `qwen4-35b.eyes` with 287 MB, lets Qwen4 [see pictures](#pictures). They come and go in the same way.
+
+**Swift Qwen4** is Qwen4 with an add-on of 51 MB ([format](format.md#a-model-that-is-another-one-plus-little)). It needs the file of Qwen4 beside it, so whoever does not have that one yet gets both. Both models can be used, and
+take the disk only once. If the file of Qwen4 is deleted, the add-on has to wait until it is back.
 
 ### A part of a model is enough
 
@@ -101,6 +105,10 @@ have most to do with the question go with it, up to 2,000 tokens. So the answer 
 for the words of the question. If the file has none of them, the model proposes others after it has seen how the text begins, so a question in Italian finds its
 answer in an English document. The line below the question says how many passages and which pages these are; click on it to read them. This is a search, not
 a reading: a question about everything that is *not* in a file needs the whole text. *Read all of it* gives it to the model, if the conversation has room for it.
+
+**It reads the question, too, while you write it**, one word after the other, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the
+internet. If you pause at its end, the model reads the last word and all that stands before an answer, and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model
+has read since then is put aside.
 
 **What concerns the whole text is done bit by bit**: a summary with 8,000 tokens of the text at a time, a translation with 2,500. The first part begins at once,
 and the others follow by themselves. A short summary ("in five points") or a quiz cannot be divided like that. If more than 10,000 tokens are left, the model gets what it has read
@@ -233,7 +241,7 @@ them. A temporary chat is forgotten when the page is closed. What the model has 
 
 | field | meaning |
 | --- | --- |
-| `max_tokens: 0` | the prompt is only read. The next request that begins like it finds this in the cache, and the page uses that to read ahead |
+| `max_tokens: 0` | the prompt is only read. The next request that begins like it finds this in the cache, or waits until it is there, and the page uses that to read ahead |
 | `continue_final_message` | `true`: the last message, by the assistant, is the beginning of the answer, and it goes on from there. With `max_tokens: 0` it can also be a message of the user that is still being written |
 | `reasoning_effort` | for models that leave the choice: `none`, or nothing, answers at once, every other value begins with thoughts. With `low` thoughts are shorter: gpt-oss is told so, and the thoughts of the others begin with the intention to write every step only once. Thoughts come as `reasoning_content`, apart from `content` |
 | `thinking_budget` | after so many tokens of thoughts the engine ends them, at the end of a line if one comes soon, and the model writes its answer. 0: no limit |
@@ -250,7 +258,7 @@ And there is the engine itself:
 
 | address | meaning |
 | --- | --- |
-| `GET /health` | memory, sessions and work of the engine. In `memory`, `process` is what the process takes now, and `returned` what the engine has given back of its buffer because other programs needed it |
+| `GET /health` | memory, sessions and work of the engine. In `memory`, `process` is what the process takes now, `besides` how much of the weight file it holds on top of the limit while nobody else needs that memory ([how](large.md)), and `returned` what the engine has given back of its buffer because other programs needed it |
 | `GET /engine` | the same, with the model and the settings. `context`: the longest conversation in tokens, `longest`: the longest that the model and the memory allow |
 | `POST /engine` | changes any of `model` (a file of the folder), `memory` in bytes (0: automatic), `prefer`, `skip`, `threads`, `context`, `power` (`full`, `auto`, `cool`). The answer is that of `GET /engine` |
 | `GET /engine/models` | the weight files in the folder |

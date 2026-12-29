@@ -2,8 +2,10 @@
 #include "host.hpp"
 #include "cipher.hpp"
 #include "experts.hpp"
+#include "flare.hpp"
 #include "json.hpp"
 #include "source.hpp"
+#include "thin.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <dirent.h>
@@ -42,6 +44,8 @@ bool travels(const std::string& path) {
 }
 } // namespace
 
+std::string base_of(const std::string& model) { return Thin::known(model.c_str()) ? Thin::base(model.c_str()) : model; }
+
 const char* const POWER_NAME[3] = {"full", "auto", "cool"};
 
 int power_named(const std::string& name) {
@@ -60,10 +64,21 @@ int64_t installed() {
 Host::Host(const Settings& s, int talks) : settings(s) {
     Settings& a = settings;
     zd_power(a.power);
-    if (const int64_t half = installed() / 2; !a.memory && half && file_size(a.model) > half && (a.gpu < 0 || !travels(a.model))) {
+    const std::string base = base_of(a.model); // with nearly all weights, and the small files that belong to them
+    // These stay in memory: a scout, which can also be a network without layers of its own in the model, and a sieve.
+    const auto other = [&](bool wanted, const char* ending) { return wanted && a.gpu < 0 ? with(base, ending) : ""; };
+    const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
+    int64_t own = scout.empty() ? 0 : whole_file(scout);
+    int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
+    if (const int64_t half = installed() / 2; !a.memory && half && file_size(base) + own + rough > half && (a.gpu < 0 || !travels(base))) {
         a.memory = half;
         a.ram |= !Cipher::usable();
         chosen = true;
+#ifdef __APPLE__
+        // It takes more as long as nobody else needs that: another quarter if nearly all of its experts are in memory then, and else an
+        // eighth. With that a pass of Qwen4-35B-A3B reads half as many.
+        if (a.gpu < 0) easy = file_size(base) <= installed() / 10 * 7 ? installed() / 4 : installed() / 8;
+#endif
     }
     const int flags = (a.memory && !a.ram && a.gpu < 0 ? ZD_DISK : 0) | (a.local ? ZD_LOCAL : 0) | (a.learn ? ZD_LEARN : 0) |
                       (a.neural ? ZD_NEURAL : 0);
@@ -77,10 +92,11 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         small = y + std::max<int64_t>(0, std::min<int64_t>(large - x - y, file_size(a.draft)));
         large = std::max<int64_t>(1, large - small);
     }
-    // All of a scout stays in memory.
-    const std::string scout = a.scout && a.draft.empty() && a.gpu < 0 ? with(a.model, ".scout") : "";
-    const int64_t own = scout.empty() ? 0 : whole_file(scout);
-    if (large && own) large = std::max<int64_t>(1, large - own);
+    // Every guess is another row, with experts of its own. If many of them come from the disk that takes longer than the guesses save. The
+    // scouts that belong to a model help even then.
+    const bool far = own && Flare::known(scout.c_str());
+    if (far && large && large - own - rough < file_size(base) / 10 * 8) own = 0;
+    if (large) large = std::max<int64_t>(1, large + easy - own - rough);
     const auto load = [&](const std::string& path, int64_t limit, int gpu) {
         Handle h(open_model(path.c_str(), a.threads, flags, limit, talks, gpu, a.gpu_memory), zd_close);
         need(h != nullptr, zd_error());
@@ -88,18 +104,25 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     };
     const double start = now();
     model = load(a.model, large, a.gpu);
+    if (easy && zd_ease(model.get(), easy)) { // its file has not arrived yet, or is packed
+        model.reset();
+        model = load(a.model, large -= std::exchange(easy, 0), a.gpu);
+    }
     opening = now() - start;
     if (a.skip > 0) need(!zd_skip(model.get(), float(a.skip)), zd_error());
     if (a.prefer > 0) need(!zd_prefer(model.get(), float(a.prefer)), zd_error());
     if (a.rough > 0) need(!zd_rough(model.get(), float(a.rough)), zd_error());
     if (!a.draft.empty()) draft = load(a.draft, small, -1); // a small model computes on the CPU
-    if (own) {
+    const auto useless = [](const std::string& path) { std::fprintf(stderr, "zerodram: %s is of no use: %s\n", path.c_str(), zd_error()); };
+    if (own && far) {
+        if (zd_flare(model.get(), scout.c_str())) useless(scout), own = 0;
+    } else if (own) {
         draft.reset(zd_scout(scout.c_str(), model.get(), 0, 0));
-        if (!draft) std::fprintf(stderr, "zerodram: %s is of no use: %s\n", scout.c_str(), zd_error());
+        if (!draft) useless(scout), own = 0;
     }
-    if (const std::string eyes = with(a.model, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str()))
-        std::fprintf(stderr, "zerodram: %s is of no use: %s\n", eyes.c_str(), zd_error());
-    least = OWN + model->least + (draft ? draft->guide ? own : draft->least : 0);
+    if (rough && zd_sieve(model.get(), sieve.c_str())) useless(sieve), rough = 0;
+    if (const std::string eyes = with(base, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str())) useless(eyes);
+    least = OWN + model->least + rough + own + (draft && !draft->guide ? draft->least : 0);
     if (a.memory && model->feed) a.memory = std::max(a.memory, least);
     const size_t slash = a.model.rfind('/');
     name = slash == std::string::npos ? a.model : a.model.substr(slash + 1);
@@ -156,6 +179,7 @@ std::string memory_and_work(Host& h) {
     const auto t = h.scheduler->totals();
     const auto n = number;
     return "\"memory\":{" + n("process", footprint(m)) + "," + n("process_peak", footprint_peak(m)) + "," +
+           n("besides", m->store ? int64_t(m->store->beyond()) : 0) + "," +
            n("returned", m->store ? int64_t(m->store->returned()) : 0) + "," +
            n("weights_file", v[0] + d[0]) + "," + n("weights_held", v[5] + d[5]) + "," + n("conversations", t.cache) +
            "," + n("conversations_on_disk", t.filed) + "," + n("scratch_reserved", v[1] + d[1]) + "," + n("gpu", v[10]) +
@@ -188,7 +212,11 @@ std::vector<Found> weight_files(const std::string& folder) {
             std::string f = e->d_name;
             if (f.size() > 5 && !f.compare(f.size() - 5, 5, ".part")) f.resize(f.size() - 5);
             if (f.size() < 7 || f[0] == '.' || f.compare(f.size() - 6, 6, ".zdram")) continue;
-            if (const int64_t n = file_size((folder.empty() ? "" : folder + "/") + f)) v.push_back({f, n});
+            const std::string path = (folder.empty() ? "" : folder + "/") + f;
+            try {
+                base_of(path); // it is there
+            } catch (const std::exception&) { continue; }
+            if (const int64_t n = file_size(path)) v.push_back({f, n});
         }
         closedir(d);
     }

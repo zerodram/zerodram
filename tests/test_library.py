@@ -12,6 +12,10 @@ import time
 import unittest
 from pathlib import Path
 
+import numpy as np
+
+import hybrids
+import synthetic
 import test_server
 from test_program import PROGRAM, write_model
 from test_source import arrived
@@ -20,10 +24,11 @@ from test_source import arrived
 class Shelf(http.server.BaseHTTPRequestHandler):
     """Sends the file. The address says what goes wrong."""
     protocol_version = 'HTTP/1.1'
-    content, asked = b'', []
+    content, asked, others = b'', [], {}  # others: what some addresses send
 
     def do_GET(self):
         way, start = self.path.strip('/'), 0
+        self.content = self.others.get(way, self.content)
         if way == 'moved':
             self.send_response(302)
             self.send_header('Location', '/good')
@@ -76,11 +81,17 @@ class Library(unittest.TestCase):
         self.addCleanup(shelf.server_close)
         self.addCleanup(shelf.shutdown)
         ways = 'good moved missing broken slow whole wrong'.split()
-        (folder / 'list.json').write_text(json.dumps(dict(models=[
-            dict(id=w, file=w + '.zdram', name=w.title(), bytes=len(Shelf.content), sha256=hashlib.sha256(Shelf.content).hexdigest(),
-                 url=f'http://127.0.0.1:{shelf.server_port}/{w}', en='"quoted"') for w in ways])))
+        self.address = f'http://127.0.0.1:{shelf.server_port}/'
+        self.offer([self.entry(w) for w in ways])
         self.models = folder / 'some' / 'folder'
         self.env = dict(os.environ, ZERODRAM_MODELS=str(folder / 'list.json'), ZERODRAM_FOLDER=str(self.models))
+
+    def entry(self, way, **more):
+        content = Shelf.others.get(way, Shelf.content)
+        return dict(id=way, file=way + '.zdram', name=way.title(), bytes=len(content), sha256=hashlib.sha256(content).hexdigest(), url=self.address + way, en='"quoted"', **more)
+
+    def offer(self, models):
+        (Path(self.box.name) / 'list.json').write_text(json.dumps(dict(models=models)))
 
     def run_get(self, *words, **k):
         return subprocess.run([PROGRAM, 'get', *words], capture_output=True, text=True, env=self.env, timeout=60, **k)
@@ -161,7 +172,7 @@ class Library(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertIn('damaged', r.stderr)
 
-    def test_server(self):
+    def serve(self):
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             Library.port = s.getsockname()[1]
@@ -174,17 +185,66 @@ class Library(unittest.TestCase):
                 break
             except OSError:
                 time.sleep(.05)
+        return p
 
-        def state(way):
-            return next(m for m in self.get('/library')['models'] if m['id'] == way)
+    def state(self, way):
+        return next(m for m in self.get('/library')['models'] if m['id'] == way)
 
-        def until(way, *states):
-            for _ in range(400):
-                if state(way)['state'] in states:
-                    return state(way)
-                time.sleep(.02)
-            self.fail(state(way))
+    def until(self, way, *states):
+        for _ in range(400):
+            if self.state(way)['state'] in states:
+                return self.state(way)
+            time.sleep(.02)
+        self.fail(self.state(way))
 
+    def test_change(self):
+        """A model that is a small change of another one needs the file of that one, and uses its small files."""
+        folder = Path(self.box.name)
+        root, change, scout = (folder / x for x in ('root.zdram', 'change.zdram', 'root.scout'))
+        m = hybrids.hybrid(root, 5, calm=True, text=synthetic.tokenizer(np.random.default_rng(6))[0], positions=2048)
+        hybrids.changes(change, root, m, size=1)
+        hybrids.scout(scout, root, m)
+        self.addCleanup(Shelf.others.clear)
+        Shelf.others.update({x.name.replace('.zdram', ''): x.read_bytes() for x in (root, change, scout)})
+        guess = {k: self.entry('root.scout')[k] for k in ('bytes', 'sha256', 'url')}
+        entries = [self.entry('change', of='root'), self.entry('root', scout=guess)]
+        for wrong in [entries[0]], [dict(entries[0], of='change')], [dict(entries[0], scout=guess), entries[1]]:
+            self.offer(wrong)
+            self.assertIn('damaged', self.run_get().stderr)
+        self.offer(entries)
+        small, large = entries[0]['bytes'], entries[1]['bytes']
+        # The program
+        r = subprocess.run([PROGRAM, 'info', 'change'], capture_output=True, text=True, env=self.env)
+        self.assertIn('zerodram get change', r.stderr)
+        r = self.run_get('change')
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, f'{self.models}/change.zdram'), r.stderr)
+        self.assertEqual(sorted(x.name for x in self.models.iterdir()), ['change.zdram', 'root.scout', 'root.zdram'])
+        # The server: both answer, each in its own way. If the other file leaves, this model cannot be used until it is back.
+        self.serve()
+        said = {}
+        for way in 'root', 'change':
+            self.json(dict(model=way + '.zdram'), '/engine')
+            now = self.get('/engine')
+            self.assertEqual((now['model']['file'], now['settings']['scout']), (way + '.zdram', True))
+            said[way] = self.json(self.ask('Hello', temperature=0, max_tokens=24))['choices'][0]['message']['content']
+        self.assertNotEqual(said['root'], said['change'])
+        self.assertEqual([self.state(w)['bytes'] for w in ('change', 'root')], [small, large])
+        self.json(dict(remove='root.zdram'), '/library')
+        self.assertIsNone(self.get('/engine')['model'])
+        now = self.state('change')
+        self.assertEqual((now['state'], now['bytes'], now['done'], now['ready'], now['scout']['state']), ('none', small + large, small, False, 'none'))
+        self.assertEqual(self.get('/engine/models')['models'], [])
+        Shelf.asked.clear()
+        self.json(dict(get='change'), '/library')
+        self.assertEqual(self.until('change', 'here', 'failed')['state'], 'here')
+        self.assertNotIn('change', {way for way, _ in Shelf.asked})
+        self.json(dict(model='change.zdram'), '/engine')
+        self.assertEqual(self.json(self.ask('Hello', temperature=0, max_tokens=24))['choices'][0]['message']['content'], said['change'])
+        self.json(dict(remove='change.zdram'), '/library')
+        self.assertEqual([self.state(w)['state'] for w in ('change', 'root')], ['none', 'here'])
+
+    def test_server(self):
+        p, state, until = self.serve(), self.state, self.until
         all = self.get('/library')
         self.assertEqual(all['folder'], str(self.models))
         self.assertEqual({m['state'] for m in all['models']}, {'none'})

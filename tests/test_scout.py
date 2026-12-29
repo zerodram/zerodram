@@ -19,6 +19,7 @@ import hybrids
 import synthetic
 import test_library
 import test_server
+import test_sieve
 import zerodram as zd
 from test_deep import text
 from test_engine import WAYS, largest_error, opened, same, tokens
@@ -147,11 +148,11 @@ class Scout(unittest.TestCase):
 
     def test_program(self):
         """The answers are the same with it. If all that counts is the last token it knows as much as the model, up to what is not
-        among its tokens."""
+        among its tokens: without chance it is right, and with it the server also tries what is worth its time only now and then."""
         for idle in False, True:
             more = dict(small=dict(vocab=1024), grams=0) if idle else {}
             a, _, _, _ = self.pair(f'program{idle}', idle=idle, seed=6, calm=True, text=text(6), **more)
-            tried = right = 0
+            tried, right = [0, 0], [0, 0]
             for i, q in enumerate(TEXT):
                 options = '--temperature', ('.8', '0')[i % 2], '--seed', str(i), '--top-k', '10'  # it looks at 16 tokens
                 want = self.answer(a, q, *options, '--no-scout')
@@ -160,11 +161,12 @@ class Scout(unittest.TestCase):
                     with self.subTest(idle=idle, question=q, limit=limit):
                         got = self.answer(a, q, *options, *limit)
                         self.assertEqual(*([r[k] for k in ('text', 'state', 'tokens')] for r in (got, want)))
-                        tried += got['drafted']
-                        right += got['drafted_right']
-            self.assertGreater(tried, 5)
+                        tried[i % 2] += got['drafted']
+                        right[i % 2] += got['drafted_right']
+            self.assertGreater(min(tried), 5)
             if idle:
-                self.assertGreater(right, tried * .8)
+                self.assertGreater(right[0], tried[0] * .5)
+                self.assertGreater(right[1], tried[1] * .95)
 
     def test_damaged(self):
         """The model answers without it, and says why."""
@@ -180,11 +182,13 @@ class Scout(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout)['text'], want['text'])
 
     def test_library(self):
-        """It comes with its model, and leaves with it. So does the file with which the model sees."""
+        """It comes with its model, and leaves with it. So do the file with which the model sees, and the one that finds likely words."""
         a, _, b, _ = self.pair('library', seed=6, calm=True, text=text(6))
         folder = Path(self.folder.name)
         eyes.eye(folder / 'c', a)
-        Shelf.files, Shelf.asked = dict(a=a.read_bytes(), b=b.read_bytes(), c=(folder / 'c').read_bytes()), []
+        with zd.Model(a, 2) as m:
+            test_sieve.make(folder / 'd', a, m, test_sieve.states(m, 1, 200))
+        Shelf.files, Shelf.asked = dict(a=a.read_bytes(), b=b.read_bytes(), c=(folder / 'c').read_bytes(), d=(folder / 'd').read_bytes()), []
         shelf = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Shelf)
         threading.Thread(target=shelf.serve_forever, daemon=True).start()
         self.addCleanup(shelf.server_close)
@@ -193,11 +197,11 @@ class Scout(unittest.TestCase):
                               sha256=hashlib.sha256(Shelf.files[k]).hexdigest())
         entry, env, models = dict(id='m', file='m.zdram', name='M', **file('a')), {}, folder / 'models'
         other = dict(url=f'http://localhost:{shelf.server_port}/b')  # it may come from another place
-        here = lambda: {p.name: p.read_bytes() for p in models.iterdir() if p.suffix in ('.zdram', '.scout', '.eyes')}
-        whole = {'m.zdram': Shelf.files['a'], 'm.scout': Shelf.files['b'], 'm.eyes': Shelf.files['c']}
+        here = lambda: {p.name: p.read_bytes() for p in models.iterdir() if p.suffix in ('.zdram', '.scout', '.sieve', '.eyes')}
+        whole = {'m.zdram': Shelf.files['a'], 'm.scout': Shelf.files['b'], 'm.sieve': Shelf.files['d'], 'm.eyes': Shelf.files['c']}
 
         def program(*words, **scout):
-            (folder / 'list.json').write_text(json.dumps(dict(models=[dict(entry, scout=file('b') | other | scout, eyes=file('c'))])))
+            (folder / 'list.json').write_text(json.dumps(dict(models=[dict(entry, scout=file('b') | other | scout, sieve=file('d'), eyes=file('c'))])))
             env.update(os.environ, ZERODRAM_MODELS=str(folder / 'list.json'), ZERODRAM_FOLDER=str(models))
             return subprocess.run([PROGRAM, *words], capture_output=True, text=True, env=env, timeout=60)
 
@@ -230,15 +234,15 @@ class Scout(unittest.TestCase):
                     break
                 except OSError:
                     time.sleep(.05)
-            state = lambda j: [x['state'] for m in j['models'] for x in (m, m['scout'], m['eyes'])]
-            self.assertEqual(state(Shop.get('/library')), ['here'] * 3)
+            state = lambda j: [x['state'] for m in j['models'] for x in (m, m['scout'], m['sieve'], m['eyes'])]
+            self.assertEqual(state(Shop.get('/library')), ['here'] * 4)
             Shop.json(dict(model='m.zdram'), '/engine')
             for _ in range(200):
                 if (now := Shop.get('/engine'))['model']:
                     break
                 time.sleep(.05)
-            self.assertTrue(now['settings']['scout'] and now['settings']['eyes'])
-            self.assertEqual(state(Shop.json(dict(remove='m.zdram'), '/library')), ['none'] * 3)
+            self.assertTrue(all(now['settings'][k] for k in ('scout', 'sieve', 'eyes')))
+            self.assertEqual(state(Shop.json(dict(remove='m.zdram'), '/library')), ['none'] * 4)
             self.assertEqual(here(), {})
         finally:
             p.terminate()

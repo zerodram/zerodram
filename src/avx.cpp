@@ -2,10 +2,11 @@
 // for AVX-512 with VNNI. All give the same numbers. The other kernels are those for 64-bit ARM, see x86.hpp.
 #if defined(__x86_64__)
 #include "fours.hpp"
-#include "grid.hpp"
+#include "joint.hpp"
 #include "lanes.hpp"
 #include "unroll.hpp"
 #include <cstring>
+#include <type_traits>
 #if defined(__AVX512VNNI__)
 #define LEVEL avx512
 #elif defined(__AVXVNNI__)
@@ -91,6 +92,7 @@ inline V size(V a) { return _mm512_abs_epi8(a); }
 // a with the sign of b. a is not -128, and it does not matter where b is 0.
 inline V sign(V a, V b) { return _mm512_mask_sub_epi8(a, _mm512_movepi8_mask(b), _mm512_setzero_si512(), a); }
 inline bool zero(V a) { return !_mm512_test_epi64_mask(a, a); }
+inline V flip(V a) { return _mm512_xor_si512(a, bytes(-128)); }
 inline V most(V a, V b) { return _mm512_max_epu8(a, b); }
 #else
 using V = __m256i;
@@ -135,6 +137,7 @@ inline void apart(const V* v, V* to) {
 inline V size(V a) { return _mm256_abs_epi8(a); }
 inline V sign(V a, V b) { return _mm256_sign_epi8(a, b); }
 inline bool zero(V a) { return _mm256_testz_si256(a, a); }
+inline V flip(V a) { return _mm256_xor_si256(a, bytes(-128)); }
 inline V most(V a, V b) { return _mm256_max_epu8(a, b); }
 #endif
 constexpr int W = sizeof(V) / 16,  // blocks at a time, one in every 128 bits
@@ -202,6 +205,25 @@ template <int B> inline __attribute__((always_inline)) void lanes(const uint8_t*
     }
 }
 
+// The same for blocks that may have all their bits.
+template <class Way, int B> inline __attribute__((always_inline)) void codes(const uint8_t* const* p, V* o, V* h) {
+    if constexpr (std::is_same_v<Way, Grid>)
+        lanes<B>(p, o, h);
+    else {
+        V v[B];
+        for (int i = 0; i < B; i++) {
+            v[i] = side(p, size_t(16 * i));
+            if constexpr (Way::turned(B)) v[i] = flip(v[i]);
+        }
+        spread<B>(v, o);
+        if constexpr (B > DIGIT)
+            for (int j = 0; j < 8; j++) {
+                h[j] = both(right<7>(o[j]), bytes(1));
+                o[j] = both(o[j], bytes(127));
+            }
+    }
+}
+
 // The three parts are sums of lanes with t = 2, with t = 3 and of second digits.
 inline void close(const __m256i (*sum)[4], uint32_t fix, int32_t* acc) {
     for (int j = 0; j < 4; j++) {
@@ -211,12 +233,12 @@ inline void close(const __m256i (*sum)[4], uint32_t fix, int32_t* acc) {
     }
 }
 
-void one(const Tree& t, int panel, const Row& x, int32_t* acc, int from, int to) {
+template <class Way> void one(const Tree& t, int panel, const Row& x, int32_t* acc, int from, int to) {
     static constexpr int8_t none[4] = {};
     V sum[3][8] = {};
     uint32_t fix = 0;
-    blocks(t, panel, [&]<int B, int T>(int first, const uint8_t* group, int n, const uint8_t* p) {
-        constexpr size_t S = 16 * (B - 1);
+    blocks<Way>(t, panel, [&]<int B, int T>(int first, const uint8_t* group, int n, const uint8_t* p) {
+        constexpr size_t S = size_t(16 * Way::vectors(B));
         const int8_t *y = x.x + 4 * first, *z = x.rest + 4 * first;
         const int32_t* all = x.sum + first;
         uint32_t s = 0;
@@ -237,7 +259,7 @@ void one(const Tree& t, int panel, const Row& x, int32_t* acc, int from, int to)
                     s += here ? uint32_t(all[g]) : 0;
                 }
                 V o[8], h[8];
-                lanes<B>(q, o, h);
+                codes<Way, B>(q, o, h);
                 const V v = words(u);
                 UNROLL
                 for (int j = 0; j < 8; j++) part[j] = add(part[j], o[j], v);
@@ -303,17 +325,13 @@ void use(const uint8_t* w, const uint8_t* group, int n, int first, const Row* x,
     }
 }
 
-void dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, int from, int to) {
-    if (rows == 1) {
-        one(t, panel, *x, acc, from, to);
-        return;
-    }
+template <class Way> void several(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, int from, int to) {
     constexpr int SOME = 64;
     alignas(64) int32_t sum[3][FEW][R];
     uint32_t fix[FEW] = {};
     for (auto& s : sum) std::memset(s, 0, size_t(rows) * sizeof s[0]);
-    blocks(t, panel, [&]<int B, int T>(int first, const uint8_t* group, int n, const uint8_t* p) {
-        constexpr size_t S = 16 * (B - 1);
+    blocks<Way>(t, panel, [&]<int B, int T>(int first, const uint8_t* group, int n, const uint8_t* p) {
+        constexpr size_t S = size_t(16 * Way::vectors(B));
         uint32_t all[2][FEW] = {}; // the second one is not used
         for (int b = 0; b < n; b += SOME) {
             alignas(64) uint8_t w[2][(SOME + W) * 128];
@@ -322,16 +340,16 @@ void dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, int fro
                 const uint8_t* q[W];
                 for (int j = 0; j < W; j++) q[j] = p + size_t(b + (i + j < c ? i + j : i)) * S;
                 V o[8], h[8];
-                lanes<B>(q, o, h);
-                const auto put = [&](const V* v, uint8_t* to) {
+                codes<Way, B>(q, o, h);
+                const auto put = [&](const V* v, uint8_t* into) {
                     V a[4], e[4];
                     apart(v, a);
                     apart(v + 4, e);
                     for (int j = 0; j < 4; j++) {
                         // AVX-512: the halves of block j. AVX2: the quarters of the blocks 0 and 1.
                         const int at = W == 4 ? 128 * j : 128 * (j / 2) + 32 * (j % 2);
-                        store(to + at, a[j]);
-                        store(to + at + 64, e[j]);
+                        store(into + at, a[j]);
+                        store(into + at + 64, e[j]);
                     }
                 };
                 put(o, w[0] + 128 * i);
@@ -360,6 +378,13 @@ void dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, int fro
         for (int i = 0; i < 3; i++) std::memcpy(own[i], sum[i][r], sizeof own[i]);
         close(own, fix[r], acc + R * r);
     }
+}
+
+void dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, int from, int to) {
+    if (rows == 1)
+        (t.joint ? one<Joint> : one<Grid>)(t, panel, *x, acc, from, to);
+    else
+        (t.joint ? several<Joint> : several<Grid>)(t, panel, rows, x, acc, from, to);
 }
 
 // Codes of 8 bits times signed weights. Blocks of zeros are left out. With 16-bit sums those with a weight beyond 64 take

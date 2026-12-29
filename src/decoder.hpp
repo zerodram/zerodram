@@ -64,7 +64,8 @@ struct Decoder {
         float* hidden;
         int place;                // in the cache, the same as pos if there are no branches
         const int* way = nullptr; // with branches: the places of the rows that it follows, and its own
-        float* state = nullptr;   // kind 4: where its state after the last layer goes. A scout starts from what is there
+        // Kind 4: where its state after the last layer goes. A scout starts from what is there. Kind 2: those after some layers, see note().
+        float* state = nullptr;
     };
 
     // A session whose rows do not simply follow each other. Its cache stays as it is. In every layer the records from
@@ -119,6 +120,17 @@ struct Decoder {
     float* shelf = nullptr;   // memory that nobody needs while the experts work, for so many rows of their results
     size_t shelves = 0;
 
+    // For guesses of several words at once: rows whose states after some layers are kept until the end of the pass.
+    struct Note {
+        zd_session* s;
+        int row, pos, branch; // branch: the number of the row in one with branches, or -1
+        float* state;
+    };
+    std::shared_ptr<const Flare> flare;
+    std::vector<Note> notes;
+    std::vector<float16_t> noted; // [notes][states][D]
+    int goal = 0;                 // the position where the text ends, if it needs several passes
+
     Decoder(zd_model& model, Scratch& s)
         : m(model),
           z(s),
@@ -134,7 +146,8 @@ struct Decoder {
           root(1.f / std::sqrt(float(hd))),
           slots(int(m.h.top) + m.shared),
           limit(m.d.limit),
-          bounded(m.h.ways & BOUNDED) {}
+          bounded(m.h.ways & BOUNDED),
+          flare(m.flare) {}
 
     // f(task, scratch). Small steps for one or two rows stay on this thread.
     template <class Fn> void each(int count, Fn&& f) {
@@ -148,6 +161,30 @@ struct Decoder {
     template <class Fn> void rows(Fn&& f) {
         const int s = direct ? 2 : R;
         each((n + s - 1) / s, [&](int g, Arena& a) { f(g * s, std::min(s, n - g * s), a); });
+    }
+
+    // The inputs of a product of a few rows, in two steps: how large they are, from `range`, and then the numbers from..from+count of
+    // these k, a multiple of 16. Different threads can take different ones.
+    Quant unit4[FEW];
+    void measure(int k) {
+        const Arena& to = z.arena[0];
+        for (int r = 0; r < n; r++) {
+            const size_t at = size_t(r) * size_t(k);
+            unit4[r] = quant(range[size_t(r)]);
+            scale[size_t(r)] = unit4[r].scale;
+            shift[size_t(r)] = 0;
+            few[r] = {reinterpret_cast<int8_t*>(to.codes + at), to.rest + at, to.xs + at / 4};
+        }
+    }
+    void code(int r, const float* v, int from, int count) {
+        const Row& to = few[r];
+        uint8_t* const o = reinterpret_cast<uint8_t*>(const_cast<int8_t*>(to.x)) + from;
+        (m.compact ? zd::encode<false> : zd::encode<true>)(v + from, o, size_t(count), unit4[r]);
+        if (copied) {
+            std::memcpy(raw.data() + size_t(r) * size_t(D) + from, o, size_t(count));
+            origin[r] = unit4[r].zero;
+        }
+        halve(o, count, unit4[r].zero, o, const_cast<int8_t*>(to.rest) + from, const_cast<int32_t*>(to.sum) + from / 4);
     }
 
     // Quantises the inputs of the next product. make(first row, rows, scratch, ranges) returns the values and sets
@@ -253,8 +290,12 @@ struct Decoder {
     static void token(const zd_model& m, int64_t id, float* y, const uint8_t* from = nullptr) {
         const int D = int(m.h.dim);
         alignas(16) int16_t e[8192];
-        const F u = vdupq_n_f32(m.first.t.panels ? m.column(m.first, int(m.seat[id]), e, from)
-                                                 : m.column(m.table, int(m.where[id]), e, from));
+        float by;
+        if (from || !m.recent.get(id, e, by)) {
+            by = m.first.t.panels ? m.column(m.first, int(m.seat[id]), e, from) : m.column(m.table, int(m.where[id]), e, from);
+            if (!from) m.recent.put(id, e, by);
+        }
+        const F u = vdupq_n_f32(by);
         const float* in = m.at<float>(m.h.input);
         for (int d = 0; d < D; d += 4)
             vst1q_f32(y + d, vmulq_f32(vcvtq_f32_s32(vmovl_s16(vld1_s16(e + d))), vmulq_f32(vld1q_f32(in + d), u)));
@@ -768,7 +809,7 @@ struct Decoder {
         if (!wrong.empty()) fail(wrong.c_str());
     }
 
-    Expert expert(const uint8_t* p) const { return {p, D, M, m.h.kind == 3, (m.h.ways & FOURS) != 0}; }
+    Expert expert(const uint8_t* p) const { return {p, D, M, m.h.kind == 3, m.h.ways}; }
 
     // The results of an expert for c rows, into a.sent.
     void chunk(const Expert& e, const User* u, int c, Arena& a) {
@@ -833,9 +874,11 @@ struct Decoder {
         }
     }
 
+    std::function<void()> meanwhile; // something else that one of the threads can do in couple()
+
     // A few rows: all threads share the panels of the experts. more: working space.
     void couple(uint8_t* more) {
-        constexpr int A1 = 8, A2 = 16; // panels of a task
+        constexpr int A1 = 8, A2 = 8; // panels of a task
         const int K = slots, N = n * K, P1 = 2 * M / R, P2 = D / R, T1 = (P1 + A1 - 1) / A1, T2 = (P2 + A2 - 1) / A2;
         float *units = reinterpret_cast<float*>(more), *out = units + size_t(N) * size_t(M);
         uint8_t* code = reinterpret_cast<uint8_t*>(out + size_t(N) * size_t(D));
@@ -878,7 +921,10 @@ struct Decoder {
                 live[size_t(i)].ends = T2;
                 here += m.store->ready(job[size_t(from + i)].expert);
             }
-            z.pool.run(count * (T1 + T2), [&](int task, int id) {
+            const int other = meanwhile && !from;
+            z.pool.run(other + count * (T1 + T2), [&](int task, int id) {
+                if (task < other) return meanwhile();
+                task -= other;
                 Arena& a = z.arena[size_t(id)];
                 // First both steps of all experts that are in memory, then one after the other.
                 int i, part;
@@ -965,11 +1011,16 @@ struct Decoder {
                 m.store->release(j.expert);
             }
         }
-        each(n, [&](int r, Arena&) {
-            float* o = x + size_t(r) * size_t(D);
-            for (int k = 0; k < K; k++) {
-                const float *y = from[r * K + k], s = share[r * K + k];
-                for (int d = 0; d < D && s; d += 4) vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vld1q_f32(y + d), s));
+        // The results lie in the caches of many cores, so these add them up together, too.
+        constexpr int SOME = 256;
+        z.pool.run((D + SOME - 1) / SOME, [&](int i, int) {
+            const int end = std::min(D, (i + 1) * SOME);
+            for (int r = 0; r < n; r++) {
+                float* o = x + size_t(r) * size_t(D);
+                for (int k = 0; k < K; k++) {
+                    const float *y = from[r * K + k], s = share[r * K + k];
+                    for (int d = i * SOME; d < end && s; d += 4) vst1q_f32(o + d, vfmaq_n_f32(vld1q_f32(o + d), vld1q_f32(y + d), s));
+                }
             }
         });
     }
@@ -1678,6 +1729,7 @@ struct Decoder {
             if (l + 1 == L && !total) results();
             onward(l, spill);
             if (!n) return;
+            note(l);
         }
         end();
     }
@@ -1795,8 +1847,60 @@ struct Decoder {
                 norm(last + size_t(r) * wide, m.at<float>(m.h.norm), o, 1, D, m.h.eps, &v);
     }
 
+    // Layer l has ended, and x has its results.
+    void note(int l) {
+        const int t = flare ? flare->state(l) : -1;
+        if (t < 0) return;
+        const size_t T = size_t(flare->h.states), one = size_t(D);
+        if (!t) {
+            notes.clear();
+            for (int r = 0, first = 0; r < n; r++) {
+                const Line& q = line[size_t(r)];
+                if (!r || line[size_t(r - 1)].s != q.s) first = r;
+                if (q.state || q.pos < Flare::FIRST || q.pos >= goal - Flare::LAST) notes.push_back({q.s, r, q.pos, q.way ? r - first : -1, q.state});
+            }
+            noted.resize(notes.size() * T * one);
+        }
+        z.pool.run(int(notes.size() + 7) / 8, [&](int i, int) {
+            for (size_t k = size_t(i) * 8; k < std::min(notes.size(), size_t(i + 1) * 8); k++) {
+                const float* const from = x + size_t(notes[k].row) * one;
+                float16_t* const to = noted.data() + (k * T + size_t(t)) * one;
+                for (size_t d = 0; d < one; d += 4) save(to + d, vld1q_f32(from + d));
+                if (notes[k].state) std::copy_n(from, one, notes[k].state + size_t(t) * one);
+            }
+        });
+    }
+
+    // After a pass: what the next guesses need of its rows.
+    void recall() {
+        if (notes.empty()) return;
+        const size_t one = flare->record();
+        std::vector<int> position;
+        for (const Note& o : notes) position.push_back(o.pos);
+        std::vector<float16_t> record(notes.size() * one);
+        flare->learn(z.pool, noted.data(), position.data(), int(notes.size()), record.data());
+        for (size_t i = 0; i < notes.size(); i++) {
+            const Note& o = notes[i];
+            if (!o.s->trace) o.s->trace = std::make_unique<Flare::Past>();
+            Flare::Past& past = *o.s->trace;
+            const float16_t* const from = &record[i * one];
+            if (o.branch < 0)
+                flare->put(past, o.pos, from);
+            else {
+                if (past.tried.size() < size_t(o.branch + 1) * one) past.tried.resize(size_t(o.branch + 1) * one);
+                std::copy_n(from, one, &past.tried[size_t(o.branch) * one]);
+            }
+        }
+        notes.clear();
+    }
+
     // Runs the pass for the rows in line. Rows of a session follow each other.
     void go(const int32_t* cancel) {
+        through(cancel);
+        recall();
+    }
+
+    void through(const int32_t* cancel) {
         if (m.card) return graphics(cancel);
         int far = 0;
         for (auto& i : line) far = std::max(far, i.pos + 1);
@@ -1924,7 +2028,10 @@ struct Decoder {
         return all;
     }
 
-    void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel) {
+    // states: those of the last `wanted` tokens, see note().
+    void append(zd_session& s, const int64_t* ids, int count, float* hidden, const int32_t* cancel, float* states = nullptr, int wanted = 0) {
+        goal = s.n + count + int(s.soon.size());
+        const auto state = [&](int i) { return i < count - wanted ? nullptr : states + size_t(i - (count - wanted)) * m.state(); };
         // Ends with a panel of cache rows, except for the last one.
         int bound = count; // so many may go together on the neural engine
         for (int at = 0, c; at < count; at += c) {
@@ -1933,7 +2040,7 @@ struct Decoder {
             c = std::min((many ? many : m.batch) - (s.n + at) % R, count - at);
             line.clear();
             for (int i = at; i < at + c; i++)
-                line.push_back({&s, s.n + i, ids[i], i == count - 1 ? hidden : nullptr, s.n + i});
+                line.push_back({&s, s.n + i, ids[i], i == count - 1 ? hidden : nullptr, s.n + i, nullptr, state(i)});
             try {
                 go(cancel);
             } catch (const Bridge::Full&) {
@@ -1943,11 +2050,11 @@ struct Decoder {
         }
     }
 
-    // parent: see zd_run_tree, or null.
-    void lanes(const zd_lane* v, const int32_t* parent, int count) {
+    // parent: see zd_run_tree, or null. states: see zd_run_states, or null.
+    void lanes(const zd_lane* v, const int32_t* parent, int count, float* const* states = nullptr) {
         for (int i = 0, k = 0; i < count; i++) {
             k = i && v[i - 1].session == v[i].session ? k + 1 : 0;
-            line.push_back({v[i].session, v[i].session->n + k, v[i].token, v[i].hidden, v[i].session->n + k});
+            line.push_back({v[i].session, v[i].session->n + k, v[i].token, v[i].hidden, v[i].session->n + k, nullptr, states ? states[i] : nullptr});
         }
         if (parent)
             for (int i = 0, e; i < count; i = e) {
@@ -1977,6 +2084,8 @@ struct Decoder {
 
     // Appends rows of the last pass with branches, whose keys and values are known.
     void keep(zd_session& s, const int32_t* row, int rows) {
+        if (flare && s.trace && !s.trace->tried.empty())
+            for (int i = 0; i < rows; i++) flare->put(*s.trace, s.n + i, &s.trace->tried[size_t(row[i]) * flare->record()]);
         for (int i = 0; i < rows; i++) line.push_back({&s, s.n + i, 0, nullptr, s.n + i});
         count();
         const size_t all = size_t(n) * size_t(width) * 4, step = size_t(2 * G * HD);

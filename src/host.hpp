@@ -14,6 +14,7 @@ struct Settings {
     bool learn = true;                  // see ZD_LEARN
     bool neural = true;                 // see ZD_NEURAL
     bool scout = true;                  // the file MODEL.scout beside MODEL.zdram guesses for it, see zd_scout
+    bool sieve = true;                  // the file MODEL.sieve beside MODEL.zdram finds likely words quickly, see zd_sieve
     bool eyes = true;                   // the file MODEL.eyes beside MODEL.zdram lets it see pictures, see zd_eye
     int power = 0;                      // see zd_power
     Scheduler::Limits limits;
@@ -32,6 +33,7 @@ struct Host {
 
     Settings settings; // the limit is the one that is used
     bool chosen = false; // nobody has asked for the limit, but the file is large
+    int64_t easy = 0;    // so much memory it takes besides, while nobody else needs it, see zd_ease
     std::string name;  // of the file, without .zdram
     int64_t least = 0; // the smallest possible limit
     double opening = 0; // seconds

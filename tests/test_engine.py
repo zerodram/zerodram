@@ -15,7 +15,7 @@ import numpy as np
 import synthetic
 import zerodram as zd
 from zerodram.convert import read_compact, write_compact
-from zerodram.large import BOUNDED, FOURS, RAW
+from zerodram.large import BOUNDED, FOURS, JOINT, RAW
 
 VOCAB = 1024
 
@@ -269,7 +269,7 @@ class Engine(Tools):
                     self.assertTrue(ok, 'splits')
                     want = want or got
                     self.assertEqual([i for i, (a, b) in enumerate(zip(got, want)) if a != b], [])
-                    packed = synthetic.PACKED and m.experts > 0 and not shape.get('ways', 0) & synthetic.FOURS
+                    packed = synthetic.PACKED and m.experts > 0 and not shape.get('ways', 0) & (FOURS | JOINT)
                     self.assertEqual(m.stats()['weights_held'] > 0, memory > 0 or packed)
                     if memory != 1:
                         self.selections(m, h)
@@ -332,7 +332,8 @@ class Engine(Tools):
         """Large models: a single layer agrees closely, with several an input can be rounded to the other side."""
         for seed, shape in enumerate((dict(experts=0), dict(kv=2, heads=4, two=False), dict(head=64, heads=6, kv=3, share=.2),
                                       dict(head=64, heads=6, kv=3, ways=RAW | BOUNDED | FOURS, window=16), dict(ways=RAW, window=7),
-                                      dict(ways=BOUNDED, two=False), dict(ways=FOURS))):
+                                      dict(ways=BOUNDED, two=False), dict(ways=FOURS), dict(ways=RAW | BOUNDED | JOINT), dict(ways=JOINT),
+                                      dict(ways=RAW | FOURS | JOINT))):
             for layers, most in ((1, 1e-3), (3, .04)):
                 path, ids = self.model('large', seed=seed, layers=layers, calm=True, **shape), tokens(seed, 40)
                 reference = synthetic.LargeReference(self.source)
@@ -615,6 +616,42 @@ class Engine(Tools):
             time.sleep(.3)
             work()
             waits(lambda n: n > .1 * size)
+        self.assertLess(wired() - before, 1 << 20)
+
+    @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only then the buffer consists of pages of the file')
+    def test_ease(self):
+        """A part of the limit is only for memory that nobody else needs: that goes first, and macOS can take it at any time."""
+        press, ids = zd.core.library().zd_press, tokens(8, 60)
+        path = self.model('large', seed=91, dim=512, hidden=1024, experts=32, layers=2)
+        size = os.path.getsize(path)
+        with zd.Model(path, 1) as m, m.session(100) as s:
+            want = s.append(ids)
+            with self.assertRaisesRegex(zd.Error, 'not pages of a file'):  # no limit, so there is no buffer
+                m.ease(1)
+        with zd.Model(path, 2, 0, 1) as m:
+            least = m.stats()['least']
+        before = wired()
+        with zd.Model(path, 2, 0, least + .8 * size) as m, m.session(100) as s:
+            m.ease(.4 * size)
+
+            def work():
+                s.rewind(0)
+                self.assertTrue(same(s.append(ids), want))
+                return m.stats()['weights_held']
+            whole = work()
+            for _ in range(60):
+                press(0, 1100)
+                work()
+            time.sleep(.3)
+            self.assertEqual(work(), whole)  # all of it is in use
+            for _ in range(200):
+                own = wired() - before
+                if own > .3 * size:
+                    break
+                time.sleep(.01)
+            self.assertTrue(.3 * size < own < .6 * size, own / size)  # but it holds only its own part, and not .85
+            press(1 << 30, 1100)
+            self.assertAlmostEqual((whole - work()) / size, .4, delta=.02)
         self.assertLess(wired() - before, 1 << 20)
 
     def test_histories_under_pressure(self):

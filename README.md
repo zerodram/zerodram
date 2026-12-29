@@ -3,8 +3,8 @@
 Large language models on computers with little memory. *([Italiano](README.it.md))*
 
 **Qwen4 35B, a chat model with 35 billion weights, in 4 GB of memory, or in 2. DeepSeek V4 Flash, with 284 billion, in 4 GB.** On your own
-computer, without a graphics card, without the internet after the download. On a MacBook Air, Qwen4 writes 36 tokens per second in 8 GB, 17 in 4 GB
-and 5.5 in 2 GB, or about 20 in long answers with the chip kept near 60 °C, and it reads a document of 50 pages in less than a minute. It also sees
+computer, without a graphics card, without the internet after the download. On a MacBook Air, Qwen4 writes 42 tokens per second in 8 GB, 18 in 4 GB
+and 5.5 in 2 GB, or about 28 in long answers with the chip kept near 60 °C, and it reads a document of 50 pages in less than a minute. It also sees
 photos, charts, drawings and the figures in a PDF, and a chat can have a million tokens. DeepSeek V4 is slow in so little memory: 1.3 tokens per second in 8 GB.
 
 **[App for the Mac](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)** ·
@@ -21,13 +21,12 @@ is less than 5 MB of C++ without dependencies.
 | model | weights | file | runs with | good for |
 | --- | --- | --- | --- | --- |
 | [**Qwen4 35B**](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM) | 35 billion | 17.8 GB | 1 GB, better 6 to 8 | new: sees pictures, thinks first or answers at once, and long texts hardly slow it down |
+| [**Swift Qwen4 35B**](https://huggingface.co/dgjy/Swift-Qwen4-35B-A3B-ZeroDRAM) by UkisAI | 35 billion | 51 MB more, beside Qwen4 | as Qwen4 35B | the same model, trained further to need fewer words for its thoughts |
 | [**DeepSeek V4 Flash**](https://huggingface.co/dgjy/DeepSeek-V4-Flash-0731-ZeroDRAM) | 284 billion | 114 GB, or 104 | 4 GB, better 64 or more | the hardest questions, with patience or a lot of memory |
 | [**gpt-oss 20B**](https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 11.5 GB | 1 GB, better 8 | reasoning, mathematics and code. Hardly different from the original, and quick with 8 GB |
 | [**Qwen3 30B**](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30.5 billion | 10.7 GB | 1 GB, better 4 to 8 | almost everything, in many languages. The quickest of the large ones and a smaller download: a good start |
 | [**DeepSeek R1 8B**](https://huggingface.co/dgjy/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM) | 8.2 billion | 3.6 GB | 4 GB | thinks before it answers: mathematics, logic |
 | [**Nemotron Cascade 8B**](https://huggingface.co/dgjy/Nemotron-Cascade-8B-ZeroDRAM) by NVIDIA | 8.2 billion | 4.3 GB | 5 GB | the same, and can also answer at once |
-| [**SmolLM2 360M**](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) | 362 million | 235 MB | 9 MB | trying the program in a minute, simple English |
-| [**SmolLM2 135M**](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) | 135 million | 83 MB | 7 MB | very small devices |
 
 They are the original models, compressed for this program. [How close they are to the originals](#how-close-to-the-original).
 
@@ -64,8 +63,8 @@ what to search for, the page asks DuckDuckGo or Wikipedia, opens the best result
 its sources. The search engine and these sites see the search and your address, and nothing else of the chat.
 
 **A cool Mac.** On a notebook the app keeps the chip at 55 to 60 °C. Only the first ten seconds of an answer may be hotter, up to 75 °C. It asks the sensors, and uses as many fast and slow cores as that allows,
-without pauses. A MacBook Air without a fan then writes 33 tokens per second with Qwen4 35B at first and about 20 in long answers. At full power it is
-37, at 77 °C ([power and heat](docs/results.md#power-and-heat)). In the panel you can also choose *full* or *cool*, in the terminal with `--power`. The answers are the same.
+without pauses. A MacBook Air without a fan then writes 39 tokens per second with Qwen4 35B at first and about 28 in long answers. At full power it was
+37 with Qwen4 and version 3.6.1, at 77 °C ([power and heat](docs/results.md#power-and-heat)). In the panel you can also choose *full* or *cool*, in the terminal with `--power`. The answers are the same.
 
 **Little room on the disk.** With `--disk MB`, or the size that you choose in the page, only the experts of a large model that you use most stay
 on the disk. The others come from the network when an answer needs them, so it is the same answer. And DeepSeek V4 can have 104 instead
@@ -79,24 +78,24 @@ chat is. Behind it is what takes the room, and a button to compress at once. [Ho
 
 ## How much memory, how fast
 
-Qwen4 35B on a MacBook Air (M4, 16 GB, no fan), at full power:
+Qwen4 35B on a MacBook Air (M4, 16 GB, no fan), with automatic power as in the app:
 
 | limit | memory it takes | tokens per second | first token after | read from the SSD per token |
 | --- | --- | --- | --- | --- |
-| 8 GB | 8.0 GB | 34 to 38, mostly 36 | 0.4 to 1.0 s | 29 MB |
-| 6 GB | 6.0 GB | 29 | 1.2 s | 54 MB |
-| 4 GB | 4.0 GB | 17 | 1.6 s | 114 MB |
-| 3 GB | 3.1 GB | 12 | 1.7 s | 180 MB |
+| 8 GB | 8.0 GB | 40 to 46, mostly 42 | 0.5 to 1.0 s | 31 MB |
+| 6 GB | 5.9 GB | 32 | 1.3 s | 59 MB |
+| 4 GB | 4.0 GB | 18 | 1.6 s | 126 MB |
+| 3 GB | 3.0 GB | 12 | 1.7 s | 192 MB |
 | 2 GB | 2.1 GB | 5.5 | 1.7 s | 401 MB |
 | 1 GB | 1.2 GB | 1.5 | 2.3 s | 1405 MB |
 
-A server that stays open answers eight questions, in version 3.6.1, and in 3.0 with the two smallest limits. The memory is what the computer gets back when the program ends, with everything: weights,
+A server that stays open answers eight questions, in version 3.8.1, and in 3.0 at full power with the two smallest limits. The memory is what the computer gets back when the program ends, with everything: weights,
 conversations, tokenizer, program. The Activity Monitor shows less, because macOS does not count the experts in memory for the program:
 they are pages of the file. If other programs need memory, ZeroDRAM gives some of its own back and gets slower. While another program read
 large files at 2 GB per second, as a backup may do, Qwen4 wrote 7 tokens per second with 8 GB, and Qwen3 30B 16 to 31.
 
 **It guesses its own next words.** Beside Qwen4 lies a small file, 240 MB, with a layer of the original network that guesses the next token from what the model has just
-thought, trained further with answers of the smaller model: three of four guesses are right. The model checks every guess, two or more tokens in one pass, so the answers stay the same. With 8 GB that is 36 tokens per second instead of 29, with 6 GB 29 instead of 25
+thought, trained further with answers of the smaller model: three of four guesses are right. The model checks every guess, two or more tokens in one pass, so the answers stay the same. In version 3.6.1 that was 36 tokens per second instead of 29 with 8 GB, and 29 instead of 25 with 6
 ([measured](docs/results.md#qwen4-35b)). With 4 GB or less the SSD decides, and it hardly helps.
 
 **Long texts are read on the neural engine** of Macs with an Apple chip, from macOS 15 on. It multiplies five times as fast as the processor, and a
@@ -132,11 +131,11 @@ Qwen3 30B on the same computer:
 | 2 GB | 2.0 GB | 6.9 | 1.8 s | 304 MB |
 | 1 GB | 1.0 GB | 2.9 | 1.9 s | 694 MB |
 
-gpt-oss 20B on the same computer, with version 3.3. Its experts are large, so it is quick with 8 GB and slow with less:
+gpt-oss 20B on the same computer, with version 3.8.1 for 8 GB and 3.3 for less. Its experts are large, so it is quick with 8 GB and slow with less:
 
 | limit | memory it takes | tokens per second | first token after | read from the SSD per token |
 | --- | --- | --- | --- | --- |
-| 8 GB | 8.0 GB | 17 to 36 | 0.5 to 1.2 s | 38 MB |
+| 8 GB | 7.9 GB | 19 to 44, mostly 34 | 0.5 to 1.6 s | 48 MB |
 | 6 GB | 5.9 GB | 8 to 23 | 1.1 to 1.8 s | 134 MB |
 | 4 GB | 4.0 GB | 4 to 9 | 1.5 to 2.1 s | 458 MB |
 
@@ -147,7 +146,7 @@ took 0.75 seconds with a limit of 24 GB, and 0.23 with the whole file in memory.
 The 8B models have no experts: every token needs all weights. So they are quick only with a limit as large as their file, and otherwise about
 as fast as the disk reads the rest of it.
 
-**Small models.** SmolLM2-135M chats with a peak of 6.6 MB for the whole process, at 54 tokens per second, or without a limit at 770.
+**Small models.** [SmolLM2-135M](https://huggingface.co/dgjy/SmolLM2-ZeroDRAM) chats with a peak of 6.6 MB for the whole process, at 54 tokens per second, or without a limit at 770.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/memory-dark.svg">
@@ -223,7 +222,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   the file again and again, conversations stay in a temporary file, encrypted with a key
                   that exists only in memory. Models with experts use it only when the limit has no more room.
                   Without a limit the system keeps the weight file in its cache, or half of the memory of the
-                  computer is used if the file is larger than that
+                  computer is used if the file is larger than that. On a Mac a bit more then, while it is free
 --ram-only        with --memory: conversations stay in memory, on top of the limit
 --gpu             large models: an NVIDIA GPU computes, with the same results. --gpu=1: the second one. With Qwen4 and
                   DeepSeek V4 it has the experts that are used most, and the processor computes the others
@@ -254,6 +253,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   no pauses, and the answers are the same
 --no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
                   less time. This leaves it out
+--no-sieve        a file MODEL.sieve beside MODEL.zdram finds the likely words quickly. This leaves it out
 --no-eyes         a file MODEL.eyes beside MODEL.zdram lets it see pictures. This leaves it out
 --image FILE      run and chat: a picture that the question is about, for models with this file. It can come more than once. On a Mac all
                   usual formats, on other computers those that ImageMagick knows, and PPM

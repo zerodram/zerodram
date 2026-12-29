@@ -18,7 +18,7 @@ from .convert import DIGEST, FIRST, HEADER, LAYER, MAGIC, File, halves, lift, ne
 from .core import Error, last_error, library
 
 VERSION = {2: 7, 3: 8, 4: 9}
-RAW, BOUNDED, FOURS, SINKS = 1, 2, 4, 8  # how layers can differ from the others of kind 2, format 10: see Ways in src/model.hpp
+RAW, BOUNDED, FOURS, SINKS, JOINT = 1, 2, 4, 8, 16  # how layers can differ from the others of kind 2, format 10: see Ways in src/model.hpp
 STEEP, BOUND = 1.702, 7  # BOUNDED: units are g*sigmoid(STEEP*g)*(u+1) with g up to BOUND and u between -BOUND and BOUND
 MORE = '4q' + 'q2f' + '2q' + 'fI'  # what the header has after that of format 5
 DEEP_MORE = '<2q4f2q4i2f4i'  # and what it has in files of kind 3
@@ -38,18 +38,18 @@ def checksum(b):
     return library().zd_checksum(b.ctypes.data, b.size)
 
 
-def blocks(w, kind, numbers, start=0):
+def blocks(w, kind, numbers, start=0, joint=False):
     """Packs a matrix [inputs, columns] of numbers t*(2y+1), 0 in blocks of zeros. kind [inputs/4, columns/32]: the
     bits of y, plus 16 if t is 3. numbers [panels, bytes]: what lies before every panel. start: where the bytes will
-    be. Returns them, and the places of the panels in units of 16 bytes."""
+    be. joint: the blocks are those of src/joint.hpp. Returns the bytes, and the places of the panels in units of 16 bytes."""
     w, kind, numbers = (np.ascontiguousarray(a, t) for a, t in ((w, '<i2'), (kind, 'u1'), (numbers, 'u1')))
     k, n = w.shape
     need(kind.shape == (k // 4, n // 32) and len(numbers) == n // 32, 'wrong shape')
     lead = numbers.shape[1]
     out = np.empty(int((kind > 0).sum()) * 192 + n // 32 * (lead + 64 * (k // 1024 + 1)), 'u1')
     at = np.empty(n // 32, '<u4')
-    size = library().zd_blocks(w.ctypes.data, kind.ctypes.data, k, n, numbers.ctypes.data, lead, start, out.ctypes.data,
-                               at.ctypes.data)
+    pack = library().zd_joints if joint else library().zd_blocks
+    size = pack(w.ctypes.data, kind.ctypes.data, k, n, numbers.ctypes.data, lead, start, out.ctypes.data, at.ctypes.data)
     need(size >= 0, 'weights out of range')
     return out[:size], at
 
@@ -112,11 +112,11 @@ def wide(l):
     return l | dict(m=m, nq=np.asarray(l['nq'], 'd') * up, nk=np.asarray(l['nk'], 'd') / up)
 
 
-def expert(gate, down, mean):
+def expert(gate, down, mean, joint=False):
     """The bytes of an expert. gate, down: (numbers, kind, scale, bias) as for `blocks`, with a scale and a bias per
     column. If kind is a pair it has the code and the power for `fours`, and the numbers are not needed. With BOUNDED the mean
     must be 0. The columns of gate: 16 for gates, 16 for what they multiply, and so on. mean: is subtracted from the hidden
-    units. In files of kind 3 the factors of the hidden units follow."""
+    units. In files of kind 3 the factors of the hidden units follow. joint: as for `blocks`; a matrix for `fours` is then marked."""
     up, units, parts, places = lift(mean), [], [], []
     if len(mean) < len(gate[2]):
         gate = gated(up, gate)
@@ -124,8 +124,8 @@ def expert(gate, down, mean):
     at = top = (16 + 2 * len(mean) + 4 * ((len(gate[2]) + len(down[2])) // 32) + 15) // 16 * 16
     for w, kind, scale, bias in (gate, down):
         (c, u), (b, v) = halves(scale), halves(bias)
-        units.append((u, v))
-        data, place = fours(*kind, side(c, b), at) if isinstance(kind, tuple) else blocks(w, kind, side(c, b), at)
+        units.append((-u if joint and isinstance(kind, tuple) else u, v))
+        data, place = fours(*kind, side(c, b), at) if isinstance(kind, tuple) else blocks(w, kind, side(c, b), at, joint)
         parts.append(data)
         places.append(place)
         at += len(data)
@@ -443,7 +443,7 @@ def repack(source, target, packed=True, jobs=4):
     kind, storage, layers, dim, hidden, size = *h[2:7], h[11]
     count, far, directory = layers * (more[1] + (kind > 2)), more[3], more[8]
     need(h[0] == MAGIC and kind > 1 and count, 'this is not a model with experts')
-    need(h[1] != 10 or not more[-1] & FOURS, 'the experts of this model are as small as they get')
+    need(h[1] != 10 or not more[-1] & (FOURS | JOINT), 'the experts of this model are as small as they get')
     old = np.frombuffer(os.pread(a, 16 * count, directory), [('at', '<i8'), ('bytes', '<u4'), ('check', '<u4')])
     if same and storage and os.path.exists(notes):  # perhaps only the last step is missing
         with Journal(notes, size, count) as journal:
@@ -598,6 +598,43 @@ def write_eye(path, e, model):
         whole = lambda digest: (head + digest).ljust(-(-len(head + digest) // 8) * 8, b'\0') + rest
         f.seek(0)
         f.write(whole(hashlib.sha256(whole(bytes(32))).digest()))
+
+
+def write_thin(path, model, parts):
+    """What makes a fine-tuned model of the hybrid one in the file `model`, which must lie beside the new file then: see src/thin.hpp. parts: for
+    every layer two times (D, U, base), or None if nothing changes. Its matrix M for queries, keys, values and gates becomes M + D @ U, with D
+    [inputs, rank] and U [rank, outputs], and its results get base [rank] @ U in addition. The second one belongs to the results of the layer.
+    The inputs are those of the file, whose units are not always those that write_large has got, see `lift`."""
+    with open(model, 'rb') as f:
+        head = f.read(4096)
+    layers, digest = struct.unpack_from('<q', head, 32)[0], head[DIGEST:DIGEST + 32]
+    need(head[:8] == MAGIC and struct.unpack_from('<q', head, 16)[0] == 4 and len(parts) == layers, 'this is not the model that has been changed')
+    name = Path(model).name.encode()
+    need(len(name) < 64, 'the name of the model is too long')
+    entry, data, at = [], [], -(-(256 + 2 * layers * 40) // 64) * 64
+    start = at
+
+    def put(x, kind):
+        nonlocal at
+        b, here = np.ascontiguousarray(x).astype(kind).tobytes(), at
+        data.append(b.ljust(-(-len(b) // 64) * 64, b'\0'))
+        at += len(data[-1])
+        return here
+
+    for part in (p for layer in parts for p in layer):
+        if part is None:
+            entry.append(struct.pack('<4i3q', *[0] * 7))
+            continue
+        D, U, base = part
+        (k, r), n = D.shape, U.shape[1]
+        need(U.shape[0] == r == len(base) and k % 4 == r % 32 == n % 32 == 0, 'these changes do not fit into a file')
+        d, u = (np.array([lift(v) for v in x]) for x in (D.T, U))  # every direction has units of its own
+        D, U = D * d, U * u[:, None]
+        entry.append(struct.pack('<4i3q', k, r, n, 0, put([1 / (d * u), np.asarray(base, 'd') / u], '<f4'), put(D.T.reshape(-1, 32, k).swapaxes(1, 2), '<f2'),
+                                 put(U.reshape(r, -1, 32).swapaxes(0, 1), '<f2')))
+    rest = (name.ljust(64, b'\0').ljust(256 - 88, b'\0') + b''.join(entry)).ljust(start - 88, b'\0') + b''.join(data)
+    front = struct.pack('<8s2q32s', b'ZDTHIN01', at, layers, digest)
+    Path(path).write_bytes(front + hashlib.sha256(front + bytes(32) + rest).digest() + rest)
 
 
 def finish(path, far):

@@ -3,6 +3,26 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.8.1
+
+* **Qwen4 writes 11 to 24% faster**: 42 tokens per second instead of 34 with eight questions one after the other in the app's server, automatic power, no fan, and 42 instead of 37.5 with eight others. The answers are the same, word for word. It comes from many small things:
+  * To choose a word, a program looks at all 248,320 of them. A small file beside the model now says which ones have a chance: 0.5 milliseconds instead of 3. The scores of these words come from
+    the same table as before, so nothing else changes. [How it works](docs/selection.md).
+  * The threads wait less for each other between the steps of a pass, and nothing is read twice.
+  * A guess costs less, as the network that guesses finds likely words with the same small file.
+  * If the computer has memory that nobody uses, the experts take some of it, and give it back at the first sign that another program needs it.
+* **Long answers slow down less.** Qwen4 wrote 1,500 tokens near 60 °C with 39 tokens per second in the first ten seconds and 27 to 30 after that. In version 3.6.1 it was 33 and about 20.
+* **The first word is there 0.1 to 0.3 seconds after Enter**, before it was 0.3 to 1.3. The model reads your question word by word while you write it. If you pause at its end, it takes a twentieth of a second.
+* **gpt-oss 20B: 34 tokens per second instead of 28** with a limit of 8 GB and eight questions one after the other. It chooses words with a small file like the one of Qwen4, and the threads wait less for each other. It also takes some of the memory that nobody uses.
+* **Swift Qwen4**: UkisAI has trained Qwen4 further so that it needs fewer words for its thoughts. This changes only a few matrices, each by the product of two thin ones, so the file has 51 megabytes and uses the one of Qwen4.
+  In 12 questions with thoughts both models had all 12 right, and this one thought 21% less and was done 18% sooner. [The format](docs/format.md#a-model-that-is-another-one-plus-little) is for all models that somebody trains that way.
+* **A question about a long text in another language** gets its first word sooner. The page looks for other words for it while you are still writing: after 6 seconds instead of 8.5 with an English book of 250 pages and an Italian question.
+* A request to the server whose beginning is just being read by another one waits for that instead of reading it again.
+* **Not in the app yet, a network that guesses for gpt-oss.** The engine can use DFlare by Tencent, which fills up to three places at once. 3 of 4 first guesses are right, where the text written before gave at most 4 of 10. But it reads so much for every guess that
+  answers take as long as without it. [What it costs](docs/scout.md#what-it-costs-and-what-it-brings).
+* **Not in the app, a lighter gpt-oss** with 8.5 GB and 64 tokens per second. It talks well, but of 16 small programs it wrote 4 that work, and the exact file 16. [What went wrong](docs/large.md#a-lighter-file-that-cannot-program).
+* The two SmolLM2 are no longer in the list of the app. Their files stay on Hugging Face.
+
 ## 3.8.0
 
 * **Conversations of a million tokens with Qwen4**, about 1,900 pages, four times as many as before, with the same weight file and in the same memory. Only the index of a long conversation stays in memory, 0.5

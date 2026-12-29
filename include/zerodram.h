@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define ZD_VERSION "3.8.0"
+#define ZD_VERSION "3.8.1"
 
 typedef struct zd_model zd_model;
 typedef struct zd_session zd_session;
@@ -135,9 +135,28 @@ int zd_run(const zd_lane*, int n);
    first lane has the parent -2 gets its lanes appended as by zd_run. */
 int zd_run_tree(const zd_lane*, const int32_t* parent, int n);
 
+/* On a Mac: `bytes` of the memory limit are only for memory that nobody else needs. There the engine keeps pages of the weight file with
+   experts, which it gives back at the first sign that another program needs memory, and which the system can take at any time. What the
+   engine holds for itself stays below the rest of the limit. Right after zd_open. It fails if this computer or this file has no such pages. */
+int zd_ease(zd_model*, int64_t bytes);
+
 /* Models of kind 4 can see with a small file beside them, their eye. It stays on the disk, and what it needs while it works comes from
    the memory of the experts. Nobody else uses the model during zd_eye. */
 int zd_eye(zd_model*, const char* file);
+
+/* A small file beside a large model has a rough copy of its token table. With it zd_select finds the likely words for sampling (exact = 0,
+   k <= 64) after a look at a seventh of the table. They have the same scores as without it. The file stays in memory, clean pages that the
+   system does not count for this program. Nobody else uses the model during zd_sieve. */
+int zd_sieve(zd_model*, const char* file);
+
+/* A small file beside a model of kind 2 that guesses several tokens at once, from what the model has thought of those before them. It
+   stays in memory like that of zd_sieve. From then on the sessions keep what it needs, 4 MB each. Nobody else uses the model during
+   zd_flare. */
+int zd_flare(zd_model*, const char* file);
+
+/* What it says about the `count` tokens after this one, which follows the history of the session but is not appended: hidden [count][dim],
+   for zd_select. The session does not change, and the branches of zd_run_tree stay. The file has a limit for count, often 3. */
+int zd_ahead(zd_session*, int64_t token, int count, float* hidden);
 
 /* Shows a picture to a model with an eye: rgb [height][width][3]. Its parts take the places of tokens in a conversation, size[0] rows
    with size[1] of them each: as many as its details need, 256 or more if it is not small, and `most` of them at most. most = 0: 1024.
@@ -150,7 +169,8 @@ int zd_see(zd_model*, const uint8_t* rgb, int height, int width, int most, int* 
 
 /* The same for a picture that another eye has seen: vectors [rows * columns][dim] in place of those of the token table. */
 int zd_picture(zd_model*, int rows, int columns, const float* vectors, int64_t* ids);
-/* And what the model has got: the vectors of the picture whose first token has this number. */
+/* And what the model has got: the vectors of the picture whose first token has this number. With the number of a token of the table: its
+   vector there, for models of kind 2. */
 int zd_seen(zd_model*, int64_t id, float* vectors);
 
 /* A small file beside a model of kind 4 that guesses the token after the next one: a scout. Its sessions start every token from the
@@ -159,8 +179,8 @@ int zd_seen(zd_model*, int64_t id, float* vectors);
    zd_open. The model stays open until its scout is closed. */
 zd_model* zd_scout(const char* file, zd_model* model, int flags, int64_t memory);
 
-/* zd_run_tree and zd_append with states. states[i]: where that of lane i goes, or NULL. For a scout: the state that the lane starts
-   from. If the lane has a result, that after the scout's own layer replaces it: with the token that was guessed, the next lane can
+/* zd_run_tree and zd_append with states. states[i]: where that of lane i goes, or NULL. After zd_flare: those after the layers that its
+   file names, one after the other. For a scout: the state that the lane starts from. If the lane has a result, that after the scout's own layer replaces it: with the token that was guessed, the next lane can
    start from this one. zd_append_states keeps those of the last `count` tokens, one after the other. */
 int zd_run_states(const zd_lane*, const int32_t* parent, float* const* states, int n);
 int zd_append_states(zd_session*, const int64_t* tokens, int n, int domain, float* hidden, float* states, int count,
@@ -212,11 +232,16 @@ int zd_names(const zd_model*, uint32_t* token, float* scale);
 int zd_unfold(zd_model*, int layer, int matrix, int16_t* out);
 /* Used by the compressor, see src/round.cpp. */
 void zd_round(float* w, int k, int n, const float* u, const float* a, const float* c, int threads, int16_t* q);
+void zd_settle(float* w, int k, int n, const float* u, const float* c, float price, int least, int most, int joint, int threads, int16_t* q,
+               uint8_t* kind);
 /* Used by the converter, see src/pack.cpp. */
 int64_t zd_pack(const int16_t* w, int k, int n, int flags, int top, const uint8_t* lengths, const uint8_t* classes,
                 const uint8_t* side, int lead, int64_t base, uint8_t* out, void* dir, int64_t* counts);
 /* The same for large models, see src/grid.cpp. */
 int64_t zd_blocks(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead, int64_t from,
+                  uint8_t* out, uint32_t* at);
+/* The same for the blocks of src/joint.hpp. */
+int64_t zd_joints(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead, int64_t from,
                   uint8_t* out, uint32_t* at);
 /* Packs an expert of a large model (pack 1) or unpacks it (0), see src/tight.hpp. dim, hidden, sized: its shape, and whether its
    hidden units have factors. Returns the bytes of the result, which are at most `room`, or -1. */

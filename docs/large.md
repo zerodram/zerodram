@@ -101,7 +101,11 @@ time, even with a temperature of 0. That is why the option is off unless somebod
 [`bench/prefer.py`](../bench/prefer.py) makes this table.
 
 Without `--memory`, a file that is larger than half of the memory of the computer gets a limit of that half. `--memory 0` maps the file
-and leaves everything to the system.
+and leaves everything to the system. On a Mac a file with experts that has at most 70 percent of the size of the memory, such as gpt-oss-20b with
+16 GB, also uses memory that is free: up to another quarter, always less than half of what is free at the moment, and nothing if less than a sixteenth of the
+memory is free. These are pages of the weight file that the system can take at any time, and at the first sign that another program needs memory the
+engine gives all of them back. With 0.4 GB more a word of gpt-oss-20b had to read 2.3 experts from the disk instead of 3.1. When the engine took more than that,
+the system began to pack the memory of the other programs, which makes a computer slow. So it does not.
 
 ## Lighter copies
 
@@ -271,6 +275,23 @@ processor makes the table in the same time.
   sees only the last 128 tokens.
 * **Thoughts are messages of their own**, in another channel. The engine shows them like those of other models. With `--think`, or "think" in
   the page, the model thinks as long as with OpenAI's setting *medium*, otherwise it answers at once.
+
+### A lighter file that cannot program
+
+We made a second file with 8.5 GB in place of 11.5, `gpt-oss-20b-fast.zdram`. All of it fits into the memory of a computer with 16 GB, and it answers with 64 tokens per second where the exact file has 34. **The app does not
+offer it, since it writes wrong programs.** It is worth telling why, because our first measurements did not show it.
+
+* **How it was made.** For 96,000 words of conversations that the model had written itself, on 184 subjects, we calculated how the chances of the next word change with the result of every expert. An error was weighed with that,
+  and every expert got the bits that it needed for the same harm. 343 of the 768 experts stayed as they are, the other 425 have 2 bits per weight, and the attention has about 5 in place of 8.
+* **What we measured first.** In 23 other conversations the divergence from the original was 0.052, and the most likely word was the same in 93 of 100 cases. In 700 questions of MMLU, answered with one letter, it had 67.7% right, the original 70.3%.
+* **What we measured last.** 16 small tasks in Python, and every program was run. The exact file had 16 right, the lighter one 4, and 5 with short thoughts. In programs its divergence is 0.26, ten times as much as in talk (0.025).
+* **Why.** Experts have subjects. 235 of the 768 work nearly only for code: two thirds of what code asks goes to them, and 5% of what talk asks. Few of the 184 conversations had code in them, so errors in these experts seemed to do no harm, and they
+  became the coarsest of all, with 2.1 bits, while those for talk kept 3.9. The average over the texts of the test had just as little code in it, and an exam with letters asks for none.
+
+So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. A lighter file with more code in its texts is what we work on next. Raw results:
+[gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
+
+### The first file
 
 A first file, 2% smaller, had a divergence of 0.10 in conversations. Nearly all of that had two causes, and both are worth a look in other models, too:
 

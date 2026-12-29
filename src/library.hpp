@@ -16,10 +16,13 @@ struct Offer {
     std::string about;              // a sentence in English
     int64_t bytes = 0;
     int64_t experts = 0; // 0: it needs its whole file
+    std::string of;      // the id of the model that this one changes, see thin.hpp. It needs that one, too
     std::string card;    // the whole entry of the catalogue, as JSON without the braces
-    // Small files that come with the model and leave with it: one makes it faster, see zd_scout, and one lets it see, see zd_eye.
-    std::shared_ptr<const Offer> scout{}, eyes{};
-    std::array<const Offer*, 2> others() const { return {scout.get(), eyes.get()}; } // null: there is none
+    // Small files that come with the model and leave with it. Two make it faster, see zd_scout and zd_sieve, and one lets it see, see
+    // zd_eye. A model that changes another one uses those of that one.
+    static constexpr const char* OTHERS[] = {"scout", "sieve", "eyes"};
+    std::shared_ptr<const Offer> scout{}, sieve{}, eyes{};
+    std::array<const Offer*, 3> others() const { return {scout.get(), sieve.get(), eyes.get()}; } // null: there is none
 };
 
 class Library {
@@ -28,7 +31,7 @@ public:
 
     struct Now {
         State state = NONE;
-        int64_t done = 0;
+        int64_t bytes = 0, done = 0; // of the file. If another model is missing that it changes: of both
         double speed = 0; // bytes per second
         bool dry = false; // the network is away. It tries again and again
         std::string error;
@@ -45,7 +48,7 @@ public:
     explicit Library(std::string folder);
     ~Library(); // stops the downloads. What has arrived stays, and the next time goes on from there
 
-    // Begins a download, or goes on with it, and with those of its small files. disk: at most so many bytes of the file stay on the disk. 0: all of them, or as
+    // Begins a download, or goes on with it, with those of its small files, and with the one of the model that it changes. disk: at most so many bytes of the file stay on the disk. 0: all of them, or as
     // many as there is room for. With a limit, a complete file loses the experts that are used least; nobody may have it
     // open. Throws std::invalid_argument if there is no such model.
     void get(const std::string& id, int64_t disk = 0);
@@ -69,6 +72,7 @@ public:
     static std::string size(int64_t bytes); // "10.7 GB"
 
 private:
+    Now own(const Offer&); // only of its own file
     void begin(const Offer&, int64_t disk);
     void end(const std::string& file);
 

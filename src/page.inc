@@ -368,7 +368,7 @@ const WORDS = {
     model: 'Model', models: 'Models', none: 'No model is open', opening: 'Opening the model', opens: 'Opening {0}', inside: '{0} weights in a file of {1}', lazy: 'Only what is needed comes into memory, the rest waits on the disk', slow: 'The first answer is the slowest one', seek: 'Looking for the right experts', asked: 'Reading the question', search: 'Looking for the right passages', memory: 'Memory of the program',
     of: 'of {0}', limit: 'Limit', automatic: 'Automatic', nolimit: 'no limit', least: 'least {0}', fits: 'With this memory limit a conversation can have {0} tokens. A higher limit allows longer ones.', most: 'all, {0}', close: 'Close', parameters: 'Weights', file: 'File', experts: 'Experts in memory',
     maphint: 'Every row is a layer, every cell an expert. Lit: in memory. Bright: just used.', cell: 'Layer {0}, expert {1}: {2}', here: 'in memory', away: 'on the disk',
-    rate: 'Tokens per second', precise: 'more precise', fast: 'faster', trade: 'Precision or speed', tradehint: 'Faster: it mostly uses the group of experts that is in memory already and waits less for the disk. Answers can change a bit.', kept: 'Chats in memory', filed: 'Chats on the disk, encrypted', returned: 'Left to other programs', hits: 'Found in memory',
+    rate: 'Tokens per second', precise: 'more precise', fast: 'faster', trade: 'Precision or speed', tradehint: 'Faster: it mostly uses the group of experts that is in memory already and waits less for the disk. Answers can change a bit.', kept: 'Chats in memory', filed: 'Chats on the disk, encrypted', returned: 'Left to other programs', besides: 'Free memory used besides', hits: 'Found in memory',
     read: 'Read from the disk', guesses: 'Right guesses', context: 'Longest conversation', kernels: 'Kernels', licence: 'Licence', origin: 'Original', threads: 'Threads', others: 'For other programs', othershint: 'Programs that know the interface of OpenAI can use the open model at this address.',
     fixed: 'Other computers can reach this server, so its settings are fixed.', busy: 'Possible when no answer is being written.', offline: 'The server does not answer.', system: 'Instruction for the model',
     temperature: 'Temperature', nucleus: 'Top p', candidates: 'Top k', length: 'Longest answer (tokens, empty: no limit)', emoji: 'Emojis in the answers', seed: 'Seed (empty: random)', save: 'Save', key: 'Key of this server', keyhint: 'This server asks for a key.',
@@ -398,7 +398,8 @@ const WORDS = {
     already: 'You can use it already. What is missing comes when it is needed, so it is slow until the download is complete.',
     swift: 'One more small file ({0}) lets this model write faster, with the same answers.', swiftly: 'The file that makes it faster: {0} of {1}',
     sight: 'With one more small file ({0}) this model can see pictures.', sightly: 'The file for seeing pictures: {0} of {1}',
-    needs: '{0} on the disk · works from {1} of memory, {2} is better',
+    needs: '{0} on the disk · works from {1} of memory, {2} is better', beside: 'only {0} more on the disk beside {1} · works from {2} of memory, {3} is better',
+    needed: 'These need it, too, and will not work without it: {0}.',
     begin: 'Choose your first model',
     beginhint: 'It is downloaded once. From then on everything works without the internet.',
     mine: 'Other files in this folder',
@@ -449,7 +450,7 @@ const WORDS = {
     model: 'Modello', models: 'Modelli', none: 'Nessun modello aperto', opening: 'Apro il modello', opens: 'Apro {0}', inside: '{0} di pesi in un file di {1}', lazy: 'In memoria entra solo quello che serve, il resto aspetta sul disco', slow: 'La prima risposta è la più lenta', seek: 'Cerco gli esperti giusti', asked: 'Leggo la domanda', search: 'Cerco i passi giusti nel file', memory: 'Memoria del programma',
     of: 'di {0}', limit: 'Limite', automatic: 'Automatico', nolimit: 'nessun limite', least: 'minimo {0}', fits: 'Con questo limite di memoria una conversazione può avere {0} token. Un limite più alto ne permette di più lunghe.', most: 'tutta, {0}', close: 'Chiudi', parameters: 'Pesi', file: 'File', experts: 'Esperti in memoria',
     maphint: 'Ogni riga è uno strato, ogni cella un esperto. Accesa: in memoria. Brillante: appena usata.', cell: 'Strato {0}, esperto {1}: {2}', here: 'in memoria', away: 'sul disco',
-    rate: 'Token al secondo', precise: 'più preciso', fast: 'più veloce', trade: 'Precisione o velocità', tradehint: 'Più veloce: usa soprattutto il gruppo di esperti già in memoria e aspetta meno il disco. Le risposte possono cambiare un po’.', kept: 'Chat in memoria', filed: 'Chat sul disco, cifrate', returned: 'Lasciata agli altri programmi', hits: 'Trovati in memoria',
+    rate: 'Token al secondo', precise: 'più preciso', fast: 'più veloce', trade: 'Precisione o velocità', tradehint: 'Più veloce: usa soprattutto il gruppo di esperti già in memoria e aspetta meno il disco. Le risposte possono cambiare un po’.', kept: 'Chat in memoria', filed: 'Chat sul disco, cifrate', returned: 'Lasciata agli altri programmi', besides: 'Memoria libera usata in più', hits: 'Trovati in memoria',
     read: 'Letti dal disco', guesses: 'Previsioni giuste', context: 'Conversazione più lunga', kernels: 'Istruzioni', licence: 'Licenza', origin: 'Originale', threads: 'Thread', others: 'Per altri programmi', othershint: 'I programmi che conoscono l\'interfaccia di OpenAI possono usare il modello aperto a questo indirizzo.',
     fixed: 'Altri computer possono raggiungere questo server, quindi le sue impostazioni sono bloccate.', busy: 'Possibile quando nessuna risposta è in corso.', offline: 'Il server non risponde.', system: 'Istruzioni per il modello',
     temperature: 'Temperatura', nucleus: 'Top p', candidates: 'Top k', length: 'Risposta più lunga (token, vuoto: senza limite)', emoji: 'Emoji nelle risposte', seed: 'Seme (vuoto: casuale)', save: 'Salva', key: 'Chiave di questo server', keyhint: 'Questo server chiede una chiave.',
@@ -479,7 +480,8 @@ const WORDS = {
     already: 'Puoi già usarlo. Quello che manca arriva quando serve, quindi è lento finché non è completo.',
     swift: 'Un altro piccolo file ({0}) fa scrivere questo modello più in fretta, con le stesse risposte.', swiftly: 'Il file che lo rende più veloce: {0} di {1}',
     sight: 'Con un altro piccolo file ({0}) questo modello può vedere le immagini.', sightly: 'Il file per vedere le immagini: {0} di {1}',
-    needs: '{0} sul disco · funziona da {1} di memoria, meglio con {2}',
+    needs: '{0} sul disco · funziona da {1} di memoria, meglio con {2}', beside: 'solo altri {0} sul disco accanto a {1} · funziona da {2} di memoria, meglio con {3}',
+    needed: 'Serve anche a questi, che senza non funzionano: {0}.',
     begin: 'Scegli il tuo primo modello',
     beginhint: 'Si scarica una volta sola. Da quel momento funziona tutto senza internet.',
     mine: 'Altri file in questa cartella',
@@ -1061,7 +1063,8 @@ const stem = w => w.slice(0, STEM), stems = s => spelled(s).map(stem);
 const VAGUE = new Set(stems('a document file book text page chapter summary summarise overview about what which who how tell explain content main points give this that these from with the and for are does ' +
   'documento libro testo pagina capitolo riassunto riassumi contenuto parla dice spiega spiegami punti quali quale cosa come chi questo questa questi degli delle della dello nella sono per con che una ' +
   'why when where can could would should does did has have had was were will its their there between into than then please ' +
-  'perche quando dove quanto quanti quante puo puoi possono era erano hai hanno del dei dal dalla dai nel nei negli nelle sul sulla sui sugli sulle alla allo agli alle tra fra gli sua suo loro non piu anche fammi dimmi elenca descrivi vuol dire significa'));
+  'perche quando dove quanto quanti quante puo puoi possono era erano hai hanno del dei dal dalla dai nel nei negli nelle sul sulla sui sugli sulle alla allo agli alle tra fra gli sua suo loro non piu anche fammi dimmi elenca descrivi vuol dire significa ' +
+  'faccio fare facendo fanno all dall nell uno senza trovare capire capisco bisogna dovrebbe devo deve devono viene vengono essere quel quella quelli quelle quello ogni altro altra altri altre molto molti poi quindi allora ancora sempre solo ora cosi invece mentre'));
 const telling = s => [...new Set(spelled(s).filter(w => !VAGUE.has(stem(w))))]; // the other words
 const words = f => (f.list || []).filter(Boolean).map(([, s]) => s).join('\n\n');
 const looks = new WeakMap(); // f.sight -> its section
@@ -1549,18 +1552,31 @@ const again = async (files, text, parts) => { // unless most of the best ones ar
   return held.size && load(left) < .4 * load(best) ? [] : left.map(p => ({...p, best: true, again: true}));
 };
 // Other words for a question if the files have hardly any of its own: the model knows some for the same thing, and those of another language.
-async function synonyms(x, n, all, least, signal) { // least: fewer words are not worth it
+// It is asked while the question is still being written, and once more only if that becomes another one. guess: {words: for these, stop, more}.
+async function synonyms(x, n, all, least, signal, me) { // least: fewer words are not worth it. me: while somebody writes. Then null: too early
   const words = [...new Set(telling(n.text).map(stem))], list = all.flatMap(passages);
   await index(list);
   if (words.length < least || engine.model.thoughts === 'own' || words.filter(w => list.some(p => p.count.has(w))).length > words.length / 3) return '';
-  try {
-    const last = path(x, n.up).filter(o => o.role === 'user' && !o.hidden).at(-1)?.text, r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `A text begins like this:\n"""\n${entire(all[0]).slice(0, 600)}\n"""\n\n${last ? `A question about it was: ${last.slice(0, 300)}\n\nThe next question` : 'A question about it'
-      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, signal);
-    return ' ' + (await r.json()).choices[0].message.content;
-  } catch {
-    signal.throwIfAborted();
-    return '';
+  const at = me || (early?.x === x ? early : {});
+  if (!at.guess || words.filter(w => at.guess.words.includes(w)).length < .75 * words.length) {
+    if (me && words.length < 3 && Date.now() - typed < 900 && !/[.?!]\s*$/.test(n.text)) return null;
+    if (me && (me.guesses = (me.guesses || 0) + 1) > 3) return '';
+    at.guess?.stop.abort();
+    const last = path(x, n.up).filter(o => o.role === 'user' && !o.hidden).at(-1)?.text, own = at.guess = {words, stop: new AbortController()};
+    own.more = call('/v1/chat/completions', {messages: [{role: 'user', content: `A text begins like this:\n"""\n${entire(all[0]).slice(0, 600)}\n"""\n\n${last ? `A question about it was: ${last.slice(0, 300)}\n\nThe next question` : 'A question about it'
+      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.stop.signal)
+      .then(async r => ' ' + (await r.json()).choices[0].message.content).catch(() => {
+        if (at.guess === own) at.guess = null;
+        return '';
+      });
   }
+  const {stop, more} = at.guess;
+  return new Promise((done, fail) => {
+    const left = () => (me || stop.abort(), fail(signal.reason)); // what somebody still writes may need it at once
+    if (signal.aborted) left();
+    signal.addEventListener('abort', left, {once: true});
+    more.then(done);
+  });
 }
 async function seek(x, n, signal) { // what else of the files and of the old messages goes with a question
   if (n.look) { // the pages of an earlier question
@@ -1588,7 +1604,7 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
   else {
     const more = await synonyms(x, n, all, 1, signal);
     const most = Math.min(PASSAGES, .3 * engine.settings.context, room);
-    if (most > 200 && !satisfied(all, n.text, have, parts)) parts.push(...(await extracts(all, n.text + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
+    if (most > 200 && !satisfied(all, n.text, have, parts, more)) parts.push(...(await extracts(all, n.text + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
   }
   if (!aim && !n.portion && endless(all) && left <= room) parts.push(...await again(all, n.text + await synonyms(x, n, all, 2, signal), parts));
   if (eyes() && (depicts(n.text) || own.some(scant))) await leaf(x, n, parts, signal);
@@ -1599,9 +1615,9 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
   delete n.seek;
 }
 // Has the model most of the best passages for a question, from what was read while it was written, and something about every word of it?
-function satisfied(files, text, have, parts) {
+function satisfied(files, text, have, parts, more = '') { // more: other words for the same
   if (!parts.some(p => p.best)) return false;
-  const best = pick(files, text, PASSAGES), read = best.map(({file, ids}) => ({file, ids: ids.filter(id => have.get(file)?.has(id))}));
+  const best = pick(files, text + more, PASSAGES), read = best.map(({file, ids}) => ({file, ids: ids.filter(id => have.get(file)?.has(id))}));
   if (load(read) < (text.match(PAGES) ? 1 : .6) * load(best)) return false;
   const all = files.flatMap(passages), own = files.flatMap(f => passages(f).filter(p => have.get(f)?.has(p.id)));
   return stems(text).every(w => VAGUE.has(w) || own.some(p => p.count.has(w)) || !all.some(p => p.count.has(w)));
@@ -1910,11 +1926,13 @@ async function count(x, at = x.at) {
 let early = null; // {x, up, parts: what it has read of the files for the next message, run: what it is reading, rate: tokens per second}
 const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, settings.system]);
 const covers = (text, e) => text.startsWith(e.text.slice(0, -3)); // all but "}]
+const needed = (text, run, me) => run.parts.length === me.parts.length && text.startsWith(run.draft || ''); // it reads only the chat and the beginning of this question
 const hurried = text => { // the words of a question that is being written, if they say something already
   const words = [...new Set(stems(/[\p{L}\p{N}]$/u.test(text) && Date.now() - typed < 400 ? text.replace(/[\p{L}\p{N}]+$/u, '') : text))].filter(w => !VAGUE.has(w));
   return (words.length > 1 || words.length && Date.now() - typed > 900) && !wish(text) ? words.join() : '';
 };
-let typed = 0;
+let typed = 0, pace = 150; // when the last letter came, and the usual time between two, in ms
+const quiet = () => Math.min(900, Math.max(300, 2.5 * pace)); // after so long a question may be complete
 const TINY = 600; // letters that the model reads at once anyway
 const long = messages => JSON.stringify(messages).length > TINY || messages.some(m => area(m.content));
 const along = run => run?.progress ? Math.max(0, Math.min(1, 1 - (run.progress.total - run.progress.done) / Math.max(1, run.size))) : 0; // how much of what is new, 0 to 1
@@ -1923,6 +1941,7 @@ function foresee() {
   const id = placed(talk), mine = files.filter(usable), known = p => !p.file || mine.includes(p.file) || !files.includes(p.file) && early.old.includes(p.file);
   if (early?.id !== id || !early.parts.every(known) || early.run && !early.run.parts.every(known)) {
     early?.run?.stop.abort();
+    early?.guess?.stop.abort();
     early = {id, x: talk, up: talk.at, old: books(talk, talk.at), rate: early?.rate, words: '', parts: early?.id === id ? early.parts.filter(known) : []};
   }
   const me = early, run = me.run;
@@ -1954,12 +1973,14 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
     me.words = words;
     await Promise.all(mine.map(f => !f.ready && f.end && enough(f, text, f, 1.5, run.stop.signal)));
     await index(all.flatMap(passages));
-    if (open.length && !satisfied(all, text, have, me.parts)) parts = (await extracts(all, text, Math.min(PASSAGES, room, .3 * engine.settings.context), {later: me.parts.length > 0 || !mine.length, given: have})).map(p => ({...p, best: true}));
-    if (!open.length && endless(all)) parts.push(...await again(all, text, me.parts));
+    const other = open.length || endless(all) ? await synonyms(x, {text, up}, all, open.length ? 1 : 2, run.stop.signal, me) : '', more = other || '';
+    if (open.length && !satisfied(all, text, have, me.parts, more)) parts = (await extracts(all, text + more, Math.min(PASSAGES, room, .3 * engine.settings.context), {later: me.parts.length > 0 || !mine.length, given: have})).map(p => ({...p, best: true}));
+    if (!open.length && endless(all)) parts.push(...await again(all, text + more, me.parts));
     parts.push(...await recall(gone, text, few, new Set([...back, ...me.parts.flatMap(p => p.earlier ? p.keys : [])])));
     run.best = parts.length > 0;
     me.rounds = (me.rounds || 0) + run.best;
-    me.again = true;
+    me.again = run.best || other !== null;
+    if (other === null) me.words = ''; // the words are not enough yet. After the next one, or in a moment
   }
   const next = open.filter(({f, p}) => p.s < firm(f));
   const busy = heavy(open) > 2 * BLOCK && text.trim() && Date.now() - typed < 2500 && !wish(text); // a block would only be in the way of the passages for these words
@@ -1974,11 +1995,13 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
     run.block = parts.length > 0;
     run.last = heavy(open) <= load(parts) || room - load(parts) < .2 * BLOCK;
   }
-  // A long text that somebody has pasted, if nothing can come before it any more.
+  // The question itself, as far as it is written, if nothing can come before it any more. Its last word may still grow. After a pause it may be complete.
   let draft = '';
   if (!parts.length && !open.length && !gone.length && !settings.web && (mine.length ? mine.every(f => f.ready) : !all.length)) {
-    const whole = $('text').value.trimStart(), end = Math.max(whole.lastIndexOf(' '), whole.lastIndexOf('\n')), known = me.draft && whole.startsWith(me.draft) ? me.draft.length : 0;
-    if (end - known > 600) draft = whole.slice(0, end);
+    const whole = $('text').value.trimStart(), late = endless(all), ends = Date.now() - typed > quiet() - 20 && !late, end = ends ? whole.length : Math.max(whole.lastIndexOf(' '), whole.lastIndexOf('\n'), 0);
+    const now = whole.slice(0, end).trimEnd(), known = me.draft && now.startsWith(me.draft) ? me.draft.length : 0;
+    if (now.length - known > (late ? 600 : 0) || ends && now && me.ends !== now) draft = now;
+    run.ends = ends && draft;
   }
   if (run.stop.signal.aborted || !parts.length && me.read && !draft) return;
   run.parts = [...me.parts, ...parts];
@@ -1989,24 +2012,25 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   await visible(x, up, false, run.stop.signal);
   const talked = () => [...history(x, up), {role: 'user', content: papers(run.parts, !draft) + draft}];
   run.text = JSON.stringify(talked());
-  if (parts.length || long(talked())) {
+  if (parts.length || draft || long(talked())) {
     tell();
     awake();
     run.start = performance.now();
     const r = await remembered(x, up, run.stop.signal, () => {
       const messages = talked();
       run.text = JSON.stringify(messages);
-      return call('/v1/chat/completions', {messages, continue_final_message: true, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...(!shelve && {store: false}), ...effort()}, run.stop.signal);
+      return call('/v1/chat/completions', {messages, continue_final_message: !run.ends, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...(!shelve && {store: false}), ...effort()}, run.stop.signal);
     });
     for await (const j of events(r)) if (j.progress) (run.progress = j.progress, run.show ? run.show() : tell());
     if (run.size - past > .5 * BLOCK) me.rate = (run.size - past) / (performance.now() - run.start) * 1000;
   }
   me.parts = run.parts;
   if (shelve) me.shelved = far;
-  if (draft) me.draft = draft;
+  if (draft) (me.draft = draft, me.ends = run.ends);
   me.read = me.again = true;
 }
 async function catchUp(text, me, n) { // waits for the rest if the question begins like this
+  early?.guess?.stop.abort(); // nobody needs it any more
   const run = early?.run;
   if (!run) return;
   if (!run.text || !covers(text, run)) return run.stop.abort();
@@ -2094,7 +2118,7 @@ async function answer(x, up, first, more) { // more: this answer goes on
     if (n.problem || next(x) || n.halt) return;
     const go = up.up && spilt(n) && settings.press;
     if (!go && !n.cut && onward(x, up, n)) return;
-    count(x).catch(() => {}).then(() => live.size || pressing ? 0 : go ? further(x, up, n) : (tend(x), books(x, x.at).length && foresee()));
+    count(x).catch(() => {}).then(() => live.size || pressing ? 0 : go ? further(x, up, n) : (tend(x), (books(x, x.at).length || $('text').value.trim()) && foresee()));
   });
   return wait;
 }
@@ -2150,7 +2174,7 @@ function send() {
   // needed from the beginning.
   const ours = early?.x === talk && early.id === placed(talk), text = $('text').value.trimStart();
   const need = ({parts, draft = ''}) => lacks(same.size ? [...same.keys()] : early.old, text, seen(talk, talk.at, parts), parts) + tokens(text.slice(text.startsWith(draft) ? draft.length : 0)) + 20;
-  const soon = ours && run?.text && lefts(run) + lasts(need(run)) < lasts(need(early) + (early.read ? 0 : total(talk, talk.at))), read = ours ? soon ? run.parts : early.parts : [];
+  const soon = ours && run?.text && (needed(text, run, early) || lefts(run) + lasts(need(run)) < lasts(need(early) + (early.read ? 0 : total(talk, talk.at)))), read = ours ? soon ? run.parts : early.parts : [];
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
   for (const [f, copy] of same) {
@@ -2465,41 +2489,48 @@ const known = file => stock?.models.find(m => m.file === file);
 const title = file => known(file)?.name || (engine?.model?.file === file && engine.model.note?.source) || file.replace(/\.zdram$/, '');
 const moving = m => m.state === 'loading' || m.state === 'checking';
 const goal = m => m.limit ? Math.min(m.limit, m.bytes) : m.bytes; // how much of it will be on the disk
+const EXTRAS = {swift: ['scout', 'sieve'], sight: ['eyes']}, extras = m => Object.values(EXTRAS).flat().map(k => m?.[k]).filter(Boolean); // small files that make a model faster, and that let it see
+function absent(m, word) { // those that are not here yet, as if they were one
+  const all = EXTRAS[word].map(k => m[k]).filter(o => o && o.state !== 'here'), sum = k => all.reduce((n, o) => n + o[k], 0);
+  return all.length && {bytes: sum('bytes'), done: sum('done'), state: all.some(moving) ? 'loading' : all.some(o => o.state === 'part') ? 'part' : '', error: all.find(o => o.error)?.error};
+}
 async function restock() {
   clearTimeout(restock.timer);
   try {
     const [a, b] = await Promise.all(['/library', '/engine/models'].map(async p => (await call(p)).json())), before = stock;
-    const sign = s => s && JSON.stringify([s.models.map(m => [m.state, m.error, startable(m), m.scout?.state, m.eyes?.state]), s.files]);
+    const sign = s => s && JSON.stringify([s.models.map(m => [m.state, m.error, startable(m), extras(m).map(o => o.state)]), s.files]);
     const place = f => a.models.findIndex(m => m.file === f.file) >>> 0; // those of the list first
     stock = {...a, files: b.models.sort((x, y) => place(x) - place(y))};
     if (sign(before) !== sign(stock)) shopping() || !engine?.model && !path(talk).length ? draw() : panel(false);
     progress();
     if (!before && engine && !engine.model && !engine.opening && !engine.fixed && b.models.some(f => f.file === settings.model)) use(settings.model); // as last time
-    const fresh = before && a.models.find(m => m.state === 'here' && before.models.some(o => o.id === m.id && moving(o)));
+    const done = before ? a.models.filter(m => m.state === 'here' && before.models.some(o => o.id === m.id && moving(o))) : [], fresh = done.find(m => m.of) || done[0]; // that one has brought the other one
     if (fresh) app?.postMessage('ready');
     if (fresh && engine && !engine.model && !engine.opening) use(fresh.file); // the first one
     else if (fresh?.copy && fresh.file === engine?.model?.file) change({model: fresh.file}); // another file is there now
-    if (before) pair.due = a.models.find(m => ['scout', 'eyes'].some(k => m[k]?.state === 'here' && before.models.some(o => o.id === m.id && o[k]?.state !== 'here')))?.file || pair.due;
+    const more = before ? a.models.filter(m => extras(m).some((o, i) => o.state === 'here' && before.models.some(b => b.id === m.id && extras(b)[i]?.state !== 'here'))).map(m => m.file) : [];
+    pair.due = more.includes(engine?.model?.file) ? engine.model.file : more[0] || pair.due;
     pair();
     awake();
   } catch {}
-  const quick = stock?.models.some(m => moving(m) || [m.scout, m.eyes].some(o => o && moving(o)));
+  const quick = stock?.models.some(m => moving(m) || extras(m).some(moving));
   if (quick || shopping()) restock.timer = setTimeout(restock, quick ? 700 : 4000);
 }
-function pair() { // a file that makes a model faster, or lets it see, has arrived: the engine opens both once nobody writes
+function pair() { // a file that makes a model faster, or lets it see, has arrived: the engine opens all of them once nobody writes
   if (!pair.due || pair.due !== engine?.model?.file || live.size || pressing || early?.run) return;
-  if ([known(pair.due)?.scout, known(pair.due)?.eyes].some(o => o && moving(o))) return; // the other one is still coming
+  if (extras(known(pair.due)).some(moving)) return; // another one is still coming
   pair.due = null;
   change({model: engine.model.file});
 }
+const root = m => m.of && stock.models.find(x => x.id === m.of); // the model that this one changes a little, and needs
 const advised = () => stock.models.find(m => m.good <= (engine?.computer?.memory || 8e9) * .75 && (m.state === 'here' || stock.free < 0 || stock.free + m.done > m.bytes));
 const clock = s => s < 90 ? number(Math.ceil(s)) + ' s' : s < 5400 ? number(Math.round(s / 60)) + ' min' : number(s / 3600, 1) + ' h';
 function progress() {
   const all = stock.models.filter(moving);
   for (const m of stock.models) {
-    for (const [k, word] of [['scout', 'swiftly'], ['eyes', 'sightly']]) {
-      const line = m[k] && moving(m[k]) && document.querySelector(`[data-id="${CSS.escape(m.id)}"] .${k}`);
-      if (line) line.textContent = t(word, bytes(m[k].done), bytes(m[k].bytes));
+    for (const word in EXTRAS) {
+      const o = absent(m, word), line = o && moving(o) && document.querySelector(`[data-id="${CSS.escape(m.id)}"] .${word}`);
+      if (line) line.textContent = t(word + 'ly', bytes(o.done), bytes(o.bytes));
     }
   }
   if (files.some(f => f.picture)) buttons();
@@ -2537,7 +2568,8 @@ function use(file) {
 }
 const plain = (label, onclick, main) => h('button', {type: 'button', class: main ? 'main' : 'plain', onclick}, label);
 function erase(file, name, size, mine) {
-  show(t('erase'), h('div', {class: 'in'}, h('p', {}, t(mine ? 'erasemine' : 'erasing', name, bytes(size))), h('div', {class: 'acts'}, plain(t('close'), () => $('box').close()), plain(t('remove'), () => {
+  const others = stock.models.filter(m => root(m)?.file === file && stock.files.some(f => f.file === m.file)).map(m => m.name);
+  show(t('erase'), h('div', {class: 'in'}, h('p', {}, t(mine ? 'erasemine' : 'erasing', name, bytes(size))), others.length ? h('p', {}, t('needed', others.join(', '))) : '', h('div', {class: 'acts'}, plain(t('close'), () => $('box').close()), plain(t('remove'), () => {
     $('box').close();
     order({remove: file}).then(poll);
   }, true))));
@@ -2590,10 +2622,10 @@ function card(m) { // of the list, or a file that nobody knows
   const uses = now ? h('span', {class: 'using'}, icon('done'), t('using')) : startable(m) && plain(t('use'), () => use(m.file), here || held);
   load.disabled = short > 0 && !part && !m.copy && !lightest(m).length;
   return h('article', {class: 'card', 'data-id': m.id}, h('div', {class: 'grow'}, h('h3', {}, title(m.file), m.maker && h('span', {class: 'small'}, m.maker), m === best && h('span', {class: 'advised'}, t('advised'))), m.id && h('p', {}, m[LANG] || m.en),
-    h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : bytes(m.bytes), (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
+    h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', root(m)?.state === 'here' ? t('beside', bytes(m.bytes), root(m).name, about(m.least), about(m.good)) : t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : bytes(m.bytes), (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
     moving(m) && [h('div', {class: 'track'}, h('i')), h('p', {class: 'small num how'})], m.copy > 0 && h('p', {class: 'small num'}, t(tight(m) ? 'tightcopy' : 'lightcopy', bytes(m.copy), bytes(m.bytes))), m.state === 'part' && h('p', {class: 'small num'}, held ? t('partly', bytes(m.done), bytes(m.bytes)) : `${t('stopped')} · ${bytes(m.done)} / ${bytes(goal(m))}`),
     m.error ? h('p', {class: 'problem'}, m.error) : here || held ? '' : startable(m) && m.state !== 'checking' ? h('p', {class: 'small'}, t('already')) : !moving(m) && short > 0 && h('p', {class: 'small'}, part ? t('partroom', bytes(most)) : t('noroom', bytes(short))),
-    (here || held) && !fixed && [['scout', 'swift'], ['eyes', 'sight']].map(([k, word]) => m[k] && m[k].state !== 'here' && h('p', {class: 'small num ' + k}, !moving(m[k]) && [t(word, bytes(m[k].bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: m.id})}, t(m[k].state === 'part' ? 'resume' : 'download')), m[k].error && h('span', {class: 'problem'}, ' ' + m[k].error)]))),
+    (here || held) && !fixed && Object.keys(EXTRAS).map(word => [word, absent(m, word)]).map(([word, o]) => o && h('p', {class: 'small num ' + word}, !moving(o) && [t(word, bytes(o.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: m.id})}, t(o.state === 'part' ? 'resume' : 'download')), o.error && h('span', {class: 'problem'}, ' ' + o.error)]))),
   !fixed && h('div', {class: 'acts'}, here || held ? [uses, m.experts && tool('tune', t('size'), () => resize(m)), tool('bin', t('erase'), () => erase(m.file, title(m.file), m.done || m.bytes, !m.id))]
     : moving(m) ? [uses, tool('pause', t('pause'), () => order({stop: m.id}))] : [uses, load, m.experts && tool('tune', t('size'), () => resize(m)), m.state === 'part' && tool('bin', t('erase'), () => order({remove: m.file}))]));
 }
@@ -2627,7 +2659,7 @@ async function choose() {
   await restock();
   const now = engine?.model?.file, busy = !!live.size || engine?.fixed;
   menu($('model'), (stock?.files || []).map(f => h('button', {type: 'button', role: 'menuitem', disabled: busy && f.file !== now, title: busy && !engine.fixed ? t('busy') : '', onclick: () => use(f.file)},
-    h('span', {class: 'grow'}, h('b', {}, title(f.file)), h('span', {class: 'small num'}, [known(f.file)?.maker, bytes(f.bytes)].filter(Boolean).join(' · '))), f.file === now && icon('done'))),
+    h('span', {class: 'grow'}, h('b', {}, title(f.file)), h('span', {class: 'small num'}, [known(f.file)?.maker, (known(f.file)?.of ? '+ ' : '') + bytes(f.bytes)].filter(Boolean).join(' · '))), f.file === now && icon('done'))),
   stock?.files.length ? h('hr') : '', h('button', {type: 'button', role: 'menuitem', onclick: () => go('models')}, h('span', {class: 'grow'}, t('more')), icon('right')));
 }
 
@@ -2857,6 +2889,7 @@ function panel(all) {
   if (e.memory.conversations_on_disk) facts.push([t('filed'), bytes(e.memory.conversations_on_disk)]);
   if (e.readings) facts.push([t('shelf'), h('button', {type: 'button', class: 'link', title: t('empty'), onclick: () => forget({all: true})}, bytes(e.readings))]);
   if (e.memory.returned) facts.push([t('returned'), bytes(e.memory.returned)]);
+  if (e.memory.besides) facts.push([t('besides'), bytes(e.memory.besides)]);
   if (e.memory.gpu) facts.push(['GPU', bytes(e.memory.gpu)]);
   compare($('start'));
   $('facts').replaceChildren(...facts.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
@@ -3625,11 +3658,13 @@ $('text').oninput = () => {
   send.soon = false;
   size();
   buttons();
-  typed = Date.now();
+  const gap = Date.now() - typed;
+  if (gap < 1000) pace += (gap - pace) / 8;
+  typed += gap;
   clearTimeout(foresee.wait);
   if (/^.?$|[^\p{L}\p{N}]$/u.test($('text').value)) foresee(); // after every word
-  const later = ([first, ...more]) => foresee.wait = setTimeout(() => (foresee(), more.length && later(more)), first);
-  later([400, 600, 1600]);
+  const later = ([first, ...more], now = 0) => foresee.wait = setTimeout(() => (foresee(), more.length && later(more, first)), first - now);
+  later([quiet(), 400, 1000, 2600].sort((a, b) => a - b));
 };
 $('text').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {

@@ -35,7 +35,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   the file again and again, conversations stay in a temporary file, encrypted with a key
                   that exists only in memory. Models with experts use it only when the limit has no more room.
                   Without a limit the system keeps the weight file in its cache, or half of the memory of the
-                  computer is used if the file is larger than that
+                  computer is used if the file is larger than that. On a Mac a bit more then, while it is free
 --ram-only        with --memory: conversations stay in memory, on top of the limit
 --gpu             large models: an NVIDIA GPU computes, with the same results. --gpu=1: the second one. With Qwen4 and
                   DeepSeek V4 it has the experts that are used most, and the processor computes the others
@@ -66,6 +66,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
                   no pauses, and the answers are the same
 --no-scout        a file MODEL.scout beside MODEL.zdram guesses the next tokens, and MODEL checks them: the same answers in
                   less time. This leaves it out
+--no-sieve        a file MODEL.sieve beside MODEL.zdram finds the likely words quickly. This leaves it out
 --no-eyes         a file MODEL.eyes beside MODEL.zdram lets it see pictures. This leaves it out
 --image FILE      run and chat: a picture that the question is about, for models with this file. It can come more than once. On a Mac all
                   usual formats, on other computers those that ImageMagick knows, and PPM
@@ -185,6 +186,10 @@ struct Arguments {
             }
             if (k == "--no-scout") {
                 settings.scout = false;
+                continue;
+            }
+            if (k == "--no-sieve") {
+                settings.sieve = false;
                 continue;
             }
             if (k == "--no-eyes") {
@@ -637,7 +642,7 @@ void find(std::string& model, bool local) {
     if (!n.ready) throw std::runtime_error(o->id + " is not on this computer yet. This downloads it: zerodram get " + o->id);
     if (n.state != Library::HERE)
         std::fprintf(stderr, "%s of %s are on this computer. What is missing %s.\n", Library::size(n.done).c_str(),
-                     Library::size(o->bytes).c_str(), local ? "is not used" : "comes from the network when it is needed");
+                     Library::size(n.bytes).c_str(), local ? "is not used" : "comes from the network when it is needed");
     model = library.folder + "/" + o->file;
 }
 
@@ -650,7 +655,7 @@ int arrive(Library& library, const Offer& o) {
         if (n.state == Library::HERE && n.error.empty()) break;
         if (n.state == Library::PART && n.ready && n.limit) {
             std::fprintf(stderr, "%s of %s are on this computer. What is missing comes from the network when it is needed.\n",
-                         Library::size(n.done).c_str(), Library::size(o.bytes).c_str());
+                         Library::size(n.done).c_str(), Library::size(n.bytes).c_str());
             break;
         }
         if (!n.error.empty()) throw std::runtime_error(n.error);
@@ -660,7 +665,7 @@ int arrive(Library& library, const Offer& o) {
             return 130;
         }
         if (!person) continue;
-        const int64_t all = n.limit ? std::min(n.limit, o.bytes) : o.bytes;
+        const int64_t all = n.limit ? std::min(n.limit, n.bytes) : n.bytes;
         std::fprintf(stderr, "%s %3.0f%%  %.2f of %.2f GB", n.state == Library::CHECKING ? "checking" : "downloading",
                      100. * double(n.done) / double(all), double(n.done) / 1e9, double(all) / 1e9);
         if (n.speed > 0) {
@@ -680,7 +685,7 @@ int get(const Arguments& a) {
         for (auto& o : library.offers) {
             const auto n = library.now(o);
             const std::string light = n.light ? "a lighter copy with " + Library::size(n.light) : "";
-            std::printf("%-22s %8s  %s\n    %s\n", o.id.c_str(), Library::size(o.bytes).c_str(),
+            std::printf("%-22s %8s  %s\n    %s\n", o.id.c_str(), Library::size(n.bytes).c_str(),
                         (n.state == Library::HERE   ? n.light ? light + " is on this computer" : "on this computer"
                          : n.state == Library::PART ? n.light ? light + " has been begun" : "begun"
                                                     : "")
@@ -715,7 +720,7 @@ int get(const Arguments& a) {
     for (const Offer* const other : o.others()) try { // the model also works without them
             if (const int code = other ? arrive(library, *other) : 0) return code;
         } catch (const std::exception& e) {
-            std::fprintf(stderr, "zerodram: the file that %s has not arrived: %s\n", other == o.scout.get() ? "makes this model faster" : "lets this model see pictures", e.what());
+            std::fprintf(stderr, "zerodram: the file that %s has not arrived: %s\n", other == o.eyes.get() ? "lets this model see pictures" : "makes this model faster", e.what());
         }
     std::printf("%s/%s\n", library.folder.c_str(), o.file.c_str());
     return 0;

@@ -245,7 +245,7 @@ Shelf::Shelf(zd_model& model, std::string where, int64_t bytes) : m(model), fold
             continue;
         }
         const Head& h = o.h;
-        if (std::memcmp(h.model, m.h.digest, 32)) continue;
+        if (std::memcmp(h.model, m.self(), 32)) continue;
         Text t{e.path, std::vector<int32_t>(size_t(h.tokens)), {h.place, h.place + h.places}, std::string(reinterpret_cast<const char*>(h.who), 32)};
         const ssize_t n = ssize_t(t.token.size() * 4);
         if (pread(file.f, t.token.data(), size_t(n), off_t(o.tokens())) == n) text.push_back(std::move(t));
@@ -293,7 +293,7 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
         fcntl(file.f, F_NOCACHE, 1);
 #endif
         Front o;
-        need(o.open(file.f) && !std::memcmp(o.h.model, m.h.digest, 32) && size_t(o.h.tokens) == t.token.size(), "damaged");
+        need(o.open(file.f) && !std::memcmp(o.h.model, m.self(), 32) && size_t(o.h.tokens) == t.token.size(), "damaged");
         std::vector<uint32_t> sum(size_t(o.h.pieces));
         transfer(file.f, false, reinterpret_cast<uint8_t*>(sum.data()), sum.size() * 4, int64_t(o.sums()), "damaged");
         need(!std::memcmp(o.seal(t.token, sum).data(), o.h.sum, 32), "damaged");
@@ -352,6 +352,7 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
         else
             s.stored = found.tokens;
         s.n = found.tokens;
+        if (m.flare) m.flare->greet(s.trace, t.token);
         utimes(t.path.c_str(), nullptr); // it was used now
         return DONE;
     } catch (const std::exception& e) {
@@ -393,7 +394,7 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
             first = size_t(other.tokens) / R;
             Head& h = o.h;
             std::memcpy(h.magic, other.tokens ? MORE : MAGIC, 8);
-            std::memcpy(h.model, m.h.digest, 32);
+            std::memcpy(h.model, m.self(), 32);
             std::memcpy(h.who, t.who.data(), 32);
             h.kind = int32_t(m.h.kind);
             h.tokens = all;
@@ -416,7 +417,7 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
             h.pieces = int32_t(others + records - first);
             h.bytes = int64_t(o.start() + place.size() * one + other.place.size() + (records - first) * each);
             const std::string name = digest([&](Sha& x) {
-                x.add(m.h.digest, 32);
+                x.add(m.self(), 32);
                 x.add(reinterpret_cast<const uint8_t*>(t.token.data()), t.token.size() * 4);
             });
             t.path = folder + "/" + hex(name) + END;

@@ -60,6 +60,9 @@ public:
     // Is it on the GPU? This does not change between plan() and release(), which says that the pass has its results.
     bool far(int e) const { return entry[size_t(e)].state.load(std::memory_order_relaxed) == FAR; }
     void release(int e);
+    // So many bytes of the buffer are only for memory that nobody else needs. They are pages of the file, which the system can take
+    // at any time. False: they are copies, and there is no such memory.
+    bool ease(size_t bytes);
     // From now on experts move to this GPU.
     void share(Aide&);
     int64_t lifted() const { return lifts.load(std::memory_order_relaxed); } // so many so far
@@ -95,10 +98,14 @@ public:
     }
 
     // Pages of the file that the buffer keeps in memory. The system does not count them for the process. mostly(): all memory of
-    // the process with these pages, the largest sum so far, or 0 if there are none.
+    // the process with these pages, the largest sum so far, or 0 if there are none. beyond(): those that it has besides, see ease().
     size_t outside() const {
         std::lock_guard<std::mutex> g(lock);
-        return base && buffer.n ? used * size_t(PAGE) : view ? READERS * widest : 0;
+        return base && buffer.n ? std::min(used, mine()) * size_t(PAGE) : view ? READERS * widest : 0;
+    }
+    size_t beyond() const {
+        std::lock_guard<std::mutex> g(lock);
+        return base && buffer.n ? (used - std::min(used, mine())) * size_t(PAGE) : 0;
     }
     int64_t mostly() {
         std::lock_guard<std::mutex> g(lock);
@@ -169,6 +176,10 @@ private:
         return n;
     }
 
+    // So much of all + away is its own, see ease(), and so much of that the system cannot take.
+    size_t mine() const { return std::min(all + away, ours - std::min(ours, lent[TALKS] + lent[VIEWS] + lent[ROWS])); }
+    size_t firmly() const { return std::min(may, mine()); }
+
     static size_t pages(size_t bytes) { return (bytes + size_t(SPARE) + size_t(PAGE) - 1) / size_t(PAGE); }
 
     uint8_t* place(int f) const { return buffer.p + size_t(f) * width * size_t(PAGE); }
@@ -228,6 +239,7 @@ private:
     size_t held = 0, may = size_t(-1);   // pages that the system cannot take, and how many there may be
     size_t part[3]{}, lent[3]{};         // pages that only these borrow, and what they have now
     size_t away = 0;                     // pages that the system has got back
+    size_t ours = size_t(-1);            // the others are only for memory that nobody else needs
     using Clock = std::chrono::steady_clock;
     static Clock::time_point now();
     // Is the buffer so large that other programs feel it?

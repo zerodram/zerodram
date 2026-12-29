@@ -285,6 +285,14 @@ void Store::release(int id) {
     if (Entry& e = entry[size_t(id)]; e.wishes) e.wishes--;
 }
 
+bool Store::ease(size_t bytes) {
+    std::lock_guard<std::mutex> g(lock);
+    if (!base || !buffer.n) return false;
+    const size_t whole = all + away, n = bytes / size_t(PAGE);
+    ours = whole - std::min(n, whole - std::min(whole, stays(TALKS)));
+    return true;
+}
+
 void Store::share(Aide& a) {
     need(buffer.n, "a GPU for experts needs a memory limit");
     std::lock_guard<std::mutex> g(lock);
@@ -394,46 +402,53 @@ void Store::breathe() {
         // What the system takes until it notices does not count.
         look = now + std::chrono::milliseconds(base ? 1000 : 250);
         seen = -1;
-        if (held) { // first it may take pages that were held
+        const auto shrink = [&](size_t to) {
+            away += all - to;
+            all = to;
+            most = int(all / width) - READERS;
+            filled = usual.size();
+            for (size_t i = idle.size(); i-- && used > all;) empty(idle[i]);
+            while (used > all) {
+                const int id = worst();
+                if (id < 0) break;
+                evict(id);
+                empty(idle.back());
+            }
+            work.notify_one(); // see leave()
+        };
+        const bool easy = all > mine();
+        if (easy) shrink(mine()); // first of all what it has only as long as nobody needs it
+        if (held) { // and the system may take pages that were held
             may = held > 32768 ? held / 2 : 0;
             work.notify_one();
-            if (!still) return;
         }
-        const size_t to = std::min(all, std::max(stays(TALKS), std::min(all, used) - std::min(std::min(all, used), n)));
-        away += all - to;
-        all = to;
-        most = int(all / width) - READERS;
-        filled = usual.size();
-        for (size_t i = idle.size(); i-- && used > all;) empty(idle[i]);
-        while (used > all) {
-            const int id = worst();
-            if (id < 0) break;
-            evict(id);
-            empty(idle.back());
-        }
-        work.notify_one(); // see leave()
+        if ((easy || held) && !still) return;
+        shrink(std::min(all, std::max(stays(TALKS), std::min(all, used) - std::min(std::min(all, used), n))));
         return;
     }
-    if (!away && may >= all) return;
+    const size_t goal = mine();
+    const bool wider = away && (all < goal || may >= goal); // else it holds more of what it has
+    if (!wider && may >= goal) return;
     // Memory that nobody uses can be taken soon. If there is none, the system finds old pages of files, as long as it is not
-    // hurried, and as long as there are some. Those of the buffer that it does not hold are no room for a larger one.
+    // hurried, and as long as there are some. Those of the buffer that it does not hold are no room for a larger one. What is not its own
+    // must be free: the system would pack the memory of other programs for it.
     const int64_t room = others.known ? others.room : unused();
-    const size_t step = (all + away) / 24 + 1, free = away && now - calm > std::chrono::seconds(2) ? size_t(std::max<int64_t>(room, 0)) / size_t(2 * PAGE) : 0;
-    const size_t own = away ? (base ? used - std::min(used, held) : 0) : step;
-    if (free < step && (now - calm <= patience || (others.known && others.files - int64_t(own) * PAGE < others.least))) return;
-    if (away) {
+    const size_t step = (all + away) / 24 + 1, free = wider && now - calm > std::chrono::seconds(2) ? size_t(std::max<int64_t>(room, 0)) / size_t(2 * PAGE) : 0;
+    const size_t own = wider ? (base ? used - std::min(used, held) : 0) : step;
+    if (free < step && ((wider && all >= goal) || now - calm <= patience || (others.known && others.files - int64_t(own) * PAGE < others.least))) return;
+    if (wider) {
         const size_t n = std::min(away, std::max(step, free));
         all += n;
         away -= n;
         most = int(all / width) - READERS;
         filled = 0;
         work.notify_one();
-    } else if ((may += step) >= all) {
-        may = size_t(-1);
+    } else if ((may += step) >= goal) {
+        may = ours;
     }
     grown = true;
     look = now + std::chrono::seconds(1);
-    if (!away && may == size_t(-1)) patience = std::chrono::seconds(QUIET);
+    if (!away && may >= mine()) patience = std::chrono::seconds(QUIET);
 }
 
 // Is an expert of a mapped file in memory? The system takes neighbours together, so it is enough to look at some pages.
@@ -473,7 +488,7 @@ void Store::ask([[maybe_unused]] int id) {
 bool Store::firm(int id) {
     Entry& e = entry[size_t(id)];
     if (e.held) return false;
-    if (held + e.size > may) return false;
+    if (held + e.size > firmly()) return false;
     held += e.size;
     return e.held = true;
 }
@@ -485,7 +500,7 @@ void Store::loose(int id) {
 
 // Lets go of those that are used least, until there are not too many of them. After a pause, of all.
 void Store::loosen(std::unique_lock<std::mutex>& g) {
-    const size_t to = !busy && now() - ended > PAUSE ? 0 : may;
+    const size_t to = !busy && now() - ended > PAUSE ? 0 : firmly();
     if (held <= to) return;
     std::vector<std::pair<float, int>> some;
     for (size_t i = 0; i < entry.size(); i++)
@@ -633,7 +648,7 @@ bool Store::expand(int id, bool test, Desk& d) {
 
 // How much memory does the process take? Asked when the buffer gets larger and before every pass.
 void Store::weigh() {
-    if (base && buffer.n) peak = std::max(peak, footprint() + int64_t(used * size_t(PAGE)));
+    if (base && buffer.n) peak = std::max(peak, footprint() + int64_t(std::min(used, mine()) * size_t(PAGE)));
 }
 
 // Gives back the memory of a free frame.
@@ -999,6 +1014,16 @@ void Purse::fill(int64_t unused, Store* store, int64_t most) {
     limit = most;
     left = unused > 0 ? size_t(unused) / size_t(PAGE) * size_t(PAGE) : 0;
     experts = store;
+}
+
+bool Purse::ease(size_t bytes) {
+    std::lock_guard<std::mutex> g(lock);
+    if (!experts) return false;
+    const size_t own = std::min(left, bytes);
+    if (!experts->ease(bytes - own)) return false;
+    left -= own;
+    limit -= int64_t(own);
+    return true;
 }
 
 int64_t Purse::under() const {

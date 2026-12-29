@@ -2,6 +2,7 @@
 #include "eye.hpp"
 #include "deep.hpp"
 #include "dive.hpp"
+#include "sieve.hpp"
 #include "sweep.hpp"
 #include "whole.hpp"
 #include "sha.hpp"
@@ -173,6 +174,7 @@ void zd_session::fetch(int l, int panel, size_t from, size_t bytes, uint8_t* to)
 
 void zd_session::rewind(int k) {
     if (past) past->cut(k);
+    if (trace) trace->cut(k);
     if (file < 0) return;
     // These records are not finished any more.
     if (k % R && k / R != stored / R && k / R >= held) {
@@ -263,6 +265,8 @@ void finite(const float* x, int64_t n) {
     for (int64_t i = 0; i < n; i++) need(std::isfinite(x[i]), "nonfinite result");
 }
 } // namespace
+
+size_t zd_model::state() const { return size_t(flare ? flare->h.states : 4) * size_t(h.dim); }
 
 const uint8_t* zd_model::panel(const Matrix& w, int p) const {
     Tree t = w.t;
@@ -421,7 +425,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
          "not a ZeroDRAM weight file of this version");
     compact = h.kind != 0;
     if (h.version != 10) h.ways = h.window = 0;
-    need(h.ways < 2 * SINKS && (!(h.ways & (BOUNDED | FOURS)) || h.experts) && !(h.ways & FOURS && h.storage), "unsupported geometry");
+    need(h.ways < 2 * JOINT && (!(h.ways & (BOUNDED | FOURS | JOINT)) || h.experts) && !(h.ways & (FOURS | JOINT) && h.storage), "unsupported geometry");
     // The part of the file that opening reads.
     const int64_t stop = large ? h.far : h.bytes;
     need(h.bytes == (source ? source->now().bytes : int64_t(s.st_size)) && h.small >= HEAD && h.small % 64 == 0 && stop >= HEAD && stop <= h.bytes &&
@@ -950,6 +954,11 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             hints = Map(size_t(stop - last));
             hint = hints.p;
         }
+        // So do the vectors of the last tokens, if the table with all of them is on the disk.
+        if (first.t.panels && first.part.empty()) {
+            recent.shape(h.dim, std::clamp<int64_t>((memory - least) / 512 / (2 * h.dim), 0, 2048));
+            memory -= int64_t(recent.bytes());
+        }
         // More rows per pass and more reading ahead, if at least as much is left for weights. For experts this matters
         // more, because the rows of a prompt need nearly all of them.
         while (batch < (shape ? SEGMENT : E ? 4 * SEGMENT : SEGMENT / 4)) {
@@ -1102,7 +1111,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     // The feed closes it.
     if (!whole) {
-        resident = room(rest) + vectors + held.n + hints.n;
+        resident = room(rest) + vectors + held.n + hints.n + recent.bytes();
         feed.reset(new Feed(f.n, piece, slots));
         f.n = -1;
         purse.fill(unused, store.get(), limit);
@@ -1127,7 +1136,7 @@ bool zd_model::sound(int e, const uint8_t* p, int64_t bytes) const {
     const bool sized = h.kind == 3;
     const int64_t top = int64_t(sizeof(ExpertHead)) + (sized ? 4 : 2) * M + 4 * P;
     if (bytes < top || (!h.storage && checksum(p, size_t(bytes)) != at<ExpertFile>(h.expert)[e].check)) return false;
-    const Expert x(p, D, M, sized, h.ways & FOURS);
+    const Expert x(p, D, M, sized, h.ways);
     const uint32_t* start = x.t[0].grid;
     for (int i = 0; i < P; i++) {
         const int64_t from = i ? int64_t(start[i]) * 16 : top + 128,
@@ -1163,7 +1172,14 @@ zd_model* open_model(const char* path, int threads, int flags, int64_t memory, i
         m->guide = guide;
         m->fault = flags & ZD_FAULT;
         m->isa = flags & ZD_SCALAR ? scalar_isa() : flags & ZD_NEON || !sme_isa() ? neon_isa() : sme_isa();
-        m->open(path, memory, gpu >= 0);
+        if (!guide && Thin::known(path)) { // another model that is nearly the same, and what changes it
+            struct stat s;
+            need(!stat(path, &s), "cannot open the weight file");
+            m->open(Thin::base(path).c_str(), memory ? std::max<int64_t>(1, memory - s.st_size) : 0, gpu >= 0);
+            m->thin = std::make_shared<const Thin>(path, *m);
+            m->least += s.st_size;
+        } else
+            m->open(path, memory, gpu >= 0);
         if (gpu >= 0 && m->shared) {
             m->aide = helper(*m, gpu, gpu_memory);
             m->store->share(*m->aide);
@@ -1195,8 +1211,11 @@ int64_t least_memory(const char* path, int threads, int flags, int talks) {
         m.flags = flags;
         m.talks = talks;
         m.isa = neon_isa();
-        m.open(path, -1);
-        out = m.least;
+        struct stat s{};
+        const bool thin = Thin::known(path);
+        need(!thin || !stat(path, &s), "cannot open the weight file");
+        m.open(thin ? Thin::base(path).c_str() : path, -1);
+        out = m.least + s.st_size;
     });
     return out;
 }
@@ -1229,6 +1248,13 @@ int zd_skip(zd_model* m, float least) {
         need(least >= 0 && least * float(m->h.top) < .99f, "the share is too large");
         m->skip = std::max(least, m->h.share);
         if (m->card) (*m->card)->skip(m->skip);
+    });
+}
+
+int zd_ease(zd_model* m, int64_t bytes) {
+    return guard([&] {
+        need(m && bytes >= 0, "invalid arguments");
+        need(m->purse.ease(size_t(bytes)), "the experts of this model are not pages of a file");
     });
 }
 
@@ -1340,6 +1366,51 @@ int zd_eye(zd_model* m, const char* file) {
     });
 }
 
+int zd_sieve(zd_model* m, const char* file) {
+    return guard([&] {
+        need(m && file && !m->guide && !m->card, "invalid arguments");
+        std::shared_ptr<const zd::Sieve> sieve;
+        {
+            Lease z(m);
+            sieve = std::make_shared<const zd::Sieve>(file, *m, z->pool);
+        }
+        m->beside += sieve->bytes();
+        std::lock_guard<std::mutex> g(m->lock);
+        if (m->sieve) m->beside -= m->sieve->bytes();
+        m->sieve = std::move(sieve);
+    });
+}
+
+int zd_flare(zd_model* m, const char* file) {
+    return guard([&] {
+        need(m && file && !m->guide && !m->card, "invalid arguments");
+        std::shared_ptr<const zd::Flare> flare;
+        {
+            Lease z(m);
+            flare = std::make_shared<const zd::Flare>(file, *m, z->pool);
+        }
+        m->beside += flare->h.bytes;
+        std::lock_guard<std::mutex> g(m->lock);
+        if (m->flare) m->beside -= m->flare->h.bytes;
+        m->flare = std::move(flare);
+    });
+}
+
+int zd_ahead(zd_session* s, int64_t token, int count, float* hidden) {
+    return guard([&] {
+        need(s && hidden && count > 0 && token >= 0 && token < s->m->h.vocab, "invalid arguments");
+        need(s->m->flare != nullptr, "this model does not guess several words at once");
+        Busy b;
+        b.take(s, false);
+        if (!s->trace) s->trace = std::make_unique<zd::Flare::Past>();
+        std::vector<float> word(size_t(s->m->h.dim));
+        Lease z(s->m);
+        Decoder::token(*s->m, token, word.data());
+        s->m->flare->guess(z->pool, *s->trace, s->n, word.data(), count, hidden);
+        finite(hidden, count * s->m->h.dim);
+    });
+}
+
 int zd_see(zd_model* m, const uint8_t* rgb, int height, int width, int most, int* size, int64_t* ids, const int32_t* cancel) {
     return guard([&] {
         need(m && rgb && size, "invalid arguments");
@@ -1380,7 +1451,12 @@ int zd_picture(zd_model* m, int rows, int columns, const float* vectors, int64_t
 int zd_seen(zd_model* m, int64_t id, float* vectors) {
     return guard([&] {
         need(m && vectors, "invalid arguments");
-        const auto p = id < 0 && id >= INT32_MIN ? m->gallery.find(int32_t(id)) : nullptr;
+        if (id >= 0) {
+            need(m->h.kind == 2 && m->compact && !m->card && id < m->h.vocab, "invalid token");
+            Lease z(m);
+            return Decoder::token(*m, id, vectors);
+        }
+        const auto p = id >= INT32_MIN ? m->gallery.find(int32_t(id)) : nullptr;
         need(p != nullptr, UNSEEN);
         const size_t n = size_t(p->size()) * size_t(m->h.dim);
         for (size_t i = 0; i < n; i += 4) vst1q_f32(vectors + i, load(p->vector.get() + i));
@@ -1394,7 +1470,7 @@ int zd_append(zd_session* s, const int64_t* ids, int n, int domain, float* hidde
 int zd_append_states(zd_session* s, const int64_t* ids, int n, int domain, float* hidden, float* states, int count, const int32_t* cancel) {
     return guard([&] {
         need(s && ids && hidden && n > 0 && (domain == ZD_ROW || domain == ZD_PROMPT), "invalid arguments");
-        need(count >= 0 && count <= n && (!count || (states && s->m->h.kind == 4)) && !s->m->guide, "there are no such states");
+        need(count >= 0 && count <= n && (!count || (states && (s->m->h.kind == 4 || s->m->flare))) && !s->m->guide, "there are no such states");
         Busy b;
         b.take(s);
         need(n <= s->limit - s->n, "the session is full");
@@ -1418,12 +1494,12 @@ int zd_append_states(zd_session* s, const int64_t* ids, int n, int domain, float
                     d.prompt(*s, ids, n, hidden, cancel);
                 else
                     try {
-                        d.append(*s, ids, n, hidden, cancel);
+                        d.append(*s, ids, n, hidden, cancel, states, count);
                     } catch (const Bridge::Failure&) {
                         s->rewind(s->n);
                         Decoder again(*s->m, *z);
                         again.unaided = true;
-                        again.append(*s, ids, n, hidden, cancel);
+                        again.append(*s, ids, n, hidden, cancel, states, count);
                     }
             }
         }
@@ -1452,7 +1528,8 @@ int zd_run_states(const zd_lane* v, const int32_t* parent, float* const* states,
         for (int i = 0; i < n; i++) {
             need(v[i].session && v[i].session->m == v[0].session->m, "invalid lane");
             need(v[i].token >= (v[0].session->m->h.kind == 4 ? INT32_MIN : 0) && v[i].token < v[0].session->m->words(), "invalid token");
-            need(v[0].session->m->guide ? states && states[i] : !states || !states[i] || v[0].session->m->h.kind == 4, "there are no such states");
+            need(v[0].session->m->guide ? states && states[i] : !states || !states[i] || v[0].session->m->h.kind == 4 || v[0].session->m->flare,
+                 "there are no such states");
             if (!i || v[i - 1].session != v[i].session) {
                 b.take(v[i].session);
                 int e = i;
@@ -1472,7 +1549,7 @@ int zd_run_states(const zd_lane* v, const int32_t* parent, float* const* states,
             if (m->shape)
                 branched(*m, *z)->lanes(v, n, states);
             else
-                Decoder(*m, *z).lanes(v, parent, n);
+                Decoder(*m, *z).lanes(v, parent, n, states);
             for (int i = 0; i < n; i++)
                 if (v[i].hidden) finite(v[i].hidden, m->h.dim);
         } catch (...) {
@@ -1513,6 +1590,7 @@ zd_session* zd_fork(const zd_session* s) {
         b.take(const_cast<zd_session*>(s));
         std::unique_ptr<zd_session> o(new zd_session(s->m, s->limit));
         o->start = s->start;
+        if (s->trace) o->trace = std::make_unique<zd::Flare::Past>(*s->trace);
         if (s->past) { // the records are shared
             o->past->follow(*s->past);
             o->n = s->n;
@@ -1685,7 +1763,7 @@ int zd_unfold(zd_model* m, int l, int i, int16_t* o) {
             const int e = l * E + (i - first) / 2;
             m->store->clear(0);
             m->store->plan(&e, nullptr, 1);
-            const Tree t = Expert(m->store->take(e), int(m->h.dim), int(m->h.hidden), kind == 3, m->h.ways & FOURS).t[i & 1];
+            const Tree t = Expert(m->store->take(e), int(m->h.dim), int(m->h.hidden), kind == 3, m->h.ways).t[i & 1];
             some(t, 0, t.panels);
             m->store->drop(e);
             m->store->rest();
