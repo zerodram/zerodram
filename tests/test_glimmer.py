@@ -48,30 +48,35 @@ class Compressor(unittest.TestCase):
             print(f'KL {np.mean(kl):.4f}, expected {expected:.4f}')
             self.assertLess(expected, .3)
             self.assertLess(abs(np.mean(kl) / expected - 1), .2)
-            self.guesses(folder, run, text[-1])
+            self.guesses(folder, run, text[104:])
 
-    def guesses(self, folder, run, text):
+    def guesses(self, folder, run, texts):
         """The network's states in the engine are those of the original network, but for the rounding."""
         import torch
         from safetensors.torch import save_file
 
         import flash
-        net, after = test_flash.Source(1, 128, after=[1, 3], vocab=544), 90
+        net = test_flash.Source(1, 128, after=[1, 3], vocab=544)
         (folder / 'net').mkdir()
         save_file({k: v.contiguous() for k, v in net.t.items()}, folder / 'net/model.safetensors')
         (folder / 'net/config.json').write_text(json.dumps(net.config))
         print(run(TOOL.with_name('flash.py'), folder / 'm.zdram', folder / 'net', folder / 'parts', folder / 'm.scout', folder, '--places', 400))
         net, x = flash.Net(net), np.load(folder / 'parts/after.npz')
-        back, table = np.argsort(x['spot']), muse.Weights(folder)(muse.TOP + 'embed_tokens.weight')
-        with zd.Model(folder / 'm.zdram') as model, model.session(200) as s, torch.no_grad():
+        back, table, far = np.argsort(x['spot']), muse.Weights(folder)(muse.TOP + 'embed_tokens.weight'), []
+        with zd.Model(folder / 'm.zdram') as model, torch.no_grad():
             model.flare(folder / 'm.scout')
-            states = s.append(text[:after], states=after)[1].reshape(after, 2, 128)[:, :, back]
-            h = torch.tensor(np.stack([table[text[after]]] + [table[5]] * 7), dtype=torch.float)
-            want = net.run([net.text(torch.tensor(states).flatten(1))], [(0, after)], h[None])[0, 1:]
-            got = torch.tensor(s.ahead(text[after], 7)[:, back] / x['size'][back])
-        far = ((got - want).square().sum(1) / want.square().sum(1)).sqrt()
-        print('far', *(f'{v:.3f}' for v in far))
-        self.assertLess(far.max(), .5)  # 1.4 if they had nothing to do with each other
+            for i, text in enumerate(texts):
+                after = 30 + 8 * i
+                with model.session(200) as s:
+                    states = s.append(text[:after], states=after)[1].reshape(after, 2, 128)[:, :, back]
+                    h = torch.tensor(np.stack([table[text[after]]] + [table[5]] * 7), dtype=torch.float)
+                    want = net.run([net.text(torch.tensor(states).flatten(1))], [(0, after)], h[None])[0, 1:]
+                    got = torch.tensor(s.ahead(text[after], 7)[:, back] / x['size'][back])
+                far.append(((got - want).square().sum(1) / want.square().sum(1)).sqrt())
+                print('text', i, 'far', *(f'{v:.3f}' for v in far[-1]))
+        usual = torch.stack(far).median(0).values
+        print('far', *(f'{v:.3f}' for v in usual))
+        self.assertLess(usual.max(), .4)  # 1.4 if they had nothing to do with each other
 
 
 if __name__ == '__main__':
