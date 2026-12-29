@@ -23,6 +23,7 @@ run() {  # NAME CARD
     while [ "$now" = "$was" ]; do sleep 45; now=$(wish $1 || echo "$was"); done; echo "== $(date +%H:%M:%S) begins again: $now"
   done
 }
-run muse 0 | say muse & run mini 1 | say mini &
+if [ -e /dev/nvidia0 ]; then { run muse 0 | say muse; } & all=$!; { run mini 1 | say mini; } & all="$all $!"
+else { run mini 1 | say mini; run muse 0 | say muse; } & all=$!; fi  # the processors are enough for one at a time
 while sleep 600; do echo "== $(date +%H:%M:%S) $(free -g | awk 'NR == 2 {print $3 " of " $2 " GB in use"}'), $(df -h $ROOT | awk 'NR == 2 {print $4 " of the disk free"}'), cards: $(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader 2> /dev/null | tr '\n' ' ')"; done & w=$!
-wait %1 %2; kill $w; hf auth logout > /dev/null 2>&1; ls -l $ROOT/w/*/*.zdram $ROOT/w/*/*.scout
+wait $all; kill $w; hf auth logout > /dev/null 2>&1; ls -l $ROOT/w/*/*.zdram $ROOT/w/*/*.scout
