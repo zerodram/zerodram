@@ -1,4 +1,5 @@
 #include "attic.hpp"
+#include "cache.hpp"
 #include <cmath>
 #include <cstdio>
 #include <fcntl.h>
@@ -25,8 +26,7 @@ Spool::Spool(const std::string& folder) {
         if (f < 0) path.clear();
     }
     if (f < 0) {
-        const char* const d = std::getenv("TMPDIR");
-        std::string own = std::string(d && *d ? d : "/tmp") + "/zerodram-XXXXXX";
+        std::string own = Cache::passing() + "/zerodram-XXXXXX";
         f = mkstemp(own.data());
         need(f >= 0, NO_FILE);
         unlink(own.c_str());

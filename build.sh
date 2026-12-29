@@ -19,9 +19,15 @@ x86_64) base=(-march=x86-64-v3) crypto=(-march=x86-64-v3 -maes) halves=("${base[
     ;;
 esac
 
-cxx=${CXX:-c++} link=() shadow=-Wshadow
+case $(uname) in
+MINGW* | MSYS* | CLANG*) # posix.hpp has the functions of the system that Windows does not have under these names
+    windows=yes posix=(-D_FILE_OFFSET_BITS=64 -D_WIN32_WINNT=0x0A00 -Isrc/windows -include src/windows/posix.hpp) CXX=${CXX:-clang++} ;;
+*) windows= ;;
+esac
+cxx=${CXX:-c++} link=() shadow=-Wshadow end=
 [[ $("$cxx" --version) = *'Free Software'* ]] && shadow=-Wshadow=local # GCC would also warn of names that a class has
-flags=(-std=c++20 -O3 -ffp-contract=off -fno-fast-math -Wall -Wextra $shadow -Iinclude -fPIC "${base[@]}" "$@")
+flags=(-std=c++20 -O3 -ffp-contract=off -fno-fast-math -Wall -Wextra $shadow -Iinclude "${base[@]}" "$@")
+[[ $windows ]] || flags+=(-fPIC)
 if [[ $(uname) = Darwin ]]; then
     flags+=(-arch "$arch") # a Mac can make programs for both kinds
     kind=(-dynamiclib -install_name @rpath/libzerodram.dylib) ext=dylib
@@ -31,6 +37,10 @@ if [[ $(uname) = Darwin ]]; then
     else
         wide=("${base[@]}") matrix=("${base[@]}")
     fi
+elif [[ $windows ]]; then # MSYS2 with clang, everything in one file
+    flags+=("${posix[@]}")
+    kind=(-shared) ext=dll link=(-static -lws2_32 -lpsapi -lshell32) end=.exe
+    wide=("${base[@]}") matrix=("${base[@]}")
 else
     kind=(-shared -Wl,-soname,libzerodram.so) ext=so link=(-ldl)
     wide=("${base[@]}")
@@ -40,13 +50,19 @@ fi
 obj=$(mktemp -d)
 trap 'rm -rf "$obj"' EXIT
 mkdir -p "$out"
-rm -f "$out"/libzerodram.* "$out"/libzerodram_{cuda,neural}.* "$out"/zerodram "$out"/zerodram-reader
+rm -f "$out"/libzerodram.* "$out"/libzerodram_{cuda,neural}.* "$out/zerodram$end" "$out"/zerodram-reader
 jobs=()
 compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
     jobs+=($!)
 }
-for f in card engine guest strips eye experts attic power heat pull source lighten slim kinds grid joint fours tight head sieve sift flare thin neon exact round pack system text shelf scheduler host child pixels web library server main; do compile $f "${wide[@]}"; done
+for f in card engine guest strips eye experts attic power heat pull source lighten slim kinds grid joint fours tight head sieve sift flare thin neon exact round pack system text shelf scheduler host child pixels web library server main; do
+    [[ $windows && $f = child ]] || compile $f "${wide[@]}"
+done
+if [[ $windows ]]; then
+    for f in posix child system; do compile windows/$f:windows-$f "${wide[@]}"; done
+    windres src/windows/zerodram.rc -o "$obj/names.o"
+fi
 compile sme "${matrix[@]}"
 compile soft "${halves[@]}"
 compile cipher "${crypto[@]}" # used only if the CPU has these instructions
@@ -59,10 +75,10 @@ bad=0
 for p in "${jobs[@]}"; do wait "$p" || bad=1; done
 [[ $bad = 0 ]] || exit 1
 
-"$cxx" "${flags[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/zerodram"
-rm "$obj"/{shelf,scheduler,host,pixels,library,server,main}.o
+"$cxx" "${flags[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/zerodram$end"
+rm -f "$obj"/{shelf,scheduler,host,pixels,library,server,main,names}.o
 "$cxx" "${flags[@]}" "${kind[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/libzerodram.$ext"
-echo "$out/zerodram $out/libzerodram.$ext"
+echo "$out/zerodram$end $out/libzerodram.$ext"
 
 # Reads documents and pictures for the server.
 if [[ $(uname) = Darwin ]]; then
@@ -70,7 +86,7 @@ if [[ $(uname) = Darwin ]]; then
     [[ $arch != arm64 ]] || # the neural engine reads long texts, see src/sweep.hpp
         "$cxx" "${apple[@]}" "$@" -dynamiclib src/neural.mm -framework CoreML -framework CoreVideo -framework Foundation -o "$out/libzerodram_neural.dylib"
     "$cxx" "${apple[@]}" "$@" src/reader.mm -framework AppKit -framework PDFKit -framework Vision -framework ImageIO -larchive -o "$out/zerodram-reader"
-else
+elif [[ ! $windows ]]; then
     install -m 755 src/reader.sh "$out/zerodram-reader"
 fi
 

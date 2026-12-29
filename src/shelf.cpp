@@ -452,7 +452,7 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
             }
             transfer(file.f, true, reinterpret_cast<uint8_t*>(&h), sizeof h, 0, "no room");
         }
-        need(!std::rename(path.c_str(), t.path.c_str()), "no file");
+        need(!rename(path.c_str(), t.path.c_str()), "no file");
         for (const auto& f : other.file) f->kept = true;
         std::erase_if(text, [&](const Text& i) { return i.path == t.path; });
         text.push_back(t);
@@ -529,7 +529,7 @@ void Shelf::recognised(const std::string& folder, const std::string& key, const 
         need(file.f >= 0, "no file");
         transfer(file.f, true, reinterpret_cast<uint8_t*>(&h), sizeof h, 0, "no room");
         transfer(file.f, true, reinterpret_cast<uint8_t*>(const_cast<char*>(text.data())), text.size(), sizeof h, "no room");
-        need(!std::rename(part.c_str(), path.c_str()), "no file");
+        need(!rename(part.c_str(), path.c_str()), "no file");
     } catch (const std::exception&) { unlink(part.c_str()); }
 }
 } // namespace zd

@@ -1,4 +1,5 @@
 #include "pixels.hpp"
+#include "cache.hpp"
 #include "child.hpp"
 #include "json.hpp"
 #include <cerrno>
@@ -14,8 +15,7 @@ constexpr const char* NONE = "this is no picture that can be read";
 } // namespace
 
 Paper::Paper() {
-    const char* const place = std::getenv("TMPDIR");
-    std::string path = (place && *place ? std::string(place) : "/tmp") + "/zerodram-XXXXXX";
+    std::string path = Cache::passing() + "/zerodram-XXXXXX";
     n = mkstemp(path.data());
     if (n < 0) throw std::runtime_error("cannot make a temporary file");
     unlink(path.c_str());
@@ -86,7 +86,11 @@ Pixels pixels(std::string_view file, const std::string& reader, const std::funct
 }
 
 std::string reader_program() {
+#if defined(_WIN32)
+    return "";
+#else
     const std::string path = own_folder() + "/zerodram-reader";
     return access(path.c_str(), X_OK) ? "" : path;
+#endif
 }
 } // namespace zd

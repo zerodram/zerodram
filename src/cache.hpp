@@ -14,6 +14,10 @@ namespace zd {
 struct Cache {
     // ZERODRAM_CACHE, or the usual one of the system. Empty: there is none.
     static std::string folder() {
+#if defined(_WIN32)
+        const std::string own = known_folder("ZERODRAM_CACHE", "");
+        return own.empty() ? known_folder("LOCALAPPDATA", "/ZeroDRAM/readings") : own;
+#else
         if (const char* own = std::getenv("ZERODRAM_CACHE"); own && *own) return own;
         const char* const home = std::getenv("HOME");
         if (!home || !*home) return "";
@@ -22,6 +26,18 @@ struct Cache {
 #else
         const char* const cache = std::getenv("XDG_CACHE_HOME");
         return (cache && *cache ? std::string(cache) : std::string(home) + "/.cache") + "/zerodram/readings";
+#endif
+#endif
+    }
+
+    // Where a file for the time that the program runs can lie.
+    static std::string passing() {
+#if defined(_WIN32)
+        const std::string own = known_folder("TMPDIR", "");
+        return own.empty() ? known_folder("TEMP", "") : own;
+#else
+        const char* const own = std::getenv("TMPDIR");
+        return own && *own ? own : "/tmp";
 #endif
     }
 

@@ -1,4 +1,5 @@
 // The forward pass, opening of weight files, sessions, and the C interface.
+#include "cache.hpp"
 #include "eye.hpp"
 #include "guest.hpp"
 #include "deep.hpp"
@@ -138,8 +139,7 @@ zd_session::zd_session(zd_model* model, int c) : m(model), limit(c), cap((c + R 
     kv = Map(m->spill ? open_size() : m->compact ? size_t(cap / R) * m->segment : size_t(region(int(m->h.layers))));
     if (!m->compact) start.resize(size_t(m->h.layers) * size_t(cap / R + 1));
     if (m->spill) {
-        const char* d = std::getenv("TMPDIR");
-        std::string path = std::string(d && *d ? d : "/tmp") + "/zerodram-XXXXXX";
+        std::string path = Cache::passing() + "/zerodram-XXXXXX";
         file = mkstemp(path.data());
         need(file >= 0, NO_FILE);
         unlink(path.c_str());

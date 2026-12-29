@@ -51,7 +51,7 @@ _library = None
 def library():
     global _library
     if _library is None:
-        name = 'libzerodram.' + ('dylib' if sys.platform == 'darwin' else 'so')
+        name = 'libzerodram.' + {'darwin': 'dylib', 'win32': 'dll'}.get(sys.platform, 'so')
         path = Path(os.environ.get('ZERODRAM_LIBRARY') or Path(__file__).with_name(name))
         if not path.exists():
             raise Error(f'{path} is missing: run ./build.sh first')
@@ -61,6 +61,11 @@ def library():
             f.restype, f.argtypes = KINDS[result], [KINDS[a] for a in arguments]
         _library = loaded
     return _library
+
+
+def file_name(path):
+    """As the library wants it: with slashes."""
+    return (Path(path).as_posix() if sys.platform == 'win32' else str(path)).encode()
 
 
 def last_error():
@@ -105,7 +110,7 @@ class Model:
     def __init__(self, path, threads=None, flags=0, memory=0, gpu=None, gpu_memory=0, skip=0, prefer=0, rough=0):
         self.path = Path(path)
         self.dll = library()
-        self._opened(self.dll.zd_open_gpu(str(path).encode(), threads or 0, flags, int(memory), -1 if gpu is None else gpu,
+        self._opened(self.dll.zd_open_gpu(file_name(path), threads or 0, flags, int(memory), -1 if gpu is None else gpu,
                                           int(gpu_memory)))
         if (skip and self.dll.zd_skip(self.h, skip) or prefer and self.dll.zd_prefer(self.h, prefer)
                 or rough and self.dll.zd_rough(self.h, rough)):
@@ -134,7 +139,7 @@ class Model:
         than this model, and `select` returns their numbers in this model."""
         s = Model.__new__(Model)
         s.path, s.dll = Path(path), self.dll
-        s._opened(self.dll.zd_scout(str(path).encode(), self.h, flags, int(memory)))
+        s._opened(self.dll.zd_scout(file_name(path), self.h, flags, int(memory)))
         return s
 
     def select(self, hidden, k=1, exact=True):
@@ -204,28 +209,28 @@ class Model:
 
     def flare(self, path):
         """A small file beside a model of kind 'large' that guesses several tokens at once, see `Session.ahead`."""
-        check(self.dll.zd_flare(self.h, str(path).encode()))
+        check(self.dll.zd_flare(self.h, file_name(path)))
         with open(path, 'rb') as f:
             self.states = int.from_bytes(f.read(44)[40:], 'little')
 
     def sieve(self, path):
         """Finds likely words for sampling faster, `select` with exact=False, with the rough copy of the token table in this file."""
-        check(self.dll.zd_sieve(self.h, str(path).encode()))
+        check(self.dll.zd_sieve(self.h, file_name(path)))
 
     def study(self, path):
         """The same for a model without such a file: it makes its own one at this path while it is used, unless it is there already."""
-        check(self.dll.zd_study(self.h, str(path).encode()))
+        check(self.dll.zd_study(self.h, file_name(path)))
 
     def sift(self, path, states):
         """Makes such a file from states of words that the model has written [count, dim]."""
         x = np.ascontiguousarray(states, 'f')
         if x.ndim != 2 or x.shape[1] != self.dim:
             raise ValueError('wrong states')
-        check(self.dll.zd_sift(self.h, str(path).encode(), x.ctypes.data, len(x)))
+        check(self.dll.zd_sift(self.h, file_name(path), x.ctypes.data, len(x)))
 
     def eye(self, path):
         """Lets a hybrid model see, with the file of its eye."""
-        check(self.dll.zd_eye(self.h, str(path).encode()))
+        check(self.dll.zd_eye(self.h, file_name(path)))
 
     def see(self, rgb, most=0, cancel=None):
         """Shows a picture to the model: bytes [height, width, 3]. The result has token numbers that stand for it in a conversation, as

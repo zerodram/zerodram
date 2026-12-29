@@ -99,6 +99,8 @@ static Neighbours truth() {
 }
 
 void patient(bool yes) { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, yes ? IOPOL_UTILITY : IOPOL_DEFAULT); }
+#elif defined(_WIN32) // see windows/system.cpp
+static Neighbours truth() { return {}; }
 #else
 static int64_t info(const char* file, std::string_view key) {
     std::ifstream f(file);

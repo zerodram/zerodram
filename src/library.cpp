@@ -43,6 +43,10 @@ void make_folder(const std::string& path) {
     }
 }
 
+#if !defined(_WIN32)
+bool absolute(const std::string& path) { return path[0] == '/'; }
+#endif
+
 bool begins(const std::string& s, const char* with) { return !s.compare(0, std::strlen(with), with); }
 } // namespace
 
@@ -244,7 +248,7 @@ void Library::remove(const std::string& file) {
 
 std::string Library::add(const std::string& path) {
     if (!Guest::named(path)) throw std::invalid_argument("this is not a GGUF file");
-    if (path[0] != '/') throw std::invalid_argument("the whole path of the file is needed, from / on");
+    if (!absolute(path)) throw std::invalid_argument("the whole path of the file is needed");
     std::vector<std::string> from = Guest::files(path);
     if (least_memory(from[0].c_str(), 0, 0, 1) < 0) throw std::invalid_argument(zd_error()); // this opens it as far as is needed to know
     make_folder(folder);
@@ -372,6 +376,10 @@ std::string Library::describe() {
 }
 
 std::string Library::usual_folder() {
+#if defined(_WIN32)
+    const std::string own = known_folder("ZERODRAM_FOLDER", ""), usual = known_folder("LOCALAPPDATA", "/ZeroDRAM/models");
+    return !own.empty() ? own : !usual.empty() ? usual : "models";
+#else
     if (const char* f = std::getenv("ZERODRAM_FOLDER"); f && *f) return f;
     const char* const home = std::getenv("HOME");
     if (!home || !*home) return "models";
@@ -380,6 +388,7 @@ std::string Library::usual_folder() {
 #else
     const char* const data = std::getenv("XDG_DATA_HOME");
     return (data && *data ? std::string(data) : std::string(home) + "/.local/share") + "/zerodram/models";
+#endif
 #endif
 }
 } // namespace zd

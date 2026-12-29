@@ -223,7 +223,7 @@ double weights(const zd_model& m) {
 int64_t footprint(const zd_model* m) { return footprint() + (m->store ? int64_t(m->store->outside()) : 0) + m->beside; }
 
 int64_t footprint_peak(const zd_model* m) {
-#ifndef __APPLE__
+#ifdef __linux__
     if (!m->feed) return -1; // it counts what is in memory of the weight file, too
 #endif
     return std::max(footprint_peak(), m->store ? m->store->mostly() : 0) + m->beside;

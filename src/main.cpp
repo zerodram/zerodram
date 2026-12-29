@@ -94,6 +94,10 @@ MODEL             a weight file, or the name of a model that was downloaded with
 )";
 std::atomic<bool> stopped{false};
 
+#if !defined(_WIN32)
+bool ask_line(std::string& line) { return bool(std::getline(std::cin, line)); }
+#endif
+
 void on_signal(int) { stopped = true; }
 
 struct Usage {
@@ -269,6 +273,10 @@ struct Arguments {
                 throw Usage{"unknown option " + k};
         }
         o.limit = most ? most : raw ? 1024 : 1 << 20; // an answer ends by itself, a text may not
+#if defined(_WIN32)
+        settings.draft = slashes(settings.draft);
+        for (size_t i = 1; i < std::min<size_t>(free.size(), 3) && (i < 2 || free[0] == "get" || free[0] == "light"); i++) free[i] = slashes(free[i]);
+#endif
         if (free.empty() || free[0] == "help" || free[0] == "version") {
             command = free.empty() ? "help" : free[0];
             return;
@@ -398,7 +406,7 @@ int chat(Host& h, Arguments& a) {
         if (person) {
             std::fputs("\n> ", stderr);
         }
-        if (!std::getline(std::cin, line)) {
+        if (!ask_line(line)) {
             if (person) std::fputs("\n", stderr);
             return 0;
         }
@@ -787,6 +795,15 @@ int server(Arguments& a) {
 } // namespace
 
 int main(int n, char** v) {
+#if defined(_WIN32)
+    // With a double click it does what the app does on a Mac.
+    static const char* const app[] = {"zerodram", "serve", "--open", "--port", "47381", "--readings", "12000"};
+    if (prepare_window(); n < 2 && own_window()) {
+        if (answers(47381)) return browse("http://127.0.0.1:47381"), 0; // it runs already
+        n = int(std::size(app));
+        v = const_cast<char**>(app);
+    }
+#endif
     try {
         Arguments a(n, v);
         if (a.command == "help" || a.command == "version") {

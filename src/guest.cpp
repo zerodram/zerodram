@@ -1196,8 +1196,12 @@ void zd_model::visit(const char* path, int64_t memory) {
         least = space(threads) + int64_t(fixed);
         return;
     }
+#if defined(_WIN32) // there the pieces of a file cannot be mapped one after the other, so every expert is a copy
+    if (!memory) memory = h.bytes + h.bytes / 4 + space(threads);
+#else
     o.region = Map(size_t(area));
-    for (size_t i = 0, at = 0; i < o.slices.part.size(); i++) {
+#endif
+    for (size_t i = 0, at = 0; o.region.p && i < o.slices.part.size(); i++) {
         const Slices::One& p = o.slices.part[i];
         need(mmap(o.region.p + at, p.bytes, PROT_READ, MAP_SHARED | MAP_FIXED, o.volume[size_t(p.file)].fd, off_t(p.from)) != MAP_FAILED, "cannot map the weight file");
         at += p.bytes;

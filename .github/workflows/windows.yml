@@ -1,0 +1,38 @@
+# The program for Windows, made and tested there.
+name: windows
+on:
+  push:
+    branches: [windows]
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          path-type: inherit
+          install: mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-lld
+      - name: Every error at once
+        run: |
+          clang++ --version | head -1; nproc; uname
+          mkdir -p out
+          ls src/*.cpp src/windows/*.cpp | grep -v '^src/child.cpp' | xargs -P 6 -I{} sh -c 'n=$(echo {} | tr / _); clang++ -std=c++20 -fsyntax-only -ferror-limit=0 -Wall -Wextra -Wshadow -march=x86-64-v3 -Iinclude -D_FILE_OFFSET_BITS=64 -D_WIN32_WINNT=0x0A00 -Isrc/windows -include src/windows/posix.hpp {} > out/$n.txt 2>&1 || echo "failed {}"'
+          cat out/*.txt | grep -c 'error:' || true
+          cat out/*.txt | grep -A6 'error:' | head -400 || true
+          cat out/*.txt | grep 'warning:' | sort | uniq -c | sort -rn | head -60 || true
+      - name: Build
+        run: ./build.sh build && ls -la build
+      - name: First words
+        run: |
+          ./build/zerodram.exe version
+          ./build/zerodram.exe help | head -5
