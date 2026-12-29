@@ -25,7 +25,7 @@ class Compressor(unittest.TestCase):
             text = np.random.default_rng(3).integers(0, 544, (112, 96))
             np.savez(folder / 'texts.npz', train=text[:104], test=text[104:], names=['one'] * 4 + ['two'] * 4)
             data = '--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96
-            for more in (('statistics', *data, '--work', folder / 'states', '--few', 40, '--step', 1e-4),
+            for more in (('statistics', *data, '--work', folder / 'states', '--few', 40, '--size', .0035, '--cache', 8),
                          ('run', *data, '--parts', folder / 'parts', '--few', 40, '--rows', 64, '--size', .0035, '--cache', 8),
                          ('join', '--parts', folder / 'parts', '--out', folder / 'm.zdram', '--no-text', '--positions', 1024)):
                 subprocess.run([sys.executable, TOOL, more[0], folder, *map(str, more[1:])], check=True, env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name))

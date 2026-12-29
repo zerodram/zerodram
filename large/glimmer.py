@@ -603,18 +603,34 @@ def press(net, L, s, width, X, Y, samples, step, o, keep=True):
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------ size
+def room(S, o):
+    """Bits for all numbers. The vocabulary, vectors and directories need the rest of the file, about."""
+    return 8 * (o.size * 1e9 - 75 * len(S['p']))
+
+
 def probe(source, net, S, o):
     """How many bits the matrices of some layers get with two steps. The texts are those of the statistics."""
-    stats, S['probe'] = Ordered(S, net), []
+    stats, S['probe'], step = Ordered(S, net), [], o.step
     width, _ = widths(stats, net.count, o.cache)
+    aim = room(S, o) / (sum(n for i in range(net.count) for _, n in S['need', i].values()) + 2 * net.D * len(S['p']))
     for i, L in load(source, net, sorted({net.count * k // 8 for k in (1, 3, 5, 7)})):
         s, tick = stats.layer(i), time.time()
         L.reorder(net, stats.resid, s['value'], s['hidden'])
         state = torch.from_numpy(np.load(f'{o.work}/{i}.npy')).to(dev).view(torch.bfloat16)[:, stats.resid]
-        for step in o.step, 2 * o.step:
+
+        def look(step):
             _, bits = press(net, L, s, width[i], state.clone(), state.clone(), len(state), step, o, False)
-            S['probe'] += [(i, k, math.log2(step), b / n) for k, (b, n) in bits.items()]
             log(f'layer {i}, step {step:.2g}:', ' '.join(f'{k} {b / n:.2f}' for k, (b, n) in bits.items()), f'{time.time() - tick:.0f} s')
+            return bits
+        bits, tries = look(step), 0
+        while not S['probe'] and tries < 5:  # the first layer shows which steps give about the bits that there will be: half a bit more, half a bit less
+            more = sum(b for b, _ in bits.values()) / sum(n for _, n in bits.values()) - aim - .5
+            if abs(more) < .5:
+                break
+            step, tries = step * 2**more, tries + 1
+            bits = look(step)
+        for x, got in (step, bits), (2 * step, look(2 * step)):
+            S['probe'] += [(i, k, math.log2(x), b / n) for k, (b, n) in got.items()]
 
 
 class Rate:
@@ -695,8 +711,8 @@ def run(source, train, test, kinds, o):
     net, S = Glimmer(source, train.shape[1]), torch.load(o.statistics, weights_only=False)
     stats, start, out, resid = Ordered(S, net), time.time(), Parts(o.parts), S['resid'].to(dev)
     ids, samples = torch.as_tensor(np.concatenate([train, test]), device=dev).long(), train.size
-    room = 8 * (o.size * 1e9 - 75 * len(S['p']))  # bits. The vocabulary, vectors and directories need the rest, about
-    step = Rate(S, net.count, .9 * room).step(0)
+    left = room(S, o)
+    step = Rate(S, net.count, .9 * left).step(0)
     # The table for the input stays on the disk when the engine runs, the other one is needed for every token.
     W, by = words(source, net)
     X = torch.empty(ids.numel(), net.D, dtype=torch.bfloat16)
@@ -711,7 +727,7 @@ def run(source, train, test, kinds, o):
     log(f'token tables: {first.bits / first.count:.2f} and {second.bits / second.count:.2f} bits, {(first.bits + second.bits) / 8e9:.3f} GB')
     width, loss = widths(stats, net.count, o.cache)
     log(f'cache: {width.float().mean().item():.2f} bits, expected divergence {loss:.4f}')
-    rate, total = Rate(S, net.count, room - first.bits - second.bits), {}
+    rate, total = Rate(S, net.count, left - first.bits - second.bits), {}
     for i, L in load(source, net, range(net.count)):
         tick, s, step = time.time(), stats.layer(i), rate.step(i)
         torch.cuda.reset_peak_memory_stats() if dev == 'cuda' else None
@@ -745,7 +761,7 @@ def run(source, train, test, kinds, o):
         torch.save(dict(want=X, got=Y.cpu(), resid=resid.cpu(), ids=ids.cpu(), kinds=kinds, samples=samples), o.keep)
     X, Y = X[samples:].to(dev), Y[samples:].clone()
     head = source(HEAD).to(dev)[:, resid].to(HALF)
-    compare(net, X, Y, (head, last), (second.table(torch.half), again), ids[len(train):], kinds)
+    compare(net, X, Y, (head, last), (second.table(HALF), again), ids[len(train):], kinds)
 
 
 def join(source, o):
@@ -780,7 +796,7 @@ def main():
     p.add_argument('--rows', type=int, default=256, help='run: sample texts, a multiple of 8')
     p.add_argument('--few', type=int, default=40, help='statistics: sample texts, the last ones')
     p.add_argument('--length', type=int, default=1024, help='tokens of a text')
-    p.add_argument('--size', type=float, default=8.7, help='run: GB of the file')
+    p.add_argument('--size', type=float, default=8.7, help='GB of the file')
     p.add_argument('--step', type=float, default=1e-5, help='statistics: harm that a rounding may do, for the first trial')
     p.add_argument('--words', type=float, default=1, help='times the step for the token tables')
     p.add_argument('--floor', type=float, default=4e-6, help='least importance of a token')
