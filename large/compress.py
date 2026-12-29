@@ -10,10 +10,12 @@ import argparse
 import concurrent.futures
 import ctypes
 import json
+import mmap
 import os
 import pickle
 import shutil
 import subprocess
+import tempfile
 import time
 
 import numpy as np
@@ -388,6 +390,13 @@ def orders(net, L, s):
     return value, torch.stack(hidden), ins, outs
 
 
+def aside(x, folder):
+    """A copy in a file without a name: the states after all layers are more than the main memory of a small machine."""
+    with tempfile.TemporaryFile(dir=folder) as f:
+        f.truncate(x.nbytes)
+        return torch.frombuffer(mmap.mmap(f.fileno(), x.nbytes), dtype=x.dtype).view(x.shape).copy_(x)
+
+
 def statistics(files, ids, out, layers=None, more=None, batch=16):
     """What the compression needs to know: Fisher information of the outputs of all products and of the cache, moments
     of the inputs, routes, orders of the dimensions. ids [rows, T]. more: texts for the tuning, only the answers of the
@@ -398,7 +407,8 @@ def statistics(files, ids, out, layers=None, more=None, batch=16):
     ids = torch.as_tensor(ids, device=dev).long()
     N, parts = ids.numel(), chunks(len(ids), batch)
     table = files('model.embed_tokens.weight').float()
-    states = [[table[ids[p].flatten()].bfloat16().cpu() for p in parts]]
+    folder = os.path.dirname(os.path.abspath(out))
+    states = [[aside(table[ids[p].flatten()].bfloat16(), folder) for p in parts]]
     more = torch.as_tensor(more if more is not None and len(more) else ids[:0].cpu(), device=dev).long()
     extra = [table[more[p].flatten()].bfloat16() for p in chunks(len(more), 64)]  # they stay on the GPU
     del table
@@ -425,7 +435,7 @@ def statistics(files, ids, out, layers=None, more=None, batch=16):
             seen(2, x)
             idx, share = net.routes(x, L)
             routes.append(idx.to(torch.uint8).cpu())
-            nxt.append((y + mixture(x, L, idx, share)).bfloat16().cpu())
+            nxt.append(aside((y + mixture(x, L, idx, share)).bfloat16(), folder))
         S['routes', i], S['shape', i] = torch.cat(routes), shapes.get()
         S.update({(k, i): v for k, v in z.items()})
         states.append(nxt)
@@ -782,6 +792,19 @@ class Matrix:
         return dict(q=q, c=self.c.cpu(), a=self.a.cpu(), zero=self.zero.cpu(), b=self.b.cpu())
 
 
+def equal(asked, least):
+    """How much each expert of a layer counts, so that texts of every kind suffer the same. asked [kinds, experts]: the share of its tokens that ask for an
+    expert. The errors that an expert may have are in inverse proportion to the result, so a kind suffers like the sum of asked / result. The plain
+    mean of all samples would do that for the kind that most of them belong to: if nine tenths were talk, programs would suffer almost five times
+    as much as talk (with the experts of gpt-oss-20b), and if seven kinds had the same share, still 1.6 times as much."""
+    w = torch.full((len(asked), 1), 1 / len(asked), device=asked.device)
+    for _ in range(100):
+        count = (w * asked).sum(0).clamp(min=least)
+        w = w * (asked / count).sum(1, keepdim=True)
+        w /= w.sum()
+    return count
+
+
 class Report:
     def __init__(self):
         self.sums = {}
@@ -940,6 +963,8 @@ def compress(files, S, train, test, names, o):
     ids = torch.as_tensor(np.concatenate([train, test]), device=dev).long()
     N, Nt = ids.numel(), train.size
     assert len(train) % 16 == 0
+    kinds, kind = np.unique(['' for _ in train] if o.kinds is None else o.kinds, return_inverse=True)
+    kind = torch.as_tensor(kind, device=dev)  # of every row
     out = Output(o.parts) if o.parts else None
     kept, saver = None, concurrent.futures.ThreadPoolExecutor(1)  # for the tuning: a file for every layer
     saving = saver.submit(lambda: None)
@@ -1059,14 +1084,15 @@ def compress(files, S, train, test, names, o):
             idx, share = net.routes(ry, L)
             ix, sx, agree, asked = idx, share, 1., 1.
         rows, trows = groups(idx, E), groups(ix, E)
-        uses = torch.tensor([(r < Nt).sum().item() for r, _ in rows], device=dev).float()
+        uses = torch.stack([torch.bincount(kind[r[r < Nt] // T], minlength=len(kinds)) for r, _ in rows], 1).float()
+        often = equal(uses / (T * torch.bincount(kind, minlength=len(kinds))[:, None]), 1 / Nt)
+        uses = uses.sum(0)
         # importance of the columns: given that the expert is used, times how often that is
         h, w = L.D.shape[1], L.M.shape[2]
         ns, power = s['uses'], s['power']
         gm = s['gm'] * S.S['N']
         x = gm.view(E, -1, 2, 16)
         typical = (x.sum((0, 1, 3)) / ns.sum() / h)[None, :, None].expand(h // 16, 2, 16).flatten()
-        often = (uses / Nt).clamp(min=1 / Nt)
         cm = unit(fisher((gm + 64 * typical) / (ns[:, None] + 64)) * often[:, None])
         per = torch.where(ns > 0, power / ns.clamp(min=1), power.sum() / ns.sum())
         cd = unit(fisher(s['gd'].sum(0) / power.sum() * S.S['N']) * (per * often)[:, None])
@@ -1349,6 +1375,7 @@ def main(kind=Files, description=__doc__, **defaults):
         log(f'{o.gguf}: {g.size() / 1e9:.2f} GB')
         return evaluate(files, g, test, names)
     log(' '.join(f'{k}={v}' for k, v in vars(o).items()))
+    o.kinds = data['kinds'][:o.rows] if 'kinds' in data else None
     compress(files, torch.load(o.statistics, mmap=True), data['train'][:o.rows, :o.length], test, names, o)
 
 
