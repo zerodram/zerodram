@@ -80,7 +80,7 @@ struct Decoder {
         F lo, hi;
     };
 
-    static constexpr int C = 4; // panels of the compact cache in one go, few rows
+    static constexpr int C = zd_session::SPAN; // panels of the compact cache in one go, few rows
     zd_model& m;
     Scratch& z;
     const int D, M, H, G, group;
@@ -2072,6 +2072,7 @@ struct Decoder {
                 bound = many / 2 / R * R;
                 c = 0;
             }
+            if (c && at + c < count) s.trim(s.n + at + c, s.n + 1); // if it fails, the records from before are needed
         }
     }
 

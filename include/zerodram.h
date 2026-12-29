@@ -105,7 +105,9 @@ int zd_length(const zd_session*);
 /* Bytes of its cache, and how many of them are in the temporary file. */
 int64_t zd_size(const zd_session*);
 int64_t zd_filed(const zd_session*);
-/* Forgets all tokens after the first n. */
+/* Forgets all tokens after the first n. Some models have layers that see only the last tokens, and a long conversation keeps the
+   records of these layers only near its end and near the end of the last text of at least 32 tokens that zd_append has read. If it
+   cannot go on after n tokens, this is an error, and nothing changes. 0 is always possible. */
 int zd_truncate(zd_session*, int n);
 
 /* Quantisation domain of the activations. The two give different results, and both are reproducible.
@@ -261,6 +263,8 @@ void zd_press(int64_t bytes, int64_t milliseconds);
 /* For tests: as if the process had used so many joules more, and as if the hottest place in the chip had this temperature.
    0: what its sensors say. Less: as if there were none. */
 void zd_warm(double joules, float degrees);
+/* For tests: conversations keep only so many positions more than the windows of layers need, and what they give back is overwritten. */
+void zd_lose(int positions);
 
 #ifdef __cplusplus
 }

@@ -272,17 +272,22 @@ Shelf::Found Shelf::find(const std::vector<int64_t>& token, const std::string* w
         if (who && t.who != from) continue;
         // The last token of a question is always computed.
         const size_t most = std::min(t.token.size(), token.size() - 1);
-        const int same = int(std::mismatch(t.token.begin(), t.token.begin() + ptrdiff_t(most), token.begin()).first - t.token.begin());
-        int n = 0;
-        if (t.place.empty())
-            n = same / R * R;
-        else
-            for (const int p : t.place)
-                if (p <= same) n = std::max(n, p);
+        const int n = until(t, int(std::mismatch(t.token.begin(), t.token.begin() + ptrdiff_t(most), token.begin()).first - t.token.begin()));
         if (n > best.tokens) best = {n, i};
     }
     return best;
 }
+
+int Shelf::until(const Text& t, int same) const {
+    int n = 0;
+    if (t.place.empty() || (!m.shape && same / R * R >= t.place[0])) return same / R * R;
+    for (const int p : t.place)
+        if (m.shape && p <= same) n = std::max(n, p);
+    return n;
+}
+
+// Bytes of the first records of a file. The first `less` have only the layers that see all tokens, see zd_session::since().
+size_t Shelf::upto(size_t records, size_t less) const { return records * record() - std::min(records, less) * (m.segment - m.lasting); }
 
 Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
     const Text t = text[found.text];
@@ -300,14 +305,17 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
         const size_t one = state(), each = record(), parts = (one + PART - 1) / PART, from = o.start(),
                      number = size_t(std::find(t.place.begin(), t.place.end(), found.tokens) - t.place.begin()),
                      records = size_t(found.tokens + R - 1) / R, places = from + t.place.size() * one, first = size_t(o.more.tokens) / R,
-                     start = places + size_t(o.more.bytes), before = t.place.size() * parts + o.parts();
-        need(before + records <= sum.size() + first && size_t(o.h.bytes) == start + (sum.size() - before) * each, "damaged");
+                     start = places + size_t(o.more.bytes), others = t.place.size() * parts + o.parts(),
+                     less = s.past || t.place.empty() ? 0 : size_t(s.low(t.place[0]));
+        need(others + records <= sum.size() + first && size_t(o.h.bytes) == start + upto(sum.size() - others, less), "damaged");
         Lease z(&m);
         Store* const lender = s.past && m.feed ? m.store.get() : nullptr;
         if (s.past)
             s.past->begin(found.tokens, t.token.data(), lender);
-        else
+        else {
             s.begin(found.tokens);
+            if (less) s.miss(int(less));
+        }
         std::atomic<bool> bad{false};
         const auto piece = [&](uint8_t* p, size_t n, size_t at, size_t number) {
             transfer(file.f, false, p, n, int64_t(at), "damaged");
@@ -339,8 +347,8 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
             z->pool.run(int(e - b), [&](int i, int) {
                 const size_t k = b + size_t(i);
                 try {
-                    std::vector<uint8_t> own(each);
-                    piece(own.data(), each, start + (k - first) * each, before + k - first);
+                    std::vector<uint8_t> own(k < less ? m.lasting : each);
+                    piece(own.data(), own.size(), start + upto(k - first, less), others + k - first);
                     s.past ? s.past->load(int(k), own.data()) : s.accept(int(k), own.data());
                 } catch (const std::exception&) { bad = true; }
             });
@@ -367,19 +375,19 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
     std::string path;
     try {
         std::vector<int> place = s.past ? s.past->places(count) : std::vector<int>{count / R * R};
+        const int since = s.past ? 0 : s.since(place[0]);
         if (place.size() > 2) place.erase(place.begin(), place.end() - 2);
         const int all = place.empty() ? 0 : place.back();
-        if (all < LEAST) return true;
+        if (all < LEAST || since > all) return true;
         for (const Text& t : text)
-            if (int(t.token.size()) >= all && std::equal(token.begin(), token.begin() + all, t.token.begin()) &&
-                (t.place.empty() || std::find(t.place.begin(), t.place.end(), all) != t.place.end()))
-                return true;
+            if (int(t.token.size()) >= all && std::equal(token.begin(), token.begin() + all, t.token.begin()) && until(t, all) == all) return true;
         if (!s.past) place.clear();
-        const size_t one = state(), each = record(), parts = (one + PART - 1) / PART, records = size_t(all + R - 1) / R;
+        if (since) place = {since, all};
+        const size_t one = state(), each = record(), parts = (one + PART - 1) / PART, records = size_t(all + R - 1) / R, less = since ? size_t(s.low(since)) : 0;
         // Room for it: a fifth of what is free on the disk, and never more than the limit. A text that takes most of this is one that nobody
         // wants to wait for twice.
         const int64_t most = std::min(limit, Texts(folder).bytes() + room(folder) / 5);
-        if (int64_t(place.size() * one + records * each) > most) return true;
+        if (int64_t(place.size() * one + upto(records, less)) > most) return true;
         Text t{"", std::vector<int32_t>(token.begin(), token.begin() + all), place, known_as(who)};
         Front o;
         Elsewhere other;
@@ -415,7 +423,7 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
             }
             const size_t states = place.size() * parts, others = states + o.parts();
             h.pieces = int32_t(others + records - first);
-            h.bytes = int64_t(o.start() + place.size() * one + other.place.size() + (records - first) * each);
+            h.bytes = int64_t(o.start() + place.size() * one + other.place.size() + upto(records - first, less));
             const std::string name = digest([&](Sha& x) {
                 x.add(m.self(), 32);
                 x.add(reinterpret_cast<const uint8_t*>(t.token.data()), t.token.size() * 4);
@@ -444,14 +452,17 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
                         at = place.size() * one + (k - states) * PART;
                     } else {
                         const size_t b = first + k - others;
-                        own.resize(each);
-                        if (s.past)
-                            s.past->save(int(b), own.data());
-                        else
-                            for (int l = 0; l < int(m.h.layers); l++) s.fetch(l, int(b), 0, m.width(l), own.data() + m.place[size_t(l)]);
+                        n = b < less ? m.lasting : each;
+                        own.resize(n);
+                        if (s.past) s.past->save(int(b), own.data());
+                        uint8_t* to = own.data();
+                        for (int l = 0; l < int(m.h.layers) && !s.past; l++) {
+                            if (b < less && m.sight(l)) continue;
+                            s.fetch(l, int(b), 0, m.width(l), to);
+                            to += m.width(l);
+                        }
                         p = own.data();
-                        n = each;
-                        at = place.size() * one + other.place.size() + (b - first) * each;
+                        at = place.size() * one + other.place.size() + upto(b - first, less);
                     }
                     sum[size_t(i)] = crc32c(p, n);
                     transfer(file.f, true, const_cast<uint8_t*>(p), n, int64_t(o.start() + at), "no room");

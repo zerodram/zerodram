@@ -150,10 +150,58 @@ size_t zd_session::bytes() const {
     if (m->card) return size_t((*m->card)->bytes(n));
     if (past) return past->bytes() + past->filed();
     const int panels = (n + R - 1) / R;
-    if (m->compact) return size_t(panels) * m->segment;
+    if (m->compact) return size_t(panels) * m->segment - (windowed() ? size_t(std::count(gone.begin(), gone.end(), true)) : 0) * (m->segment - m->lasting);
     size_t sum = 0;
     for (int l = 0; l < int(m->h.layers); l++) sum += spot(l, panels);
     return sum;
+}
+
+// So many positions more than a window needs stay, before the end of a conversation and before its mark. Tests choose another number.
+static std::atomic<int> nearby{1024};
+static std::atomic<bool> smear{false};
+
+void zd_lose(int positions) {
+    nearby = positions;
+    smear = true;
+}
+
+size_t zd_model::kept(size_t tokens) const {
+    const size_t panels = (tokens + R - 1) / R, all = 2 * (size_t(h.window) + size_t(nearby.load())) / R + 2 * zd_session::SPAN;
+    return panels * lasting + (spill ? panels : std::min(panels, all)) * (segment - lasting);
+}
+
+void zd_session::trim(int end, int from) {
+    if (!windowed()) return;
+    const int more = nearby.load(std::memory_order_relaxed), last = low(end - more);
+    if (last <= trimmed && !from) return;
+    gone.resize(size_t(cap / R));
+    const int spared = low(mark - more), until = (mark + R - 1) / R; // these stay
+    for (int p = from ? std::max((from + R - 1) / R, trimmed) : 0; p < last; p++) {
+        if (gone[size_t(p)] || (p >= spared && p < until)) continue;
+        gone[size_t(p)] = true;
+        if (smear.load(std::memory_order_relaxed)) std::memset(kv.p + size_t(p) * m->segment + m->lasting, 0xff, m->segment - m->lasting);
+        const auto [at, size] = loose(p);
+        Map::offer(at, size);
+    }
+    if (!from) trimmed = last;
+}
+
+int zd_session::left(int k) const {
+    if (past) return past->left(k);
+    for (int p = (k - 1) / R; !gone.empty() && k > 0 && p >= low(k); p--)
+        if (gone[size_t(p)]) k = p * R;
+    return std::max(k, 0);
+}
+
+int zd_session::since(int k) const {
+    for (int p = (k - 1) / R; !gone.empty() && p >= 0; p--)
+        if (gone[size_t(p)]) return ((p / SPAN + 1) * SPAN * R + m->h.window - 1 + R - 1) / R * R;
+    return 0;
+}
+
+void zd_session::miss(int panel) {
+    gone.assign(size_t(cap / R), false);
+    std::fill_n(gone.begin(), panel, true);
 }
 
 const uint8_t* zd_session::read(int l, int panel, size_t from, size_t bytes, uint8_t* room) const {
@@ -175,6 +223,15 @@ void zd_session::fetch(int l, int panel, size_t from, size_t bytes, uint8_t* to)
 void zd_session::rewind(int k) {
     if (past) past->cut(k);
     if (trace) trace->cut(k);
+    // The records after it will be written again.
+    for (size_t p = size_t((k + R - 1) / R); p < gone.size(); p++)
+        if (gone[p]) {
+            gone[p] = false;
+            if (!windowed()) continue;
+            const auto [at, size] = loose(int(p));
+            Map::reuse(at, size);
+        }
+    trimmed = 0;
     if (file < 0) return;
     // These records are not finished any more.
     if (k % R && k / R != stored / R && k / R >= held) {
@@ -224,8 +281,10 @@ void zd_session::begin(int tokens) {
 void zd_session::accept(int panel, const uint8_t* records) {
     std::vector<uint8_t> room;
     for (int l = 0; l < int(m->h.layers); l++) {
-        const uint8_t* const p = records + m->place[size_t(l)];
+        if (m->sight(l) && !gone.empty() && gone[size_t(panel)]) continue; // these records are not there
+        const uint8_t* const p = records;
         const size_t bytes = m->width(l);
+        records += bytes;
         if (file < 0 || panel < held) {
             std::memcpy(among(file < 0 ? kv : ram, l, panel), p, bytes);
             continue;
@@ -849,27 +908,31 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
                 }
                 return c;
             };
-            place.push_back(segment);
+            size_t used = 0;
             for (int g = 0; g < G; g++) {
                 Slot c{};
-                c.at = segment - place.back();
+                c.at = used;
                 for (int j = 0; j < hd / HD; j++) c.keys += (c.k[j] = stream()).bytes;
                 for (int j = 0; j < hd / HD; j++) c.values += (c.v[j] = stream()).bytes;
-                segment += c.bytes();
+                used += c.bytes();
                 o.slot.push_back(c);
             }
+            widths.push_back(used);
         }
         l.push_back(std::move(o));
     }
     if (compact) {
-        place.push_back(segment);
-        most = 0;
-        for (size_t i = 0; i + 1 < place.size(); i++) most = std::max(most, width(int(i)));
-        usual = most;
+        place.resize(widths.size());
+        for (const bool all : {true, false}) {
+            for (size_t i = 0; i < widths.size(); i++)
+                if (!sight(int(i)) == all) place[i] = std::exchange(segment, segment + widths[i]);
+            if (all) lasting = segment;
+        }
+        for (const size_t n : widths) most = usual = std::max(most, n);
     }
     if (deep4) shape.reset(new PastShape(*this));
     if (mixed) shape.reset(new FlowShape(*this, threads));
-    if (shape) segment = shape->bytes;
+    if (shape) segment = lasting = shape->bytes;
     // Pieces in the order of a pass: the layers, then the token table, which comes first in the file. The matrices
     // follow each other.
     std::vector<Matrix*> all{&table};
@@ -1346,8 +1409,10 @@ int zd_truncate(zd_session* s, int n) {
         Busy b;
         b.take(s);
         need(n >= 0 && n <= s->n, "invalid length");
+        need(s->past || s->left(n) == n, "this conversation has given back what it needs to go on from there");
         s->rewind(n);
         s->n = n;
+        s->mark = std::min(s->mark, n);
     });
 }
 
@@ -1531,6 +1596,8 @@ int zd_append_states(zd_session* s, const int64_t* ids, int n, int domain, float
         }
         finite(hidden, s->m->h.dim);
         s->n += n;
+        if (n >= R) s->mark = std::max(s->mark, s->n); // fewer: a part of an answer
+        s->trim(s->n);
     });
 }
 
@@ -1575,6 +1642,8 @@ int zd_run_states(const zd_lane* v, const int32_t* parent, float* const* states,
         }
         for (int i = 0; i < n; i++)
             if (v[i].session->parent.empty()) v[i].session->n++;
+        for (int i = 0; i < n; i++)
+            if (i + 1 == n || v[i + 1].session != v[i].session) v[i].session->trim(v[i].session->n);
     });
 }
 
@@ -1597,6 +1666,7 @@ int zd_keep(zd_session* s, const int32_t* lane, int count) {
         }
         s->n += count;
         s->forget();
+        s->trim(s->n);
     });
 }
 
@@ -1607,6 +1677,8 @@ zd_session* zd_fork(const zd_session* s) {
         b.take(const_cast<zd_session*>(s));
         std::unique_ptr<zd_session> o(new zd_session(s->m, s->limit));
         o->start = s->start;
+        o->gone = s->gone;
+        o->mark = s->mark;
         if (s->trace) o->trace = std::make_unique<zd::Flare::Past>(*s->trace);
         if (s->past) { // the records are shared
             o->past->follow(*s->past);
@@ -1671,7 +1743,9 @@ zd_session* zd_fork(const zd_session* s) {
 #else
         const int panels = (s->n + R - 1) / R;
         if (s->m->compact)
-            std::memcpy(o->kv.p, s->kv.p, size_t(panels) * s->m->segment);
+            for (int p = 0; p < panels; p++)
+                std::memcpy(o->kv.p + size_t(p) * s->m->segment, s->kv.p + size_t(p) * s->m->segment,
+                            !s->gone.empty() && s->gone[size_t(p)] ? s->m->lasting : s->m->segment);
         else
             for (int l = 0; l < int(s->m->h.layers); l++)
                 std::memcpy(o->kv.p + o->region(l), s->kv.p + s->region(l), s->spot(l, panels));
@@ -1699,6 +1773,7 @@ int zd_export_kv(const zd_session* s, int l, int value, float* o) {
         }
         std::vector<uint8_t> raw(m.most);
         const Layer& f = m.l[size_t(l)];
+        need(!m.sight(l) || std::find(s->gone.begin(), s->gone.end(), true) == s->gone.end(), "this conversation has given back some of these records");
         for (int g = 0; g < G; g++)
             for (int p = 0; p * R < s->n; p++) {
                 const int k = std::min(R, s->n - p * R);

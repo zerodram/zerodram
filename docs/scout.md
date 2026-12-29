@@ -45,9 +45,17 @@ the second one *next day*. The network that Meta has published for Muse Glimmer 
 * **The network does not choose words, but sixteen for every place.** Two tables have 256 numbers for each of the 202,048 words, one for a word that goes before and one for a word that comes after it. Their product, weighed by the
   state of the place, is added to the score of the word. So the engine goes from place to place and takes the best word after the one that it has just taken. This costs next to nothing, 16 short products for a place.
 
-A pass of this model reads its whole file, {{GB}}, so it takes five times as long as one of Qwen4, and that is the same for one word and for eight. Nowhere do guesses bring more.
+No model in our list needs guesses more: it has no experts, so every pass reads the whole file, {{GB}}. On a MacBook Air M4 a pass with one word takes about 108 milliseconds, one with 4 words 186, with 8 words 286, and with 16
+words 383. (These are times of a file with random numbers that has layers of the same shape.) So 16 words cost less than four passes with one.
 
-{{TABLE}}
+We have measured how often a guess is right with the weights that Meta has published, not yet rounded, in three answers of the model itself and one text with code, at 176 places. A place counts here if the words before it are those that the model would
+have written, too: only then a guess has a chance.
+
+| right up to the place | 1 | 2 | 3 | 4 | 5 | 6 | 7 | words in a pass with 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in the average | 84% | 72% | 66% | 62% | 60% | 54% | 53% | 5.5 |
+
+With 15 empty places it would be 9.0 words in a pass with 16. The network gets the last 256 words and the first 16 here, as in the engine; with the whole text the numbers are the same. With only the last 64 it is 3.7 instead of 4.5 right guesses.
 
 Its original has 2.8 billion weights, 5.6 GB. Ours has 4 bits for each of them. It is made from the states of the *rounded* model (`large/glimmer.py run --after`, `large/flash.py`), since these are the ones it will see.
 

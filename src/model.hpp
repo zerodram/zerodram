@@ -495,13 +495,16 @@ struct zd_model {
     zd::Map ways;
     zd::Foresight foresight; // how good these forecasts are
     size_t resident = 0;
-    // The cache of 32 positions. Compact files: bytes of all layers, places of the layers. Both kinds: most bytes and
-    // usual bytes of a layer.
-    size_t segment = 0;
-    std::vector<size_t> place;
+    // The cache of 32 positions. Compact files: bytes of all layers, places and bytes of the layers. Those that see all tokens
+    // come first, and take the first `lasting` bytes: the others need only the last positions, see zd_session::trim(). Both
+    // kinds: most bytes and usual bytes of a layer.
+    size_t segment = 0, lasting = 0;
+    std::vector<size_t> place, widths;
     size_t most = 0, usual = 0;
 
-    size_t width(int layer) const { return place[size_t(layer) + 1] - place[size_t(layer)]; }
+    size_t width(int layer) const { return widths[size_t(layer)]; }
+    // So many bytes does a conversation of so many tokens have in memory, if it is not in a file.
+    size_t kept(size_t tokens) const;
 
     // So many of the last tokens can a layer see. 0: all of them.
     int sight(int layer) const { return (muse.free ? !placed(layer) : layer % 2) ? 0 : h.window; }

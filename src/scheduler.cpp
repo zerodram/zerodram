@@ -139,7 +139,6 @@ double Scheduler::Seat::expected(int kind, double p) const { return 1 / (1 + std
 Scheduler::Scheduler(zd_model* model, Limits l, zd_model* small) : m(model), limits(l), draft(small) {
     int64_t v[13];
     zd_info(m, v);
-    unit = v[9];
     fits = int(v[6]);
     need(limits.sessions > 0 && limits.sessions <= ROWS / 2 && (!l.context || l.context >= 16) && limits.queue > 0,
          "invalid limits");
@@ -150,7 +149,7 @@ Scheduler::Scheduler(zd_model* model, Limits l, zd_model* small) : m(model), lim
     }
     if (draft) {
         zd_info(draft, v);
-        unit += v[9];
+        unit = v[9];
         need(draft->h.vocab == m->h.vocab && m->text.same(draft->text), "the draft model has other tokens");
         fits = int(std::min<int64_t>(fits, v[6]));
     }
@@ -288,7 +287,7 @@ void Scheduler::admit() {
                                                   a->tokens.begin())
                                         .first -
                                     s->tokens.begin());
-            if (s->session && s->session->past) n = size_t(s->session->past->left(int(n)));
+            if (s->session) n = size_t(s->session->left(int(n)));
             if (n > same || (n == same && n && best->answer && !s->answer)) {
                 same = n;
                 best = s.get();
@@ -367,6 +366,7 @@ void Scheduler::admit() {
             s->session = copy ? copy : zd_session_open(m, limits.context);
         }
         const bool ok = s->session && !zd_truncate(s->session, int(same));
+        if (ok) s->session->mark = int(a->tokens.size());
         s->owner = a->owner;
         s->saved = saved;
         s->owes = owes;

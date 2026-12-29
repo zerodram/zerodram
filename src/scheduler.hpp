@@ -252,11 +252,11 @@ private:
     double flow() const { return passed > 0 ? flown / passed : 0; } // tokens per second, 0: not known yet
     void learn(int rows, double seconds);
 
-    int64_t bytes(size_t tokens) const { return int64_t((tokens + R - 1) / R) * unit; }
+    int64_t bytes(size_t tokens) const { return int64_t(m->kept(tokens)) + int64_t((tokens + R - 1) / R) * unit; }
 
     zd_model* m;
     Limits limits;
-    int64_t unit = 0;
+    int64_t unit = 0; // of the draft model, for 32 tokens
     int fits = 0; // tokens of the longest conversation
     std::vector<std::unique_ptr<Seat>> seat;
     bool less();

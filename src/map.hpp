@@ -63,6 +63,15 @@ struct Map {
         if (size && madvise(at, size, how)) throw std::bad_alloc();
     }
 
+    // The same if it is possible. A Mac refuses it for pages that two mappings share.
+    static bool offer(void* at, size_t size) noexcept {
+#ifdef __APPLE__
+        return !size || !madvise(at, size, MADV_FREE_REUSABLE);
+#else
+        return !size || !madvise(at, size, MADV_DONTNEED);
+#endif
+    }
+
     static void reuse([[maybe_unused]] void* at, [[maybe_unused]] size_t size) {
 #ifdef __APPLE__
         if (size) madvise(at, size, MADV_FREE_REUSE);
