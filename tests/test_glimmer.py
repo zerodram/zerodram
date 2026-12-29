@@ -51,7 +51,8 @@ class Compressor(unittest.TestCase):
             self.guesses(folder, run, text[104:])
 
     def guesses(self, folder, run, texts):
-        """The network's states in the engine are those of the original network, but for the rounding."""
+        """The network's states in the engine are those of the original network, but for the rounding. All words of the real model have vectors of the same
+        length, and the file of the network counts on that. Those of this small model get it here."""
         import torch
         from safetensors.torch import save_file
 
@@ -69,7 +70,8 @@ class Compressor(unittest.TestCase):
                 after = 30 + 8 * i
                 with model.session(200) as s:
                     states = s.append(text[:after], states=after)[1].reshape(after, 2, 128)[:, :, back]
-                    h = torch.tensor(np.stack([table[text[after]]] + [table[5]] * 7), dtype=torch.float)
+                    last = table[text[after]]
+                    h = torch.tensor(np.stack([last / np.sqrt((last * last).mean()) * x['first']] + [table[5]] * 7), dtype=torch.float)
                     want = net.run([net.text(torch.tensor(states).flatten(1))], [(0, after)], h[None])[0, 1:]
                     got = torch.tensor(s.ahead(text[after], 7)[:, back] / x['size'][back])
                 far.append(((got - want).square().sum(1) / want.square().sum(1)).sqrt())
