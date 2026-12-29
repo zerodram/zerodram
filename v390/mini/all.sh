@@ -3,9 +3,9 @@
 #   (KEEP=NAME/work UNTIL=card bash /content/lab/v390/mini/all.sh > /content/w/mini.log 2>&1 &)
 # On Kaggle: see place.sh. KEEP, UNTIL: see keep.sh. STEP: the harm that a rounding may do, less makes a larger file. ROWS: texts for the rounding. SEEN: texts for the statistics.
 # The first file had 9.59 GB with STEP=3.2e-6, when the words of users and tools still counted as if the model wrote them.
-# Without them the same step means far fewer bits: with 1.6e-5 the experts of layer 6 got 1.2 of them. 5e-7 is meant to give about 3.6.
+# Without them the same step means fewer bits: with 1.6e-5 the experts of layer 6 got 1.2 of them. Twice the step takes 1.2 bits away, so 4e-6 gives about 3.6.
 set -e
-L=$(cd $(dirname $0)/.. && pwd); . $L/place.sh; W=${W:-$ROOT/w/five} M=${M:-openbmb/MiniCPM5-15B-A2.5B} STEP=${STEP:-5e-7} ROWS=${ROWS:-384} SEEN=${SEEN:-64} O=${O:-$ROOT/original}
+L=$(cd $(dirname $0)/.. && pwd); . $L/place.sh; W=${W:-$ROOT/w/five} M=${M:-openbmb/MiniCPM5-15B-A2.5B} STEP=${STEP:-4e-6} ROWS=${ROWS:-384} SEEN=${SEEN:-64} O=${O:-$ROOT/original}
 mkdir -p $W; . $L/keep.sh; . $L/start.sh
 begin test_minicpm.Compressor 'KL\|scores\|^OK'
 back; cd $Z/large
