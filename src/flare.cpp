@@ -540,7 +540,7 @@ void Flare::follow(const float* state, int64_t last, int n, float cap, uint32_t*
         const float s = cap > 0 ? std::atanh(std::clamp(score[k] / cap, -.999999f, .999999f)) * cap : score[k];
         all.push_back({s * more.raw + sum * after.scale[id[k]], id[k]});
     }
-    std::stable_sort(all.begin(), all.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+    std::stable_sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     for (int k = 0; k < n; k++) std::tie(score[k], id[k]) = all[size_t(k)];
 }
 

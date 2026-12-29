@@ -1,5 +1,7 @@
-"""The compressor for Muse Glimmer on an ordinary processor, with a small model of random weights. It needs torch, which the other tests do not need."""
+"""The compressor for Muse Glimmer on an ordinary processor, with a small model of random weights, and a network that guesses words for it. It needs torch,
+which most tests do not need."""
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -10,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+import test_flash
 import test_muse
 import zerodram as zd
 from test_muse import gptoss, muse
@@ -25,12 +28,13 @@ class Compressor(unittest.TestCase):
             test_muse.original(folder)
             text = np.random.default_rng(3).integers(0, 544, (112, 96))
             np.savez(folder / 'texts.npz', train=text[:104], test=text[104:], names=['one'] * 4 + ['two'] * 4)
+            run = lambda tool, *more: subprocess.run([sys.executable, tool, *map(str, more)], check=True, stdout=subprocess.PIPE, text=True,
+                                                     env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name)).stdout
             said, data = [], ('--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96)
             for more in (('statistics', *data, '--work', folder / 'states', '--few', 40, '--size', .0035, '--cache', 8),
-                         ('run', *data, '--parts', folder / 'parts', '--few', 40, '--rows', 64, '--size', .0035, '--cache', 8),
+                         ('run', *data, '--parts', folder / 'parts', '--few', 40, '--rows', 64, '--size', .0035, '--cache', 8, '--after', 1, 3),
                          ('join', '--parts', folder / 'parts', '--out', folder / 'm.zdram', '--no-text', '--positions', 1024)):
-                said.append(subprocess.run([sys.executable, TOOL, more[0], folder, *map(str, more[1:])], check=True, stdout=subprocess.PIPE, text=True,
-                                           env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name)).stdout)
+                said.append(run(TOOL, more[0], folder, *more[1:]))
             self.assertAlmostEqual((folder / 'm.zdram').stat().st_size / .0035e9, 1, delta=.05)
             source, kl = muse.Original(muse.Weights(folder)), []
             with zd.Model(folder / 'm.zdram') as model:
@@ -41,6 +45,30 @@ class Compressor(unittest.TestCase):
             print(f'KL {np.mean(kl):.4f}, expected {expected:.4f}')
             self.assertLess(expected, .3)
             self.assertLess(abs(np.mean(kl) / expected - 1), .2)
+            self.guesses(folder, run, text[-1])
+
+    def guesses(self, folder, run, text):
+        """The network's states in the engine are those of the original network, but for the rounding."""
+        import torch
+        from safetensors.torch import save_file
+
+        import flash
+        net, after = test_flash.Source(1, 128, after=[1, 3], vocab=544), 90
+        (folder / 'net').mkdir()
+        save_file({k: v.contiguous() for k, v in net.t.items()}, folder / 'net/model.safetensors')
+        (folder / 'net/config.json').write_text(json.dumps(net.config))
+        print(run(TOOL.with_name('flash.py'), folder / 'm.zdram', folder / 'net', folder / 'parts', folder / 'm.scout', folder, '--places', 400))
+        net, x = flash.Net(net), np.load(folder / 'parts/after.npz')
+        back, table = np.argsort(x['spot']), muse.Weights(folder)(muse.TOP + 'embed_tokens.weight')
+        with zd.Model(folder / 'm.zdram') as model, model.session(200) as s, torch.no_grad():
+            model.flare(folder / 'm.scout')
+            states = s.append(text[:after], states=after)[1].reshape(after, 2, 128)[:, :, back]
+            h = torch.tensor(np.stack([table[text[after]]] + [table[5]] * 7), dtype=torch.float)
+            want = net.run([net.text(torch.tensor(states).flatten(1))], [(0, after)], h[None])[0, 1:]
+            got = torch.tensor(s.ahead(text[after], 7)[:, back] / x['size'][back])
+        far = ((got - want).square().sum(1) / want.square().sum(1)).sqrt()
+        print('far', *(f'{v:.3f}' for v in far))
+        self.assertLess(far.max(), .3)
 
 
 if __name__ == '__main__':

@@ -1,10 +1,10 @@
 """The network that guesses several words at once for Muse Glimmer 1.5: meta-models/Muse-Glimmer-1.5-30B-assistant on huggingface.co (Apache 2.0),
 a DFlash 2 network. This makes the file with which the engine uses it.
 
-    flash.py MODEL.zdram NET PARTS OUT.scout
+    flash.py MODEL.zdram NET PARTS OUT.scout ORIGINAL
 
-NET: a folder with the network, or its place on huggingface.co. PARTS: the folder where `glimmer.py run --after ..` has left what the layers of the
-rounded model give for some texts.
+NET, ORIGINAL: folders with the network and with the original of the model, or their places on huggingface.co. PARTS: the folder where
+`glimmer.py run --after ..` has left what the layers of the rounded model give for some texts.
 
 The network gets the states that the words of the text had after some layers of the model, the vector of the last word, for which there are no states yet,
 and empty places after it. All places are filled in one go. In every layer they see the text and each other. Before and after the heads and the hidden
@@ -149,9 +149,9 @@ def near(at):
 def moments(x):
     """The second moments of some rows around their mean, which a bias takes care of."""
     x = x.flatten(0, -2)
-    all_, sum_, middle = 0, 0, x[:4096].mean(0)
+    all_, sum_, middle = 0, 0, x[:4096].float().mean(0)
     for t in chunks(len(x), 4096):
-        p = x[t] - middle
+        p = x[t].float() - middle
         all_, sum_ = all_ + p.T @ p, sum_ + p.sum(0)
     mean = sum_ / len(x)
     return (all_ / len(x)).addr_(mean, mean, alpha=-1), mean + middle
@@ -171,46 +171,46 @@ def factor(m, damp):
     return torch.linalg.solve_triangular(u, x, upper=False, out=x).flip(0, 1)
 
 
-def round_off(w, m=None, mean=None, damp=.01, block=128):
-    """Codes from -8 to 7 for the weights w [outputs, inputs], as in flare.py: see there. Returns them with the step of every output, the factor of every
-    input and the bias, and which part of the result is wrong."""
-    count, size = w.shape[1], w.square().mean(1, keepdim=True).sqrt() + 1e-12
-    fit = (w / size).square().mean(0).sqrt() + 1e-12
-    if m is not None:
-        fit = fit / (m.diagonal().sqrt() + 1e-12)
+def round_off(w, *seen, damp=.01, block=128):
+    """Codes from -8 to 7 for the weights w [outputs, inputs], as in flare.py: see there. seen: the moments of the inputs, or of some of them, of the
+    next ones and so on; these are used up. Returns the codes with the step of every output, the factor of every input and the bias, and which part of the
+    result is wrong."""
+    cuts = np.cumsum([0] + [len(mean) for _, mean in seen]) if seen else [0, w.shape[1]]
+    parts, mean = [slice(a, b) for a, b in zip(cuts, cuts[1:])], torch.cat([x for _, x in seen]) if seen else torch.zeros(1, device=w.device)
+    fit = (w / (w.square().mean(1, keepdim=True).sqrt() + 1e-12)).square().mean(0).sqrt() + 1e-12
+    if seen:
+        fit = fit / (torch.cat([m.diagonal() for m, _ in seen]).sqrt() + 1e-12)
     fit = fit.sqrt()
     fit = (fit / fit.median()).clamp(1 / 32, 32)
     v = w / fit
-    m = torch.diag(fit.square()) if m is None else m.mul_(fit).mul_(fit[:, None])
-    g = m.diagonal().clone()
+    all_ = [m.mul_(fit[t]).mul_(fit[t, None]) for (m, _), t in zip(seen, parts)]
+    g = torch.cat([m.diagonal() for m in all_]) if seen else fit.square()
+    form = lambda x, y: sum(((x[:, t] @ m) * y[:, t]).sum(1) for m, t in zip(all_, parts)) if seen else (x * y) @ g
     usual = ((v.square() @ g) / g.sum()).sqrt()
     step, least = torch.zeros_like(usual), torch.full_like(usual, torch.inf)
     for a in np.geomspace(.18, .55, 12):
         s = (a * usual)[:, None]
         e = ((v / s).round().clamp(-8, 7) * s - v).square() @ g
         step, least = torch.where(e < least, s[:, 0], step), torch.minimum(e, least)
-    if mean is not None:
-        order = (-g).argsort()
-        u, t = factor(m[order][:, order], damp * g.mean()), v[:, order]
-        q = torch.empty_like(t)
+    q = (v / step[:, None]).round().clamp(-8, 7)
+    for m, part in zip(all_, parts):
+        order, count = (-g[part]).argsort(), len(m)
+        u, t = factor(m[order][:, order], damp * g[part].mean()), v[:, part][:, order]
+        now = torch.empty_like(t)
         for b in range(0, count, block):
             e = min(count, b + block)
             wrong = torch.empty(len(t), e - b, device=t.device)
             for i in range(b, e):
-                q[:, i] = (t[:, i] / step).round().clamp(-8, 7)
-                r = wrong[:, i - b] = (t[:, i] - q[:, i] * step) / u[i, i]
+                now[:, i] = (t[:, i] / step).round().clamp(-8, 7)
+                r = wrong[:, i - b] = (t[:, i] - now[:, i] * step) / u[i, i]
                 t[:, i + 1:e] -= r[:, None] * u[i, i + 1:e]
             t[:, e:] -= wrong @ u[b:e, e:]
-        del u, t
-        q = q[:, order.argsort()]
-    else:
-        q = (v / step[:, None]).round().clamp(-8, 7)
-    y = q @ m  # the best step for these codes
-    best = (y * v).sum(1) / (y * q).sum(1).clamp(min=1e-30)
+        q[:, part] = now[:, order.argsort()]
+        del u, t, now
+    best = form(q, v) / form(q, q).clamp(min=1e-30)  # the best step for these codes
     step = torch.where((best > .5 * step) & (best < 2 * step), best, step)
     off = q * step[:, None] - v
-    lost = ((off @ m) * off).sum() / ((v @ m) * v).sum()
-    bias = -off @ (mean * fit) if mean is not None else torch.zeros_like(step)
+    lost, bias = form(off, off).sum() / form(v, v).sum(), -off @ (mean * fit)
     return [q.to(torch.int8).cpu().numpy(), *(x.float().cpu().numpy() for x in (step, fit, bias))], lost.item()
 
 
@@ -241,3 +241,107 @@ def write(path, model, net, empty, spot, size, first, raw, vocab, places=8, hell
             data += flare.product(net.rounded[x[0]], w('hidden_norm') if i == 0 else 1, i == 3)
     more = struct.pack('<4i2f2i', net.HD, net.group, len(net.t['candidate_selector.predecessor_codebook'][0]), vocab, first, raw, 0, 0)
     flare.save(path, model, data, (D, net.H, net.G, net.M, net.count, places), net.after, 1., sure, b'ZDFLARE2', more, 2 * flare.PIECE)
+
+
+# --------------------------------------------------------------------------------------------------------------------------------- texts
+class Texts:
+    """What `glimmer.py run --after` has left: some texts, and what layers of the rounded model give for them."""
+
+    def __init__(self, folder, after):
+        x = np.load(f'{folder}/after.npz')
+        self.ids, self.kinds, self.spot, self.size = torch.as_tensor(x['ids']).long(), [str(k) for k in x['kinds']], x['spot'], x['size']
+        self.first, self.raw, self.back = float(x['first']), float(x['raw']), torch.as_tensor(np.argsort(x['spot']))
+        self.states = [torch.from_numpy(np.load(f'{folder}/after-{l}.npy', mmap_mode='c')).view(torch.bfloat16) for l in after]
+
+    def state(self, i):
+        """The states of a text [tokens, states * D], in the order of the network."""
+        n = self.ids.shape[1]
+        return torch.cat([x[i * n:(i + 1) * n].to(dev)[:, self.back.to(dev)] for x in self.states], 1)
+
+    def places(self, rows, count, k):
+        """About so many places in these texts."""
+        n = self.ids.shape[1] - k
+        every = max(1, len(rows) * (n - 4) // count)
+        return [(j, at) for j in range(len(rows)) for at in range(4 + j % every, n, every)]
+
+
+def start(texts, rows, places, table, mask, k):
+    """What the network gets for these places. table: the vectors of all tokens."""
+    ids = torch.tensor([[texts.ids[rows[j], at], *[mask] * k] for j, at in places])
+    return table[ids].to(dev).float()
+
+
+def fit(net, texts, rows, places, h):
+    """Rounds one product after the other, each with the inputs that the rounded ones before it make."""
+    parts = torch.cat([texts.state(i) for i in rows])
+    net.rounded[net.WHOLE[0]], lost = round_off(net.weights(net.WHOLE), *(moments(parts[:, i * net.D:(i + 1) * net.D]) for i in range(len(net.after))))
+    del parts
+    log(f'{net.WHOLE[0]:45s} {lost:.4f} of the result is wrong')
+
+    def before(names, x):
+        net.rounded[names[0]], lost = round_off(net.weights(names), moments(x))
+        log(f'{names[0]:45s} {lost:.4f} of the result is wrong')
+    known = [net.text(texts.state(i).float()) for i in rows]
+    out = net.run(known, places, h, near, before)[:, 1:]
+    before(net.GATE, out)
+
+
+def judge(net, texts, rows, places, h, head):
+    """How often the guesses are what the text has, up to every place. Returns the numbers for the chance of a guess: see SURE in flare.py."""
+    k, known = h.shape[1] - 1, [net.text(texts.state(i).float()) for i in rows]
+    out = net.run(known, places, h, near)[:, 1:]
+    score, word = (x.view(len(places), k, -1) for x in net.likely(out.flatten(0, 1), head))
+    ids, gate = texts.ids[rows].to(dev), net.times(net.GATE, out)
+    a, b = (net.t[f'candidate_selector.{n}_codebook'].to(dev).float() for n in ('predecessor', 'successor'))
+    j, at = torch.tensor(places, device=dev).T
+    last, good, sure = ids[j, at], torch.ones(len(places), dtype=torch.bool, device=dev), []
+    for i in range(k):
+        p = (score[:, i] + torch.einsum('gr,gkr->gk', a[last] * gate[:, i], b[word[:, i]])).softmax(-1)
+        chance, best = p.max(1)
+        last = word[:, i].gather(1, best[:, None])[:, 0]
+        x, y = torch.logit(chance.clamp(.01, .97)).double()[good], (last == ids[j, at + 1 + i])[good].double()
+        w = torch.zeros(2, dtype=torch.float64, device=dev)
+        A = torch.stack([torch.ones_like(x), x], 1)
+        for _ in range(20):  # the log odds of a right guess
+            q = (A @ w).sigmoid()
+            w += torch.linalg.solve((A * (q * (1 - q))[:, None]).T @ A + 1e-3 * torch.eye(2, device=dev).double(), A.T @ (y - q) - 1e-3 * w)
+        sure.append(tuple(w.tolist()))
+        good &= last == ids[j, at + 1 + i]
+        kinds = {n: good[torch.tensor([texts.kinds[rows[r]] == n for r, _ in places], device=dev)].float().mean().item() for n in dict.fromkeys(texts.kinds[r] for r in rows)}
+        log(f'right up to place {i + 1}: {good.float().mean():.3f} |', ' '.join(f'{n} {v:.3f}' for n, v in kinds.items()))
+    return sure
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split('\n')[0], formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    p.add_argument('model', help='the file of the model')
+    p.add_argument('net', help='the network: a folder, or its place on huggingface.co')
+    p.add_argument('parts', help='the folder of glimmer.py run --after ..')
+    p.add_argument('out')
+    p.add_argument('original', help='the original of the model: a folder, or its place on huggingface.co')
+    p.add_argument('--places', type=int, default=2000, help='places in the texts, for the rounding and for the test')
+    p.add_argument('--guesses', type=int, default=7, help='words that it guesses at most')
+    o = p.parse_args()
+    from glimmer import HEAD, WORDS, Source
+    torch.set_grad_enabled(False)
+    net, source, k = Net(Source(o.net)), Source(o.original), o.guesses
+    texts, table = Texts(o.parts, net.after), source(WORDS)
+    empty, vocab, data = table[net.mask].float(), len(table), []
+    for wanted in False, True:  # the texts for the rounding, then the tests
+        rows = [i for i, x in enumerate(texts.kinds) if bool(x) == wanted]
+        places = texts.places(rows, o.places, k)
+        data.append((rows, places, start(texts, rows, places, table, net.mask, k)))
+    del table
+    fit(net, texts, *data[0])
+    sure = judge(net, texts, *data[1], source(HEAD))
+    # every chat begins with the same words
+    ids = texts.ids[:, :FIRST]
+    hello, count = max(((x, (ids == x).all(1).sum().item()) for x in ids), key=lambda x: x[1])
+    known = net.text(texts.state([i for i, x in enumerate(ids) if (x == hello).all()][0])[:FIRST].float())
+    past = [torch.cat(net.past(l, known, torch.arange(FIRST)), -1).flatten(1) for l in range(net.count)]
+    log(f'{count} texts begin with the same {FIRST} words')
+    write(o.out, o.model, net, empty, texts.spot, texts.size, texts.first, texts.raw, vocab, k + 1, (hello.numpy(), torch.cat(past, 1).cpu().numpy()), sure)
+
+
+if __name__ == '__main__':
+    main()

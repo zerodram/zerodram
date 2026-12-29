@@ -28,7 +28,7 @@ MUSE = dict(experts=0, heads=16, layers=5, ways=synthetic.GATED | synthetic.CLOS
 class Source:
     """A network with random weights, as the other Source in glimmer.py reads it. size: how large what its layers and its tables add is."""
 
-    def __init__(self, seed, dim, after=(0, 1), layers=2, heads=4, kv=2, head=128, hidden=96, group=16, rank=32, size=1.):
+    def __init__(self, seed, dim, after=(0, 1), layers=2, heads=4, kv=2, head=128, hidden=96, group=16, rank=32, size=1., vocab=VOCAB):
         rng = np.random.default_rng(seed)
         noise = lambda *s: torch.tensor(rng.normal(size=s), dtype=torch.float)
         near, matrix = lambda *s: torch.exp(.2 * noise(*s)), lambda k, n, size=1.: size * noise(n, k) / k**.5
@@ -38,7 +38,7 @@ class Source:
         self.t = t = {'fc.weight': matrix(len(after) * dim, dim), 'hidden_norm.weight': near(dim), 'norm.weight': near(dim)}
         t['candidate_selector.hidden_projection.weight'] = matrix(dim, rank)
         for name in 'predecessor', 'successor':
-            t[f'candidate_selector.{name}_codebook'] = size * noise(VOCAB, rank) / rank**.25
+            t[f'candidate_selector.{name}_codebook'] = size * noise(vocab, rank) / rank**.25
         for l in range(layers):
             p = f'layers.{l}.'
             for name, k, n, by in (('self_attn.q', dim, heads * head, 1), ('self_attn.k', dim, kv * head, 1), ('self_attn.v', dim, kv * head, 1), ('self_attn.o', heads * head, dim, size),
@@ -187,8 +187,10 @@ class Flash(unittest.TestCase):
         w, first = rng.normal(size=(48, 64)).astype('f'), flash.flare
         m, mean = flash.moments(torch.tensor(x))
         real = lambda r: float((((x * r[2]) @ (r[0] * r[1][:, None]).T + r[3] - x @ w.T)**2).mean() / (x @ w.T).var(0).mean())
-        plain, fitted, theirs = flash.round_off(torch.tensor(w))[0], flash.round_off(torch.tensor(w), m.clone(), mean), first.round_off(w, np.zeros(48, 'f'), *first.moments(x))
+        parts = [flash.moments(torch.tensor(x[:, t])) for t in (slice(0, 40), slice(40, 64))]
+        plain, fitted, theirs = flash.round_off(torch.tensor(w))[0], flash.round_off(torch.tensor(w), (m, mean)), first.round_off(w, np.zeros(48, 'f'), *first.moments(x))
         self.assertLess(real(fitted[0]), .5 * real(plain))
+        self.assertLess(real(flash.round_off(torch.tensor(w), *parts)[0]), .7 * real(plain))
         self.assertAlmostEqual(real(fitted[0]) / real(theirs[0]), 1, delta=.05)
         self.assertAlmostEqual(real(fitted[0]) / fitted[1], 1, delta=.05)
 

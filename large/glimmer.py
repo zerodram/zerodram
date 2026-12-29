@@ -728,6 +728,7 @@ def run(source, train, test, kinds, o):
     width, loss = widths(stats, net.count, o.cache)
     log(f'cache: {width.float().mean().item():.2f} bits, expected divergence {loss:.4f}')
     rate, total = Rate(S, net.count, left - first.bits - second.bits), {}
+    some = [*range(0, len(train), max(1, len(train) // 32)), *range(len(train), len(ids))]  # the texts for flash.py
     for i, L in load(source, net, range(net.count)):
         tick, s, step = time.time(), stats.layer(i), rate.step(i)
         torch.cuda.reset_peak_memory_stats() if dev == 'cuda' else None
@@ -736,6 +737,8 @@ def run(source, train, test, kinds, o):
         rate.done(i, step, bits)
         out.layer(i, record)
         del record
+        if i in o.after:
+            np.save(f'{o.parts}/after-{i}.npy', torch.cat([Y[r * net.T:(r + 1) * net.T].cpu() for r in some]).view(torch.int16).numpy())
         for k, (b, n) in bits.items():
             a = total.setdefault(k, [0., 0])
             a[0], a[1] = a[0] + b, a[1] + n
@@ -750,6 +753,8 @@ def run(source, train, test, kinds, o):
     again = last * (1 + (xy - xx) / (xx + .02 * xx.mean()))
     out.finish()
     f, c = lambda x: x.cpu().numpy(), source.config['text_config']
+    if o.after:
+        np.savez(f'{o.parts}/after.npz', ids=f(ids[some]), kinds=[''] * (len(some) - len(kinds)) + list(kinds), spot=f(resid), size=f(second.a), first=1 / by.median().item(), raw=1 / net.by)
     kind, scale, order = second.parts()[1:]
     out.save('whole', dict(kv=net.G, heads=net.H, head=net.HD, hidden=c['intermediate_size'], eps=net.eps, speed=net.speed, top=0, window=net.window,
                            ways=GATED | CLOSED, muse=dict(least=net.least, cap=net.cap, free=net.free), norm=f(again * second.a), input=f(first.a),
@@ -805,6 +810,7 @@ def main():
     p.add_argument('--damp', type=float, default=.1, help='pull to the original weights, and noise on the inputs')
     p.add_argument('--pull', type=float, default=.3, help='the same for what goes into the residual stream')
     p.add_argument('--keep', help='run: file for the last states')
+    p.add_argument('--after', type=int, nargs='*', default=[], help='run: keep the states of some texts after these layers, for flash.py')
     p.add_argument('--out', help='join: the weight file')
     p.add_argument('--positions', type=int, default=131072, help='join: longest conversation')
     p.add_argument('--no-text', dest='text', action='store_false', help='join: the file gets no vocabulary')
