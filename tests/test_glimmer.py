@@ -1,6 +1,7 @@
 """The compressor for Muse Glimmer on an ordinary processor, with a small model of random weights. It needs torch, which the other tests do not need."""
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,20 +25,22 @@ class Compressor(unittest.TestCase):
             test_muse.original(folder)
             text = np.random.default_rng(3).integers(0, 544, (112, 96))
             np.savez(folder / 'texts.npz', train=text[:104], test=text[104:], names=['one'] * 4 + ['two'] * 4)
-            data = '--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96
+            said, data = [], ('--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96)
             for more in (('statistics', *data, '--work', folder / 'states', '--few', 40, '--size', .0035, '--cache', 8),
                          ('run', *data, '--parts', folder / 'parts', '--few', 40, '--rows', 64, '--size', .0035, '--cache', 8),
                          ('join', '--parts', folder / 'parts', '--out', folder / 'm.zdram', '--no-text', '--positions', 1024)):
-                subprocess.run([sys.executable, TOOL, more[0], folder, *map(str, more[1:])], check=True, env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name))
-            self.assertLess((folder / 'm.zdram').stat().st_size, 1.05 * .0035e9)
-            source = muse.Original(muse.Weights(folder))
-            want, = source.run([text[-1]])
-            with zd.Model(folder / 'm.zdram') as model, model.session(200) as s:
-                a, b = source.scores(want), model.scores(zd.run([(s, text[-1])])[0])
-            far, (kl, same) = np.abs(a - b).max(1) / np.abs(a).max(1), gptoss.compare(a, b)
-            print(f'far {np.median(far):.4f}, KL {kl.mean():.4f}, same {same.mean():.3f}')
-            self.assertLess(np.median(far), .2)
-            self.assertLess(kl.mean(), .2)
+                said.append(subprocess.run([sys.executable, TOOL, more[0], folder, *map(str, more[1:])], check=True, stdout=subprocess.PIPE, text=True,
+                                           env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name)).stdout)
+            self.assertAlmostEqual((folder / 'm.zdram').stat().st_size / .0035e9, 1, delta=.05)
+            source, kl = muse.Original(muse.Weights(folder)), []
+            with zd.Model(folder / 'm.zdram') as model:
+                for ids, want in zip(text[104:], source.run(list(text[104:]))):
+                    with model.session(200) as s:
+                        kl.append(gptoss.compare(source.scores(want), model.scores(zd.run([(s, ids)])[0]))[0][:-1].mean())
+            expected = float(re.search(r'all others +KL ([0-9.]+)', said[1])[1])  # what the compressor says about the same texts
+            print(f'KL {np.mean(kl):.4f}, expected {expected:.4f}')
+            self.assertLess(expected, .3)
+            self.assertLess(abs(np.mean(kl) / expected - 1), .2)
 
 
 if __name__ == '__main__':

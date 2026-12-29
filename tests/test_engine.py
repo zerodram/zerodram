@@ -342,7 +342,11 @@ class Engine(Tools):
                 want = reference.run(ids)
                 with zd.Model(path, 2) as m, m.session(100) as s:
                     h = zd.run([(s, ids)])[0]
-                    self.assertLess(np.median(largest_error(h, want)), most)
+                    error = largest_error(h, want)
+                    if layers == 1:
+                        self.assertLess(np.quantile(error, .2), 1e-4)
+                    # 16 heads return so many numbers that in most rows one of them is rounded to the other side
+                    self.assertLess(np.median(error), most if shape.get('heads', 2) < 16 else .04)
                     scores = reference.scores(h[-1].astype('d'))
                     self.assertLess(np.abs(m.scores(h[-1]) - scores).max(), 1e-4 * np.abs(scores).max())
                     self.numbers(m)
@@ -560,7 +564,7 @@ class Engine(Tools):
         again. The results stay the same."""
         press = zd.core.library().zd_press
         ids = tokens(8, 60)
-        for seed, shape in enumerate(synthetic.SHAPES[2:]):
+        for seed, shape in enumerate(shape for shape in synthetic.SHAPES if shape.get('experts', 1)):
             path = self.model('large', seed=50 + seed, **shape)
             with zd.Model(path, 1) as m, m.session(100) as s:
                 want = s.append(ids)
