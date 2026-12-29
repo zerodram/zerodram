@@ -562,7 +562,7 @@ def settled(W, U, a, c, lam):
     for w, u, x, y in zip(W, U, a.expand(E, k), c.expand(E, n)):
         w, u, y = (np.ascontiguousarray(z.numpy(), 'f') for z in (w / x[:, None], u / x, y / 4))
         q, kind = np.empty((k, n), 'i2'), np.empty((k // 4, n // 32), 'u1')
-        library().zd_settle(w.ctypes.data, k, n, u.ctypes.data, y.ctypes.data, 3.83 * lam, 2, 12, 0, 2, q.ctypes.data, kind.ctypes.data)
+        library().zd_settle(w.ctypes.data, k, n, u.ctypes.data, y.ctypes.data, 3.83 * lam, 2, 13, 0, 2, q.ctypes.data, kind.ctypes.data)
         out.append((torch.from_numpy(q), torch.from_numpy(kind)))
     return tuple(torch.stack(x) for x in zip(*out))
 
@@ -978,10 +978,10 @@ def compress(files, S, train, test, names, o):
         for t in CH:
             hx = net.attention(norm(X[t], L.n1) @ L.A, L) @ L.O
             x, y = X[t].float(), Y[t].float()
-            X[t] = (x + hx).to(small)
             if t.start < Nt:
                 r = (x + hx).square().mean(1)
                 m.add(attention(fa(norm(y, L.n1))), hx + o.correct * (x - y), r.mean() / r)
+            X[t] = (x + hx).to(small)  # not before: without --fast x is a part of X
         fo = product('o', m, L.O, fisher(s['go']))
         for t in CH:
             Y[t] = (Y[t].float() + fo(attention(fa(norm(Y[t], L.n1))))).to(small)
