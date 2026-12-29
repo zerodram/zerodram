@@ -45,6 +45,12 @@ public:
     Store(const Store&) = delete;
     Store& operator=(const Store&) = delete;
 
+    // Every expert has several parts in the files, before anything else is called. These stay with the caller.
+    void split(const Slices& s) {
+        std::lock_guard<std::mutex> g(lock);
+        slices = &s;
+    }
+
     // The pass takes these experts of a layer, in this order. rows: how many rows need each of them, may be null. rough: which
     // ones are good enough without their last bits, if these are not in memory. May be null: none.
     void plan(const int* expert, const int* rows, int count, const uint8_t* rough = nullptr);
@@ -221,6 +227,7 @@ private:
     int file;
     const uint8_t *base, *view; // the mapped file, if the frames are its pages, or if packed experts are read from there
     const ExpertFile* files;
+    const Slices* slices = nullptr;          // see split()
     std::unique_ptr<const Tight::Form> form; // of packed experts
     size_t widest = 0;                       // bytes of whole pages for the largest one of them
     const int layer;

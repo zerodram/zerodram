@@ -1,9 +1,12 @@
 """GGUF files, opened as they are."""
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
 import guests
+import zerodram as zd
 from guests import BLOCKS, NAMES, SIZE, noise, weights
 from zerodram.core import library
 
@@ -55,6 +58,122 @@ class Strips(unittest.TestCase):
         self.assertEqual(library().zd_strip(4, None, 256, None, 0, None), 0)
         self.assertEqual(library().zd_strip(guests.Q4_K, None, 32, None, 0, None), 0)
         self.assertEqual(library().zd_strip(guests.Q4_0, None, 48, None, 0, None), 0)
+
+
+def away(got, want):
+    """How far the rows are from what they should be, as a part of their size."""
+    return np.sqrt(((got - want)**2).sum(1) / (want**2).sum(1))
+
+
+class Models(unittest.TestCase):
+    """Small models with random weights."""
+    KINDS = [('gpt-oss', {}), ('gpt-oss', dict(dense=(guests.F16, guests.Q8_0), inner=guests.Q4_K, plain=guests.F16, router=guests.F16, two=False)),
+             ('qwen3moe', dict(dense=(guests.Q4_K, guests.Q6_K), inner=(guests.Q4_K, guests.Q5_K, guests.Q6_K), router=guests.Q8_0)),
+             ('qwen3moe', dict(dense=guests.BF16, inner=(guests.Q2_K, guests.IQ4_XS, guests.Q3_K), heads=2, kv=1, head=128, edge=64)),
+             ('qwen3', dict(dense=(guests.Q4_0, guests.Q5_1), two=False)), ('qwen3', dict(dense=(guests.Q4_1, guests.IQ4_NL, guests.Q5_0)))]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.at = Path(cls.folder.name)
+        cls.paths = [guests.small(cls.at / f'{i}.gguf', name, i, **more) for i, (name, more) in enumerate(cls.KINDS)]
+        cls.ids = np.random.default_rng(5).integers(0, 376, 70).tolist()
+        cls.got = []
+        for p in cls.paths:
+            with zd.Model(p) as m, m.session(80) as s:
+                cls.got.append(zd.run([(s, cls.ids)])[0])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def test_states(self):
+        """A number that is just between two steps can be rounded in the other way, and what follows is a little different then: about as much as the rounding
+        itself matters. With one layer this is rare, and the first token shows how close the calculation is."""
+        for i, (name, more) in enumerate(self.KINDS):
+            with self.subTest(name=name, **more):
+                path = guests.small(self.at / 'one.gguf', name, 7, **{**more, 'layers': 1})
+                with zd.Model(path) as m, m.session(80) as s:
+                    far = away(zd.run([(s, self.ids)])[0], guests.Slow(path).run(self.ids))
+                self.assertLess(far[0], 1e-5)
+                self.assertLess(np.median(far), 5e-3)
+                self.assertLess(np.quantile(far, .9), 1.5e-2)
+                self.assertLess(np.median(away(self.got[i], guests.Slow(self.paths[i]).run(self.ids))), .03)
+
+    def test_ways(self):
+        """The same numbers with little memory, with any number of threads, and however the tokens come."""
+        for path, want in zip(self.paths, self.got):
+            for more in dict(memory=1), dict(memory=1, threads=1), dict(threads=3), dict(memory=12 << 20, threads=2):
+                with self.subTest(file=path.name, **more), zd.Model(path, **more) as m, m.session(80) as s, m.session(80) as t:
+                    np.testing.assert_array_equal(zd.run([(s, self.ids)])[0], want)
+                    parts = [zd.run([(t, self.ids[a:b])])[0] for a, b in ((0, 1), (1, 3), (3, 40), (40, 41), (41, 70))]
+                    np.testing.assert_array_equal(np.concatenate(parts), want)
+                    with t.fork() as u:
+                        u.rewind(33)
+                        np.testing.assert_array_equal(np.concatenate(zd.run([(u, self.ids[33:60])])), want[33:60])
+
+    def test_scores(self):
+        for path, h in zip(self.paths, self.got):
+            with self.subTest(file=path.name), zd.Model(path) as m:
+                h = h[:20]
+                right, got = guests.Slow(path).scores(h.astype('d')), m.scores(h)
+                np.testing.assert_allclose(got, right, atol=1e-4 * np.abs(right).max())
+                order = np.argsort(-right, 1)[:, :10]
+                for strict in False, True:
+                    ids, scores = m.select(h, 10, strict)
+                    np.testing.assert_array_equal(ids, order)
+                    np.testing.assert_allclose(scores, np.take_along_axis(right, order, 1), atol=1e-4 * np.abs(right).max())
+
+    def test_unused(self):
+        """Words without weights are never chosen."""
+        path = guests.small(self.at / 'odd.gguf', 'qwen3moe', vocab=390)
+        with zd.Model(path) as m, m.session(80) as s:
+            h = zd.run([(s, self.ids)])[0]
+            self.assertEqual(m.vocab, 416)
+            self.assertTrue(np.isneginf(m.scores(h)[:, 390:]).all())
+            self.assertLess(m.select(h, 390)[0].max(), 390)
+            with self.assertRaises(zd.Error):
+                zd.run([(s, [400])])
+
+    def test_several_files(self):
+        whole = guests.small(self.at / 'whole.gguf', 'gpt-oss', 9)
+        first = guests.small(self.at / 'parts', 'gpt-oss', 9, split=3)
+        with zd.Model(whole) as m, m.session(80) as s:
+            want = zd.run([(s, self.ids)])[0]
+        for memory in 0, 1:
+            with zd.Model(first, memory=memory) as m, m.session(80) as s:
+                np.testing.assert_array_equal(zd.run([(s, self.ids)])[0], want)
+        with self.assertRaisesRegex(zd.Error, 'first'):
+            zd.Model(first.with_name('parts-00002-of-00003.gguf'))
+        first.with_name('parts-00003-of-00003.gguf').unlink()
+        with self.assertRaisesRegex(zd.Error, 'parts-00003-of-00003.gguf'):
+            zd.Model(first)
+
+    def test_words(self):
+        texts = ' '.join(guests.SPEECH), ' the fox and  the sea', 'thee other then', ' wind out went'
+        for path in self.paths[0], self.paths[2]:
+            meta = guests.File(path).meta
+            tokens, letters = meta['tokenizer.ggml.tokens'], {v: k for k, v in guests.characters().items()}
+            number, rank = {t: i for i, t in enumerate(tokens)}, {tuple(m.split(' ')): i for i, m in enumerate(meta['tokenizer.ggml.merges'])}
+            if path == self.paths[0]:  # every pair whose text is a token can become it, and a word that is a token stays whole
+                rank = {(t[:i], t[i:]): number[t] for t in tokens[256:376] for i in range(1, len(t)) if t[:i] in number and t[i:] in number}
+            with self.subTest(file=path.name), zd.Model(path) as m:
+                for text in texts:
+                    want = []
+                    for word in __import__('re').findall(r' ?[a-z]+| +(?= )', text):
+                        word = ''.join(letters[b] for b in word.encode())
+                        want += [number[t] for t in ([word] if word in number and path == self.paths[0] else guests.join(word, rank))]
+                    self.assertEqual(list(m.encode(text)), want)
+                    self.assertEqual(m.decode(want), text)
+
+    def test_chats(self):
+        chat = [dict(role='system', content='be'), dict(role='user', content='go'), dict(role='assistant', content='on'), dict(role='user', content='up')]
+        with zd.Model(self.paths[2]) as m:
+            said = '<|im_start|>system\nbe<|im_end|>\n<|im_start|>user\ngo<|im_end|>\n<|im_start|>assistant\non<|im_end|>\n<|im_start|>user\nup<|im_end|>\n<|im_start|>assistant\n'
+            self.assertEqual(list(m.chat(chat)), list(m.encode(said + '<think>\n\n</think>\n\n', True)))
+        with zd.Model(self.paths[0]) as m:
+            text = m.decode(m.chat(chat))
+            self.assertIn('Reasoning: low', text)
 
 
 if __name__ == '__main__':

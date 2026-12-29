@@ -91,6 +91,8 @@ struct Message {
 
 class Text {
 public:
+    enum Rules { GPT2, QWEN, DEEPSEEK, QWEN4, OPENAI }; // how a text is split, see NamedFile
+
     void open(const uint8_t* section, int64_t bytes, int64_t vocab); // throws if the section is damaged
 
     bool ready() const { return singles != nullptr; }
@@ -150,7 +152,7 @@ private:
     // Tokens: with names, single bytes from `lowest` on, merges from `first` on.
     int64_t named = 0, lowest = 0, first = 0, merges = 0;
     bool wide = false, modern = false; // modern: some tokens at the end have names
-    enum Rules { GPT2, QWEN, DEEPSEEK, QWEN4, OPENAI } rules = GPT2;
+    Rules rules = GPT2;
     const uint32_t* others = nullptr; // pairs of tokens with more than one, see NamedFile
     int64_t other = 0;                // number of these
 

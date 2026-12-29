@@ -594,6 +594,14 @@ void Store::leave(std::unique_lock<std::mutex>& g) {
 // full: they are wanted.
 void Store::order([[maybe_unused]] int id, [[maybe_unused]] bool rough, [[maybe_unused]] bool full) {
     const ExpertFile& f = files[id];
+#ifdef __APPLE__
+    for (size_t i = 0; slices && i < Slices::EACH; i++) {
+        const Slices::One& p = slices->part[size_t(id) * Slices::EACH + i];
+        radvisory piece{off_t(p.from), int(p.bytes)};
+        if (base) fcntl(slices->file[size_t(p.file)], F_RDADVISE, &piece);
+    }
+#endif
+    if (slices) return;
     const auto range = [&]([[maybe_unused]] int64_t from, [[maybe_unused]] int64_t to) {
         from = from / PAGE * PAGE;
         to = std::min(int64_t(extent(id)), (to + PAGE - 1) / PAGE * PAGE);
@@ -613,7 +621,13 @@ bool Store::bring(int id, bool hold) {
     const uint8_t* const p = where(id);
     const size_t n = extent(id);
     if (!base) {
-        transfer(file, false, const_cast<uint8_t*>(p), n, files[id].at(), "cannot read the weight file");
+        uint8_t* to = const_cast<uint8_t*>(p);
+        for (size_t i = 0; slices && i < Slices::EACH; i++) {
+            const Slices::One& s = slices->part[size_t(id) * Slices::EACH + i];
+            transfer(slices->file[size_t(s.file)], false, to, s.bytes, s.from, "cannot read the weight file");
+            to += s.bytes;
+        }
+        if (!slices) transfer(file, false, to, n, files[id].at(), "cannot read the weight file");
         return true;
     }
     if (hold && !mlock(p, n)) return true;

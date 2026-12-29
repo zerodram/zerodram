@@ -4,6 +4,7 @@
 #include "bridge.hpp"
 #include "card.hpp"
 #include "experts.hpp"
+#include "guest.hpp"
 #include "session.hpp"
 #include <utility>
 
@@ -89,6 +90,7 @@ struct Decoder {
     const int slots;           // most experts of a token
     const float limit;         // files of kind 3: of the gates and of what they multiply
     const bool bounded;        // see Ways
+    const Guest* const guest;  // if the weights are those of another program: it has them
     std::vector<Line> line; // the rows of the pass
     std::vector<Branch> branch;
     std::vector<int> ways;
@@ -143,10 +145,11 @@ struct Decoder {
           S(hd / HD),
           A(H * hd),
           width((H + 2 * G) * hd),
-          root(1.f / std::sqrt(float(hd))),
+          root(m.sharp / std::sqrt(float(hd))),
           slots(int(m.h.top) + m.shared),
           limit(m.d.limit),
           bounded(m.h.ways & BOUNDED),
+          guest(m.guest.get()),
           flare(m.flare) {}
 
     // f(task, scratch). Small steps for one or two rows stay on this thread.
@@ -191,6 +194,14 @@ struct Decoder {
     // their ranges. In the prompt domain all rows share one scale: the ranges come first, and the values are made a
     // second time.
     template <class Fn> void encode(int k, int stride, Fn&& make) {
+        if (guest) {
+            const size_t wide = Fed::bytes(size_t(k));
+            rows([&](int r, int c, Arena& a) {
+                const float* v = make(r, c, a, &range[size_t(r)]);
+                for (int i = 0; i < c; i++) feed(v + size_t(i) * size_t(stride), size_t(k), codes + size_t(r + i) * wide);
+            });
+            return;
+        }
         if (total) {
             rows([&](int r, int c, Arena& a) { make(r, c, a, &range[size_t(r)]); });
             Range u;
@@ -225,6 +236,7 @@ struct Decoder {
 
     // Do the experts need the codes of their inputs besides the packed ones?
     bool kept() {
+        if (guest) return false;
         if (!direct) return plain; // the last layer of a long pass can have a few rows
         if (m.aide) raw.resize(size_t(FEW) * size_t(D));
         return bool(m.aide);
@@ -252,12 +264,12 @@ struct Decoder {
             z.pool.run((last - first + step - 1) / step, [&](int i, int id) {
                 Arena& a = z.arena[size_t(id)];
                 for (int p = first + i * step, e = std::min(last, p + step); p < e; p++) {
-                    if (!direct) a.unfold(t.t, p);
+                    if (!direct && !guest) a.unfold(t.t, p);
                     for (int r = 0; r < n; r += CHUNKS) f(p, a, r, std::min(CHUNKS, n - r));
                 }
             }, direct);
         };
-        if (!m.feed) {
+        if (!m.feed || guest) {
             some(0, t.t.panels);
             return;
         }
@@ -279,6 +291,10 @@ struct Decoder {
     // columns.
     void times(const Matrix& t, int p, Arena& a, int r, int c, float low, float high, float* out, int stride,
                bool add) {
+        if (guest) {
+            t.strips->times(p, codes + size_t(r) * Fed::bytes(size_t(t.t.k)), c, out, size_t(stride), add);
+            return;
+        }
         dots(t, p, a, r, c);
         neon_floats(a.acc, c, t.columns(p, direct ? nullptr : a.sum), &shift[size_t(r)], &scale[size_t(r)], low, high,
                     out, size_t(stride), add);
@@ -289,6 +305,11 @@ struct Decoder {
 
     static void token(const zd_model& m, int64_t id, float* y, const uint8_t* from = nullptr) {
         const int D = int(m.h.dim);
+        if (m.guest) {
+            need(id < m.guest->words.count, "invalid token");
+            m.guest->words.read(id, size_t(D), y);
+            return;
+        }
         alignas(16) int16_t e[8192];
         float by;
         if (from || !m.recent.get(id, e, by)) {
@@ -349,6 +370,8 @@ struct Decoder {
                 norm(i, second ? f.h2 : f.h1, second ? f.z2 : f.z1, a.row, c, D, m.h.eps, v);
             else
                 norm(i, second ? f.n2 : f.n1, a.row, c, D, m.h.eps, v);
+            for (int j = 0; j < c && guest && second && m.h.experts; j++) // the router of a guest has ordinary numbers
+                guest->route(l, a.row + size_t(j) * size_t(D), D, int(m.h.experts), reinterpret_cast<float*>(extra) + size_t(r + j) * size_t(m.h.experts));
             return a.row;
         });
     }
@@ -464,9 +487,10 @@ struct Decoder {
         int* pick = reinterpret_cast<int*>(score + size_t(n) * size_t(E));
         float* share = reinterpret_cast<float*>(pick + n * K);
         uint8_t* more = reinterpret_cast<uint8_t*>(share + n * K);
-        product(m.l[size_t(l)].m[2], 1, [&](int p, Arena& a, int r, int c) {
-            times(f.m[2], p, a, r, c, 1, 1, score + size_t(r) * size_t(E) + p * R, E, false);
-        });
+        if (!guest) // else these scores are there, see input()
+            product(m.l[size_t(l)].m[2], 1, [&](int p, Arena& a, int r, int c) {
+                times(f.m[2], p, a, r, c, 1, 1, score + size_t(r) * size_t(E) + p * R, E, false);
+            });
         if (foretold) m.foresight.learn(l, score + size_t(n - 1) * size_t(E));
         rows([&](int r, int c, Arena&) { choose(score + size_t(r) * size_t(E), c, m.without(l), pick + r * K, share + r * K); });
         for (int r = 0; r < n && loose; r++)
@@ -534,7 +558,15 @@ struct Decoder {
         const int E = int(m.h.experts), K = int(m.h.top), layers = std::min(int(m.h.layers) - l, direct ? AHEAD : 1);
         const auto side = [&](int t) { return reinterpret_cast<const float16_t*>(m.ways.p) + size_t(t) * size_t(2 * D); };
         float* score = reinterpret_cast<float*>(extra);
-        if (direct) {
+        if (guest) {
+            const auto one = [&](int i, Arena& a) {
+                Range v;
+                const int t = l + i / n;
+                norm(x + size_t(i % n) * size_t(D), side(t), side(t) + D, a.row, 1, D, m.h.eps, &v);
+                guest->route(t, a.row, D, E, score + size_t(i) * size_t(E));
+            };
+            z.pool.run(layers * n, [&](int i, int id) { one(i, z.arena[size_t(id)]); }, direct);
+        } else if (direct) {
             const size_t wide = size_t(D);
             uint8_t* code = reinterpret_cast<uint8_t*>(score + size_t(layers * n) * size_t(E));
             Row in[AHEAD][FEW];
@@ -790,7 +822,10 @@ struct Decoder {
                 back(t, a.sent);
             else if (!broken)
                 p = ask(j.expert, t.at);
-            if (p) chunk(expert(p), &user[size_t(j.first + t.at)], t.count, a);
+            if (p && guest)
+                visit(j.expert, p, &user[size_t(j.first + t.at)], t.count, a);
+            else if (p)
+                chunk(expert(p), &user[size_t(j.first + t.at)], t.count, a);
             const bool last = __atomic_sub_fetch(&undone[size_t(t.job)], 1, __ATOMIC_RELAXED) == 0, good = p || (j.away && !broken);
             if (p) m.store->drop(j.expert, !last);
             if (j.away && last) m.store->release(j.expert);
@@ -874,6 +909,39 @@ struct Decoder {
         }
     }
 
+    // Parts of an expert of a guest: 16 hidden units from 16*p on, into a.row and from there to units [c][M], and 32 results from 32*p on into a.row.
+    void inner(int id, const uint8_t* at, int p, const Fed* in, int c, Arena& a, float* units) {
+        const size_t E = size_t(m.h.experts), e = size_t(id) % E;
+        const Guest::Level& y = guest->level[size_t(id) / E];
+        Extent unused{vdupq_n_f32(0), vdupq_n_f32(0)};
+        for (size_t j = 0; j < 2; j++)
+            strips(*y.kind[j], at + guest->part[size_t(id)][j] + size_t(p) * 16 * y.strip[j], y.strip[j], D, 16, in, c,
+                   y.bias[j] ? y.bias[j] + e * size_t(M) + size_t(p) * 16 : nullptr, a.row + 16 * j, size_t(R));
+        for (int i = 0; i < c; i++) gate(a.row + i * R, nullptr, nullptr, units + size_t(i) * size_t(M) + p * 16, unused);
+    }
+    void outer(int id, const uint8_t* at, int p, const Fed* in, int c, Arena& a) {
+        const size_t E = size_t(m.h.experts), e = size_t(id) % E;
+        const Guest::Level& y = guest->level[size_t(id) / E];
+        strips(*y.kind[2], at + guest->part[size_t(id)][2] + size_t(p * R) * y.strip[2], y.strip[2], M, R, in, c,
+               y.bias[2] ? y.bias[2] + e * size_t(D) + p * R : nullptr, a.row, size_t(R));
+    }
+
+    // chunk() for an expert of a guest.
+    void visit(int id, const uint8_t* at, const User* u, int c, Arena& a) {
+        Fed in[CHUNKS];
+        for (int i = 0; i < c; i++) in[i] = Fed(codes + size_t(u[i].row) * Fed::bytes(size_t(D)), size_t(D));
+        for (int p = 0; p < M / 16; p++) inner(id, at, p, in, c, a, a.units);
+        for (int i = 0; i < c; i++) {
+            uint8_t* const o = a.many + size_t(i) * Fed::bytes(size_t(M));
+            feed(a.units + size_t(i) * size_t(M), size_t(M), o);
+            in[i] = Fed(o, size_t(M));
+        }
+        for (int p = 0; p < D / R; p++) {
+            outer(id, at, p, in, c, a);
+            for (int i = 0; i < c; i++) std::memcpy(a.sent + i * D + p * R, a.row + i * R, R * 4);
+        }
+    }
+
     std::function<void()> meanwhile; // something else that one of the threads can do in couple()
 
     // A few rows: all threads share the panels of the experts. more: working space.
@@ -952,7 +1020,11 @@ struct Decoder {
                 const bool good = at != &none;
                 const int c = j.count;
                 if (part < T1) {
-                    if (good) {
+                    if (good && guest) {
+                        Fed in[FEW];
+                        for (int k = 0; k < c; k++) in[k] = Fed(codes + size_t(u[k].row) * Fed::bytes(size_t(D)), size_t(D));
+                        for (int p = part * A1; p < std::min(P1, (part + 1) * A1); p++) inner(j.expert, at, p, in, c, a, units + size_t(j.first) * size_t(M));
+                    } else if (good) {
                         const Expert e = expert(at);
                         Row in[FEW];
                         float own[FEW];
@@ -972,6 +1044,10 @@ struct Decoder {
                     if (y.left.fetch_sub(1, std::memory_order_acq_rel) != 1) return;
                     for (int k = 0; k < c && good; k++) {
                         const size_t b = size_t(j.first + k) * size_t(M);
+                        if (guest) {
+                            feed(units + b, size_t(M), code + size_t(j.first + k) * Fed::bytes(size_t(M)));
+                            continue;
+                        }
                         const Quant q = quant(span(units + b, M));
                         zd::encode<false>(units + b, code + b, size_t(M), q);
                         y.row[k] = halve(code + b, M, q.zero, code + b, rest + b, sum + b / 4);
@@ -981,7 +1057,15 @@ struct Decoder {
                     return;
                 }
                 for (int v; (v = y.left.load(std::memory_order_acquire)) != -1;) y.left.wait(v, std::memory_order_acquire);
-                if (good) {
+                if (good && guest) {
+                    Fed in[FEW];
+                    for (int k = 0; k < c; k++) in[k] = Fed(code + size_t(j.first + k) * Fed::bytes(size_t(M)), size_t(M));
+                    for (int p = (part - T1) * A2; p < std::min(P2, (part - T1 + 1) * A2); p++) {
+                        outer(j.expert, at, p, in, c, a);
+                        for (int k = 0; k < c; k++)
+                            std::memcpy(out + size_t(u[k].row * K + u[k].slot) * size_t(D) + p * R, a.row + k * R, R * 4);
+                    }
+                } else if (good) {
                     const Expert e = expert(at);
                     for (int p = (part - T1) * A2; p < std::min(P2, (part - T1 + 1) * A2); p++) {
                         tree_dot(e.t[1], p, c, y.row, a.acc);
@@ -1936,8 +2020,10 @@ struct Decoder {
     void space(int rows) {
         borrow(m, z, rows, direct);
         const size_t N = size_t(rows), own = N * size_t(D) * 4, wide = N * size_t(std::max(width, M)) * 4,
-                     packed = direct ? 0 : (N + R - 1) / R * R * size_t(std::max({D, M, A})),
-                     also = m.h.experts && !direct ? N * size_t(D) : 0, all = own + wide + packed + also + spare(N);
+                     packed = guest    ? N * Fed::bytes(size_t(std::max({D, M, A})))
+                              : direct ? 0
+                                       : (N + R - 1) / R * R * size_t(std::max({D, M, A})),
+                     also = m.h.experts && !direct && !guest ? N * size_t(D) : 0, all = own + wide + packed + also + spare(N);
         if (z.work.n < all) z.work = Map(all);
         x = reinterpret_cast<float*>(z.work.p);
         w = reinterpret_cast<float*>(z.work.p + own);

@@ -1,5 +1,6 @@
 // The forward pass, opening of weight files, sessions, and the C interface.
 #include "eye.hpp"
+#include "guest.hpp"
 #include "deep.hpp"
 #include "dive.hpp"
 #include "sieve.hpp"
@@ -20,15 +21,6 @@ using namespace zd;
 
 namespace {
 thread_local std::string message;
-// Most rows of a prompt in one pass, fewer with a memory limit. This bounds the workspace and cannot change a result.
-constexpr int SEGMENT = 1024;
-
-// Threads for a pass, if the caller has no wish. Two cores stay free for other programs.
-int crew() {
-    // Two more where they cannot be in the way of other programs, see power.hpp.
-    return Power::works() ? std::clamp(int(std::thread::hardware_concurrency()), Power::front, Power::front + 2) : Power::front;
-}
-
 template <class Fn> int guard(Fn&& f) noexcept {
     try {
         f();
@@ -41,6 +33,12 @@ template <class Fn> int guard(Fn&& f) noexcept {
     return 1;
 }
 } // namespace
+
+// Two cores stay free for other programs.
+int zd::crew() {
+    // Two more where they cannot be in the way of other programs, see power.hpp.
+    return Power::works() ? std::clamp(int(std::thread::hardware_concurrency()), Power::front, Power::front + 2) : Power::front;
+}
 
 void zd::report(const char* s) noexcept {
     try {
@@ -69,7 +67,7 @@ Arena::Arena(const Header& h) {
                         // See prepare(): up to four rows with all heads, and in compact files, with up to two rows, the sums.
                         take(4 * size_t(h.kv) * (P * (4 * size_t(h.heads / h.kv) + 4) + 256) +
                              size_t(2 * h.kv * PARTS * 2 * ((h.heads / h.kv + 7) & ~7)) * wide * 4),
-                        take(h.experts ? CHUNKS * K : 0), take(h.experts ? CHUNKS * size_t(h.hidden) * 4 : 0),
+                        take(h.experts ? CHUNKS * (h.ways & FOREIGN ? Fed::bytes(K) : K) : 0), take(h.experts ? CHUNKS * size_t(h.hidden) * 4 : 0),
                         take(h.experts ? CHUNKS * D * 4 : 0)};
     raw = Map(n);
     uint8_t* p = raw.p;
@@ -364,7 +362,7 @@ int zd_model::likely(const int64_t* end, int count, Likely* out, int room, float
 
 void zd_model::enter(int i) {
     const Layer& y = l[size_t(i)];
-    if (feed) std::memcpy(front.p, feed->take(y.m[0].part[0].piece) + y.front, vectors);
+    if (feed && !guest) std::memcpy(front.p, feed->take(y.m[0].part[0].piece) + y.front, vectors);
 }
 
 void zd_model::reach(int positions) {
@@ -418,6 +416,11 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     alignas(64) uint8_t top[HEAD];
     need(!fstat(f.n, &s) && S_ISREG(s.st_mode) && s.st_size >= HEAD && pread(f.n, top, HEAD, 0) == HEAD,
          "cannot read the weight file");
+    if (Guest::known(top)) {
+        need(!guide && !graphics, "a GPU cannot run this model yet");
+        visit(path, memory);
+        return;
+    }
     std::memcpy(&h, top, sizeof h);
     const bool deep4 = h.kind == 3, mixed = h.kind == 4, large = h.kind >= 2;
     need(guide || !mixed || h.version != 11 || std::memcmp(h.magic, "ZDARBOR", 8), "this file only guesses for another model");
@@ -1736,13 +1739,14 @@ int zd_names(const zd_model* m, uint32_t* token, float* scale) {
 }
 
 zd::Bridge* zd_model::bridge() {
+    if (guest) return nullptr; // it knows only our own blocks
     if (!std::exchange(asked, true) && flags & ZD_NEURAL && (way = Bridge::make()) && store) store->debtor = [b = way.get()] { return b->leaves(); };
     return way.get();
 }
 
 int zd_unfold(zd_model* m, int l, int i, int16_t* o) {
     return guard([&] {
-        need(m, "no model");
+        need(m && !m->guest, "no model of our own");
         const int kind = int(m->h.kind), E = int(m->h.experts) + m->shared,
                   first = kind == 4 ? HybridLayerFile::COUNT : kind == 3 ? DeepLayerFile::COUNT : 4; // then the experts
         need(l >= -1 && l < m->h.layers && i >= 0 &&

@@ -2,6 +2,7 @@
 // reaches the k-th best lower bound are evaluated in FP32. The result equals a full evaluation. Proof:
 // docs/selection.md.
 #include "card.hpp"
+#include "guest.hpp"
 #include "sieve.hpp"
 #include <cfenv>
 #if defined(__FAST_MATH__)
@@ -314,6 +315,12 @@ extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int stric
             graphics(m, x, rows, k, strict, ids, scores);
             return 0;
         }
+        if (m->guest) {
+            Lease z(m);
+            m->guest->select(z->pool, D, x, rows, k, strict, ids, scores);
+            m->selections += rows;
+            return 0;
+        }
         const auto known = [&] { // the numbers of the words of a scout in the model
             for (int i = 0; i < rows * k && m->guide; i++) ids[i] = m->scout.words[ids[i]];
         };
@@ -426,6 +433,10 @@ extern "C" int zd_scores(zd_model* m, const float* x, int rows, float* out) {
         const auto& h = m->h;
         const size_t D = size_t(h.dim), V = size_t(h.vocab);
         Lease z(m);
+        if (m->guest) {
+            m->guest->scores(z->pool, int(D), int64_t(V), x, rows, out);
+            return 0;
+        }
         std::vector<int16_t> digits(size_t(z->pool.size()) * R * D);
         std::vector<float> floats(digits.size());
         const auto panel = [&](int p, int id) {

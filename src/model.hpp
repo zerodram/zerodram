@@ -75,6 +75,7 @@ enum Ways : uint16_t {
     FOURS = 4,   // the weights of the experts are those of fours.hpp, with JOINT only some of them, see ExpertHead
     SINKS = 8,   // the attention of every head also sees a vector of zeros that has a score of its own
     JOINT = 16,  // the blocks of the experts are those of joint.hpp
+    FOREIGN = 256, // never in a file: the weights are those of another program, see guest.hpp
 };
 constexpr float STEEP = 1.702f, BOUND = 7;
 
@@ -187,6 +188,18 @@ struct ExpertFile {
     float usual() const { return often() ? std::exp2(float(often() - 16383) / 1024) : 0; }
 };
 
+// The experts of files that have the parts of each in different places, see guest.hpp. In memory they follow each other.
+struct Slices {
+    static constexpr size_t EACH = 3;
+    struct One { // whole pages
+        int file;
+        uint32_t bytes;
+        int64_t from;
+    };
+    std::vector<One> part; // [experts][EACH]
+    std::vector<int> file;
+};
+
 // An expert starts with this. The means of its hidden units follow (float16), then the places of the panels of its two
 // matrices (uint32, in units of 16 bytes from the start of the expert), and the panels.
 struct ExpertHead {
@@ -222,8 +235,12 @@ struct Part {
     int first, last, piece;
 };
 
+struct Strips;
+struct Guest;
+
 struct Matrix {
     Tree t;
+    const Strips* strips = nullptr; // of a guest: these are the weights, and t has only the shape
     std::vector<Part> part;
     int64_t end = 0; // of its last panel
     int lead = 0;    // bytes of the numbers before every panel
@@ -345,6 +362,9 @@ struct Expert {
 };
 
 constexpr int CHUNKS = 8 * R; // most rows that are multiplied with a panel in one go
+// Most rows of a prompt in one pass, fewer with a memory limit. This bounds the workspace and cannot change a result.
+constexpr int SEGMENT = 1024;
+int crew(); // threads for a pass, if the caller has no wish
 
 // Scratch of one thread. Pages are touched only as far as a call needs them.
 struct Arena {
@@ -446,6 +466,8 @@ struct zd_model {
     zd::Matrix first{}; // large models: the token table of the input, if it is another one. It stays in the file
     zd::Index seat;
     int hd = zd::HD;                  // dimensions of a head
+    std::unique_ptr<zd::Guest> guest; // the file is one of another program
+    float sharp = 1;                  // the scores of the attention are larger by this factor
     std::unique_ptr<zd::Aide> aide;   // some of the experts, on a GPU
     std::unique_ptr<zd::Store> store; // the experts
     zd::Purse purse;                  // with a memory limit: what conversations and long texts can use
@@ -561,6 +583,7 @@ struct zd_model {
     void stretch(int64_t positions);
     // graphics: a GPU will compute. If it has all weights, files of kind 2, only experts stay in memory.
     void open(const char* path, int64_t memory, bool graphics = false);
+    void visit(const char* path, int64_t memory); // the same for the files of other programs, see guest.hpp
     // Compares the memory of the whole program, as the system counts it, with the limit. The experts give what is too much, for
     // example for the heap of the system's libraries. Not during a pass.
     void level();
