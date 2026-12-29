@@ -401,6 +401,10 @@ std::string beside(const char* name); // the path of a library that lies beside 
 }
 
 struct zd_model {
+    struct Claim {
+        int f = -1;
+        ~Claim();
+    } claim;                       // a lock on the file: it is in use, see forget() in host.cpp
     zd::Map file;                  // the whole file, or with a memory limit its last part
     zd::Map distant;               // then on a Mac the whole file for the experts, see Store
     zd::Map held, hints;           // with a memory limit: pieces and the table of guesses, if they stay in memory

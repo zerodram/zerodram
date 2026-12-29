@@ -246,16 +246,22 @@ private:
     bool grand() const { return (all + away + lent[TALKS] + lent[VIEWS] + lent[ROWS]) * size_t(PAGE) > MODEST; }
     size_t pressure(Clock::time_point, const Neighbours&);
     void breathe();
+    bool yield(Clock::time_point);
+    void shrink(size_t to);
     Clock::time_point look{}, calm{};    // the next time to look at the system, the last time that it needed memory
     Clock::time_point ended = now();     // of the last pass
     std::chrono::seconds patience{QUIET};
     bool grown = false, busy = false;    // since then; a pass is running
+    bool polite = false;                 // since the last pass, other programs have needed some of its memory
+    Clock::time_point glance{};          // the next time for yield()
+    int64_t packed = -1;                 // and Neighbours::packed at the last time, and `used`
+    size_t had = 0;
     int64_t seen = -1;                   // displaced() at the time `since`
     size_t before = 0;                   // and `used`
     Clock::time_point since{};
     static constexpr float FIRST = 4; // tokens: the usual uses count so much at the start
     static constexpr int QUIET = 10;
-    static constexpr std::chrono::seconds PAUSE{30};
+    static constexpr std::chrono::seconds PAUSE{30}, REST{3};
     static constexpr size_t MODEST = 512 << 20;
     static constexpr uint32_t RECENT = 250; // ms: the system does not take pages that were used just now
     static constexpr size_t STRIDE = 1 << 20; // so much of a packed expert is read at once
@@ -276,7 +282,7 @@ private:
     std::vector<float> rate; // how many rows of such a pass take an expert, for every row of it
     std::vector<int> usual; // all experts, those with the most uses for their size first
     size_t filled = 0;      // so many of them have been looked at. All: there is no more room
-    bool filling = false;   // one reader takes care of them or of `wanted`, so another one is free for the pass
+    int filling = 0;        // so many readers take care of them or of `wanted`: during a pass one, so another one is free for it
     mutable std::mutex lock;
     std::condition_variable work, done;
     std::atomic<bool> stop{false};

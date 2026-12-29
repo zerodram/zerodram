@@ -1,10 +1,13 @@
 """The server: answers do not depend on what else runs, streams, limits, wrong requests, hang-ups, separate owners.
 ZERODRAM_MODEL: a real weight file instead of a small random one. ZERODRAM_PROGRAM: another build."""
+import ctypes as C
 import http.client
 import json
+import mmap
 import os
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -19,6 +22,18 @@ from test_program import PROGRAM, TEXT, follow, pick, write_model
 from zerodram.text import deepseek, harmony
 
 LOCAL = b'Host: localhost\r\n'
+
+
+def resident(path):
+    """macOS: the share of a file that is in memory."""
+    with open(path, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        view = np.frombuffer(m, np.uint8)
+        pages = np.zeros(-(-len(view) // mmap.PAGESIZE), np.uint8)
+        failed = C.CDLL(None).mincore(C.c_void_p(view.ctypes.data), C.c_size_t(len(view)), C.c_void_p(pages.ctypes.data))
+        del view
+    if failed:
+        raise OSError('no numbers about this file')
+    return float((pages & 1).mean())
 
 
 class Server(unittest.TestCase):
@@ -492,6 +507,28 @@ class Exchange(unittest.TestCase):
         self.assertEqual(settings['memory'], settings['least'])
         self.assertEqual(json.loads(self.answer()[1])['choices'][0]['message']['content'], self.want['b'])
         self.assertEqual(self.change(memory=0, context=300)['settings']['context'], 300)
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'elsewhere the engine has copies of its own')
+    def test_closed_models_leave(self):
+        """When a model is opened, the pages of the others leave the memory, and when the server ends, those of all: the system would rather
+        pack the memory of other programs. A file that another program has open keeps them."""
+        a, b, c = (self.dir / f'{name}.zdram' for name in 'abc')
+        self.change(model='a.zdram')
+        self.assertEqual(self.answer()[0], 200)
+        self.assertEqual([resident(b), resident(c)], [0, 0])
+        self.assertGreater(resident(a), .5)
+        with zd.Model(b):
+            b.read_bytes()
+            self.change(model='c.zdram')
+            self.assertEqual(resident(a), 0)
+            self.assertGreater(resident(b), .9)
+        self.change(model='c.zdram', context=300)  # the same model stays
+        self.assertEqual(self.answer()[0], 200)
+        self.assertEqual(resident(b), 0)
+        self.assertGreater(resident(c), .5)
+        self.process.terminate()
+        self.process.wait(20)
+        self.assertEqual([resident(x) for x in (a, b, c)], [0, 0, 0])
 
     def test_channels(self):
         """Thoughts that are messages of another channel, as gpt-oss writes them, come like those of other models."""

@@ -20,6 +20,7 @@ struct Neighbours {
                       // the pages of programs, although there are still old ones of files
     int64_t files = 0; // pages of files that the system could take, those of this process, too
     int64_t back = 0; // bytes of theirs that the system had packed and that they needed again, since the computer was started
+    int64_t packed = 0; // and bytes that it has packed, those of this process, too
     bool known = false; // this system tells it
     int64_t least = 0; // a sixteenth of what the computer has: less than that for the files of all programs would make it slow
 };
