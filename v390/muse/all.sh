@@ -20,7 +20,7 @@ for stop in 9 18 27 36 45 0; do  # so another machine can go on from there
   step "run until ${stop/#0/the end}"; python3 glimmer.py run $M $P --parts $W/layers --after 1 13 25 37 49 --every 9 --stop $stop; keep layers
 done
 [ -f $W/muse.zdram ] || { step join; python3 glimmer.py join $M --parts $W/layers --out $W/muse.tmp && mv $W/muse.tmp $W/muse.zdram; keep muse.zdram; }
-[ -f $W/muse.scout ] || { step predictor; python3 flash.py $W/muse.zdram $M-assistant $W/layers $W/scout.tmp $M && mv $W/scout.tmp $W/muse.scout; keep muse.scout; }
+[ -f $W/muse.scout ] || { step predictor; PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python3 flash.py $W/muse.zdram $M-assistant $W/layers $W/scout.tmp $M && mv $W/scout.tmp $W/muse.scout; keep muse.scout; }
 only
 [ -f $W/muse.sieve ] || { step sieve; python3 $L/words.py $W/texts.npz $W/muse.i32; python3 sieve.py $W/muse.zdram $W/sieve.tmp $W/muse.i32 --states 20000 && mv $W/sieve.tmp $W/muse.sieve; keep muse.sieve; }
 [ -f $W/exam.jsonl ] || { step exam; bash $L/exam.sh $W/muse.zdram $W/exam.tmp && mv $W/exam.tmp $W/exam.jsonl; keep exam.jsonl; }  # one or two words per second with two cores: some hours
