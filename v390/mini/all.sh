@@ -23,7 +23,7 @@ P="--data $W/mini-texts.npz --statistics $W/mini.pt"
 [ -f $W/mini.pt ] || { step statistics; python3 minicpm.py statistics $O $P --rows $SEEN --fast; }
 [ -f $W/mini-run ] || { step run; python3 minicpm.py run $O $P --rows $ROWS --step $STEP --parts $W/mini-parts --keep $W/mini-keep.pt --tests 8 --fast; touch $W/mini-run; }
 [ -f $W/mini.zdram ] || { step join; python3 minicpm.py join $O --parts $W/mini-parts --out $W/mini.tmp && mv $W/mini.tmp $W/mini.zdram; }
-[ -f $W/mini.scout ] || { step predictor; python3 spark.py $W/mini.zdram $M-DSpark $W/mini.pt $W/mini-texts.npz $W/mini.scout $M; }
+[ -f $W/mini.scout ] || { step predictor; python3 spark.py $W/mini.zdram $M-DSpark $W/mini.pt $W/mini-texts.npz $W/scout.tmp $M && mv $W/scout.tmp $W/mini.scout; }
 [ -f $W/mini.sieve ] || { step sieve; python3 $(dirname $0)/../words.py $W/mini-texts.npz $W/mini.i32 $O/tokenizer.json; python3 sieve.py $W/mini.zdram $W/mini.sieve $W/mini.i32; }
 [ -f $W/mini-exam.jsonl ] || { step exam; bash $(dirname $0)/../exam.sh $W/mini.zdram $W/mini-exam.jsonl; }
 step done; ls -l $W/mini.{zdram,scout,sieve}; sha256sum $W/mini.{zdram,scout,sieve}
