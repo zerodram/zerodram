@@ -1,5 +1,5 @@
 """Compresses Muse Glimmer 1.5, a model with 28 billion weights, on a small graphics card. 15 GB of its memory, 12 GB of main memory and 50 GB of disk
-are enough: the original, 60 GB, is read from the internet layer by layer and never kept.
+are enough: the original, 60 GB, is read from the internet layer by layer and not kept. If there is room for it, ORIGINAL=FOLDER keeps it there.
 
     glimmer.py statistics MODEL --data TEXTS.npz --statistics FILE.pt       how strongly the answers react to every output of every matrix
     glimmer.py run MODEL --data TEXTS.npz --statistics FILE.pt --parts FOLDER --size 8.7
@@ -48,6 +48,7 @@ class Source:
 
     def __init__(self, name):
         self.folder, self.pool = Path(name) if Path(name).is_dir() else None, ThreadPoolExecutor(8)
+        self.near = Path(os.environ['ORIGINAL']) if os.environ.get('ORIGINAL') and not self.folder else None  # a folder for all tensors that were read
         if self.folder:
             files = [x.name for x in self.folder.iterdir()]
         else:
@@ -84,12 +85,18 @@ class Source:
     def __call__(self, name):
         """A tensor in main memory, with the numbers of the file."""
         f, a, b, shape, kind = self.at[name]
+        if self.near and (self.near / name).exists():
+            return torch.from_numpy(np.fromfile(self.near / name, 'u1')).view(KINDS[kind]).reshape(shape)
         out = np.empty(b - a, 'u1')
 
         def piece(i):
             j = min(b, i + self.PIECE)
             out[i - a:j - a] = np.frombuffer(self.read(f, i, j), 'u1')
         list(self.pool.map(piece, range(a, b, self.PIECE)))
+        if self.near:
+            self.near.mkdir(parents=True, exist_ok=True)
+            out.tofile(self.near / (name + '.part'))
+            (self.near / (name + '.part')).rename(self.near / name)
         return torch.from_numpy(out).view(KINDS[kind]).reshape(shape)
 
 
@@ -274,7 +281,7 @@ def forward(source, net, ids, folder):
 def ends(source, net, ids, state, S):
     """The gradients of the last states: tokens are drawn from the answers of the original. And what the token tables need to know."""
     head, last = source(HEAD).to(dev).to(HALF), source(TOP + 'norm.weight').to(dev).float()
-    gen, N, g, nll = torch.Generator(dev).manual_seed(0), len(state), torch.empty(state.shape, device=dev), 0.
+    gen, N, g, nll = torch.Generator(dev).manual_seed(0), len(state), torch.empty(state.shape, device=dev), []
     wide, often, second = (torch.zeros(n, device=dev) for n in (len(head), len(head), (net.D, net.D)))
     after = torch.cat([ids[:, 1:], ids[:, :1]], 1).flatten()
     for t in chunks(N, 1024):
@@ -283,7 +290,7 @@ def ends(source, net, ids, state, S):
             h = net.unit(x) * last
         s, slope = net.scores(h.detach(), head)
         p = s.softmax(-1)
-        nll -= p.gather(1, after[t, None]).clamp(min=1e-30).log().sum().item()
+        nll.append(-p.gather(1, after[t, None]).clamp(min=1e-30).log())
         second += h.detach().T @ h.detach()
         often += p.sum(0)
         wide += (p * (1 - p) * slope.square()).sum(0)
@@ -291,7 +298,8 @@ def ends(source, net, ids, state, S):
         p.scatter_add_(1, drawn, -torch.ones_like(drawn, dtype=torch.float))
         h.backward(scaled(p.mul_(slope), head) * net.by)
         g[t] = x.grad
-    log(f'mean loss of the text {nll / N:.4f}')
+    nll = torch.cat(nll).view(len(ids), -1)[:, :-1].mean(1)
+    log(f'mean loss of the texts {nll.mean():.4f}, of each:', ' '.join(f'{x:.2f}' for x in nll.tolist()))
     S.update(p=wide / N * net.by**2, often=often / N, head=second / N, last=last)
     return g
 
@@ -340,6 +348,8 @@ def backward(source, net, g, S, folder):
             log(f'backward {i}, {time.time() - start:.0f} s, {torch.cuda.max_memory_allocated() / 1e9:.1f} GB')
     S['resid'] = nest(outs, ins, 32)
     S['emb'] = g.T @ g / N
+    for k in S['need', 0]:
+        log(f'bits that {k} needs, from the first layer on, up to a constant:', ' '.join(f"{S['need', i][k][0]:.1f}" for i in range(net.count)))
 
 
 class Ordered(Statistics):
@@ -363,13 +373,17 @@ class Ordered(Statistics):
 def statistics(source, ids, o):
     net, ids = Glimmer(source, ids.shape[1]), torch.as_tensor(ids, device=dev).long()
     os.makedirs(o.work, exist_ok=True)
-    state, S = forward(source, net, ids, o.work)
-    g = ends(source, net, ids, state, S)
-    del state
-    backward(source, net, g, S, o.work)
-    del g
-    probe(source, net, S, o)
     put = lambda v: v.cpu() if torch.is_tensor(v) else [x.cpu() for x in v] if isinstance(v, list) and torch.is_tensor(v[0]) else v
+    if not os.path.exists(o.work + '/all.pt'):
+        state, S = forward(source, net, ids, o.work)
+        g = ends(source, net, ids, state, S)
+        del state
+        backward(source, net, g, S, o.work)
+        del g
+        torch.save({k: put(v) for k, v in S.items()}, o.work + '/all.pt')
+    S = torch.load(o.work + '/all.pt', weights_only=False)
+    S['p'], S['emb'], S['head'], S['last'] = (S[k].to(dev) for k in ('p', 'emb', 'head', 'last'))
+    probe(source, net, S, o)
     torch.save({k: put(v) for k, v in S.items()}, o.statistics)
 
 

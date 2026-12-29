@@ -165,6 +165,7 @@ def main():
         example = tok.decode(rows[np.unravel_index(found.argmax(), found.shape)[0]][found.argmax() % found.shape[1]:][:24])
         log(f'{name}: {len(rows) - len(left[-1])} of {len(rows)} samples have something in common with a test', repr(example) * bool(found.any()))
     train = rng.permutation(np.concatenate(left))
+    train[:, 0] = test[:, 0] = BEGIN  # a part from the middle of a text, too: without it some layers cannot see where the text begins
     np.savez(sys.argv[2], train=train, test=test, names=names)
     log(len(train), 'samples are left')
 

@@ -142,7 +142,9 @@ def main():
         example = tok.decode(rows[np.unravel_index(found.argmax(), found.shape)[0]][found.argmax() % found.shape[1]:][:24])
         log(f'{name}: {len(rows) - len(left[-1])} of {len(rows)} samples have something in common with a test', repr(example) * bool(found.any()))
     order = rng.permutation(len(kinds))
-    np.savez(sys.argv[2], train=np.concatenate(left)[order], kinds=np.array(kinds)[order], test=test, names=names)
+    train = np.concatenate(left)[order]
+    train[:, 0] = test[:, 0] = BEGIN  # as in all conversations, a part from the middle of a text, too
+    np.savez(sys.argv[2], train=train, kinds=np.array(kinds)[order], test=test, names=names)
     log(len(order), 'samples are left')
 
 
