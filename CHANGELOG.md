@@ -3,6 +3,15 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.9.0, not released yet
+
+* **The engine knows two more kinds of models**: Muse Glimmer 1.5 (30 billion weights, all of them needed for every token, a window of 2,048 tokens in three of four layers) and MiniCPM5 (15 billion weights, 2.5 billion for a token). Both can have the network
+  that their makers have published, which guesses several tokens at once ([how it works](docs/scout.md)). Their weight files are still to be made. [How to make them](large/README.md).
+* **A lighter gpt-oss that can program.** The first version of the file wrote wrong programs, since the texts that it was made with had too little code. 681 of the 768 experts have the weights of OpenAI again: 10.5 GB in place of 11.5, 49 tokens per second in place of 40,
+  and 118 of 120 programs are right ([what went wrong](docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program)).
+* **A window gives memory back.** Layers that see only the last tokens forget the others: half of the layers of gpt-oss, three quarters of those of Muse Glimmer. It holds for conversations in memory, not yet for those in temporary files.
+* **The compressor harms no kind of text more than another**, if the sample texts say of which kind they are ([large/README.md](large/README.md)).
+
 ## 3.8.1
 
 * **Qwen4 writes 11 to 24% faster**: 42 tokens per second instead of 34 with eight questions one after the other in the app's server, automatic power, no fan, and 42 instead of 37.5 with eight others. The answers are the same, word for word. It comes from many small things:
@@ -20,7 +29,7 @@ format with a message.
 * A request to the server whose beginning is just being read by another one waits for that instead of reading it again.
 * **Not in the app yet, a network that guesses for gpt-oss.** The engine can use DFlare by Tencent, which fills up to three places at once. 3 of 4 first guesses are right, where the text written before gave at most 4 of 10. But it reads so much for every guess that
   answers take as long as without it. [What it costs](docs/scout.md#what-it-costs-and-what-it-brings).
-* **Not in the app, a lighter gpt-oss** with 8.5 GB and 64 tokens per second. It talks well, but of 16 small programs it wrote 4 that work, and the exact file 16. [What went wrong](docs/large.md#a-lighter-file-that-cannot-program).
+* **Not in the app, a lighter gpt-oss** with 8.5 GB and 64 tokens per second. It talks well, but of 16 small programs it wrote 4 that work, and the exact file 16. [What went wrong](docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program).
 * The two SmolLM2 are no longer in the list of the app. Their files stay on Hugging Face.
 
 ## 3.8.0

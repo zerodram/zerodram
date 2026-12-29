@@ -277,20 +277,24 @@ processor makes the table in the same time.
 * **Thoughts are messages of their own**, in another channel. The engine shows them like those of other models. With `--think`, or "think" in
   the page, the model thinks as long as with OpenAI's setting *medium*, otherwise it answers at once.
 
-### A lighter file that cannot program
+### A lighter file, and why its first version could not program
 
-We made a second file with 8.5 GB in place of 11.5, `gpt-oss-20b-fast.zdram`. All of it fits into the memory of a computer with 16 GB, and it answers with 64 tokens per second where the exact file has 34. **The app does not
-offer it, since it writes wrong programs.** It is worth telling why, because our first measurements did not show it.
+`gpt-oss-20b-fast.zdram` has 10.5 GB in place of 11.5. 681 of the 768 experts are those of the original, bit by bit. The other 87, which are asked least, have 1.6 bits per weight, and the attention has about 5 in place of 8.
+Nearly all of it fits into the memory of a computer with 16 GB, so it answers with 49 tokens per second where the exact file has 40. In [two exams](results.md#a-lighter-file) it writes 118 of 120 programs right and has 38 of 40 sums, the exact file 120 and 36.
+
+The first version had 8.5 GB, 425 lighter experts and 64 tokens per second, and **it wrote wrong programs**. It is worth telling why, because our first measurements did not show it.
 
 * **How it was made.** For 96,000 words of conversations that the model had written itself, on 184 subjects, we calculated how the chances of the next word change with the result of every expert. An error was weighed with that,
-  and every expert got the bits that it needed for the same harm. 343 of the 768 experts stayed as they are, the other 425 have 2 bits per weight, and the attention has about 5 in place of 8.
+  and every expert got the bits that it needed for the same harm.
 * **What we measured first.** In 23 other conversations the divergence from the original was 0.052, and the most likely word was the same in 93 of 100 cases. In 700 questions of MMLU, answered with one letter, it had 67.7% right, the original 70.3%.
-* **What we measured last.** 16 small tasks in Python, and every program was run. The exact file had 16 right, the lighter one 4, and 5 with short thoughts. In programs its divergence is 0.26, ten times as much as in talk (0.025).
+* **What we measured last.** 16 small tasks in Python, and every program was run. The exact file had 16 right, the lighter one 4, and 5 with short thoughts. In programs its divergence was 0.26, ten times as much as in talk (0.025).
 * **Why.** Experts have subjects. 235 of the 768 work nearly only for code: two thirds of what code asks goes to them, and 5% of what talk asks. Few of the 184 conversations had code in them, so errors in these experts seemed to do no harm, and they
-  became the coarsest of all, with 2.1 bits, while those for talk kept 3.9. The average over the texts of the test had just as little code in it, and an exam with letters asks for none.
+  became the coarsest of all, with 2.1 bits, while those for talk kept 3.9. The average over the texts of the test had just as little code in it, and an exam with letters asks for none. The attention had no part in it: with it alone the divergence in programs is 0.003.
+* **What is different now.** The exact file answered 120 questions of seven kinds: code, mathematics, data, science, Italian, other languages and talk. We counted which experts every kind asks for, and gave experts their published weights back until in no kind more than 5% of the
+  requests went to a lighter one. The divergence in code fell from 0.21 to 0.008, that of all kinds together from 0.075 to 0.013.
 
-So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. A lighter file with more code in its texts is what we work on next. Raw results:
-[gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
+So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. The compressor has learned from it, too: if the sample texts name their kinds, `large/compress.py` counts the use of an expert so that no kind suffers
+more than another. Raw results: [gptoss-fast-v3.9.0.txt](../results/raw/gptoss-fast-v3.9.0.txt), and of the first version [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ### The first file
 
