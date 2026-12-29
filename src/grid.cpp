@@ -398,7 +398,7 @@ using namespace zd;
 namespace {
 // w [k][n]: the numbers t*(2y+1), or 0. kind [k/4][n/32]: b and 16*(t-2) of every block, 0 for a block of zeros. side
 // [n/32][lead]: bytes before every panel. at [n/32] receives the places of the panels after these bytes, in units of 16
-// bytes, if the first one starts at `from`. out needs room for 192 bytes per block and lead+64*(k/1024+1) per panel.
+// bytes, if the first one starts at `from`. out needs room for 192 bytes per block, and for lead bytes per panel and 288 per section.
 // Every panel is read back with the kernel of the engine. Returns the size, or -1 if a number does not fit.
 template <class Way>
 int64_t write(const int16_t* w, const uint8_t* kind, int k, int n, const uint8_t* side, int lead, int64_t from, uint8_t* out, uint32_t* at) {

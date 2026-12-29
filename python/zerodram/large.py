@@ -48,7 +48,7 @@ def blocks(w, kind, numbers, start=0, joint=False):
     k, n = w.shape
     need(kind.shape == (k // 4, n // 32) and len(numbers) == n // 32, 'wrong shape')
     lead = numbers.shape[1]
-    out = np.empty(int((kind > 0).sum()) * 192 + n // 32 * (lead + 64 * (k // 1024 + 1)), 'u1')
+    out = np.empty(int((kind > 0).sum()) * 192 + n // 32 * (lead + 288 * -(-k // 1024)), 'u1')
     at = np.empty(n // 32, '<u4')
     pack = library().zd_joints if joint else library().zd_blocks
     size = pack(w.ctypes.data, kind.ctypes.data, k, n, numbers.ctypes.data, lead, start, out.ctypes.data, at.ctypes.data)
