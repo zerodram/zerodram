@@ -230,6 +230,19 @@ inline void unit(const float* x, const float16_t* w, float* y, int n, float eps)
     for (int i = 0; i < n; i += 4) vst1q_f32(y + i, vmulq_f32(vmulq_f32(vld1q_f32(x + i), q), load(w + i)));
 }
 
+// What a part of a layer returns, on its way into the state: y += x/rms(x)*w.
+inline void arrive(const float* x, const float16_t* w, float* y, int n, float eps) {
+    F s[4];
+    for (F& v : s) v = vdupq_n_f32(0);
+    for (int i = 0; i < n; i += 16)
+        for (int k = 0; k < 4; k++) {
+            const F a = vld1q_f32(x + i + 4 * k);
+            s[k] = vfmaq_f32(s[k], a, a);
+        }
+    const float q = 1.f / std::sqrt(vaddvq_f32(merged(s, false)) / float(n) + eps);
+    for (int i = 0; i < n; i += 4) vst1q_f32(y + i, vfmaq_f32(vld1q_f32(y + i), vmulq_n_f32(vld1q_f32(x + i), q), load(w + i)));
+}
+
 // Compressed cache: a row of keys or values becomes bytes that are multiples of 2^up, and one half precision scale for
 // all slices of the head.
 inline float16_t bytes(const float* x, const Stream* s, int slices, int8_t* y) {

@@ -115,8 +115,8 @@ public:
     bool inside(bool think) const { return choice() ? think : deep; }
 
     // Takes the next token of an answer and appends its text. False if the answer ends with it. Some models write messages with
-    // the name of a channel: thoughts, or the answer itself. Here the first ones become text that ends with THOUGHT. place:
-    // where the answer is, at first what the other function finds.
+    // the name of a channel, or of who shall read them: thoughts, or the answer itself. Here the first ones become text that ends
+    // with THOUGHT. place: where the answer is, at first what the other function finds.
     bool next(int64_t token, int& place, std::string& out) const;
     int place(const std::vector<int64_t>& prompt) const;
 
@@ -156,8 +156,10 @@ private:
 
     bool words() const { return rules == QWEN4 || rules == OPENAI; } // whole words come before merges
 
-    // Tokens around the messages with channels. begins is -1 if the model has none.
+    // Tokens around the messages with channels. begins is -1 if the model has none, and channel if a message says who shall read it.
+    // answer: what the head of a message must have, so that it is the answer.
     int64_t begins = -1, channel = -1, says = -1, ends = -1;
+    std::string_view answer{};
 
     int64_t opens = -1, closes = -1; // THINK and THOUGHT
     std::vector<int64_t> over[2], quick; // quick: the first sentence of brief thoughts

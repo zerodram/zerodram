@@ -109,6 +109,23 @@ def harmony(low='low', high='medium'):
             '<|end|>', answer, '<|start|>assistant<|channel|>analysis<|message|>', first % high)
 
 
+def glimmer(low=8, high=32):
+    """The texts around the messages of Muse Glimmer, which say who shall read them. Its template also tells the date, which is left out
+    here, and puts what the system says into the first message, if there is only one of them. low, high: the numbers for how much it
+    thinks when it shall answer at once, and otherwise. The template knows 8, 32, 256 and 512."""
+    first = ('<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence '
+             'Labs\n\nKnowledge cutoff: 2026-02-28.\n\nReasoning strength: %d.\n\nUse the appropriate recipient for each message:\n\n'
+             '- "self": private reasoning and tool planning.\n'
+             '- "commentary": user-visible intermediate updates while the assistant will continue working, including messages sent to the '
+             'user before or between tool calls.\n'
+             '- "user": messages that end the assistant turn, such as a completed response or clarification question that waits for the '
+             'user\'s reply; do not use for pre-tool updates or partial responses.\n\n'
+             '# Valid recipients: "self", "commentary", "user".<|eot|>')
+    answer = '<|start|>assistant to=user<|message|>'
+    return (first % low, '<|start|>system<|message|>', '<|eot|>', '<|start|>user<|message|>', '<|eot|>', answer, '<|eot|>', answer,
+            '<|start|>assistant to=self<|message|>', first % high)
+
+
 def halves(rank):
     """How tokens come together for tiktoken, where every pair of tokens whose bytes are a token can become it, the smallest number
     first, and a word that is a token stays whole. rank: number of the bytes of every token. Returns one pair of numbers for every
@@ -132,7 +149,7 @@ def halves(rank):
 
 
 def from_openai(path):
-    """tokenizer.json of gpt-oss."""
+    """tokenizer.json of gpt-oss, or of Muse Glimmer, which cuts texts in the same way."""
     data = json.loads(Path(path).read_text())
     model, steps = data['model'], data['pre_tokenizer'].get('pretokenizers', [])
     need(model['type'] == 'BPE' and not data.get('normalizer') and model.get('ignore_merges') and len(steps) == 2 and
@@ -148,7 +165,8 @@ def from_openai(path):
     singles = sum(len(t) == 1 for t in tokens)
     merges = [tuple(tokens[i] for i in pairs[t]) if t in pairs else None for t in range(singles, len(tokens))]
     names = [(i, *names.get(i, (f'<|reserved_{i}|>', True))) for i in range(min(names), max(names) + 1)]
-    return named(tokens, merges, names, frames=harmony(), rules=4, others=[(tokens[a], tokens[b]) for a, b in others])
+    frames = harmony() if '<|channel|>' in {name for _, name, _ in names} else glimmer()
+    return named(tokens, merges, names, frames=frames, rules=4, others=[(tokens[a], tokens[b]) for a, b in others])
 
 
 def around(template, names):

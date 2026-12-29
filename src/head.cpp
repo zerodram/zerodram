@@ -44,6 +44,19 @@ template <int N> void score(const float* w, const float* x, size_t n, float c, f
         out[r * stride] = vaddvq_f32(vaddq_f32(vaddq_f32(a[r][0], a[r][1]), vaddq_f32(a[r][2], a[r][3]))) * c;
 }
 
+// The scores as the model has them in the end, see MuseFile. Their order stays, so the words are chosen without this.
+void capped(const zd_model* m, float* s, size_t n) {
+    const float cap = m->muse.cap;
+    for (size_t i = 0; cap > 0 && i < n; i += 4) {
+        float v[4] = {};
+        const size_t c = std::min(n - i, size_t(4));
+        std::copy_n(s + i, c, v);
+        const F half = sigmoid(vmulq_n_f32(vld1q_f32(v), 2 / cap)); // tanh(x) = 2*sigmoid(2x)-1
+        vst1q_f32(v, vmulq_n_f32(vsubq_f32(vaddq_f32(half, half), vdupq_n_f32(1)), cap));
+        std::copy_n(v, c, s + i);
+    }
+}
+
 // Bounds in units of table scale * first step. See split().
 struct Query {
     double unit;
@@ -316,6 +329,7 @@ extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int stric
         }
         const auto known = [&] { // the numbers of the words of a scout in the model
             for (int i = 0; i < rows * k && m->guide; i++) ids[i] = m->scout.words[ids[i]];
+            capped(m, scores, size_t(rows) * size_t(k));
         };
         std::shared_ptr<const Sieve> sieve;
         if (zd_model* const own = m->guide ? m->guide : m; !strict && k <= Sieve::MOST && rows <= Sieve::ROWS) {
@@ -442,16 +456,17 @@ extern "C" int zd_scores(zd_model* m, const float* x, int rows, float* out) {
                     (rows - r > 1 ? score<2> : score<1>)(v, x + size_t(r) * D, D, scale, out + size_t(r) * V + token, V);
             }
         };
-        if (!m->feed) {
+        if (!m->feed)
             z->pool.run(int(V / R), panel);
-            return 0;
+        else {
+            m->feed->start(m->table.part[0].piece);
+            for (const Part& area : m->table.part) {
+                m->table.t.base = m->feed->take(area.piece);
+                z->pool.run(area.last - area.first, [&](int i, int id) { panel(area.first + i, id); });
+                m->feed->drop(area.piece);
+            }
         }
-        m->feed->start(m->table.part[0].piece);
-        for (const Part& area : m->table.part) {
-            m->table.t.base = m->feed->take(area.piece);
-            z->pool.run(area.last - area.first, [&](int i, int id) { panel(area.first + i, id); });
-            m->feed->drop(area.piece);
-        }
+        capped(m, out, size_t(rows) * V);
         return 0;
     } catch (const std::exception& e) {
         zd::report(e.what());

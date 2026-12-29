@@ -88,7 +88,7 @@ struct Decoder {
     const float root;          // 1/sqrt(hd)
     const int slots;           // most experts of a token
     const float limit;         // files of kind 3: of the gates and of what they multiply
-    const bool bounded;        // see Ways
+    const bool bounded, gated, closed; // see Ways
     std::vector<Line> line; // the rows of the pass
     std::vector<Branch> branch;
     std::vector<int> ways;
@@ -142,11 +142,13 @@ struct Decoder {
           hd(m.hd),
           S(hd / HD),
           A(H * hd),
-          width((H + 2 * G) * hd),
+          width((H + 2 * G) * hd + (m.h.ways & GATED ? A : 0)),
           root(1.f / std::sqrt(float(hd))),
           slots(int(m.h.top) + m.shared),
           limit(m.d.limit),
           bounded(m.h.ways & BOUNDED),
+          gated(m.h.ways & GATED),
+          closed(m.h.ways & CLOSED),
           flare(m.flare) {}
 
     // f(task, scratch). Small steps for one or two rows stay on this thread.
@@ -1037,8 +1039,13 @@ struct Decoder {
         const Layer& f = m.l[size_t(l)];
         const int first = line[size_t(r)].place % R;
         const int T = 32 * S; // pairs of dimensions
+        const bool placed = m.placed(l);
         float t[R][2][WIDE / 2];
         for (int i = r; i < e; i++) {
+            if (!placed) {
+                for (int j = 0; j < H && f.nq; j++) unit(head(i, j), f.nq + j / group * hd, head(i, j), hd, m.h.eps);
+                continue;
+            }
             const size_t pos = size_t(line[size_t(i)].pos);
             float *c = t[i - r][0], *s = t[i - r][1];
             if (m.compact) {
@@ -1076,8 +1083,8 @@ struct Decoder {
             for (int i = 0; i < e - r; i++) {
                 float key[WIDE], *k = head(r + i, H + j);
                 if (f.nk) unit(k, f.nk + j * hd, k, hd, m.h.eps);
-                rope(k, key, t[i][0], t[i][1], 16, hd);
-                to.ks[i] = bytes(key, c.k, S, to.k + i * hd);
+                if (placed) rope(k, key, t[i][0], t[i][1], 16, hd);
+                to.ks[i] = bytes(placed ? key : k, c.k, S, to.k + i * hd);
                 to.vs[i] = bytes(head(r + i, H + G + j), c.v, S, to.v + i * hd);
             }
             put(c, s.record(l, line[size_t(r)].place / R), first, e - r, to);
@@ -1668,7 +1675,7 @@ struct Decoder {
                 if (k < r) {
                     line[k] = line[r];
                     std::memcpy(x + k * size_t(D), x + r * size_t(D), size_t(D) * 4);
-                    std::memcpy(w + k * size_t(width), w + r * size_t(width), size_t(A) * 4);
+                    std::memcpy(w + k * size_t(width), w + r * size_t(width), size_t(gated ? width : A) * 4);
                 }
                 k++;
             }
@@ -1734,6 +1741,23 @@ struct Decoder {
         end();
     }
 
+    // What the heads of a row return becomes the input of the second matrix. Compact files.
+    void leave(const Layer& f, float* b) const {
+        const float* const by = b + width - A; // GATED
+        for (int d = 0; d < A; d += 4) {
+            F v = vld1q_f32(b + d);
+            if (gated) v = vmulq_f32(v, sigmoid(vld1q_f32(by + d)));
+            vst1q_f32(b + d, vsubq_f32(vmulq_f32(v, load(f.ao + d)), load(f.zo + d)));
+        }
+    }
+
+    // CLOSED: the results of a product wait in w until all numbers of a row are known.
+    void arrive(const float16_t* by) {
+        rows([&](int r, int c, Arena&) {
+            for (int i = r; i < r + c; i++) zd::arrive(w + size_t(i) * size_t(D), by, x + size_t(i) * size_t(D), D, m.muse.least);
+        });
+    }
+
     // The rest of a layer, when the cache has the keys and values of all rows.
     void onward(int l, Spill* spill) {
         Layer& f = m.l[size_t(l)];
@@ -1747,16 +1771,16 @@ struct Decoder {
         encode(A, width, [&](int r, int c, Arena&, Range* v) {
             for (int i = 0; i < c; i++) {
                 float* b = head(r + i, 0);
-                if (m.compact)
-                    for (int d = 0; d < A; d += 4)
-                        vst1q_f32(b + d, vsubq_f32(vmulq_f32(vld1q_f32(b + d), load(f.ao + d)), load(f.zo + d)));
+                if (m.compact) leave(f, b);
                 v[i] = span(b, A);
             }
             return head(r, 0);
         });
+        float* const to = closed ? w : x;
         product(f.m[1], 1, [&](int p, Arena& a, int r, int c) {
-            times(f.m[1], p, a, r, c, f.so, f.so, x + size_t(r) * size_t(D) + p * R, D, true);
+            times(f.m[1], p, a, r, c, f.so, f.so, to + size_t(r) * size_t(D) + p * R, D, !closed);
         });
+        if (closed) arrive(f.c1);
         copied = kept();
         input(l, true);
         copied = false;
@@ -1785,8 +1809,9 @@ struct Decoder {
             return w + size_t(r) * size_t(M);
         });
         product(f.m[3], 1, [&](int p, Arena& a, int r, int c) {
-            times(f.m[3], p, a, r, c, f.d, f.d, x + size_t(r) * size_t(D) + p * R, D, true);
+            times(f.m[3], p, a, r, c, f.d, f.d, to + size_t(r) * size_t(D) + p * R, D, !closed);
         });
+        if (closed) arrive(f.c2);
     }
 
     // The results of the rows that want them.
@@ -1935,7 +1960,7 @@ struct Decoder {
     // Memory for the rows of a pass.
     void space(int rows) {
         borrow(m, z, rows, direct);
-        const size_t N = size_t(rows), own = N * size_t(D) * 4, wide = N * size_t(std::max(width, M)) * 4,
+        const size_t N = size_t(rows), own = N * size_t(D) * 4, wide = N * size_t(std::max({width, M, closed ? D : 0})) * 4,
                      packed = direct ? 0 : (N + R - 1) / R * R * size_t(std::max({D, M, A})),
                      also = m.h.experts && !direct ? N * size_t(D) : 0, all = own + wide + packed + also + spare(N);
         if (z.work.n < all) z.work = Map(all);

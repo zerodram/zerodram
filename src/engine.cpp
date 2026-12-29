@@ -414,18 +414,21 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     need(!fstat(f.n, &s) && S_ISREG(s.st_mode) && s.st_size >= HEAD && pread(f.n, top, HEAD, 0) == HEAD,
          "cannot read the weight file");
     std::memcpy(&h, top, sizeof h);
-    const bool deep4 = h.kind == 3, mixed = h.kind == 4, large = h.kind >= 2;
+    const bool deep4 = h.kind == 3, mixed = h.kind == 4, large = h.kind >= 2, late = h.kind == 2 && h.version == 12;
     need(guide || !mixed || h.version != 11 || std::memcmp(h.magic, "ZDARBOR", 8), "this file only guesses for another model");
     need(!std::memcmp(h.magic, "ZDARBOR", 8) && h.kind >= 0 && h.kind <= 4 &&
              (mixed    ? h.version == (guide ? 11 : 9)
               : deep4 ? h.version == 8
-              : large ? h.version == 6 || h.version == 7 || h.version == 10
+              : large ? h.version == 6 || h.version == 7 || h.version == 10 || late
                       : h.version == 5) &&
              h.storage >= 0 && h.storage <= (large && !h.experts ? 0 : 1),
          "not a ZeroDRAM weight file of this version");
     compact = h.kind != 0;
-    if (h.version != 10) h.ways = h.window = 0;
-    need(h.ways < 2 * JOINT && (!(h.ways & (BOUNDED | FOURS | JOINT)) || h.experts) && !(h.ways & (FOURS | JOINT) && h.storage), "unsupported geometry");
+    if (h.version != 10 && !late) h.ways = h.window = 0;
+    if (late) std::memcpy(&muse, top + sizeof h, sizeof muse);
+    need(h.ways < 2 * (late ? CLOSED : JOINT) && (!(h.ways & (BOUNDED | FOURS | JOINT)) || h.experts) && !(h.ways & (FOURS | JOINT) && h.storage) &&
+             !(h.ways & CLOSED && h.experts) && muse.least >= 0 && muse.least < 1 && muse.cap >= 0 && muse.cap < 1e4f && muse.free >= 0 && muse.free <= 128,
+         "unsupported geometry");
     // The part of the file that opening reads.
     const int64_t stop = large ? h.far : h.bytes;
     need(h.bytes == (source ? source->now().bytes : int64_t(s.st_size)) && h.small >= HEAD && h.small % 64 == 0 && stop >= HEAD && stop <= h.bytes &&
@@ -433,11 +436,11 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
          "the weight file is not complete");
     hd = large ? int(h.head) : HD;
     need(h.layers > 0 && h.layers <= 128 && h.dim > 0 && h.dim <= 8192 && h.dim % R == 0 && h.hidden > 0 &&
-             h.hidden <= GROUPS * 4 && h.hidden % R == 0 && h.kv > 0 && h.kv <= h.heads && h.heads % h.kv == 0 &&
+             h.hidden <= (h.kind == 2 ? 1 << 15 : GROUPS * 4) && h.hidden % R == 0 && h.kv > 0 && h.kv <= h.heads && h.heads % h.kv == 0 &&
              h.heads <= 128 &&
              (deep4   ? hd == Past::WIDE && h.kv == 1
               : mixed ? hd >= HD && hd <= 512 && hd % HD == 0 && h.heads * hd <= GROUPS * 4
-                      : h.heads <= 8 * h.kv && (hd == HD || hd == WIDE) && h.heads * hd <= GROUPS * 4) &&
+                      : h.heads <= (late ? 16 : 8) * h.kv && (hd == HD || hd == WIDE) && h.heads * hd <= GROUPS * 4) &&
              (large || h.heads * HD == h.dim) && h.vocab > 0 && h.vocab <= 1 << 20 && h.vocab % R == 0 &&
              h.positions > 0 && h.positions <= (large ? 1 << 17 : 1 << 20) && h.eps > 0 && h.scale >= 1e-8f &&
              h.scale <= 1e4f && h.zero >= 0 && h.zero <= 255,
@@ -486,14 +489,15 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         shared = 1;
         flags &= ~ZD_DISK; // conversations always stay in memory
     }
-    const int64_t turns = (h.positions + 15) / 16 * 4096, G = h.kv, W = (h.heads + 2 * G) * hd, A = h.heads * hd,
+    const bool gated = h.ways & GATED, closed = h.ways & CLOSED;
+    const int64_t turns = (h.positions + 15) / 16 * 4096, G = h.kv, A = h.heads * hd, W = (h.heads + 2 * G) * hd + (gated ? A : 0),
                   K = shared ? GROUPS * 4 : std::max({h.dim, h.hidden, A}), E = h.experts,
                   each1 = E + shared; // experts of a layer
     const int64_t last = h.guess ? int64_t(h.guess) * GuessFile::PAGE : stop;
     need(h.guess >= 0 && last >= h.small + SPARE && last <= stop - (h.guess ? 2 * GuessFile::PAGE : 0), DAMAGED);
     need(compact || (h.turn >= h.small && h.turn % 64 == 0 && h.turn <= last && turns <= last - h.turn), DAMAGED);
     const Piece rest{h.small, compact ? last : h.turn};
-    vectors = size_t(shared ? 0 : compact ? (4 * h.dim + 2 * A + (E ? 0 : h.hidden) + (large && !(h.ways & RAW) ? 2 * G * hd : 0) + (h.ways & SINKS ? h.heads : 0)) * 2 : h.dim * 8);
+    vectors = size_t(shared ? 0 : compact ? (4 * h.dim + 2 * A + (E ? 0 : h.hidden) + (large && !(h.ways & RAW) ? 2 * G * hd : 0) + (h.ways & SINKS ? h.heads : 0) + (closed ? 2 * h.dim : 0)) * 2 : h.dim * 8);
     // Pages that a pass touches at most, for conversations of up to 2048 tokens: scratch of the threads and rows of a
     // prompt.
     const int64_t longest = std::min<int64_t>((h.positions + R - 1) / R * R, 2048),
@@ -501,7 +505,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
                                        d.parts * d.rank) + K
                         : mixed ? 4 * (2 * four + 2 * h.dim + 8 + std::max(flows, looks) +
                                        std::max({hy.keys * hy.twins * UNIT, A, int64_t(hy.grams * hy.size)})) + K
-                                : 4 * (h.dim + std::max(W, h.hidden)) + K,
+                                : 4 * (h.dim + std::max({W, h.hidden, closed ? h.dim : 0})) + K,
                   own = shared ? 0
                         : compact ? longest * (4 * hd + 16)
                                 : longest * (128 * h.heads / G + 64) + CHUNK * HD * 4 + h.heads / G * R * HD * 8;
@@ -820,6 +824,10 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
                 y.u,
                 y.d};
         int64_t back = int64_t(vectors / 2);
+        if (closed) {
+            o.c2 = half(back -= D);
+            o.c1 = half(back -= D);
+        }
         if (h.ways & SINKS) o.sink = half(back -= h.heads);
         if (large && !(h.ways & RAW)) {
             o.nk = half(back -= G * hd);
@@ -1185,7 +1193,7 @@ zd_model* open_model(const char* path, int threads, int flags, int64_t memory, i
             m->store->share(*m->aide);
         } else if (gpu >= 0) {
             need(m->h.kind == 2, "only files of large models can use a GPU");
-            need(m->h.version != 10, "a GPU cannot run this model yet");
+            need(m->h.version < 10, "a GPU cannot run this model yet");
             m->card.reset(new Card(*m, gpu, gpu_memory));
             m->batch = (*m->card)->rows();
         }

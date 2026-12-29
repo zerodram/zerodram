@@ -16,7 +16,7 @@ import numpy as np
 import zerodram as zd
 import synthetic
 from test_program import PROGRAM, TEXT, follow, pick, write_model
-from zerodram.text import deepseek, harmony
+from zerodram.text import deepseek, glimmer, harmony
 
 LOCAL = b'Host: localhost\r\n'
 
@@ -494,9 +494,15 @@ class Exchange(unittest.TestCase):
         self.assertEqual(self.change(memory=0, context=300)['settings']['context'], 300)
 
     def test_channels(self):
-        """Thoughts that are messages of another channel, as gpt-oss writes them, come like those of other models."""
-        synthetic.harmonic(self.dir / 'd.zdram', np.random.default_rng(1))
-        self.assertEqual(self.change(model='d.zdram')['model']['thoughts'], 'choice')
+        """Thoughts that are messages of another channel, as gpt-oss writes them, or for another reader, as Muse Glimmer does, come like
+        those of other models."""
+        for muse in False, True:
+            with self.subTest(muse=muse):
+                self.channels('muse.zdram' if muse else 'd.zdram', muse, glimmer() if muse else harmony())
+
+    def channels(self, name, muse, texts):
+        synthetic.harmonic(self.dir / name, np.random.default_rng(1), muse=muse)
+        self.assertEqual(self.change(model=name)['model']['thoughts'], 'choice')
         talk = [dict(role='user', content='hi')]
         for more, want in (({}, ('', 'xy')), (dict(reasoning_effort='high'), ('xy', 'xy')), (dict(reasoning_effort='none'), ('', 'xy')),
                            (dict(reasoning_effort='high', continue_final_message=True, messages=[*talk, dict(role='assistant', content='x')]), ('', 'y')),
@@ -509,8 +515,7 @@ class Exchange(unittest.TestCase):
                 parts = [p['choices'][0]['delta'] for p in parts]
                 self.assertEqual(tuple(''.join(p.get(k, '') for p in parts) for k in ('reasoning_content', 'content')), want)
         # How much it shall think stands at the beginning.
-        texts = harmony()
-        with zd.Model(self.dir / 'd.zdram') as m:
+        with zd.Model(self.dir / name) as m:
             for effort, first, last in (('none', 0, 7), ('low', 0, 8), ('high', 9, 8)):
                 want = len(m.encode(texts[first] + texts[3] + 'hi' + texts[4] + texts[last], special=True))
                 got = json.loads(Server.call(dict(messages=talk, max_tokens=1, reasoning_effort=effort))[1])

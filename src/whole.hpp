@@ -174,16 +174,17 @@ struct Whole : Blocks {
         const Sheet& to = net.sheet(MIXED, b % slots, out->parts * high(b), A / out->parts);
         each(b, [&](int r, int i) {
             float* const v = part.head(i, 0);
-            for (int d = 0; d < A; d += 4) vst1q_f32(v + d, vsubq_f32(vmulq_f32(vld1q_f32(v + d), load(f.ao + d)), load(f.zo + d)));
+            all.leave(f, v);
             mixed[size_t(r)] = send(v, A, to, out->parts, i);
         });
         return start(*out, to, sheet(OUT, b, *out));
     }
 
-    // Adds a result to the rows.
-    void add(const Table& t, const Sheet& y, int i, float by, float* to) const {
+    // Adds a result to the rows. own: see CLOSED, or null.
+    void add(const Table& t, const Sheet& y, int i, float by, const float16_t* own, float* to) const {
         float v[8192];
         fetch(t, y, i, by, v);
+        if (own) return arrive(v, own, to, D, m.muse.least);
         for (int d = 0; d < D; d += 4) vst1q_f32(to + d, vaddq_f32(vld1q_f32(to + d), vld1q_f32(v + d)));
     }
 
@@ -194,7 +195,7 @@ struct Whole : Blocks {
         each(b, [&](int r, int i) {
             float v[8192];
             Range none;
-            add(out, y, i, mixed[size_t(r)], row(r));
+            add(out, y, i, mixed[size_t(r)], f.c1, row(r));
             norm(row(r), f.h2, f.z2, v, 1, D, m.h.eps, &none);
             grow[size_t(r)] = send(v, D, to, parts, i);
         });
@@ -284,7 +285,7 @@ struct Whole : Blocks {
             step.push_back({false, [&](int b) { return units(b, l, up, t[2]); }});
             step.push_back({false, [&](int b) {
                                 const Sheet& y = sheet(SUMS, b, t[2]);
-                                each(b, [&](int r, int i) { add(t[2], y, i, unit[size_t(r)], row(r)); });
+                                each(b, [&](int r, int i) { add(t[2], y, i, unit[size_t(r)], f.c2, row(r)); });
                                 return 0;
                             }});
         }

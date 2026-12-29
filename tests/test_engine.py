@@ -15,7 +15,7 @@ import numpy as np
 import synthetic
 import zerodram as zd
 from zerodram.convert import read_compact, write_compact
-from zerodram.large import BOUNDED, FOURS, JOINT, RAW
+from zerodram.large import BOUNDED, CLOSED, FOURS, GATED, JOINT, RAW, SINKS, expert, ready, write_large
 
 VOCAB = 1024
 
@@ -333,7 +333,9 @@ class Engine(Tools):
         for seed, shape in enumerate((dict(experts=0), dict(kv=2, heads=4, two=False), dict(head=64, heads=6, kv=3, share=.2),
                                       dict(head=64, heads=6, kv=3, ways=RAW | BOUNDED | FOURS, window=16), dict(ways=RAW, window=7),
                                       dict(ways=BOUNDED, two=False), dict(ways=FOURS), dict(ways=RAW | BOUNDED | JOINT), dict(ways=JOINT),
-                                      dict(ways=RAW | FOURS | JOINT))):
+                                      dict(ways=RAW | FOURS | JOINT),
+                                      dict(experts=0, heads=16, ways=GATED | CLOSED, window=30, muse=dict(least=1e-8, cap=3., free=3)),
+                                      dict(heads=4, kv=2, ways=GATED | SINKS, window=30, muse=dict(least=0., cap=20., free=1)))):
             for layers, most in ((1, 1e-3), (3, .04)):
                 path, ids = self.model('large', seed=seed, layers=layers, calm=True, **shape), tokens(seed, 40)
                 reference = synthetic.LargeReference(self.source)
@@ -344,6 +346,15 @@ class Engine(Tools):
                     scores = reference.scores(h[-1].astype('d'))
                     self.assertLess(np.abs(m.scores(h[-1]) - scores).max(), 1e-4 * np.abs(scores).max())
                     self.numbers(m)
+
+    def test_ready_layers(self):
+        """A file from layers that are packed one after the other is the same."""
+        for shape in dict(experts=0), dict(ways=JOINT), synthetic.SHAPES[-3]:
+            path = Path(self.model('large', seed=3, **shape))
+            other, x = path.with_name('ready.zdram'), self.source
+            experts = (expert(*e, joint=shape.get('ways') == JOINT) for e in x['experts']) if x['top'] else ()
+            write_large(other, x | dict(layers=[ready(y) for y in x['layers']]), experts, 512)
+            self.assertEqual(other.read_bytes(), path.read_bytes())
 
     def numbers(self, m):
         """All weights of a large file as the engine reads them."""
@@ -450,7 +461,7 @@ class Engine(Tools):
         """Every token of a tree gets the state that it has alone, any way can be kept, and nothing else changes."""
         rng = np.random.default_rng(12)
         for kind, shape in (('compact', {}), ('exact', dict(kv=3)), ('large', dict(kv=2, heads=4)), ('large', synthetic.SHAPES[5]),
-                            ('large', dict(experts=0, ways=RAW, window=33))):
+                            ('large', dict(experts=0, ways=RAW, window=33)), ('large', synthetic.SHAPES[-3])):
             path = self.model(kind, seed=12, **shape)
             with zd.Model(path, 2) as m:
                 for i, (flags, threads, memory) in enumerate(WAYS):

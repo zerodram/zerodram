@@ -434,17 +434,16 @@ void Text::open(const uint8_t* p, int64_t bytes, int64_t vocab) {
         const auto i = std::find(names.begin(), names.end(), name);
         return i == names.end() ? -1 : named + (i - names.begin());
     };
-    begins = called("<|start|>"), channel = called("<|channel|>"), says = called("<|message|>"), ends = called("<|end|>");
-    if (channel < 0 || says < 0 || ends < 0) begins = -1;
+    // The messages of gpt-oss have channels, those of Muse Glimmer a reader.
+    begins = called("<|start|>"), channel = called("<|channel|>"), says = called("<|message|>");
+    ends = called(channel < 0 ? "<|eom|>" : "<|end|>"), answer = channel < 0 ? " to=user" : "final";
+    if (says < 0 || ends < 0) begins = -1;
     opens = called(THINK), closes = called(THOUGHT);
     thoughts = closes >= 0 || begins >= 0;
     for (auto* v : {&over[0], &over[1], &quick}) v->clear();
     if (begins >= 0) {
-        over[1] = {ends, begins};
-        encode("assistant", false, over[1]);
-        over[1].push_back(channel);
-        encode("final", false, over[1]);
-        over[1].push_back(says);
+        over[1] = {ends};
+        over[1].insert(over[1].end(), before[0].begin(), before[0].end());
     } else if (closes >= 0) {
         // The words that the makers of Qwen recommend.
         over[0] = tokens("Considering the limited time by the user, I have to give the solution based on the thinking directly now.\n");
@@ -610,27 +609,29 @@ void Text::encode(std::string_view text, bool special, std::vector<int64_t>& out
 }
 
 bool Text::next(int64_t t, int& state, std::string& out) const {
-    static constexpr std::string_view FINAL = "final";
-    enum { LAST, INSIDE, HEAD, NAME, FOUND = NAME + 5 }; // HEAD: before a message. After NAME: so many characters of FINAL
-    static_assert(FINAL.size() == FOUND - NAME);
+    enum { LAST, INSIDE, HEAD, NAME }; // HEAD: before a message. NAME and more: its head has so many characters of `answer`
+    const int found = NAME + int(answer.size());
     if (begins < 0) {
         if (special(t)) return false;
         decode(t, out);
     } else if (t == ends && state == INSIDE)
-        state = HEAD;
+        state = channel < 0 ? NAME : HEAD;
     else if (t == channel && state != LAST)
         state = NAME;
     else if (t == says && state != LAST) {
-        out += state == FOUND ? THOUGHT : "\n\n";
-        state = state == FOUND ? LAST : INSIDE;
+        out += state == found ? THOUGHT : "\n\n";
+        state = state == found ? LAST : INSIDE;
     } else if (special(t))
         return state != LAST && t == begins;
     else if (state <= INSIDE)
         decode(t, out);
-    else if (state >= NAME && state < FOUND) {
+    else if (state >= NAME && (channel < 0 || state < found)) {
         std::string name;
         decode(t, name);
-        state = FINAL.substr(size_t(state - NAME)).starts_with(name) ? state + int(name.size()) : int(HEAD);
+        for (size_t i = 0; i < name.size() && state >= NAME; i++) {
+            const bool more = state < found && name[i] == answer[size_t(state - NAME)];
+            state = more ? state + 1 : channel >= 0 ? int(HEAD) : NAME + (name[i] == answer[0]); // the reader stands at the end
+        }
     }
     return true;
 }
@@ -640,7 +641,7 @@ int Text::place(const std::vector<int64_t>& prompt) const {
     const auto at = begins < 0 ? prompt.rend() : std::find(prompt.rbegin(), prompt.rend(), begins);
     if (at == prompt.rend()) return state;
     std::string text;
-    state = 2;
+    state = channel < 0 ? 3 : 2; // in the head of a message
     for (auto i = at.base(); i != prompt.end(); ++i) next(*i, state, text);
     return state;
 }

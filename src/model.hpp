@@ -56,7 +56,7 @@ struct Header {
     int32_t zero;
     int32_t guess;      // table of likely next tokens, the last item, in units of 4096 bytes. 0: there is none
     uint8_t digest[32]; // checksum of the file with these bytes set to zero, see Seal. Kind 2: of its part up to `far`
-    // Kind 2, version 6, 7 or 10.
+    // Kind 2, version 6, 7, 10 or 12.
     int64_t head;         // dimensions of an attention head, 64 or 128
     int64_t experts, top; // of a layer, and how many of them a token uses. 0: ordinary layers
     int64_t far;          // from here on: what never needs to be in memory, the first token table and the experts
@@ -64,8 +64,8 @@ struct Header {
     int64_t seat;         // place of every token in it
     int64_t expert;       // [layers][experts] ExpertFile
     float share;          // an expert with a smaller share in the result for a token is left out. Below 1/top
-    // Version 10: how the layers differ from the others of kind 2, see Ways. window: the first layer and every second one after
-    // it see only so many of the last tokens. 0: all layers see all of them.
+    // Versions 10 and 12: how the layers differ from the others of kind 2, see Ways. window: the first layer and every second one
+    // after it see only so many of the last tokens. 0: all layers see all of them. Version 12: see MuseFile.
     uint16_t ways, window;
 };
 
@@ -75,6 +75,8 @@ enum Ways : uint16_t {
     FOURS = 4,   // the weights of the experts are those of fours.hpp, with JOINT only some of them, see ExpertHead
     SINKS = 8,   // the attention of every head also sees a vector of zeros that has a score of its own
     JOINT = 16,  // the blocks of the experts are those of joint.hpp
+    GATED = 32,  // version 12: the first matrix has one more output for every number that the heads return, and its sigmoid says how much of it counts
+    CLOSED = 64, // version 12: what the attention returns, and what the hidden units do, is normalised before the state gets it
 };
 constexpr float STEEP = 1.702f, BOUND = 7;
 
@@ -84,6 +86,14 @@ struct LayerFile {
     int64_t cache;              // kind 1: widths, [kv heads][keys, values][16]
     float q, k, v, so, g, u, d; // kind 0: scales of the products
     int32_t pad;
+};
+
+// Files of kind 2 and version 12: what follows the header. Muse Glimmer needs it.
+struct MuseFile {
+    float least;  // what eps is, for the normalisations of CLOSED
+    float cap;    // the score s of a word becomes cap*tanh(s/cap). 0: it stays
+    int32_t free; // the last one of every so many layers sees the whole text and no positions, and `window` is that of the others. 0: see `window`
+    int32_t rest[5];
 };
 
 // Files of kind 3: what follows the header.
@@ -208,7 +218,7 @@ struct CopyFile {
 
     bool good() const { return !std::memcmp(magic, "ZDLIGHT1", 8) && bytes > 0; }
 };
-static_assert(sizeof(Header) == 320 && sizeof(LayerFile) == 112 && sizeof(Side) == 128 && sizeof(Names) == 256 &&
+static_assert(sizeof(Header) == 320 && sizeof(LayerFile) == 112 && sizeof(Side) == 128 && sizeof(Names) == 256 && sizeof(MuseFile) == 32 &&
               sizeof(ExpertFile) == 16 && sizeof(ExpertHead) == 16 && sizeof(DeepFile) == 88 &&
               sizeof(DeepLayerFile) == 224 && sizeof(HybridFile) == 168 && sizeof(ScoutFile) == 48 && sizeof(HybridLayerFile) == 136);
 class Spill;
@@ -266,6 +276,7 @@ struct Layer {
     const float16_t *h1, *z1, *h2, *z2, *ao, *zo, *zd;
     float q, k, v, so, g, u, d;
     const float16_t *nq = nullptr, *nk = nullptr, *sink = nullptr; // sink: see SINKS, one for every head
+    const float16_t *c1 = nullptr, *c2 = nullptr;                  // what the results are multiplied with, see CLOSED
 };
 
 // A layer of DeepSeek V4. The state of a token has four branches, and a small function of the whole state says how they
@@ -417,6 +428,7 @@ struct zd_model {
     }
 
     std::vector<zd::Layer> l;
+    zd::MuseFile muse{};            // files of version 12
     zd::DeepFile d{};               // files of kind 3, with their layers
     std::vector<zd::DeepLayer> deep;
     zd::HybridFile hy{};            // files of kind 4
@@ -492,7 +504,10 @@ struct zd_model {
     size_t width(int layer) const { return place[size_t(layer) + 1] - place[size_t(layer)]; }
 
     // So many of the last tokens can a layer see. 0: all of them.
-    int sight(int layer) const { return layer % 2 ? 0 : h.window; }
+    int sight(int layer) const { return (muse.free ? !placed(layer) : layer % 2) ? 0 : h.window; }
+
+    // Do the queries and keys of a layer know where they are in the text?
+    bool placed(int layer) const { return !muse.free || (layer + 1) % muse.free; }
 
     std::unique_ptr<zd::Feed> feed;   // with a memory limit
     std::unique_ptr<zd::Spill> spill; // with conversations in files

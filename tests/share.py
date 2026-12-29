@@ -10,7 +10,7 @@ import sys
 # seconds on the slowest machine, a Mac with an Intel processor. A file that is missing here counts as a minute
 PLAIN = dict(test_source=263, test_engine=257, test_gpu=238, test_light=234, test_deep=122, test_hybrid=105, test_library=64,
              test_packed=53, test_server=45, test_files=27, test_text=22, test_reader=21, test_program=19, test_tools=18,
-             test_page=12, test_app=9, test_shelf=20, test_web=9, test_neural=60, test_eye=25)
+             test_page=12, test_app=9, test_shelf=20, test_web=9, test_neural=60, test_eye=25, test_muse=20)
 PACKED = dict(test_engine=259, test_source=256, test_light=209, test_deep=90, test_hybrid=55)
 # A test that waits for ever shows where, and does not keep the others waiting
 RUN = """import faulthandler, sys, unittest

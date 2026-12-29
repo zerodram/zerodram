@@ -1,7 +1,7 @@
 # Weight file
 
 Files of small models have format 5, files of large ones format 7, or 6 if they come from version 2.0. DeepSeek V4 has format 8,
-Qwen4 has format 9, gpt-oss has format 10, and the small file that guesses for Qwen4 has format 11. The first part is about all of them, and the sections [large models](#large-models), [DeepSeek V4](#deepseek-v4) and
+Qwen4 has format 9, gpt-oss has format 10, the small file that guesses for Qwen4 has format 11, and Muse Glimmer has format 12. The first part is about all of them, and the sections [large models](#large-models), [DeepSeek V4](#deepseek-v4) and
 [Qwen4](#qwen4) say what is different there.
 
 One file holds everything: weights, tokenizer, chat format, origin and licence, and optionally a table of likely next tokens. It
@@ -73,6 +73,10 @@ default system message. The byte-level BPE type with the text rules of GPT-2 (Sm
 that both share. A section for other chats names the texts around the messages of the system, the user and the assistant, and two
 beginnings of an answer if the model leaves the choice whether it writes thoughts. DeepSeek needs that. In a chat with Qwen4 the
 beginning of the whole text depends on this choice, too.
+
+Two families write their thoughts as a message of its own. In a chat with gpt-oss every message has a channel, and the answer is in the
+channel `final`. In one with Muse Glimmer every message has a reader: thoughts go `to=self`, the answer goes `to=user`. The engine finds
+out which form it is from the names of the tokens, and gives thoughts and answer to the program as with other models.
 
 The vocabulary of Qwen4 is one of the kind that has no list of merges: always the pair is joined whose result has the lowest number, and
 a word that is a token stays whole. For its tokens this is the same as merges in the order of their numbers, except for 201 tokens that no
@@ -170,6 +174,24 @@ experts that stay in memory and are read again and again it is not. A block of `
 vectors of 16 bytes. For the same error it takes about a fifth of a bit per weight more, and a product has less to do. The sixteenth kind is for blocks of
 zeros. `src/joint.hpp` has the order. With `FOURS` and `JOINT` together a file can have both kinds of experts: a unit below zero in the head of an
 expert says that its matrix is one of `src/fours.hpp`.
+
+**Format 12** is for Muse Glimmer 1.5, a model without experts whose layers have two more differences. It has the two numbers of format 10, with two more
+bits, and 32 bytes after the header (`MuseFile` in `src/model.hpp`).
+
+| bit | name | meaning |
+| --- | --- | --- |
+| 5 | `GATED` | the first matrix returns one more number for every number that the heads return. The sigmoid of it says how much of that counts |
+| 6 | `CLOSED` | what the attention and what the hidden units return is brought to one length, `x/sqrt(mean(x²) + least)`, and multiplied with a vector, before it is added to the state. The two vectors come after all others of a layer |
+
+After the header:
+
+| number | meaning |
+| --- | --- |
+| `least` | see `CLOSED` |
+| `cap` | the scores of the words are `cap·tanh(score/cap)`, 0: they stay as they are |
+| `free` | the last one of every so many layers sees the whole text and knows no positions. The window is for all others. 0: the window is as in format 10 |
+
+The original brings the vectors of the tokens to one length as well. That needs nothing in the file: their scales do it.
 
 `python/zerodram/large.py` writes these files from numpy arrays. It needs the finished integers: choosing them is the work of the
 compressor, see [large.md](large.md).

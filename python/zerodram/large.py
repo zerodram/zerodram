@@ -1,4 +1,4 @@
-"""Files of large models (kind 2, format 7 or 10). Their weights are in blocks of whole numbers with a step of their own
+"""Files of large models (kind 2, format 7, 10 or 12). Their weights are in blocks of whole numbers with a step of their own
 (src/grid.hpp), attention heads have 64 or 128 dimensions with normalised queries and keys, and a layer can have many
 experts, which stay in the file until a token needs them. DeepSeek V4 (kind 3, format 8) and hybrid models such as
 Qwen4-35B-A3B (kind 4, format 9) have other layers. See docs/format.md."""
@@ -19,9 +19,11 @@ from .core import Error, last_error, library
 
 VERSION = {2: 7, 3: 8, 4: 9}
 RAW, BOUNDED, FOURS, SINKS, JOINT = 1, 2, 4, 8, 16  # how layers can differ from the others of kind 2, format 10: see Ways in src/model.hpp
+GATED, CLOSED = 32, 64  # the same, only in files of format 12
 STEEP, BOUND = 1.702, 7  # BOUNDED: units are g*sigmoid(STEEP*g)*(u+1) with g up to BOUND and u between -BOUND and BOUND
 MORE = '4q' + 'q2f' + '2q' + 'fI'  # what the header has after that of format 5
-DEEP_MORE = '<2q4f2q4i2f4i'  # and what it has in files of kind 3
+MUSE_MORE = '<2f6i'  # and what follows in files of format 12
+DEEP_MORE = '<2q4f2q4i2f4i'  # the same in files of kind 3
 DEEP_LAYER = '<' + 'q2f' * 12 + '3q2i'
 HYBRID_MORE = '<q2Q12i', '<6q' + 'q2f' * 2 + 'q'  # the same for files of kind 4, with the place of the n-grams between them
 HYBRID_LAYER = '<' + 'q2f' * 8 + 'q'
@@ -29,7 +31,7 @@ SCOUT, SCOUT_VERSION = '<' + 'q2f' * 2 + '2q', 11  # what follows in files that 
 EYE, EYE_PART, EYE_PARTS = '<8sq10i3i2f6f', '<4q' + '2i5q' * 2 + '2I', 96  # files of eyes, see src/eye.hpp
 PAGE = 16384  # experts start at multiples of this
 SHEET = 4096  # bytes of a page with rows of n-grams
-VECTORS = 'n1', 'z1', 'n2', 'z2', 'ao', 'zo', 'zd', 'nq', 'nk', 'sink'  # of a layer, in the order of the file
+VECTORS = 'n1', 'z1', 'n2', 'z2', 'ao', 'zo', 'zd', 'nq', 'nk', 'sink', 'c1', 'c2'  # of a layer, in the order of the file
 
 
 def checksum(b):
@@ -112,6 +114,20 @@ def wide(l):
     return l | dict(m=m, nq=np.asarray(l['nq'], 'd') * up, nk=np.asarray(l['nk'], 'd') / up)
 
 
+def matrix_bytes(matrix):
+    """The bytes of a matrix (numbers, kind, scale, bias), the places of its panels, and the units of its scales and biases."""
+    w, kind, scale, bias = matrix
+    (c, u), (b, v) = halves(scale), halves(bias)
+    return *blocks(w, kind, side(c, b)), u, v
+
+
+def ready(l):
+    """A layer for `write_large` with matrices that are packed, so that all layers of a large model fit into the memory. Nothing can
+    compare them with the source afterwards."""
+    l = wide(l)
+    return {k: x for k, x in l.items() if k != 'm'} | dict(ready=[x and matrix_bytes(x) for x in l['m']])
+
+
 def expert(gate, down, mean, joint=False):
     """The bytes of an expert. gate, down: (numbers, kind, scale, bias) as for `blocks`, with a scale and a bias per
     column. If kind is a pair it has the code and the power for `fours`, and the numbers are not needed. With BOUNDED the mean
@@ -188,13 +204,15 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
     m: kv, heads, head (dimensions of a head), hidden, eps, top (experts per token, 0 for ordinary layers) and share:
     an expert with a smaller share in the result for a token is left out (0: none). often [layers, experts], if it is
     known: the share of the tokens that use an expert, in many kinds of texts. ways, window: see Ways in src/model.hpp and
-    Header. With RAW the layers have no nq and nk, with SINKS they have sink [heads].
+    Header. With RAW the layers have no nq and nk, with SINKS they have sink [heads], with CLOSED c1 and c2 [dim], and with GATED
+    the first matrix has the columns of the gates after those of the values.
+    muse: only with GATED or CLOSED. least, cap, free: see MuseFile.
     speed: see `speeds`.
     norm: vector of the last normalisation. input: vector of the token table.
     table: (numbers, kind, scale, tokens) for `blocks`, with the columns in the order of `tokens`.
     first: the same for the input, or None if both are the same table.
     layers: dicts with m, the matrices (numbers, kind, scale, bias), VECTORS (nq and nk [kv heads, head], zd only in
-    ordinary layers) and cache [kv heads, streams, 16].
+    ordinary layers) and cache [kv heads, streams, 16]. Or what `ready` makes of them.
     deep: files of kind 3 (kv is 1, head 512, and the last expert of every layer is the shared one). query, rank, choice,
     limit, scale: see DeepFile in src/model.hpp. mixer: the last mixing [4 dim, 4] and its base. speed: of layers with older
     vectors. Then the layers have 12 matrices, half and full (the vectors that the file holds with 16 and 32 bits, in the
@@ -211,7 +229,8 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
     temporary = path.with_suffix('.tmp')
     w, kind, scale, tokens = m['table']
     dim, vocab = w.shape
-    layers, large, deep, hybrid = [wide(l) for l in m['layers']], vocab > 65536, m.get('deep'), m.get('hybrid')
+    layers = [l if 'ready' in l else wide(l) for l in m['layers']]
+    large, deep, hybrid, muse = vocab > 65536, *(m.get(k) for k in ('deep', 'hybrid', 'muse'))
     kind4, own = 4 if hybrid else 3 if deep else 2, bool(deep or hybrid)  # own: layers with one more expert
     ways = m.get('ways', 0) | m.get('window', 0) << 16
     if hybrid:
@@ -231,18 +250,13 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
         a[tokens] = np.arange(vocab)
         return a if large else a.astype('<u2')
 
-    def packed(matrix):
-        w, kind, scale, bias = matrix
-        (c, u), (b, v) = halves(scale), halves(bias)
-        return *blocks(w, kind, side(c, b)), u, v
-
     with File(temporary) as f, ThreadPoolExecutor(jobs) as pool:
         long = 2.**max(0, np.ceil(np.log2(np.sqrt(squares(w).max() + 1)) - 15.9))
         numbers, unit = names(tokens, scale, norms(w, long))
         data, at = blocks(w, kind, numbers if large else numbers[:, :192])
         table = at + f.put(data, 16) // 16, unit, long
         records, directories = [], []
-        for l, parts in zip(layers, pool.map(lambda l: [x and packed(x) for x in l['m']], layers)):
+        for l, parts in zip(layers, pool.map(lambda l: l['ready'] if 'ready' in l else [x and matrix_bytes(x) for x in l['m']], layers)):
             front = 0 if own else f.put(np.concatenate([np.asarray(l[k], '<f2').ravel() for k in VECTORS if k in l]))
             directories.append([(x[1] + f.put(x[0], 16) // 16, *x[2:]) if x else None for x in parts])
             records.append(front)
@@ -281,6 +295,8 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
         if deep:
             tail = struct.pack(DEEP_MORE, head.pop('layer'), *last, deep['query'], 8, deep['rank'], deep['choice'],
                                deep['limit'], deep['scale'], *[0] * 4)
+        if muse:
+            tail = struct.pack(MUSE_MORE, muse['least'], muse['cap'], muse['free'], *[0] * 5)
         if hybrid:
             g, mask = hybrid['grams'], sum(int(l.get('looks', 0)) << i for i, l in enumerate(layers))
             shape = [0] * 7
@@ -345,12 +361,12 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
         f.f.truncate(size)
         items = 'codes', 'place', 'norm', 'input', 'cos', 'sin', 'turn', 'layer', 'text', 'note'
         f.f.seek(0)
-        version = SCOUT_VERSION if scout else 10 if ways else VERSION[kind4]
+        version = SCOUT_VERSION if scout else 12 if muse else 10 if ways else VERSION[kind4]
         f.f.write(struct.pack(HEADER, MAGIC, version, kind4, 0, len(m['layers']), dim, m['hidden'], m['kv'], m['heads'], vocab,
                               positions, size, f.small, *head['table'], *(head.get(k, 0) for k in items), 1., m['eps'], 0,
                               0, bytes(32)) + struct.pack('<' + MORE, m['head'], count, m['top'], far, *first, seat,
                                                           directory, m.get('share', 0), ways)
-                  + (tail if own else b''))
+                  + (tail if own or muse else b''))
         f.f.flush()
         seal(temporary, far, checksum)
     verify(temporary, m)
@@ -644,7 +660,7 @@ def finish(path, far):
 
 
 def verify(path, m):
-    """Opens a file, which checks all numbers, and compares its matrices, except those of the experts, with the source.
+    """Opens a file, which checks all numbers, and compares its matrices, except those of the experts and of `ready` layers, with the source.
     The packer has read back every matrix already."""
     dll = library()
     name, scout = str(path).encode(), m.get('scout')
@@ -658,7 +674,7 @@ def verify(path, m):
         jobs = [(-1, 0, m['table'][0])] + ([(-1, 1, m['first'][0])] if m.get('first') else [])
         jobs += [(-1, 2 + i, x[0]) for i, x in enumerate(m['hybrid']['last'][:2])] if m.get('hybrid') else []
         jobs += [(-1, 4 + i, x[0]) for i, x in enumerate(scout['front'])] if scout else []
-        for layer, i, w in jobs + [(l, i, x[0]) for l, y in enumerate(m['layers']) for i, x in enumerate(y['m']) if x]:
+        for layer, i, w in jobs + [(l, i, x[0]) for l, y in enumerate(m['layers']) for i, x in enumerate(y.get('m', ())) if x]:
             k, n = w.shape
             o = np.empty((n // 32, k // 4, 32, 4), 'i2')
             need(not dll.zd_unfold(h, layer, i, o.ctypes.data), 'verification')

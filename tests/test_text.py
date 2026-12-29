@@ -13,7 +13,7 @@ import numpy as np
 
 import synthetic
 import zerodram as zd
-from zerodram.text import DEEPSEEK, OPENAI, QWEN4, around, characters, deepseek, filled, from_deepseek, from_json, from_openai, harmony
+from zerodram.text import DEEPSEEK, OPENAI, QWEN4, around, characters, deepseek, filled, from_deepseek, from_json, from_openai, glimmer, harmony
 
 WHITE = '\t-\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000'
 SPLIT = re.compile(rf"'s|'t|'re|'ve|'m|'ll|'d| ?[^\W\d_]+| ?(?:[^\w{WHITE}]|_)+|[{WHITE}]+(?![^{WHITE}])|[{WHITE}]+")
@@ -427,17 +427,21 @@ class Tokens(unittest.TestCase):
         self.assertGreater(whole, 9)
 
     def test_channels(self):
-        """Thoughts and answers of a model that writes them as messages of different channels."""
+        """Thoughts and answers of a model that writes them as messages of different channels, or for different readers."""
+        for muse in False, True:
+            with self.subTest(muse=muse):
+                self.channels(muse, glimmer() if muse else harmony(), '<|eot|>' if muse else '<|end|>')
+
+    def channels(self, muse, texts, end):
         with tempfile.TemporaryDirectory() as d:
-            number = synthetic.harmonic(d + '/m.zdram', np.random.default_rng(1))
-            texts = harmony()
-            chat = [('system', 'be'), ('user', 'one'), ('assistant', 'no</think>\n\ntwo'), ('user', '<|end|>')]
+            number = synthetic.harmonic(d + '/m.zdram', np.random.default_rng(1), muse=muse)
+            chat = [('system', 'be'), ('user', 'one'), ('assistant', 'no</think>\n\ntwo'), ('user', end)]
             plain = [(r, c.split('</think>\n\n')[-1]) for r, c in chat]
             with zd.Model(d + '/m.zdram', 1) as m:
                 want = m.encode(filled(texts, '', plain[:3]), special=True).tolist()
                 self.assertEqual(m.chat([dict(role=r, content=c) for r, c in chat[:3]]).tolist(), want)
                 got = m.chat([dict(role=r, content=c) for r, c in chat]).tolist()
-                self.assertEqual(got.count(number['<|end|>']), want.count(number['<|end|>']) + 1)  # the user cannot end a message
+                self.assertEqual(got.count(number[end]), want.count(number[end]) + 1)  # the user cannot end a message
 
                 def run(*a):
                     r = subprocess.run([PROGRAM, 'run', d + '/m.zdram', '--temperature', '0', *a], capture_output=True, text=True, check=True)
@@ -445,10 +449,10 @@ class Tokens(unittest.TestCase):
                 self.assertEqual(run('--max-tokens', '40', 'hi'), 'xy')
                 self.assertEqual(run('--max-tokens', '40', '--think', 'hi'), 'xy</think>xy')
                 self.assertEqual(run('--max-tokens', '7', '--think', 'hi'), 'xy')  # not yet at the answer
-                self.assertEqual(json.loads(run('--max-tokens', '40', '--think', '--json', 'hi'))['tokens'], 11)
-            synthetic.harmonic(d + '/m.zdram', np.random.default_rng(1), more=[*'abc', 'd\n', *'efgh'])
+                self.assertEqual(json.loads(run('--max-tokens', '40', '--think', '--json', 'hi'))['tokens'], 12 if muse else 11)
+            synthetic.harmonic(d + '/m.zdram', np.random.default_rng(1), more=[*'abc', 'd\n', *'efgh'], muse=muse)
             self.assertEqual(run('--think', '--thoughts', '3', 'hi'), 'xyabcd\n</think>xyabcd\nefgh')
-            synthetic.harmonic(d + '/m.zdram', np.random.default_rng(1), more=['\U0001F600'])
+            synthetic.harmonic(d + '/m.zdram', np.random.default_rng(1), more=['\U0001F600'], muse=muse)
             self.assertEqual(run('hi'), 'xy\U0001F600')
             self.assertEqual(run('--no-emoji', 'hi \U0001F600'), 'xy\U0001F600')
             self.assertNotIn('\U0001F600', run('--no-emoji', '--max-tokens', '9', 'hi'))
