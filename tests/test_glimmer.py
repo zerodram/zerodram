@@ -31,17 +31,20 @@ class Compressor(unittest.TestCase):
             run = lambda tool, *more: subprocess.run([sys.executable, tool, *map(str, more)], check=True, stdout=subprocess.PIPE, text=True,
                                                      env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name)).stdout
             said, data = [], ('--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96)
+            whole = ('run', *data, '--parts', folder / 'parts', '--few', 40, '--rows', 64, '--size', .0035, '--cache', 8, '--after', 1, 3)
             for more in (('statistics', *data, '--work', folder / 'states', '--few', 40, '--size', .0035, '--cache', 8),
-                         ('run', *data, '--parts', folder / 'parts', '--few', 40, '--rows', 64, '--size', .0035, '--cache', 8, '--after', 1, 3),
+                         (*whole, '--stop', 2), whole,  # it goes on where it stopped
                          ('join', '--parts', folder / 'parts', '--out', folder / 'm.zdram', '--no-text', '--positions', 1024)):
                 said.append(run(TOOL, more[0], folder, *more[1:]))
+            self.assertIn('stopped before layer 2', said[1])
+            self.assertIn('goes on with layer 2', said[2])
             self.assertAlmostEqual((folder / 'm.zdram').stat().st_size / .0035e9, 1, delta=.05)
             source, kl = muse.Original(muse.Weights(folder)), []
             with zd.Model(folder / 'm.zdram') as model:
                 for ids, want in zip(text[104:], source.run(list(text[104:]))):
                     with model.session(200) as s:
                         kl.append(gptoss.compare(source.scores(want), model.scores(zd.run([(s, ids)])[0]))[0][:-1].mean())
-            expected = float(re.search(r'all others +KL ([0-9.]+)', said[1])[1])  # what the compressor says about the same texts
+            expected = float(re.search(r'all others +KL ([0-9.]+)', said[2])[1])  # what the compressor says about the same texts
             print(f'KL {np.mean(kl):.4f}, expected {expected:.4f}')
             self.assertLess(expected, .3)
             self.assertLess(abs(np.mean(kl) / expected - 1), .2)

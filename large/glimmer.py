@@ -5,6 +5,8 @@ are enough: the original, 60 GB, is read from the internet layer by layer and ne
     glimmer.py run MODEL --data TEXTS.npz --statistics FILE.pt --parts FOLDER --size 8.7
     glimmer.py join MODEL --parts FOLDER --out FILE.zdram
 
+A run that was interrupted goes on from the last layers that it has kept in FOLDER, see --every, if it is started again.
+
 MODEL: a folder with the files of the original, or their place on huggingface.co. TEXTS: see glimmer_texts.py.
 
 The method is that of compress.py, with three differences. The layers of this model bring what they return to a fixed length, so only its direction
@@ -686,6 +688,29 @@ class Parts:
         if self.last:
             self.last.result()
 
+    def keep(self, i, X, Y, rest):
+        """Everything that the run needs to go on with layer i another time."""
+        self.finish()
+        for name, x in ('X', X), ('Y', Y):
+            to = np.lib.format.open_memmap(f'{self.folder}/state-{i}-{name}.npy', 'w+', '<i2', tuple(x.shape))
+            for t in chunks(len(x), 8192):
+                to[t] = x[t].view(torch.int16).cpu().numpy()
+            to.flush()
+            del to
+        torch.save((i, rest), f'{self.folder}/state.tmp')
+        os.replace(f'{self.folder}/state.tmp', f'{self.folder}/state.pt')
+        for x in Path(self.folder).glob('state-*.npy'):
+            if int(x.name.split('-')[1]) != i:
+                x.unlink()
+
+    def again(self):
+        """What `keep` has kept, or nothing."""
+        if not os.path.exists(f'{self.folder}/state.pt'):
+            return None
+        i, rest = torch.load(f'{self.folder}/state.pt', weights_only=False)
+        get = lambda name: torch.from_numpy(np.load(f'{self.folder}/state-{i}-{name}.npy')).view(torch.bfloat16)
+        return i, get('X'), get('Y').to(dev), rest
+
 
 def compare(net, X, Y, first, second, ids, kinds):
     """The answers for the last states X and Y, with a table and a vector each. Of rows whose kind begins with `public` only the tokens 256 to 510 count,
@@ -711,25 +736,29 @@ def run(source, train, test, kinds, o):
     net, S = Glimmer(source, train.shape[1]), torch.load(o.statistics, weights_only=False)
     stats, start, out, resid = Ordered(S, net), time.time(), Parts(o.parts), S['resid'].to(dev)
     ids, samples = torch.as_tensor(np.concatenate([train, test]), device=dev).long(), train.size
-    left = room(S, o)
-    step = Rate(S, net.count, .9 * left).step(0)
-    # The table for the input stays on the disk when the engine runs, the other one is needed for every token.
-    W, by = words(source, net)
-    X = torch.empty(ids.numel(), net.D, dtype=torch.bfloat16)
-    for t in chunks(len(X), 8192):
-        x = ids.flatten()[t]
-        X[t] = (W[x.cpu()].to(dev).float() * by[x, None])[:, resid].bfloat16().cpu()
-    first = Words(W, resid, stats.whole('emb'), S['often'].to(dev) + o.floor, step * o.words, o, f'{o.parts}/first.npy', by)
-    Y = first.table(torch.bfloat16)[ids.flatten()]
-    W = source(HEAD)
-    second = Words(W, resid, stats.whole('head'), S['p'].to(dev) + o.floor * net.by**2, step * o.words, o, f'{o.parts}/last.npy')
-    del W
-    log(f'token tables: {first.bits / first.count:.2f} and {second.bits / second.count:.2f} bits, {(first.bits + second.bits) / 8e9:.3f} GB')
+    left, begin = room(S, o), 0
+    if again := out.again():
+        begin, X, Y, (first, second, by, rate, total) = again
+        log(f'goes on with layer {begin}')
+    else:
+        step = Rate(S, net.count, .9 * left).step(0)
+        # The table for the input stays on the disk when the engine runs, the other one is needed for every token.
+        W, by = words(source, net)
+        X = torch.empty(ids.numel(), net.D, dtype=torch.bfloat16)
+        for t in chunks(len(X), 8192):
+            x = ids.flatten()[t]
+            X[t] = (W[x.cpu()].to(dev).float() * by[x, None])[:, resid].bfloat16().cpu()
+        first = Words(W, resid, stats.whole('emb'), S['often'].to(dev) + o.floor, step * o.words, o, f'{o.parts}/first.npy', by)
+        Y = first.table(torch.bfloat16)[ids.flatten()]
+        W = source(HEAD)
+        second = Words(W, resid, stats.whole('head'), S['p'].to(dev) + o.floor * net.by**2, step * o.words, o, f'{o.parts}/last.npy')
+        del W
+        log(f'token tables: {first.bits / first.count:.2f} and {second.bits / second.count:.2f} bits, {(first.bits + second.bits) / 8e9:.3f} GB')
+        rate, total = Rate(S, net.count, left - first.bits - second.bits), {}
     width, loss = widths(stats, net.count, o.cache)
     log(f'cache: {width.float().mean().item():.2f} bits, expected divergence {loss:.4f}')
-    rate, total = Rate(S, net.count, left - first.bits - second.bits), {}
     some = [*range(0, len(train), max(1, len(train) // 32)), *range(len(train), len(ids))]  # the texts for flash.py
-    for i, L in load(source, net, range(net.count)):
+    for i, L in load(source, net, range(begin, min(net.count, o.stop or net.count))):
         tick, s, step = time.time(), stats.layer(i), rate.step(i)
         torch.cuda.reset_peak_memory_stats() if dev == 'cuda' else None
         L.reorder(net, resid, s['value'], s['hidden'])
@@ -745,6 +774,10 @@ def run(source, train, test, kinds, o):
         far = torch.cat([power(Y[t].float() - (x := X[t].to(dev).float())) / power(x) for t in chunks(len(X), 8 * net.T)])
         log(f'layer {i}, step {step:.3g}:', ' '.join(f'{k} {b / n:.2f}' for k, (b, n) in bits.items()), f'| error {far[:samples].mean():.4f}, new texts '
             f'{far[samples:].mean():.4f} | {time.time() - tick:.0f} s, {torch.cuda.max_memory_allocated() / 1e9:.1f} GB')
+        if (i + 1) % o.every == 0 or i + 1 in (o.stop, net.count):
+            out.keep(i + 1, X, Y, (first, second, by, rate, total))
+    if o.stop and o.stop < net.count:
+        return log(f'stopped before layer {o.stop}')
     # the last vector, fitted again
     last, xy, xx = S['last'].to(dev)[resid], 0, 0
     for t in chunks(samples, 8 * net.T):
@@ -810,6 +843,8 @@ def main():
     p.add_argument('--damp', type=float, default=.1, help='pull to the original weights, and noise on the inputs')
     p.add_argument('--pull', type=float, default=.3, help='the same for what goes into the residual stream')
     p.add_argument('--keep', help='run: file for the last states')
+    p.add_argument('--every', type=int, default=8, help='run: after so many layers all that is needed to go on another time is kept in PARTS, 27 kB for every token')
+    p.add_argument('--stop', type=int, default=0, help='run: stop before this layer. The same command without it goes on from there')
     p.add_argument('--after', type=int, nargs='*', default=[], help='run: keep the states of some texts after these layers, for flash.py')
     p.add_argument('--out', help='join: the weight file')
     p.add_argument('--positions', type=int, default=131072, help='join: longest conversation')
