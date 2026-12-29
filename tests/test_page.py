@@ -143,6 +143,7 @@ WRITTEN = r'''
   };
   engine = {settings: {context: 65536}, model: {file: 'a', thoughts: 'choice'}};
   talk = fresh();
+  await new Response('').text(); // node loads this part now, and that can take longer than a pause between two words
   const type = async text => {
     for (const letter of text) {
       box.value += letter;
