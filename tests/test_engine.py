@@ -579,6 +579,39 @@ class Engine(Tools):
                 self.assertEqual(sizes, sorted(sizes))
                 self.assertEqual(sizes[-1], whole)
 
+    def test_pause(self):
+        """While nobody asks for anything, the buffer makes room as soon as the system packs memory, but keeps half of it. When it is needed
+        again, it grows. The results stay the same."""
+        press, ids = zd.core.library().zd_press, tokens(8, 60)
+        path = self.model('large', seed=92, dim=512, hidden=1024, experts=32, layers=2)
+        with zd.Model(path, 1) as m, m.session(100) as s:
+            want = s.append(ids)
+        with zd.Model(path, 2, 0, 1) as m:
+            least = m.stats()['least']
+        with zd.Model(path, 2, 0, least + .7 * os.path.getsize(path)) as m, m.session(100) as s:
+            held = lambda: m.stats()['weights_held']
+
+            def work():
+                s.rewind(0)
+                self.assertTrue(same(s.append(ids), want))
+                return held()
+            whole = work()
+            press(0, 5000)
+            time.sleep(1.5)  # it has looked how much was packed before
+            self.assertEqual(held(), whole)
+            press(1 << 30, 200)
+            for _ in range(300):
+                if held() < whole:
+                    break
+                time.sleep(.01)
+            self.assertAlmostEqual(held() / whole, .5, delta=.1)
+            press(0, 40_000_000)
+            for _ in range(90):
+                press(0, 1100)
+                if work() == whole:
+                    break
+            self.assertEqual(held(), whole)
+
     @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only then the buffer consists of pages of the file')
     def test_held(self):
         """macOS cannot take the pages of experts while the engine works, unless it needs memory. After a pause it can."""

@@ -3,6 +3,16 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.8.2
+
+* **New in the list of models: gpt-oss 20B fast**, 10.5 GB in place of 11.5. On a MacBook Air with 16 GB it writes 49 tokens per second where the exact file writes 40, since nearly all of it fits into the memory. 681 of its 768 experts are those of OpenAI, bit by bit,
+  and the 87 that are rarely asked have fewer bits. We let both files write 120 small programs and ran them: 118 and 120 were right. Of 40 calculations 38 and 36 were.
+* An earlier file with the same name wrote wrong programs, so 3.8.1 had left it out ([what went wrong](docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program)). Whoever has loaded it from Hugging Face by hand should load the new one: it has 10,544,218,112 bytes.
+* **After a change of the model the first answer comes sooner.** macOS cannot know that nobody wants the pages of a closed model any more. So 9 GB of them stayed in memory, and the next model had to fight for its place. Now they go at once:
+  4 seconds after gpt-oss 20B fast was opened in place of Qwen4, an answer of 150 tokens takes 3 seconds, and it was 9 to 33. In the other direction it is 5 to 6 instead of 8 to 23.
+* **The Mac stays quicker beside a model.** When you quit the app or stop the server, their memory is free at once. And while a model waits for the next question, it gives memory back at the first sign that another program needs some: when one took 3 GB,
+  macOS had to pack 0.9 GB instead of 5.2. The next answer then takes about a second longer. [Measurements](docs/results.md#other-programs).
+
 ## 3.8.1
 
 * **Qwen4 writes 11 to 24% faster**: 42 tokens per second instead of 34 with eight questions one after the other in the app's server, automatic power, no fan, and 42 instead of 37.5 with eight others. The answers are the same, word for word. It comes from many small things:
@@ -20,7 +30,7 @@ format with a message.
 * A request to the server whose beginning is just being read by another one waits for that instead of reading it again.
 * **Not in the app yet, a network that guesses for gpt-oss.** The engine can use DFlare by Tencent, which fills up to three places at once. 3 of 4 first guesses are right, where the text written before gave at most 4 of 10. But it reads so much for every guess that
   answers take as long as without it. [What it costs](docs/scout.md#what-it-costs-and-what-it-brings).
-* **Not in the app, a lighter gpt-oss** with 8.5 GB and 64 tokens per second. It talks well, but of 16 small programs it wrote 4 that work, and the exact file 16. [What went wrong](docs/large.md#a-lighter-file-that-cannot-program).
+* **Not in the app, a lighter gpt-oss** with 8.5 GB and 64 tokens per second. It talks well, but of 16 small programs it wrote 4 that work, and the exact file 16. [What went wrong](docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program).
 * The two SmolLM2 are no longer in the list of the app. Their files stay on Hugging Face.
 
 ## 3.8.0

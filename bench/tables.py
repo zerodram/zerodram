@@ -11,7 +11,8 @@ def mb(n):
 
 def span(x, key, digits=1):
     """A median, with the range of all runs if there is one."""
-    low, high = x.get(key + '_range', (x[key], x[key]))
+    every = x.get(key + '_all', [x[key]])
+    low, high = x.get(key + '_range', (min(every), max(every)))
     text = f'{x[key]:.{digits}f}'
     return text if low == high else f'{text} ({low:.{digits}f} to {high:.{digits}f})'
 
@@ -56,11 +57,20 @@ def quality(rows):
               f"{x['dnll'] or 0:+.4f} ± {x['dnll_se']:.4f}", f"{x['top1']:.1%}"] for x in rows])
 
 
+def others(rows):
+    ways = dict(change='{model} has answered, {next} is opened and gets a question', end='{model} is closed, another program takes 4 GB at once',
+                pause='{model} waits, another program takes 3 GB, then comes a question',
+                again='{model} is closed and opened again, 2 s later it gets a question')
+    shown = dict(packed_gb=1, first_s=1, tokens_per_second=0, answer_s=1)
+    return (['', 'version', 'packed, GB', 'first token, s', 'tokens per second', 'answer of 150 tokens, s'],
+            [[ways[x['kind']].format(**x), x['program'], *(span(x, k, digits) if k in x else '' for k, digits in shown.items())] for x in rows])
+
+
 def main(*paths):
     for path in paths:
         with open(path) as f:
             rows = [json.loads(line) for line in f]
-        kinds = dict(process_bytes=program, tokens_per_pass=answers, what=engine, kl=quality)
+        kinds = dict(packed_gb=others, process_bytes=program, tokens_per_pass=answers, what=engine, kl=quality)
         for key, make in kinds.items():
             some = [x for x in rows if key in x]
             if not some:

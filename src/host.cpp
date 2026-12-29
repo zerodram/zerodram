@@ -9,7 +9,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <dirent.h>
+#include <fcntl.h>
 #include <fstream>
+#include <sys/file.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -42,6 +45,21 @@ bool travels(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     return f.read(reinterpret_cast<char*>(&h), sizeof h) && h.kind == 2;
 }
+
+#ifdef __APPLE__
+// The pages of a file leave the memory, unless a program has it open. What was written just now goes to the disk first.
+void forget(const std::string& path) {
+    struct stat s;
+    if (stat(path.c_str(), &s) || !S_ISREG(s.st_mode) || !s.st_size || s.st_flags & SF_DATALESS) return; // the last ones lie in the cloud
+    const int f = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (f >= 0 && !flock(f, LOCK_EX | LOCK_NB))
+        if (void* const p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_SHARED, f, 0); p != MAP_FAILED) {
+            msync(p, size_t(s.st_size), MS_SYNC | MS_INVALIDATE);
+            munmap(p, size_t(s.st_size));
+        }
+    if (f >= 0) close(f);
+}
+#endif
 } // namespace
 
 std::string base_of(const std::string& model) { return Thin::known(model.c_str()) ? Thin::base(model.c_str()) : model; }
@@ -61,10 +79,29 @@ int64_t installed() {
     return pages > 0 && page > 0 ? int64_t(pages) * page : 0;
 }
 
+#ifdef __APPLE__
+void leave(const std::string& folder, const std::vector<std::string>& except) {
+    DIR* const d = opendir(folder.empty() ? "." : folder.c_str());
+    if (!d) return;
+    while (const dirent* e = readdir(d)) { // this reads nothing of the files
+        const std::string file = (folder.empty() ? "" : folder == "/" ? folder : folder + "/") + e->d_name;
+        const size_t dot = file.rfind('.');
+        const std::string_view ending = dot == std::string::npos ? "" : std::string_view(file).substr(dot);
+        if (ending != ".zdram" && ending != ".scout" && ending != ".sieve" && ending != ".eyes") continue;
+        if (std::find(except.begin(), except.end(), file.substr(0, dot) + ".zdram") == except.end()) forget(file);
+    }
+    closedir(d);
+}
+#else
+void leave(const std::string&, const std::vector<std::string>&) {} // there the engine has copies of its own
+#endif
+
 Host::Host(const Settings& s, int talks) : settings(s) {
     Settings& a = settings;
     zd_power(a.power);
     const std::string base = base_of(a.model); // with nearly all weights, and the small files that belong to them
+    const size_t end = base.rfind('/');
+    leave(end == std::string::npos ? "" : end ? base.substr(0, end) : "/", {base, a.model, a.draft}); // the last model
     // These stay in memory: a scout, which can also be a network without layers of its own in the model, and a sieve.
     const auto other = [&](bool wanted, const char* ending) { return wanted && a.gpu < 0 ? with(base, ending) : ""; };
     const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");

@@ -51,7 +51,7 @@ Neighbours neighbours() {
         return {};
     const auto bytes = [](int64_t pages) { return pages * int64_t(vm_kernel_page_size); };
     return {bytes(int64_t(v.free_count) + v.purgeable_count) - all / 16, bytes(v.external_page_count),
-            bytes(int64_t(v.decompressions) - info().decompressions), true, all / 16};
+            bytes(int64_t(v.decompressions) - info().decompressions), bytes(int64_t(v.compressions)), true, all / 16};
 }
 
 void patient(bool yes) { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, yes ? IOPOL_UTILITY : IOPOL_DEFAULT); }

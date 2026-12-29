@@ -68,9 +68,15 @@ What is left is a buffer for experts.
   a program that read 2 GB per second, Qwen3-30B-A3B with a limit of 8 GB wrote 16 to 31 tokens per second, and version 2.1 wrote 2.2 to 2.4.
 * **A program that needs memory gets it.** If macOS says that memory is short, the engine first holds only half as many experts, so
   that the system can take the others, and then gives back an eighth of the buffer per second until that is enough. It takes the memory
-  again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs come back. Five minutes after the last
+  again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs come back. Half a minute after the last
   answer it does not hold any. On Linux the sign is that memory of the program was moved to the disk: then the buffer gives back four
   times as much.
+* **Between two answers the others come first.** When a program needs memory, macOS does not simply take the old pages of files. It also packs memory of
+  other programs, which they have to unpack later: for a program that took 3 GB while the engine was waiting, it packed 5 GB. So three seconds after an answer the engine
+  begins to look four times a second whether the system packs something, and if so, gives back four times as much, at most half of the buffer. Now it is 1 GB. The next answer takes the memory again.
+* **A model that was closed leaves the memory at once.** The system cannot know that nobody wants its pages any more, so 9 GB of them stayed there, and
+  the next model or any other program had to fight for them. Now they go when another model is opened and when the server ends, unless a program has
+  the file open. [What that brings](results.md#other-programs).
 * **Every expert is checked** with a CRC-32C when it comes from the disk.
 
 The answers do not depend on the limit. Every limit, any number of threads, every processor and the GPU give the same bits.
@@ -276,20 +282,23 @@ processor makes the table in the same time.
 * **Thoughts are messages of their own**, in another channel. The engine shows them like those of other models. With `--think`, or "think" in
   the page, the model thinks as long as with OpenAI's setting *medium*, otherwise it answers at once.
 
-### A lighter file that cannot program
+### A lighter file, and why its first version could not program
 
-We made a second file with 8.5 GB in place of 11.5, `gpt-oss-20b-fast.zdram`. All of it fits into the memory of a computer with 16 GB, and it answers with 64 tokens per second where the exact file has 34. **The app does not
-offer it, since it writes wrong programs.** It is worth telling why, because our first measurements did not show it.
+`gpt-oss-20b-fast.zdram` has 10.5 GB in place of 11.5. 681 of the 768 experts are those of the original, bit by bit. The other 87, which are asked least, have 1.6 bits per weight, and the attention has about 5 in place of 8.
+Nearly all of it fits into the memory of a computer with 16 GB, so it answers with 49 tokens per second where the exact file has 40. In [two exams](results.md#a-lighter-file) it writes 118 of 120 programs right and has 38 of 40 sums, the exact file 120 and 36.
+
+The first version had 8.5 GB, 425 lighter experts and 64 tokens per second, and **it wrote wrong programs**. It is worth telling why, because our first measurements did not show it.
 
 * **How it was made.** For 96,000 words of conversations that the model had written itself, on 184 subjects, we calculated how the chances of the next word change with the result of every expert. An error was weighed with that,
-  and every expert got the bits that it needed for the same harm. 343 of the 768 experts stayed as they are, the other 425 have 2 bits per weight, and the attention has about 5 in place of 8.
+  and every expert got the bits that it needed for the same harm.
 * **What we measured first.** In 23 other conversations the divergence from the original was 0.052, and the most likely word was the same in 93 of 100 cases. In 700 questions of MMLU, answered with one letter, it had 67.7% right, the original 70.3%.
-* **What we measured last.** 16 small tasks in Python, and every program was run. The exact file had 16 right, the lighter one 4, and 5 with short thoughts. In programs its divergence is 0.26, ten times as much as in talk (0.025).
+* **What we measured last.** 16 small tasks in Python, and every program was run. The exact file had 16 right, the lighter one 4, and 5 with short thoughts. In programs its divergence was 0.26, ten times as much as in talk (0.025).
 * **Why.** Experts have subjects. 235 of the 768 work nearly only for code: two thirds of what code asks goes to them, and 5% of what talk asks. Few of the 184 conversations had code in them, so errors in these experts seemed to do no harm, and they
-  became the coarsest of all, with 2.1 bits, while those for talk kept 3.9. The average over the texts of the test had just as little code in it, and an exam with letters asks for none.
+  became the coarsest of all, with 2.1 bits, while those for talk kept 3.9. The average over the texts of the test had just as little code in it, and an exam with letters asks for none. The attention had no part in it: with it alone the divergence in programs is 0.003.
+* **What is different now.** The exact file answered 120 questions of seven kinds: code, mathematics, data, science, Italian, other languages and talk. We counted which experts every kind asks for, and gave experts their published weights back until in no kind more than 5% of the
+  requests went to a lighter one. The divergence in code fell from 0.21 to 0.008, that of all kinds together from 0.075 to 0.013.
 
-So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. A lighter file with more code in its texts is what we work on next. Raw results:
-[gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
+So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt), and of the first version [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ### The first file
 
