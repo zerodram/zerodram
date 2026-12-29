@@ -20,7 +20,7 @@ if python3 $L/begin.py $W/texts.npz 0; then keep texts.npz; fi
 P="--data $W/texts.npz --statistics $W/statistics.pt"
 [ -f $W/statistics.pt ] || { step statistics; python3 minicpm.py statistics $O $P --rows $SEEN --fast; keep statistics.pt; }
 made
-[ -f $W/mini.zdram ] || [ -f $W/parts/whole.pickle ] || { step run; python3 minicpm.py run $O $P --rows $ROWS --step $STEP --parts $W/parts --keep $W/last.pt --tests 8 --fast; }
+[ -f $W/mini.zdram ] || [ -f $W/parts/whole.pickle ] || { step run; PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python3 minicpm.py run $O $P --rows $ROWS --step $STEP --parts $W/parts --keep $W/last.pt --states $W/states.pt --tests 8 --fast; }
 [ -f $W/mini.zdram ] || { step join; python3 minicpm.py join $O --parts $W/parts --out $W/mini.tmp && mv $W/mini.tmp $W/mini.zdram; keep mini.zdram; }
 [ -f $W/mini.scout ] || { step predictor; python3 spark.py $W/mini.zdram $M-DSpark $W/statistics.pt $W/texts.npz $W/scout.tmp $M && mv $W/scout.tmp $W/mini.scout; keep mini.scout; }
 only

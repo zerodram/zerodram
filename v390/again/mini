@@ -1,1 +1,1 @@
-8 the step for about 3.6 bits: twice of it takes 1.2 bits away
+9 the last layer has room: fewer activations are kept, and the run goes on where it was interrupted
