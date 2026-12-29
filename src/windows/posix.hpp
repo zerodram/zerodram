@@ -125,5 +125,5 @@ bool ask_line(std::string& line); // of the standard input, also from a window
 void browse(const std::string& page);
 bool own_window();     // was the program started with a double click?
 void prepare_window(); // it shows colours, and letters of all languages
-bool answers(int port); // does a program of this computer listen there?
+bool port_in_use(int port);  // does a program of this computer listen there?
 } // namespace zd

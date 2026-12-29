@@ -799,7 +799,7 @@ int main(int n, char** v) {
     // With a double click it does what the app does on a Mac.
     static const char* const app[] = {"zerodram", "serve", "--open", "--port", "47381", "--readings", "12000"};
     if (prepare_window(); n < 2 && own_window()) {
-        if (answers(47381)) return browse("http://127.0.0.1:47381"), 0; // it runs already
+        if (port_in_use(47381)) return browse("http://127.0.0.1:47381"), 0; // it runs already
         n = int(std::size(app));
         v = const_cast<char**>(app);
     }

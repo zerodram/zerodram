@@ -90,6 +90,7 @@ using namespace zd::windows;
 
 namespace {
 constexpr DWORD EVERYBODY = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+constexpr DWORD REMOVE = 0x10000;   // the right DELETE, whose name sys/socket.h takes away
 constexpr int64_t VIEW = 65536;      // the part of a file that is mapped begins at a multiple of this
 constexpr uintptr_t STEP = 1 << 18;  // memory comes in pieces of so many bytes
 constexpr int MANY = 8192;           // files and connections
@@ -435,7 +436,7 @@ int zd_mkstemp(char* name) {
 
 // The name goes away at once, and the file as soon as nobody has it open.
 int zd_unlink(const char* path) {
-    const HANDLE h = visit(path, DELETE, FILE_FLAG_OPEN_REPARSE_POINT);
+    const HANDLE h = visit(path, REMOVE, FILE_FLAG_OPEN_REPARSE_POINT);
     if (h != INVALID_HANDLE_VALUE) {
         DWORD how = 1 | 2 | 16; // delete, as POSIX does it, also a file that nobody may change: FILE_DISPOSITION_INFO_EX
         const bool good = SetFileInformationByHandle(h, FILE_INFO_BY_HANDLE_CLASS(21), &how, sizeof how);
@@ -446,7 +447,7 @@ int zd_unlink(const char* path) {
 }
 
 int zd_rename(const char* from, const char* to) {
-    const HANDLE h = visit(from, DELETE | SYNCHRONIZE, FILE_FLAG_OPEN_REPARSE_POINT);
+    const HANDLE h = visit(from, REMOVE | SYNCHRONIZE, FILE_FLAG_OPEN_REPARSE_POINT);
     if (h == INVALID_HANDLE_VALUE) return bad();
     struct Name { // FILE_RENAME_INFO with the newer meaning of its first field
         DWORD how;
@@ -546,12 +547,12 @@ void* mmap(void* at, size_t n, int allowed, int kind, int f, int64_t from) {
     const bool change = allowed & PROT_WRITE;
     const HANDLE m = CreateFileMappingW(s->h, nullptr, change ? PAGE_READWRITE : PAGE_READONLY, 0, 0, nullptr);
     if (!m) return bad(), MAP_FAILED;
-    const uint64_t start = uint64_t(from / VIEW * VIEW);
-    char* const p = static_cast<char*>(MapViewOfFile(m, change ? FILE_MAP_READ | FILE_MAP_WRITE : FILE_MAP_READ, DWORD(start >> 32), DWORD(start),
-                                                     size_t(uint64_t(from) - start) + n));
+    const uint64_t first = uint64_t(from / VIEW * VIEW);
+    char* const p = static_cast<char*>(MapViewOfFile(m, change ? FILE_MAP_READ | FILE_MAP_WRITE : FILE_MAP_READ, DWORD(first >> 32), DWORD(first),
+                                                     size_t(uint64_t(from) - first) + n));
     if (!p) bad();
     CloseHandle(m); // the view needs only the file
-    return p ? p + (uint64_t(from) - start) : MAP_FAILED;
+    return p ? p + (uint64_t(from) - first) : MAP_FAILED;
 }
 
 int munmap(void* p, size_t) {
@@ -727,7 +728,7 @@ bool own_window() {
     return GetConsoleProcessList(id, 2) == 1;
 }
 
-bool answers(int port) {
+bool port_in_use(int port) {
     const SOCKET s = socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in to{};
     to.sin_family = AF_INET;

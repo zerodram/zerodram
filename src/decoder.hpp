@@ -6,6 +6,7 @@
 #include "experts.hpp"
 #include "guest.hpp"
 #include "session.hpp"
+#include <exception>
 #include <utility>
 
 namespace zd {
