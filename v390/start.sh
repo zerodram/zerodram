@@ -8,7 +8,8 @@ begin() {  # TEST FILTER
   command -v nvcc > /dev/null || { step "no compiler for the card, so one is installed"; (apt-get update && apt-get install -y nvidia-cuda-toolkit) > $W/nvcc.log 2>&1 || tail -3 $W/nvcc.log; }
   nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true; free -g | sed -n 2p; df -h $ROOT | tail -1
   (set -e; exec 7> $B/build.lock; flock 7; [ -f $B/ready ] || { cd $Z; nice ./build.sh $B > $W/build.log 2>&1; touch $B/ready; step "the library is ready"; }; exec 7>&-
-   [ -f $B/tested-$SMALL ] || { cd $Z/tests; nice python3 -W ignore -m unittest $SMALL > $W/test.log 2>&1; touch $B/tested-$SMALL; step "the test has passed"; }) & made=$!
+   t=$B/tested-$SMALL-$(git -C $Z rev-parse --short HEAD:large)  # every state of the programs once
+   [ -f $t ] || { cd $Z/tests; nice python3 -W ignore -m unittest $SMALL > $W/test.log 2>&1; touch $t; step "the test has passed"; }) & made=$!
 }
 made() {  # waits for both. What went wrong is shown, and nothing goes on
   wait $made || { step "the library or the test has failed"; tail -5 $W/build.log; tail -40 $W/test.log; exit 1; }
