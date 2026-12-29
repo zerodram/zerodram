@@ -66,8 +66,8 @@ public:
     void ground(const std::vector<std::pair<const uint8_t*, size_t>>& tables);
     // From now on the passes need this one of them, or none does and its pages leave the memory.
     void ground(const uint8_t* table, bool needed);
-    // So many bytes of the buffer are only for memory that nobody else needs. They are pages of the file, which the system can take
-    // at any time. False: they are copies, and there is no such memory.
+    // So many bytes of the buffer are only for memory that nobody else needs. The system can take pages of the file at any time, and copies leave
+    // by themselves when it tells how much is free. False: there is no such memory.
     bool ease(size_t bytes);
     // From now on experts move to this GPU.
     void share(Aide&);
@@ -264,6 +264,7 @@ private:
     size_t pressure(Clock::time_point, const Neighbours&);
     void breathe();
     void balance(Clock::time_point, const Neighbours&);
+    bool settle(Clock::time_point, const Neighbours&);
     void grow(size_t);
     bool yield(Clock::time_point, const Neighbours&);
     void shrink(size_t to);

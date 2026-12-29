@@ -1295,7 +1295,7 @@ int zd_skip(zd_model* m, float least) {
 int zd_ease(zd_model* m, int64_t bytes) {
     return guard([&] {
         need(m && bytes >= 0, "invalid arguments");
-        need(m->purse.ease(size_t(bytes)), "the experts of this model are not pages of a file");
+        need(m->purse.ease(size_t(bytes)), "the experts of this model are not pages of a file, or the system does not tell how much memory is free");
     });
 }
 

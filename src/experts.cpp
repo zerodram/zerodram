@@ -65,7 +65,7 @@ Store::Store(int fd, const uint8_t* mapped, const ExpertFile* f, int count, int 
     // At first it takes only what is still there from the last time, and does not hold it. The rest comes little by little, see
     // breathe(). Otherwise the system would have to pack gigabytes at once: those of other programs, which would stand still, and
     // the other weights of this model.
-    if (grand() && neighbours().known) {
+    if ((base || view) && grand() && neighbours().known) {
         const auto rest = std::stable_partition(usual.begin(), usual.end(), [&](int id) { return there(id); });
         size_t now = 0;
         for (auto i = usual.begin(); i != rest && now < all; ++i) now += entry[size_t(*i)].size;
@@ -289,7 +289,7 @@ void Store::release(int id) {
 
 bool Store::ease(size_t bytes) {
     std::lock_guard<std::mutex> g(lock);
-    if (!base || !buffer.n) return false;
+    if (!buffer.n || view || (!base && !neighbours().known)) return false;
     const size_t whole = all + away, n = bytes / size_t(PAGE);
     ours = whole - std::min(n, whole - std::min(whole, stays(TALKS)));
     return true;
@@ -428,6 +428,7 @@ void Store::breathe() {
     if (yield(now, others) || now < look) return;
     look = now + STEP;
     if (base && others.known && !exhausted()) return balance(now, others);
+    if (!base && !view && others.known && settle(now, others)) return;
     const auto [last, then, size] = std::tuple(seen, since, before);
     if (const size_t n = pressure(now, others)) {
         if (busy) {
@@ -452,7 +453,7 @@ void Store::breathe() {
         return;
     }
     const size_t goal = mine();
-    const bool wider = away && (all < goal || may >= goal); // else it holds more of what it has
+    const bool wider = away && (all < goal || (may >= goal && (base || view || !others.known))); // else it holds more of what it has
     if (!wider && may >= goal) return;
     // Memory that nobody uses can be taken soon. If there is none, the system finds old pages of files, as long as it is not
     // hurried.
@@ -475,6 +476,17 @@ void Store::grow(size_t n) {
     most = int(all / width) - READERS;
     filled = 0;
     work.notify_one();
+}
+
+// Where the buffer has copies, the system could only move them to the disk. So what is more than its own part, see ease(), takes only memory that
+// nobody uses, and leaves as soon as less of that is there than other programs should find. True: this has just happened.
+bool Store::settle(Clock::time_point now, const Neighbours& others) {
+    const int64_t pledge = int64_t(all - std::min(all, used)) * PAGE, room = others.room - pledge; // the readers are about to take this
+    if (away && room >= std::min<int64_t>(64 << 20, int64_t(away) * PAGE) && now - calm > REST) return grow(size_t(room / PAGE)), true;
+    if (room >= 0 || busy || all <= mine()) return false;
+    shrink(std::max(mine(), all - std::min(all, size_t(-room / PAGE + 1))));
+    calm = now;
+    return true;
 }
 
 // The same on a Mac that tells how the other programs are doing. Whoever has too little memory has to wait: a pass for the disk, another

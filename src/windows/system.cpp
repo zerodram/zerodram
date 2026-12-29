@@ -1,6 +1,7 @@
 // See ../system.hpp.
 #include "inside.hpp"
 #include "../system.hpp"
+#include <algorithm>
 #include <psapi.h>
 
 namespace zd {
@@ -30,5 +31,17 @@ bool exhausted() {
 }
 
 int64_t unused() { return 0; }
+
+Neighbours truth();
+Neighbours truth() {
+    const MEMORYSTATUSEX m = state();
+    const int64_t all = int64_t(m.ullTotalPhys);
+    Neighbours o;
+    // What is free or has old pages of files, and what all programs together may still ask for.
+    o.room = int64_t(std::min(m.ullAvailPhys, m.ullAvailPageFile)) - std::clamp<int64_t>(all / 12, 512 << 20, int64_t(2) << 30);
+    o.known = all > 0;
+    return o;
+}
+
 void patient(bool) {}
 } // namespace zd

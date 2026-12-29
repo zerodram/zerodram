@@ -119,10 +119,12 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         a.memory = half;
         a.ram |= !Cipher::usable();
         chosen = true;
+        // It takes more as long as nobody else needs that. On a Mac another quarter if nearly all of its experts are in memory then, and else an
+        // eighth: with that a pass of Qwen4-35B-A3B reads half as many. Elsewhere all that is free, see Store::settle().
 #ifdef __APPLE__
-        // It takes more as long as nobody else needs that: another quarter if nearly all of its experts are in memory then, and else an
-        // eighth. With that a pass of Qwen4-35B-A3B reads half as many.
         if (a.gpu < 0) easy = file_size(base) <= installed() / 10 * 7 ? installed() / 4 : installed() / 8;
+#else
+        if (a.gpu < 0 && neighbours().known) easy = installed() / 8 * 3;
 #endif
     }
     const int flags = (a.memory && !a.ram && a.gpu < 0 ? ZD_DISK : 0) | (a.local ? ZD_LOCAL : 0) | (a.learn ? ZD_LEARN : 0) |

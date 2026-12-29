@@ -11,6 +11,8 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 #endif
 
 namespace zd {
@@ -26,26 +28,39 @@ void pretend(const Neighbours* n) {
 
 bool pretended() { return told; }
 
+#if defined(__linux__)
+// The groups of this process that may only have so much memory: their folders and limits. Those around its own count as well.
+static const std::vector<std::pair<std::string, int64_t>>& groups() {
+    static const auto all = [] {
+        std::vector<std::pair<std::string, int64_t>> o;
+        std::ifstream own("/proc/self/cgroup");
+        for (std::string line; std::getline(own, line);) {
+            if (line.compare(0, 3, "0::")) continue;
+            for (std::string at = line.substr(3);; at.erase(at.rfind('/'))) {
+                std::ifstream f("/sys/fs/cgroup" + at + "/memory.max");
+                if (int64_t most; f >> most && most > 0) o.emplace_back("/sys/fs/cgroup" + at, most); // the word "max" is not a number
+                if (at.find('/') == std::string::npos) break;
+            }
+        }
+        return o;
+    }();
+    return all;
+}
+#endif
+
 #if !defined(_WIN32) // see windows/system.cpp
 int64_t installed() {
     const long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGESIZE);
     int64_t all = pages > 0 && page > 0 ? int64_t(pages) * page : 0;
 #if defined(__linux__)
-    std::ifstream groups("/proc/self/cgroup");
-    for (std::string line; std::getline(groups, line);) {
-        if (line.compare(0, 3, "0::")) continue;
-        for (std::string at = line.substr(3);; at.erase(at.rfind('/'))) { // the limits of the groups around it count as well
-            std::ifstream f("/sys/fs/cgroup" + at + "/memory.max");
-            if (int64_t most; f >> most && most > 0) all = std::min(all, most); // the word "max" is not a number
-            if (at.find('/') == std::string::npos) break;
-        }
-    }
+    for (const auto& [_, most] : groups()) all = std::min(all, most);
 #endif
     return all;
 }
-#endif
 
-static Neighbours truth();
+static
+#endif
+Neighbours truth();
 Neighbours neighbours() {
     if (!told) return truth();
     std::lock_guard<std::mutex> g(guard);
@@ -119,15 +134,13 @@ static Neighbours truth() {
 }
 
 void patient(bool yes) { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, yes ? IOPOL_UTILITY : IOPOL_DEFAULT); }
-#elif defined(_WIN32) // see windows/system.cpp
-static Neighbours truth() { return {}; }
-#else
-static int64_t info(const char* file, std::string_view key) {
+#elif !defined(_WIN32)
+static int64_t info(const std::string& file, std::string_view key, int64_t unit = 1024) {
     std::ifstream f(file);
     std::string k;
     int64_t v;
     while (f >> k) {
-        if (k == key && f >> v) return v * 1024;
+        if (k == key && f >> v) return v * unit;
         f.ignore(1000, '\n');
     }
     return -1;
@@ -143,7 +156,27 @@ bool exhausted() {
 }
 
 int64_t unused() { return 0; }
-static Neighbours truth() { return {}; }
+
+static Neighbours truth() {
+    const int64_t all = installed(), own = std::max<int64_t>(0, info("/proc/self/status", "RssFile:"));
+    int64_t left = info("/proc/meminfo", "MemAvailable:");
+    if (all <= 0 || left < 0) return {};
+#if defined(__linux__)
+    for (const auto& [at, most] : groups()) {
+        std::ifstream f(at + "/memory.current");
+        int64_t now, files = 0;
+        if (!(f >> now)) continue;
+        for (const char* k : {"active_file", "inactive_file"}) files += std::max<int64_t>(0, info(at + "/memory.stat", k, 1));
+        left = std::min(left, most - now + files);
+    }
+#endif
+    // Pages of files count as memory that is left. But every pass needs those that this process has mapped.
+    Neighbours o;
+    o.room = left - own - std::clamp<int64_t>(all / 16, 384 << 20, int64_t(2) << 30);
+    o.known = true;
+    return o;
+}
+
 void patient(bool) {}
 #endif
 } // namespace zd

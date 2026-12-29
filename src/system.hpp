@@ -16,7 +16,7 @@ bool exhausted();
 // Free memory on a Mac, without the last eighth of what the computer has: nobody misses it. Elsewhere 0.
 int64_t unused();
 
-// How the other programs of this computer are doing.
+// How the other programs of this computer are doing. Linux and Windows tell only the first one, and there it counts old pages of files, too.
 struct Neighbours {
     int64_t room = 0; // free memory without what should stay free, so other programs get some at once. When nearly nothing is left, the
                       // system packs the pages of programs, although there are still old ones of files. Below zero: so much is missing

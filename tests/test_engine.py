@@ -687,6 +687,47 @@ class Engine(Tools):
             self.assertAlmostEqual((whole - work()) / size, .4, delta=.02)
         self.assertLess(wired() - before, 1 << 20)
 
+    @unittest.skipIf(sys.platform == 'darwin', 'there these experts are pages of the file')
+    def test_free_memory(self):
+        """A part of the limit is only for memory that nobody else needs: the buffer takes it at once, and gives back what is missing, but not
+        its own part. After a while it takes free memory again. The results stay the same."""
+        press, others, ids = zd.core.library().zd_press, zd.core.library().zd_others, tokens(8, 60)
+        path = self.model('large', seed=94, dim=512, hidden=1024, experts=32, layers=2)
+        size = os.path.getsize(path)
+
+        def tell(room):
+            others(np.array([room, 0, 0, 0, 0, 0, 0], np.int64).ctypes.data)
+        with zd.Model(path, 1) as m, m.session(100) as s:
+            want = s.append(ids)
+        with zd.Model(path, 2, 0, 1) as m:
+            least = m.stats()['least']
+        tell(1 << 40)
+        self.addCleanup(others, None)
+        with zd.Model(path, 2, 0, least + .8 * size) as m, m.session(100) as s:
+            m.ease(.4 * size)
+
+            def work(ms=110):
+                press(0, ms)
+                s.rewind(0)
+                self.assertTrue(same(s.append(ids), want))
+                return m.stats()['weights_held'] / size
+
+            def rests(room):  # this part stays
+                tell(room)
+                return [work() for _ in range(20)][-1]
+            whole = rests(1 << 40)
+            tell(-size // 10)
+            less = work()  # one look
+            self.assertAlmostEqual(whole - less, .1, delta=.03)
+            tell(1 << 40)
+            self.assertEqual(work(), less)  # it waits for some seconds
+            press(0, 3100)
+            self.assertAlmostEqual(rests(1 << 40), whole, delta=.01)
+            self.assertAlmostEqual(whole - rests(-1 << 40), .4, delta=.03)
+            self.assertAlmostEqual(whole - rests(0), .4, delta=.03)
+            press(0, 3100)
+            self.assertAlmostEqual(rests(1 << 40), whole, delta=.01)
+
     @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only macOS tells how the other programs are doing')
     def test_others(self):
         """Free memory goes to the buffer at once. When other programs wait for what the system has packed, it gives back what is missing and
