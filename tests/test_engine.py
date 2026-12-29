@@ -568,6 +568,8 @@ class Engine(Tools):
         ids = tokens(8, 60)
         for seed, shape in enumerate(shape for shape in synthetic.SHAPES if shape.get('experts', 1)):
             path = self.model('large', seed=50 + seed, **shape)
+            # Where a token uses half of all experts, a pass needs nearly all of them.
+            some = .7 if 4 * shape.get('top', 4) <= shape.get('experts', 32) else .8
             with zd.Model(path, 1) as m, m.session(100) as s:
                 want = s.append(ids)
             with zd.Model(path, 2, 0, 1) as m:
@@ -579,13 +581,13 @@ class Engine(Tools):
                 sizes, slow = [held()], [False]
                 # Two seconds without a lack of memory are enough for the engine to take free memory back. Most of that time is
                 # feigned, but on a slow machine a step may last so long.
-                while len(sizes) < 21 or len(sizes) < 90 and sizes[-1] >= .7 * whole:
+                while len(sizes) < 21 or len(sizes) < 90 and sizes[-1] >= some * whole:
                     start = time.monotonic()
                     press(1 << 30, 1100)
                     sizes.append(held())
                     slow.append(time.monotonic() - start > .4)
                 self.assertLess(sizes[2], whole)  # at first a Mac may take pages that the buffer has held
-                self.assertLess(sizes[-1], .7 * whole)
+                self.assertLess(sizes[-1], some * whole)
                 for i in range(1, len(sizes)):
                     self.assertTrue(sizes[i] <= sizes[i - 1] or slow[i] or slow[i - 1], (i, sizes, slow))
                 press(0, 40_000_000)  # a quiet time

@@ -1,7 +1,7 @@
 # Weight file
 
 Files of small models have format 5, files of large ones format 7, or 6 if they come from version 2.0. DeepSeek V4 has format 8,
-Qwen4 has format 9, gpt-oss has format 10, the small file that guesses for Qwen4 has format 11, and Muse Glimmer has format 12. The first part is about all of them, and the sections [large models](#large-models), [DeepSeek V4](#deepseek-v4) and
+Qwen4 has format 9, gpt-oss has format 10, the small file that guesses for Qwen4 has format 11, and Muse Glimmer and MiniCPM5 have format 12. The first part is about all of them, and the sections [large models](#large-models), [DeepSeek V4](#deepseek-v4) and
 [Qwen4](#qwen4) say what is different there.
 
 One file holds everything: weights, tokenizer, chat format, origin and licence, and optionally a table of likely next tokens. It
@@ -175,13 +175,14 @@ vectors of 16 bytes. For the same error it takes about a fifth of a bit per weig
 zeros. `src/joint.hpp` has the order. With `FOURS` and `JOINT` together a file can have both kinds of experts: a unit below zero in the head of an
 expert says that its matrix is one of `src/fours.hpp`.
 
-**Format 12** is for Muse Glimmer 1.5, a model without experts whose layers have two more differences. It has the two numbers of format 10, with two more
-bits, and 32 bytes after the header (`MuseFile` in `src/model.hpp`).
+**Format 12** is for Muse Glimmer 1.5, a model without experts, and for MiniCPM5, whose layers have more differences. It has the two numbers of format 10,
+with three more bits, and 32 bytes after the header (`MuseFile` in `src/model.hpp`).
 
 | bit | name | meaning |
 | --- | --- | --- |
 | 5 | `GATED` | the first matrix returns one more number for every number that the heads return. The sigmoid of it says how much of that counts |
 | 6 | `CLOSED` | what the attention and what the hidden units return is brought to one length, `x/sqrt(mean(x²) + least)`, and multiplied with a vector, before it is added to the state. The two vectors come after all others of a layer |
+| 7 | `SIGMOIDS` | every expert has a sigmoid of its own instead of its part of a softmax, see below |
 
 After the header:
 
@@ -190,8 +191,14 @@ After the header:
 | `least` | see `CLOSED` |
 | `cap` | the scores of the words are `cap·tanh(score/cap)`, 0: they stay as they are |
 | `free` | the last one of every so many layers sees the whole text and knows no positions. The window is for all others. 0: the window is as in format 10 |
+| `scale` | see `SIGMOIDS` |
 
-The original brings the vectors of the tokens to one length as well. That needs nothing in the file: their scales do it.
+Muse Glimmer brings the vectors of the tokens to one length as well. That needs nothing in the file: their scales do it.
+
+`SIGMOIDS`: the layer adds a number to the sigmoid of every expert, and the largest sums are the experts of a token. They share by the sigmoids alone: each
+gets its part of their sum, times `scale`. The numbers that are added follow the widths of the layer's numbers in a conversation, as float32. One more expert,
+the last one of a layer, takes part for every token with a share of 1. The first layer of MiniCPM5 has no experts but 8,192 hidden units. In the file they are
+sixteen experts with 512 each: the added numbers put these before all others, their sigmoids are equal, and their weights take back the share that this gives them.
 
 `python/zerodram/large.py` writes these files from numpy arrays. It needs the finished integers: choosing them is the work of the
 compressor, see [large.md](large.md).
