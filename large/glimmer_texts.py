@@ -83,7 +83,7 @@ def pages(docs):
     for t in docs:
         if t and len(t) > 800:
             a = rng.integers(len(t) - 12000 + 1) if len(t) > 12000 else 0
-            yield [BEGIN] * (a == 0) + encode(t[a:a + 12000]) + [OVER]
+            yield [BEGIN] * int(a == 0) + encode(t[a:a + 12000]) + [OVER]
 
 
 def languages(which, skip):
