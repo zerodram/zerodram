@@ -7,7 +7,7 @@ keep() {  # files and folders of W, as they are now: links to them, since a file
   signed || return 0
   local f s more; for f in "$@"; do
     s=$(mktemp -d $W/keep.XXXX); cp -rl $W/$f $s/; more=(); [ -d $s/$f ] && more=(--exclude '*.tmp' --delete 'state-*')
-    (flock 9; b=$(date +%s); if hf upload $KEEP $s/$f $(basename $W)/$f --private "${more[@]}" > $W/keep.log 2>&1; then step "kept: $f, $(($(date +%s) - b)) s"; else echo "could not keep $f"; tail -3 $W/keep.log; fi; rm -rf $s) 9> $W/keep.lock &
+    (flock 9; b=$(date +%s); for k in 1 2 3 4; do if hf upload $KEEP $s/$f $(basename $W)/$f --private "${more[@]}" > $W/keep.log 2>&1; then step "kept: $f, $(($(date +%s) - b)) s"; break; else echo "could not keep $f"; tail -3 $W/keep.log; sleep 60; fi; done; rm -rf $s) 9> $W/keep.lock &
   done
 }
 only() { if [ "$UNTIL" = card ]; then wait; step "the rest needs no graphics card"; exit 0; fi; }  # UNTIL=card stops here
