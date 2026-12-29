@@ -87,10 +87,10 @@ Pixels pixels(std::string_view file, const std::string& reader, const std::funct
 
 std::string reader_program() {
 #if defined(_WIN32)
-    return "";
+    const std::string path = own_folder() + "/zerodram-reader.exe";
 #else
     const std::string path = own_folder() + "/zerodram-reader";
-    return access(path.c_str(), X_OK) ? "" : path;
 #endif
+    return access(path.c_str(), X_OK) ? "" : path;
 }
 } // namespace zd

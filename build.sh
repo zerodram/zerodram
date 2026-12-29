@@ -24,7 +24,7 @@ MINGW* | MSYS* | CLANG*) # posix.hpp has the functions of the system that Window
     windows=yes posix=(-D_FILE_OFFSET_BITS=64 -D_WIN32_WINNT=0x0A00 -Isrc/windows -include src/windows/posix.hpp) CXX=${CXX:-clang++} ;;
 *) windows= ;;
 esac
-cxx=${CXX:-c++} link=() shadow=-Wshadow end=
+cxx=${CXX:-c++} link=() shadow=-Wshadow end= names=
 [[ $("$cxx" --version) = *'Free Software'* ]] && shadow=-Wshadow=local # GCC would also warn of names that a class has
 flags=(-std=c++20 -O3 -ffp-contract=off -fno-fast-math -Wall -Wextra $shadow -Iinclude "${base[@]}" "$@")
 [[ $windows ]] || flags+=(-fPIC)
@@ -50,7 +50,7 @@ fi
 obj=$(mktemp -d)
 trap 'rm -rf "$obj"' EXIT
 mkdir -p "$out"
-rm -f "$out"/libzerodram.* "$out"/libzerodram_{cuda,neural}.* "$out/zerodram$end" "$out"/zerodram-reader
+rm -f "$out"/libzerodram.* "$out"/libzerodram_{cuda,neural}.* "$out/zerodram$end" "$out/zerodram-reader$end"
 jobs=()
 compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
@@ -61,7 +61,7 @@ for f in card engine guest strips eye experts attic power heat pull source light
 done
 if [[ $windows ]]; then
     for f in posix child system; do compile windows/$f:windows-$f "${wide[@]}"; done
-    windres src/windows/zerodram.rc -o "$obj/names.o"
+    names=$obj/names.obj && windres -O coff src/windows/zerodram.rc -o "$names"
 fi
 compile sme "${matrix[@]}"
 compile soft "${halves[@]}"
@@ -75,8 +75,8 @@ bad=0
 for p in "${jobs[@]}"; do wait "$p" || bad=1; done
 [[ $bad = 0 ]] || exit 1
 
-"$cxx" "${flags[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/zerodram$end"
-rm -f "$obj"/{shelf,scheduler,host,pixels,library,server,main,names}.o
+"$cxx" "${flags[@]}" "$obj"/*.o ${names:+"$names"} -pthread ${link[@]+"${link[@]}"} -o "$out/zerodram$end"
+rm -f "$obj"/{shelf,scheduler,host,pixels,library,server,main}.o
 "$cxx" "${flags[@]}" "${kind[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/libzerodram.$ext"
 echo "$out/zerodram$end $out/libzerodram.$ext"
 
@@ -88,6 +88,10 @@ if [[ $(uname) = Darwin ]]; then
     "$cxx" "${apple[@]}" "$@" src/reader.mm -framework AppKit -framework PDFKit -framework Vision -framework ImageIO -larchive -o "$out/zerodram-reader"
 elif [[ ! $windows ]]; then
     install -m 755 src/reader.sh "$out/zerodram-reader"
+elif "$cxx" -E -include winrt/base.h -x c++ /dev/null >/dev/null 2>&1; then
+    "$cxx" -std=c++20 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0A00 "${base[@]}" "$@" src/windows/reader.cpp "$names" -static -lruntimeobject -lole32 -loleaut32 -o "$out/zerodram-reader.exe"
+else
+    echo 'zerodram-reader, which reads documents and pictures, is missing: it needs the package mingw-w64-clang-x86_64-cppwinrt' >&2
 fi
 
 # Large models on NVIDIA GPUs: a library that is loaded only for them.

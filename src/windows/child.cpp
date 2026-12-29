@@ -48,15 +48,14 @@ std::wstring find(const std::string& name) {
     return path;
 }
 
-// Null: there is no such program.
-Running* start(const std::vector<std::string>& words, HANDLE out, HANDLE error) {
+// Null: there is no such program. files: what it reads, what it writes, its errors, and maybe one more.
+Running* start(const std::vector<std::string>& words, std::vector<HANDLE> files) {
     const std::wstring program = find(words[0]);
     std::wstring line;
     for (const std::string& w : words) line += (line.empty() ? L"" : L" ") + quoted(wide(w));
-    SECURITY_ATTRIBUTES yes{sizeof yes, nullptr, TRUE};
-    const HANDLE nothing = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &yes, OPEN_EXISTING, 0, nullptr);
-    HANDLE files[] = {nothing, out, error}; // it gets these and no others
-    for (const HANDLE h : files) SetHandleInformation(h, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+    const HANDLE nothing = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (files[0] == INVALID_HANDLE_VALUE) files[0] = nothing;
+    for (const HANDLE h : files) SetHandleInformation(h, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT); // it gets these and no others
     SIZE_T size = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
     std::string room(size, '\0');
@@ -64,18 +63,19 @@ Running* start(const std::vector<std::string>& words, HANDLE out, HANDLE error) 
     STARTUPINFOEXW how{};
     how.StartupInfo.cb = sizeof how;
     how.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-    how.StartupInfo.hStdInput = nothing;
-    how.StartupInfo.hStdOutput = out;
-    how.StartupInfo.hStdError = error;
+    how.StartupInfo.hStdInput = files[0];
+    how.StartupInfo.hStdOutput = files[1];
+    how.StartupInfo.hStdError = files[2];
     how.lpAttributeList = list;
     PROCESS_INFORMATION p{};
     bool good = InitializeProcThreadAttributeList(list, 1, 0, &size);
     if (good) {
-        good = UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, files, sizeof files, nullptr, nullptr) &&
+        good = UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, files.data(), files.size() * sizeof(HANDLE), nullptr, nullptr) &&
                CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT,
                               nullptr, nullptr, &how.StartupInfo, &p);
         DeleteProcThreadAttributeList(list);
     }
+    for (const HANDLE h : files) SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
     CloseHandle(nothing);
     if (!good) return nullptr;
     const HANDLE job = CreateJobObjectW(nullptr, nullptr);
@@ -91,7 +91,6 @@ Running* start(const std::vector<std::string>& words, HANDLE out, HANDLE error) 
 
 Child::Child(const std::vector<std::string>& v, int input, int more) {
     int a[2], b[2];
-    if (input >= 0 || more >= 0) throw std::runtime_error("a program cannot get a file here");
     if (pipe(a)) throw std::runtime_error("no pipe");
     if (pipe(b)) {
         close(a[0]);
@@ -100,7 +99,13 @@ Child::Child(const std::vector<std::string>& v, int input, int more) {
     }
     out = a[0];
     error = b[0];
-    Running* const r = start(v, handle(a[1]), handle(b[1]));
+    std::vector<std::string> all = v;
+    std::vector<HANDLE> files{input < 0 ? INVALID_HANDLE_VALUE : handle(input), handle(a[1]), handle(b[1])};
+    if (more >= 0) { // files have no numbers for other programs here, so it gets the handle, and that is its last word
+        files.push_back(handle(more));
+        all.push_back(std::to_string(reinterpret_cast<uintptr_t>(files.back())));
+    }
+    Running* const r = start(all, files);
     close(a[1]);
     close(b[1]);
     if (!r) {
