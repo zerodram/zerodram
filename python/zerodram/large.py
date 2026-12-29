@@ -459,9 +459,10 @@ def repack(source, target, packed=True, jobs=4):
     top = bytearray(os.pread(a, FIRST, 0))
     h, more = struct.unpack_from(HEADER, top), struct.unpack_from('<' + MORE, top, struct.calcsize(HEADER))
     kind, storage, layers, dim, hidden, size = *h[2:7], h[11]
-    count, far, directory = layers * (more[1] + (kind > 2)), more[3], more[8]
+    ways = more[-1] & 65535 if h[1] in (10, 12) else 0
+    count, far, directory = layers * (more[1] + (kind > 2 or ways & SIGMOIDS > 0)), more[3], more[8]
     need(h[0] == MAGIC and kind > 1 and count, 'this is not a model with experts')
-    need(h[1] != 10 or not more[-1] & (FOURS | JOINT), 'the experts of this model are as small as they get')
+    need(not ways & (FOURS | JOINT), 'the experts of this model are as small as they get')
     old = np.frombuffer(os.pread(a, 16 * count, directory), [('at', '<i8'), ('bytes', '<u4'), ('check', '<u4')])
     if same and storage and os.path.exists(notes):  # perhaps only the last step is missing
         with Journal(notes, size, count) as journal:
