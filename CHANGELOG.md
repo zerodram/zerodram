@@ -7,10 +7,18 @@ format with a message.
 
 * **The engine knows two more kinds of models**: Muse Glimmer 1.5 (30 billion weights, all of them needed for every token, a window of 2,048 tokens in three of four layers) and MiniCPM5 (15 billion weights, 2.5 billion for a token). Both can have the network
   that their makers have published, which guesses several tokens at once ([how it works](docs/scout.md)). Their weight files are still to be made. [How to make them](large/README.md).
-* **A lighter gpt-oss that can program.** The first version of the file wrote wrong programs, since the texts that it was made with had too little code. 681 of the 768 experts have the weights of OpenAI again: 10.5 GB in place of 11.5, 49 tokens per second in place of 40,
-  and 118 of 120 programs are right ([what went wrong](docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program)).
 * **A window gives memory back.** Layers that see only the last tokens forget the others: half of the layers of gpt-oss, three quarters of those of Muse Glimmer. It holds for conversations in memory, not yet for those in temporary files.
 * **The compressor harms no kind of text more than another**, if the sample texts say of which kind they are ([large/README.md](large/README.md)).
+
+## 3.8.2
+
+* **New in the list of models: gpt-oss 20B fast**, 10.5 GB in place of 11.5. On a MacBook Air with 16 GB it writes 49 tokens per second where the exact file writes 40, since nearly all of it fits into the memory. 681 of its 768 experts are those of OpenAI, bit by bit,
+  and the 87 that are rarely asked have fewer bits. We let both files write 120 small programs and ran them: 118 and 120 were right. Of 40 calculations 38 and 36 were.
+* An earlier file with the same name wrote wrong programs, so 3.8.1 had left it out ([what went wrong](docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program)). Whoever has loaded it from Hugging Face by hand should load the new one: it has 10,544,218,112 bytes.
+* **After a change of the model the first answer comes sooner.** macOS cannot know that nobody wants the pages of a closed model any more. So 9 GB of them stayed in memory, and the next model had to fight for its place. Now they go at once:
+  4 seconds after gpt-oss 20B fast was opened in place of Qwen4, an answer of 150 tokens takes 3 seconds, and it was 9 to 33. In the other direction it is 5 to 6 instead of 8 to 23.
+* **The Mac stays quicker beside a model.** When you quit the app or stop the server, their memory is free at once. And while a model waits for the next question, it gives memory back at the first sign that another program needs some: when one took 3 GB,
+  macOS had to pack 0.9 GB instead of 5.2. The next answer then takes about a second longer. [Measurements](docs/results.md#other-programs).
 
 ## 3.8.1
 

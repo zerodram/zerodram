@@ -767,6 +767,16 @@ The eight questions of `bench/open.py`, with automatic power and 8 seconds betwe
 | `gpt-oss-20b-fast.zdram`, 10.54 GB | 49 (two rounds, 20 to 64) | 0.45 |
 | `gpt-oss-20b.zdram`, 11.45 GB | 40 (one round, 20 to 47) | 0.8 |
 
+The eight questions of `bench/open.py` with limits, as in the table above ([mac-gptoss-v3.8.2.jsonl](../results/raw/mac-gptoss-v3.8.2.jsonl)):
+
+| gpt-oss-20b-fast.zdram | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 GB | 45.4 (26.2 to 52.0) | 0.6 (0.2 to 1.3) | 7.9 GB | 7.98 GB | 1.03 | 2.7 | 31 |
+| 6 GB | 20.4 (10.1 to 38.4) | 1.2 (0.9 to 1.5) | 5.9 GB | 5.98 GB | 1.03 | 9.4 | 112 |
+| 4 GB | 7.2 (5.0 to 13.4) | 1.8 (1.4 to 2.0) | 3.9 GB | 3.98 GB | 1.02 | 27.1 | 334 |
+
+With 4 GB a token misses 27 experts, and they have 12.3 MB on average: nearly all of them are those with the weights of OpenAI. So the lighter file helps most where nearly all of it fits.
+
 30 small tasks in Python, 5 in JavaScript and 5 in SQL, where every program is run, and 40 calculations with one result. At once, without thoughts, at a temperature of 0.6:
 
 | | programs, three rounds | calculations, one round |
@@ -787,7 +797,7 @@ How far it is from the exact file, in 3,850 words that the exact file has writte
 | science | 0.021 (0.047) | 93.9% |
 | all | 0.013 (0.075) | 96.1% |
 
-Raw results: [gptoss-fast-v3.9.0.txt](../results/raw/gptoss-fast-v3.9.0.txt). Those of the first version: [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
+Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt). Those of the first version: [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ## Power and heat
 
@@ -827,6 +837,27 @@ The eight questions of `bench/open.py`, one right after the other, with 1,120 to
 * The watts are those of the processor cores in this process. Memory, disk and display are not in them.
 * On other computers, and where the sensors do not answer, `auto` goes by its own energy instead. Macs with a fan have not been measured.
 * The threads now let their cores sleep while they wait for each other. That alone saves 9% of the energy, at the same speed.
+
+## Other programs
+
+A model with 9 GB in memory is felt by everything else that is open, and by the next model. `bench/others.py` measures that on a MacBook Air M4 with 16 GB, on battery and with a browser open: fresh copies of the models,
+`--power auto`, both versions in turn, three rounds (two for the last case) ([mac-others-v3.8.2.jsonl](../results/raw/mac-others-v3.8.2.jsonl)). *Packed* is what macOS compressed in the whole computer in that time. The numbers are medians, with the range of all rounds:
+
+| | version | packed, GB | first token, s | tokens per second | answer of 150 tokens, s |
+| --- | --- | --- | --- | --- | --- |
+| **Qwen4 35B has answered, gpt-oss 20B fast is opened**, 4 seconds later comes a question | 3.8.1 | 1.5 (1.5 to 1.6) | 2.2 (2.2 to 2.8) | 7 (5 to 22) | 23.7 (9.1 to 33.2) |
+| | 3.8.2 | 0.4 (0.1 to 0.6) | 0.4 | 56 (56 to 57) | **3.0** |
+| **gpt-oss 20B fast has answered, Qwen4 35B is opened**, 4 seconds later comes a question | 3.8.1 | 2.0 (1.0 to 2.9) | 1.7 (1.7 to 1.9) | 22 (7 to 24) | 8.6 (7.9 to 23.4) |
+| | 3.8.2 | 1.7 (0.8 to 1.8) | 1.1 (1.0 to 1.4) | 34 (33 to 35) | **5.4** (5.3 to 5.9) |
+| **gpt-oss 20B fast is closed**, another program takes 4 GB at once | 3.8.1 | 0.7 (0.4 to 4.0) | | | |
+| | 3.8.2 | **0** | | | |
+| **gpt-oss 20B fast waits**, after 10 seconds another program takes 3 GB, then comes a question | 3.8.1 | 5.2 (4.3 to 5.4) | 0.7 (0.7 to 1.0) | 51 (49 to 53) | 3.8 (3.5 to 3.9) |
+| | 3.8.2 | **0.9** (0.8 to 1.0) | 1.4 (1.3 to 1.4) | 42 (40 to 44) | 5.0 (4.6 to 5.1) |
+| **gpt-oss 20B fast is closed and opened again**, 2 seconds later comes a question | 3.8.1 | 0 | 0.5 (0.4 to 0.5) | 56 (55 to 58) | 3.1 (3.0 to 3.3) |
+| | 3.8.2 | 0.7 (0.2 to 1.1) | 1.3 | 50 (46 to 54) | 4.3 (4.1 to 4.5) |
+
+* Two things are new in 3.8.2: a model that was closed leaves the memory at once, and one that waits for the next question gives memory back at the first sign that others need it ([how](large.md#experts-on-demand)).
+* The last two cases show what this costs. Whoever needs a lot of memory for something else, or closes the app and opens it again, waits about a second longer for the next answer, as part of the experts has to be read again.
 
 ## Long texts
 

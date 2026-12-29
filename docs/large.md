@@ -68,9 +68,15 @@ What is left is a buffer for experts.
   a program that read 2 GB per second, Qwen3-30B-A3B with a limit of 8 GB wrote 16 to 31 tokens per second, and version 2.1 wrote 2.2 to 2.4.
 * **A program that needs memory gets it.** If macOS says that memory is short, the engine first holds only half as many experts, so
   that the system can take the others, and then gives back an eighth of the buffer per second until that is enough. It takes the memory
-  again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs come back. Five minutes after the last
+  again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs come back. Half a minute after the last
   answer it does not hold any. On Linux the sign is that memory of the program was moved to the disk: then the buffer gives back four
   times as much.
+* **Between two answers the others come first.** When a program needs memory, macOS does not simply take the old pages of files. It also packs memory of
+  other programs, which they have to unpack later: for a program that took 3 GB while the engine was waiting, it packed 5 GB. So three seconds after an answer the engine
+  begins to look four times a second whether the system packs something, and if so, gives back four times as much, at most half of the buffer. Now it is 1 GB. The next answer takes the memory again.
+* **A model that was closed leaves the memory at once.** The system cannot know that nobody wants its pages any more, so 9 GB of them stayed there, and
+  the next model or any other program had to fight for them. Now they go when another model is opened and when the server ends, unless a program has
+  the file open. [What that brings](results.md#other-programs).
 * **Every expert is checked** with a CRC-32C when it comes from the disk.
 
 The answers do not depend on the limit. Every limit, any number of threads, every processor and the GPU give the same bits.
@@ -294,7 +300,7 @@ The first version had 8.5 GB, 425 lighter experts and 64 tokens per second, and 
   requests went to a lighter one. The divergence in code fell from 0.21 to 0.008, that of all kinds together from 0.075 to 0.013.
 
 So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. The compressor has learned from it, too: if the sample texts name their kinds, `large/compress.py` counts the use of an expert so that no kind suffers
-more than another. Raw results: [gptoss-fast-v3.9.0.txt](../results/raw/gptoss-fast-v3.9.0.txt), and of the first version [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
+more than another. Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt), and of the first version [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ### The first file
 
