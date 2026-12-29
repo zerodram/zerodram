@@ -744,7 +744,7 @@ computer does not get hot ([mac-gptoss-v3.3.0.jsonl](../results/raw/mac-gptoss-v
 * With a fixed text, one token after the other, the same change brought more: 33 instead of 39 ms per token with 8 GB, 68 instead of 84 with 6 GB, 151
   instead of 173 with 4 GB. So this is not what an answer gains.
 
-### Version 3.8.1, and a lighter file
+### Version 3.8.1
 
 The eight questions of `bench/open.py`, with automatic power and 8 seconds between them ([mac-gptoss-v3.8.1.jsonl](../results/raw/mac-gptoss-v3.8.1.jsonl)). Its guesses come from the text itself, without a [network](scout.md#what-it-costs-and-what-it-brings):
 
@@ -757,32 +757,47 @@ The eight questions of `bench/open.py`, with automatic power and 8 seconds betwe
 * An expert has 12.9 MB, and with this limit a token misses four of them. The SSD needs about 15 milliseconds for that, half of the time of a token. That is why the answers differ so much: a subject whose experts are there is quick.
 * Without a limit the app begins with half of the memory and takes some more while nobody else needs it ([how much](large.md)).
 
-`gpt-oss-20b-fast.zdram`, a file with 8.46 GB, is quicker and not in the list of the app, since it cannot program ([why](large.md#a-lighter-file-that-cannot-program)):
+### A lighter file
 
-| gpt-oss-20b-fast.zdram, 3.8.1 | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| with guesses | 8 GB | 63.5 (56.1 to 74.3) | 0.2 (0.1 to 0.4) | 7.2 GB | 7.99 GB | 2.09 | 0.5 | 3 |
-| without | 8 GB | 62.7 (60.7 to 69.4) | 0.2 (0.1 to 0.3) | 7.9 GB | 7.98 GB | 1.01 | 0.1 | 1 |
-| with guesses | 8 GB | 63.6 (59.9 to 70.9) | 0.2 (0.1 to 0.4) | 7.5 GB | 7.99 GB | 1.87 | 0.5 | 3 |
-| with guesses | 6 GB | 35.8 (23.2 to 48.7) | 0.7 (0.5 to 1.0) | 5.9 GB | 5.98 GB | 1.02 | 4.5 | 39 |
-| with guesses | 4 GB | 9.4 (7.9 to 16.7) | 1.4 (1.2 to 1.6) | 3.9 GB | 3.98 GB | 1.01 | 21 | 212 |
+`gpt-oss-20b-fast.zdram` has 10.54 GB, and 87 of its 768 experts are lighter than those of OpenAI ([which ones](large.md#a-lighter-file-and-why-its-first-version-could-not-program)). Eight questions in an open server without a limit for the memory, answers of 300 tokens,
+8 seconds between them, automatic power, each with its [quick choice of words](selection.md#likely-words-without-the-whole-table), one file after the other:
 
-| what it reads | tokens | divergence | half of the tokens are below | same best token |
-| --- | --- | --- | --- | --- |
-| 23 conversations that the original has written, against the original on a graphics card | 10,005 | 0.052 | 0.005 | 92.8% |
-| 6 answers of the exact file, English and Italian | 1,380 | 0.030 | 0.003 | 94.4% |
-| 3 answers with mathematics | 690 | 0.076 | 0.000 | 94.9% |
-| 19 programs | 2,630 | 0.258 | 0.003 | 90.2% |
+| | tokens per second | first token, s |
+| --- | --- | --- |
+| `gpt-oss-20b-fast.zdram`, 10.54 GB | 49 (two rounds, 20 to 64) | 0.45 |
+| `gpt-oss-20b.zdram`, 11.45 GB | 40 (one round, 20 to 47) | 0.8 |
 
-| 16 small tasks in Python, every program was run | right |
-| --- | --- |
-| `gpt-oss-20b.zdram`, at once | 16 |
-| `gpt-oss-20b-fast.zdram`, at once | 4 |
-| `gpt-oss-20b-fast.zdram`, with short thoughts | 5 |
-| `qwen4-35b.zdram`, at once | 14 |
+The eight questions of `bench/open.py` with limits, as in the table above ([mac-gptoss-v3.8.2.jsonl](../results/raw/mac-gptoss-v3.8.2.jsonl)):
 
-Of 700 questions of MMLU, answered with one letter and without thoughts, the original has 70.3% right and the lighter file 67.7%. In 38 questions only the original was right, in 20 only the file.
-Raw results: [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
+| gpt-oss-20b-fast.zdram | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 GB | 45.4 (26.2 to 52.0) | 0.6 (0.2 to 1.3) | 7.9 GB | 7.98 GB | 1.03 | 2.7 | 31 |
+| 6 GB | 20.4 (10.1 to 38.4) | 1.2 (0.9 to 1.5) | 5.9 GB | 5.98 GB | 1.03 | 9.4 | 112 |
+| 4 GB | 7.2 (5.0 to 13.4) | 1.8 (1.4 to 2.0) | 3.9 GB | 3.98 GB | 1.02 | 27.1 | 334 |
+
+With 4 GB a token misses 27 experts, and they have 12.3 MB on average: nearly all of them are those with the weights of OpenAI. So the lighter file helps most where nearly all of it fits.
+
+30 small tasks in Python, 5 in JavaScript and 5 in SQL, where every program is run, and 40 calculations with one result. At once, without thoughts, at a temperature of 0.6:
+
+| | programs, three rounds | calculations, one round |
+| --- | --- | --- |
+| `gpt-oss-20b.zdram` | 120 of 120 | 36 of 40 |
+| `gpt-oss-20b-fast.zdram` | 118 of 120 | 38 of 40 |
+
+How far it is from the exact file, in 3,850 words that the exact file has written. In brackets the first version of the file, with 8.46 GB, which wrote wrong programs:
+
+| | divergence | same best token |
+| --- | --- | --- |
+| code | 0.008 (0.215) | 98.2% (86.5%) |
+| mathematics | 0.007 (0.086) | 97.8% (93.1%) |
+| data and tables | 0.007 (0.018) | 96.5% |
+| Italian | 0.012 (0.019) | 96.7% |
+| other languages | 0.012 (0.026) | 94.5% |
+| talk | 0.020 (0.030) | 94.2% |
+| science | 0.021 (0.047) | 93.9% |
+| all | 0.013 (0.075) | 96.1% |
+
+Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt). Those of the first version: [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ## Power and heat
 

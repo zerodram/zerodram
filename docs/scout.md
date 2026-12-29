@@ -53,7 +53,7 @@ less, the network rests for 48 passes, and twice as long every time that it fail
 
 With Qwen4 the guesses made answers 16 to 24% faster when they were new ([measured](results.md#qwen4-35b)). Its network is one layer and takes 2 milliseconds, and a second word in a pass costs [a third](architecture.md) of the first.
 
-For gpt-oss they bring nothing yet, though they are right just as often. Milliseconds on a MacBook Air M4, with a [lighter file](large.md#a-lighter-file-that-cannot-program) that fits into memory as a whole:
+For gpt-oss they bring nothing yet, though they are right just as often. Milliseconds on a MacBook Air M4, with the [first version of the lighter file](large.md#a-lighter-file-and-why-its-first-version-could-not-program), which fits into memory as a whole:
 
 | words in the pass | 1 | 2 | 3 | 4 |
 | --- | --- | --- | --- | --- |

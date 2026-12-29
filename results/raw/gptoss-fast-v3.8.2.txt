@@ -1,0 +1,389 @@
+gpt-oss-20b-fast.zdram, second version: 10,544,218,112 bytes, sha256 41b6b30096abacf5d74b13581b3a752f45fe2371422bf9339142a8ba28408275. 681 of the 768 experts as OpenAI has published them, 87 with 1.62 bits on average, the attention with 4.9.
+MacBook Air M4 (Mac16,12, 16 GB), December 29, 2026, engine 3.8.1. Scripts: branch lab, v390/repair/.
+
+== exam.py: 30 tasks in Python, 5 in JavaScript, 5 in SQL ("Only the code."), 40 calculations with one result. Open server, temperature .6, top_p .95, top_k 40, no thoughts, power cool. Every program runs in a sandbox with tests that nobody has shown to the model.
+
+gpt-oss-20b.zdram, first round: 76 of 80 right, 12438 tokens
+right 0 py longest_palindrome(s) 193 
+right 0 py to_roman(n) 167 
+right 0 py merge(intervals) 123 
+right 0 py is_valid(s) 87 
+right 0 py group_anagrams(words) 52 
+right 0 py primes(n) 150 
+right 0 py edit_distance(a, b) 199 
+right 0 py rotate(matrix) 40 
+right 0 py evaluate(s) 363 
+right 0 py top_k(words, k) 79 
+right 0 py next_permutation(a) 128 
+right 0 py spiral(matrix) 215 
+right 0 py compress(s) 94 
+right 0 py knapsack(weights, values, capacity) 91 
+right 0 py topological(graph) 178 
+right 0 py median(a, b) 246 
+right 0 py roman_to_int(s) 164 
+right 0 py flatten(x) 45 
+right 0 py lcs(a, b) 130 
+right 0 py coin_change(coins, amount) 97 
+right 0 py word_count(text) 46 
+right 0 py transpose(m) 22 
+right 0 py caesar(s, k) 106 
+right 0 py islands(grid) 221 
+right 0 py max_subarray(a) 51 
+right 0 py to_base(n, b) 66 
+right 0 py dedupe(a) 47 
+right 0 py pascal(n) 78 
+right 0 py combinations(a, k) 126 
+right 0 py mode(a) 56 
+right 0 js camelCase(s) 89 
+right 0 js chunk(a, n) 54 
+right 0 js isPalindrome(s) 52 
+right 0 js groupBy(a, key) 57 
+right 0 js sumDigits(n) 60 
+right 0 sql query1 33 
+right 0 sql query2 52 
+right 0 sql query3 31 
+right 0 sql query4 45 
+right 0 sql query5 39 
+right 0 sum sum0 100 
+right 0 sum sum1 246 
+WRONG 0 sum sum2 432 2328.0 for 2318.0000
+right 0 sum sum3 152 
+right 0 sum sum4 298 
+right 0 sum sum5 407 
+right 0 sum sum6 167 
+right 0 sum sum7 190 
+right 0 sum sum8 184 
+right 0 sum sum9 143 
+right 0 sum sum10 176 
+right 0 sum sum11 382 
+right 0 sum sum12 280 
+right 0 sum sum13 267 
+right 0 sum sum14 152 
+right 0 sum sum15 182 
+right 0 sum sum16 670 
+right 0 sum sum17 191 
+right 0 sum sum18 149 
+right 0 sum sum19 175 
+right 0 sum sum20 151 
+right 0 sum sum21 89 
+right 0 sum sum22 120 
+right 0 sum sum23 105 
+right 0 sum sum24 142 
+right 0 sum sum25 364 
+right 0 sum sum26 244 
+WRONG 0 sum sum27 8 0.35 for 0.3333
+right 0 sum sum28 246 
+right 0 sum sum29 182 
+right 0 sum sum30 38 
+right 0 sum sum31 172 
+right 0 sum sum32 148 
+right 0 sum sum33 371 
+WRONG 0 sum sum34 68 84.86 for 85.0000
+right 0 sum sum35 312 
+right 0 sum sum36 169 
+right 0 sum sum37 82 
+WRONG 0 sum sum38 170 86.0 for 85.0000
+right 0 sum sum39 142 
+
+gpt-oss-20b-fast.zdram, first round: 77 of 80 right, 12801 tokens
+right 0 py longest_palindrome(s) 193 
+right 0 py to_roman(n) 167 
+right 0 py merge(intervals) 123 
+right 0 py is_valid(s) 95 
+right 0 py group_anagrams(words) 118 
+right 0 py primes(n) 150 
+right 0 py edit_distance(a, b) 221 
+right 0 py rotate(matrix) 40 
+WRONG 0 py evaluate(s) 413 UnboundLocalError: local variable 'tokens' referenced before assignment
+right 0 py top_k(words, k) 59 
+right 0 py next_permutation(a) 115 
+right 0 py spiral(matrix) 224 
+right 0 py compress(s) 94 
+right 0 py knapsack(weights, values, capacity) 90 
+right 0 py topological(graph) 178 
+right 0 py median(a, b) 217 
+right 0 py roman_to_int(s) 157 
+right 0 py flatten(x) 45 
+right 0 py lcs(a, b) 160 
+right 0 py coin_change(coins, amount) 174 
+right 0 py word_count(text) 45 
+right 0 py transpose(m) 22 
+right 0 py caesar(s, k) 106 
+right 0 py islands(grid) 226 
+right 0 py max_subarray(a) 51 
+right 0 py to_base(n, b) 92 
+right 0 py dedupe(a) 47 
+right 0 py pascal(n) 78 
+right 0 py combinations(a, k) 172 
+right 0 py mode(a) 56 
+right 0 js camelCase(s) 89 
+right 0 js chunk(a, n) 54 
+right 0 js isPalindrome(s) 82 
+right 0 js groupBy(a, key) 57 
+right 0 js sumDigits(n) 60 
+right 0 sql query1 31 
+right 0 sql query2 43 
+right 0 sql query3 43 
+right 0 sql query4 45 
+right 0 sql query5 39 
+right 0 sum sum0 107 
+right 0 sum sum1 211 
+right 0 sum sum2 446 
+right 0 sum sum3 148 
+right 0 sum sum4 201 
+right 0 sum sum5 407 
+right 0 sum sum6 181 
+right 0 sum sum7 184 
+right 0 sum sum8 234 
+right 0 sum sum9 131 
+right 0 sum sum10 296 
+right 0 sum sum11 356 
+right 0 sum sum12 290 
+right 0 sum sum13 246 
+right 0 sum sum14 152 
+right 0 sum sum15 186 
+right 0 sum sum16 471 
+right 0 sum sum17 179 
+right 0 sum sum18 104 
+right 0 sum sum19 111 
+right 0 sum sum20 194 
+right 0 sum sum21 76 
+right 0 sum sum22 122 
+right 0 sum sum23 103 
+right 0 sum sum24 142 
+right 0 sum sum25 288 
+right 0 sum sum26 228 
+WRONG 0 sum sum27 8 0.35 for 0.3333
+right 0 sum sum28 287 
+right 0 sum sum29 204 
+right 0 sum sum30 194 
+right 0 sum sum31 579 
+right 0 sum sum32 160 
+right 0 sum sum33 277 
+WRONG 0 sum sum34 80 84.99 for 85.0000
+right 0 sum sum35 187 
+right 0 sum sum36 171 
+right 0 sum sum37 165 
+right 0 sum sum38 101 
+right 0 sum sum39 123 
+
+gpt-oss-20b.zdram, two more rounds of the programs: 80 of 80 right, 9021 tokens
+right 1 py longest_palindrome(s) 193 
+right 1 py to_roman(n) 185 
+right 1 py merge(intervals) 123 
+right 1 py is_valid(s) 87 
+right 1 py group_anagrams(words) 74 
+right 1 py primes(n) 140 
+right 1 py edit_distance(a, b) 198 
+right 1 py rotate(matrix) 40 
+right 1 py evaluate(s) 572 
+right 1 py top_k(words, k) 78 
+right 1 py next_permutation(a) 180 
+right 1 py spiral(matrix) 216 
+right 1 py compress(s) 93 
+right 1 py knapsack(weights, values, capacity) 156 
+right 1 py topological(graph) 177 
+right 1 py median(a, b) 288 
+right 1 py roman_to_int(s) 120 
+right 1 py flatten(x) 71 
+right 1 py lcs(a, b) 142 
+right 1 py coin_change(coins, amount) 119 
+right 1 py word_count(text) 40 
+right 1 py transpose(m) 22 
+right 1 py caesar(s, k) 106 
+right 1 py islands(grid) 223 
+right 1 py max_subarray(a) 52 
+right 1 py to_base(n, b) 68 
+right 1 py dedupe(a) 46 
+right 1 py pascal(n) 75 
+right 1 py combinations(a, k) 107 
+right 1 py mode(a) 55 
+right 1 js camelCase(s) 101 
+right 1 js chunk(a, n) 54 
+right 1 js isPalindrome(s) 51 
+right 1 js groupBy(a, key) 57 
+right 1 js sumDigits(n) 60 
+right 1 sql query1 33 
+right 1 sql query2 51 
+right 1 sql query3 36 
+right 1 sql query4 46 
+right 1 sql query5 37 
+right 2 py longest_palindrome(s) 185 
+right 2 py to_roman(n) 189 
+right 2 py merge(intervals) 124 
+right 2 py is_valid(s) 82 
+right 2 py group_anagrams(words) 70 
+right 2 py primes(n) 158 
+right 2 py edit_distance(a, b) 190 
+right 2 py rotate(matrix) 40 
+right 2 py evaluate(s) 414 
+right 2 py top_k(words, k) 68 
+right 2 py next_permutation(a) 222 
+right 2 py spiral(matrix) 217 
+right 2 py compress(s) 98 
+right 2 py knapsack(weights, values, capacity) 91 
+right 2 py topological(graph) 152 
+right 2 py median(a, b) 300 
+right 2 py roman_to_int(s) 128 
+right 2 py flatten(x) 46 
+right 2 py lcs(a, b) 162 
+right 2 py coin_change(coins, amount) 104 
+right 2 py word_count(text) 38 
+right 2 py transpose(m) 22 
+right 2 py caesar(s, k) 106 
+right 2 py islands(grid) 230 
+right 2 py max_subarray(a) 51 
+right 2 py to_base(n, b) 95 
+right 2 py dedupe(a) 46 
+right 2 py pascal(n) 75 
+right 2 py combinations(a, k) 186 
+right 2 py mode(a) 55 
+right 2 js camelCase(s) 74 
+right 2 js chunk(a, n) 54 
+right 2 js isPalindrome(s) 50 
+right 2 js groupBy(a, key) 57 
+right 2 js sumDigits(n) 59 
+right 2 sql query1 35 
+right 2 sql query2 47 
+right 2 sql query3 45 
+right 2 sql query4 45 
+right 2 sql query5 39 
+
+gpt-oss-20b-fast.zdram, two more rounds of the programs: 79 of 80 right, 8842 tokens
+right 1 py longest_palindrome(s) 183 
+right 1 py to_roman(n) 185 
+right 1 py merge(intervals) 119 
+right 1 py is_valid(s) 87 
+right 1 py group_anagrams(words) 129 
+right 1 py primes(n) 145 
+right 1 py edit_distance(a, b) 220 
+right 1 py rotate(matrix) 40 
+right 1 py evaluate(s) 434 
+WRONG 1 py top_k(words, k) 120 WRONG
+right 1 py next_permutation(a) 180 
+right 1 py spiral(matrix) 216 
+right 1 py compress(s) 93 
+right 1 py knapsack(weights, values, capacity) 170 
+right 1 py topological(graph) 179 
+right 1 py median(a, b) 151 
+right 1 py roman_to_int(s) 120 
+right 1 py flatten(x) 71 
+right 1 py lcs(a, b) 142 
+right 1 py coin_change(coins, amount) 127 
+right 1 py word_count(text) 40 
+right 1 py transpose(m) 22 
+right 1 py caesar(s, k) 106 
+right 1 py islands(grid) 223 
+right 1 py max_subarray(a) 52 
+right 1 py to_base(n, b) 68 
+right 1 py dedupe(a) 46 
+right 1 py pascal(n) 75 
+right 1 py combinations(a, k) 131 
+right 1 py mode(a) 55 
+right 1 js camelCase(s) 101 
+right 1 js chunk(a, n) 54 
+right 1 js isPalindrome(s) 51 
+right 1 js groupBy(a, key) 57 
+right 1 js sumDigits(n) 60 
+right 1 sql query1 33 
+right 1 sql query2 49 
+right 1 sql query3 40 
+right 1 sql query4 46 
+right 1 sql query5 40 
+right 2 py longest_palindrome(s) 229 
+right 2 py to_roman(n) 189 
+right 2 py merge(intervals) 123 
+right 2 py is_valid(s) 90 
+right 2 py group_anagrams(words) 175 
+right 2 py primes(n) 146 
+right 2 py edit_distance(a, b) 192 
+right 2 py rotate(matrix) 40 
+right 2 py evaluate(s) 392 
+right 2 py top_k(words, k) 68 
+right 2 py next_permutation(a) 182 
+right 2 py spiral(matrix) 217 
+right 2 py compress(s) 98 
+right 2 py knapsack(weights, values, capacity) 89 
+right 2 py topological(graph) 164 
+right 2 py median(a, b) 152 
+right 2 py roman_to_int(s) 146 
+right 2 py flatten(x) 46 
+right 2 py lcs(a, b) 162 
+right 2 py coin_change(coins, amount) 104 
+right 2 py word_count(text) 58 
+right 2 py transpose(m) 22 
+right 2 py caesar(s, k) 100 
+right 2 py islands(grid) 206 
+right 2 py max_subarray(a) 51 
+right 2 py to_base(n, b) 95 
+right 2 py dedupe(a) 46 
+right 2 py pascal(n) 78 
+right 2 py combinations(a, k) 159 
+right 2 py mode(a) 55 
+right 2 js camelCase(s) 82 
+right 2 js chunk(a, n) 54 
+right 2 js isPalindrome(s) 46 
+right 2 js groupBy(a, key) 53 
+right 2 js sumDigits(n) 59 
+right 2 sql query1 31 
+right 2 sql query2 54 
+right 2 sql query3 45 
+right 2 sql query4 45 
+right 2 sql query5 39 
+
+== kl2.py: divergence from gpt-oss-20b.zdram where that file has written, every third token, 40 answers to other questions (asks.py, TEST). tokens, divergence, median, same best token
+
+first version, 8,456,175,616 bytes
+code         776 0.2145 0.0091 0.865
+maths        578 0.0857 0.0011 0.931
+data         229 0.0176 0.0000 0.965
+italian      659 0.0193 0.0024 0.945
+talk         604 0.0298 0.0106 0.917
+science      604 0.0471 0.0085 0.940
+languages    400 0.0263 0.0072 0.930
+all         3850 0.0753 0.0049 0.921
+
+second version
+code         776 0.0077 0.0001 0.982
+maths        578 0.0073 0.0001 0.978
+data         229 0.0069 0.0000 0.965
+italian      659 0.0116 0.0015 0.967
+talk         604 0.0198 0.0063 0.942
+science      604 0.0209 0.0041 0.939
+languages    400 0.0124 0.0038 0.945
+all         3850 0.0127 0.0012 0.961
+
+== eight.py: eight questions in an open server, up to 300 tokens, 8 seconds between them, power auto, no limit for the memory, each file with its .sieve, no .scout; one file after the other, start below 43 °C
+
+file gpt-oss-20b-fast.zdram 08:47:40 39.6 37.6 30.7 0
+0 42 -> 61 °C, 300 words, 45.8 words/s, first 1.72 s, passes 296
+1 42 -> 58 °C, 300 words, 55.1 words/s, first 0.35 s, passes 297
+2 44 -> 54 °C, 300 words, 35.1 words/s, first 0.64 s, passes 281
+3 47 -> 65 °C, 300 words, 46.7 words/s, first 0.56 s, passes 281
+4 46 -> 66 °C, 300 words, 49.2 words/s, first 0.33 s, passes 277
+5 47 -> 67 °C, 300 words, 54.3 words/s, first 0.38 s, passes 299
+6 48 -> 69 °C, 300 words, 63.7 words/s, first 0.26 s, passes 177
+7 48 -> 62 °C, 292 words, 43.1 words/s, first 0.69 s, passes 245
+speed 35 to 64, median 47.9; first word median 0.47 s, largest 1.72
+
+file gpt-oss-20b.zdram 08:50:04 42.4 40.8 30.5 0
+0 44 -> 62 °C, 300 words, 20.2 words/s, first 3.34 s, passes 295
+1 46 -> 63 °C, 300 words, 47.4 words/s, first 0.64 s, passes 294
+2 47 -> 60 °C, 300 words, 26.0 words/s, first 0.99 s, passes 282
+3 48 -> 68 °C, 300 words, 42.0 words/s, first 0.98 s, passes 288
+4 48 -> 66 °C, 300 words, 37.2 words/s, first 0.49 s, passes 292
+5 49 -> 70 °C, 300 words, 44.8 words/s, first 0.60 s, passes 299
+6 50 -> 71 °C, 300 words, 44.9 words/s, first 0.57 s, passes 182
+7 52 -> 60 °C, 300 words, 24.9 words/s, first 1.14 s, passes 226
+speed 20 to 47, median 39.6; first word median 0.81 s, largest 3.34
+
+file gpt-oss-20b-fast.zdram 08:53:00 43.1 41.7 30.7 0
+0 45 -> 54 °C, 300 words, 19.8 words/s, first 2.46 s, passes 294
+1 46 -> 62 °C, 300 words, 53.8 words/s, first 0.41 s, passes 296
+2 47 -> 59 °C, 300 words, 34.2 words/s, first 0.73 s, passes 280
+3 48 -> 67 °C, 300 words, 50.4 words/s, first 0.46 s, passes 278
+4 48 -> 69 °C, 300 words, 50.5 words/s, first 0.33 s, passes 278
+5 49 -> 70 °C, 300 words, 56.3 words/s, first 0.36 s, passes 299
+6 49 -> 72 °C, 300 words, 62.6 words/s, first 0.20 s, passes 173
+7 49 -> 64 °C, 292 words, 43.6 words/s, first 0.71 s, passes 247
+speed 20 to 63, median 50.5; first word median 0.43 s, largest 2.46

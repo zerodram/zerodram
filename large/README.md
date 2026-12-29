@@ -115,7 +115,7 @@ python thin.py thin.npz qwen4-35b.zdram swift-qwen4-35b.zdram         # a minute
 ```
 
 **Before you give a file to others, let it write programs, and run them.** Sixteen small tasks take two minutes. A lighter file of gpt-oss-20b had good numbers in conversations and in an exam with 700 questions, and then
-4 of 16 programs right where the original has all of them ([what went wrong](../docs/large.md#a-lighter-file-that-cannot-program)). The scripts of that file and of this test are in the branch
+4 of 16 programs right where the original has all of them ([what went wrong](../docs/large.md#a-lighter-file-and-why-its-first-version-could-not-program)). The scripts of that file and of this test are in the branch
 [lab](https://github.com/zerodram/zerodram/tree/lab/v390).
 
 `compress.py compare model --data texts.npz --file qwen3-30b.zdram` lets the engine itself answer the test texts, and with `--gguf FILE`

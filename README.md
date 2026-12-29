@@ -23,8 +23,9 @@ is less than 5 MB of C++ without dependencies.
 | [**Qwen4 35B**](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM) | 35 billion | 17.8 GB | 1 GB, better 6 to 8 | new: sees pictures, thinks first or answers at once, and long texts hardly slow it down |
 | [**Swift Qwen4 35B**](https://huggingface.co/dgjy/Swift-Qwen4-35B-A3B-ZeroDRAM) by UkisAI | 35 billion | 51 MB more, beside Qwen4 | as Qwen4 35B | the same model, trained further to need fewer words for its thoughts |
 | [**DeepSeek V4 Flash**](https://huggingface.co/dgjy/DeepSeek-V4-Flash-0731-ZeroDRAM) | 284 billion | 114 GB, or 104 | 4 GB, better 64 or more | the hardest questions, with patience or a lot of memory |
-| [**gpt-oss 20B**](https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 11.5 GB | 1 GB, better 8 | reasoning, mathematics and code. Hardly different from the original, and quick with 8 GB |
-| [**Qwen3 30B**](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30.5 billion | 10.7 GB | 1 GB, better 4 to 8 | almost everything, in many languages. The quickest of the large ones and a smaller download: a good start |
+| [**gpt-oss 20B fast**](https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 10.5 GB | 1 GB, better 8 or more | new: reasoning, mathematics and code, about a fifth quicker than the exact file below |
+| [**gpt-oss 20B**](https://huggingface.co/dgjy/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 11.5 GB | 1 GB, better 8 | the same, hardly different from the original |
+| [**Qwen3 30B**](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30.5 billion | 10.7 GB | 1 GB, better 4 to 8 | almost everything, in many languages. Quick also with little memory, and a smaller download: a good start |
 | [**DeepSeek R1 8B**](https://huggingface.co/dgjy/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM) | 8.2 billion | 3.6 GB | 4 GB | thinks before it answers: mathematics, logic |
 | [**Nemotron Cascade 8B**](https://huggingface.co/dgjy/Nemotron-Cascade-8B-ZeroDRAM) by NVIDIA | 8.2 billion | 4.3 GB | 5 GB | the same, and can also answer at once |
 
@@ -139,6 +140,8 @@ gpt-oss 20B on the same computer, with version 3.8.1 for 8 GB and 3.3 for less. 
 | 6 GB | 5.9 GB | 8 to 23 | 1.1 to 1.8 s | 134 MB |
 | 4 GB | 4.0 GB | 4 to 9 | 1.5 to 2.1 s | 458 MB |
 
+gpt-oss 20B fast has fewer bits for the experts that are rarely asked. With 8 GB it writes 26 to 52 tokens per second, mostly 45, with 6 GB 10 to 38, and with 4 GB 5 to 13. Without a limit, as in the app, it writes 49, and the exact file 40.
+
 DeepSeek V4 Flash always needs 3.3 GB, and reads 10 MB for every expert that is not in memory. On a virtual machine with an Intel Xeon a token
 took 0.75 seconds with a limit of 24 GB, and 0.23 with the whole file in memory. On another one with a slow disk, 250 MB per second, it took
 3.6 seconds with a limit of 8 GB and 4.2 with 4 GB. On the MacBook Air it takes 0.7 to 0.8 seconds with 8 GB.
@@ -170,6 +173,9 @@ All measurements, on graphics cards and x86-64 processors as well, and how to re
 
 **gpt-oss 20B** (11.5 GB instead of 13.8) keeps its experts as they are, bit by bit. In the answers of 16 conversations the divergence is 0.007, and the most
 likely word is the same 97 times out of 100. This is another test than the one above, and there was no exam ([results](docs/results.md#gpt-oss-20b)).
+
+**gpt-oss 20B fast** (10.5 GB) keeps 681 of the 768 experts, and the 87 that are rarely asked have 1.6 bits per weight. We let both files write 120 small programs in Python, JavaScript and SQL and ran them all: 118 of the fast one were right, and 120 of the
+other. Of 40 calculations they had 38 and 36 right ([results](docs/results.md#a-lighter-file)).
 
 Compared with the common files of Qwen3 30B for llama.cpp, on the same texts:
 
