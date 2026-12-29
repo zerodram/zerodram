@@ -5,11 +5,12 @@ those that the model would have chosen itself. [Where guesses come from](archite
 described there. This page is about the best source: a small network in a file beside the model. It changes how long an answer takes, and never a
 word of it. `--no-scout` leaves it out.
 
-There are two kinds, since the makers of the models went two ways.
+There are three kinds, since the makers of the models went different ways.
 
 | model | file | the network | what it starts from | a guess is right |
 | --- | --- | --- | --- | --- |
 | Qwen4 35B | `qwen4-35b.scout`, 240 MB | one more layer, trained together with the model, by Alibaba | what the model has computed for the last word, and the word after it | 3 of 4 |
+| Muse Glimmer 1.5 30B | {{GB}} | five layers that fill several empty places at once, and small tables for the way from word to word: DFlash 2, by Meta | what five layers of the model have made of the last 256 words and of the first 16 | [see below](#a-way-through-the-likely-words) |
 | gpt-oss 20B, [not in the app yet](#what-it-costs-and-what-it-brings) | 386 MB | eight layers that fill several empty places at once: DFlare, by Tencent | what seven layers of the model have made of the last 256 words and of the first 16 | 3 of 4, see below |
 
 ## Several words in one go
@@ -34,6 +35,21 @@ only the last 64 words is much worse (52% for the first place), and more than th
 the same way, and the network looks there when nothing else is of interest.
 
 A conversation that comes back from the disk has no such states. It gets those of the common beginning from the file, and learns the others as it goes on.
+
+## A way through the likely words
+
+Empty places that are filled in one go have a weakness: every place gets the word that is most likely there, but two likely words need not go together. After "on the" the first place may want *other hand* and
+the second one *next day*. The network that Meta has published for Muse Glimmer 1.5 has two answers to this.
+
+* **Every place is mixed with the one before it**, before and after the heads and the hidden units of each layer. How much of it is taken depends on the place itself, for every 16 numbers of the state.
+* **The network does not choose words, but sixteen for every place.** Two tables have 256 numbers for each of the 202,048 words, one for a word that goes before and one for a word that comes after it. Their product, weighed by the
+  state of the place, is added to the score of the word. So the engine goes from place to place and takes the best word after the one that it has just taken. This costs next to nothing, 16 short products for a place.
+
+A pass of this model reads its whole file, {{GB}}, so it takes five times as long as one of Qwen4, and that is the same for one word and for eight. Nowhere do guesses bring more.
+
+{{TABLE}}
+
+Its original has 2.8 billion weights, 5.6 GB. Ours has 4 bits for each of them. It is made from the states of the *rounded* model (`large/glimmer.py run --after`, `large/flash.py`), since these are the ones it will see.
 
 ## Which guesses are worth it
 
@@ -72,11 +88,11 @@ make up for. It has four places in place of eight, since the later ones are seld
 [`large/flare.py`](../large/flare.py), and it takes five minutes on a laptop.
 
 The layout is described in `src/flare.hpp`: a head of 4,096 bytes with the shape, the digest of the model's file and a CRC-32C of every megabyte, then
-the vectors, and for every layer five products in panels of 16 outputs. Inputs are rounded to 8 bits for every row. On Apple's chips from the
+the vectors, and for every layer five products in panels of 16 outputs, or seven with those that mix the places. Inputs are rounded to 8 bits for every row. On Apple's chips from the
 M2 on, and on ARM servers with the same instructions, two rows are multiplied at once (`smmla`).
 
-DFlare is `AngelSlim/Gpt-oss-20b-dflare` on Hugging Face, with the Apache License 2.0. The layer of Qwen4 comes from `Qwen/Qwen4-35B-A3B`, with
-the same licence; it was trained further with answers of the rounded model. Both files keep this licence. Neither of these makers has to do with
+DFlare is `AngelSlim/Gpt-oss-20b-dflare` on Hugging Face, with the Apache License 2.0. So is `meta-models/Muse-Glimmer-1.5-30B-assistant`, the network for Muse Glimmer; what DFlash 2 is, [Inco AI has described](https://inco.ai/blog/dflash2/). The layer of Qwen4 comes from `Qwen/Qwen4-35B-A3B`, with
+the same licence; it was trained further with answers of the rounded model. All three files keep this licence. Neither of these makers has to do with
 this project.
 
 ## A network of your own

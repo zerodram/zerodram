@@ -100,7 +100,8 @@ Qwen3-30B-A3B has cost 0.054. The answers depend on what is in memory at the mom
 time, even with a temperature of 0. That is why the option is off unless somebody asks for it.
 [`bench/prefer.py`](../bench/prefer.py) makes this table.
 
-Without `--memory`, a file that is larger than half of the memory of the computer gets a limit of that half. `--memory 0` maps the file
+Without `--memory`, a file that is larger than half of the memory of the computer gets a limit of that half. (A model without experts needs all of its
+weights for every token, so it gets one only if it has more than seven tenths.) `--memory 0` maps the file
 and leaves everything to the system. On a Mac a file with experts that has at most 70 percent of the size of the memory, such as gpt-oss-20b with
 16 GB, also uses memory that is free: up to another quarter, always less than half of what is free at the moment, and nothing if less than a sixteenth of the
 memory is free. These are pages of the weight file that the system can take at any time, and at the first sign that another program needs memory the
