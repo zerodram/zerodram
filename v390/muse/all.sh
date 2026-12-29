@@ -1,7 +1,7 @@
 #!/bin/bash
 # Muse Glimmer 1.5 on a free graphics card, from nothing to the two files. Every step is left out if its result is there, so it can be started again after an interruption.
 #   (bash /content/lab/v390/muse/all.sh > /content/w/muse.log 2>&1 &)
-# SIZE: GB of the file. ROWS: texts for the rounding. FULL=1: also downloads the original, 60 GB, so the layers come from the disk.
+# SIZE: GB of the file. ROWS: texts for the rounding. The layers of the original come from huggingface.co one after the other, twice.
 set -e
 W=${W:-/content/w} Z=/content/z B=/content/b M=${M:-meta-models/Muse-Glimmer-1.5-30B} SIZE=${SIZE:-8.7} ROWS=${ROWS:-256} R=https://github.com/zerodram/zerodram
 mkdir -p $W; step() { echo "== $(date +%H:%M:%S) $*"; }

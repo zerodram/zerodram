@@ -12,7 +12,7 @@ for _ in range(1200):
     except OSError: time.sleep(.05)
 score, words, begin = {}, 0, time.time()
 try:
-    for k in range(ROUNDS):
+    for k in range(int(os.environ.get('FIRST', 0)), ROUNDS):
         for kind, name, text, test, i in jobs:
             c = http.client.HTTPConnection('127.0.0.1', port, timeout=300); body = dict(messages=[dict(role='user', content=text)], max_tokens=1500, temperature=.6, top_p=.95, top_k=40, seed=1000 * k + i, reasoning_effort=EFFORT)
             c.request('POST', '/v1/chat/completions', json.dumps(body), {'Content-Type': 'application/json'}); r = json.loads(c.getresponse().read()); c.close(); a = r['choices'][0]['message']['content'] or ''; words += r['usage']['completion_tokens']

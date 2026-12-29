@@ -1,4 +1,4 @@
---- /private/tmp/claude-501/s/054643510231/scratchpad/big/muse/src/engine.cpp	2026-12-29 05:27:27
+--- a/src/engine.cpp	2026-12-29 05:27:27
 +++ src/engine.cpp	2026-12-29 05:22:32
 @@ -928,9 +928,7 @@
                  if (!sight(int(i)) == all) place[i] = std::exchange(segment, segment + widths[i]);

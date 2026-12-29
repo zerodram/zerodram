@@ -23,15 +23,15 @@ if way == 'all':
         size = -(-(end + 1024) // PAGE) * PAGE; f.seek(end); f.write(bytes(size - end)); f.seek(88); f.write(struct.pack('<q', size)); f.truncate(size)
     finish(C, mb[3]); np.savez(C + '.npz', old=db, new=new, light=light); print(f'{size / 1e9:.3f} GB, {time.time() - begin:.0f} s')
 elif way == 'pick':
-    A, B, L = sys.argv[2:5]; d = np.load(A + '.npz'); f, h, more, now = head(A); f.close(); clone(A, B); e = d['old'].copy(); e[np.load(L)] = d['new'][np.load(L)]
+    A, B, L = sys.argv[2:5]; d = np.load(A + '.npz'); f, h, more, now = head(A); f.close(); clone(A, B); e = d['old'].copy(); L = np.load(L); at0 = int((e['at'] & MASK).argmin()); print('the first one in the file stays lighter:', at0, bool(e['bytes'][at0] < 1.2e7)) if at0 in L else None; L = L[L != at0]; e[L] = d['new'][L]  # the table of the input words ends where the first expert begins
     with open(B, 'r+b') as f: f.seek(more[8]); f.write(e.tobytes())
     finish(B, more[3]); print(B.rsplit('/')[-1], (e['bytes'] > .99 * e['bytes'].max()).sum(), 'exact experts,', f'{(more[3] + (-(-e["bytes"].astype("i8") // PAGE) * PAGE).sum()) / 1e9:.3f} GB when packed, {time.time() - begin:.0f} s')
 elif way == 'pack':
-    A, B = sys.argv[2:4]; f, h, more, d = head(A); assert not os.path.exists(B); order = np.argsort(-(d['at'] & PAGE - 1), kind='stable'); new = d.copy(); far = more[3]
+    A, B = sys.argv[2:4]; f, h, more, d = head(A); assert not os.path.exists(B); order = np.argsort(-(d['at'] & PAGE - 1), kind='stable'); new = d.copy(); far = int((np.load(S + '/t/v2/all.zdram.npz')['old']['at'] & MASK).min())  # behind the table of the input words
     with open(B + '.tmp', 'w+b') as g:
         f.seek(0); left = far
         while left: b = f.read(min(1 << 24, left)); g.write(b); left -= len(b)
         at = far
         for i in order: b = record(f, d[i]); g.seek(at); g.write(b); new[i]['at'] = at | int(d['at'][i]) & PAGE - 1; end = at + len(b); at = -(-end // PAGE) * PAGE
         size = -(-(end + 1024) // PAGE) * PAGE; g.seek(end); g.write(bytes(size - end)); g.seek(88); g.write(struct.pack('<q', size)); g.seek(more[8]); g.write(new.tobytes()); g.truncate(size)
-    finish(B + '.tmp', far); os.replace(B + '.tmp', B); print(f'{size / 1e9:.3f} GB, {time.time() - begin:.0f} s')
+    finish(B + '.tmp', more[3]); os.replace(B + '.tmp', B); print(f'{size / 1e9:.3f} GB, {time.time() - begin:.0f} s')

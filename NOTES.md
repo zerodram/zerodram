@@ -1091,3 +1091,37 @@ The same with the matrices of Qwen4 that every token needs (1.17 GB, 5.52 bits s
 
 - Here the memory is the limit even with one row (81 to 92 GB/s), so the blocks bring less than in a file with 2.4 bits: 3 to 4 ms of a pass with three or four words, about a millisecond of the others.
 - The last column could be made from the file of today without any loss when it is opened (bit 1 written down instead of following from its neighbours), at the price of .15 GB of memory.
+
+# The lighter gpt-oss: its experts are to blame (Dec 29, 04:30 to 08:00)
+
+Scripts in `v390/repair/`. The exact file writes 1,354 words of code and mathematics, and the other files say how likely each of them is (`kl2.py`). Divergence, and how often the first word is the same:
+
+| file | experts as published | code | mathematics | GB on the disk |
+| --- | ---: | ---: | ---: | ---: |
+| the lighter file | 343 | .2145, 86.5% | .0857, 93.1% | 8.46 |
+| dense part as published, lighter experts | 343 | .2171, 86.5% | .0827, 93.1% | |
+| `v-15` | 580 | .0219, 96.1% | .0120, 97.2% | 9.92 |
+| `v-10` | 626 | .0157, 96.5% | .0097, 97.6% | 10.20 |
+| `v-05` | 681 | .0077, 98.2% | .0073, 97.8% | 10.54 |
+| `v-00`, the lighter dense part alone | 767 | .0034, 98.6% | .0031, 98.4% | 11.22 |
+| the exact one | 768 | 0 | 0 | 11.45 |
+
+- **The lighter dense part costs nothing** (.003), though it has 4.9 bits instead of 8 and more. The lighter experts cost everything. 57% of the experts that code asks for are lighter ones, 59% for mathematics, 28% for talk: the texts of the
+  calibration were mostly talk, so the experts that only code needs counted for little.
+- First I had measured the opposite, and told the user so: `v-00` was an unchanged clone of the lighter file then. **Check that the measured file is what its name says** (`look.py`, `heads.py`: checksums of the records).
+- `pick` gives back the experts that lose most per byte, by how often the seven kinds of text use them. The first record of the file stays where it is, since the engine takes the end of the first token table from its place.
+- 40 small programs that are run and 40 sums, no thoughts (`exam.py`): `v-15` 38 of 40 and 36 of 40, the exact one 40 of 40 and 36 of 40. The lighter file: 4 of 16 programs.
+
+# MiniCPM5-15B-A2.5B (Dec 29, 05:50 to 08:00; branch mini)
+
+- **Is it good enough?** A GGUF with 4 bits (Q4_K_M, llama.cpp on a machine without a graphics card, no thoughts): 39 of the 40 programs. The one that failed was cut off after 700 words. Its Italian is understandable, with some wrong facts.
+- **My reading of its shape** (`tests/test_minicpm.py reference`) against the published code in transformers 5.27: at most 3.1e-6 of a state. The engine against it: 2.3e-4, a divergence of 2.3e-8.
+- **The vocabulary** (`v390/mini/vocab.py`): 6,959 texts with 4,937,949 letters, none different, and all 510 names.
+- **A pass on the Mac** (`v390/mini/make.py`, `pass.py`: seven layers of the true shape with random numbers, 2.71 bits stored in the experts and 4.61 in the rest; a cool MacBook Air M4). 1, 2, 3, 4, 5, 6, 8, 12, 16 rows: 14.9, 16.3, 21.8, 26.4, 30.2, 34.8, 45.3, 72.9,
+  81.1 ms for 28 layers. So 67 words a second without guesses, and a second word costs hardly anything. The last table is not in it.
+- **Its predictor** is a DSpark network (0.43 billion weights, Apache 2.0): five layers, seven places, that of the last word guesses, too; a table of rank 256 for pairs of words. The card says 3.4 words in a pass with random numbers and 3.8 without them (no thoughts).
+- **Two faults of the compressor** that only its slow way had: blocks of at most 12 bits instead of 13, and `X[t].float()` is a view when the states have 32 bits, so the output of the attention was fitted to a state in which it was already added. The published files were
+  made with `--fast`, where neither happens.
+
+**Speeds of the repaired gpt-oss** (eight questions in an open server, MacBook Air M4, a start below 43 °C, `--power auto`, no guesses; median words per second, the variants in turn): `v-15` 45.9, 45.1, 45.4, 45.4, 44.2; `v-05` 45.2, 43.2, 45.0 (and 37.8 while other programs
+were running); `v-00` 41.3, 39.2; the exact file 37.6, 36.5. So the experts that `v-05` gives back in addition cost no speed, and `v-05` it will be: 10.54 GB, 20% faster than the exact one, with a third of the divergence of `v-15`.
