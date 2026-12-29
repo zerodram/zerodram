@@ -3,14 +3,9 @@
 #   (KEEP=NAME/work UNTIL=card bash /content/lab/v390/mini/all.sh > /content/w/mini.log 2>&1 &)
 # KEEP, UNTIL: see keep.sh. STEP: the harm that a rounding may do, less makes a larger file. ROWS: texts for the rounding. SEEN: texts for the statistics.
 set -e
-W=${W:-/content/w/mini} Z=/content/zm B=/content/bm M=${M:-openbmb/MiniCPM5-15B-A2.5B} STEP=${STEP:-3.2e-6} ROWS=${ROWS:-256} SEEN=${SEEN:-64} R=https://github.com/zerodram/zerodram O=/content/original L=$(cd $(dirname $0)/.. && pwd)
-mkdir -p $W; . $L/keep.sh
-step sources; [ -d $Z ] && git -C $Z pull -q || git clone -q --depth 1 -b mini $R $Z
-[ -f $B/libzerodram.so ] || (cd $Z && ./build.sh $B > $W/build.log 2>&1)
-export PYTHONPATH=$Z/python:$Z/tests ZERODRAM_LIBRARY=$B/libzerodram.so ZERODRAM_PROGRAM=$B/zerodram LARGE=$Z/large
-python3 -c 'import safetensors, transformers' 2> /dev/null || pip install -q safetensors transformers
-nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true; free -g | sed -n 2p; df -h /content | tail -1
-if [ ! -f $B/tested ]; then step test; (cd $Z/tests && python3 -W ignore -m unittest test_minicpm.Compressor > $W/test.log 2>&1) || { tail -30 $W/test.log; exit 1; }; grep -a "KL\|scores\|OK" $W/test.log | tail -4; touch $B/tested; fi
+W=${W:-/content/w/mini} M=${M:-openbmb/MiniCPM5-15B-A2.5B} STEP=${STEP:-3.2e-6} ROWS=${ROWS:-256} SEEN=${SEEN:-64} O=/content/original L=$(cd $(dirname $0)/.. && pwd)
+mkdir -p $W; . $L/keep.sh; . $L/start.sh
+begin test_minicpm.Compressor 'KL\|scores\|^OK'
 back; cd $Z/large
 if [ ! -f $W/mini.zdram ] && [ ! -f $O/done ]; then
   step original; mkdir -p $O
@@ -21,6 +16,7 @@ fi
 [ -f $W/texts.npz ] || { step texts; python3 -W ignore minicpm_texts.py $O $W/texts.npz; keep texts.npz; }
 P="--data $W/texts.npz --statistics $W/statistics.pt"
 [ -f $W/statistics.pt ] || { step statistics; python3 minicpm.py statistics $O $P --rows $SEEN --fast; keep statistics.pt; }
+made
 [ -f $W/mini.zdram ] || [ -f $W/parts/whole.pickle ] || { step run; python3 minicpm.py run $O $P --rows $ROWS --step $STEP --parts $W/parts --keep $W/last.pt --tests 8 --fast; }
 [ -f $W/mini.zdram ] || { step join; python3 minicpm.py join $O --parts $W/parts --out $W/mini.tmp && mv $W/mini.tmp $W/mini.zdram; keep mini.zdram; }
 [ -f $W/mini.scout ] || { step predictor; python3 spark.py $W/mini.zdram $M-DSpark $W/statistics.pt $W/texts.npz $W/scout.tmp $M && mv $W/scout.tmp $W/mini.scout; keep mini.scout; }

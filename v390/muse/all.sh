@@ -3,18 +3,14 @@
 #   (KEEP=NAME/work UNTIL=card bash /content/lab/v390/muse/all.sh > /content/w/muse.log 2>&1 &)
 # KEEP, UNTIL: see keep.sh. SIZE: GB of the file. ROWS: texts for the rounding. The layers of the original come from huggingface.co one after the other, twice.
 set -e
-W=${W:-/content/w/muse} Z=/content/z B=/content/b M=${M:-meta-models/Muse-Glimmer-1.5-30B} SIZE=${SIZE:-8.7} ROWS=${ROWS:-256} R=https://github.com/zerodram/zerodram L=$(cd $(dirname $0)/.. && pwd)
-mkdir -p $W; . $L/keep.sh
-step sources; [ -d $Z ] && git -C $Z pull -q || git clone -q --depth 1 -b muse $R $Z
-[ -f $B/libzerodram.so ] || (cd $Z && ./build.sh $B > $W/build.log 2>&1)
-export PYTHONPATH=$Z/python:$Z/tests ZERODRAM_LIBRARY=$B/libzerodram.so ZERODRAM_PROGRAM=$B/zerodram LARGE=$Z/large
-python3 -c 'import safetensors, transformers' 2> /dev/null || pip install -q safetensors transformers
-nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true; free -g | sed -n 2p; df -h /content | tail -1
-if [ ! -f $B/tested ]; then step test; (cd $Z/tests && python3 -m unittest test_glimmer > $W/test.log 2>&1) || { tail -30 $W/test.log; exit 1; }; grep -a "KL\|far\|OK" $W/test.log; touch $B/tested; fi
+W=${W:-/content/w/muse} M=${M:-meta-models/Muse-Glimmer-1.5-30B} SIZE=${SIZE:-8.7} ROWS=${ROWS:-256} L=$(cd $(dirname $0)/.. && pwd)
+mkdir -p $W; . $L/keep.sh; . $L/start.sh
+begin test_glimmer 'KL\|^far\|^OK'
 back; cd $Z/large
 [ -f $W/texts.npz ] || { step texts; python3 glimmer_texts.py $M $W/texts.npz; keep texts.npz; }
 P="--data $W/texts.npz --statistics $W/statistics.pt --size $SIZE --rows $ROWS"
 [ -f $W/statistics.pt ] || { step statistics; python3 glimmer.py statistics $M $P --work $W/states; rm -rf $W/states; keep statistics.pt; }
+made
 for stop in 18 36 0; do  # so another machine can go on from there
   at=$(ls $W/parts 2> /dev/null | sed -n 's/^state-\([0-9]*\)-X.npy$/\1/p')
   if [ -f $W/parts/whole.pickle ] || [ $stop != 0 -a ${at:-0} -ge $stop ]; then continue; fi
