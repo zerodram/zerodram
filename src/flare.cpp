@@ -16,7 +16,6 @@ namespace zd {
 namespace {
 constexpr const char *DAMAGED = "the file that guesses the next words is damaged", *UNREAD = "cannot read the file that guesses the next words";
 constexpr int OUTS = 16, ABREAST = 4, ABOUT = 32; // outputs of a panel, rows that it is multiplied with at once, words that learn() takes at once
-constexpr float EPS = 1e-5f;
 
 #if defined(__aarch64__)
 #if defined(__clang__)
@@ -104,8 +103,8 @@ float squares(const float* x, int n) {
 }
 
 // Two rows as whole numbers up to 127, 8 of the one and 8 of the other in turn. b null: zeros. scale: what they stand for, and a sixteenth
-// of that for the codes, see pairs(). size: they are divided by their size, too.
-void digits(const float* a, const float* b, int n, const float* fit, bool size, int8_t* to, float* scale) {
+// of that for the codes, see pairs(). eps: if it is not 0, they are divided by their size, too.
+void digits(const float* a, const float* b, int n, const float* fit, float eps, int8_t* to, float* scale) {
     const float* const row[2] = {a, b};
     float by[2] = {};
     for (int r = 0; r < 2; r++) {
@@ -119,7 +118,7 @@ void digits(const float* a, const float* b, int n, const float* fit, bool size, 
             continue;
         }
         by[r] = 127 / most;
-        scale[r] = most / (127 * 16) / (size ? std::sqrt(squares(row[r], n) / float(n) + EPS) : 1.f);
+        scale[r] = most / (127 * 16) / (eps > 0 ? std::sqrt(squares(row[r], n) / float(n) + eps) : 1.f);
     }
     for (int i = 0; i < n; i += 8) {
         const auto eight = [&](int r) {
@@ -132,8 +131,8 @@ void digits(const float* a, const float* b, int n, const float* fit, bool size, 
 }
 
 // n numbers divided by their size, times w.
-void even(const float* x, const float* w, int n, float* o) {
-    const float by = 1 / std::sqrt(squares(x, n) / float(n) + EPS);
+void even(const float* x, const float* w, int n, float eps, float* o) {
+    const float by = 1 / std::sqrt(squares(x, n) / float(n) + eps);
     for (int i = 0; i < n; i += 4) vst1q_f32(o + i, vmulq_n_f32(vmulq_f32(vld1q_f32(x + i), vld1q_f32(w + i)), by));
 }
 
@@ -202,7 +201,7 @@ Flare::Flare(const char* path, const zd_model& m, Pool& pool) : matrix(usable())
     std::memcpy(&h, head.data(), sizeof h);
     const bool second = !std::memcmp(h.magic, "ZDFLARE2", 8);
     need(second || !std::memcmp(h.magic, "ZDFLARE1", 8), "this file does not guess words");
-    more = {.head = 64};
+    more = {.head = 64, .eps = 1e-5f};
     if (second) std::memcpy(&more, head.data() + sizeof h, sizeof more);
     std::memset(head.data() + offsetof(FlareFile, digest), 0, sizeof h.digest);
     uint8_t digest[32];
@@ -217,7 +216,7 @@ Flare::Flare(const char* path, const zd_model& m, Pool& pool) : matrix(usable())
     for (int i = 0; i < h.states; i++) need(h.after[i] >= 0 && h.after[i] + 1 < m.h.layers && (!i || h.after[i] > h.after[i - 1]), DAMAGED);
     need(more.head == 64 || more.head == 128, DAMAGED);
     need(!second || (more.group >= 4 && more.group % 4 == 0 && h.dim % more.group == 0 && h.dim / more.group % 4 == 0 && more.rank > 0 && more.rank % 16 == 0 && more.rank <= 1024 &&
-                     more.vocab == m.h.vocab && more.first > 0 && more.raw > 0),
+                     more.vocab == m.h.vocab && more.first > 0 && more.raw > 0 && (more.next == 0 || more.next == 1) && more.eps > 0 && more.eps < 1),
          DAMAGED);
     void* const p = mmap(nullptr, size_t(h.bytes), PROT_READ, MAP_SHARED, f.f, 0);
     need(p != MAP_FAILED, UNREAD);
@@ -344,7 +343,7 @@ void Flare::learn(Pool& pool, const float16_t* states, const int* position, int 
                 const int n = std::min(2, c - 2 * i);
                 float* const s = state + size_t(2 * i) * all;
                 for (size_t d = 0; d < size_t(n) * all; d += 4) vst1q_f32(s + d, load(states + size_t(from + 2 * i) * all + d));
-                digits(s, n > 1 ? s + all : nullptr, int(all), whole.fit, false, first_code + size_t(2 * i) * all, scale + 2 * i);
+                digits(s, n > 1 ? s + all : nullptr, int(all), whole.fit, 0, first_code + size_t(2 * i) * all, scale + 2 * i);
             });
             pool.run(D / OUTS, [&](int p, int) { multiply(whole, p, x, scale, c, text + p * OUTS, size_t(D), false); }, true);
         }
@@ -365,7 +364,7 @@ void Flare::learn(Pool& pool, const float16_t* states, const int* position, int 
                         vst1q_f32(x[k] + d, v);
                     }
                 }
-                digits(x[0], n > 1 ? x[1] : nullptr, D, layer[size_t(l)].p[STATE].fit, true, code + (size_t(l) * most + size_t(r)) * size_t(D), scale + size_t(l) * most + r);
+                digits(x[0], n > 1 ? x[1] : nullptr, D, layer[size_t(l)].p[STATE].fit, more.eps, code + (size_t(l) * most + size_t(r)) * size_t(D), scale + size_t(l) * most + r);
             }
         });
         pool.run(L * panels / TAKE, [&](int i, int) {
@@ -382,7 +381,7 @@ void Flare::learn(Pool& pool, const float16_t* states, const int* position, int 
                 float16_t* to = records + size_t(from + r) * record() + size_t(l) * size_t(own);
                 for (int j = 0; j < h.kv; j++, to += 2 * K) {
                     alignas(16) float key[128];
-                    even(y + j * K, layer[size_t(l)].key, K, key);
+                    even(y + j * K, layer[size_t(l)].key, K, more.eps, key);
                     rotate(key, turned + r * K, K);
                     for (int d = 0; d < K; d += 4) {
                         save(to + d, vld1q_f32(key + d));
@@ -438,7 +437,7 @@ template <int K> void Flare::look(const Past& past, const Layer& f, int l, int j
     for (int r = 0; r < rows; r++) {
         const float* const y = o.y + r * wide;
         alignas(16) float v[K];
-        even(y + A + j * K, f.key, K, v);
+        even(y + A + j * K, f.key, K, more.eps, v);
         rotate(v, turned + r * K, K);
         for (int d = 0; d < K; d++) own[d * 8 + r] = v[d];
         std::copy_n(y + A + (h.kv + j) * K, K, a.value + ONE + size_t(r) * K);
@@ -446,7 +445,7 @@ template <int K> void Flare::look(const Past& past, const Layer& f, int l, int j
     // Queries, four side by side.
     for (int i = half * cut; i < n; i++) {
         alignas(16) float v[K];
-        even(o.y + i / group * wide + (j * group + i % group) * K, f.ask, K, v);
+        even(o.y + i / group * wide + (j * group + i % group) * K, f.ask, K, more.eps, v);
         rotate(v, turned + i / group * K, K);
         for (int d = 0; d < K; d++) a.query[(i / 4 * K + d) * 4 + i % 4] = v[d];
     }
@@ -528,7 +527,7 @@ void Flare::follow(const float* state, int64_t last, int n, float cap, uint32_t*
     code.resize(size_t(h.dim) * 2);
     alignas(16) float g[1024];
     float scale[2];
-    digits(state, nullptr, h.dim, gate.fit, false, code.data(), scale);
+    digits(state, nullptr, h.dim, gate.fit, 0, code.data(), scale);
     const int8_t* const x = code.data();
     for (int p = 0; p < N / OUTS; p++) multiply(gate, p, &x, scale, 1, g + p * OUTS, OUTS, false);
     for (int i = 0; i < N; i++) g[i] *= float(before.number[last * N + i]) * before.scale[last];
@@ -545,8 +544,9 @@ void Flare::follow(const float* state, int64_t last, int n, float cap, uint32_t*
 }
 
 void Flare::guess(Pool& pool, const Past& past, int at, const float* word, int count, float* out) const {
-    const int K = more.head, D = h.dim, A = h.heads * K, Q = A + 2 * h.kv * K, M = h.hidden, n = count + 1, W = chained() ? 4 * D / more.group : 0;
-    need(count > 0 && n <= h.places, "it does not guess so many words at once");
+    const int K = more.head, D = h.dim, A = h.heads * K, Q = A + 2 * h.kv * K, M = h.hidden, W = chained() ? 4 * D / more.group : 0;
+    const int skip = 1 - more.next, n = count + skip; // the first place that guesses, and all places
+    need(count > 0 && count <= words(), "it does not guess so many words at once");
     thread_local Desk o;
     o.space.share([&](auto next) {
         next(o.x, size_t(n) * size_t(D));
@@ -568,17 +568,17 @@ void Flare::guess(Pool& pool, const Past& past, int at, const float* word, int c
     for (int i = 0; i < SLOTS; i++) bar[i] = past.where[i] >= 0 && past.where[i] < at ? 0 : NEVER;
     for (int i = 0; i < FlareFile::PLACES; i++) bar[SLOTS + i] = i < n ? 0 : NEVER;
     const int8_t* x[FlareFile::PLACES / 2];
-    const auto send = [&](const float* from, const Product& p, bool size) {
+    const auto send = [&](const float* from, const Product& p, bool size) { // size: they are divided by theirs
         for (int r = 0; r < n; r += 2) {
             int8_t* const to = o.code + size_t(r) * size_t(p.inputs);
-            digits(from + r * p.inputs, r + 1 < n ? from + (r + 1) * p.inputs : nullptr, p.inputs, p.fit, size, to, scale + r);
+            digits(from + r * p.inputs, r + 1 < n ? from + (r + 1) * p.inputs : nullptr, p.inputs, p.fit, size ? more.eps : 0, to, scale + r);
             x[r / 2] = to;
         }
     };
     const auto each = [&](int panels, const auto& f) { pool.run(panels, [&](int p, int) { f(p); }, true); };
     // Files of the second kind: the inputs of the heads or of the hidden units, and what they give, are mixed before they go on.
     const auto enter = [&](const Layer& f, int part) {
-        for (int r = 0; r < n; r++) even(o.x + r * D, f.size[part], D, o.side + r * D);
+        for (int r = 0; r < n; r++) even(o.x + r * D, f.size[part], D, more.eps, o.side + r * D);
         send(o.side, f.p[OWN + part], false);
         each(W / OUTS, [&, to = o.own](int p) { multiply(f.p[OWN + part], p, x, scale, n, to + p * OUTS, size_t(W), false); });
         blend(o.side, f.share[part], o.own, n, o.side, false);
@@ -614,9 +614,9 @@ void Flare::guess(Pool& pool, const Past& past, int at, const float* word, int c
         each(D / OUTS, [&, to = W ? o.side : o.x](int p) { multiply(f.p[DOWN], p, x, scale, n, to + p * OUTS, size_t(D), !W); });
         if (W) leave(f, 1);
     }
-    for (int r = 1; r < n; r++) {
-        float *const v = W ? o.side : out + (r - 1) * D, *const to = out + (r - 1) * D;
-        even(o.x + r * D, end, D, v);
+    for (int r = skip; r < n; r++) {
+        float *const to = out + (r - skip) * D, *const v = W ? o.side : to;
+        even(o.x + r * D, end, D, more.eps, v);
         for (int d = 0; W && d < D; d++) to[d] = v[spot[d]];
     }
 }

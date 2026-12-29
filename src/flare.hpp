@@ -1,7 +1,7 @@
-// Guesses for several next words at once, for gpt-oss-20b and Muse Glimmer 1.5.
+// Guesses for several next words at once, for gpt-oss-20b, Muse Glimmer 1.5 and MiniCPM 5.
 //
-// A file beside the model has a small network (DFlare, see docs/scout.md and large/flare.py, or DFlash 2, see large/flash.py). It gets the
-// last word and some empty places after it, and fills all of them in one go. What it knows of the text comes from the model: every layer of it has keys and
+// A file beside the model has a small network (DFlare, see docs/scout.md and large/flare.py, DFlash 2, see large/flash.py, or DSpark, see
+// large/spark.py). It gets the last word and some empty places after it, and fills all of them in one go. What it knows of the text comes from the model: every layer of it has keys and
 // values, made from the states that a word had after some of the model's layers. A conversation keeps those of its first and of its
 // last words. The weights have 4 bits. What comes out are states for the same table of words. They are only guesses, so nothing here
 // has to be exact: the model checks every one.
@@ -24,7 +24,7 @@ class Pool;
 //   For every layer: what queries and keys are multiplied with [2][64], then its products, see Product.
 struct FlareFile {
     static constexpr int HEAD = 4096, CHECKS = 512, PIECE = 1 << 20, STATES = 16, PLACES = 8;
-    char magic[8];           // ZDFLARE1, or ZDFLARE2 if it is a DFlash 2 network, see FlashFile
+    char magic[8];           // ZDFLARE1, or ZDFLARE2 if it is a DFlash 2 or a DSpark network, see FlashFile
     int64_t bytes;           // of the file
     int32_t dim, heads, kv, hidden, layers;
     int32_t places;          // the last word and the empty ones
@@ -48,6 +48,7 @@ static_assert(sizeof(FlareFile) == 240);
 //   For every layer: what queries and keys are multiplied with [2][head]; what the states are multiplied with before the heads and before
 //   the hidden units [2][dim]; the usual shares of a place and of the one before it, before and after the heads [2][2][dim], and the same
 //   for the hidden units; then its products as above, and those that say how much more or less these shares are: 4 for `group` numbers.
+// A DSpark network mixes no places, so there a place counts with 1 and the one before it with 0, and all numbers of a pair count alike.
 struct FlashFile {
     int32_t head;    // numbers of a head
     int32_t group;   // numbers of a state that are mixed in the same way
@@ -55,7 +56,8 @@ struct FlashFile {
     int32_t vocab;   // words there
     float first;     // the vector of the last word is multiplied with this
     float raw;       // the network means the scores of the model times this, without their limit
-    int32_t rest[2]; // zeros
+    int32_t next;    // 1: every place guesses the word after it, that of the last word too. 0: the empty places guess what belongs there
+    float eps;       // is added to the mean square of numbers before they are divided by their size
 };
 static_assert(sizeof(FlashFile) == 32);
 
@@ -84,7 +86,7 @@ public:
     Flare& operator=(const Flare&) = delete;
 
     FlareFile h;
-    FlashFile more; // files of the first kind: head is 64, the others are 0
+    FlashFile more; // files of the first kind: head is 64, eps is set, and the others are 0
 
     // Is there such a network in this file?
     static bool known(const char* path);
@@ -94,6 +96,7 @@ public:
             if (h.after[i] == number) return i;
         return -1;
     }
+    int words() const { return h.places - 1 + more.next; }                                       // that it guesses at once
     size_t record() const { return size_t(h.layers) * size_t(h.kv) * 2 * size_t(more.head); } // numbers that a conversation keeps of a word
 
     // Their records, from the states of the words at these positions [rows][states][dim].
@@ -101,7 +104,7 @@ public:
     void put(Past&, int position, const float16_t* record) const;
     // For a conversation that comes from a file, so nobody has seen the states of its words. Every chat begins with the same ones.
     void greet(std::unique_ptr<Past>&, const std::vector<int32_t>& word) const;
-    // The states for the `count` places after a word, `count` < places. word: what the table of the model says about it [dim]. It has the
+    // The states for the `count` words after a word, not more than words(). word: what the table of the model says about it [dim]. It has the
     // position `at`, and the conversation has those before it.
     void guess(Pool&, const Past&, int at, const float* word, int count, float* out) const;
     // Files of the second kind: the n best words of a place with this state, and their scores with the limit `cap` (0: none), become those that

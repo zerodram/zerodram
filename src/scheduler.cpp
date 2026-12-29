@@ -743,7 +743,7 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
     size_t rows = 0, row = 0;
     for (const Plan& p : plan) {
         p.s->idea.clear();
-        const int count = std::min({p.most, p.deep, f.places - 1});
+        const int count = std::min({p.most, p.deep, m->flare->words()});
         if (count < 1 || (p.s->rest && p.s->rest--)) continue;
         on.push_back({p.s, count});
         rows += size_t(count);

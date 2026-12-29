@@ -27,6 +27,8 @@ FIRST, LAST = flare.FIRST, flare.LAST
 class Net:
     """The network. source: see Source in glimmer.py. The weights keep their 16 bits, a product has single precision. It is exact until `rounded` has
     another version of it: see `round_off`."""
+    skip = 1  # places that guess nothing: that of the last word
+    fixed = ()  # products that are not rounded here
 
     def __init__(self, source):
         c, o = source.config, source.config['dflash_config']
@@ -239,7 +241,7 @@ def write(path, model, net, empty, spot, size, first, raw, vocab, places=8, hell
         data += [f(net.t[p + f'{n}_conv.base_kernel']) for n in ('attention', 'mlp')]
         for i, x in enumerate(names):
             data += flare.product(net.rounded[x[0]], w('hidden_norm') if i == 0 else 1, i == 3)
-    more = struct.pack('<4i2f2i', net.HD, net.group, len(net.t['candidate_selector.predecessor_codebook'][0]), vocab, first, raw, 0, 0)
+    more = struct.pack('<4i2fif', net.HD, net.group, len(net.t['candidate_selector.predecessor_codebook'][0]), vocab, first, raw, 1 - net.skip, net.eps)
     flare.save(path, model, data, (D, net.H, net.G, net.M, net.count, places), net.after, 1., sure, b'ZDFLARE2', more, 2 * flare.PIECE)
 
 
@@ -279,17 +281,18 @@ def fit(net, texts, rows, places, h):
     log(f'{net.WHOLE[0]:45s} {lost:.4f} of the result is wrong')
 
     def before(names, x):
-        net.rounded[names[0]], lost = round_off(net.weights(names), moments(x))
-        log(f'{names[0]:45s} {lost:.4f} of the result is wrong')
+        if names[0] not in net.fixed:
+            net.rounded[names[0]], lost = round_off(net.weights(names), moments(x))
+            log(f'{names[0]:45s} {lost:.4f} of the result is wrong')
     known = [net.text(texts.state(i).float()) for i in rows]
-    out = net.run(known, places, h, near, before)[:, 1:]
+    out = net.run(known, places, h, near, before)[:, net.skip:]
     before(net.GATE, out)
 
 
 def judge(net, texts, rows, places, h, head):
     """How often the guesses are what the text has, up to every place. Returns the numbers for the chance of a guess: see SURE in flare.py."""
-    k, known = h.shape[1] - 1, [net.text(texts.state(i).float()) for i in rows]
-    out = net.run(known, places, h, near)[:, 1:]
+    k, known = h.shape[1] - net.skip, [net.text(texts.state(i).float()) for i in rows]
+    out = net.run(known, places, h, near)[:, net.skip:]
     score, word = (x.view(len(places), k, -1) for x in net.likely(out.flatten(0, 1), head))
     ids, gate = texts.ids[rows].to(dev), net.times(net.GATE, out)
     a, b = (net.t[f'candidate_selector.{n}_codebook'].to(dev).float() for n in ('predecessor', 'successor'))
