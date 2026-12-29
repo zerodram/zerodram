@@ -72,7 +72,8 @@ class Compressor(unittest.TestCase):
                     states = s.append(text[:after], states=after)[1].reshape(after, 2, 128)[:, :, back]
                     last = table[text[after]]
                     h = torch.tensor(np.stack([last / np.sqrt((last * last).mean()) * x['first']] + [table[5]] * 7), dtype=torch.float)
-                    want = net.run([net.text(torch.tensor(states).flatten(1))], [(0, after)], h[None])[0, 1:]
+                    known = net.text(torch.tensor(states).flatten(1).to(flash.dev))
+                    want = net.run([known], [(0, after)], h[None].to(flash.dev))[0, 1:].cpu()
                     got = torch.tensor(s.ahead(text[after], 7)[:, back] / x['size'][back])
                 far.append(((got - want).square().sum(1) / want.square().sum(1)).sqrt())
                 print('text', i, 'far', *(f'{v:.3f}' for v in far[-1]))
