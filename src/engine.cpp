@@ -6,6 +6,7 @@
 #include "sweep.hpp"
 #include "whole.hpp"
 #include "sha.hpp"
+#include <sys/file.h>
 #include <sys/stat.h>
 #if defined(__APPLE__)
 #include <mach/mach.h>
@@ -103,6 +104,9 @@ Scratch::Scratch(const Header& h, int threads) : pool(threads) {
 
 zd_model::zd_model() = default;
 zd_model::~zd_model() { shape = nullptr; } // the store has lent it memory
+zd_model::Claim::~Claim() {
+    if (f >= 0) ::close(f);
+}
 
 zd_session::zd_session(zd_model* model, int c) : m(model), limit(c), cap((c + R - 1) / R * R) {
     if (m->card) {
@@ -469,6 +473,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     struct stat s;
     need(f.n >= 0, "cannot open the weight file");
+    if ((claim.f = ::open(path, O_RDONLY | O_CLOEXEC)) >= 0) flock(claim.f, LOCK_SH | LOCK_NB);
     alignas(64) uint8_t top[HEAD];
     need(!fstat(f.n, &s) && S_ISREG(s.st_mode) && s.st_size >= HEAD && pread(f.n, top, HEAD, 0) == HEAD,
          "cannot read the weight file");

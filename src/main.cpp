@@ -777,6 +777,7 @@ int server(Arguments& a) {
             stopped = true;
         }).detach();
     serve(std::move(h), a.settings, a.site, library, stopped);
+    leave(folder);
     return 0;
 }
 } // namespace

@@ -400,6 +400,7 @@ public:
             old->close();
         }
         if (between) between();
+        if (next.model.empty()) leave(library.folder);
         std::unique_ptr<Host> h = next.model.empty() ? nullptr : open(next);
         const bool good = h || next.model.empty();
         if (!good && old) h = open(settings);

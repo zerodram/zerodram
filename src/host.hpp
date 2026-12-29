@@ -41,6 +41,11 @@ struct Host {
     std::unique_ptr<Scheduler> scheduler;
 };
 
+// The pages of the models in this folder leave the memory of the system, but not those of files that are open or named here. The system keeps
+// the pages of a file that was closed, and cannot know that nobody wants them any more: for a program that needs memory it would first pack
+// more of the others.
+void leave(const std::string& folder, const std::vector<std::string>& except = {});
+
 // Memory of this computer, 0 if it is not known.
 int64_t installed();
 // The memory that this process has now and the most so far, with the pages of the weight file that it keeps there. Not the

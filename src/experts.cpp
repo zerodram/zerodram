@@ -264,6 +264,8 @@ void Store::clear(int tokens, bool more) {
     weigh();
     use.fade(tokens);
     steady.fade(tokens);
+    polite = false;
+    packed = -1;
     breathe();
     busy = true;
     if (crowd) work.notify_all();
@@ -380,19 +382,52 @@ size_t Store::pressure(Clock::time_point now, const Neighbours& others) {
     return more * size_t(PAGE) >= size_t(taken) / 4 ? 1 : std::min(whole / 8, size_t(4 * taken) / size_t(PAGE));
 }
 
+void Store::shrink(size_t to) {
+    away += all - to;
+    all = to;
+    most = int(all / width) - READERS;
+    filled = usual.size();
+    for (size_t i = idle.size(); i-- && used > all;) empty(idle[i]);
+    while (used > all) {
+        const int id = worst();
+        if (id < 0) break;
+        evict(id);
+        empty(idle.back());
+    }
+    work.notify_one(); // see leave()
+}
+
+// While nobody waits for an answer, the other programs come first. When they need memory, the system takes pages of this buffer only together
+// with more of theirs, which it packs. So a part of the buffer leaves as soon as this begins, but at most half of it. True: it has happened.
+bool Store::yield(Clock::time_point now) {
+    if (busy || now - ended < REST || now < glance) return false;
+    glance = now + STEP;
+    const int64_t sum = (grand() ? neighbours().packed : 0) + feigned.load(std::memory_order_relaxed), fresh = packed < 0 ? 0 : sum - packed;
+    const size_t more = used - std::min(used, had), own = std::min(all, used), least = std::max(stays(TALKS), mine() / 2);
+    packed = sum;
+    had = used;
+    // While the buffer grows, it may be the reason.
+    if (own <= least || fresh <= int64_t(16 << 20) + int64_t(4 * more) * PAGE) return false;
+    shrink(own - std::min(own - least, std::max((all + away) / 32, size_t(4 * fresh) / size_t(PAGE))));
+    polite = true;
+    calm = now;
+    seen = -1;
+    return true;
+}
+
 // A system without free memory packs pages of its programs, and takes many of this buffer, as most experts are rarely
 // used. They hardly get smaller, and it takes longer to unpack them than to read them again. So the buffer gives some back
 // when this happens. After a quiet time it grows again in small steps, up to the limit. Called with the lock. A pass relies on
 // fit(), so as long as there is one the buffer only grows, and what the system wants waits for its end.
 void Store::breathe() {
     const auto now = Store::now();
-    if (now < look) return;
+    if (yield(now) || now < look) return;
     look = now + STEP;
     const Neighbours others = grand() ? neighbours() : Neighbours{};
-    const auto [had, then, size] = std::tuple(seen, since, before);
+    const auto [last, then, size] = std::tuple(seen, since, before);
     if (const size_t n = pressure(now, others)) {
         if (busy) {
-            seen = had, since = then, before = size;
+            seen = last, since = then, before = size;
             look = now + std::chrono::seconds(1);
             return;
         }
@@ -402,20 +437,6 @@ void Store::breathe() {
         // What the system takes until it notices does not count.
         look = now + std::chrono::milliseconds(base ? 1000 : 250);
         seen = -1;
-        const auto shrink = [&](size_t to) {
-            away += all - to;
-            all = to;
-            most = int(all / width) - READERS;
-            filled = usual.size();
-            for (size_t i = idle.size(); i-- && used > all;) empty(idle[i]);
-            while (used > all) {
-                const int id = worst();
-                if (id < 0) break;
-                evict(id);
-                empty(idle.back());
-            }
-            work.notify_one(); // see leave()
-        };
         const bool easy = all > mine();
         if (easy) shrink(mine()); // first of all what it has only as long as nobody needs it
         if (held) { // and the system may take pages that were held
@@ -435,7 +456,8 @@ void Store::breathe() {
     const int64_t room = others.known ? others.room : unused();
     const size_t step = (all + away) / 24 + 1, free = wider && now - calm > std::chrono::seconds(2) ? size_t(std::max<int64_t>(room, 0)) / size_t(2 * PAGE) : 0;
     const size_t own = wider ? (base ? used - std::min(used, held) : 0) : step;
-    if (free < step && ((wider && all >= goal) || now - calm <= patience || (others.known && others.files - int64_t(own) * PAGE < others.least))) return;
+    const bool still = polite || (!busy && now - ended > std::chrono::minutes(1)); // the others need it more
+    if (free < step && ((wider && all >= goal) || still || now - calm <= patience || (others.known && others.files - int64_t(own) * PAGE < others.least))) return;
     if (wider) {
         const size_t n = std::min(away, std::max(step, free));
         all += n;
@@ -884,21 +906,22 @@ bool Store::next(int& id, bool& extra) {
         later.clear();
     }
     if (crowd && ahead(id)) return true;
-    while (!filling && !wanted.empty()) {
+    const bool more = filling < (busy ? 1 : READERS);
+    while (more && !wanted.empty()) {
         id = wanted.back();
         wanted.pop_back();
         if (entry[size_t(id)].state != OUT) continue;
-        if (reserve(id, IDLE)) return extra = filling = true;
+        if (reserve(id, IDLE)) return ++filling, extra = true;
         wanted.clear();
     }
-    while (!filling && filled < usual.size()) {
+    while (more && filled < usual.size()) {
         id = usual[filled++];
         if (entry[size_t(id)].state != OUT) continue;
         if (source && !source->has(id)) { // it will come: the reader looks again after a second
             filled--;
             break;
         }
-        if (reserve(id, NOBODY)) return extra = filling = true;
+        if (reserve(id, NOBODY)) return ++filling, extra = true;
         filled = usual.size();
     }
     return false;
@@ -926,7 +949,8 @@ void Store::read(Desk& own) {
                 }
                 leave(g);
                 if (found) break;
-                work.wait_for(g, std::chrono::seconds(1));
+                // In a pause it looks more often whether other programs need memory.
+                work.wait_for(g, std::chrono::milliseconds(!busy && grand() && &own == desk[0].get() ? 250 : 1000));
             }
         } catch (...) { // no memory
             failed = true;
@@ -982,7 +1006,7 @@ void Store::read(Desk& own) {
             reads.fetch_add(1, std::memory_order_relaxed);
             moved.fetch_add(f.bytes, std::memory_order_relaxed);
         }
-        if (extra) filling = false;
+        if (extra) filling--;
         if (!holds) loose(id);
         if (ok) {
             e.good = true;
