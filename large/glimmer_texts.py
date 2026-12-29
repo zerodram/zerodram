@@ -130,6 +130,20 @@ def passages():
         yield f'public {name}', np.concatenate([rows, np.resize(rest, (count, LENGTH - FULL))], 1)
 
 
+def pieces(x):
+    """A number for every 24 tokens in a row, 0 where a message begins or ends."""
+    names = np.pad(x >= BEGIN, ((0, 0), (1, 0))).cumsum(1)
+    return np.where(names[:, 24:] > names[:, :-24], np.uint64(0), grams(x))
+
+
+def fronts():
+    """What stands in front of all conversations, and what the tasks for the shell have in common."""
+    tools = json.loads(next(table('Satgoy152/Muse-Glimmer-SWE-Gym-2k/train/train-*', ['tools']))['tools'])
+    known = [pieces(np.array([x])) for n, s in SYSTEM.items() for x in (s, template(n, [dict(role='user', content='?')], tools=tools))]
+    tasks, often = np.unique(np.concatenate([np.unique(pieces(np.array([x]))) for x in itertools.islice(agents(0, 400), 4)]), return_counts=True)
+    return np.concatenate([[np.uint64(0)], *(x.ravel() for x in known), tasks[often > 1]])
+
+
 def main():
     italian = ['Italian']
     tests = dict(own=(own(rng.permutation(np.linspace(.01, .99, 24)), 1), MOST), agent=(agents(1500, 25), MOST), world=(world(0), MOST),
@@ -143,13 +157,16 @@ def main():
     for name, (docs, share) in samples.items():
         train.append(pack(docs, round(ROWS * share)))
         log('samples', name, train[-1].shape, repr(tok.decode(train[-1][1, :30])))
-    names, test, train = np.array([name for name, rows in test for _ in rows]), np.concatenate([rows for _, rows in test]), np.concatenate(train)
-    # what stands in front of all conversations does not count
-    common = [grams(np.array([s])) for s in SYSTEM.values()] + [np.intersect1d(*(grams(np.array([x])) for x in itertools.islice(agents(0, 700), 2)))]
-    clean = ~np.isin(grams(train), np.setdiff1d(grams(test), np.concatenate([x.ravel() for x in common]))).any(1)
-    train = rng.permutation(train[clean])
+    names, test = np.array([name for name, rows in test for _ in rows]), np.concatenate([rows for _, rows in test])
+    same, left = np.setdiff1d(pieces(test), fronts()), []
+    for name, rows in zip(samples, train):
+        found = np.isin(pieces(rows), same)
+        left.append(rows[~found.any(1)])
+        example = tok.decode(rows[np.unravel_index(found.argmax(), found.shape)[0]][found.argmax() % found.shape[1]:][:24])
+        log(f'{name}: {len(rows) - len(left[-1])} of {len(rows)} samples have something in common with a test', repr(example) * bool(found.any()))
+    train = rng.permutation(np.concatenate(left))
     np.savez(sys.argv[2], train=train, test=test, names=names)
-    log(f'{(~clean).sum()} samples had something in common with a test, {len(train)} are left')
+    log(len(train), 'samples are left')
 
 
 if __name__ == '__main__':
