@@ -950,7 +950,7 @@ struct Decoder {
 
     // chunk() for an expert of a guest.
     void visit(int id, const uint8_t* at, const User* u, int c, Arena& a) {
-        if (c > FEW || (m.flags & ZD_SCALAR)) {
+        if (c > FEW) {
             visits(id, at, u, c, a);
             return;
         }
@@ -1815,7 +1815,7 @@ struct Decoder {
     // Room for the rows. Called after every change of them.
     void count() {
         n = int(line.size());
-        direct = n <= FEW && !(m.flags & ZD_SCALAR);
+        direct = n <= FEW && (guest || !(m.flags & ZD_SCALAR)); // blocks of guests have only one way
         range.resize(size_t(n));
         scale.resize(size_t(n));
         shift.resize(size_t(n));
