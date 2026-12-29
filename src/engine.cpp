@@ -928,7 +928,9 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
                 if (!sight(int(i)) == all) place[i] = std::exchange(segment, segment + widths[i]);
             if (all) lasting = segment;
         }
-        for (const size_t n : widths) most = usual = std::max(most, n);
+        most = 0;
+        for (const size_t n : widths) most = std::max(most, n);
+        usual = most;
     }
     if (deep4) shape.reset(new PastShape(*this));
     if (mixed) shape.reset(new FlowShape(*this, threads));
