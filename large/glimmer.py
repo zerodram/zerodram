@@ -499,7 +499,7 @@ class Words:
         """As it will be read [tokens, D], in the order of the file."""
         q, out = np.load(self.path, mmap_mode='r'), torch.empty(len(self.order), len(self.a), dtype=kind, device=dev)
         for t in chunks(len(self.order), 8192):
-            w = torch.from_numpy(np.ascontiguousarray(q[:, t])).to(dev).float()
+            w = torch.from_numpy(q[:, t].copy()).to(dev).float()
             out[self.order[t]] = (w * (.25 * self.a)[:, None] * self.c[t]).T.to(kind)
         return out
 

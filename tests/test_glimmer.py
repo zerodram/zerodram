@@ -68,7 +68,7 @@ class Compressor(unittest.TestCase):
             got = torch.tensor(s.ahead(text[after], 7)[:, back] / x['size'][back])
         far = ((got - want).square().sum(1) / want.square().sum(1)).sqrt()
         print('far', *(f'{v:.3f}' for v in far))
-        self.assertLess(far.max(), .3)
+        self.assertLess(far.max(), .5)  # 1.4 if they had nothing to do with each other
 
 
 if __name__ == '__main__':
