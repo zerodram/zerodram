@@ -33,9 +33,9 @@ def log(*a):
 
 def table(m, step=64):
     """The rows of the token table as the engine sees them [vocab, dim]."""
-    W = np.empty((m.vocab, m.dim), 'f')
+    W, small = np.empty((m.vocab, m.dim), 'f'), 2.**-10  # some models have a limit for the scores, which small ones do not feel
     for i in range(0, m.dim, step):
-        W[:, i:i + step] = m.scores(np.eye(m.dim, dtype='f')[i:i + step]).T
+        W[:, i:i + step] = m.scores(np.eye(m.dim, dtype='f')[i:i + step] * small).T / small
     return W
 
 

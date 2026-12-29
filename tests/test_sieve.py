@@ -128,6 +128,20 @@ class Sieve(unittest.TestCase):
             self.assertLess(states_, .05)
             self.assertLess(chance, 1e-3)
 
+    def test_limited_scores(self):
+        """A model that lets no score grow above a limit: the file is made from its table as it is without it, and the scores have it."""
+        a, b = (self.folder / f'limit.{x}' for x in ('zdram', 'sieve'))
+        synthetic.large(a, seed=4, experts=0, heads=16, ways=synthetic.GATED | synthetic.CLOSED, window=40, muse=dict(least=1e-8, cap=3., free=4))
+        with zd.Model(a, 2) as m:
+            H = states(m, 1, 300)
+            self.assertLess(np.abs(3 * np.tanh(H @ tool.table(m).T / 3) - m.scores(H)).max(), 1e-3)
+            make(b, a, m, H, **ALL)
+            want = [m.select(H[:n], k, False) for n in (1, 3, 17) for k in (1, 40)]
+            m.sieve(b)
+            for x, y in zip([m.select(H[:n], k, False) for n in (1, 3, 17) for k in (1, 40)], want):
+                self.assertTrue(same(x[0], y[0]) and same(x[1], y[1]))
+            self.assertLess(max(y[1].max() for y in want), 3)
+
     def test_scout(self):
         """A network that guesses for the model finds its words with the same file. It knows only some of them, by nearly the same rows."""
         a, b, c = (self.folder / f'guess.{x}' for x in ('zdram', 'sieve', 'scout'))
