@@ -1,9 +1,9 @@
 #!/bin/bash
 # MiniCPM5-15B-A2.5B on a free graphics card, from nothing to its three files. Every step is left out if its result is there.
 #   (KEEP=NAME/work UNTIL=card bash /content/lab/v390/mini/all.sh > /content/w/mini.log 2>&1 &)
-# KEEP, UNTIL: see keep.sh. STEP: the harm that a rounding may do, less makes a larger file. ROWS: texts for the rounding. SEEN: texts for the statistics.
+# On Kaggle: see place.sh. KEEP, UNTIL: see keep.sh. STEP: the harm that a rounding may do, less makes a larger file. ROWS: texts for the rounding. SEEN: texts for the statistics.
 set -e
-W=${W:-/content/w/mini} M=${M:-openbmb/MiniCPM5-15B-A2.5B} STEP=${STEP:-3.2e-6} ROWS=${ROWS:-256} SEEN=${SEEN:-64} O=/content/original L=$(cd $(dirname $0)/.. && pwd)
+L=$(cd $(dirname $0)/.. && pwd); . $L/place.sh; W=${W:-$ROOT/w/mini} M=${M:-openbmb/MiniCPM5-15B-A2.5B} STEP=${STEP:-3.2e-6} ROWS=${ROWS:-256} SEEN=${SEEN:-64} O=${O:-$ROOT/original}
 mkdir -p $W; . $L/keep.sh; . $L/start.sh
 begin test_minicpm.Compressor 'KL\|scores\|^OK'
 back; cd $Z/large

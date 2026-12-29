@@ -1,12 +1,13 @@
 # start.sh: for the scripts all.sh, which read it. The sources, the library and a test of the whole way with a small model. A machine with two slow processors compiles for eight minutes, so this happens in the background while the graphics card works on
 # the texts and the statistics, which need no library. W: the folder of the work, L: the folder of these scripts
-Z=${Z:-/content/z} B=${B:-/content/b} BRANCH=${BRANCH:-mini} R=https://github.com/zerodram/zerodram
+Z=${Z:-$ROOT/z} B=${B:-$ROOT/b} BRANCH=${BRANCH:-mini} R=https://github.com/zerodram/zerodram
 begin() {  # TEST FILTER
-  step sources; [ -d $Z ] && git -C $Z pull -q || git clone -q --depth 1 -b $BRANCH $R $Z
+  step sources; mkdir -p $B; (flock 8; [ -d $Z ] && git -C $Z pull -q || git clone -q --depth 1 -b $BRANCH $R $Z) 8> $B/sources.lock
   export PYTHONPATH=$Z/python:$Z/tests ZERODRAM_LIBRARY=$B/libzerodram.so ZERODRAM_PROGRAM=$B/zerodram LARGE=$Z/large SMALL="$1" SHOWN="$2"
   python3 -c 'import safetensors, transformers' 2> /dev/null || pip install -q safetensors transformers
-  nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true; free -g | sed -n 2p; df -h /content | tail -1
-  (set -e; [ -f $B/ready ] || { cd $Z; nice ./build.sh $B > $W/build.log 2>&1; touch $B/ready; step "the library is ready"; }
+  command -v nvcc > /dev/null || { step "no compiler for the card, so one is installed"; (apt-get update && apt-get install -y nvidia-cuda-toolkit) > $W/nvcc.log 2>&1 || tail -3 $W/nvcc.log; }
+  nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true; free -g | sed -n 2p; df -h $ROOT | tail -1
+  (set -e; exec 7> $B/build.lock; flock 7; [ -f $B/ready ] || { cd $Z; nice ./build.sh $B > $W/build.log 2>&1; touch $B/ready; step "the library is ready"; }; exec 7>&-
    [ -f $B/tested-$SMALL ] || { cd $Z/tests; nice python3 -W ignore -m unittest $SMALL > $W/test.log 2>&1; touch $B/tested-$SMALL; step "the test has passed"; }) & made=$!
 }
 made() {  # waits for both. What went wrong is shown, and nothing goes on

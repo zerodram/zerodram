@@ -1,9 +1,9 @@
 #!/bin/bash
 # Muse Glimmer 1.5 on a free graphics card, from nothing to its three files. Every step is left out if its result is there, so it can be started again after an interruption.
 #   (KEEP=NAME/work UNTIL=card bash /content/lab/v390/muse/all.sh > /content/w/muse.log 2>&1 &)
-# KEEP, UNTIL: see keep.sh. SIZE: GB of the file. ROWS: texts for the rounding. The layers of the original come from huggingface.co one after the other, twice.
+# On Kaggle: see place.sh. KEEP, UNTIL: see keep.sh. SIZE: GB of the file. ROWS: texts for the rounding. The layers of the original come from huggingface.co one after the other, twice.
 set -e
-W=${W:-/content/w/muse} M=${M:-meta-models/Muse-Glimmer-1.5-30B} SIZE=${SIZE:-8.7} ROWS=${ROWS:-256} L=$(cd $(dirname $0)/.. && pwd)
+L=$(cd $(dirname $0)/.. && pwd); . $L/place.sh; W=${W:-$ROOT/w/muse} M=${M:-meta-models/Muse-Glimmer-1.5-30B} SIZE=${SIZE:-8.7} ROWS=${ROWS:-256}
 mkdir -p $W; . $L/keep.sh; . $L/start.sh
 begin test_glimmer 'KL\|^far\|^OK'
 back; cd $Z/large
