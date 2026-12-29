@@ -119,8 +119,9 @@ class Net:
                 return self.times(join, out.flatten(-2), before)
 
             def units(x):
-                g, u = self.times(gates, x, before).chunk(2, -1)
-                return self.times(down, torch.nn.functional.silu(g) * u, before)
+                x = self.times(gates, x, before)
+                x = torch.nn.functional.silu(x[..., :self.M]).mul_(x[..., self.M:])  # both halves leave the card before the next product is rounded
+                return self.times(down, x, before)
             h = h + part('input_layernorm', first, attend)
             h = h + part('post_attention_layernorm', second, units)
         return self.even(h, 'norm')
