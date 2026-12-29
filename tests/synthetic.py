@@ -72,7 +72,8 @@ def harmonic(path, rng, vocab=1024, more=(), muse=False):
     way = '<|message|>', *'xy', *more, '<|eom|>' if muse else '<|end|>', '<|start|>', 'assistant', *(() if muse else ('<|channel|>',)), *head
     after, way = np.arange(vocab), [number[x] for x in way]
     after[way] = np.roll(way, -1)
-    large(path, seed=int(rng.integers(99)), layers=1, experts=0, calm=True, after=after, vocab=vocab,
+    # The first message for Muse Glimmer is long, and every letter is a token here
+    large(path, seed=int(rng.integers(99)), layers=1, experts=0, calm=True, after=after, vocab=vocab, positions=1024 if muse else 512,
           text=named(texts, merges, names, frames=glimmer() if muse else harmony(), rules=4))
     return number
 

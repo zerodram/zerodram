@@ -32,8 +32,8 @@ def original(folder, seed=0, D=128, H=32, G=2, hd=64, M=192, L=5, V=544):
     for i in range(L):
         for n, a, b in ('q', H * hd, D), ('k', G * hd, D), ('v', G * hd, D), ('gate', H * hd, D), ('o', D, H * hd), ('g', M, D), ('u', M, D), ('d', D, M):
             put(f'{muse.LAYER}{i}.{muse.MATRICES[n]}.weight', noise(1 / b**.5, a, b))
-        for n in muse.NORMS.values():
-            put(f'{muse.LAYER}{i}.{n}.weight', noise(.3, D))
+        for n, name in muse.NORMS.items():  # what a layer adds is smaller than what it gets, or small errors become large ones
+            put(f'{muse.LAYER}{i}.{name}.weight', noise(.3, D) - .7 * (n in ('c1', 'c2')))
     put(muse.TOP + 'norm.weight', np.exp(noise(.3, D)))
     put(muse.TOP + 'embed_tokens.weight', noise(.02, V, D))
     put('lm_head.weight', noise(3, V, D))

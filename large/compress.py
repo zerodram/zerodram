@@ -22,12 +22,13 @@ import torch.nn.functional as F
 from safetensors import safe_open
 
 import zerodram as zd
+from zerodram.core import library
 from zerodram.large import speeds
 
 torch.set_grad_enabled(False)
 torch.backends.cuda.matmul.allow_tf32 = False
 HERE = os.path.dirname(os.path.abspath(__file__))
-dev = 'cuda'
+dev = 'cuda' if torch.cuda.is_available() else 'cpu'  # a processor is enough for the small models of tests
 
 
 def careful(f):
@@ -555,9 +556,22 @@ def kernel():
 ROWS, lib = 64, None
 
 
+def settled(W, U, a, c, lam):
+    """What `rounded` does, on a processor. No block is empty."""
+    out, (E, k, n) = [], W.shape
+    for w, u, x, y in zip(W, U, a.expand(E, k), c.expand(E, n)):
+        w, u, y = (np.ascontiguousarray(z.numpy(), 'f') for z in (w / x[:, None], u / x, y / 4))
+        q, kind = np.empty((k, n), 'i2'), np.empty((k // 4, n // 32), 'u1')
+        library().zd_settle(w.ctypes.data, k, n, u.ctypes.data, y.ctypes.data, 3.83 * lam, 2, 12, 0, 2, q.ctypes.data, kind.ctypes.data)
+        out.append((torch.from_numpy(q), torch.from_numpy(kind)))
+    return tuple(torch.stack(x) for x in zip(*out))
+
+
 @careful
 def rounded(W, U, a, c, lam=.5, block=8.):
     """W [E, k, n] ~ q/4*a*c, see round.cu. U [E, k, k], a [E, k], c [E, n]. W is used up. Returns q and the formats."""
+    if dev == 'cpu':
+        return settled(W, U, a, c, lam)
     global lib
     lib = lib or kernel()
     E, k, n = W.shape

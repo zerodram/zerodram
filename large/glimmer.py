@@ -713,7 +713,7 @@ def run(source, train, test, kinds, o):
     rate, total = Rate(S, net.count, room - first.bits - second.bits), {}
     for i, L in load(source, net, range(net.count)):
         tick, s, step = time.time(), stats.layer(i), rate.step(i)
-        torch.cuda.reset_peak_memory_stats()
+        torch.cuda.reset_peak_memory_stats() if dev == 'cuda' else None
         L.reorder(net, resid, s['value'], s['hidden'])
         record, bits = press(net, L, s, width[i], X, Y, samples, step, o)
         rate.done(i, step, bits)
