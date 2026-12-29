@@ -331,6 +331,7 @@ int icon(NSString* folder) {
     NSString* const what = m.body;
     if ([what isEqual:@"folder"]) return [self folder:nil];
     if ([what isEqual:@"gguf"]) return [self gguf:nil];
+    if ([what hasPrefix:@"pdf "]) return [self print:[what substringFromIndex:4]];
     if ([what isEqual:@"drag"] && NSApp.currentEvent) return [window performWindowDragWithEvent:NSApp.currentEvent];
     if ([what isEqual:@"zoom"]) {
         NSString* const wish = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"];
@@ -431,6 +432,27 @@ int icon(NSString* folder) {
                   if (r == NSModalResponseOK) [NSFileManager.defaultManager removeItemAtURL:s.URL error:nil]; // the panel has asked
                   done(r == NSModalResponseOK ? s.URL : nil);
               }];
+}
+// The page shows nothing but a document now, see paper() there, and it becomes a file.
+- (void)print:(NSString*)name {
+    void (^const make)(NSURL*) = ^(NSURL* url) {
+        NSPrintInfo* const info = [[NSPrintInfo alloc] initWithDictionary:@{NSPrintJobDisposition: NSPrintSaveJob, NSPrintJobSavingURL: url}];
+        info.topMargin = info.bottomMargin = 52;
+        info.leftMargin = info.rightMargin = 48;
+        info.horizontallyCentered = info.verticallyCentered = NO;
+        NSPrintOperation* const o = [view printOperationWithPrintInfo:info];
+        o.showsPrintPanel = o.showsProgressPanel = NO;
+        o.view.frame = NSMakeRect(0, 0, info.paperSize.width, info.paperSize.height); // else it has no size, and the pages are empty
+        [o runOperationModalForWindow:window delegate:self didRunSelector:@selector(printed:ok:context:) contextInfo:nil];
+    };
+    if (self.picture) return make([NSURL fileURLWithPath:[self.picture stringByAppendingString:@".pdf"]]); // a test
+    NSSavePanel* const s = [NSSavePanel savePanel];
+    s.nameFieldStringValue = name;
+    [s beginSheetModalForWindow:window
+              completionHandler:^(NSModalResponse r) { r == NSModalResponseOK ? make(s.URL) : [self printed:nil ok:NO context:nil]; }];
+}
+- (void)printed:(NSPrintOperation*)__unused o ok:(BOOL)__unused ok context:(void*)__unused c { // called by the thread that has printed
+    dispatch_async(dispatch_get_main_queue(), ^{ [view evaluateJavaScript:@"unprint()" completionHandler:nil]; });
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView*)__unused w { [self show]; }
 - (void)webView:(WKWebView*)__unused w didFinishNavigation:(WKNavigation*)__unused n {

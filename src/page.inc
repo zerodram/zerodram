@@ -84,7 +84,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: r
 .tools .icon { width: 28px; height: 28px; }
 .tools svg.i { width: 15px; height: 15px; }
 .tools .small { margin-left: 8px; } .tools .busy { margin-left: 0; }
-.m .tools { opacity: 0; transition: opacity .15s; }
+.m .tools { opacity: 0; transition: opacity .15s; } .m.assistant .tools:empty { display: none; }
 .part { display: flex; align-items: center; gap: 12px; color: var(--dim); margin: 2px 0 8px; } .part::after { content: ''; flex: 1; border-top: 1px solid var(--line); } .onward { padding-top: 0; }
 .m:hover .tools, .m:focus-within .tools, .m:last-child .tools, .m .tools.many { opacity: 1; }
 .which { display: inline-flex; align-items: center; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
@@ -164,6 +164,13 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .code .k { color: var(--accent); font-weight: 600; } .code .s { color: var(--good); } .code .n { color: var(--lit); }
 .code .c { color: var(--dim); font-style: italic; }
 :root[data-look=light] .code .s { color: #8a4b12; } :root[data-look=light] .code .n { color: #2f4f86; }
+.code.ran { background: none; } .code.ran summary { display: flex; align-items: center; gap: 9px; padding: 3px 4px 3px 13px; cursor: pointer; font: 13px var(--sans); color: var(--dim); list-style: none; }
+.code.ran summary::-webkit-details-marker { display: none; } .code.ran summary svg.i { width: 16px; height: 16px; } .code.ran[open] { background: var(--box); }
+.print { border-top: 1px solid var(--line); padding: 8px 14px 12px; font: 13px/1.6 var(--mono); } .print p { margin: 0 0 4px; font-family: var(--sans); } .print pre { padding: 0; white-space: pre-wrap; max-height: 320px; overflow-y: auto; }
+.printed .outcome { padding: 0 14px 12px; margin: 0; } .outcome { margin: .9em 0; } .outcome:empty { display: none; }
+.chart { position: relative; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; } .chart img { display: block; width: 100%; max-width: 680px; margin: 0 auto; }
+.chart .icon { position: absolute; top: 6px; right: 6px; color: #6b665a; background: #ffffffd0; opacity: 0; transition: opacity .15s; } .chart:hover .icon, .chart .icon:focus-visible { opacity: 1; }
+.m.assistant .files { justify-content: flex-start; margin: 12px 0 6px; } .file.made { min-width: 210px; padding-right: 12px; } .file.made svg.i:last-child { color: var(--accent); }
 math { font: 1.08em "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math; }
 math[display=block] { margin: 0; padding: .55em 0 .35em; overflow-x: auto; overflow-y: hidden; }
 math .boxed { border: 1px solid; padding: .3em .45em; }
@@ -242,6 +249,7 @@ details.brief .text { font: 14.5px/1.6 var(--sans); padding: 8px 0 4px; }
 .menu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; }
 .menu button:hover:not(:disabled) { background: var(--chip); }
 .menu b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.menu > p { margin: 4px 10px 2px; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 .menu svg.i { width: 16px; height: 16px; color: var(--accent); }
 
@@ -334,6 +342,18 @@ dialog form > .main { justify-self: end; }
   .pill.words span { display: none; } #model span { max-width: 130px; }
   .card { flex-direction: column; gap: 12px; }
   .app #bar { padding-left: 84px; }
+}
+/* an answer as a PDF: nothing else of the page is printed */
+#paper { display: none; }
+@media print {
+  @page { margin: 18mm 17mm 20mm; @bottom-center { content: counter(page); font: 9pt sans-serif; color: #888; } }
+  :root.paper { color-scheme: light; --ink: #1c1b18; --dim: #55514a; --line: #cfcac0; --chip: #f1efea; --box: #fff; --board: #fff; --accent: #22604a; --good: #8a4b12; --lit: #2f4f86; }
+  :root.paper, .paper body { height: auto; overflow: visible; background: #fff; }
+  .paper body > :not(#paper) { display: none !important; }
+  .paper #paper { display: block; font-size: 11.5pt; line-height: 1.5; }
+  #paper h1 { font-size: 20pt; } #paper h2 { font-size: 15pt; } #paper h3 { font-size: 12.5pt; } #paper table { font-size: 10pt; width: 100%; } #paper .scroll { overflow: visible; }
+  #paper h1, #paper h2, #paper h3, #paper h4 { break-after: avoid; } #paper tr, #paper .code, #paper blockquote, #paper math { break-inside: avoid; } #paper thead { display: table-header-group; }
+  #paper .code > div { display: none; } #paper .code pre { white-space: pre-wrap; padding: 9px 12px; font-size: 9pt; } #paper p, #paper li { orphans: 2; widows: 2; }
 }
 </style>
 </head>
@@ -441,7 +461,9 @@ const WORDS = {
     autohint: 'Fast for short answers. Before the computer gets warm it goes on more slowly, with less energy.',
     coolhint: 'The computer stays cool and quiet. The answers are the same and take longer.',
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
-    view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.'
+    view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
+    code: 'Run programs: the model calculates instead of guessing. By itself only for tables and charts', programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
+    saveas: 'Save as', savefile: 'Save the file', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
   it: {
     chats: 'Conversazioni', new: 'Nuova chat', find: 'Cerca nelle chat', today: 'Oggi', week: 'Ultimi 7 giorni', older: 'Prima', rename: 'Rinomina',
@@ -529,7 +551,9 @@ const WORDS = {
     autohint: 'Veloce nelle risposte brevi. Prima che il computer si scaldi continua più piano, con meno energia.',
     coolhint: 'Il computer resta fresco e silenzioso. Le risposte sono le stesse, ma arrivano più lente.',
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
-    view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.'
+    view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
+    code: 'Esegue programmi: il modello calcola invece di tirare a indovinare. Da solo soltanto per tabelle e grafici', programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
+    saveas: 'Salva come', savefile: 'Salva il file', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
 };
 const LANG = navigator.language.slice(0, 2) in WORDS ? navigator.language.slice(0, 2) : 'en';
@@ -560,6 +584,7 @@ const SHAPES = {
   voice: 'M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11', close: 'M6 6l12 12M18 6L6 18', file: 'M6 3h8l4 4v14H6zM14 3v4h4', mind: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3',
   shelf: 'M4 5h16v5H4zM4 14h16v5H4zM8 7.500v.01M8 16.500v.01', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 8.500v.01', pause: 'M9 6v12M15 6v12', folder: 'M4 6h6l2 2h8v11H4z',
   globe: 'M3.500 12a8.500 8.500 0 1 0 17 0 8.500 8.500 0 1 0-17 0M3.500 12h17M12 3.500c-5 5-5 12 0 17M12 3.500c5 5 5 12 0 17',
+  code: 'M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5M13.500 4.500l-3 15',
   many: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', ghost: 'M5 20V11a7 7 0 0 1 14 0v9l-2.500-2-2.250 2L12 18l-2.250 2-2.250-2zM9.500 11v.01M14.500 11v.01',
 };
 const icon = name => {
@@ -907,6 +932,20 @@ function viewer(text, box) {
   return button;
 }
 
+// A program in JavaScript that needs nothing of a page can be tried out, see execute().
+const ENDINGS = {javascript: 'js', typescript: 'ts', python: 'py', python3: 'py', markdown: 'md', bash: 'txt', sh: 'txt', shell: 'txt', text: 'txt', 'c++': 'cpp', 'c#': 'cs', csharp: 'cs', rust: 'rs', ruby: 'rb', kotlin: 'kt', latex: 'tex', yml: 'yaml', matlab: 'm', golang: 'go'};
+const runs = (text, language) => /^(js|javascript)$/i.test(language) && !/\b(document|window|require|import|export|process|module|navigator|localStorage)\b/.test(text);
+function runner(text, box) {
+  const button = h('button', {type: 'button', class: 'view', title: t('runhint'), onclick: async () => {
+    button.disabled = true;
+    const r = await execute(text);
+    box().querySelector('.printed')?.remove();
+    box().append(h('div', {class: 'printed'}, printout(r), outcome(r)));
+    button.disabled = false;
+  }}, t('run'));
+  return button;
+}
+
 const ITEM = /^( *)([-*+•]|\d{1,9}[.)])( +|$)(.*)$/, FENCE = /^( *)(`{3,}|~{3,}) *([^\s`]*).*$/, LINE = /^ *([-*_])( *\1){2,} *$/;
 const lead = s => s.match(/^ */)[0].length;
 const begins = s => ITEM.test(s) || FENCE.test(s) || LINE.test(s) || /^ {0,3}(#{1,6} |>)|^\s*(\\\[|\$\$)/.test(s);
@@ -927,10 +966,12 @@ function blocks(lines) {
     } else if ((m = FENCE.exec(l))) {
       const [, space, marks, language] = m, body = [], end = new RegExp('^ *' + marks[0] + '{' + marks.length + ',} *$');
       for (i++; i < lines.length && !end.test(lines[i]); i++) body.push(lines[i].slice(Math.min(space.length, lead(lines[i]))));
-      i++;
+      const open = i++ >= lines.length; // there is no end yet
       add(from, () => {
-        const text = body.join('\n'), button = tool('copy', t('copy'), () => copy(text, button));
-        const box = h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, language || 'text'), drawn(text, language) && viewer(text, () => box), button), h('pre', {}, h('code', {}, colours(text, language))));
+        const text = body.join('\n'), button = tool('copy', t('copy'), () => copy(text, button)), shown = h('pre', {}, h('code', {}, colours(text, language === 'run' ? 'js' : language)));
+        if (language === 'run') return h('details', {class: 'code ran'}, h('summary', {}, icon('code'), h('span', {class: 'grow'}, t(open ? 'writing' : 'ran')), button), shown);
+        const box = h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, language || 'text'), drawn(text, language) && viewer(text, () => box), runs(text, language) && runner(text, () => box),
+          tool('save', t('savefile'), () => hand(text, `${headed('', talk)}.${ENDINGS[language.toLowerCase()] || (HARMLESS.test('.' + language) ? language.toLowerCase() : 'txt')}`)), button), shown);
         return box;
       });
     } else if ((m = /^\s*(\\\[|\$\$)(.*)$/.exec(l)) && !/\$\$.*\S.*\$\$.*\S/.test(l)) {
@@ -1048,6 +1089,7 @@ function render(box, text) {
     if (old && old.source === source) return;
     const e = make();
     e.source = source;
+    if (old?.open) e.open = true;
     old ? old.replaceWith(e) : box.append(e);
   });
   while (box.children.length > list.length) box.lastChild.remove();
@@ -1246,7 +1288,7 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, count: 1, look: '', side: true, panel: false, // the two panels
+const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, count: 1, look: '', side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!settings.since) Object.assign(settings, {since: 3.3, max_tokens: settings.max_tokens === 4096 ? 0 : settings.max_tokens}); // this was the limit before, thoughts included
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -1379,7 +1421,7 @@ const filed = n => {
   const own = n.parts || !n.seek && n.files;
   return (own?.length ? bundle(own, papers) : '') + (n.found ? bundle(n.found, internet) : '');
 };
-const said = n => filed(n) + n.text + (n.note ? `\n\n(${n.note})` : '');
+const said = n => filed(n) + n.text + (n.order || n.note ? `\n\n(${[n.order, n.note].filter(Boolean).join('\n\n')})` : ''); // order: about a file to make, and programs. note: which part of a long text it is about
 // parts: {file, ids} for passages of a file in their order, best: those that were looked for, partial: there is more. Or whole files,
 // {earlier} for passages of the conversation, {keys, text} for passages as they were noted by older versions.
 const own = p => p.file.sight ? passages(p.file).map(i => i.id) : p.ids; // a picture is there as a whole, whatever stands for it
@@ -1424,7 +1466,7 @@ const wrap = f => {
   return `${begun(f)}${f.keys ? '(This file is too long to be read as a whole. These are the passages that have most to do with the question:)\n' + f.text : entire(f)}\n</${f.picture ? 'picture' : 'file'}>\n\n`;
 };
 const FRAME = 5; // the marks around a message
-const weight = o => tokens(filed(o)) + tokens(o.text) + FRAME;
+const weight = o => tokens(filed(o)) + tokens(o.text) + (o.order ? tokens(o.order) : 0) + FRAME;
 const total = (x, up) => {
   const {brief, way} = rest(x, up);
   return way.reduce((n, o) => n + weight(o), tokens(settings.system) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
@@ -1473,7 +1515,11 @@ const stretch = (list, most) => { // the first ones, together at most so many to
   for (; i < list.length && (size += list[i].p.size) <= most; i++) if (size > most / 2 && (list[i + 1]?.p.s !== list[i].p.s || list[i + 1].f !== list[i].f)) end = i + 1;
   return list.slice(0, i === list.length ? i : end || Math.max(1, i));
 };
-const question = (x, up, text, own, parts) => ({text, ...(own.length && {files: own}), ...(parts?.length && {parts}), ...((own.length || rest(x, up).brief || books(x, up).length) && {seek: true}), ...(settings.web && text && !engine?.fixed && {web: true})}); // a message of the user
+const question = (x, up, text, own, parts) => {
+  const {code, must} = codes(x, up, text, own), kind = wished(text), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants); // wants: a table that the program itself makes
+  return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(wants && {wants}), ...(order && {order})};
+};
+const asked = (x, up, text, own, parts) => ({text, ...(own.length && {files: own}), ...(parts?.length && {parts}), ...((own.length || rest(x, up).brief || books(x, up).length) && {seek: true}), ...(settings.web && text && !engine?.fixed && {web: true})}); // a message of the user
 const old = (x, up) => { // the messages that the model does not see any more, and which passages of them it has got back
   const {old: gone, way} = rest(x, up);
   return {gone, back: new Set(way.flatMap(o => (o.parts || []).flatMap(p => p.earlier ? p.keys : []))), few: Math.min(450, .1 * engine.settings.context)};
@@ -1656,6 +1702,672 @@ function onward(x, up, n) { // after a part of what is done bit by bit. Returns 
     text: `Go on in the same way with ${next.where}, in the same language and form. Begin with the content at once, without an introduction, and do not repeat what you have written already.${next.last ? '' : ' The rest follows after that, so write no closing remarks.'}`}));
   return !!next;
 }
+
+// ---------------------------------------------------------------------------------------------- files out of an answer
+// An answer becomes a document as it is shown here: the function that reads its marks makes elements, and these become the parts of the file. So it needs
+// no other program, on no computer. A file of an office program is an archive of texts in XML.
+const OFFICE = 'http://schemas.openxmlformats.org/', XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const clean = s => String(s).replace(/[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
+const CRC = Uint32Array.from({length: 256}, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xedb88320 : n >>> 1;
+  return n;
+});
+const little = (...x) => Uint8Array.from(x.flatMap(([n, size]) => Array.from({length: size}, (_, i) => n / 256 ** i & 255)));
+async function archive(parts) { // {name: text or bytes}
+  const now = new Date(), day = (now.getFullYear() - 1980) * 512 + (now.getMonth() + 1) * 32 + now.getDate(), time = now.getHours() * 2048 + now.getMinutes() * 32 + (now.getSeconds() >> 1);
+  const out = [], list = [];
+  let at = 0;
+  for (const [name, content] of Object.entries(parts)) {
+    const raw = typeof content === 'string' ? new TextEncoder().encode(content) : content, title = new TextEncoder().encode(name);
+    const packed = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    let sum = -1;
+    for (const b of raw) sum = sum >>> 8 ^ CRC[(sum ^ b) & 255];
+    const facts = [[20, 2], [2048, 2], [8, 2], [time, 2], [day, 2], [~sum >>> 0, 4], [packed.length, 4], [raw.length, 4], [title.length, 2], [0, 2]], head = little([0x04034b50, 4], ...facts);
+    out.push(head, title, packed);
+    list.push(little([0x02014b50, 4], [20, 2], ...facts, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]), title);
+    at += head.length + title.length + packed.length;
+  }
+  return new Blob([...out, ...list, little([0x06054b50, 4], [0, 4], [list.length / 2, 2], [list.length / 2, 2], [list.reduce((n, x) => n + x.length, 0), 4], [at, 4], [0, 2])]);
+}
+const relations = list => `${XML}<Relationships xmlns="${OFFICE}package/2006/relationships">${list.map(([id, type, to, abroad]) =>
+  `<Relationship Id="${id}" Type="${OFFICE}officeDocument/2006/relationships/${type}" Target="${clean(to)}"${abroad ? ' TargetMode="External"' : ''}/>`).join('')}</Relationships>`;
+// main: [name, type]. parts: {name: [type, text]}, or only a text for what says how others belong together
+const bound = (kind, main, parts) => archive({
+  '[Content_Types].xml': `${XML}<Types xmlns="${OFFICE}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${
+    Object.entries(parts).filter(([, x]) => Array.isArray(x)).map(([name, [type]]) => `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.${type.includes('.') ? '' : kind + '.'}${type}+xml"/>`).join('')}</Types>`,
+  '_rels/.rels': relations([['main', 'officeDocument', main]]), ...Object.fromEntries(Object.entries(parts).map(([name, x]) => [name, Array.isArray(x) ? x[1] : x])),
+});
+
+// A formula for office programs: they have something for every element of MathML that is used here.
+const MARKS = {'^': '\u0302', '¯': '\u0305', '→': '\u20d7', '←': '\u20d6', '↔': '\u20e1', '˙': '\u0307', '¨': '\u0308', '~': '\u0303'};
+function equation(list) {
+  const e = (name, inner) => `<m:${name}>${inner}</m:${name}>`, set = (name, v) => `<m:${name} m:val="${clean(v)}"/>`, part = x => equation(x ? [x] : []);
+  const text = (s, how = '') => `<m:r>${how && e('rPr', how)}<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr><m:t xml:space="preserve">${clean(s)}</m:t></m:r>`;
+  let out = '';
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i], kind = x.localName, own = [...x.children], [a, b, c] = own, said = x.textContent, how = n => x.getAttribute(n);
+    const low = /under|sub/.test(kind) ? b : null, high = /over|sup/.test(kind) ? (low ? c : b) : null, sign = kind === 'mo' ? x : low || high ? a : null;
+    if (sign?.getAttribute('largeop')) { // a sum with all that follows
+      out += e('nary', e('naryPr', set('chr', sign.textContent) + set('limLoc', /under|over/.test(kind) ? 'undOvr' : 'subSup') + (low ? '' : set('subHide', 1)) + (high ? '' : set('supHide', 1))) +
+        e('sub', part(low)) + e('sup', part(high)) + e('e', equation(list.slice(i + 1)) || text('\u200b')));
+      break;
+    }
+    if (kind === 'mo' && how('form') === 'prefix') { // brackets that grow with what is between them
+      const end = list.findLastIndex(y => y.localName === 'mo' && y.getAttribute('form') === 'postfix');
+      out += e('d', e('dPr', set('begChr', said) + set('endChr', end < 0 ? '' : list[end].textContent)) + e('e', equation(list.slice(i + 1, end < 0 ? undefined : end))));
+      i = end < 0 ? list.length : end;
+    } else if (kind === 'mi') out += text(said, [...said].length > 1 || how('mathvariant') === 'normal' ? set('sty', 'p') : '');
+    else if (kind === 'mn' || kind === 'mo') out += text(said);
+    else if (kind === 'mtext') out += text(said, '<m:nor/>');
+    else if (kind === 'mspace') out += parseFloat(how('width')) > 0 ? text(parseFloat(how('width')) < .5 ? ' ' : '\u2003') : '';
+    else if (kind === 'mfrac') out += e('f', (how('linethickness') === '0' ? e('fPr', set('type', 'noBar')) : '') + e('num', part(a)) + e('den', part(b)));
+    else if (kind === 'msqrt') out += e('rad', e('radPr', set('degHide', 1)) + '<m:deg/>' + e('e', equation(own)));
+    else if (kind === 'mroot') out += e('rad', e('deg', part(b)) + e('e', part(a)));
+    else if (kind === 'mtable') out += e('m', e('mPr', e('mcs', e('mc', e('mcPr', set('count', Math.max(...own.map(r => r.children.length))) + set('mcJc', /left/.test(how('columnalign')) ? 'left' : 'center'))))) +
+      own.map(r => e('mr', [...r.children].map(d => e('e', equation([...d.children]))).join(''))).join(''));
+    else if (kind === 'mover' && how('accent')) out += e('acc', e('accPr', set('chr', MARKS[b.textContent] || b.textContent)) + e('e', part(a)));
+    else if (kind === 'munder' && b.textContent === '_') out += e('bar', e('barPr', set('pos', 'bot')) + e('e', part(a)));
+    else if (/^m(under|over)$/.test(kind) && /^[⏟⏞⎵⎴⏝⏜]$/.test(b.textContent)) out += e('groupChr', e('groupChrPr', set('chr', b.textContent) + set('pos', low ? 'bot' : 'top') + set('vertJc', low ? 'top' : 'bot')) + e('e', part(a)));
+    else if (kind === 'mover' || kind === 'munder') out += e(low ? 'limLow' : 'limUpp', e('e', part(a)) + e('lim', part(b)));
+    else if (kind === 'munderover') out += e('limUpp', e('e', e('limLow', e('e', part(a)) + e('lim', part(b)))) + e('lim', part(c)));
+    else if (/^msu[bp]/.test(kind)) out += e({msub: 'sSub', msup: 'sSup', msubsup: 'sSubSup'}[kind], e('e', part(a) || text('\u200b')) + (low ? e('sub', part(low)) : '') + (high ? e('sup', part(high)) : ''));
+    else if (/^(boxed|gone)$/.test(how('class'))) out += e('borderBox', (how('class') === 'gone' ? e('borderBoxPr', ['hideTop', 'hideBot', 'hideLeft', 'hideRight', 'strikeBLTR'].map(n => set(n, 1)).join('')) : '') + e('e', equation(own)));
+    else out += equation(own);
+  }
+  return out;
+}
+
+const elements = text => blocks(text.split('\n')).map(x => x[1]());
+const cellsof = table => [...table.rows].map(r => [...r.cells]);
+const worded = x => [...x.childNodes].map(c => c.nodeType === 3 ? c.data : c.localName === 'br' ? '\n' : worded(c)).join('');
+const tongue = text => { // the language of a text
+  const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.split(' ').includes(w)).length, k]).sort((a, b) => b[0] - a[0]);
+  return often[0][0] ? often[0][1] : LANG;
+};
+const COUNTRIES = {en: 'US', it: 'IT', fr: 'FR', de: 'DE', es: 'ES', pt: 'BR'};
+const american = () => /-(US|CA|MX|PH)$/.test(navigator.language); // where paper has another size
+// How wide the columns of a table are, together 1.
+const widths = rows => {
+  const all = rows[0].map((_, k) => Math.min(60, Math.max(4, ...rows.map(r => Math.max(...(r[k] ? worded(r[k]) : '').split('\n').map(s => Math.min(s.length, 14 + s.length / 4)))))));
+  return all.map(w => w / all.reduce((a, b) => a + b, 0));
+};
+function letter(text) { // Word
+  const links = [], orders = [], list = elements(text), wide = (american() ? 12240 : 11906) - 2268, lang = tongue(text);
+  const p = (inner, how) => `<w:p>${how ? `<w:pPr>${how}</w:pPr>` : ''}${inner}</w:p>`, style = s => `<w:pStyle w:val="${s}"/>`;
+  const inline = (nodes, way = {}) => nodes.map(c => {
+    const n = c.localName;
+    if (n === 'math') return `<m:oMath>${equation([...c.children])}</m:oMath>`;
+    if (n === 'br') return '<w:r><w:br/></w:r>';
+    if (n === 'a') return links.push(c.href), `<w:hyperlink r:id="link${links.length}">${inline([...c.childNodes], {...way, link: true})}</w:hyperlink>`;
+    if (n) return inline([...c.childNodes], {...way, [n]: true});
+    const how = (way.link ? '<w:rStyle w:val="Hyperlink"/>' : way.code ? '<w:rStyle w:val="CodeChar"/>' : '') + (way.strong ? '<w:b/>' : '') + (way.em ? '<w:i/>' : '') + (way.s ? '<w:strike/>' : '');
+    return c.data.split(/([\n\t])/).filter(Boolean).map(s => `<w:r>${how && `<w:rPr>${how}</w:rPr>`}${s === '\n' ? '<w:br/>' : s === '\t' ? '<w:tab/>' : `<w:t xml:space="preserve">${clean(s)}</w:t>`}</w:r>`).join('');
+  }).join('');
+  const table = x => {
+    const rows = cellsof(x), size = widths(rows), edge = ['top', 'bottom', 'insideH'].map(n => `<w:${n} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`).join('');
+    return `<w:tbl><w:tblPr><w:tblW w:w="${wide}" w:type="dxa"/><w:tblBorders>${edge}</w:tblBorders><w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
+      `<w:tblGrid>${size.map(w => `<w:gridCol w:w="${Math.round(w * wide)}"/>`).join('')}</w:tblGrid>${rows.map((r, i) => `<w:tr><w:trPr><w:cantSplit/>${i ? '' : '<w:tblHeader/>'}</w:trPr>${r.map((c, k) =>
+        `<w:tc><w:tcPr><w:tcW w:w="${Math.round(size[k] * wide)}" w:type="dxa"/>${i ? '' : '<w:shd w:val="clear" w:color="auto" w:fill="F0F0EE"/>'}</w:tcPr>${p(inline([...c.childNodes], i ? {} : {strong: true}), style('Cell') + (/right|center/.exec(c.className) ? `<w:jc w:val="${/right|center/.exec(c.className)[0]}"/>` : ''))}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>${p('', '<w:spacing w:before="0" w:after="60" w:line="120" w:lineRule="exact"/>')}`;
+  };
+  const flow = (nodes, first = '', rest = first, level = 0) => { // first: how its first paragraph looks
+    let out = '', line = [], how = first;
+    const add = inner => (out += p(inner, how), how = rest), end = () => {
+      if (line.some(c => c.localName || c.data.trim())) add(inline(line));
+      line = [];
+    };
+    for (const c of nodes) {
+      const n = c.localName;
+      if (!n || /^(strong|em|s|code|a|br|math|span)$/.test(n)) {
+        line.push(c);
+        continue;
+      }
+      end();
+      if (n === 'p') add(inline([...c.childNodes]));
+      else if (/^h\d$/.test(n)) out += p(inline([...c.childNodes]), style(c === list[0] && n === 'h1' ? 'Title' : 'Heading' + n[1]));
+      else if (n === 'ul' || n === 'ol') {
+        const id = n === 'ul' ? 1 : orders.push([level, c.start || 1]) + 1, side = `<w:ind w:left="${360 * (level + 1) + 60}"/>`;
+        for (const li of c.children) out += flow([...li.childNodes], `${style('ListParagraph')}<w:numPr><w:ilvl w:val="${Math.min(8, level)}"/><w:numId w:val="${id}"/></w:numPr>`, style('ListParagraph') + side, level + 1);
+      } else if (n === 'blockquote') out += flow([...c.childNodes], style('Quote'), undefined, level);
+      else if (n === 'hr') out += p('', '<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="BFBFBF"/></w:pBdr>');
+      else if (c.querySelector('pre')) out += p(inline([document.createTextNode(c.querySelector('pre').textContent)]), style('Code'));
+      else if (c.querySelector('table')) out += table(c.querySelector('table'));
+      else if (c.querySelector('math')) out += p(`<m:oMathPara><m:oMath>${equation([...c.querySelector('math').children])}</m:oMath></m:oMathPara>`);
+      else out += flow([...c.childNodes], how, rest, level);
+    }
+    end();
+    return out;
+  };
+  const body = flow(list), space = `xmlns:w="${OFFICE}wordprocessingml/2006/main" xmlns:r="${OFFICE}officeDocument/2006/relationships" xmlns:m="${OFFICE}officeDocument/2006/math"`;
+  const kind = (id, name, how, letters, more = '') => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/>${more}<w:qFormat/><w:pPr>${how}</w:pPr><w:rPr>${letters}</w:rPr></w:style>`;
+  const head = (n, size, before, more = '') => kind('Heading' + n, 'heading ' + n, `<w:keepNext/><w:keepLines/><w:spacing w:before="${before}" w:after="80" w:line="264" w:lineRule="auto"/><w:outlineLvl w:val="${n - 1}"/>`, `<w:b/>${more}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>`, '<w:next w:val="Normal"/>');
+  const level = (numbers, i) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${!numbers ? 'bullet' : ['decimal', 'lowerLetter', 'lowerRoman'][i % 3]}"/><w:lvlText w:val="${numbers ? `%${i + 1}.` : '•◦▪'[i % 3]}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${360 * (i + 1) + 60}" w:hanging="360"/></w:pPr></w:lvl>`;
+  const levels = numbers => Array.from({length: 9}, (_, i) => level(numbers, i)).join('');
+  return bound('wordprocessingml', 'word/document.xml', {
+    'word/document.xml': ['document.main', `${XML}<w:document ${space}><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="foot"/><w:pgSz w:w="${wide + 2268}" w:h="${american() ? 15840 : 16838}"/><w:pgMar w:top="1247" w:right="1134" w:bottom="1247" w:left="1134" w:header="624" w:footer="624" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+    'word/styles.xml': ['styles', `${XML}<w:styles ${space}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="${lang}-${COUNTRIES[lang]}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
+      '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/></w:style>' +
+      kind('Title', 'Title', '<w:spacing w:before="0" w:after="220" w:line="240" w:lineRule="auto"/>', '<w:sz w:val="48"/><w:szCs w:val="48"/>', '<w:next w:val="Normal"/>') + head(1, 32, 340) + head(2, 27, 280) + head(3, 23, 220) + head(4, 22, 180, '<w:i/>') +
+      kind('ListParagraph', 'List Paragraph', '<w:spacing w:after="60"/>', '') + kind('Quote', 'Quote', '<w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="D0D0CC"/></w:pBdr><w:ind w:left="280"/>', '<w:color w:val="555555"/>') +
+      kind('Code', 'Code', '<w:keepLines/><w:shd w:val="clear" w:color="auto" w:fill="F5F5F3"/><w:spacing w:before="80" w:after="180" w:line="252" w:lineRule="auto"/>', '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/><w:noProof/><w:sz w:val="18"/><w:szCs w:val="18"/>') + kind('Cell', 'Cell', '<w:spacing w:after="0" w:line="252" w:lineRule="auto"/>', '<w:sz w:val="20"/><w:szCs w:val="20"/>') +
+      '<w:style w:type="character" w:styleId="CodeChar"><w:name w:val="Code Char"/><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/><w:noProof/><w:sz w:val="20"/></w:rPr></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style></w:styles>'],
+    'word/numbering.xml': ['numbering', `${XML}<w:numbering ${space}>${[0, 1].map(i => `<w:abstractNum w:abstractNumId="${i}"><w:multiLevelType w:val="multilevel"/>${levels(i)}</w:abstractNum>`).join('')}<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${
+      orders.map(([at, from], i) => `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="${Math.min(8, at)}"><w:startOverride w:val="${from}"/></w:lvlOverride></w:num>`).join('')}</w:numbering>`],
+    'word/footer1.xml': ['footer', `${XML}<w:ftr ${space}>${p(`<w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:color w:val="8A8A8A"/><w:sz w:val="18"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`, '<w:spacing w:after="0"/><w:jc w:val="center"/>')}</w:ftr>`],
+    'word/_rels/document.xml.rels': relations([['styles', 'styles', 'styles.xml'], ['numbers', 'numbering', 'numbering.xml'], ['foot', 'footer', 'footer1.xml'], ...links.map((to, i) => ['link' + (i + 1), 'hyperlink', to, true])]),
+  });
+}
+
+// What the cells of a table mean. A comma is the decimal sign in some languages and stands between thousands in others, so all of the table says which one
+// it is here, and if it does not, the language. Programs use this, too, see apart(), so it needs nothing of this page.
+const NUMERAL = /^([-+−]?) ?(€|\$|£|¥|EUR|USD|CHF)? ?([-+−]?)(\d[\d.,'’\u00a0\u202f ]*?) ?(%|€|\$|£|¥|EUR|USD|CHF)?$/;
+function figured(rows, comma) { // texts -> {v: number, as: how Excel writes it}, or the text
+  const all = rows.flat().filter(s => typeof s === 'string').map(s => NUMERAL.exec(s.trim())?.[4]).filter(Boolean), votes = r => all.filter(s => r.test(s)).length;
+  const yes = votes(/\.\d{3},\d|,\d{1,2}$|,\d{4,}$|\.\d{3}\.\d{3}/), no = votes(/,\d{3}\.\d|\.\d{1,2}$|\.\d{4,}$|,\d{3},\d{3}/), mark = yes === no ? comma : yes > no;
+  const whole = mark ? /^\d{1,3}(?:[.'’\u00a0\u202f ]\d{3})+(?:,\d+)?$|^\d+(?:,\d+)?$/ : /^\d{1,3}(?:[,'’\u00a0\u202f ]\d{3})+(?:\.\d+)?$|^\d+(?:\.\d+)?$/;
+  return rows.map(r => r.map(s => {
+    if (typeof s !== 'string') return s;
+    const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s.trim()) || comma && /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim())?.map((x, i, a) => i ? a[4 - i] : x), m = NUMERAL.exec(s.trim());
+    if (day && day[2] > 0 && day[2] < 13 && day[3] > 0 && day[3] < 32) return {v: Date.UTC(day[1], day[2] - 1, day[3]) / 864e5 + 25569, as: s.includes('/') ? 'dd/mm/yyyy' : 'yyyy-mm-dd'};
+    if (!m || !whole.test(m[4]) || /^0\d/.test(m[4]) || m[4].replace(/\D/g, '').length > 15 || m[1] && m[3] || m[2] && m[5]) return s;
+    const [body, rest = ''] = m[4].split(mark ? ',' : '.'), v = +(body.replace(/\D/g, '') + '.' + rest) * (/[-−]/.test(m[1] + m[3]) ? -1 : 1), money = m[2] || m[5];
+    const as = (/\D/.test(body) ? '#,##0' : '0') + (rest && '.' + '0'.repeat(rest.length));
+    return money === '%' ? {v: +(v / 100).toPrecision(15), as: as + '%'} : {v, as: money ? (m[2] ? `"${money}"${money.length > 1 ? ' ' : ''}${as}` : `${as} "${money}"`) : as === '0' ? '' : as};
+  }));
+}
+const column = k => (k > 25 ? column(Math.floor(k / 26) - 1) : '') + String.fromCharCode(65 + k % 26);
+const TERMS = {SOMMA: 'SUM', MEDIA: 'AVERAGE', SE: 'IF', MASSIMO: 'MAX', MINIMO: 'MIN', ARROTONDA: 'ROUND', 'CONTA.SE': 'COUNTIF', 'SOMMA.SE': 'SUMIF', 'CONTA.NUMERI': 'COUNT', 'CONTA.VALORI': 'COUNTA', MITTELWERT: 'AVERAGE', SUMME: 'SUM', WENN: 'IF', SOMME: 'SUM', MOYENNE: 'AVERAGE', SI: 'IF', SUMA: 'SUM', PROMEDIO: 'AVERAGE', SOMA: 'SUM'}; // a file has the English ones
+function book(sheets) { // Excel. [[name, rows]]: a row has texts, numbers, true or false, dates. A text that begins with = is a formula
+  const looks = [], names = new Set(), look = (...x) => {
+    const key = x.join('\0');
+    return (looks.includes(key) ? looks.indexOf(key) : looks.push(key) - 1) + 1;
+  };
+  const pages = sheets.map(([name, rows]) => {
+    rows = figured(rows.map(r => r.map(x => x instanceof Date ? x.toISOString().slice(0, 10) : x ?? '')), LANG !== 'en' && !american());
+    const head = rows.length > 1 && rows[0].length > 0 && rows[0].every(x => typeof x === 'string' && x[0] !== '='), many = Math.max(1, ...rows.map(r => r.length)), size = Array(many).fill(8);
+    const lines = rows.map((r, i) => `<row r="${i + 1}">${r.map((x, k) => {
+      const at = `r="${column(k)}${i + 1}"`, {v = x, as = ''} = typeof x === 'object' ? x : {}, top = head && !i, long = typeof v === 'string' && (v.length > 60 || v.includes('\n'));
+      size[k] = Math.max(size[k], Math.min(62, 2 + Math.max(...String(as.includes('#') ? v.toLocaleString() + (as.split('.')[1] || '') : v).split('\n').map(s => s.length)) * (top ? 1.12 : 1)));
+      const s = top || as || long ? ` s="${look(top ? 1 : 0, as, long ? 1 : 0)}"` : '';
+      if (v === '') return '';
+      if (typeof v === 'number') return Number.isFinite(v) ? `<c ${at}${s}><v>${v}</v></c>` : '';
+      if (typeof v === 'boolean') return `<c ${at}${s} t="b"><v>${+v}</v></c>`;
+      if (/^=[^=\s]/.test(v)) return `<c ${at}${s}><f>${clean(v.slice(1).replace(/;/g, ',').replace(/[A-Z][A-Z.]+(?=\()/g, n => TERMS[n] || n))}</f></c>`;
+      return `<c ${at}${s} t="inlineStr"><is><t${/^\s|\s$|\n/.test(v) ? ' xml:space="preserve"' : ''}>${clean(v)}</t></is></c>`;
+    }).join('')}</row>`).join('');
+    let own = (name || t('tab')).replace(/[[\]:*?/\\']/g, ' ').trim().slice(0, 28) || t('tab');
+    for (let n = 2, first = own; names.has(own.toLowerCase()); n++) own = `${first} ${n}`;
+    names.add(own.toLowerCase());
+    return [own, `${XML}<worksheet xmlns="${OFFICE}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">${head ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : ''}</sheetView></sheetViews><cols>${
+      size.map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w.toFixed(1)}" customWidth="1"/>`).join('')}</cols><sheetData>${lines}</sheetData>${head && rows.length > 2 ? `<autoFilter ref="A1:${column(rows[0].length - 1)}${rows.length}"/>` : ''}</worksheet>`];
+  });
+  const kinds = looks.map(x => x.split('\0')), forms = [...new Set(kinds.map(x => x[1]).filter(Boolean))], id = as => as ? 164 + forms.indexOf(as) : 0, edge = x => `<border><left/><right/><top/><bottom${x}<diagonal/></border>`;
+  return bound('spreadsheetml', 'xl/workbook.xml', {
+    'xl/workbook.xml': ['sheet.main', `${XML}<workbook xmlns="${OFFICE}spreadsheetml/2006/main" xmlns:r="${OFFICE}officeDocument/2006/relationships"><sheets>${pages.map(([name], i) => `<sheet name="${clean(name)}" sheetId="${i + 1}" r:id="sheet${i + 1}"/>`).join('')}</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
+    ...Object.fromEntries(pages.map(([, x], i) => [`xl/worksheets/sheet${i + 1}.xml`, ['worksheet', x]])),
+    'xl/styles.xml': ['styles', `${XML}<styleSheet xmlns="${OFFICE}spreadsheetml/2006/main">${forms.length ? `<numFmts count="${forms.length}">${forms.map(f => `<numFmt numFmtId="${id(f)}" formatCode="${clean(f)}"/>`).join('')}</numFmts>` : ''}<fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts>` +
+      `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F0EE"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2">${edge('/>')}${edge(' style="thin"><color rgb="FFBFBFBF"/></bottom>')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
+      `<cellXfs count="${kinds.length + 1}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${kinds.map(([top, as, long]) => `<xf numFmtId="${id(as)}" fontId="${top}" fillId="${top * 2}" borderId="${top}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"${+long ? ' wrapText="1"' : ''}/></xf>`).join('')}</cellXfs></styleSheet>`],
+    'xl/_rels/workbook.xml.rels': relations([...pages.map((_, i) => ['sheet' + (i + 1), 'worksheet', `worksheets/sheet${i + 1}.xml`]), ['styles', 'styles', 'styles.xml']]),
+  });
+}
+const tables = text => { // [name, rows] of all tables in it, each with the heading above it
+  const out = [];
+  let name = '';
+  for (const x of elements(text)) {
+    if (/^h\d$/.test(x.localName)) name = worded(x);
+    for (const table of x.localName === 'table' ? [x] : x.querySelectorAll('table')) out.push([name, cellsof(table).map(r => r.map(c => worded(c).trim()))]);
+  }
+  return out;
+};
+const lined = text => text.split('\n').filter(s => s.trim()).map(s => [s.replace(/^\s*(?:[-*+]|#+)\s+/, '')]);
+function deck(text) { // PowerPoint. A slide for every heading of the first two kinds, or for every part between lines. The first one with nothing but a few words is the title
+  const [W, H] = [12192000, 6858000], slides = [];
+  let now = null;
+  for (const x of elements(text)) {
+    const n = x.localName;
+    if (n === 'hr') now = null;
+    else if (/^h[12]$/.test(n)) slides.push(now = {head: x, body: []});
+    else (now || (slides.push(now = {head: null, body: []}), now)).body.push(x);
+  }
+  if (!slides.length) slides.push({head: null, body: []});
+  const ns = `xmlns:a="${OFFICE}drawingml/2006/main" xmlns:r="${OFFICE}officeDocument/2006/relationships" xmlns:p="${OFFICE}presentationml/2006/main"`, lang = tongue(text) + '-' + COUNTRIES[tongue(text)];
+  const inline = (nodes, size, way = {}) => nodes.map(c => {
+    const n = c.localName;
+    if (n === 'br') return '<a:br/>';
+    if (n === 'math') return inline([document.createTextNode(spoken(c))], size, {...way, em: true});
+    if (n) return inline([...c.childNodes], size, {...way, [n]: true});
+    return c.data.split(/(\n)/).filter(Boolean).map(s => s === '\n' ? '<a:br/>' : `<a:r><a:rPr lang="${lang}" sz="${size}"${way.strong ? ' b="1"' : ''}${way.em ? ' i="1"' : ''}${way.s ? ' strike="sngStrike"' : ''} dirty="0">${way.code ? '<a:latin typeface="Courier New"/>' : ''}</a:rPr><a:t>${clean(s)}</a:t></a:r>`).join('');
+  }).join('');
+  const lines = (nodes, size, level = 0, mark = null) => { // paragraphs. mark: bullet, or the number that a list begins with
+    const out = [], own = (inner, bullet) => out.push(`<a:p><a:pPr marL="${bullet ? 342900 * (level + 1) : 342900 * level}"${level ? ` lvl="${Math.min(8, level)}"` : ''} indent="${bullet ? -342900 : 0}"><a:spcBef><a:spcPts val="${Math.round(size * .45)}"/></a:spcBef>${bullet || '<a:buNone/>'}</a:pPr>${inner}</a:p>`);
+    let line = [], bullet = mark;
+    const end = () => {
+      if (line.some(c => c.localName || c.data.trim())) (own(inline(line, size), bullet), bullet = null);
+      line = [];
+    };
+    for (const c of nodes) {
+      const n = c.localName;
+      if (!n || /^(strong|em|s|code|a|br|math|span)$/.test(n)) {
+        line.push(c);
+        continue;
+      }
+      end();
+      if (n === 'ul' || n === 'ol') [...c.children].forEach((li, i) => out.push(...lines([...li.childNodes], mark ? Math.max(1200, size - 200) : size, level + (mark ? 1 : 0), n === 'ul' ? '<a:buFont typeface="Arial"/><a:buChar char="•"/>' : `<a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod" startAt="${(c.start || 1) + i}"/>`)));
+      else if (/^h\d$/.test(n)) own(inline([...c.childNodes], size, {strong: true}));
+      else if (c.querySelector?.('pre')) own(inline([document.createTextNode(c.querySelector('pre').textContent)], Math.round(size * .75), {code: true}));
+      else if (n === 'blockquote') out.push(...lines([...c.childNodes].flatMap(p => [...p.childNodes]), size, level));
+      else (own(inline(n === 'div' && c.querySelector('math') ? [c.querySelector('math')] : [...c.childNodes], size), bullet), bullet = null);
+    }
+    end();
+    return out;
+  };
+  const place = (x, y, w, h) => `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm>`;
+  const box = (id, name, kind, inner, at = '', how = '') => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph ${kind}/></p:nvPr></p:nvSpPr><p:spPr>${at}</p:spPr><p:txBody><a:bodyPr${how}><a:normAutofit/></a:bodyPr><a:lstStyle/>${inner || `<a:p><a:endParaRPr lang="${lang}"/></a:p>`}</p:txBody></p:sp>`;
+  const table = (x, id, y, high, size) => {
+    const rows = cellsof(x), size2 = widths(rows), w = W - 1676400, edge = n => `<a:${n} w="9525"><a:solidFill><a:srgbClr val="BFBFBF"/></a:solidFill></a:${n}>`, none = n => `<a:${n} w="0"><a:noFill/></a:${n}>`, tall = Math.min(Math.round(high / rows.length), 520000);
+    return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Table ${id}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${place(838200, y, w, tall * rows.length).replace(/a:xfrm/g, 'p:xfrm')}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${
+      size2.map(s => `<a:gridCol w="${Math.round(s * w)}"/>`).join('')}</a:tblGrid>${rows.map((r, i) => `<a:tr h="${tall}">${r.map(c => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="${/right/.test(c.className) ? 'r' : /center/.test(c.className) ? 'ctr' : 'l'}"/>${inline([...c.childNodes], size, i ? {} : {strong: true})}</a:p></a:txBody><a:tcPr marL="91440" marR="91440" marT="45720" marB="45720" anchor="ctr">${
+        none('lnL')}${none('lnR')}${none('lnT')}${edge('lnB')}${i ? '<a:noFill/>' : '<a:solidFill><a:srgbClr val="F0F0EE"/></a:solidFill>'}</a:tcPr></a:tc>`).join('')}</a:tr>`).join('')}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+  };
+  const group = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+  const slide = ({head, body}, first) => {
+    const tables = body.flatMap(x => x.localName === 'table' ? [x] : [...x.querySelectorAll('table')]), rest = body.filter(x => !x.querySelector('table')), said = rest.map(worded).join('\n'), opens = first && head && !tables.length && said.length < 300 && rest.every(x => x.localName === 'p' && !x.querySelector('math, code'));
+    const title = head ? `<a:p>${inline([...head.childNodes], opens ? 4400 : worded(head).length > 60 ? 2600 : worded(head).length > 38 ? 3000 : 3600)}</a:p>` : '';
+    if (opens) return box(2, 'Title', 'type="ctrTitle"', title) + box(3, 'Subtitle', 'type="subTitle" idx="1"', lines(rest, 2000).join(''));
+    const told = rest.flatMap(x => x.querySelector('li') ? [...x.querySelectorAll('li')] : [x]).map(x => worded(x).split('\n')), high = size => told.reduce((n, l) => n + l.reduce((k, s) => k + Math.ceil(s.length * size / 156000 || 1), 0) * size * .012 + size * .0045, 0); // in points
+    const top = 1600200, all = H - top - 500000, much = rest.length ? tables.length ? Math.min(.6, 12700 * high(1800) / all + .02) : 1 : 0, size = [2400, 2200, 2000, 1800, 1600, 1400].find(n => 12700 * high(n) < .95 * all * much) || 1200;
+    return box(2, 'Title', 'type="title"', title) + (much ? box(3, 'Content', 'idx="1"', lines(rest, size).join(''), tables.length ? place(838200, top, W - 1676400, Math.round(all * much)) : '') : '') +
+      tables.map((x, i) => table(x, 4 + i, Math.round(top + all * (much + (1 - much) * i / tables.length)), all * (1 - much) / tables.length - 90000, cellsof(x).length > 11 ? 1100 : cellsof(x).length > 7 ? 1300 : 1500)).join('');
+  };
+  const page = (tag, inner, more = '') => `${XML}<p:${tag} ${ns}${tag === 'sldLayout' ? ' preserve="1"' : ''}><p:cSld><p:spTree>${group}${inner}</p:spTree></p:cSld>${more}</p:${tag}>`, own = '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
+  const level = (n, size, way = '') => `<a:lvl${n}pPr marL="${way ? 0 : 342900 * n}" indent="${way ? 0 : -342900}"${way}><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:buFont typeface="Arial"/>${way ? '<a:buNone/>' : '<a:buChar char="•"/>'}<a:defRPr sz="${size}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl${n}pPr>`;
+  const number = `<p:sp><p:nvSpPr><p:cNvPr id="9" name="Number"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldNum" sz="quarter" idx="12"/></p:nvPr></p:nvSpPr><p:spPr>${place(W - 1600200, H - 460000, 762000, 300000)}</p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle><a:lvl1pPr algn="r"><a:defRPr sz="1100"><a:solidFill><a:srgbClr val="8A8A8A"/></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle><a:p><a:fld id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}" type="slidenum"><a:rPr lang="${lang}"/><a:t>‹#›</a:t></a:fld><a:endParaRPr lang="${lang}"/></a:p></p:txBody></p:sp>`;
+  const bar = (x, y, w, h) => `<p:sp><p:nvSpPr><p:cNvPr id="10" name="Line"/><p:cNvSpPr/><p:nvPr userDrawn="1"/></p:nvSpPr><p:spPr>${place(x, y, w, h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
+  const layout = (type, inner) => page('sldLayout', inner, own).replace(' preserve=', ` type="${type}" preserve=`);
+  const title = place(838200, 420000, W - 1676400, 1000000), body = place(838200, 1600200, W - 1676400, H - 2100200);
+  const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>', line = '<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>', effect = '<a:effectStyle><a:effectLst/></a:effectStyle>', colour = (n, v) => `<a:${n}><a:srgbClr val="${v}"/></a:${n}>`;
+  return bound('presentationml', 'ppt/presentation.xml', {
+    'ppt/presentation.xml': ['presentation.main', `${XML}<p:presentation ${ns}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="master"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="slide${i + 1}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${W}" cy="${H}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`],
+    'ppt/_rels/presentation.xml.rels': relations([['master', 'slideMaster', 'slideMasters/slideMaster1.xml'], ['theme', 'theme', 'theme/theme1.xml'], ...slides.map((_, i) => ['slide' + (i + 1), 'slide', `slides/slide${i + 1}.xml`])]),
+    ...Object.fromEntries(slides.flatMap((s, i) => {
+      const inner = slide(s, !i);
+      return [[`ppt/slides/slide${i + 1}.xml`, ['slide', page('sld', inner, own)]], [`ppt/slides/_rels/slide${i + 1}.xml.rels`, relations([['layout', 'slideLayout', `../slideLayouts/slideLayout${/ctrTitle/.test(inner) ? 1 : 2}.xml`]])]];
+    })),
+    'ppt/slideLayouts/slideLayout1.xml': ['slideLayout', layout('title', bar(0, 0, 300000, H) + box(2, 'Title', 'type="ctrTitle"', '', place(1066800, 1700000, W - 2133600, 1900000), ' anchor="b"') + box(3, 'Subtitle', 'type="subTitle" idx="1"', '', place(1066800, 3750000, W - 2133600, 1300000)).replace('<a:lstStyle/>', '<a:lstStyle><a:lvl1pPr marL="0" indent="0"><a:buNone/><a:defRPr sz="2000"><a:solidFill><a:srgbClr val="595959"/></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle>'))],
+    'ppt/slideLayouts/slideLayout2.xml': ['slideLayout', layout('obj', bar(929640, 1478000, 760000, 38100) + box(2, 'Title', 'type="title"', '') + box(3, 'Content', 'idx="1"', '') + number)],
+    'ppt/slideLayouts/_rels/slideLayout1.xml.rels': relations([['master', 'slideMaster', '../slideMasters/slideMaster1.xml']]), 'ppt/slideLayouts/_rels/slideLayout2.xml.rels': relations([['master', 'slideMaster', '../slideMasters/slideMaster1.xml']]),
+    'ppt/slideMasters/slideMaster1.xml': ['slideMaster', `${XML}<p:sldMaster ${ns}><p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${group}${box(2, 'Title', 'type="title"', '', title, ' anchor="b"')}${box(3, 'Content', 'type="body" idx="1"', '', body)}${number}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>` +
+      `<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="one"/><p:sldLayoutId id="2147483650" r:id="two"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn="l"><a:lnSpc><a:spcPct val="95000"/></a:lnSpc><a:buNone/><a:defRPr sz="3200" b="1"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle>${[1, 2, 3, 4, 5].map(n => level(n, 2000)).join('')}</p:bodyStyle><p:otherStyle>${level(1, 1800, ' algn="l"')}</p:otherStyle></p:txStyles></p:sldMaster>`],
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels': relations([['one', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['two', 'slideLayout', '../slideLayouts/slideLayout2.xml'], ['theme', 'theme', '../theme/theme1.xml']]),
+    'ppt/theme/theme1.xml': ['theme', `${XML}<a:theme xmlns:a="${OFFICE}drawingml/2006/main" name="Plain"><a:themeElements><a:clrScheme name="Plain">${colour('dk1', '1F1F1F')}${colour('lt1', 'FFFFFF')}${colour('dk2', '3A3A3A')}${colour('lt2', 'F0F0EE')}${HUES.slice(0, 6).map((c, i) => colour('accent' + (i + 1), c.slice(1).toUpperCase())).join('')}${colour('hlink', '0563C1')}${colour('folHlink', '6A4CE2')}</a:clrScheme>` +
+      `<a:fontScheme name="Plain">${['major', 'minor'].map(n => `<a:${n}Font><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:${n}Font>`).join('')}</a:fontScheme><a:fmtScheme name="Plain"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${line.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${effect.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fill.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`],
+  });
+}
+// A formula in one line of letters, for where there is no better way.
+const spoken = x => {
+  const own = [...x.children], s = i => own[i] ? spoken(own[i]) : '', wrap = v => [...v].length > 1 ? `(${v})` : v, k = x.localName;
+  if (k === 'mfrac') return `${wrap(s(0))}/${wrap(s(1))}`;
+  if (k === 'msqrt') return `√${wrap(own.map(spoken).join(''))}`;
+  if (k === 'msup' || k === 'msub' || k === 'msubsup' || /under|over/.test(k)) {
+    const raise = (v, all, to) => [...v].every(c => all.includes(c)) ? [...v].map(c => to[all.indexOf(c)]).join('') : null, up = v => raise(v, '0123456789+-−n', [...'⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻ⁿ']) ?? '^' + wrap(v), low = v => raise(v, '0123456789+-−', [...'₀₁₂₃₄₅₆₇₈₉₊₋₋']) ?? '_' + wrap(v);
+    return s(0) + (/sub|under/.test(k) ? low(s(1)) : '') + (/sup|over/.test(k) && !x.getAttribute('accent') ? up(s(own.length - 1)) : '');
+  }
+  return own.length ? own.map(spoken).join('') : k === 'mspace' ? ' ' : /^[=+−<>≤≥≈→⇌]$/.test(x.textContent) ? ` ${x.textContent} ` : x.textContent;
+};
+
+// ------------------------------------------------------------------------------------------------------------- charts
+// {type: 'bar', 'line', 'pie' or 'points', title, labels, series: [{name, values}]}. A picture on white, in the page as in a file.
+const HUES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const least = (a, b, n) => { // round numbers from below a up to above b
+  const raw = (b - a) / n || 1, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find(k => k * ten >= raw * .999) * ten, from = Math.floor(a / step + 1e-9), to = Math.ceil(b / step - 1e-9);
+  return Array.from({length: to - from + 1}, (_, i) => +((from + i) * step).toPrecision(12));
+};
+function figure({type, title, labels, series, unit}) {
+  const out = [], W = 680, ink = '#24221d', dim = '#6b665a', say = (v, big) => (Math.abs(v) >= (big ? 1e4 : 1e6) ? new Intl.NumberFormat(LANG, {notation: 'compact', maximumFractionDigits: 1}).format(v) : number(v, Math.abs(v) >= 1000 || Number.isInteger(v) ? 0 : Math.abs(v) >= 10 ? 1 : 2).replace(/([.,]\d*?)0+$/, '$1').replace(/[.,]$/, '')) + (unit === '%' ? '%' : '');
+  const el = (tag, own, inner = '') => `<${tag}${Object.entries(own).map(([k, v]) => ` ${k}="${typeof v === 'number' ? +v.toFixed(2) : clean(v)}"`).join('')}>${inner}</${tag}>`;
+  const text = (x, y, s, own = {}) => out.push(el('text', {x, y, fill: dim, 'font-size': 12, ...own}, clean(s))), cut = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s, long = s => s.length * 6.3;
+  let y = 14, H = 380;
+  if (title) (y += 16, text(20, y, cut(title, 80), {fill: ink, 'font-size': 15.5, 'font-weight': 600}), y += 10);
+  const all = series.flatMap(s => s.values).filter(Number.isFinite);
+  if (type === 'pie') { // the parts of one whole
+    let parts = labels.map((l, i) => [l, Math.max(0, series[0].values[i] || 0)]).filter(p => p[1]).sort((a, b) => b[1] - a[1]);
+    if (parts.length > 7) parts = [...parts.slice(0, 6), [t('remainder'), parts.slice(6).reduce((n, p) => n + p[1], 0)]];
+    const sum = parts.reduce((n, p) => n + p[1], 0) || 1, cx = 170, cy = y + 150, at = (r, a) => `${(cx + r * Math.sin(a)).toFixed(2)} ${(cy - r * Math.cos(a)).toFixed(2)}`;
+    let from = 0;
+    parts.forEach(([l, v], i) => {
+      const to = from + v / sum * 2 * Math.PI, end = Math.min(to, from + 2 * Math.PI - 1e-4), line = y + 150 - parts.length * 14 + 28 * i + 18;
+      out.push(el('path', {d: `M${at(130, from)}A130 130 0 ${end - from > Math.PI ? 1 : 0} 1 ${at(130, end)}L${at(72, end)}A72 72 0 ${end - from > Math.PI ? 1 : 0} 0 ${at(72, from)}Z`, fill: HUES[i], stroke: '#fff', 'stroke-width': 2}));
+      out.push(el('rect', {x: 350, y: line - 10, width: 11, height: 11, rx: 3, fill: HUES[i]}));
+      text(370, line, cut(l, 28), {fill: ink, 'font-size': 13});
+      text(660, line, `${number(100 * v / sum, 1)}%  ·  ${say(v)}`, {'text-anchor': 'end', 'font-size': 13});
+      from = to;
+    });
+    H = y + 316;
+  } else {
+    if (series.length > 1) {
+      let x = 20;
+      y += 18;
+      series.forEach((s, i) => {
+        if (x > 20 && x + 26 + long(s.name) > W - 16) (x = 20, y += 19);
+        out.push(el('rect', {x, y: y - 9.5, width: 11, height: 11, rx: 3, fill: HUES[i]}));
+        text(x + 17, y, cut(s.name, 40), {fill: ink});
+        x += 34 + long(cut(s.name, 40));
+      });
+      y += 6;
+    }
+    y += 14;
+    const lies = type === 'bar' && labels.length <= 30 && labels.some(l => long(l) > Math.max(30, (W - 80) / labels.length - 8)), low = Math.min(...all), high = Math.max(...all), zero = type === 'bar' || low >= 0 && low < .6 * high, ticks = least(zero ? Math.min(0, low) : low, zero ? Math.max(0, high) : high, lies ? 5 : 4.5);
+    const [a, b] = [ticks[0], ticks.at(-1)], xs = type === 'points' && series.map(s => s.x || labels.map(Number)), group = labels.length ? series.length : 1;
+    if (lies) { // names that need room: the bars lie
+      const left = Math.min(230, 30 + Math.max(...labels.map(l => long(cut(l, 32))))), thick = Math.max(6, Math.min(18, 34 / group)), row = group * (thick + 2) + 11, right = W - 62, place = v => left + (v - a) / (b - a || 1) * (right - left);
+      H = y + row * labels.length + 34;
+      for (const v of ticks) (out.push(el('line', {x1: place(v), x2: place(v), y1: y, y2: H - 28, stroke: v ? '#ebe8e1' : '#a9a498'})), text(place(v), H - 11, say(v, true), {'text-anchor': 'middle', 'font-size': 11.5}));
+      labels.forEach((l, i) => {
+        const top = y + row * i + 5.5;
+        text(left - 9, top + (row - 11) / 2 + 4, cut(l, 32), {fill: ink, 'text-anchor': 'end'});
+        series.forEach((s, k) => {
+          const v = s.values[i];
+          if (!Number.isFinite(v)) return;
+          const from = place(0), to = place(v), way = Math.sign(to - from) || 1, r = Math.min(4, Math.abs(to - from), thick / 2), yy = top + k * (thick + 2);
+          out.push(el('path', {d: `M${from} ${yy}H${to - way * r}Q${to} ${yy} ${to} ${yy + r}V${yy + thick - r}Q${to} ${yy + thick} ${to - way * r} ${yy + thick}H${from}Z`, fill: HUES[k]}));
+          if (group * labels.length <= 24) text(to + way * 6, yy + thick / 2 + 4, say(v), {'text-anchor': way < 0 ? 'end' : 'start', 'font-size': 11.5, fill: ink});
+        });
+      });
+    } else {
+      const left = 26 + Math.max(...ticks.map(v => say(v, true).length)) * 6.6, right = W - 22, bottom = H - 34, place = v => bottom - (v - a) / (b - a || 1) * (bottom - y);
+      for (const v of ticks) (out.push(el('line', {x1: left, x2: right, y1: place(v), y2: place(v), stroke: v === Math.max(a, Math.min(0, b)) ? '#a9a498' : '#ebe8e1'})), text(left - 8, place(v) + 4, say(v, true), {'text-anchor': 'end', 'font-size': 11.5}));
+      const flat = xs && xs.flat().filter(Number.isFinite), marks = xs && least(Math.min(...flat), Math.max(...flat), 6), step = (right - left) / Math.max(1, type === 'bar' ? labels.length : labels.length - 1);
+      const across = xs ? v => left + 8 + (v - marks[0]) / (marks.at(-1) - marks[0] || 1) * (right - left - 16) : i => type === 'bar' ? left + step * (i + .5) : left + step * i;
+      if (xs) for (const v of marks) text(across(v), bottom + 20, say(v, true), {'text-anchor': 'middle', 'font-size': 11.5});
+      else {
+        const every = Math.max(1, Math.ceil((Math.max(...labels.map(l => long(cut(l, 18)))) + 12) / step));
+        labels.forEach((l, i) => i % every || text(across(i), bottom + 20, cut(l, 18), {'text-anchor': type === 'bar' || long(cut(l, 18)) < 40 ? 'middle' : !i ? 'start' : i === labels.length - 1 ? 'end' : 'middle'}));
+      }
+      series.forEach((s, k) => {
+        if (type === 'bar') {
+          const thick = Math.min(44, (step * .72 - 2 * (group - 1)) / group);
+          s.values.forEach((v, i) => {
+            if (!Number.isFinite(v) || i >= labels.length) return;
+            const from = place(0), to = place(v), way = Math.sign(to - from) || -1, r = Math.min(4, Math.abs(to - from), thick / 2), x = across(i) - (group * (thick + 2) - 2) / 2 + k * (thick + 2);
+            out.push(el('path', {d: `M${x} ${from}V${to - way * r}Q${x} ${to} ${x + r} ${to}H${x + thick - r}Q${x + thick} ${to} ${x + thick} ${to - way * r}V${from}Z`, fill: HUES[k]}));
+            if (group * labels.length <= 14 && thick > 16) text(x + thick / 2, to + (way < 0 ? -6 : 14), say(v, true), {'text-anchor': 'middle', 'font-size': 11.5, fill: ink});
+          });
+        } else if (type === 'line') {
+          const runs = [[]];
+          s.values.forEach((v, i) => Number.isFinite(v) ? runs.at(-1).push([across(i), place(v)]) : runs.at(-1).length && runs.push([]));
+          for (const r of runs) if (r.length) out.push(el('path', {d: 'M' + r.map(p => p.map(c => c.toFixed(1)).join(' ')).join('L'), fill: 'none', stroke: HUES[k], 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}));
+          const dots = s.values.length <= 16 ? runs.flat() : runs.flat().slice(-1);
+          for (const [x, yy] of dots) out.push(el('circle', {cx: x, cy: yy, r: 4, fill: HUES[k], stroke: '#fff', 'stroke-width': 2}));
+        } else s.values.forEach((v, i) => Number.isFinite(v) && Number.isFinite(xs[k][i]) && out.push(el('circle', {cx: across(xs[k][i]), cy: place(v), r: 4.5, fill: HUES[k], 'fill-opacity': .8, stroke: '#fff', 'stroke-width': 1.2})));
+      });
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"><rect width="100%" height="100%" fill="#fff"/>${out.join('')}</svg>`;
+}
+const PLOTS = {bar: 'bar', bars: 'bar', column: 'bar', histogram: 'bar', horizontalbar: 'bar', line: 'line', lines: 'line', area: 'line', pie: 'pie', donut: 'pie', doughnut: 'pie', points: 'points', scatter: 'points', point: 'points', bubble: 'points'};
+function plot(x) { // what a model or a program has written, as it is needed, or an error that says what is wrong
+  if (!x || typeof x !== 'object') throw new Error('a chart needs {type, title, labels, series: [{name, values}]}');
+  const own = x.data && typeof x.data === 'object' && !Array.isArray(x.data) ? {...x, ...x.data} : x, value = v => v === null || v === '' || typeof v === 'boolean' ? NaN : typeof v === 'object' && v ? +v.y : +v;
+  const list = own.series || own.datasets || [{values: own.values || (Array.isArray(own.data) ? own.data : [])}], type = PLOTS[String(own.type || 'bar').toLowerCase().replace(/[^a-z]/g, '')] || 'bar';
+  const series = (Array.isArray(list) ? list : Object.entries(list).map(([name, values]) => ({name, values}))).slice(0, 8).map((s, i) => {
+    const raw = [...(Array.isArray(s) ? s : s?.values || s?.data || s?.y || [])].slice(0, 5000), at = Array.isArray(s?.x) ? s.x : raw.some(v => v && typeof v === 'object') ? raw.map(v => Array.isArray(v) ? v[0] : v?.x) : null;
+    return {name: String(s?.name ?? s?.label ?? `${i + 1}`).slice(0, 60), values: raw.map(v => Array.isArray(v) ? +v[1] : value(v)), ...(at && {x: at.map(Number)})};
+  });
+  if (!series.length || !series.some(s => s.values.some(Number.isFinite))) throw new Error('a chart needs series: [{name, values: [numbers]}]');
+  const count = Math.max(...series.map(s => s.values.length)), labels = Array.from({length: count}, (_, i) => String((own.labels || own.x || own.categories || [])[i] ?? i + 1).slice(0, 80));
+  return {type, title: String(own.title?.text ?? own.title ?? '').slice(0, 120), labels, series, unit: own.unit === '%' ? '%' : ''};
+}
+
+// What an answer looks like in which file. Those that a program could be are not among them: they get another ending.
+const KINDS = {docx: 'Word', xlsx: 'Excel', pptx: 'PowerPoint', pdf: 'PDF', csv: 'CSV', md: 'Markdown', txt: 'TXT'};
+const HARMLESS = /\.(docx|xlsx|pptx|pdf|csv|tsv|txt|md|json|xml|svg|png|jpe?g|gif|webp|html?|css|js|ts|py|java|c|h|cpp|hpp|cs|go|rs|rb|php|swift|kt|sql|r|m|lua|tex|bib|srt|vtt|ics|vcf|ya?ml|toml|ini|log|geojson|gpx|kml|ipynb)$/i;
+const filename = s => {
+  s = String(s).replace(/[/\\:*?"<>|\0-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, '').slice(-90) || t('file');
+  return HARMLESS.test(s) ? s : s + '.txt';
+};
+const ending = name => /\.(\w+)$/.exec(name)?.[1].toLowerCase() || '';
+function hand(what, name) { // gives somebody a file. The browser, or the window of the app, asks where to
+  const a = h('a', {download: filename(name), href: URL.createObjectURL(what instanceof Blob ? what : new Blob([what], {type: 'text/plain;charset=utf-8'}))});
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 6e5); // not before somebody has said where to
+}
+const separated = rows => { // CSV as the spreadsheets of this language expect it
+  const comma = LANG !== 'en' && !american(), mark = comma ? ';' : ',';
+  return '\ufeff' + rows.map(r => r.map(x => {
+    const s = typeof x === 'number' && comma ? String(x).replace('.', ',') : x instanceof Date ? x.toISOString().slice(0, 10) : String(x ?? '');
+    return /["\n\r;,\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(mark)).join('\r\n') + '\r\n';
+};
+const marked = ([name, rows]) => (name ? `## ${name}\n\n` : '') + rows.map((r, i) => `| ${r.map(x => String(x ?? '').replace(/\|/g, '\\|').replace(/\n/g, '<br>')).join(' | ')} |${i ? '' : '\n|' + '---|'.repeat(r.length)}`).join('\n');
+async function produce(kind, content) { // content: Markdown, or what a program gives: rows, {name of a sheet: rows}, bytes
+  if (content instanceof Uint8Array) return new Blob([content]);
+  const sheets = Array.isArray(content) ? [['', content]] : typeof content === 'object' ? Object.entries(content) : null, text = sheets ? sheets.map(marked).join('\n\n') : content;
+  const found = () => sheets || (list => list.length ? list : [['', lined(text)]])(tables(text)), code = !sheets && /```(?:csv|tsv)\n([\s\S]*?)\n```/.exec(text)?.[1];
+  if (kind === 'docx') return letter(text);
+  if (kind === 'pptx') return deck(text);
+  if (kind === 'xlsx') return book(found());
+  if (kind === 'csv') return new Blob([code || (sheets || /^\s*\|/m.test(text) ? separated(found()[0][1]) : text)], {type: 'text/csv'});
+  return new Blob([kind === 'txt' && !sheets ? elements(text).map(x => x.querySelector('table') ? cellsof(x.querySelector('table')).map(r => r.map(worded).join('\t')).join('\n') : x.querySelector('li') ? [...x.querySelectorAll('li')].map(l => '- ' + worded(l)).join('\n') : worded(x)).join('\n\n') : text], {type: 'text/plain;charset=utf-8'});
+}
+// PDF: printed, because nobody sets a page as well as the browser does. In the app for the Mac there is a file at once, in a browser its window asks.
+let onpaper = null;
+function paper(text, name) {
+  unprint();
+  onpaper = [h('div', {id: 'paper', class: 'text'}), document.title];
+  render(onpaper[0], text);
+  document.body.append(onpaper[0]);
+  document.documentElement.classList.add('paper');
+  document.title = name.replace(/\.pdf$/i, '');
+  if (app) return app.postMessage('pdf ' + name); // it calls unprint() then
+  addEventListener('afterprint', unprint, {once: true});
+  setTimeout(() => window.print(), 50);
+}
+function unprint() {
+  if (!onpaper) return;
+  document.documentElement.classList.remove('paper');
+  onpaper[0].remove();
+  document.title = onpaper[1];
+  onpaper = null;
+}
+const give = (name, content) => deliver(name, content).catch(e => show(t('failed'), h('div', {class: 'in'}, h('p', {}, e.message))));
+const deliver = async (name, content) => ending(name) === 'pdf' && !(content instanceof Uint8Array) ? paper(typeof content === 'string' ? content : (Array.isArray(content) ? [['', content]] : Object.entries(content)).map(marked).join('\n\n'), filename(name)) : hand(await produce(ending(name), content), name);
+const parcel = (name, content) => h('button', {type: 'button', class: 'file made', title: t('savefile'), onclick: () => give(name, content)}, icon('file'),
+  h('span', {class: 'grow'}, h('b', {}, name), h('span', {class: 'small'}, KINDS[ending(name)] || ending(name).toUpperCase())), icon('save'));
+// What belongs into the file: nothing of the programs, and no words around it.
+const manuscript = s => {
+  s = s.replace(RUNS, '').trim();
+  s = /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n([\s\S]*?)\n``` *(?:\n+[^\n]{0,300})?$/.exec(s)?.[1] || s;
+  const at = s.search(/^# /m);
+  return at > 0 && at < 400 && !/^#|\|/m.test(s.slice(0, at)) ? s.slice(at) : s;
+};
+const headed = (text, x) => worded(h('p', {}, inline(/^#{1,3} +(.*?) *#*$/m.exec(text.replace(/^```[\s\S]*?^```/gm, ''))?.[1] || x.title || t('file')))).replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 60).trim();
+
+// Does somebody want a file, and which one? "in Word", "un foglio Excel", "slides about". But not "riassumi il PDF", which is there already.
+const WANTED = {docx: '(?:microsoft )?word|docx?', xlsx: '(?:microsoft )?excel|xlsx?|spreadsheet|foglio (?:di calcolo|elettronico)|tableur|tabellenkalkulation|hoja de cálculo', pptx: 'power ?point|pptx?|slides?|slide ?show|diapositiv[ae]s?|presentazione|presentation|présentation|präsentation|presentación|apresentação',
+  pdf: 'pdf', csv: 'csv', md: 'markdown', txt: 'txt|file di testo|text file'};
+const ORDER = new RegExp(MAKE.replace(')\\b[^.?!\\n]{0,30}?\\b', '|esport\\w*|salv[ae]\\w*|convert\\w*|trasform\\w*|mett\\w*|costru\\w*|realizz\\w*|compil\\w*|stil[ai]|redig\\w*|scaric\\w*|export|save|turn|put|build|draft|download|draw|fais|faire|cré(?:e|er|ez)|écri[st]|génère\\w*|erstell\\w*|mach\\w*|schreib\\w*|haz\\w*|hac[ae]\\w*|escrib\\w*|faça|faz\\w*|cri[ae]\\w*|escrev\\w*|ger[ae]\\w*)\\b'), 'i');
+const BEHIND = /(?:\b(?:de|da|ne|su|a)(?:l(?:l[oae]|l['’])?|i|gli|lle)|\b(?:quest[oaei]|quest['’]|quel(?:l[oaei])?|quei|quegli|quell['’]|mi[oae]|miei|tu[oa]|suo|su[oa]|(?:of|from|in|on|with|about|within)(?: the| this| my| that| these)?|this|these|that|those|my|your|di|da|du|des|dans le|aus dem|im|vom|del|nel|sul|attached|uploaded))\s*$/i;
+const HOW = /^\W*(?:e |ma |and |but |so )?(?:come (?:si|faccio|posso|fai|creo|converto|esporto|salvo|apro)|how (?:do|can|to|does|would)|perch[eé]|why|what(?:'s| is| are| does)|cos['’]?(?:a |è)|che (?:cos|differenz)|qual)/i;
+function wished(text) {
+  if (HOW.test(text) || /\b(script|codice|code|funzione|function|python|javascript|java|macro|vba|regex|librer[iy]a?|library|api|software)\b/i.test(text)) return null;
+  const all = Object.entries(WANTED).flatMap(([kind, words]) => [...text.matchAll(new RegExp(`(?<![\\p{L}\\d./])\\.?(?:${words})(?![\\p{L}\\d])`, 'giu'))].map(m => [m.index, m.index + m[0].length, kind, m[0]])).sort((a, b) => a[0] - b[0]);
+  for (const [from, to, kind, word] of all) {
+    const start = Math.max(...['. ', '? ', '! ', '\n', ': '].map(s => text.lastIndexOf(s, from - 1) + 1)), clause = text.slice(start, from), after = text.slice(to, to + 40);
+    const lead = clause.replace(/(?:(?:^|\s)(?:file|files|(?:documento|archivo|document|fichier) de|documento|document|doc|foglio|tabella|sheet|table|formato|format|fichier|datei|archivo|arquivo|di|of|tipo|microsoft|nuovo|new|bel|breve|short|semplice|simple|completo|\d+))+\s*$/i, ' '), noun = lead.length < clause.trimEnd().length;
+    if (BEHIND.test(lead) && !/(?:^|\s)(?:in|su|(?:fa\w*|crea\w*|prepar\w*|gener\w*|fais) (?:delle|dei|des))\s*$/i.test(lead)) continue; // it is there already
+    if (word.toLowerCase() === 'word' && !noun && !/^[ -](?:document|dokument|doc|file|datei)/i.test(after) && !/\b(?:in|as|to|into|su|come|un|en|als)\s*$/i.test(lead)) continue; // an English word
+    if (/^excel$/i.test(word) && /\bto\s*$/i.test(lead) && /^ (?:in|at)\b/i.test(after)) continue; // or a verb
+    if (/^(?:slides?|diapo|pr[eéä]sent|apresent)/i.test(word) && /\b(?:scriv\w*|write)\b/i.test(clause) && !/^ (?:su|sul\w*|di \d|about|on|with|con|powerpoint)\b/i.test(after)) continue; // some words about oneself
+    if (/(?:^|\s)(?:in|as|to|into|come|su|en|als|formato)(?:\s+(?:un|una|a|an))?\s*$/i.test(lead) && !/^(?:slides?|diapo|pr[eéä]sent|apresent)/i.test(word) || /(?:^|\s)(?:in|as|into|come)\s*$/i.test(lead)) return kind;
+    if (ORDER.test(clause) && clause.length - clause.search(ORDER) < 90 && !(/\b(?:il|lo|la|l['’]|i|gli|le|the)\s*$/i.test(lead) && clause.length - clause.search(ORDER) > 28)) return kind;
+    if (!clause.trim() && !after.trim() || noun && !clause.replace(/\W/g, '')) return kind; // nothing but its name
+  }
+  return null;
+}
+const MADE = 'The program here makes {0} of your answer, and the user gets it with one click. So write nothing but {1}. No words to the user before or after it.', AS = 'the document itself, complete, in Markdown: its title with #, its sections with ##, and lists, tables or formulas where they help';
+const ORDERS = {
+  docx: ['a Word document', AS], pdf: ['a PDF', AS], md: ['a Markdown file', AS], txt: ['a text file', 'the text itself, without marks'],
+  xlsx: ['an Excel file', 'its tables in Markdown, each below a heading with ## that names the sheet. The first row holds the names of the columns. Where something is calculated, write a formula like =SUM(B2:B9): the first row below the names is row 2'],
+  csv: ['a CSV file', 'one table in Markdown, whose first row holds the names of the columns'],
+  pptx: ['a PowerPoint presentation', 'the slides in Markdown: first a line with # and the title of the talk with one short line below it, then for every slide a line with ## and its title, and below it 3 to 6 short points or a small table'],
+};
+
+// ---------------------------------------------------------------------------------------------------------- programs
+// Instead of guessing, a model can write a program. It runs in a frame that belongs to nobody, see /view, and there in a thread of its own: it has neither the
+// network nor anything of this page, and it ends with its frame. The model gets what it prints, and goes on with its answer.
+const PATIENCE = 10, TURNS = 8; // seconds, and programs for one question
+const PROGRAM = /^```run\b[^\n]*\n([\s\S]*?)^``` *$/m, RUNS = /^```run\b[^\n]*\n[\s\S]*?^``` *$\n?/gm;
+const TOOLS = `You cannot calculate reliably, but you can run programs. If the answer needs exact numbers, dates, counting, a chart or the data of a table, begin it with a program in a block that starts with \`\`\`run, and stop after the block:
+
+\`\`\`run
+const [names, ...rows] = readRows('table.csv');
+print(names, rows.length);
+\`\`\`
+
+The program is JavaScript. It runs at once, you get what it prints, and then you write the answer with these numbers. Never write results that no program has printed. For other questions just answer.
+There are print(x); fileNames, the names of the attached files; readText(name); readRows(name, sheet), all rows of a table, in which numbers are numbers already; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf. There is no network, no other library and no Python.`;
+function rowsof(f, sheet, most = 1 / 0) { // the rows of a table. Numbers are numbers, everything else is what the model has seen. Programs use this, too
+  const sheets = f.list.filter(p => p?.[0].startsWith('sheet ')), named = ([title]) => title.slice(6), wanted = String(sheet ?? '').toLowerCase();
+  if (sheets.length) {
+    const own = sheet === undefined ? sheets[0] : typeof sheet === 'number' ? sheets[sheet] : sheets.find(x => named(x).toLowerCase() === wanted) || sheets.find(x => named(x).toLowerCase().includes(wanted));
+    if (!own) throw new Error(`there is no sheet "${sheet}", only ${sheets.map(x => `"${named(x)}"`).join(', ')}`);
+    return own[1].split('\n').filter(l => l.trim()).slice(0, most).map(l => l.split('\t').map(x => /^[-+]?\d+(\.\d+)?(e[-+]?\d+)?$/i.test(x) ? +x : x));
+  }
+  const s = f.list.filter(Boolean).map(x => x[1]).join('\n').replace(/^\ufeff/, ''), first = s.slice(0, 5000).split('\n')[0], mark = [';', '\t', '|', ','].map(c => [first.split(c).length, c]).sort((a, b) => b[0] - a[0])[0][1];
+  let rows = [[]], cell = '', quoted = false;
+  for (let i = 0; i < s.length && rows.length <= most; i++) {
+    const c = s[i];
+    if (quoted) c !== '"' ? cell += c : s[i + 1] === '"' ? (cell += c, i++) : quoted = false;
+    else if (c === '"' && !cell.trim()) (quoted = true, cell = '');
+    else if (c === mark) (rows.at(-1).push(cell.trim()), cell = '');
+    else if (c === '\n') (rows.at(-1).push(cell.trim()), cell = '', rows.push([]));
+    else if (c !== '\r') cell += c;
+  }
+  rows.at(-1).push(cell.trim());
+  rows = rows.filter(r => r.length > 1 || r[0]).slice(0, most);
+  return figured(rows, mark === ';').map((r, i) => r.map((x, k) => typeof x !== 'object' ? x : /[dy%]/.test(x.as) ? rows[i][k] : x.v));
+}
+function apart() { // this is what runs there, together with NUMERAL, figured and rowsof
+  const made = [], shows = [], sizes = {out: 2e5, made: 5e7};
+  let out = '';
+  const flat = v => JSON.stringify(v, (k, w) => typeof w === 'number' ? +w.toPrecision(12) : typeof w === 'bigint' ? String(w) : w instanceof Map || w instanceof Set ? [...w] : w);
+  const say = x => typeof x === 'string' ? x : typeof x === 'number' ? String(+x.toPrecision(15)) : typeof x !== 'object' || !x || x instanceof Error ? String(x) : x instanceof Date ? isNaN(x) ? 'Invalid Date' : x.toISOString() :
+    (Array.isArray(x) || x instanceof Set || x instanceof Map) && [...x].some(v => v && typeof v === 'object') && (flat(x)?.length > 100) ? '[\n' + [...x].map(v => '  ' + flat(v)).join(',\n') + '\n]' : flat(x);
+  const print = (...x) => void (out.length < sizes.out && (out += x.map(say).join(' ') + '\n'));
+  onmessage = async ({data: {code, files}}) => {
+    const find = name => {
+      const s = String(name ?? files[0]?.name ?? '').toLowerCase().trim(), f = files.find(f => f.name.toLowerCase() === s) || files.find(f => s && f.name.toLowerCase().includes(s)) || (files.length === 1 && files[0]);
+      if (!f) throw new Error(files.length ? `there is no file "${name}", only ${files.map(f => `"${f.name}"`).join(', ')}` : 'no file is attached');
+      return f;
+    };
+    Object.assign(self, {
+      print, alert: print, console: Object.fromEntries(['log', 'info', 'warn', 'error', 'debug', 'table', 'dir'].map(n => [n, print])), fileNames: files.map(f => f.name),
+      readText: name => find(name).list.map(([title, s]) => s).join('\n\n'),
+      readRows: (name, sheet) => rowsof(find(name), sheet),
+      saveFile(name, content) {
+        if (content instanceof Blob) content = new FileReaderSync().readAsArrayBuffer(content);
+        if (content instanceof ArrayBuffer) content = new Uint8Array(content);
+        if (ArrayBuffer.isView(content)) content = new Uint8Array(content.buffer, content.byteOffset, content.byteLength).slice();
+        const cell = v => typeof v === 'number' || typeof v === 'boolean' ? v : v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : v === null || v === undefined ? '' : typeof v === 'object' ? flat(v) : String(v);
+        const rows = list => list.length && list.every(r => r && typeof r === 'object' && !Array.isArray(r)) ? (keys => [keys, ...list.map(r => keys.map(k => cell(r[k])))])([...new Set(list.flatMap(Object.keys))]) : list.map(r => (Array.isArray(r) ? r : [r]).map(cell));
+        if (Array.isArray(content)) content = rows(content);
+        else if (content && typeof content === 'object' && !(content instanceof Uint8Array)) content = Object.values(content).every(Array.isArray) ? Object.fromEntries(Object.entries(content).map(([k, v]) => [k, rows(v)])) : JSON.stringify(content, null, 2);
+        else if (!(content instanceof Uint8Array)) content = String(content ?? '');
+        if (made.length > 19 || (sizes.made -= content.length || flat(content).length) < 0) throw new Error('these files are too large, or there are too many of them');
+        made.push({name: String(name), content});
+      },
+      showChart(x) {
+        if (shows.length < 12) shows.push(JSON.parse(JSON.stringify(x)));
+      },
+    });
+    for (const n of ['replace', 'replaceAll', 'trim', 'split', 'includes', 'startsWith', 'endsWith']) Number.prototype[n] ||= function (...x) { return String(this)[n](...x); }; // many programs expect texts
+    const start = performance.now(), later = Object.getPrototypeOf(async () => {}).constructor;
+    let error, value;
+    try {
+      value = /\bawait\b|^\s*return\b/m.test(code) ? await new later(code)() : (0, eval)(code);
+      if (value instanceof Promise) value = await value;
+      await new Promise(done => setTimeout(done)); // what it has put off
+    } catch (e) {
+      const line = e?.line ?? /(?:<anonymous>|eval)[^\n]*?:(\d+)(?::\d+)?\)?(?:\n|$)/.exec(e?.stack || '')?.[1];
+      error = `${e?.name || 'Error'}: ${e?.message ?? e}${line && e?.name !== 'SyntaxError' ? ` (line ${line})` : ''}`;
+    }
+    if (!out && !error && !made.length && !shows.length && value !== undefined && typeof value !== 'function') print(value);
+    postMessage({output: out, error, files: made, charts: shows, ms: Math.round(performance.now() - start)});
+  };
+}
+const shuttle = () => `<scr${'ipt'}>const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(`const NUMERAL = ${NUMERAL};\n${figured}\n${rowsof}\n(${apart})();`).replace(/</g, '\\u003c')}], {type: 'text/javascript'})));
+w.onmessage = m => parent.postMessage(m.data, '*');
+w.onerror = m => parent.postMessage({error: m.message || 'the program could not begin'}, '*');
+onmessage = e => e.source === parent && w.postMessage(e.data);
+parent.postMessage('ready', '*');</scr` + 'ipt>';
+const execute = (code, files = [], signal) => new Promise((done, stopped) => { // -> {output, error, files, charts, ms}
+  const box = h('iframe', {src: '/view', sandbox: 'allow-scripts', hidden: true, title: t('programs')});
+  const end = (r, fail) => {
+    removeEventListener('message', hear);
+    signal?.removeEventListener('abort', halt);
+    clearTimeout(late);
+    box.remove(); // the thread ends with it
+    if (fail) return stopped(fail);
+    let {output = '', error, files: all, charts, ms} = r || {}; // it can be anything
+    charts = (Array.isArray(charts) ? charts : []).flatMap(c => {
+      try {
+        return [plot(c)];
+      } catch (e) {
+        error ||= 'showChart: ' + e.message;
+        return [];
+      }
+    });
+    done({output: String(output).trimEnd(), ...(error && {error: String(error).slice(0, 1000)}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? ''})), charts, ms: +ms || 0});
+  };
+  const hear = e => {
+    if (e.source !== box.contentWindow) return;
+    if (e.data !== 'ready') return end(e.data);
+    clearTimeout(late);
+    late = setTimeout(() => end({error: `the program was stopped after ${PATIENCE} seconds`}), PATIENCE * 1000);
+    box.contentWindow.postMessage({code, files: files.map(f => ({name: f.name, list: f.list.filter(Boolean)}))}, '*');
+  };
+  const halt = () => end(null, new DOMException('stopped', 'AbortError'));
+  let late = setTimeout(() => end({error: 'the program could not begin'}), 5000);
+  addEventListener('message', hear);
+  signal?.addEventListener('abort', halt);
+  box.onload = () => {
+    box.onload = null;
+    box.contentWindow.postMessage(shuttle(), '*');
+  };
+  document.body.append(box);
+});
+const middle = (s, most) => s.length <= most ? s : `${s.slice(0, most / 2)}\n… (${s.length - most} letters are left out here) …\n${s.slice(-most / 2)}`;
+const report = (r, last, wants) => [r.error && `The program stopped with an error: ${r.error}. The language is JavaScript.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && 'It printed nothing. Only what you give to print(...) comes here.',
+  r.files.length > 0 && `The user has got ${r.files.map(f => f.name).join(', ')}.`, r.charts.length > 0 && 'The user sees the chart.', last ? 'No more programs can run for this question. Finish the answer with what you know now.' : wants ? `The user still waits for ${ORDERS[wants][0]}: make it now with a \`\`\`run block that calls saveFile.` : r.error ? 'Correct it with another ```run block, or answer without it.' : 'Go on with your answer.',
+  'The user does not see this message. Use the language of the question, say what matters, and do not repeat what you have written already.'].filter(Boolean).join('\n\n');
+const TABLE = /\.(xlsx?|xlsm|csv|tsv|ods|numbers)$/i, tabular = f => TABLE.test(f.name) || f.list?.some(p => p?.[0]?.startsWith('sheet '));
+const PLOT = /\b(grafic[oi](?: a (?:barre|linee|torta|dispersione))?|istogramm[ai]|diagramm[ai] a (?:barre|torta|linee)|charts?|plots?|histograms?|bar graph|line graph|scatter)\b/i;
+const EXECUTE = /\b(?:esegu\w*|fa(?:i|llo|lla) girare|run|execute)\b.{0,40}\b(?:codice|programma|script|code|program|it|lo|questo|this)\b|\b(?:us(?:a|ando|are)|con|tramite|using|with|use) (?:un |il |del |a |the |some )?(?:codice|programma|code|program|script)(?=\s*(?:$|[.,;:!?)]|(?:per|to|e|and) (?:calc|comp|cont|count)))/i;
+const NUMBERS = /(?<!\p{L})(?:quant[oaie]|total\p{L}*|somm\p{L}*|medi[ae]|median\p{L}*|massim\p{L}*|minim\p{L}*|max|min|percent\p{L}*|cont(?:a|ami|are|eggi\p{L}*)|calcol\p{L}*|confront\p{L}*|differenz\p{L}*|andament\p{L}*|variazion\p{L}*|deviazion\p{L}*|varianz\p{L}*|correl\p{L}*|più|meno|maggior\p{L}*|minor\p{L}*|classific\p{L}*|ordina\p{L}*|raggrupp\p{L}*|filtr\p{L}*|per (?:ogni|ciascun\p{L}*|mese|anno|settimana|giorno|categoria|regione)|how (?:much|many)|sum|average|mean|count|calculat\p{L}*|comput\p{L}*|compar\p{L}*|trend\p{L}*|deviation|varianc\p{L}*|most|least|highest|lowest|top \d+|sort\p{L}*|rank\p{L}*|group|filter|(?:per|by) (?:month|year|week|day|category|region))(?!\p{L})/iu;
+const plots = text => PLOT.test(text) && (new RegExp(MAKE, 'i').test(text) || /\b(?:mostra\w*|disegna\w*|visualizza\w*|show|draw|plot)\b/i.test(text));
+// Can the model run programs for this question, and must it begin with one? Else some of them invent the numbers.
+const codes = (x, up, text, own) => {
+  if (!engine?.model) return {};
+  const table = [...own, ...books(x, up)].some(tabular), must = plots(text) || EXECUTE.test(text) || table && NUMBERS.test(text);
+  return {code: must || table || settings.code, must};
+};
+const shape = f => { // what a program gets
+  const names = f.list.filter(p => p?.[0].startsWith('sheet ')).map(p => p[0].slice(6)), text = x => JSON.stringify(rowsof(f, x, 200).slice(0, 3)).slice(0, 700);
+  return names.length > 1 ? `The sheets of ${JSON.stringify(f.name)} are ${names.slice(0, 20).map(n => JSON.stringify(n)).join(', ')}. ` + names.slice(0, 3).map(n => `readRows(${JSON.stringify(f.name)}, ${JSON.stringify(n)}) begins with ${text(n)}.`).join(' ') : `readRows(${JSON.stringify(f.name)}) begins with ${text()}.`;
+};
+const noted = (x, up, own, make, code, wants) => {
+  const way = rest(x, up).way, told = way.some(o => o.order?.includes('```run')), tables = (told ? own : [...new Set([...books(x, up), ...own])]).filter(f => tabular(f) && f.list?.some(Boolean));
+  return [make && MADE.replace(/\{(\d)\}/g, (_, i) => ORDERS[make][i]), code && !told && TOOLS, code && tables.slice(0, 4).map(shape).join('\n'), wants && `The user wants ${ORDERS[wants][0]}: the program has to give it with saveFile.`].filter(Boolean).join('\n\n');
+};
+const pictured = c => { // a chart in the page
+  const text = figure(c), img = h('img', {src: URL.createObjectURL(new Blob([text], {type: 'image/svg+xml'})), alt: c.title || t('chart')}), save = tool('save', t('savefile'), () => {
+    const out = h('canvas', {width: 2 * img.naturalWidth, height: 2 * img.naturalHeight});
+    out.getContext('2d').drawImage(img, 0, 0, out.width, out.height);
+    out.toBlob(b => hand(b, (c.title || t('chart')) + '.png'), 'image/png');
+  });
+  return h('figure', {class: 'chart'}, img, save);
+};
+const outcome = r => h('div', {class: 'outcome'}, r.charts.map(pictured), r.files.length > 0 && h('div', {class: 'files'}, r.files.map(f => parcel(f.name, f.content))));
 
 // ------------------------------------------------------------------------------------------------------- the internet
 // Only when somebody turns it on. The model writes what to look for, and the passages of the pages that have most to do with the
@@ -2069,8 +2781,8 @@ async function clear(x, up, me, n) { // before an answer
   me.clears = false;
 }
 
-async function answer(x, up, first, more) { // more: this answer goes on
-  const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file}), stop = new AbortController(), at = {begun: null};
+async function answer(x, up, first, more) { // more: this answer goes on. up.must: it begins with a program
+  const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file, ...(up.must && {text: '```run\n'})}), stop = new AbortController(), at = {begun: null};
   const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), from: extent(n), seen: extent(n), seeks: !up.seek ? '' : up.look || eyes() && depicts(up.text) && books(x, up.id).some(f => originals.has(f)) ? 'looking' : 'search'};
   n.cut = n.halt = n.problem = undefined;
   live.set(n, me);
@@ -2093,11 +2805,13 @@ async function answer(x, up, first, more) { // more: this answer goes on
     const seed = settings.seed === '' ? {} : {seed: Number(settings.seed) + (first ? 0 : n.id)};
     await visible(x, up.id, false, stop.signal);
     await catchUp(JSON.stringify(history(x, up.id)), me, n);
+    const own = new AbortController();
+    stop.signal.addEventListener('abort', () => own.abort());
     const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
-      messages: [...history(x, up.id), ...(more ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!more,
+      messages: [...history(x, up.id), ...(n.text ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!n.text,
       stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: chance(x, up.id), top_p: settings.top_p,
       top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), ...seed, ...effort(up),
-    }, stop.signal));
+    }, own.signal));
     for await (const j of events(r)) {
       const delta = j.choices?.[0]?.delta;
       if (j.progress) me.progress = j.progress;
@@ -2110,6 +2824,16 @@ async function answer(x, up, first, more) { // more: this answer goes on
         if (me.thinking && !n.spent) n.spent = Math.round((performance.now() - me.thinking) / 1000);
       }
       if (delta?.content || delta?.reasoning_content) at.begun();
+      const program = up.code && delta?.content && PROGRAM.exec(n.text);
+      if (program) { // nothing that comes after it can know what it prints
+        n.text = n.text.slice(0, program.index + program[0].length);
+        own.abort();
+        me.runs = true;
+        paint(n);
+        n.ran = await execute(program[1], books(x, up.id), stop.signal);
+        me.runs = false;
+        break;
+      }
       if (j.choices?.[0]?.finish_reason === 'length') n.cut = true;
       if (j.usage) n.use = {...j.usage, ...j.zerodram};
       paint(n);
@@ -2127,6 +2851,7 @@ async function answer(x, up, first, more) { // more: this answer goes on
     if (talk === x) draw();
     list();
     poll();
+    if (n.ran && !more && !n.problem && !n.halt) return proceed(x, up, n);
     if (n.problem || next(x) || n.halt) return;
     const go = up.up && spilt(n) && settings.press;
     if (!go && !n.cut && onward(x, up, n)) return;
@@ -2135,6 +2860,11 @@ async function answer(x, up, first, more) { // more: this answer goes on
   return wait;
 }
 
+function proceed(x, up, n) { // with what the program has printed
+  const at = x.at, count = chain(x, n).filter(o => o.ran).length, last = count >= TURNS, wants = !last && up.wants && !n.ran.files.some(f => ending(f.name) === up.wants) && up.wants;
+  answer(x, put(x, n.id, 'user', {hidden: true, text: report(n.ran, last, wants), ...(!last && {code: true}), ...(wants && {wants, must: count < 4}), ...(up.task && {task: up.task})}));
+  if (at !== n.id) (x.at = at, talk === x && draw()); // somebody looks at another version
+}
 const spilt = n => n.cut && engine?.settings && n.use?.total_tokens >= engine.settings.context - 1; // the answer has filled the conversation
 async function further(x, up, n) { // it goes on after the old messages have made room
   if (await press(x, up.up)) answer(x, up, true, n.text ? n : undefined);
@@ -2309,34 +3039,45 @@ function aloud(body, button) {
   });
 }
 
+const wording = (x, n) => chain(x, n).map(o => o.text.replace(RUNS, '').trim()).filter(Boolean).join('\n\n'); // an answer without its programs
+const asker = (x, n) => x.nodes[chain(x, n)[0].up]; // the question
+const printout = r => h('div', {class: 'print'}, r.output && [h('p', {class: 'small'}, t('output')), h('pre', {}, r.output)], r.error && h('p', {class: 'problem'}, r.error), !r.output && !r.error && h('p', {class: 'small'}, t('silent')));
+const saver = (x, n) => {
+  const button = tool('save', t('saveas'), () => {
+    const text = manuscript(wording(x, n)), name = headed(text, x), list = elements(text);
+    const has = {xlsx: list.some(e => e.querySelector('table')), pptx: list.filter(e => /^h[12]$/.test(e.localName)).length > 1};
+    menu(button, h('p', {class: 'small'}, t('saveas')), ['docx', 'pdf', 'xlsx', 'pptx', 'md'].filter(k => has[k] ?? true).map(k => h('button', {type: 'button', role: 'menuitem', onclick: () => give(`${name}.${k}`, text)}, h('span', {class: 'grow'}, KINDS[k]))));
+  });
+  return button;
+};
 const chain = (x, n) => { // all of an answer that was written bit by bit
   const out = [n];
   for (let up; n.role !== 'user' && (up = x.nodes[out[0].up])?.hidden;) out.unshift(x.nodes[up.up]);
   return out;
 };
 function message(x, n) {
-  const all = versions(x, n), place = all.indexOf(n), go = i => () => {
+  const up = x.nodes[n.up], head = up?.hidden && !up.portion ? chain(x, n)[0] : n, all = versions(x, head), place = all.indexOf(head), go = i => () => { // head: where an answer with programs begins
     x.at = last(x, all[i]);
     down = false;
     draw();
     write(x);
   };
   const which = all.length > 1 && h('span', {class: 'which'}, tool('left', t('before'), go(place - 1), {disabled: !place}), `${place + 1}/${all.length}`, tool('right', t('next'), go(place + 1), {disabled: place === all.length - 1}));
-  const copier = tool('copy', t('copy'), () => copy(chain(x, n).map(o => o.text).join('\n\n'), copier));
+  const copier = tool('copy', t('copy'), () => copy(wording(x, n), copier));
   if (n.role === 'user') {
     const some = n.task ? [] : (n.parts || []).filter(p => p.keys || p.partial || p.best), text = h('div', {class: 'said'}, n.text), box = h('article', {class: 'm user'},
       n.files && h('div', {class: 'files'}, n.files.map(chip)), n.text && text, some.length > 0 && given(some), n.found && listed(n.found),
       h('div', {class: 'tools' + (which ? ' many' : '')}, which, copier, tool('edit', t('edit'), () => edit(x, n, box))));
     return {box, update() {}};
   }
-  const up = x.nodes[n.up], goes = Object.values(x.nodes).some(o => o.up === n.id && o.hidden), mark = up?.portion && spans(up.portion.flatMap(titles)); // a part of an answer that is written bit by bit
+  const goes = Object.values(x.nodes).some(o => o.up === n.id && o.hidden), mark = up?.portion && spans(up.portion.flatMap(titles)); // a part of an answer that is written bit by bit
   const body = h('div', {class: 'text'}), before = h('div'), foot = h('div', {class: 'tools'}), box = h('article', {class: 'm assistant' + (up?.hidden ? ' onward' : '')}, up?.portion && h('p', {class: 'part small num'}, mark ? t('onpages', mark) : '·'), before, body, foot);
   const work = h('span', {class: 'busy small', role: 'status'}, spin(), h('span')), speak = tool('voice', t('aloud'), () => aloud(body, speak));
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
-  let state = '', details = null, touched = false, warning = null;
+  let state = '', details = null, touched = false, warning = null, result = null, gift = null;
   const update = () => {
     const me = live.get(n), size = me ? Math.max(0, me.seen - (n.thoughts || '').length) : n.text.length; // so many letters are to be seen
-    const now = me ? size ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
+    const now = me ? me.runs ? 'runs' : size ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
     if (n.thoughts) {
       if (!details) {
         details = h('details', {class: 'thoughts', open: !!me && !n.text}, h('summary', {onclick: () => touched = true}), h('div', {class: 'text'}));
@@ -2352,6 +3093,10 @@ function message(x, n) {
       before.querySelector('i').style.width = done / total * 100 + '%';
     } else if (state !== now) before.replaceChildren();
     render(body, me ? growing(n.text.slice(0, size)) : n.text);
+    if (n.ran && !result) {
+      body.after(result = outcome(n.ran));
+      body.querySelector('details.ran:last-of-type')?.append(printout(n.ran));
+    }
     if (from) cite(body, from, path(x, n.up).flatMap(o => o.role === 'user' && o.text.match(/https?:\/\/[^\s<>"'/]+/g) || []), used);
     if (now === 'done') {
       if (used.size) {
@@ -2365,9 +3110,11 @@ function message(x, n) {
         facts.push(t('first', span(u.first_ms)));
         if (u.experts) facts.push(t('found', number(100 * (1 - u.experts_read / u.experts))));
       }
-      foot.replaceChildren(...goes ? [] : [which, copier, tool('again', t('again'), () => {
+      const ask = goes || n.problem || !n.text ? null : asker(x, n);
+      if (ask?.make && !gift) (result || body).after(gift = h('div', {class: 'files'}, parcel(filename(`${headed(manuscript(wording(x, n)), x)}.${ask.make}`), manuscript(wording(x, n)))));
+      foot.replaceChildren(...goes ? [] : [which, copier, n.text && saver(x, n), tool('again', t('again'), () => {
         down = true;
-        answer(x, x.nodes[n.up]);
+        answer(x, x.nodes[head.up]);
       }), n.text && voices().length > 0 && speak, h('span', {class: 'small'}, facts.join(' · '))].filter(Boolean));
       const full = u && engine?.settings && u.total_tokens >= engine.settings.context - 1, note = n.problem || (n.cut ? t(full ? 'full' : 'cut') : n.halt && t('halted')), room = full && n.id === x.at && pressable(x, x.nodes[n.up]?.up);
       warning?.remove();
@@ -2380,7 +3127,7 @@ function message(x, n) {
         if (up?.short || more) body.after(warning = h('p', {class: 'small'}, up.short && [t('some'), ' ', wholly(x), more && ' · '], more));
       }
     } else if (state !== now || now === 'wait') {
-      work.lastChild.textContent = now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
+      work.lastChild.textContent = now === 'runs' ? t('running') + '…' : now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
       if (!work.parentNode) foot.replaceChildren(...[work, which].filter(Boolean));
     }
     state = now;
@@ -2452,7 +3199,7 @@ function draw() {
       if (n.found?.sources.length) found = n.found;
       if (n.hidden) return [];
       const sign = [same.length, same.indexOf(n), !!after.get(n.id)?.some(o => o.hidden), from, up?.portion, up?.hidden, speaks, LANG, n.text, n.thoughts, n.spent, n.use, n.problem, n.cut, n.halt,
-        n.files, n.parts, n.found, engine?.settings?.context];
+        n.files, n.parts, n.found, n.ran, engine?.settings?.context];
       let m = old && steady.get(n);
       m = m && m[0].every((v, k) => v === sign[k]) ? m[1] : message(talk, n);
       old ? steady.set(n, [sign, m]) : steady.delete(n);
@@ -2750,9 +3497,7 @@ function rename(x, name) {
 }
 function save(x) {
   const text = '# ' + x.title + '\n\n' + path(x).filter(n => !n.hidden).map(n => (n.role === 'user' ? '## ' : '') + (n.role === 'user' ? bare(said(n)) : n.text)).join('\n\n') + '\n';
-  const a = h('a', {download: x.title.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 40).trim() + '.md', href: URL.createObjectURL(new Blob([text], {type: 'text/markdown'}))});
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  hand(new Blob([text], {type: 'text/markdown'}), x.title.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 40).trim() + '.md');
 }
 const WIDE = {side: 760, engine: 1120}, open = {}; // with less room a panel covers the page, and is closed at the start
 function layout(change) {
@@ -3526,6 +4271,8 @@ function buttons() {
   if (eye && eye.state !== 'here') $('hint').replaceChildren(...moving(eye) ? [t('sightly', bytes(eye.done), bytes(eye.bytes))] : [t('sight', bytes(eye.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: known(engine.model.file).id})}, t('download'))]);
   $('web').hidden = !engine?.model || engine.fixed;
   $('web').setAttribute('aria-pressed', settings.web);
+  $('code').hidden = !engine?.model;
+  $('code').setAttribute('aria-pressed', settings.code);
   const choice = engine?.model?.thoughts === 'choice', thinks = settings.think || !choice; // some always do
   $('think').hidden = !choice && engine?.model?.thoughts !== 'own';
   $('think').setAttribute('aria-pressed', thinks);
@@ -3678,7 +4425,11 @@ $('ask').append(h('div', {id: 'chosen', class: 'files'}), h('textarea', {id: 'te
     settings.web = !settings.web;
     keep();
     buttons();
-  }}, icon('globe')), h('button', {type: 'button', id: 'count', class: 'pill', title: t('variants'), 'aria-label': t('variants'), onclick: () => {
+  }}, icon('globe')), h('button', {type: 'button', id: 'code', class: 'pill', title: t('code'), 'aria-label': t('code'), hidden: true, onclick: () => {
+    settings.code = !settings.code;
+    keep();
+    buttons();
+  }}, icon('code')), h('button', {type: 'button', id: 'count', class: 'pill', title: t('variants'), 'aria-label': t('variants'), onclick: () => {
     settings.count = settings.count % 4 + 1;
     keep();
     buttons();

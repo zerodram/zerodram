@@ -336,7 +336,7 @@ constexpr std::string_view VIEW_HTML = "<!doctype html><meta charset=\"utf-8\"><
                                        "};</script>";
 const std::string VIEW_POLICY =
     "Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src "
-    "'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; "
+    "'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'self'\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\n";
 
 // The model of the server. It can be exchanged while the server runs.

@@ -238,6 +238,34 @@ Keys: Enter sends, Shift+Enter starts a line, Escape stops the answer, ↑ in an
 **Where the conversations are.** The page stores them in the browser (IndexedDB), and the server stores nothing. The browser does not encrypt
 them. A temporary chat is forgotten when the page is closed. What the model has read of a long chat may be on the disk as well: see [Read once](#read-once).
 
+### Documents
+
+Ask for a file and you get one: a Word document, an Excel table, a PowerPoint presentation, a PDF, a CSV file. The model writes its answer
+as usual, and the page makes the file of it, on your computer and in a few milliseconds. Word gets headings, lists, tables, code, links
+and formulas that can be edited there. Excel gets a sheet for every table, with numbers that are numbers and with formulas like
+`=SUM(B2:B9)`. PowerPoint gets a title, and a slide with points or a table for every heading. A PDF is printed by the browser: the app for
+the Mac asks only where to put it, elsewhere choose "Save as PDF" in the window that opens.
+
+The arrow below an answer saves any answer in one of these formats, whether somebody asked for a file or not. The arrow above a block of
+code saves the code.
+
+### Programs and charts
+
+A model that calculates in its head makes mistakes, and some models rather invent a total than admit it. So here a model can write a small
+program, which runs at once; it reads what the program prints and goes on with its answer. That happens by itself if a table is attached
+(`.xlsx`, `.csv` and the like) or if somebody wants a chart. If a question about a table asks for numbers, the answer always begins with a
+program. The button `</>` below the message allows programs for every question.
+
+You see each program as a folded line. Open it to read the code and what it printed. Its charts can be saved as pictures, and its files
+with a click.
+
+The programs are JavaScript. Each one runs apart from everything, in a frame that has no origin and there in a thread of its own: it has no
+network, no access to the engine, to your chats or to other files, and it gets only the files that are attached to this chat. After 10
+seconds it is stopped. There are at most 8 programs for one question. A program in JavaScript that you find in an answer can be tried out in
+the same way, with the button above it.
+
+All this is the work of the page. Programs that use the interface below get the plain text of the model.
+
 ## The interface for programs
 
 `/v1/chat/completions`, `/v1/completions` and `/v1/models` follow the OpenAI API, with streaming. Requests can also have these fields:

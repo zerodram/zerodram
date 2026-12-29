@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 FILE = Path(__file__).parent.parent / 'src' / 'page.inc'
 # A small document, enough for the functions that make elements out of text.
@@ -312,9 +313,9 @@ CASES = [
     ('$\\ce{2H2 + O^2- <=> H3C-H}$', 'p(math(mrow(mrow(mn(2)mspace.width=.17em()msub(mi.mathvariant=normal(H)mn(2))mo(+)msup(mi.mathvariant=normal(O)mrow(mn(2)mo.lspace=0.rspace=0(−)))mo(⇌)'
      'msub(mi.mathvariant=normal(H)mn(3))mi.mathvariant=normal(C)mo(−)mi.mathvariant=normal(H)))))'),
     # code, also while it is being written
-    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
+    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=icon(svg)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
      'span.class=k(return) span.class=s("a"))))'),
-    ('~~~\n```\n~~~\na', 'div.class=code(div(span.class=grow(text)button.class=icon(svg))pre(code(```)))p(a)'),
+    ('~~~\n```\n~~~\na', 'div.class=code(div(span.class=grow(text)button.class=icon(svg)button.class=icon(svg))pre(code(```)))p(a)'),
 ]
 
 
@@ -334,17 +335,18 @@ class Page(unittest.TestCase):
         """One file without anything from elsewhere, that the content security policy of the server allows."""
         text = page()
         for tag in 'style', 'script':
-            self.assertEqual((text.count(f'<{tag}>'), text.count(f'<{tag}'), text.count(f'</{tag}>')), (1, 1, 1))
+            self.assertEqual((text.count(f'<{tag}>'), len(re.findall(rf'<{tag}\b', text)), text.count(f'</{tag}>')), (1, 1, 1))
         plain = re.sub(r'<(style|script)>.*?</\1>', '', text, flags=re.S)
         self.assertNotRegex(plain, r'\s(style|on\w+)=')
         script = re.search('<script>(.*)</script>', text, re.S)[1]
+        self.assertEqual(re.findall(r'.{9}\beval\b', script[:script.index('function apart()')] + script[script.index('const shuttle = '):]), [])  # nothing but the closed frame runs programs
         self.assertNotRegex(script, r'(inner|outer)HTML|insertAdjacent|document\.write|\beval\(|new Function|set\w*\(.style')
         link = "id: 'version', title: t('news'), target: '_blank', rel: 'noopener', href: 'https://github.com/"  # opens in the browser
         self.assertEqual(text.count(link), 1)
         a, b = text.index('- the internet\n'), text.index('const history = ')  # only when somebody turns it on, and only by way of the server
         self.assertEqual(set(re.findall(r'https?://[\w.]+', text[a:b])), {'https://html.duckduckgo.com', 'https://duckduckgo.com'})
         self.assertNotIn('fetch(', text[a:b])
-        self.assertEqual({x for x in re.findall(r'https?://[\w.]+', (text[:a] + text[b:]).replace(link, ''))}, {'http://www.w3.org'})
+        self.assertEqual({x for x in re.findall(r'https?://[\w.]+', (text[:a] + text[b:]).replace(link, ''))}, {'http://www.w3.org', 'http://schemas.openxmlformats.org'})  # names, not addresses
 
     def run_script(self, end, data, talks=False):
         """The functions of the page that need no browser, then end. talks: with those for conversations, and 'writing': with what happens while
@@ -464,6 +466,62 @@ class Page(unittest.TestCase):
         for kind, sentences in kinds.items():
             for s in sentences:
                 with self.subTest(s): self.assertEqual(next(out), meaning[kind])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_files_to_make(self):
+        """Does somebody want a file, and which kind? Files that are there already are none, and neither are questions about such files."""
+        kinds = dict(
+            docx='''Fammi un documento Word sulla fotosintesi|scrivi una relazione in word sul riscaldamento globale|riassumi il pdf in word
+                trasforma questo pdf in un file word|convertilo in docx|Write a report about whales as a Word document|make me a word file with a letter to my landlord
+                esporta in word|in word per favore|mettilo in un documento word|Crea un .docx con il mio curriculum|Crée un document Word sur les abeilles
+                Erstelle ein Word-Dokument über Bienen|Haz un documento de Word sobre las abejas''',
+            xlsx='''crea un file excel con le spese di casa|fammi un foglio di calcolo per il budget|make an Excel spreadsheet of my workouts|Mettimi questi dati in excel
+                genera una tabella excel con i verbi irregolari|create an xlsx with ten planets|voglio un excel con le calorie
+                puoi farmi un foglio Excel con le entrate?|can you put this into Excel?|fammi un programma di allenamento in excel''',
+            pptx='''Fammi una presentazione su Dante|crea 10 slide sulla rivoluzione francese|make a powerpoint about black holes
+                prepara una presentazione powerpoint sul clima|create slides on photosynthesis|scrivi una presentazione powerpoint sui vulcani
+                dal pdf fammi delle slide''',
+            pdf='''scrivi una lettera di dimissioni in pdf|crea un pdf con la ricetta della carbonara|fammi un pdf del riassunto|ora fammi il pdf|save it as a pdf
+                generate a PDF with a study plan|Vorrei un PDF con le formule di fisica|pdf''',
+            csv='''dammi un csv con le capitali europee|make a CSV of the elements|esporta la tabella in csv''',
+            none='''riassumi il pdf|fammi un riassunto del pdf|di cosa parla questo pdf?|fammi un quiz dal pdf|summarize the attached PDF
+                what does the word serendipity mean?|give me a word that rhymes with orange|make a list of words|in a word, is it good?|help me excel at math
+                I want to excel in my exam|come si crea un pdf?|how do I convert a pdf to word?|scrivi una presentazione di me per il colloquio
+                Write a Python script that converts a PDF to Word|cosa c'è nel file excel?|spiegami la tabella del foglio excel|analizza il file excel allegato
+                make questions from this pdf|what is a pdf?|Traduci il documento word|correggi gli errori nel documento word|scrivi una poesia sul mare
+                fammi 5 domande sulle slide|write a word problem about trains|read the csv and tell me the total|calcola la media dal csv|explain the slides
+                scrivi in poche parole|fai un riassunto delle slide della lezione|Create a story about a man who works with Excel files
+                Che differenza c'è tra word e pdf?''')
+        kinds = {k: [s.strip() for line in v.split('\n') for s in line.split('|')] for k, v in kinds.items()}
+        out = iter(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(wished)));", [s for v in kinds.values() for s in v], True))
+        for kind, sentences in kinds.items():
+            for s in sentences:
+                with self.subTest(s): self.assertEqual(next(out), None if kind == 'none' else kind)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_numbers(self):
+        """Numbers of a table are recognised as a whole: a comma means one thing in all of it. Codes and telephone numbers stay as they are."""
+        tables = [([['1.234,50', '7'], ['3,5', '-2']], [[1234.5, 7], [3.5, -2]]), ([['1,234.50', '1,000'], ['3.5', 'x']], [[1234.5, 1000], [3.5, 'x']]), ([['12%', '€ 3.20', '5 kg']], [[.12, 3.2, '5 kg']]),
+                  ([['007', '+39 333 1234567', '1.2.3', '12/2026']], [['007', '+39 333 1234567', '1.2.3', '12/2026']]), ([['0', '0.5', '']], [[0, .5, '']])]
+        out = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(t => figured(t).map(r => r.map(x => typeof x === 'object' && x ? x.v : x)))));", [t for t, _ in tables], True)
+        for (table, right), got in zip(tables, out):
+            with self.subTest(table): self.assertEqual(got, right)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_charts(self):
+        """What a program gives becomes a drawing, or a message that says what is missing."""
+        good = [dict(type='bar', title='A & <b>', labels=['x', 'y'], series=[dict(name='n', values=[1, '2,5'])]), dict(type='line', labels=list(range(40)), series=[dict(name='a', values=list(range(40))), dict(name='b', values=[None] * 40)]),
+                dict(type='pie', labels=['a', 'b', 'c'], series=[dict(values=[1, 2, 3])]), dict(type='points', series=[dict(name='p', values=[[1, 2], [3, 4]])]), dict(type='cloud', labels=['a'], series=[dict(values=[0])]),
+                dict(type='bar', labels=[f'a very long name of a thing {i}' for i in range(12)], series=[dict(values=[-i for i in range(12)])])]
+        bad = [dict(), dict(type='bar'), None, dict(type='bar', labels=['a'], series=[dict(values=['x'])])]
+        out = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(x => { try { return figure(plot(x)); } catch (e) { return {error: e.message}; } })));", good + bad, True)
+        for x, svg in zip(good, out):
+            with self.subTest(x):
+                self.assertIsInstance(svg, str, svg)
+                self.assertIn(x.get('title', ''), ''.join(ElementTree.fromstring(svg).itertext()))
+                self.assertNotRegex(svg, r'NaN|undefined|Infinity|<script')
+        for x, r in zip(bad, out[len(good):]):
+            with self.subTest(x): self.assertGreater(len(r['error']), 10)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_pictures(self):
