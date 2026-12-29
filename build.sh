@@ -46,7 +46,7 @@ compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
     jobs+=($!)
 }
-for f in card engine eye experts attic power heat pull source lighten slim kinds grid joint fours tight head sieve flare thin neon exact round pack system text shelf scheduler host child pixels web library server main; do compile $f "${wide[@]}"; done
+for f in card engine guest strips eye experts attic power heat pull source lighten slim kinds grid joint fours tight head sieve flare thin neon exact round pack system text shelf scheduler host child pixels web library server main; do compile $f "${wide[@]}"; done
 compile sme "${matrix[@]}"
 compile soft "${halves[@]}"
 compile cipher "${crypto[@]}" # used only if the CPU has these instructions

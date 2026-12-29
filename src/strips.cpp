@@ -1,9 +1,11 @@
 #include "strips.hpp"
 #include "port.hpp"
+#include "zerodram.h"
 #include "unroll.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <vector>
 
 namespace zd {
 namespace {
@@ -382,3 +384,20 @@ void feed(const float* x, size_t k, uint8_t* out) {
     }
 }
 } // namespace zd
+
+int64_t zd_strip(uint32_t type, const uint8_t* strip, int64_t k, const float* x, int rows, float* out) {
+    const zd::Blocks* b = zd::blocks(type);
+    if (!b || k <= 0 || k % 32 || k % b->count || rows < 0 || rows > zd::Blocks::ROWS || (rows && !b->dot)) return 0;
+    if (out && !rows) b->read(strip, size_t(k), out);
+    if (out && rows) {
+        const size_t size = zd::Fed::bytes(size_t(k));
+        std::vector<uint8_t> room(size * size_t(rows));
+        zd::Fed in[zd::Blocks::ROWS];
+        for (int r = 0; r < rows; r++) {
+            zd::feed(x + r * k, size_t(k), room.data() + size_t(r) * size);
+            in[r] = zd::Fed(room.data() + size_t(r) * size, size_t(k));
+        }
+        b->dot(strip, size_t(k), in, rows, out);
+    }
+    return int64_t(b->strip(size_t(k)));
+}

@@ -260,6 +260,10 @@ void zd_others(const int64_t* numbers);
 /* For tests: as if the process had used so many joules more, and as if the hottest place in the chip had this temperature.
    0: what its sensors say. Less: as if there were none. */
 void zd_warm(double joules, float degrees);
+/* For tests: a strip of k weights as GGUF files of this type have it, k a multiple of 32 or 256. rows 0: the weights [k]. Up to 4: the products with
+   so many rows of inputs [rows, k], as the engine calculates them, whose numbers are rounded to 8 bits first. Returns the size of the strip in bytes,
+   0 if the type is not known. out may be NULL. */
+int64_t zd_strip(uint32_t type, const uint8_t* strip, int64_t k, const float* x, int rows, float* out);
 
 #ifdef __cplusplus
 }

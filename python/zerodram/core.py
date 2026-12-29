@@ -41,7 +41,7 @@ FUNCTIONS = dict(
     append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi', scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
     encode='lpslipl', decode='lpplpl', chat='lpppipl',
     sieve='ips', flare='ips', ahead='iplip', ease='ipl', eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
-    unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp', joints='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', others='-p', power='ii', warm='-df', round='-piipppip', settle='-piippfiiiipp')
+    unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp', joints='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', others='-p', power='ii', warm='-df', strip='luplpip', round='-piipppip', settle='-piippfiiiipp')
 KINDS = {'p': C.c_void_p, 'i': C.c_int, 'u': C.c_uint32, 'l': C.c_int64, 'f': C.c_float, 'd': C.c_double, 's': C.c_char_p, '-': None}
 
 _library = None
