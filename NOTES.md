@@ -1125,3 +1125,18 @@ Scripts in `v390/repair/`. The exact file writes 1,354 words of code and mathema
 
 **Speeds of the repaired gpt-oss** (eight questions in an open server, MacBook Air M4, a start below 43 °C, `--power auto`, no guesses; median words per second, the variants in turn): `v-15` 45.9, 45.1, 45.4, 45.4, 44.2; `v-05` 45.2, 43.2, 45.0 (and 37.8 while other programs
 were running); `v-00` 41.3, 39.2; the exact file 37.6, 36.5. So the experts that `v-05` gives back in addition cost no speed, and `v-05` it will be: 10.54 GB, 20% faster than the exact one, with a third of the divergence of `v-15`.
+
+**The exam of `v-05`** (no thoughts, temperature .6, `--power cool`, 7:52 to 8:41): the first round 39 of 40 programs and 38 of 40 sums, two more rounds of the programs 79 of 80. The exact file in the same rounds: 40 of 40 and 36 of 40, then 80 of 80. So 118 of 120
+programs against 120 of 120, and 38 of 40 sums against 36. The two wrong ones: a variable that is used before it has a value, and `nlargest` in place of the smallest ones. The first lighter file had 4 of 16 right.
+**Its divergence by kind of text** (3,850 words that the exact file has written; in brackets the first lighter file): code .0077 (.2145), maths .0073 (.0857), data .0069 (.0176), Italian .0116 (.0193), talk .0198 (.0298), science .0209 (.0471), languages .0124 (.0263),
+all .0127 (.0753), the same first word in 96.1% of the places.
+**Packed**: 10,544,218,112 bytes, sha256 `41b6b30096abacf5d74b13581b3a752f45fe2371422bf9339142a8ba28408275`. The engine takes the end of the table of the input words from the place of the first expert **of the directory** (`src/engine.cpp`: `first.end`), so that one must be the
+first in the file, too: before this the packed file could not read its last words, among them all marks of a conversation. `join.py` and `join.sh` make the same file in one step from the two files on Hugging Face, `resieve.py` its `.sieve`
+(the output table is the one of the exact file, bit by bit, so only the digests change).
+
+# Two faults found by tests (Dec 29, 8:13 to 8:40)
+
+- `large/spark.py` gave the states of MiniCPM5's network the weights of the model's own last norm, which are only for states of the model. It would have guessed much worse, while the numbers that it prints were right. `tests/test_minicpm.py` makes the whole network now, from a small random
+  MiniCPM5, and compares the scores of the engine: .018 away from the original with the correction, 1.99 without it (their spread is 1.29).
+- `tests/test_glimmer.py` failed once with .531 where .5 was allowed. It looked at one place of one text. With eight texts the old version (daaa12b) gives .406 .310 .293 .298 .294 .311 .334 for the seven places and the new one .372 .333 .294 .309 .289 .301 .341 (medians): no fault, a bad test.
+  The words of the small random model get vectors of one length for the network, like those of the real one: all 202,048 of Muse Glimmer have the length .0625 (`muse/length.py`).

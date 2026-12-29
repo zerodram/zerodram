@@ -1,7 +1,7 @@
 """Exact experts for a lighter file of gpt-oss (blocks of src/joint.hpp beside those of src/fours.hpp).
 mend2.py all EXACT LIGHT ALL       a copy of LIGHT (APFS clone: shares its place on the disk) with the exact records of all lighter experts behind it, and ALL.npz with both directories
 mend2.py pick ALL OUT LIST.npy     another clone, whose directory has the exact record for these experts (numbers layer * 32 + expert)
-mend2.py pack IN OUT               the same model without the records that nobody uses, those that are used most first"""
+mend2.py pack IN OUT               the same model without the records that nobody uses, the first expert of the directory (the table of the input words ends where it begins), then those that are used most"""
 import os, struct, subprocess, sys, time, numpy as np
 S = os.environ['S']; sys.path.insert(0, S + '/big/joint/python')
 from zerodram.convert import HEADER, FIRST
@@ -27,7 +27,7 @@ elif way == 'pick':
     with open(B, 'r+b') as f: f.seek(more[8]); f.write(e.tobytes())
     finish(B, more[3]); print(B.rsplit('/')[-1], (e['bytes'] > .99 * e['bytes'].max()).sum(), 'exact experts,', f'{(more[3] + (-(-e["bytes"].astype("i8") // PAGE) * PAGE).sum()) / 1e9:.3f} GB when packed, {time.time() - begin:.0f} s')
 elif way == 'pack':
-    A, B = sys.argv[2:4]; f, h, more, d = head(A); assert not os.path.exists(B); order = np.argsort(-(d['at'] & PAGE - 1), kind='stable'); new = d.copy(); far = int((np.load(S + '/t/v2/all.zdram.npz')['old']['at'] & MASK).min())  # behind the table of the input words
+    A, B = sys.argv[2:4]; f, h, more, d = head(A); assert not os.path.exists(B); order = np.argsort(-(d['at'] & PAGE - 1), kind='stable'); order = np.concatenate([[0], order[order > 0]]); new = d.copy(); far = int((np.load(S + '/t/v2/all.zdram.npz')['old']['at'] & MASK).min())  # behind the table of the input words
     with open(B + '.tmp', 'w+b') as g:
         f.seek(0); left = far
         while left: b = f.read(min(1 << 24, left)); g.write(b); left -= len(b)
