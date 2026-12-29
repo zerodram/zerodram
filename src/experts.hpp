@@ -37,19 +37,14 @@ public:
     // it is mapped. Else the buffer has copies. least, views, rows: bytes of it that must stay, and those that only
     // these may borrow. test: is this expert with so many bytes undamaged? origin: of a file that is not complete, else null.
     // Then there must be a buffer with copies. packed: the shape of packed experts, else null. They need a buffer, too.
-    // own: what this computer has used so far, else null.
+    // own: what this computer has used so far, else null. parts: where the parts of every expert are, if it is not in one
+    // piece, else null. They stay with the caller. The first experts are on their way before this returns.
     Store(int fd, const uint8_t* mapped, const ExpertFile* files, int count, int layer, size_t size, size_t least,
           size_t views, size_t rows, std::function<bool(int, const uint8_t*, size_t)> test, std::shared_ptr<Source> origin,
-          const Tight::Form* packed, std::unique_ptr<Habits> own);
+          const Tight::Form* packed, std::unique_ptr<Habits> own, const Slices* parts = nullptr);
     ~Store();
     Store(const Store&) = delete;
     Store& operator=(const Store&) = delete;
-
-    // Every expert has several parts in the files, before anything else is called. These stay with the caller.
-    void split(const Slices& s) {
-        std::lock_guard<std::mutex> g(lock);
-        slices = &s;
-    }
 
     // The pass takes these experts of a layer, in this order. rows: how many rows need each of them, may be null. rough: which
     // ones are good enough without their last bits, if these are not in memory. May be null: none.
@@ -233,7 +228,7 @@ private:
     int file;
     const uint8_t *base, *view; // the mapped file, if the frames are its pages, or if packed experts are read from there
     const ExpertFile* files;
-    const Slices* slices = nullptr;          // see split()
+    const Slices* const slices;              // null: every expert is in one piece
     std::unique_ptr<const Tight::Form> form; // of packed experts
     size_t widest = 0;                       // bytes of whole pages for the largest one of them
     const int layer;

@@ -22,9 +22,9 @@ struct Store::Desk {
 
 Store::Store(int fd, const uint8_t* mapped, const ExpertFile* f, int count, int perLayer, size_t size, size_t least,
              size_t views, size_t rows, std::function<bool(int, const uint8_t*, size_t)> test, std::shared_ptr<Source> origin,
-             const Tight::Form* packed, std::unique_ptr<Habits> own)
+             const Tight::Form* packed, std::unique_ptr<Habits> own, const Slices* parts)
     : source(std::move(origin)), file(fd), base(packed ? nullptr : mapped), view(packed ? mapped : nullptr), files(f),
-      form(packed ? new Tight::Form(*packed) : nullptr), layer(perLayer), entry(size_t(count)), check(std::move(test)),
+      slices(parts), form(packed ? new Tight::Form(*packed) : nullptr), layer(perLayer), entry(size_t(count)), check(std::move(test)),
       use(size_t(count)), habits(std::move(own)) {
     if (!size) return;
     size_t sum = 0;

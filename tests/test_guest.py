@@ -159,6 +159,15 @@ class Models(unittest.TestCase):
                         u.rewind(41)
                         np.testing.assert_array_equal(zd.run([(u, self.ids[41:70])])[0], mixed[5])
 
+    def test_at_once(self):
+        """The first experts are on their way before the model is open, so the readers have to know from the start where their parts are."""
+        path = guests.small(self.at / 'one.gguf', 'gpt-oss', 3, layers=2)
+        with zd.Model(path) as m, m.session(8) as s:
+            want = zd.run([(s, self.ids[:4])])[0]
+        for _ in range(150):
+            with zd.Model(path, memory=64 << 20, threads=1) as m, m.session(8) as s:
+                np.testing.assert_array_equal(zd.run([(s, self.ids[:4])])[0], want)
+
     def test_scores(self):
         for path, h in zip(self.paths, self.got):
             with self.subTest(file=path.name), zd.Model(path) as m:

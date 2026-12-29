@@ -1254,8 +1254,7 @@ void zd_model::visit(const char* path, int64_t memory) {
     const uint8_t* const mapped = nullptr;
 #endif
     store.reset(new Store(-1, mapped, expert, int(L * E), int(E), buffer, Store::least(size_t(largest), threads, 0), windows, lines, fine, nullptr, nullptr,
-                          std::move(habits)));
-    store->split(o.slices);
+                          std::move(habits), &o.slices));
     store->ground(solid);
     resident = fixed;
     const int copy = dup(o.volume[0].fd);
