@@ -1,9 +1,9 @@
 #!/bin/bash
-# MiniCPM5-15B-A2.5B on a free graphics card, from nothing to its two files. Every step is left out if its result is there.
+# MiniCPM5-15B-A2.5B on a free graphics card, from nothing to its three files. Every step is left out if its result is there.
 #   (bash /content/lab/v390/mini/all.sh > /content/w/mini.log 2>&1 &)
 # STEP: the harm that a rounding may do, less makes a larger file. ROWS: texts for the rounding. SEEN: texts for the statistics.
 set -e
-W=${W:-/content/w} Z=/content/zm B=/content/bm M=${M:-openbmb/MiniCPM5-15B-A2.5B} STEP=${STEP:-3.2e-6} ROWS=${ROWS:-256} SEEN=${SEEN:-96} R=https://github.com/zerodram/zerodram O=/content/original
+W=${W:-/content/w} Z=/content/zm B=/content/bm M=${M:-openbmb/MiniCPM5-15B-A2.5B} STEP=${STEP:-3.2e-6} ROWS=${ROWS:-256} SEEN=${SEEN:-64} R=https://github.com/zerodram/zerodram O=/content/original
 mkdir -p $W; step() { echo "== $(date +%H:%M:%S) $*"; }
 step sources; [ -d $Z ] && git -C $Z pull -q || git clone -q --depth 1 -b mini $R $Z
 [ -f $B/libzerodram.so ] || (cd $Z && ./build.sh $B > $W/build.log 2>&1)
@@ -24,4 +24,6 @@ P="--data $W/mini-texts.npz --statistics $W/mini.pt"
 [ -f $W/mini-run ] || { step run; python3 minicpm.py run $O $P --rows $ROWS --step $STEP --parts $W/mini-parts --keep $W/mini-keep.pt --tests 8 --fast; touch $W/mini-run; }
 [ -f $W/mini.zdram ] || { step join; python3 minicpm.py join $O --parts $W/mini-parts --out $W/mini.tmp && mv $W/mini.tmp $W/mini.zdram; }
 [ -f $W/mini.scout ] || { step predictor; python3 spark.py $W/mini.zdram $M-DSpark $W/mini.pt $W/mini-texts.npz $W/mini.scout $M; }
-step done; ls -l $W/*.zdram $W/*.scout; sha256sum $W/mini.zdram $W/mini.scout
+[ -f $W/mini.sieve ] || { step sieve; python3 $(dirname $0)/../words.py $W/mini-texts.npz $W/mini.i32 $O/tokenizer.json; python3 sieve.py $W/mini.zdram $W/mini.sieve $W/mini.i32; }
+[ -f $W/mini-exam.jsonl ] || { step exam; bash $(dirname $0)/../exam.sh $W/mini.zdram $W/mini-exam.jsonl; }
+step done; ls -l $W/mini.{zdram,scout,sieve}; sha256sum $W/mini.{zdram,scout,sieve}

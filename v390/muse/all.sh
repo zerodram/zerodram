@@ -1,5 +1,5 @@
 #!/bin/bash
-# Muse Glimmer 1.5 on a free graphics card, from nothing to the two files. Every step is left out if its result is there, so it can be started again after an interruption.
+# Muse Glimmer 1.5 on a free graphics card, from nothing to its three files. Every step is left out if its result is there, so it can be started again after an interruption.
 #   (bash /content/lab/v390/muse/all.sh > /content/w/muse.log 2>&1 &)
 # SIZE: GB of the file. ROWS: texts for the rounding. The layers of the original come from huggingface.co one after the other, twice.
 set -e
@@ -18,4 +18,6 @@ P="--data $W/texts.npz --statistics $W/statistics.pt --size $SIZE --rows $ROWS"
 [ -f $W/parts/whole.pickle ] || { step run; python3 glimmer.py run $M $P --parts $W/parts --after 1 13 25 37 49; }
 [ -f $W/muse.zdram ] || { step join; python3 glimmer.py join $M --parts $W/parts --out $W/muse.tmp && mv $W/muse.tmp $W/muse.zdram; }
 [ -f $W/muse.scout ] || { step predictor; python3 flash.py $W/muse.zdram $M-assistant $W/parts $W/scout.tmp $M && mv $W/scout.tmp $W/muse.scout; }
-step done; ls -l $W/*.zdram $W/*.scout; sha256sum $W/muse.zdram $W/muse.scout
+[ -f $W/muse-exam.jsonl ] || { step exam; bash $(dirname $0)/../exam.sh $W/muse.zdram $W/muse-exam.jsonl; }
+[ -f $W/muse.sieve ] || { step sieve; python3 $(dirname $0)/../words.py $W/texts.npz $W/muse.i32; python3 sieve.py $W/muse.zdram $W/muse.sieve $W/muse.i32 --states 20000; }
+step done; ls -l $W/muse.{zdram,scout,sieve}; sha256sum $W/muse.{zdram,scout,sieve}

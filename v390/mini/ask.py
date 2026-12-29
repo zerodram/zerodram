@@ -7,7 +7,7 @@ IT = ['Spiega in sei righe la differenza tra mitosi e meiosi.', 'Scrivi una brev
       'Riassumi in tre punti perché il cielo è blu.', 'Correggi gli errori: "Se io avrei avuto tempo, venivo a la festa e gli avrei portato un regalo a lei."', 'Chi ha scritto I promessi sposi, e di che cosa parla? Quattro righe.',
       'Dammi una ricetta semplice per le lasagne, con dosi per quattro persone.', 'Che cosa significa il proverbio "chi va piano va sano e va lontano"? Fai un esempio dalla vita di tutti i giorni.']
 def ask(text, most, seed):
-    c = http.client.HTTPConnection('127.0.0.1', P, timeout=1800); body = dict(messages=[dict(role='user', content=text)], max_tokens=most, temperature=.6, top_p=.95, seed=seed, chat_template_kwargs=dict(enable_thinking=THINK))
+    c = http.client.HTTPConnection('127.0.0.1', P, timeout=1800); body = dict(messages=[dict(role='user', content=text)], max_tokens=most, temperature=.6, top_p=.95, seed=seed, chat_template_kwargs=dict(enable_thinking=THINK), reasoning_effort='medium' if THINK else 'none')
     c.request('POST', '/v1/chat/completions', json.dumps(body), {'Content-Type': 'application/json'}); r = json.loads(c.getresponse().read()); c.close(); return r['choices'][0]['message'].get('content') or '', r['usage']['completion_tokens']
 def code(a, lang): m = re.findall(r'```[a-zA-Z]*\n(.*?)```', a, re.S); return max(m, key=len) if m else a
 def runs(kind, name, test, a):
