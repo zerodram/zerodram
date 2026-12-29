@@ -93,6 +93,30 @@ python gptoss.py make model gpt-oss-20b.zdram inputs.npz
 python gptoss.py check model gpt-oss-20b.zdram texts.npz        # arrays of tokens: its answers and those of the original
 ```
 
+**Muse Glimmer 1.5 30B** has a program for small graphics cards, a free one on Google Colab for example: 15 GB of its memory, 12 GB of main memory and 50 GB of disk are enough. The original, 60 GB, comes from the internet layer by layer and is
+never kept. You say how large the file shall be, and a run that was interrupted goes on where it was. `flash.py` makes the file that guesses several words at once from the network that Meta has published for this:
+
+```bash
+M=meta-models/Muse-Glimmer-1.5-30B
+python glimmer_texts.py $M texts.npz
+python glimmer.py statistics $M --data texts.npz --statistics statistics.pt
+python glimmer.py run $M --data texts.npz --statistics statistics.pt --size 8.7 --parts parts --after 1 13 25 37 49
+python glimmer.py join $M --parts parts --out muse-glimmer-30b.zdram
+python flash.py muse-glimmer-30b.zdram $M-assistant parts muse-glimmer-30b.scout $M
+```
+
+**MiniCPM5-15B-A2.5B** takes the same card and 30 GB more of disk. Its samples have eight kinds of texts, and its experts count so that every kind suffers the same (`equal` in `compress.py`):
+
+```bash
+M=openbmb/MiniCPM5-15B-A2.5B
+hf download $M --local-dir model
+python minicpm_texts.py model texts.npz
+python minicpm.py statistics model --data texts.npz --statistics statistics.pt --rows 64 --fast
+python minicpm.py run model --data texts.npz --statistics statistics.pt --parts parts --tests 8 --fast
+python minicpm.py join model --parts parts --out minicpm5-15b.zdram
+python spark.py minicpm5-15b.zdram $M-DSpark statistics.pt texts.npz minicpm5-15b.scout $M
+```
+
 **Two small files that go with a model** need only numpy and the engine. They lie beside `NAME.zdram`, have its name, and belong to exactly
 this file. `sieve.py` makes the rough copy of the token table with which the engine finds the likely next words quickly
 ([docs/selection.md](../docs/selection.md)). `flare.py` makes the file that guesses several words at once for gpt-oss-20b, from a network that

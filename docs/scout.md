@@ -5,12 +5,13 @@ those that the model would have chosen itself. [Where guesses come from](archite
 described there. This page is about the best source: a small network in a file beside the model. It changes how long an answer takes, and never a
 word of it. `--no-scout` leaves it out.
 
-There are three kinds, since the makers of the models went different ways.
+There are several kinds, since the makers of the models went different ways.
 
 | model | file | the network | what it starts from | a guess is right |
 | --- | --- | --- | --- | --- |
 | Qwen4 35B | `qwen4-35b.scout`, 240 MB | one more layer, trained together with the model, by Alibaba | what the model has computed for the last word, and the word after it | 3 of 4 |
 | Muse Glimmer 1.5 30B | {{GB}} | five layers that fill several empty places at once, and small tables for the way from word to word: DFlash 2, by Meta | what five layers of the model have made of the last 256 words and of the first 16 | [see below](#a-way-through-the-likely-words) |
+| MiniCPM5 15B | {{MB}} | five layers that fill several empty places at once, and a small table for the way from word to word: DSpark, by OpenBMB | what five layers of the model have made of the last 256 words and of the first 16 | {{}} |
 | gpt-oss 20B, [not in the app yet](#what-it-costs-and-what-it-brings) | 386 MB | eight layers that fill several empty places at once: DFlare, by Tencent | what seven layers of the model have made of the last 256 words and of the first 16 | 3 of 4, see below |
 
 ## Several words in one go
@@ -59,6 +60,10 @@ With 15 empty places it would be 9.0 words in a pass with 16. The network gets t
 
 Its original has 2.8 billion weights, 5.6 GB. Ours has 4 bits for each of them. It is made from the states of the *rounded* model (`large/glimmer.py run --after`, `large/flash.py`), since these are the ones it will see.
 
+The network that OpenBMB has published for MiniCPM5 is a relative with less in it: it mixes no places, and its two tables count the same whatever the state is. In exchange the place of the last word works,
+too. It guesses the word after it, the first empty place guesses the second one, and so on. So one guess needs one row in place of two. Our file writes it down as a network of the other kind, with numbers for the missing parts that change
+nothing, and says which word a place stands for. Its card promises 3.4 to 3.8 words in a pass for answers without thoughts, if all seven places are used.
+
 ## Which guesses are worth it
 
 A row more in a pass costs time: other words need other experts. So the engine wants to know how likely a guess is. The network has a
@@ -99,8 +104,8 @@ The layout is described in `src/flare.hpp`: a head of 4,096 bytes with the shape
 the vectors, and for every layer five products in panels of 16 outputs, or seven with those that mix the places. Inputs are rounded to 8 bits for every row. On Apple's chips from the
 M2 on, and on ARM servers with the same instructions, two rows are multiplied at once (`smmla`).
 
-DFlare is `AngelSlim/Gpt-oss-20b-dflare` on Hugging Face, with the Apache License 2.0. So is `meta-models/Muse-Glimmer-1.5-30B-assistant`, the network for Muse Glimmer; what DFlash 2 is, [Inco AI has described](https://inco.ai/blog/dflash2/). The layer of Qwen4 comes from `Qwen/Qwen4-35B-A3B`, with
-the same licence; it was trained further with answers of the rounded model. All three files keep this licence. Neither of these makers has to do with
+DFlare is `AngelSlim/Gpt-oss-20b-dflare` on Hugging Face, with the Apache License 2.0. So is `meta-models/Muse-Glimmer-1.5-30B-assistant`, the network for Muse Glimmer; what DFlash 2 is, [Inco AI has described](https://inco.ai/blog/dflash2/). The one for MiniCPM5 is `openbmb/MiniCPM5-15B-A2.5B-DSpark`, also Apache 2.0. The layer of Qwen4 comes from `Qwen/Qwen4-35B-A3B`, with
+the same licence; it was trained further with answers of the rounded model. All these files keep this licence. None of these makers has to do with
 this project.
 
 ## A network of your own

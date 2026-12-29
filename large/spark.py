@@ -70,12 +70,13 @@ class Texts:
     places = flash.Texts.places
 
 
-def sizes(model):
-    """With what the last states of this model are multiplied before its table."""
+def sizes(model, last):
+    """With what the numbers of a state are multiplied before the table of this model. last: the weights of its last norm in the order of the file, which
+    are not for the states of a network that has its own."""
     with open(model, 'rb') as f:
         h = struct.unpack('<8s12qq2f10q2f2i32s', f.read(248))
         f.seek(h[18])
-        return np.frombuffer(f.read(4 * h[5]), '<f4')
+        return np.frombuffer(f.read(4 * h[5]), '<f4') / last
 
 
 def start(net, m, texts, rows, places, k, empty):
@@ -126,10 +127,10 @@ def main():
         new = from_minicpm(folder + '/tokenizer.json')[1]
     spot = torch.load(o.statistics, map_location='cpu', mmap=True)['resid'].numpy()
     ids, kinds = np.concatenate([x['train'][:o.rows], x['test']]), [*x['kinds'][:o.rows], *x['names']]
-    table = source('model.embed_tokens.weight')
+    table, last = source('model.embed_tokens.weight'), source('model.norm.weight').float().numpy()[spot]
     head = source('lm_head.weight')[torch.as_tensor(np.argsort(new))]
     with zd.Model(o.model) as m:
-        make(m, o.model, net, Texts(m, new[ids], kinds, spot, sizes(o.model)), o.out, o.places, o.rows, len(table), table[net.mask].float(), head)
+        make(m, o.model, net, Texts(m, new[ids], kinds, spot, sizes(o.model, last)), o.out, o.places, o.rows, len(table), table[net.mask].float(), head)
 
 
 if __name__ == '__main__':

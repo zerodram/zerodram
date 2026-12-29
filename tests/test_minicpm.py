@@ -4,15 +4,18 @@ import importlib.util
 import json
 import os
 import re
+import runpy
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
+import test_flash
 import zerodram as zd
 
 TOOL = Path(__file__).resolve().parent.parent / 'large' / 'minicpm.py'
@@ -23,6 +26,22 @@ SHAPE = dict(model_type='minicpm5_moe', hidden_act='silu', hidden_size=128, inte
 STEPS = '--step', 1e-4, '--dense', .5, '--table', 1e-4  # small ones for all parts, so nearly nothing is lost
 softmax = lambda x: (e := np.exp(x - x.max(-1, keepdims=True))) / e.sum(-1, keepdims=True)
 sigmoid = lambda x: 1 / (1 + np.exp(-x))
+
+
+def save(folder, w, config, exact=lambda name: False):
+    """Writes these weights with 16 bits, but not those that are exact. Returns them as they are in the file."""
+    names, data, at, out = {}, [], 0, {}
+    for name, x in w.items():
+        x = np.ascontiguousarray(x, '<f4')
+        b = x if exact(name) else (x.view('<u4') >> 16).astype('<u2')
+        names[name] = dict(dtype='F32' if exact(name) else 'BF16', shape=list(x.shape), data_offsets=[at, at + b.nbytes])
+        out[name] = x if exact(name) else (b.astype('<u4') << 16).view('<f4')
+        data.append(b.tobytes())
+        at += b.nbytes
+    head = json.dumps(names).encode()
+    (folder / 'model.safetensors').write_bytes(struct.pack('<Q', len(head)) + head + b''.join(data))
+    (folder / 'config.json').write_text(json.dumps(config))
+    return out
 
 
 def original(folder, seed=0, c=SHAPE):
@@ -48,18 +67,7 @@ def original(folder, seed=0, c=SHAPE):
         w[p + 'mlp.gate.weight'], w[p + 'mlp.gate.e_score_correction_bias'] = noise(1 / D**.5, E, D), noise(.1, E)
     w['model.norm.weight'], w['model.embed_tokens.weight'] = np.exp(noise(.2, D)), noise(.5, c['vocab_size'], D)
     w['lm_head.weight'] = noise(.1, c['vocab_size'], D)
-    names, data, at = {}, [], 0
-    for name, x in w.items():
-        exact = 'correction_bias' in name
-        b = np.asarray(x, '<f4').tobytes() if exact else (np.asarray(x, '<f4').view('<u4') >> 16).astype('<u2').tobytes()
-        names[name] = dict(dtype='F32' if exact else 'BF16', shape=list(x.shape), data_offsets=[at, at + len(b)])
-        w[name] = np.frombuffer(b, '<f4').reshape(x.shape) if exact else (np.frombuffer(b, '<u2').astype('<u4') << 16).view('<f4').reshape(x.shape)
-        data.append(b)
-        at += len(b)
-    head = json.dumps(names).encode()
-    (folder / 'model.safetensors').write_bytes(struct.pack('<Q', len(head)) + head + b''.join(data))
-    (folder / 'config.json').write_text(json.dumps(c))
-    return w
+    return save(folder, w, c, lambda name: 'correction_bias' in name)
 
 
 def reference(w, ids, c=SHAPE):
@@ -133,6 +141,37 @@ class Compressor(unittest.TestCase):
             self.assertLess(np.mean(kl), .1)
             self.assertLess(abs(np.mean(kl) / expected - 1), .2)
             self.assertLess(abs(np.mean(kl) / other - 1), .1)
+            self.guesses(folder, w, text[-1])
+
+    def guesses(self, folder, w, text):
+        """The network that guesses, with layers that add nearly nothing: so its states are its last norm of what goes in. The words have other numbers in the
+        file, as with the real vocabulary. The scores in the engine are those that the original table gives for these states."""
+        import torch
+        network, new = test_flash.Sparks(1, 128, after=[0, 2], vocab=544, size=1e-3), np.random.default_rng(4).permutation(544)
+        (folder / 'net').mkdir()
+        n = save(folder / 'net', {k: v.numpy() for k, v in network.t.items()}, network.config)
+        for name in 'tokenizer.json', 'tokenizer_config.json', 'chat_template.jinja':
+            (folder / name).write_text('{}')
+
+        def run(tool, *more):
+            with mock.patch('zerodram.text.from_minicpm', lambda *_: (None, new)), mock.patch.object(sys, 'argv', [tool, *map(str, more)]):
+                runpy.run_path(str(TOOL.with_name(tool)), run_name='__main__')
+        try:
+            run('minicpm.py', 'join', folder, '--parts', folder / 'parts', '--out', folder / 'n.zdram', '--positions', 1024)
+            run('spark.py', folder / 'n.zdram', folder / 'net', folder / 's.pt', folder / 'texts.npz', folder / 'n.scout', folder, '--rows', 32, '--places', 200)
+        finally:
+            torch.set_grad_enabled(True)
+        table = w['model.embed_tokens.weight']
+        h = np.stack([table[text[80]]] + [table[network.config['mask_token_id']]] * 6)
+        want = h / np.sqrt((h * h).mean(1, keepdims=True) + 1e-6) * n['norm.weight'] @ w['lm_head.weight'].T
+        with zd.Model(folder / 'n.zdram') as model, model.session(200) as s:
+            model.flare(folder / 'n.scout')
+            s.append(new[text[:80]])
+            word, score = model.select(s.ahead(new[text[80]], 7), 16)
+        far = score - np.take_along_axis(want, np.argsort(new)[word], 1)
+        print(f'scores of the guesses: {np.abs(far).max():.4f} away, they spread by {want.std():.4f}')
+        self.assertLess(np.abs(far).max(), .1 * want.std())
+        self.assertGreater((word[:, 0] == new[want.argmax(1)]).mean(), .8)
 
 
 @unittest.skipUnless(importlib.util.find_spec('torch') and importlib.util.find_spec('transformers') and

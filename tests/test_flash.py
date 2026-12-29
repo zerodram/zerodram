@@ -199,7 +199,7 @@ class Flash(unittest.TestCase):
         n.empty, n.t = n.empty.float(), {k: v.float() for k, v in n.t.items()}
         ids = np.stack([tokens(i, 120) for i in range(6)])
         with zd.Model(a) as m:
-            texts = spark.Texts(m, ids, [''] * 4 + ['one', 'two'], n.spot, spark.sizes(a))
+            texts = spark.Texts(m, ids, [''] * 4 + ['one', 'two'], n.spot, spark.sizes(a, 1))
             head = torch.randn(VOCAB, n.D)
             sure = spark.make(m, a, n, texts, b, 100, 4, VOCAB, n.empty, head)
             self.assertEqual(len(sure), 7)
