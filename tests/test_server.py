@@ -502,7 +502,7 @@ class Exchange(unittest.TestCase):
 
     def channels(self, name, muse, texts):
         synthetic.harmonic(self.dir / name, np.random.default_rng(1), muse=muse)
-        self.assertEqual(self.change(model=name)['model']['thoughts'], 'choice')
+        self.assertEqual(self.change(model=name, context=1000 if muse else 400)['model']['thoughts'], 'choice')
         talk = [dict(role='user', content='hi')]
         for more, want in (({}, ('', 'xy')), (dict(reasoning_effort='high'), ('xy', 'xy')), (dict(reasoning_effort='none'), ('', 'xy')),
                            (dict(reasoning_effort='high', continue_final_message=True, messages=[*talk, dict(role='assistant', content='x')]), ('', 'y')),
