@@ -2,7 +2,8 @@
 are enough: the original, 60 GB, is read from the internet layer by layer and not kept. If there is room for it, ORIGINAL=FOLDER keeps it there.
 
     glimmer.py statistics MODEL --data TEXTS.npz --statistics FILE.pt       how strongly the answers react to every output of every matrix
-    glimmer.py run MODEL --data TEXTS.npz --statistics FILE.pt --parts FOLDER --size 8.7
+    glimmer.py measure MODEL --data TEXTS.npz --statistics FILE.pt --out BETTER.pt     and what really happens if a part of the model is rounded
+    glimmer.py run MODEL --data TEXTS.npz --statistics BETTER.pt --parts FOLDER --size 8.7
     glimmer.py join MODEL --parts FOLDER --out FILE.zdram
 
 A run that was interrupted goes on from the last layers that it has kept in FOLDER, see --every, if it is started again.
@@ -14,6 +15,7 @@ counts: every token is weighed by the length that its vector has before, and aft
 in the whole model, and chosen so that the file gets the size that was asked for. And the large products are computed in half precision, which small
 cards are fast at: the rows are scaled before, and the whole numbers of the engine's products are exact in it."""
 import argparse
+import copy
 import http.client
 import json
 import math
@@ -385,6 +387,98 @@ def statistics(source, ids, o):
     S['p'], S['emb'], S['head'], S['last'] = (S[k].to(dev) for k in ('p', 'emb', 'head', 'last'))
     probe(source, net, S, o)
     torch.save({k: put(v) for k, v in S.items()}, o.statistics)
+
+
+# --------------------------------------------------------------------------------------------------------------------------------- measure
+def coarse(group, bits):
+    """Rounds matrices as a try, and nothing makes up for the errors: to whole steps that do the same harm for all weights, if the statistics are right.
+    The numbers need so many bits on average. group: of every matrix the weights [k, n], and factors for its inputs [k, 1] and its outputs [n] that say
+    how much a change matters. Returns the matrices, the harm that the statistics expect, and the step."""
+    low, high, count, out, harm = -50., 30., sum(W.numel() for W, _, _ in group), [], 0.
+    for _ in range(18):
+        step, need = 2**((low + high) / 2), 0.
+        for W, x, y in group:
+            some = slice(None, None, max(1, W.shape[1] // 512))
+            q = (W[:, some].float() * x * (y[some] / step)).round_().clamp_(-127, 127)
+            p = torch.bincount(q.flatten().long() + 127).double() / q.numel()
+            need -= torch.xlogy(p, p).sum().item() / math.log(2) * W.numel()
+        low, high = ((low + high) / 2, high) if need > bits * count else (low, (low + high) / 2)
+    for W, x, y in group:
+        new = torch.empty_like(W)
+        for t in chunks(W.shape[1], max(1, (1 << 26) // len(W))):
+            by = x * y[t]
+            w = W[:, t].float() * by
+            q = (w / step).round_().mul_(step)
+            harm += (q - w).square().sum().item() / 2
+            new[:, t] = q.div_(by).to(W.dtype)
+        out.append(new)
+    return out, harm, step
+
+
+def measure(source, ids, o):
+    """How far the answers move if only one part of the model is rounded: the table for the input, the heads of a layer, its hidden units, or the last
+    table. A few tokens have gradients that are far larger than what can happen to them, for no answer gets worse than wrong. They say too much about
+    what is important, above all in the first layers. So the statistics of every part get a factor: the divergence that was found, over the one that they
+    had expected."""
+    net, S, N = Glimmer(source, ids.shape[1]), torch.load(o.statistics, weights_only=False), ids.size
+    ids, start, harm, take = torch.as_tensor(ids, device=dev).long().flatten(), time.time(), {}, lambda k, i: S[k, i].to(dev)
+    W, by = words(source, net)
+    # States of the original, with another table, and for every layer with other heads and with other hidden units
+    parts = ['first'] + [(k, i) for i in range(net.count) for k in 'am']
+    Z = torch.empty(1 + len(parts), N, net.D, dtype=torch.bfloat16, device=dev)
+    often, size = (S['often'].to(dev) + o.floor).sqrt()[:, None], S['emb'].to(dev).diagonal().clamp(min=0)
+    size = (size + .01 * size.mean()).sqrt()
+    get = lambda t: W[t.cpu()].to(dev).float() * by[t, None]
+    some = torch.arange(0, len(W), max(1, len(W) // 8192), device=dev)
+    step, x = coarse([(get(some), often[some], size)], o.bits)[2], get(ids)
+    y = (x * often[ids] * size / step).round_().mul_(step) / (often[ids] * size)
+    Z[0], Z[1], harm['first'] = x, y, ((y - x) * size).square().sum().item() / 2 / N
+    del W, x, y
+    heads = lambda L, x: x + net.close(times(net.heads(L, x), L.O)) * L.c1
+    units = lambda L, x: x + net.close(net.units(L, x)) * L.c2
+    for i, L in load(source, net, range(net.count)):
+        ins, outs = lambda j: spread(take(f'z{j}', i), take(f'u{j}', i)), lambda k: fisher(take(k, i)).sqrt()
+        a, m = copy.copy(L), copy.copy(L)
+        (a.A, a.O), harm['a', i], _ = coarse([(L.A, ins(1), outs('ga')), (L.O, ins(3), outs('go'))], o.bits)
+        (m.M, m.D), harm['m', i], _ = coarse([(L.M, ins(2), outs('gm')), (L.D, ins(4), outs('gd'))], o.bits)
+        for t in chunks(N, 8 * net.T):
+            for v in range(1, 2 + 2 * i):
+                Z[v, t] = units(L, heads(L, Z[v, t].float())).to(Z.dtype)
+            x = Z[0, t].float()
+            y = heads(L, x)
+            Z[2 + 2 * i, t], Z[3 + 2 * i, t] = units(L, heads(a, x)).to(Z.dtype), units(m, y).to(Z.dtype)
+            Z[0, t] = units(L, y).to(Z.dtype)
+        del a, m, L, x, y
+        if i % 4 == 3:
+            log(f'measured {i + 1}, {time.time() - start:.0f} s, {torch.cuda.max_memory_allocated() / 1e9:.1f} GB')
+    Z, last, head = Z.cpu(), S['last'].to(dev), source(HEAD).to(dev).to(HALF)
+    p, C = (S['p'].to(dev) + o.floor * net.by**2).sqrt()[:, None], S['head'].to(dev).diagonal()
+    (other,), harm['last'], _ = coarse([(head, p, (C + .01 * C.mean()).sqrt())], o.bits)
+    parts, far = parts + ['last'], torch.zeros(len(parts) + 1, N)
+    answers = lambda x, table: net.scores(net.unit(x.to(dev).float()) * last, table)[0].log_softmax(-1)
+    for t in chunks(N, 256):
+        p = answers(Z[0, t], head)
+        for v in range(len(parts)):
+            q = answers(Z[v + 1, t], head) if v + 1 < len(Z) else answers(Z[0, t], other)
+            far[v, t] = (p.exp() * (p - q)).sum(-1).cpu()
+    kl = dict(zip(parts, far.mean(1).tolist()))
+    by = {k: max(kl[k], 1e-7) / harm[k] for k in parts}
+    show = lambda k: f'{kl[k]:.5f} ({by[k]:.2g} times what was expected; the median {far[parts.index(k)].median():.5f})'
+    log('divergence with a rounded first table', show('first'), '| last table', show('last'))
+    for i in range(net.count):
+        log(f'layer {i}: heads', show(('a', i)), '| hidden units', show(('m', i)))
+    more = {k: .5 * math.log2(v) for k, v in by.items()}
+    of = dict(a='a', o='a', m='m', d='m')
+    for i in range(net.count):
+        for k in 'aomd':
+            S['g' + k, i] = S['g' + k, i] * by[of[k], i]
+        S['harm', i] = [x * by['a', i] for x in S['harm', i]]
+        S['need', i] = {k: (v + more[of[k], i], n) for k, (v, n) in S['need', i].items()}
+    S['probe'] = [(i, k, at + more[of[k], i], b) for i, k, at, b in S['probe']]
+    S['emb'], S['head'], S['measured'] = S['emb'] * by['first'], S['head'] * by['last'], dict(kl=kl, harm=harm, far=far)
+    for k in 'aomd':
+        log(f'bits that {k} needs now, from the first layer on, up to a constant:', ' '.join(f"{S['need', i][k][0]:.1f}" for i in range(net.count)))
+    torch.save(S, o.out)
 
 
 # -------------------------------------------------------------------------------------------------------------------------------- rounding
@@ -839,7 +933,7 @@ def join(source, o):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0], formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    p.add_argument('task', choices=['statistics', 'run', 'join'])
+    p.add_argument('task', choices=['statistics', 'measure', 'run', 'join'])
     p.add_argument('model', help='the original: a folder, or its place on huggingface.co')
     p.add_argument('--data', help='texts of glimmer_texts.py')
     p.add_argument('--statistics', help='file of the statistics')
@@ -860,7 +954,8 @@ def main():
     p.add_argument('--every', type=int, default=8, help='run: after so many layers all that is needed to go on another time is kept in PARTS, 27 kB for every token')
     p.add_argument('--stop', type=int, default=0, help='run: stop before this layer. The same command without it goes on from there')
     p.add_argument('--after', type=int, nargs='*', default=[], help='run: keep the states of some texts after these layers, for flash.py')
-    p.add_argument('--out', help='join: the weight file')
+    p.add_argument('--bits', type=float, default=2.3, help='measure: for the numbers of the rounded part')
+    p.add_argument('--out', help='join: the weight file. measure: file for the better statistics')
     p.add_argument('--positions', type=int, default=131072, help='join: longest conversation')
     p.add_argument('--no-text', dest='text', action='store_false', help='join: the file gets no vocabulary')
     o = p.parse_args()
@@ -872,6 +967,8 @@ def main():
     rows = data['train'][:, :o.length]
     if o.task == 'statistics':
         return statistics(source, rows[-o.few:], o)
+    if o.task == 'measure':
+        return measure(source, rows[::max(1, len(rows) // 12)][:12, :512], o)
     assert o.rows + o.few <= len(rows) and o.rows % 8 == 0
     run(source, rows[:o.rows], data['test'][:, :o.length], [str(x) for x in data['names']], o)
 
