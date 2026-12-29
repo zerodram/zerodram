@@ -3,10 +3,12 @@
 #include "experts.hpp"
 #include "json.hpp"
 #include "sha.hpp"
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <string_view>
 #include <sys/stat.h>
+#include <thread>
 #include <unordered_map>
 
 namespace zd {
@@ -512,6 +514,40 @@ void Strips::times(int p, const uint8_t* fed, int rows, float* out, size_t strid
     }
 }
 
+void Scale::set(const double* k, const double* q, int hd) {
+    // Everything for a pair at once: it turns, so both of its numbers are of the same size.
+    double K[WIDE], unit[WIDE], most = 0, top = 0;
+    const auto pair = [](const double* x, int d) { return std::sqrt((x[d] + x[d ^ 16]) / 2); };
+    for (int d = 0; d < hd; d++) most = std::max(most, K[d] = pair(k, d));
+    double asked = 0;
+    for (int d = 0; d < hd; d++) asked = std::max(asked, pair(q, d));
+    // Numbers that are always zero get some unit, too.
+    if (!(most > 0 && std::isfinite(most))) std::fill_n(K, hd, most = 1);
+    if (!(asked > 0 && std::isfinite(asked))) asked = 1;
+    int order[WIDE], pairs = 0;
+    for (int d = 0; d < hd; d++) {
+        K[d] = std::max(K[d], most * 1e-4);
+        unit[d] = std::sqrt(std::sqrt(K[d] * K[d] * K[d] / std::max(asked * 1e-4, pair(q, d))));
+        if (!(unit[d] > 0 && std::isfinite(unit[d]))) unit[d] = K[d];
+        if (!(d & 16)) order[pairs++] = d;
+    }
+    std::partial_sort(order, order + MORE / 2, order + pairs, [&](int a, int b) { return K[a] != K[b] ? K[a] > K[b] : a < b; });
+    bool large[WIDE] = {};
+    for (int i = 0; i < MORE / 2; i++)
+        for (int half = 0; half < 2; half++) large[wide[2 * i + half] = order[i] + 16 * half] = true;
+    for (int d = 0; d < hd; d++)
+        if (!large[d]) top = std::max(top, K[d] / unit[d]);
+    std::fill_n(times, WIDE + 16, 0.f);
+    for (int d = 0; d < hd; d++) {
+        // With this the unit of a key is about one.
+        const double u = large[d] ? K[d] / double(MARGIN) * 4 / 127 : unit[d] * top * 4 / 127;
+        by[d] = float(1 / u);
+        limit[d] = float(1 / u / double(large[d] ? LARGEST : 127));
+        times[d] = float(large[d] ? 128 * u : u);
+    }
+    for (int i = 0; i < MORE; i++) times[hd + i] = times[wide[i]] / 128;
+}
+
 void Crowd::unfold(const Blocks* const* kind, const uint8_t* const* strip, size_t k, const Sizes& size, const Isa& isa, Arena& a) {
     thread_local std::vector<int8_t> high; // zeros between calls
     thread_local std::vector<uint32_t> mark;
@@ -948,7 +984,8 @@ void zd_model::visit(const char* path, int64_t memory) {
         }
         for (int g = 0; g < G; g++) {
             Slot q{};
-            q.at = size_t(g) * (Slot::scales + size_t(2 * hd * R));
+            q.at = size_t(g) * (Slot::scales + size_t((2 * hd + Scale::MORE) * R));
+            q.keys = Scale::MORE * R;
             for (int j = 0; j < hd / HD; j++)
                 for (Stream* t : {&q.k[j], &q.v[j]}) { // 8 bits for every number of the cache
                     for (int b = 0; b < 16; b++) {
@@ -969,10 +1006,45 @@ void zd_model::visit(const char* path, int64_t memory) {
     }
     place.push_back(segment);
     most = usual = width(0);
+    // The sizes of the queries and keys, and with them the units of the keys.
+    o.scale.resize(size_t(L * G));
+    spread(L, 1, [&](int64_t i, int64_t) {
+        std::vector<float> w(static_cast<size_t>(D)), n1(static_cast<size_t>(D));
+        std::vector<double> own(static_cast<size_t>(hd)), q(static_cast<size_t>(hd));
+        const Layer& y = l[size_t(i)];
+        const Strips& from = *y.m[0].strips;
+        for (size_t j = 0; j < size_t(D); j++) n1[j] = float(y.h1[j]);
+        // Of a head: the mean squares of its numbers, after the norm that some models have there.
+        const auto sizes = [&](int64_t row, const float16_t* norm) {
+            double all = 0;
+            for (int64_t e = 0; e < hd; e++) {
+                from.kind[size_t(row + e) / 16]->read(from.row[size_t(row + e)], size_t(D), w.data());
+                F a = vdupq_n_f32(0), b = a;
+                for (size_t j = 0; j < size_t(D); j += 8) {
+                    const F u = vmulq_f32(vld1q_f32(&w[j]), vld1q_f32(&n1[j])), v = vmulq_f32(vld1q_f32(&w[j + 4]), vld1q_f32(&n1[j + 4]));
+                    a = vfmaq_f32(a, u, u);
+                    b = vfmaq_f32(b, v, v);
+                }
+                const double bias = double(from.bias[size_t(row + e)]);
+                all += own[size_t(e)] = double(vaddvq_f32(vaddq_f32(a, b))) + bias * bias;
+            }
+            for (int64_t e = 0; e < hd && norm; e++) own[size_t(e)] *= double(norm[e]) * double(norm[e]) * double(hd) / std::max(all, 1e-30);
+        };
+        for (int64_t g = 0; g < G; g++) {
+            std::fill(q.begin(), q.end(), 0.);
+            for (int64_t j = g * (H / G); j < (g + 1) * (H / G); j++) {
+                sizes(j * hd, y.nq ? y.nq + g * hd : nullptr);
+                for (size_t e = 0; e < size_t(hd); e++) q[e] += own[e] / double(H / G);
+            }
+            sizes(A + g * hd, y.nk ? y.nk + g * hd : nullptr);
+            o.scale[size_t(i * G + g)].set(own.data(), q.data(), int(hd));
+        }
+    });
     if (ready) solid.emplace_back(o.last.at, size_t(o.last.count) * o.last.strip);
 
     // Another file has another mark: the description, and samples of the weights.
     Sha sha;
+    sha.add(reinterpret_cast<const uint8_t*>(&Guest::LAYOUT), sizeof Guest::LAYOUT);
     sha.add(o.volume[0].map.p, size_t(start));
     for (const Guest::Volume& u : o.volume) {
         sha.add(reinterpret_cast<const uint8_t*>(&u.bytes), sizeof u.bytes);
@@ -982,7 +1054,7 @@ void zd_model::visit(const char* path, int64_t memory) {
 
     // The memory, as for our own files.
     const int64_t K1 = std::max({D, M, A}), fed = int64_t(Fed::bytes(size_t(K1))), longest = std::min<int64_t>(h.positions, 2048),
-                  row = 4 * (D + std::max(W, M)) + fed, kv = longest * (4 * hd + 16);
+                  row = 4 * (D + std::max(W, M)) + fed, kv = longest * (4 * hd + 24);
     batch = SEGMENT / 8;
     chunk = size_t(fed + 4 * M + 4 * D);
     line = size_t(row + D + 4 * (E + 2 * K));
@@ -999,6 +1071,10 @@ void zd_model::visit(const char* path, int64_t memory) {
     for (const auto& p : o.numbers) fixed += p.size() * sizeof(float);
     for (const auto& p : o.made) fixed += p.size();
     if (!E) { // all weights are needed for every word
+        for (const auto& [p, n] : solid) {
+            const uintptr_t from = reinterpret_cast<uintptr_t>(p) / PAGE * PAGE;
+            madvise(reinterpret_cast<void*>(from), reinterpret_cast<uintptr_t>(p) + n - from, MADV_WILLNEED);
+        }
         batch = SEGMENT;
         least = space(threads) + int64_t(fixed);
         return;
@@ -1050,6 +1126,7 @@ void zd_model::visit(const char* path, int64_t memory) {
     store.reset(new Store(-1, mapped, expert, int(L * E), int(E), buffer, Store::least(size_t(largest), threads, 0), windows, lines, fine, nullptr, nullptr,
                           std::move(habits)));
     store->split(o.slices);
+    store->ground(solid);
     resident = fixed;
     const int copy = dup(o.volume[0].fd);
     need(copy >= 0, "cannot read the weight file");

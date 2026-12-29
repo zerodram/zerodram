@@ -237,7 +237,8 @@ inline void sixteen(const uint8_t* x, size_t groups, const int8_t* v, const int8
         svmopa_za32_m(2, p, p, r, w0);
         svmopa_za32_m(3, p, p, r, w1);
     };
-    for (size_t g = 0; g < groups; g += 4) {
+    size_t g = 0;
+    for (; g + 4 <= groups; g += 4) {
         const svuint8x4_t r = svld1_u8_x4(c, x + g * 64);
         const svint8x4_t a = svld1_s8_x4(c, v + g * 128), b = svld1_s8_x4(c, w + g * 128);
         one(svget4(r, 0), svget4(a, 0), svget4(a, 1), svget4(b, 0), svget4(b, 1));
@@ -245,6 +246,10 @@ inline void sixteen(const uint8_t* x, size_t groups, const int8_t* v, const int8
         const svint8x4_t d = svld1_s8_x4(c, v + g * 128 + 256), e = svld1_s8_x4(c, w + g * 128 + 256);
         one(svget4(r, 2), svget4(d, 0), svget4(d, 1), svget4(e, 0), svget4(e, 1));
         one(svget4(r, 3), svget4(d, 2), svget4(d, 3), svget4(e, 2), svget4(e, 3));
+    }
+    for (; g < groups; g++) {
+        const svint8x2_t a = svld1_s8_x2(c, v + g * 128), b = svld1_s8_x2(c, w + g * 128);
+        one(svld1_u8(p, x + g * 64), svget2(a, 0), svget2(a, 1), svget2(b, 0), svget2(b, 1));
     }
 }
 

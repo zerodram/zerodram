@@ -59,7 +59,7 @@ Arena::Arena(const Header& h) {
         return at;
     };
     const size_t o[] = {take(R * std::max(K, P)), take(R * (std::max(D, P) + 64)), take(CHUNKS * K), take(R * K),
-                        take(R * K), take(h.kind ? 2 * P * (wide + 4) : size_t((CHUNK + R) * HD * 4)), take(FEW * K),
+                        take(R * K), take(h.kind ? 2 * P * (wide + (h.ways & FOREIGN ? 8 : 4)) : size_t((CHUNK + R) * HD * 4)), take(FEW * K),
                         take(std::max(2 * CHUNKS * R, 8 * R * R) * 4), take(FEW * K),
                         take(R * std::max(size_t(CHUNKS), D) * 4), take(Q * HD * R * 4), take(Q * R * P * 4),
                         take(Q * R * HD * 4), take(16 * (P + 32) * 4), take(K / 2),
@@ -1703,11 +1703,13 @@ int zd_export_kv(const zd_session* s, int l, int value, float* o) {
                         cache_read(y, from, b + i * R * HD, {8 * 4 * R, 4 * R, 16});
                         from += y.bytes;
                     }
+                    const Scale* const own = m.guest && !value ? &m.guest->scale[size_t(l * G + g)] : nullptr;
                     for (int t = 0; t < k; t++, o += m.hd) {
                         const float x = float(reinterpret_cast<const float16_t*>(raw.data())[value * R + t]);
-                        for (int d = 0; d < m.hd; d++)
-                            o[d] = x *
-                                   float(b[d / 4 * 128 + t / 4 * 16 + (value ? d % 4 * 4 + t % 4 : t % 4 * 4 + d % 4)]);
+                        for (int d = 0; d < m.hd; d++) {
+                            const int8_t y = b[d / 4 * 128 + t / 4 * 16 + (value ? d % 4 * 4 + t % 4 : t % 4 * 4 + d % 4)];
+                            o[d] = x * (own ? own->number(d, y, reinterpret_cast<const int8_t*>(from) + t * Scale::MORE) : float(y));
+                        }
                     }
                     continue;
                 }

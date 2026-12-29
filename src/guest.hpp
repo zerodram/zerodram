@@ -54,7 +54,66 @@ struct Strips {
     }
 };
 
+// How the keys of a head become bytes. Their numbers differ in size: some are ten times as large as the others, and with one unit for all of them, which has
+// to fit the largest one, the small ones would lose the bits that decide where a head looks. That was by far the largest error of the whole calculation.
+//
+// So every number has a unit of its own. With K, its usual size, and Q, that of the number of the queries that it meets, the unit K would be the best if only
+// the largest number of a key decided how much room there is, and (K/Q)^(1/2) if it was the sum of their squares. The truth lies between, and so does
+// the mean of both: (K^3/Q)^(1/4). The sizes follow from the weights alone, as if the inputs were noise, so nothing has to be learned or stored.
+//
+// The two pairs of numbers that are the largest get a second digit, 15 bits in all: then they need no room that the others could use. With this the error of
+// the scores is a sixth of what it was, for four bytes more in every key.
+struct Scale {
+    static constexpr int MORE = 4;           // second digits
+    static constexpr float MARGIN = 16;      // so many times finer, for their size, are the steps of the numbers that have them
+    static constexpr float LARGEST = 127 * 128;
+
+    alignas(16) float by[WIDE], limit[WIDE], times[WIDE + 16]; // of a key, for its largest one, and of a query with its second digits
+    int wide[MORE];
+
+    // k, q: the mean squares of the numbers of a key and of the queries. Those of a pair, which turn together, are 16 apart.
+    void set(const double* k, const double* q, int hd);
+
+    // Whole numbers, with the second digits behind them. Returns their unit.
+    float16_t key(const float* x, int hd, int8_t* y) const {
+        F m = vdupq_n_f32(0);
+        for (int i = 0; i < hd; i += 4) m = vmaxq_f32(m, vabsq_f32(vmulq_f32(vld1q_f32(x + i), vld1q_f32(limit + i))));
+        const float peak = vmaxvq_f32(m);
+        const float16_t unit = float16_t(peak > 1e-4f ? std::min(peak, 65504.f) : 1.f);
+        const F u = vdupq_n_f32(1.f / float(unit));
+        alignas(16) int32_t n[WIDE];
+        for (int i = 0; i < hd; i += 4) vst1q_s32(n + i, vcvtnq_s32_f32(vmulq_f32(vmulq_f32(vld1q_f32(x + i), vld1q_f32(by + i)), u)));
+        for (int i = 0; i < MORE; i++) {
+            int32_t& a = n[wide[i]];
+            a = std::clamp(a, -16319, 16319);
+            const int32_t top = (a + 64) >> 7;
+            y[hd + i] = int8_t(a - top * 128);
+            a = top;
+        }
+        const auto f = [&](int i) { return vcombine_s16(vqmovn_s32(vld1q_s32(n + i)), vqmovn_s32(vld1q_s32(n + i + 4))); };
+        for (int i = 0; i < hd; i += 16) vst1q_s8(y + i, vcombine_s8(vqmovn_s16(f(i)), vqmovn_s16(f(i + 8))));
+        return unit;
+    }
+
+    // A query as it meets these numbers. y: hd + 16.
+    void query(const float* x, int hd, float* y) const {
+        for (int i = 0; i < hd; i += 4) vst1q_f32(y + i, vmulq_f32(vld1q_f32(x + i), vld1q_f32(times + i)));
+        std::fill_n(y + hd, 16, 0.f);
+        for (int i = 0; i < MORE; i++) y[hd + i] = x[wide[i]] * times[hd + i];
+    }
+
+    // The number that byte d of a key stands for, in units of the key. more: its second digits.
+    float number(int d, int8_t code, const int8_t* more) const {
+        for (int i = 0; i < MORE; i++)
+            if (wide[i] == d) return float(code * 128 + more[i]) / by[d];
+        return float(code) / by[d];
+    }
+};
+
 struct Guest {
+    // Changes whenever a conversation in the memory looks different, since a saved one cannot be read then.
+    static constexpr uint32_t LAYOUT = 1;
+
     // Is this the start of such a file?
     static bool known(const uint8_t* top) { return !std::memcmp(top, "GGUF", 4); }
 
@@ -79,6 +138,7 @@ struct Guest {
     std::vector<Level> level;
     std::vector<std::array<uint32_t, 3>> part; // where these three begin in the place of an expert
 
+    std::vector<Scale> scale; // [layers][key/value heads]
     std::deque<Strips> matrix;
     std::vector<uint8_t> section; // the vocabulary, see NamedFile
     Map small;                    // vectors, angles, and the list of the experts

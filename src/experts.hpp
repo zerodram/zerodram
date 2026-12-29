@@ -66,6 +66,9 @@ public:
     // Is it on the GPU? This does not change between plan() and release(), which says that the pass has its results.
     bool far(int e) const { return entry[size_t(e)].state.load(std::memory_order_relaxed) == FAR; }
     void release(int e);
+    // Other tables that every pass needs, also pages of mapped files. As long as the engine works the system cannot take them, see lay(). Called before the
+    // first pass.
+    void ground(const std::vector<std::pair<const uint8_t*, size_t>>& tables);
     // So many bytes of the buffer are only for memory that nobody else needs. They are pages of the file, which the system can take
     // at any time. False: they are copies, and there is no such memory.
     bool ease(size_t bytes);
@@ -107,7 +110,7 @@ public:
     // the process with these pages, the largest sum so far, or 0 if there are none. beyond(): those that it has besides, see ease().
     size_t outside() const {
         std::lock_guard<std::mutex> g(lock);
-        return base && buffer.n ? std::min(used, mine()) * size_t(PAGE) : view ? READERS * widest : 0;
+        return under + (base && buffer.n ? std::min(used, mine()) * size_t(PAGE) : view ? READERS * widest : 0);
     }
     size_t beyond() const {
         std::lock_guard<std::mutex> g(lock);
@@ -121,7 +124,7 @@ public:
     // What the process will have beside the memory that the system counts for it now, once the buffer is full.
     size_t coming() const {
         std::lock_guard<std::mutex> g(lock);
-        return (base && buffer.n ? used * size_t(PAGE) : view ? READERS * widest : 0) + (all > used ? (all - used) * size_t(PAGE) : 0);
+        return under + (base && buffer.n ? used * size_t(PAGE) : view ? READERS * widest : 0) + (all > used ? (all - used) * size_t(PAGE) : 0);
     }
 
     // For every expert whether it is in memory (128) and how many passes have used it, modulo 128. With this order of
@@ -206,6 +209,7 @@ private:
     bool firm(int id);
     void loose(int id);
     void loosen(std::unique_lock<std::mutex>&);
+    bool lay(std::unique_lock<std::mutex>&);
     void order(int id, bool rough, bool full);
     bool bring(int id, bool hold);
     struct Desk;
@@ -244,6 +248,14 @@ private:
     size_t floor = 0, top = 0;           // of `all`, never lent. The largest `used`
     int64_t peak = 0;                    // see mostly()
     size_t held = 0, may = size_t(-1);   // pages that the system cannot take, and how many there may be
+    // The ground in pieces, those that a pass needs first in front. The first `laid` are in memory, and if the system agrees they stay there.
+    struct Plate {
+        uint8_t* p;
+        size_t n;
+        bool held;
+    };
+    std::vector<Plate> plate;
+    size_t laid = 0, under = 0;          // under: the bytes of all
     size_t part[3]{}, lent[3]{};         // pages that only these borrow, and what they have now
     size_t away = 0;                     // pages that the system has got back
     size_t ours = size_t(-1);            // the others are only for memory that nobody else needs

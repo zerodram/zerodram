@@ -323,9 +323,9 @@ def fed(x):
 
 
 class Slow:
-    """What such a model gives, in FP64 with the steps of the engine: inputs of a product with 15 bits and a unit for every 32 of them, bytes in the cache, queries
-    of 14 bits, and half precision for the vectors before a product. Matrices of ordinary numbers get 8 bits like Q8_0. paths: the files of the model.
-    exact: without all these steps."""
+    """What such a model gives, in FP64 with the steps of the engine: inputs of a product with 15 bits and a unit for every 32 of them, bytes in the cache, with
+    a unit for every number of a key, queries of 14 bits, and half precision for the vectors before a product. Matrices of ordinary numbers get 8 bits like
+    Q8_0. paths: the files of the model. exact: without all these steps."""
 
     def __init__(self, *paths, exact=False):
         self.exact = exact
@@ -369,6 +369,21 @@ class Slow:
     def unit(self, x):
         return x / np.sqrt((x * x).mean(-1, keepdims=True) + self.c['attention.layer_norm_rms_epsilon'])
 
+    def units_of_keys(self, i):
+        """For every number of the keys of a head its unit, and whether it is one of the four that get a second digit: [heads][numbers]."""
+        c, p = self.c, f'blk.{i}.'
+        H, G, hd = c['attention.head_count'], c['attention.head_count_kv'], c['attention.key_length']
+
+        def sizes(name, norm):
+            bias = self.w(p + name + '.bias') if self.has(p + name + '.bias') else 0
+            x = (((self.w(p + name + '.weight') * self.w(p + 'attn_norm.weight'))**2).sum(1) + bias**2).reshape(-1, hd)
+            return x / x.mean(1, keepdims=True) * self.w(p + norm)**2 if self.has(p + norm) else x
+        pair = lambda x: np.sqrt((x[:, :hd // 2] + x[:, hd // 2:]) / 2)
+        K, Q = pair(sizes('attn_k', 'attn_k_norm.weight')), pair(sizes('attn_q', 'attn_q_norm.weight').reshape(G, -1, hd).mean(1))
+        unit, large = (K**3 / Q)**.25, np.argsort(np.argsort(-K, 1, 'stable'), 1) < 2
+        top = np.where(large, 0, K / unit).max(1, keepdims=True)
+        return np.tile(np.where(large, K / 16, unit * top) * 4 / 127, 2), np.tile(large, 2)
+
     def attention(self, i, x):
         c, p, T = self.c, f'blk.{i}.', len(x)
         H, G, hd = c['attention.head_count'], c['attention.head_count_kv'], c['attention.key_length']
@@ -386,18 +401,27 @@ class Slow:
             a, b = np.split(y, 2, -1)
             return np.concatenate([a * np.cos(angle) - b * np.sin(angle), b * np.cos(angle) + a * np.sin(angle)], -1)
 
-        def kept(y):
-            if self.exact:
-                return y
-            scale = (np.abs(y).max(-1, keepdims=True) / 127).astype('f2').astype('d')
-            return np.clip(np.rint(y / scale), -128, 127) * scale
-        q, k, v = turn(q), kept(turn(k)), kept(v)
-        step = np.abs(q).max(-1, keepdims=True) / 8127
-        q, place = q if self.exact else np.rint(q / step) * step, np.arange(T)[:, None] - np.arange(T)
+        def kept(y, unit, limit):
+            scale = np.abs(y / unit / limit).max(-1, keepdims=True).astype('f2').astype('d')
+            return np.rint(y / unit / scale), scale * unit
+        q, k = turn(q), turn(k)
+        parts, place = [(q, k)], np.arange(T)[:, None] - np.arange(T)
+        if not self.exact:
+            v = np.multiply(*kept(v, 1, 127))
+            unit, large = self.units_of_keys(i)
+            code, step = kept(k, unit, np.where(large, 127 * 128, 127))
+            first = np.where(large, np.floor((code + 64) / 128) * 128, code)
+
+            def asked(times):
+                # A query gets the units of the keys before it is rounded.
+                y = q * np.repeat(unit * times, H // G, 0)
+                return np.rint(y / most) * most / np.repeat(unit * times, H // G, 0)
+            most = np.abs(q * np.repeat(unit * np.where(large, 128, 1), H // G, 0)).max(-1, keepdims=True) / 8127
+            parts = [(asked(np.where(large, 128, 1)), first * step), (asked(1), (code - first) * step)]
         hidden = (place < 0) | (place >= c['attention.sliding_window'] if self.name == 'gpt-oss' and i % 2 == 0 else False)
         y = np.empty((T, H, hd))
         for h in range(H):
-            s = np.where(hidden, -np.inf, q[:, h] @ k[:, h * G // H].T * sharp / hd**.5)
+            s = np.where(hidden, -np.inf, sum(a[:, h] @ b[:, h * G // H].T for a, b in parts) * sharp / hd**.5)
             if self.has(p + 'attn_sinks.weight'):
                 s = np.c_[s, np.full(T, self.w(p + 'attn_sinks.weight')[h])]
             y[:, h] = np.array([softmax(r) for r in s])[:, :T] @ v[:, h * G // H]

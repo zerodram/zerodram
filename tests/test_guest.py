@@ -114,17 +114,15 @@ class Models(unittest.TestCase):
         cls.folder.cleanup()
 
     def test_states(self):
-        """A few tokens at a time go through the blocks as they are. There the reference does the same steps. A number that is just between two steps can be
-        rounded in the other way, and what follows is a little different then: about as much as the rounding itself matters. With one layer this is rare, and
-        the first token shows how close the calculation is."""
+        """A few tokens at a time go through the blocks as they are. There the reference does the same steps. Only a number that is just between two steps can be
+        rounded in the other way. The steps are so small that this does not matter much, either."""
         for i, (name, more) in enumerate(self.KINDS):
             with self.subTest(name=name, **more):
                 path = guests.small(self.at / 'one.gguf', name, 7, **{**more, 'layers': 1})
                 with zd.Model(path) as m, m.session(80) as s:
                     far = away(np.concatenate([zd.run([(s, self.ids[i:i + 8])])[0] for i in range(0, 70, 8)]), guests.Slow(path).run(self.ids))
-                self.assertLess(far[0], 3e-5)
-                self.assertLess(np.median(far), 5e-3)
-                self.assertLess(np.quantile(far, .9), 1.5e-2)
+                self.assertLess(np.median(far), 2e-4)
+                self.assertLess(np.max(far), 2e-3)
                 self.assertLess(np.median(away(self.few[i], guests.Slow(self.paths[i]).run(self.ids))), .03)
 
     def test_many(self):
