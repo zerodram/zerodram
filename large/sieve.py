@@ -140,7 +140,7 @@ def build(W, H, scan=192, second=192, common=50000, seed=0):
     # A few directions that have most of the score get a byte each. The rest is divided by its usual size.
     X = H[:8000] * spread
     P = np.linalg.eigh((X.T @ X).astype('d'))[1][:, ::-1][:, :LINES].T.astype('f')
-    lines = (W / spread) @ P.T
+    lines = np.concatenate([(w / spread) @ P.T for w in np.array_split(W, 32)])
     step = np.abs(lines).max(0) / 127 + 1e-9
     lines = np.round(lines / step).astype('i1')
     aim, back = P * spread * step[:, None], P / spread / step[:, None]
