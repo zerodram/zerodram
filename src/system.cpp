@@ -1,8 +1,9 @@
 #include "system.hpp"
+#include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <unistd.h>
 #ifdef __APPLE__
-#include <algorithm>
 #include <mach/mach.h>
 #include <sys/resource.h>
 #include <sys/sysctl.h>
@@ -24,6 +25,25 @@ void pretend(const Neighbours* n) {
 }
 
 bool pretended() { return told; }
+
+#if !defined(_WIN32) // see windows/system.cpp
+int64_t installed() {
+    const long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGESIZE);
+    int64_t all = pages > 0 && page > 0 ? int64_t(pages) * page : 0;
+#if defined(__linux__)
+    std::ifstream groups("/proc/self/cgroup");
+    for (std::string line; std::getline(groups, line);) {
+        if (line.compare(0, 3, "0::")) continue;
+        for (std::string at = line.substr(3);; at.erase(at.rfind('/'))) { // the limits of the groups around it count as well
+            std::ifstream f("/sys/fs/cgroup" + at + "/memory.max");
+            if (int64_t most; f >> most && most > 0) all = std::min(all, most); // the word "max" is not a number
+            if (at.find('/') == std::string::npos) break;
+        }
+    }
+#endif
+    return all;
+}
+#endif
 
 static Neighbours truth();
 Neighbours neighbours() {

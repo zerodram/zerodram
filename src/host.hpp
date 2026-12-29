@@ -46,8 +46,6 @@ struct Host {
 // more of the others. A GGUF file can lie in any folder and belong to other programs, too: of them only the last one that was open here goes.
 void leave(const std::string& folder, const std::vector<std::string>& except = {});
 
-// Memory of this computer, 0 if it is not known.
-int64_t installed();
 // The memory that this process has now and the most so far, with the pages of the weight file that it keeps there. Not the
 // cache of the system, for example the whole file if there is no limit. -1: unknown, as Linux gives the second number only
 // together with these pages.

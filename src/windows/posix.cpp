@@ -563,6 +563,7 @@ int munmap(void* p, size_t) {
 
 int madvise(void* p, size_t n, int how) {
     MEMORY_BASIC_INFORMATION m;
+    if (!n) return 0; // Windows would take this for all of the mapping
     if (how == MADV_WILLNEED) {
         WIN32_MEMORY_RANGE_ENTRY part{p, n};
         PrefetchVirtualMemory(GetCurrentProcess(), 1, &part, 0);

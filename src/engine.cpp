@@ -557,8 +557,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     // Packed experts cannot be used where they lie in the file, and those that go to a GPU leave the memory.
     if (((h.storage && large) || (graphics && shared)) && !memory) {
-        const int64_t all = int64_t(sysconf(_SC_PHYS_PAGES)) * sysconf(_SC_PAGESIZE);
-        memory = std::min(2 * h.bytes, all / 4 * 3) + 2 * least;
+        memory = std::min(2 * h.bytes, installed() / 4 * 3) + 2 * least;
     }
     const bool whole = !memory || (memory >= 2 * (h.bytes + least) && !large);
     if (whole) batch = SEGMENT;

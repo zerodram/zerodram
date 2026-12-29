@@ -81,11 +81,6 @@ int power_named(const std::string& name) {
 
 const char* const KIND_NAME[5] = {"exact", "compact", "large", "deep", "hybrid"};
 
-int64_t installed() {
-    const long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGESIZE);
-    return pages > 0 && page > 0 ? int64_t(pages) * page : 0;
-}
-
 #ifdef __APPLE__
 void leave(const std::string& folder, const std::vector<std::string>& except) {
     {

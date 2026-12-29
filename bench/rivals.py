@@ -1,5 +1,6 @@
 """Several programs that run large models, on the same computer, with the same questions, and measured in the same way: from outside. Every one of them is a
-server with the interface of OpenAI, the clock is that of this script, and what it says about memory comes from macOS and not from the program.
+server with the interface of OpenAI, the clock is that of this script, and what it says about memory comes from the system and not from the program. For macOS,
+Linux and Windows.
 
     rivals.py OUT.jsonl NAME='COMMAND ... {port} ...' ... [--file FILE ...] [--questions 8] [--words 150] [--pause 20] [--text FILE] [--heat PROGRAM]
 
@@ -16,7 +17,8 @@ another one in the same chat. The thoughts count as words, for all of them.
 
 taken: how much more memory the computer has when the program has ended and the copies of the files are gone, so it does not matter in which way a program holds
 them. process: what the system counts for the program at most, without its files. packed: so much memory of other programs the system had to compress or to
-swap meanwhile. read, written: bytes from and to the disk, by the program. A program is stopped, and the line says why, if it makes the system swap more than
+swap meanwhile. read, written: bytes from and to the disk, by the program. Windows does not count what is read by touching a mapped file. disk: how many bytes
+per second come from random places of the first FILE, before all programs. A program is stopped, and the line says why, if it makes the system swap more than
 --swap GB, or if an answer has no first word after --most seconds. An answer that is not ready by then is cut off."""
 import argparse
 import http.client
@@ -27,28 +29,17 @@ import shlex
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 
+import system
 from answers import QUESTIONS
-from common import append, forget, machine, middle, output, turns, usage
+from common import append, forget, machine, middle, output, turns
+from system import memory
 
 ABOUT = 'Here is a text.\n\n{}\n\nWhat is it about? Answer in three sentences.'
 MORE = 'Name the most important number in the text, and say what it means.'
-
-
-def memory():
-    """What the computer has of each kind, in bytes. stored: what programs have in the compressor and in the swap file, before it was packed."""
-    v = {k.strip('" '): int(n) for k, n in re.findall(r'^(.+?):\s+(\d+)\.$', output('vm_stat'), re.M)}
-    page = os.sysconf('SC_PAGE_SIZE')
-    names = dict(free='Pages free', ready='Pages speculative', wired='Pages wired down', anonymous='Anonymous pages', files='File-backed pages',
-                 stored='Pages stored in compressor', packed='Pages occupied by compressor')
-    v = {k: page * v[n] for k, n in names.items()}
-    return dict(v, swap=round(float(re.search(r'used = ([\d.]+)M', output('sysctl', '-n', 'vm.swapusage'))[1]) * 1048576))
-
-
-def held(m):
-    return m['wired'] + m['anonymous'] + m['stored'] + m['files']
 
 
 class Rival:
@@ -58,43 +49,41 @@ class Rival:
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             self.port = s.getsockname()[1]
-        words = shlex.split(command.replace('{port}', str(self.port)))
+        words = shlex.split(command.replace('{port}', str(self.port)).replace('\\', '/' if system.WINDOWS else '\\'))
         more = {}
         while words and re.fullmatch(r'[A-Z_0-9]+=.*', words[0]):
             k, more[k] = words.pop(0).split('=', 1)
         # The shell ends with the program, and ends it when the pipe closes, so also when this script is killed.
         guard = 'exec 3<&0; "$@" 3<&- & p=$!; (read x <&3; kill $p) & q=$!; exec 3<&-; wait $p; kill $q'
         self.start, self.why, self.log = time.perf_counter(), None, open(log, 'ab') if log else subprocess.DEVNULL
-        self.shell = subprocess.Popen(['/bin/sh', '-c', guard, 'sh', *words], stdin=subprocess.PIPE, stdout=self.log, stderr=self.log, env={**os.environ, **more},
-                                      start_new_session=True)
-        self.ended = threading.Event()
+        first, how = (['/bin/sh', '-c', guard, 'sh'], dict(start_new_session=True)) if not system.WINDOWS else ([], dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP))
+        self.shell = subprocess.Popen([*first, *words], stdin=subprocess.PIPE, stdout=self.log, stderr=self.log, env={**os.environ, **more}, **how)
+        self.ended, self.known, self.peak = threading.Event(), [], 0
 
     def watch(self, most):
         """Stops the program before the system swaps much."""
         first = memory()['swap']
         while not self.ended.wait(.5):
+            if sys.platform == 'linux':  # only there the system does not remember it
+                self.peak = max(self.peak, sum(system.counted(p)['process'] for p in self.known))
             if memory()['swap'] > first + most * 1e9:
                 self.why = f'the system had to swap more than {most:g} GB'
                 return self.kill()
 
     def family(self):
-        parent = {}
-        for line in output('ps', '-axo', 'pid=,ppid=').splitlines():
-            a, b = map(int, line.split())
-            parent[a] = b
-        found, new = [], [self.shell.pid]
+        parent, new = system.parents(), [self.shell.pid]
+        found = new if system.WINDOWS else []
         while new:
-            new = [a for a, b in parent.items() if b in new]
-            found += new
+            new = [a for a, b in parent.items() if b in new and a not in found]
+            found = found + new
+        self.known = found
         return found
 
     def used(self):
         """Peak memory, and bytes read and written, of all its processes."""
-        out = dict(process=0, read=0, written=0)
-        for pid in self.family():
-            u = usage(pid)
-            out = dict(process=out['process'] + u['peak'], read=out['read'] + u['disk_read'], written=out['written'] + u['disk_written'])
-        return out
+        all_ = [system.counted(pid) for pid in self.family()]
+        out = {k: sum(x[k] for x in all_) for k in ('process', 'read', 'written')}
+        return dict(out, process=max(out['process'], self.peak))
 
     def ready(self, most):
         while time.perf_counter() - self.start < most:
@@ -147,21 +136,23 @@ class Rival:
     def kill(self):
         for pid in self.family()[::-1]:
             try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
+                os.kill(pid, 9)
+            except OSError:  # it has ended
                 pass
 
     def close(self):
         self.ended.set()
         family = self.family()
         self.shell.stdin.close()
+        if system.WINDOWS and self.shell.poll() is None:
+            self.shell.send_signal(signal.CTRL_BREAK_EVENT)
         try:
             self.shell.wait(20)
         except subprocess.TimeoutExpired:
             self.kill()
             self.shell.wait()
-        for pid in set(family) & set(self.family()):
-            os.kill(pid, signal.SIGKILL)
+        if set(family) & set(self.family()):
+            self.kill()
 
 
 def wait(o):
@@ -217,7 +208,7 @@ def measure(name, command, o, first):
     if chat:
         line.update(text_first_s=[round(x[2], 2) for x in chat], text_rates=[round((x[1] - 1) / x[3], 2) for x in chat if x[3] > 0])
     if used:
-        line.update(used, taken=held(full) - held(after))
+        line.update(used, taken=full['taken'] - after['taken'])
     line.update(packed=after['stored'] - before['stored'], swapped=after['swap'] - before['swap'], after=after, **{'stopped': stopped} if stopped else {})
     if o.heat:
         line['heat_after'] = float(output(o.heat).split()[0])
@@ -243,7 +234,7 @@ def main():
     p.add_argument('--cool', type=float, default=45, help='degrees that a question waits for')
     p.add_argument('--log', help='what the programs print')
     o = p.parse_args()
-    first = dict(machine(), questions=o.questions, words=o.words, pause_s=o.pause, more=o.more)
+    first = dict(machine(), questions=o.questions, words=o.words, pause_s=o.pause, more=o.more, **{'disk': system.disk(o.file[0])} if o.file else {})
     for i in range(o.rounds):
         for x in turns(o.programs, i):
             measure(*x.split('=', 1), o, first)
