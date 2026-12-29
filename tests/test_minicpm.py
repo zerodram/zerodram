@@ -43,11 +43,11 @@ def original(folder, seed=0, c=SHAPE):
             units(p + 'mlp.', c['intermediate_size'], .3)
             continue
         for e in range(E):
-            units(p + f'mlp.experts.{e}.', c['moe_intermediate_size'], .5)
+            units(p + f'mlp.experts.{e}.', c['moe_intermediate_size'], .15)
         units(p + 'mlp.shared_experts.', c['moe_intermediate_size'], .3)
         w[p + 'mlp.gate.weight'], w[p + 'mlp.gate.e_score_correction_bias'] = noise(1 / D**.5, E, D), noise(.1, E)
     w['model.norm.weight'], w['model.embed_tokens.weight'] = np.exp(noise(.2, D)), noise(.5, c['vocab_size'], D)
-    w['lm_head.weight'] = noise(.2, c['vocab_size'], D)
+    w['lm_head.weight'] = noise(.1, c['vocab_size'], D)
     names, data, at = {}, [], 0
     for name, x in w.items():
         exact = 'correction_bias' in name
