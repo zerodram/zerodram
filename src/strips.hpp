@@ -7,16 +7,19 @@
 #include <vector>
 
 namespace zd {
-// A row of k inputs: whole numbers from -127 to 127, with a unit for every 32 of them. Some blocks add the same number to 16 or 32 weights, so the sums
-// of so many inputs are there, too, already times the unit.
+// A row of k inputs: whole numbers from -16256 to 16256 with a unit for every 32 of them, each as 128*high + low. One byte would do for most inputs, but in
+// many models a few are a hundred times as large as the others, and then nothing would be left of the 31 beside each. The weights are read from memory
+// once for both bytes, and that is what takes the time. Some blocks add the same number to 16 or 32 weights, so the sums of so many inputs are there, too,
+// already times the unit.
 struct Fed {
-    const int8_t* x;
+    static constexpr int MOST = 127 * 128;
+    const int8_t* x;                // [k/32][high 32, low 32]
     const float *unit, *sum, *half; // [k/32], [k/32], [k/16]
 
     Fed() = default;
     Fed(const uint8_t* p, size_t k)
-        : x(reinterpret_cast<const int8_t*>(p)), unit(reinterpret_cast<const float*>(p + k)), sum(unit + k / 32), half(sum + k / 32) {}
-    static constexpr size_t bytes(size_t k) { return (k + k / 2 + 63) & ~size_t(63); }
+        : x(reinterpret_cast<const int8_t*>(p)), unit(reinterpret_cast<const float*>(p + 2 * k)), sum(unit + k / 32), half(sum + k / 32) {}
+    static constexpr size_t bytes(size_t k) { return (2 * k + k / 2 + 63) & ~size_t(63); }
 };
 
 // k: a multiple of 32. out: Fed::bytes(k), on a multiple of 4.

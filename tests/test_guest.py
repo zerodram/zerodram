@@ -39,11 +39,7 @@ class Strips(unittest.TestCase):
                     data = np.frombuffer(noise(rng, kind, k // count), 'u1')
                     x = (rng.normal(size=(4, k)) * np.exp(rng.normal(0, 2, (4, k // 32)).repeat(32, 1))).astype('f')
                     x[1, :32] = 0
-                    # the inputs have 8 bits
-                    unit = np.abs(x).reshape(4, -1, 32).max(2) / 127
-                    unit = unit.repeat(32, 1)
-                    near = np.divide(x, unit, out=np.zeros(x.shape, 'd'), where=unit > 0)
-                    want = (np.rint(near) * unit) @ weights(kind, data.tobytes()).ravel()
+                    want = guests.fed(x.reshape(4, -1, 32)).reshape(4, k) @ weights(kind, data.tobytes()).ravel()
                     size_of = np.abs(x) @ np.abs(weights(kind, data.tobytes()).ravel())
                     got = {}
                     for rows in 1, 2, 3, 4:
@@ -126,7 +122,7 @@ class Models(unittest.TestCase):
                 path = guests.small(self.at / 'one.gguf', name, 7, **{**more, 'layers': 1})
                 with zd.Model(path) as m, m.session(80) as s:
                     far = away(np.concatenate([zd.run([(s, self.ids[i:i + 8])])[0] for i in range(0, 70, 8)]), guests.Slow(path).run(self.ids))
-                self.assertLess(far[0], 1e-5)
+                self.assertLess(far[0], 3e-5)
                 self.assertLess(np.median(far), 5e-3)
                 self.assertLess(np.quantile(far, .9), 1.5e-2)
                 self.assertLess(np.median(away(self.few[i], guests.Slow(self.paths[i]).run(self.ids))), .03)

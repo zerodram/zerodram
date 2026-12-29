@@ -316,8 +316,14 @@ def small(path, name='gpt-oss', seed=1, dense=Q8_0, inner=MXFP4, layers=3, dim=2
     return path.with_name(f'{path.name}-00001-of-{split:05d}.gguf')
 
 
+def fed(x):
+    """The inputs of a product as the engine rounds them: groups of 32 in FP32."""
+    top, most = np.abs(x).max(-1, keepdims=True), np.float32(16256)
+    return np.rint(x * np.divide(most, top, out=np.zeros_like(top), where=top > 0)).astype('d') * (top / most)
+
+
 class Slow:
-    """What such a model gives, in FP64 with the steps of the engine: inputs of a product with 8 bits and a unit for every 32 of them, bytes in the cache, queries
+    """What such a model gives, in FP64 with the steps of the engine: inputs of a product with 15 bits and a unit for every 32 of them, bytes in the cache, queries
     of 14 bits, and half precision for the vectors before a product. Matrices of ordinary numbers get 8 bits like Q8_0. paths: the files of the model.
     exact: without all these steps."""
 
@@ -357,9 +363,7 @@ class Slow:
         if self.exact:
             return x @ w.T + (self.w(name + '.bias', part) if self.has(name + '.bias') else 0)
         y = x.astype('f').reshape(len(x), -1, 32)
-        unit = np.abs(y).max(2, keepdims=True) / np.float32(127)
-        code = np.rint(np.divide(y, unit, out=np.zeros_like(y), where=unit > 0))
-        out = (code.astype('d') * unit).reshape(len(x), -1) @ w.T
+        out = fed(y).reshape(len(x), -1) @ w.T
         return out + self.w(name + '.bias', part) if self.has(name + '.bias') else out
 
     def unit(self, x):

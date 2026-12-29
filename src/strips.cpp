@@ -299,18 +299,22 @@ template <class T, int N> void dots(const uint8_t* p, size_t k, const Fed* in, f
             int8x16_t v[8];
             UNROLL for (int t = 0; t < C; t++) T::values(p, j + t, v[2 * t], v[2 * t + 1]);
             UNROLL for (int r = 0; r < N; r++) {
-                const int8_t* x = in[r].x + at + size_t(j) * 32;
-                const auto zero = vdupq_n_s32(0);
+                const int8_t* x = in[r].x + 2 * (at + size_t(j) * 32);
+                const auto join = [](int32x4_t h, int32x4_t l) __attribute__((always_inline)) { return vcvtq_f32_s32(vaddq_s32(vshlq_n_s32(h, 7), l)); };
                 if constexpr (P == 1) {
-                    int32x4_t d[4] = {zero, zero, zero, zero};
-                    UNROLL for (int t = 0; t < C; t++) d[t] = vdotq_s32(dot(v[2 * t], x + 32 * t), v[2 * t + 1], vld1q_s8(x + 32 * t + 16));
-                    sum[r] = vfmaq_f32(sum[r], vcvtq_f32_s32(vpaddq_s32(vpaddq_s32(d[0], d[1]), vpaddq_s32(d[2], d[3]))), factor[r][j / 4]);
-                } else {
-                    const auto two = [&](int t) __attribute__((always_inline)) {
-                        return vcvtq_f32_s32(vpaddq_s32(vpaddq_s32(dot(v[2 * t], x + 32 * t), dot(v[2 * t + 1], x + 32 * t + 16)),
-                                                        vpaddq_s32(dot(v[2 * t + 2], x + 32 * t + 32), dot(v[2 * t + 3], x + 32 * t + 48))));
+                    const auto part = [&](const int8_t* y) __attribute__((always_inline)) {
+                        const auto zero = vdupq_n_s32(0);
+                        int32x4_t d[4] = {zero, zero, zero, zero};
+                        UNROLL for (int t = 0; t < C; t++) d[t] = vdotq_s32(dot(v[2 * t], y + 64 * t), v[2 * t + 1], vld1q_s8(y + 64 * t + 16));
+                        return vpaddq_s32(vpaddq_s32(d[0], d[1]), vpaddq_s32(d[2], d[3]));
                     };
-                    sum[r] = vfmaq_f32(vfmaq_f32(sum[r], two(0), factor[r][j / 2]), two(2), factor[r][j / 2 + 1]);
+                    sum[r] = vfmaq_f32(sum[r], join(part(x), part(x + 32)), factor[r][j / 4]);
+                } else {
+                    const auto two = [&](int t, const int8_t* y) __attribute__((always_inline)) {
+                        return vpaddq_s32(vpaddq_s32(dot(v[2 * t], y + 64 * t), dot(v[2 * t + 1], y + 64 * t + 16)),
+                                          vpaddq_s32(dot(v[2 * t + 2], y + 64 * t + 64), dot(v[2 * t + 3], y + 64 * t + 80)));
+                    };
+                    sum[r] = vfmaq_f32(vfmaq_f32(sum[r], join(two(0, x), two(0, x + 32)), factor[r][j / 2]), join(two(2, x), two(2, x + 32)), factor[r][j / 2 + 1]);
                 }
             }
         };
@@ -451,19 +455,26 @@ const Blocks* blocks(uint32_t type) {
 
 void feed(const float* x, size_t k, uint8_t* out) {
     int8_t* q = reinterpret_cast<int8_t*>(out);
-    float *unit = reinterpret_cast<float*>(out + k), *sum = unit + k / 32, *half = sum + k / 32;
-    for (size_t i = 0; i < k; i += 32, x += 32, q += 32) {
+    float *unit = reinterpret_cast<float*>(out + 2 * k), *sum = unit + k / 32, *half = sum + k / 32;
+    for (size_t i = 0; i < k; i += 32, x += 32, q += 64) {
         F v[8], most = vdupq_n_f32(0);
         UNROLL for (int j = 0; j < 8; j++) v[j] = vld1q_f32(x + 4 * j), most = vmaxq_f32(most, vabsq_f32(v[j]));
-        const float top = vmaxvq_f32(most), one = top > 1e-30f ? top / 127 : 0, by = top > 1e-30f ? 127 / top : 0;
-        int16x8_t h[4];
-        UNROLL for (int j = 0; j < 4; j++)
-            h[j] = vuzp1q_s16(vreinterpretq_s16_s32(vcvtnq_s32_f32(vmulq_n_f32(v[2 * j], by))), vreinterpretq_s16_s32(vcvtnq_s32_f32(vmulq_n_f32(v[2 * j + 1], by))));
-        const int8x16_t a = vuzp1q_s8(vreinterpretq_s8_s16(h[0]), vreinterpretq_s8_s16(h[1])), b = vuzp1q_s8(vreinterpretq_s8_s16(h[2]), vreinterpretq_s8_s16(h[3]));
-        vst1q_s8(q, a), vst1q_s8(q + 16, b);
-        const auto total = [](int8x16_t c) { return vaddvq_s32(vdotq_s32(vdupq_n_s32(0), c, vdupq_n_s8(1))); };
-        const int32_t s = total(a), t = total(b);
-        *unit++ = one, *sum++ = float(s + t) * one, *half++ = float(s) * one, *half++ = float(t) * one;
+        const float top = vmaxvq_f32(most), one = top > 1e-30f ? top / Fed::MOST : 0, by = top > 1e-30f ? Fed::MOST / top : 0;
+        int32_t s[2];
+        UNROLL for (int j = 0; j < 2; j++) {
+            int16x8_t c[2], h[2];
+            UNROLL for (int t = 0; t < 2; t++) {
+                const F* const u = v + 4 * j + 2 * t;
+                c[t] = vuzp1q_s16(vreinterpretq_s16_s32(vcvtnq_s32_f32(vmulq_n_f32(u[0], by))), vreinterpretq_s16_s32(vcvtnq_s32_f32(vmulq_n_f32(u[1], by))));
+                h[t] = vrshrq_n_s16(c[t], 7);
+                c[t] = vsubq_s16(c[t], vshlq_n_s16(h[t], 7));
+            }
+            const int8x16_t a = vuzp1q_s8(vreinterpretq_s8_s16(h[0]), vreinterpretq_s8_s16(h[1])), b = vuzp1q_s8(vreinterpretq_s8_s16(c[0]), vreinterpretq_s8_s16(c[1]));
+            vst1q_s8(q + 16 * j, a), vst1q_s8(q + 32 + 16 * j, b);
+            const auto total = [](int8x16_t n) { return vaddvq_s32(vdotq_s32(vdupq_n_s32(0), n, vdupq_n_s8(1))); };
+            s[j] = 128 * total(a) + total(b);
+        }
+        *unit++ = one, *sum++ = float(s[0] + s[1]) * one, *half++ = float(s[0]) * one, *half++ = float(s[1]) * one;
     }
 }
 
