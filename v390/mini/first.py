@@ -2,13 +2,13 @@
 PYTHONPATH: python, tests and large of the branch mini"""
 import sys, tempfile, numpy as np, torch
 from pathlib import Path
-import test_minicpm, minicpm, compress
+import test_minicpm, minicpm, compress as tool
 from compress import *
 far = lambda a, b: float((a - b).square().sum() / b.square().sum())
 with tempfile.TemporaryDirectory() as d:
     test_minicpm.original(Path(d)); ids = torch.as_tensor(np.random.default_rng(3).integers(0, 544, (64, 96)))
-    files = minicpm.Files(d); compress.statistics(files, ids[:32], d + '/s.pt')
-    net = files.net(96); S = compress.Statistics(torch.load(d + '/s.pt'), net)
+    files = minicpm.Files(d); tool.statistics(files, ids[:32], d + '/s.pt')
+    net = files.net(96); S = tool.Statistics(torch.load(d + '/s.pt'), net)
     class o: damp, pull, lam, table, dense = .1, .3, .5, 1e-6, 1.5
     step = 1e-6
     table = files('model.embed_tokens.weight').float()[:, S.resid]
