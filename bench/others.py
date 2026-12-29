@@ -1,10 +1,11 @@
 """What a large model costs the other programs of a Mac, and how soon the next model answers.
 
-    others.py OUT.jsonl MODEL NEXT NAME=PROGRAM [NAME=PROGRAM ...] [--rounds 3] [--only change,end,pause]
+    others.py OUT.jsonl MODEL NEXT NAME=PROGRAM [NAME=PROGRAM ...] [--rounds 3] [--only change,end,pause,again]
 
 change: a server answers with MODEL and then opens NEXT, of which nothing is in memory. 4 seconds later it gets a question.
 end: a server answers with MODEL and ends. Then another program takes 4 GB at once.
 pause: a server answers with MODEL. 10 seconds later another program takes 3 GB within 4 seconds and ends, then comes the next question.
+again: a server answers with MODEL and ends. Another one opens the same file at once, and gets a question after 2 seconds.
 packed: what the system has packed in between, and unpacked: what programs needed again, in GB for the whole computer. The programs take
 turns. The models are fresh clones, and beside them lie the small files that belong to them."""
 import argparse
@@ -23,7 +24,7 @@ from answers import QUESTIONS
 from common import append, machine, middle, output, turns, version
 from open import Server
 
-KINDS = 'change', 'end', 'pause'
+KINDS = 'change', 'end', 'pause', 'again'
 ANSWER = 150
 
 
@@ -71,6 +72,12 @@ def measure(kind, program, model, following):
                 time.sleep(10)
                 before, out = packed(), {}
                 subprocess.run([sys.executable, __file__, '--take', '3e9', '4'], check=True)
+            elif kind == 'again':
+                before, start = packed(), time.perf_counter()
+                server.close()
+                server = Server(program, str(path), ['--power', 'auto'])
+                out = dict(open_s=time.perf_counter() - start)
+                time.sleep(2)
             else:
                 server.close()
                 time.sleep(1)

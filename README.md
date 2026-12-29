@@ -92,7 +92,8 @@ Qwen4 35B on a MacBook Air (M4, 16 GB, no fan), with automatic power as in the a
 
 A server that stays open answers eight questions, in version 3.8.1, and in 3.0 at full power with the two smallest limits. The memory is what the computer gets back when the program ends, with everything: weights,
 conversations, tokenizer, program. The Activity Monitor shows less, because macOS does not count the experts in memory for the program:
-they are pages of the file. If other programs need memory, ZeroDRAM gives some of its own back and gets slower. While another program read
+they are pages of the file. If other programs need memory, ZeroDRAM gives some of its own back and gets slower. Between two answers it does that at the first sign,
+and when you quit it or open another model, its memory is free at once ([measured](docs/results.md#other-programs)). While another program read
 large files at 2 GB per second, as a backup may do, Qwen4 wrote 7 tokens per second with 8 GB, and Qwen3 30B 16 to 31.
 
 **It guesses its own next words.** Beside Qwen4 lies a small file, 240 MB, with a layer of the original network that guesses the next token from what the model has just

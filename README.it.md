@@ -95,7 +95,8 @@ Qwen4 35B su un MacBook Air (M4, 16 GB, senza ventola), con la potenza automatic
 
 Un server che resta aperto risponde a otto domande, nella versione 3.8.1, e nella 3.0 a piena potenza con i due limiti più piccoli. La memoria è quella che il computer riottiene quando il programma finisce, con tutto
 dentro: pesi, conversazioni, tokenizer, programma. Monitoraggio Attività mostra meno, perché macOS non conta per il programma gli esperti
-in memoria: sono pagine del file. Se altri programmi hanno bisogno di memoria, ZeroDRAM restituisce una parte della sua e rallenta.
+in memoria: sono pagine del file. Se altri programmi hanno bisogno di memoria, ZeroDRAM restituisce una parte della sua e rallenta. Tra una risposta e l'altra lo fa al primo segnale, e quando lo chiudi o apri un altro modello la sua memoria
+è subito libera ([misure](docs/results.md#other-programs)).
 Mentre un altro programma leggeva file grandi a 2 GB al secondo, come può fare un backup, con 8 GB Qwen4 ha scritto 7 token al secondo, e Qwen3 30B
 da 16 a 31.
 
