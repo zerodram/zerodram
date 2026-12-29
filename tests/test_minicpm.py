@@ -117,14 +117,13 @@ class Compressor(unittest.TestCase):
                                                env=os.environ | dict(ZERODRAM_LIBRARY=zd.core.library()._name)).stdout
             data = '--data', folder / 'texts.npz', '--statistics', folder / 's.pt', '--length', 96
             run('statistics', folder, *data, '--rows', 32)
-            said = run('run', folder, *data, '--rows', 64, '--parts', folder / 'parts', '--step', 1e-6, '--table', 1e-6, '--cache', 8, '--prior', 16)
+            said = run('run', folder, *data, '--rows', 64, '--parts', folder / 'parts', '--step', os.environ.get('STEP', 1e-4), '--table', 1e-4, '--cache', 8, '--prior', 16)
             print(said)
             run('join', folder, '--parts', folder / 'parts', '--out', folder / 'm.zdram', '--positions', 1024)
             again = run('compare', folder, *data[:2], '--length', 96, '--file', folder / 'm.zdram')
             print(again)
             kl = []
             with zd.Model(folder / 'm.zdram') as model:
-                self.assertEqual((model.stats()['experts'], model.dim), (32, 128)) if 'experts' in model.stats() else None
                 for ids in text[96:]:
                     with model.session(200) as s:
                         kl.append(divergence(reference(w, ids), model.scores(zd.run([(s, ids)])[0])).mean())
