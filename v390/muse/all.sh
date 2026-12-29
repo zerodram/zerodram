@@ -9,7 +9,7 @@ begin test_glimmer 'KL\|^far\|^OK'
 back; cd $Z/large
 [ -f $W/texts.npz ] || { step texts; python3 glimmer_texts.py $M $W/texts.npz; keep texts.npz; }
 if python3 $L/begin.py $W/texts.npz 200000; then keep texts.npz; fi
-export ORIGINAL=${ORIGINAL-$ROOT/muse-original}  # room for the 60 GB
+[ -f $W/states/all.pt ] || rm -rf $W/states  # 28 GB of an earlier attempt
 [ -f $W/looked ] || { step look; python3 $L/muse/look.py $M $W/texts.npz $W/look && touch $W/looked; rm -rf $W/look; }
 P="--data $W/texts.npz --statistics $W/statistics.pt --size $SIZE --rows $ROWS"
 [ -f $W/statistics.pt ] || { step statistics; python3 glimmer.py statistics $M $P --work $W/states; keep statistics.pt; rm -rf $W/states; }

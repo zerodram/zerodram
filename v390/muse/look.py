@@ -21,26 +21,18 @@ log('size of the last states: first token', ' '.join(f'{x:.1f}' for x in r[:, 0]
 g = ends(source, net, torch.as_tensor(np.concatenate([ids, raw]), device=dev).long(), state, S)
 show = lambda x: ' '.join(f'{v:.2e}' for v in x.quantile(torch.tensor([.1, .5, .9, .99, .999, 1.], device=dev)).tolist())
 log('gradients after the last layer, mean squares, quantiles .1 .5 .9 .99 .999 1:', show(g.square().mean(-1)))
-# The same way back for both halves. After every layer: how the gradients are spread
+# The same way back for both halves: the gradients of the other one are 0. After every fourth layer: how the gradients are spread
 half = 8 * 1024
+load = glimmer.load
 for name, part in ('with a beginning', slice(0, half)), ('without', slice(half, None)):
-    sub = {k: v for k, v in S.items() if isinstance(k, tuple)}
-    here = f'{folder}/{part.start}'
-    os.makedirs(here, exist_ok=True)
-    for i in range(net.count):
-        np.save(f'{here}/{i}.npy', np.load(f'{folder}/{i}.npy', mmap_mode='r')[part])
-    x, seen = g[part].clone(), []
-    load = glimmer.load
+    x = torch.zeros_like(g)
+    x[part] = g[part]
 
     def watched(*a):
         for i, L in load(*a):
             if i % 4 == 3:
-                p = x.square().mean(-1)
-                seen.append(i)
+                p = x[part].square().mean(-1)
                 log(f'{name}: gradients after layer {i}:', show(p), 'first tokens', f'{p.view(8, -1)[:, 0].mean():.2e}')
             yield i, L
     glimmer.load = watched
-    try:
-        backward(source, net, x, sub, here)
-    finally:
-        glimmer.load = load
+    backward(source, net, x, {k: v for k, v in S.items() if isinstance(k, tuple)}, folder)
