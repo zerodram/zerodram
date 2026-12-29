@@ -40,7 +40,7 @@
 namespace zd {
 namespace {
 constexpr size_t HEAD_LIMIT = 16384, BODY_LIMIT = 24 << 20, SIGHT_LIMIT = 64 << 20, FILE_LIMIT = 256 << 20; // bytes
-constexpr double REQUEST = 30, IDLE = 60;                  // seconds for a whole request, and between two
+constexpr double REQUEST = 30, IDLE = 60, TAIL = 2;        // seconds for a whole request, between two, and for what is left of a refused one
 constexpr char PAGE_TEXT[] = // GCC does not count the letters of a longer text than 262,144 itself
 #include "page.inc"
     ;
@@ -201,6 +201,13 @@ public:
                     "\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n" + more +
                     (code == 401 ? "WWW-Authenticate: Bearer\r\n" : "") + (keep ? "" : "Connection: close\r\n") +
                     "\r\n" + std::string(body));
+    }
+
+    // The last answer, perhaps to a request that has not arrived as a whole. If the connection were closed while something is still
+    // coming, the system would break it off, and the other side might lose the answer. So the rest comes and is thrown away.
+    void refuse(int code, std::string_view body) {
+        if (!reply(code, "application/json", body, false) || shutdown(fd, SHUT_WR)) return;
+        for (const double end = now() + TAIL; more(end);) rest.clear();
     }
 
     // The other side has hung up.
@@ -477,7 +484,7 @@ public:
                 if (!handle(r, keep)) return;
                 if (!keep) return;
             } catch (const Refusal& e) {
-                line.reply(e.code, "application/json", problem(e.text, e.code), false);
+                line.refuse(e.code, problem(e.text, e.code));
                 return;
             } catch (const Unseen& e) {
                 if (!line.reply(409, "application/json", problem(e.what(), 409, "unknown_picture"), keep) || !keep) return;
@@ -485,7 +492,7 @@ public:
                 const char* name = dynamic_cast<const TooLong*>(&e) ? "context_length_exceeded" : "";
                 if (!line.reply(400, "application/json", problem(e.what(), 400, name), keep) || !keep) return;
             } catch (const std::exception& e) {
-                line.reply(503, "application/json", problem(e.what(), 503), false);
+                line.refuse(503, problem(e.what(), 503));
                 return;
             }
         }

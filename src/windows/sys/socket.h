@@ -31,8 +31,10 @@ int zd_poll(zd_pollfd* p, int count, int milliseconds);
 ssize_t zd_recv(int s, void* to, size_t n, int how);
 ssize_t zd_send(int s, const void* from, size_t n, int how);
 int zd_setsockopt(int s, int level, int name, const void* value, size_t size);
+int zd_shutdown(int s, int how);
 int zd_socket(int family, int kind, int protocol);
 #define MSG_DONTWAIT 0
+#define SHUT_WR SD_SEND
 #define accept zd_accept
 #define bind zd_bind
 #define listen zd_listen
@@ -41,4 +43,5 @@ int zd_socket(int family, int kind, int protocol);
 #define recv zd_recv
 #define send zd_send
 #define setsockopt zd_setsockopt
+#define shutdown zd_shutdown
 #define socket zd_socket

@@ -24,6 +24,7 @@
 #undef recv
 #undef send
 #undef setsockopt
+#undef shutdown
 #undef socket
 
 namespace zd::windows {
@@ -611,6 +612,8 @@ int zd_setsockopt(int s, int level, int name, const void* value, size_t size) {
     if (level == SOL_SOCKET && name == SO_REUSEADDR) name = int(SO_EXCLUSIVEADDRUSE); // the other one would let any program take our place
     return setsockopt(line(s), level, name, static_cast<const char*>(value), int(size)) ? fail_line() : 0;
 }
+
+int zd_shutdown(int s, int how) { return shutdown(line(s), how) ? fail_line() : 0; }
 
 int zd_poll(zd_pollfd* p, int count, int milliseconds) {
     WSAPOLLFD all[64];

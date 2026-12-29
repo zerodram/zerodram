@@ -28,6 +28,8 @@ UNIT = 16384
 def taken(path):
     """What a file takes on the disk. It has holes where nothing has arrived."""
     if sys.platform != 'win32':
+        with open(path, 'rb') as f:  # what has not been written yet does not count
+            os.fsync(f.fileno())
         return path.stat().st_blocks * 512
     import ctypes
     high = ctypes.c_uint32()
@@ -128,10 +130,11 @@ class Source(unittest.TestCase):
         cls.shelf.handle_error = lambda *a: None
         threading.Thread(target=cls.shelf.serve_forever, daemon=True).start()
         text = synthetic.tokenizer(np.random.default_rng(3), modern=True)[0]
+        synthetic.large(folder / 'wide', seed=5, dim=512, hidden=1024, layers=2, text=text)
         cls.source = dict(large=synthetic.large(folder / 'large', seed=2, experts=96, top=4, layers=4, share=.1, calm=True, text=text),
                           deep=synthetic.deep(folder / 'deep', seed=3, calm=True), hybrid=hybrids.hybrid(folder / 'hybrid', seed=4, calm=True))
         offers = []
-        for name in 'large', 'deep', 'hybrid':
+        for name in 'large', 'deep', 'hybrid', 'wide':
             content = (folder / name).read_bytes()
             Shelf.files[name] = content
             offers.append(dict(id=name, file=name + '.zdram', name=name, bytes=len(content), sha256=hashlib.sha256(content).hexdigest(),
@@ -185,11 +188,23 @@ class Source(unittest.TestCase):
             for memory in 0, 1:
                 self.assertTrue(same(self.states(path, ids, memory), want), (name, memory))
                 self.assertLessEqual(arrived(part)[0], limit)
-                self.assertLessEqual(taken(part), limit + (4 << 20))
+                self.assertTrue(sys.platform == 'win32' or taken(part) <= limit + (4 << 20))  # see test_holes
             self.assertTrue(Shelf.asked)
             data = Shelf.files[name]
             with open(part, 'rb') as f:  # what is there is right
                 self.assertEqual(f.read(4096), data[:4096])
+
+    def test_holes(self):
+        """A part of a file takes only a part of the disk. Windows gives and takes 64 KB at a time, so these experts are larger."""
+        name, size, share = 'wide', len(Shelf.files['wide']), .4
+        path, part, limit = self.some(name, share)
+        most = limit + (4 << 20) + 64 * 2 * 48 * 1024  # both ends of every expert
+        self.assertLess(most, size * .8)
+        self.assertLessEqual(taken(part), most)
+        self.assertEqual(self.bring(name).returncode, 0)
+        self.assertGreaterEqual(taken(path), size)
+        self.assertEqual(self.bring(name, '--disk', size * share / 1e6).returncode, 0)
+        self.assertLessEqual(taken(part), most)
 
     def test_shrink(self):
         """A complete file gives a part of the disk back, the experts that this computer uses least."""
@@ -212,7 +227,7 @@ class Source(unittest.TestCase):
                 here, total, limit = arrived(part)
                 self.assertEqual((total, limit), (size, int(size * share)))
                 self.assertTrue(limit * .8 < here <= limit, (here, limit))
-                self.assertLessEqual(taken(part), limit + (4 << 20))
+                self.assertTrue(sys.platform == 'win32' or taken(part) <= limit + (4 << 20))
                 with zd.Model(path, 2, 0, 1) as m:
                     m.session(9).append(usual)
                 if learn:  # what is usual here has stayed. A wrong forecast may still ask for others

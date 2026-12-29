@@ -248,6 +248,9 @@ Source::Source(const std::string& p, const std::string* from, int64_t size, cons
         std::memset(t.url, 0, sizeof t.url);
         std::memcpy(t.url, from->c_str(), from->size());
         put(file, reinterpret_cast<const char*>(&t), sizeof t, up(bytes) + int64_t(wide));
+        // macOS fills gaps of less than 16 MB between two parts of a file with zeros when it writes them to the disk. It does not do that
+        // within a gap that is there already, so the last part comes first.
+        if (!known) fsync(file);
     }
     url = t.url;
     sha = t.sha;
@@ -258,6 +261,11 @@ Source::Source(const std::string& p, const std::string* from, int64_t size, cons
     for (int64_t i = 0; i < (units + 7) / 8; i++) there += std::popcount(map[i]);
     if (Task u; limit && !only && gap(0, units, 1, u) && !punch(file, u.from * UNIT, UNIT))
         throw std::runtime_error("this disk only holds whole files");
+    if (limit && !only && s.st_blocks * 512 > there * UNIT + (int64_t(256) << 20)) // earlier versions left the gaps to macOS
+        for (int64_t a = 0, b; a < units; a = b) {
+            for (b = a + 1; b < units && bit(b) == bit(a); b++) {}
+            if (!bit(a)) punch(file, a * UNIT, (b - a) * UNIT);
+        }
     try {
         for (Step before = KNOWN; step != before && step < KNOWN; study()) before = step;
     } catch (const std::exception&) {
