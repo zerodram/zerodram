@@ -16,7 +16,6 @@ with zd.Model(path) as m:
         with m.session(4096) as s:
             s.append(ids(300))
             for k in 1, 2, 3, 4, 6, 8:
-                h = s.append(ids(k), states=k) if name == 'without' else None
                 out[name, k] = middle(lambda: s.append(ids(k)))
             if name == 'with':
                 guess = {c: middle(lambda: s.ahead(5, c)) for c in (1, 2, 3, 5, 7)}
