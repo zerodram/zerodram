@@ -34,6 +34,7 @@ from zerodram.large import CLOSED, GATED, ready, write_large
 
 torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
 KINDS = dict(BF16=torch.bfloat16, F32=torch.float32)
+HALF = torch.float16 if dev == 'cuda' else torch.float32  # ordinary processors are slow with half precision
 PART = 4096  # rows of hidden units at the same time
 HEAD, WORDS = 'lm_head.weight', TOP + 'embed_tokens.weight'
 
@@ -100,7 +101,7 @@ class Layer:
         self.turns = bool(source.config['text_config']['layer_rope_theta'][i])
 
     def cuda(self, net):
-        take = lambda k: self.raw.pop(k).to(dev).half()
+        take = lambda k: self.raw.pop(k).to(dev).to(HALF)
         turned = lambda n: (torch.arange(n, device=dev)[:, None] * net.HD + net.fast).flatten()
         self.A = torch.cat([take('q')[turned(net.H)], take('k')[turned(net.G)], take('v'), take('gate')]).T.contiguous()
         self.O = take('o').T.contiguous()
@@ -138,7 +139,7 @@ def load(source, net, order):
 def scaled(x, W):
     """x [rows, inputs] times W, which has half precision. Every row is brought to the usual size before."""
     r = x.square().mean(-1, keepdim=True).sqrt() + 1e-30
-    return ((x / r).half() @ W).float() * r
+    return ((x / r).to(HALF) @ W).float() * r
 
 
 class Times(torch.autograd.Function):
@@ -270,7 +271,7 @@ def forward(source, net, ids, folder):
 
 def ends(source, net, ids, state, S):
     """The gradients of the last states: tokens are drawn from the answers of the original. And what the token tables need to know."""
-    head, last = source(HEAD).to(dev).half(), source(TOP + 'norm.weight').to(dev).float()
+    head, last = source(HEAD).to(dev).to(HALF), source(TOP + 'norm.weight').to(dev).float()
     gen, N, g, nll = torch.Generator(dev).manual_seed(0), len(state), torch.empty(state.shape, device=dev), 0.
     wide, often, second = (torch.zeros(n, device=dev) for n in (len(head), len(head), (net.D, net.D)))
     after = torch.cat([ids[:, 1:], ids[:, :1]], 1).flatten()
@@ -399,7 +400,7 @@ class Moments:
         self.x += w @ x
         self.y += w @ y
         self.w += w.sum().item()
-        x, y = (x * root).half(), (y * root).half()
+        x, y = (x * root).to(HALF), (y * root).to(HALF)
         for j, a in enumerate(self.cuts):
             for b in self.cuts[j:]:
                 self.xx[a, b] += self.product(x[:, a], x[:, b]) * n
@@ -457,13 +458,13 @@ class Rounded(Matrix):
 
     def center(self, x, y, zero=None):
         super().center(x, y, zero)
-        self.half = self.q[0].half().div_(256)
+        self.half = self.q[0].to(HALF).div_(256)
         self.q = self.q.cpu()
         return self
 
     def __call__(self, x):
         x, unit = codes((x - self.zero[0]) * self.a[0])
-        return (x.half().div_(256) @ self.half).float() * (unit * 16384 * self.c[0]) + self.b[0]
+        return (x.to(HALF).div_(256) @ self.half).float() * (unit * 16384 * self.c[0]) + self.b[0]
 
 
 class Words:
@@ -743,7 +744,7 @@ def run(source, train, test, kinds, o):
     if o.keep:
         torch.save(dict(want=X, got=Y.cpu(), resid=resid.cpu(), ids=ids.cpu(), kinds=kinds, samples=samples), o.keep)
     X, Y = X[samples:].to(dev), Y[samples:].clone()
-    head = source(HEAD).to(dev)[:, resid].half()
+    head = source(HEAD).to(dev)[:, resid].to(HALF)
     compare(net, X, Y, (head, last), (second.table(torch.half), again), ids[len(train):], kinds)
 
 

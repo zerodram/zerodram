@@ -85,7 +85,7 @@ class Conversion(unittest.TestCase):
         r.store = lambda x, bits: x
         r.product = lambda x, w: (x @ w[0]) * w[2] + w[3]
         got, (want,) = r.run(text), source.run([text])
-        for a, b in (got * seen['z'][1], want), (r.scores(got), source.scores(want)):
+        for a, b in (got * seen['z'][1], want), (np.stack([r.scores(h) for h in got]), source.scores(want)):
             self.assertLess(np.median(np.abs(a - b).max(1) / np.abs(b).max(1)), .001)
 
 
