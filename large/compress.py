@@ -1090,6 +1090,7 @@ def compress(files, S, train, test, names, o):
         uses = uses.sum(0)
         # importance of the columns: given that the expert is used, times how often that is
         h, w = L.D.shape[1], L.M.shape[2]
+        PART = min(1 << 15, (1 << 27) // w)
         ns, power = s['uses'], s['power']
         gm = s['gm'] * S.S['N']
         x = gm.view(E, -1, 2, 16)
