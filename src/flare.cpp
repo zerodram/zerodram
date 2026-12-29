@@ -131,17 +131,18 @@ void digits(const float* a, const float* b, int n, const float* fit, bool size, 
     }
 }
 
-// x divided by its size, times w, and turned. o in 32 pairs: first their first numbers, then the others.
-void even(const float* x, const float* w, float* o) {
-    const float by = 1 / std::sqrt(squares(x, Flare::HD) / Flare::HD + EPS);
-    for (int i = 0; i < Flare::HD; i += 4) vst1q_f32(o + i, vmulq_n_f32(vmulq_f32(vld1q_f32(x + i), vld1q_f32(w + i)), by));
+// n numbers divided by their size, times w.
+void even(const float* x, const float* w, int n, float* o) {
+    const float by = 1 / std::sqrt(squares(x, n) / float(n) + EPS);
+    for (int i = 0; i < n; i += 4) vst1q_f32(o + i, vmulq_n_f32(vmulq_f32(vld1q_f32(x + i), vld1q_f32(w + i)), by));
 }
 
-void rotate(float* x, const float* t) { // t: 32 cosines, 32 sines
-    for (int i = 0; i < Flare::HD / 2; i += 4) {
-        const F a = vld1q_f32(x + i), b = vld1q_f32(x + 32 + i), c = vld1q_f32(t + i), s = vld1q_f32(t + 32 + i);
+// Turns n/2 pairs. x: first their first numbers, then the others. t: as many cosines, then sines.
+void rotate(float* x, const float* t, int n) {
+    for (int i = 0; i < n / 2; i += 4) {
+        const F a = vld1q_f32(x + i), b = vld1q_f32(x + n / 2 + i), c = vld1q_f32(t + i), s = vld1q_f32(t + n / 2 + i);
         vst1q_f32(x + i, vfmsq_f32(vmulq_f32(a, c), b, s));
-        vst1q_f32(x + 32 + i, vfmaq_f32(vmulq_f32(b, c), a, s));
+        vst1q_f32(x + n / 2 + i, vfmaq_f32(vmulq_f32(b, c), a, s));
     }
 }
 
@@ -162,10 +163,11 @@ struct Space {
 };
 } // namespace
 
-// What a guess works with: the states of the places, their queries keys and values, what they have seen, their hidden units, and codes.
+// What a guess works with: the states of the places, their queries keys and values, what they have seen, their hidden units, and codes. For
+// files of the second kind also inputs and results of products, and how to mix.
 struct Flare::Desk {
     Space space;
-    float *x, *y, *mixed, *units;
+    float *x, *y, *mixed, *units, *side, *own;
     int8_t* code;
 };
 
@@ -180,7 +182,7 @@ Flare::Past::Past(const Past& o) : tried(o.tried) {
 bool Flare::known(const char* path) {
     char magic[8] = {};
     const int f = open(path, O_RDONLY | O_CLOEXEC);
-    const bool good = f >= 0 && pread(f, magic, 8, 0) == 8 && !std::memcmp(magic, "ZDFLARE1", 8);
+    const bool good = f >= 0 && pread(f, magic, 8, 0) == 8 && (!std::memcmp(magic, "ZDFLARE1", 8) || !std::memcmp(magic, "ZDFLARE2", 8));
     if (f >= 0) close(f);
     return good;
 }
@@ -198,7 +200,10 @@ Flare::Flare(const char* path, const zd_model& m, Pool& pool) : matrix(usable())
     need(!fstat(f.f, &s) && s.st_size > FlareFile::HEAD, "this file does not guess words");
     transfer(f.f, false, head.data(), head.size(), 0, UNREAD);
     std::memcpy(&h, head.data(), sizeof h);
-    need(!std::memcmp(h.magic, "ZDFLARE1", 8), "this file does not guess words");
+    const bool second = !std::memcmp(h.magic, "ZDFLARE2", 8);
+    need(second || !std::memcmp(h.magic, "ZDFLARE1", 8), "this file does not guess words");
+    more = {.head = 64};
+    if (second) std::memcpy(&more, head.data() + sizeof h, sizeof more);
     std::memset(head.data() + offsetof(FlareFile, digest), 0, sizeof h.digest);
     uint8_t digest[32];
     Sha sum;
@@ -210,47 +215,71 @@ Flare::Flare(const char* path, const zd_model& m, Pool& pool) : matrix(usable())
              h.hidden % 16 == 0 && h.hidden <= 1 << 16 && h.layers > 0 && h.layers <= 64 && h.places > 1 && h.places <= FlareFile::PLACES && h.states > 0 && h.states <= FlareFile::STATES,
          DAMAGED);
     for (int i = 0; i < h.states; i++) need(h.after[i] >= 0 && h.after[i] + 1 < m.h.layers && (!i || h.after[i] > h.after[i - 1]), DAMAGED);
+    need(more.head == 64 || more.head == 128, DAMAGED);
+    need(!second || (more.group >= 4 && more.group % 4 == 0 && h.dim % more.group == 0 && h.dim / more.group % 4 == 0 && more.rank > 0 && more.rank % 16 == 0 && more.rank <= 1024 &&
+                     more.vocab == m.h.vocab && more.first > 0 && more.raw > 0),
+         DAMAGED);
     void* const p = mmap(nullptr, size_t(h.bytes), PROT_READ, MAP_SHARED, f.f, 0);
     need(p != MAP_FAILED, UNREAD);
     base = static_cast<const uint8_t*>(p);
     std::atomic<bool> good{true};
     const uint32_t* const checks = reinterpret_cast<const uint32_t*>(base + FlareFile::CHECKS);
-    const int64_t rest = h.bytes - FlareFile::HEAD, pieces = (rest + FlareFile::PIECE - 1) / FlareFile::PIECE;
+    const int64_t piece = second ? 2 * FlareFile::PIECE : FlareFile::PIECE, rest = h.bytes - FlareFile::HEAD, pieces = (rest + piece - 1) / piece;
     if (pieces > (FlareFile::HEAD - FlareFile::CHECKS) / 4) good = false;
     if (good)
         pool.run(int(pieces), [&](int i, int) {
-            const int64_t from = int64_t(i) * FlareFile::PIECE;
-            if (checksum(base + FlareFile::HEAD + from, size_t(std::min<int64_t>(FlareFile::PIECE, rest - from))) != checks[i]) good = false;
+            const int64_t from = int64_t(i) * piece;
+            if (checksum(base + FlareFile::HEAD + from, size_t(std::min(piece, rest - from))) != checks[i]) good = false;
         });
     int64_t at = FlareFile::HEAD;
     const auto next = [&]<class T>(const T*& to, int64_t n) {
         to = reinterpret_cast<const T*>(base + at);
         at += (n * int64_t(sizeof(T)) + 63) / 64 * 64;
     };
+    const auto product = [&](Product& q, int inputs, int outputs) {
+        q.inputs = inputs;
+        q.outputs = outputs;
+        next(q.fit, inputs);
+        next(q.step, outputs);
+        next(q.bias, outputs);
+        next(q.code, int64_t(inputs) * outputs / 2);
+    };
+    const int K = more.head, own = 2 * h.kv * K, all = h.heads * K;
     next(empty, h.dim);
-    next(mix, h.layers * h.states);
-    next(speed, HD / 2);
+    if (second)
+        next(spot, h.dim);
+    else
+        next(mix, h.layers * h.states);
+    next(speed, K / 2);
     next(end, h.dim);
     next(hello, FIRST);
     next(greeting, FIRST * int64_t(record()));
-    const int own = 2 * h.kv * HD, all = h.heads * HD;
-    for (int l = 0; l < h.layers; l++) {
-        Layer o;
-        next(o.ask, HD);
-        next(o.key, HD);
-        const int size[PRODUCTS][2] = {{h.dim, own}, {h.dim, all + own}, {all, h.dim}, {h.dim, 2 * h.hidden}, {h.hidden, h.dim}};
-        for (int i = 0; i < PRODUCTS; i++) {
-            Product& q = o.p[i];
-            q.inputs = size[i][0];
-            q.outputs = size[i][1];
-            next(q.fit, q.inputs);
-            next(q.step, q.outputs);
-            next(q.bias, q.outputs);
-            next(q.code, int64_t(q.inputs) * q.outputs / 2);
+    if (second) {
+        product(whole, h.states * h.dim, h.dim);
+        product(gate, h.dim, more.rank);
+        for (Table* t : {&before, &after}) {
+            next(t->scale, more.vocab);
+            next(t->number, int64_t(more.vocab) * more.rank);
         }
+    }
+    for (int l = 0; l < h.layers; l++) {
+        Layer o{};
+        next(o.ask, K);
+        next(o.key, K);
+        if (second) {
+            for (auto& x : o.size) next(x, h.dim);
+            for (auto& x : o.share) next(x, 4 * h.dim);
+        }
+        product(o.p[STATE], h.dim, own);
+        product(o.p[HEADS], h.dim, all + own);
+        product(o.p[JOIN], all, h.dim);
+        product(o.p[GATES], h.dim, 2 * h.hidden);
+        product(o.p[DOWN], h.hidden, h.dim);
+        for (int i = OWN; second && i <= OTHER; i++) product(o.p[i], h.dim, 4 * h.dim / more.group);
         layer.push_back(o);
     }
     good = good && at == (h.bytes + 63) / 64 * 64;
+    for (int d = 0; good && second && d < h.dim; d++) good = spot[d] >= 0 && spot[d] < h.dim;
     if (!good) munmap(p, size_t(h.bytes));
     need(good, DAMAGED);
 }
@@ -281,35 +310,54 @@ void Flare::multiply(const Product& p, int panel, const int8_t* const* x, const 
 }
 
 void Flare::turn(int position, float* o) const {
-    for (int i = 0; i < HD / 2; i++) {
+    const int K = more.head;
+    for (int i = 0; i < K / 2; i++) {
         const double a = double(position) * speed[i];
         o[i] = float(std::cos(a)) * h.swell;
-        o[HD / 2 + i] = float(std::sin(a)) * h.swell;
+        o[K / 2 + i] = float(std::sin(a)) * h.swell;
     }
 }
 
 void Flare::learn(Pool& pool, const float16_t* states, const int* position, int rows, float16_t* records) const {
-    const int D = h.dim, L = h.layers, T = h.states, own = 2 * h.kv * HD, panels = own / OUTS;
+    const int K = more.head, D = h.dim, L = h.layers, T = h.states, own = 2 * h.kv * K, panels = own / OUTS;
     static constexpr int TAKE = 8; // panels, and words, that a thread takes at once
     thread_local Space space;
-    const size_t most = size_t(std::min(rows, ABOUT) + 1) / 2 * 2;
-    int8_t* code = nullptr;
-    float *scale = nullptr, *out = nullptr, *turned = nullptr;
+    const size_t most = size_t(std::min(rows, ABOUT) + 1) / 2 * 2, all = chained() ? size_t(T) * size_t(D) : 0;
+    int8_t *code = nullptr, *first_code = nullptr;
+    float *scale = nullptr, *out = nullptr, *turned = nullptr, *text = nullptr, *state = nullptr;
     space.share([&](auto next) {
         next(code, size_t(L) * most * size_t(D) / 4);
         next(scale, size_t(L) * most);
         next(out, size_t(L) * most * size_t(own));
-        next(turned, most * HD);
+        next(turned, most * size_t(K));
+        next(first_code, most * all / 4);
+        next(state, most * all);
+        next(text, all ? most * size_t(D) : 0);
     });
     for (int from = 0; from < rows; from += ABOUT) {
         const int c = std::min(ABOUT, rows - from), parts = (c + TAKE - 1) / TAKE;
-        for (int r = 0; r < c; r++) turn(position[from + r], turned + r * HD);
+        for (int r = 0; r < c; r++) turn(position[from + r], turned + r * K);
+        if (all) { // the states of a word become one vector
+            const int8_t* x[ABOUT / 2];
+            for (int r = 0; r < c; r += 2) x[r / 2] = first_code + size_t(r) * all;
+            pool.run((c + 1) / 2, [&](int i, int) {
+                const int n = std::min(2, c - 2 * i);
+                float* const s = state + size_t(2 * i) * all;
+                for (size_t d = 0; d < size_t(n) * all; d += 4) vst1q_f32(s + d, load(states + size_t(from + 2 * i) * all + d));
+                digits(s, n > 1 ? s + all : nullptr, int(all), whole.fit, false, first_code + size_t(2 * i) * all, scale + 2 * i);
+            });
+            pool.run(D / OUTS, [&](int p, int) { multiply(whole, p, x, scale, c, text + p * OUTS, size_t(D), false); }, true);
+        }
         pool.run(L * parts, [&](int i, int) {
             const int l = i / parts, first = i % parts * TAKE;
             alignas(16) float x[2][8192];
             for (int r = first; r < std::min(c, first + TAKE); r += 2) {
                 const int n = std::min(2, c - r);
                 for (int k = 0; k < n; k++) {
+                    if (all) {
+                        std::copy_n(text + size_t(r + k) * size_t(D), D, x[k]);
+                        continue;
+                    }
                     const float16_t* const s = states + size_t(from + r + k) * size_t(T) * size_t(D);
                     for (int d = 0; d < D; d += 4) {
                         F v = vdupq_n_f32(0);
@@ -332,13 +380,13 @@ void Flare::learn(Pool& pool, const float16_t* states, const int* position, int 
             for (int r = first; r < std::min(c, first + TAKE); r++) {
                 const float* const y = out + (size_t(l) * most + size_t(r)) * size_t(own);
                 float16_t* to = records + size_t(from + r) * record() + size_t(l) * size_t(own);
-                for (int j = 0; j < h.kv; j++, to += 2 * HD) {
-                    alignas(16) float key[HD];
-                    even(y + j * HD, layer[size_t(l)].key, key);
-                    rotate(key, turned + r * HD);
-                    for (int d = 0; d < HD; d += 4) {
+                for (int j = 0; j < h.kv; j++, to += 2 * K) {
+                    alignas(16) float key[128];
+                    even(y + j * K, layer[size_t(l)].key, K, key);
+                    rotate(key, turned + r * K, K);
+                    for (int d = 0; d < K; d += 4) {
                         save(to + d, vld1q_f32(key + d));
-                        save(to + HD + d, vld1q_f32(y + (h.kv + j) * HD + d));
+                        save(to + K + d, vld1q_f32(y + (h.kv + j) * K + d));
                     }
                 }
             }
@@ -348,14 +396,15 @@ void Flare::learn(Pool& pool, const float16_t* states, const int* position, int 
 
 void Flare::put(Past& past, int position, const float16_t* o) const {
     static_assert(SLOTS % 8 == 0);
-    constexpr size_t ONE = size_t(SLOTS) * HD;
+    const int K = more.head;
+    const size_t ONE = size_t(SLOTS) * size_t(K);
     if (!past.all.n) past.all = Map(size_t(h.layers) * size_t(h.kv) * 2 * ONE * sizeof(float16_t));
     float16_t* to = reinterpret_cast<float16_t*>(past.all.p);
     const int s = Past::slot(position);
-    for (int i = 0; i < h.layers * h.kv; i++, o += 2 * HD, to += 2 * ONE) {
-        float16_t* const key = to + s / 8 * 8 * HD + s % 8;
-        for (int d = 0; d < HD; d++) key[d * 8] = o[d];
-        std::copy_n(o + HD, HD, to + ONE + size_t(s) * HD);
+    for (int i = 0; i < h.layers * h.kv; i++, o += 2 * K, to += 2 * ONE) {
+        float16_t* const key = to + s / 8 * 8 * K + s % 8;
+        for (int d = 0; d < K; d++) key[d * 8] = o[d];
+        std::copy_n(o + K, K, to + ONE + s * K);
     }
     past.where[s] = position;
 }
@@ -368,12 +417,12 @@ void Flare::greet(std::unique_ptr<Past>& past, const std::vector<int32_t>& word)
 
 // The attention with the heads that share the keys and values j, one of two parts of the queries. bar: 0 for a slot that has a word, else
 // minus infinity.
-void Flare::look(const Past& past, const Layer& f, int l, int j, int half, const float* bar, const float* turned, int rows, Desk& o) const {
+template <int K> void Flare::look(const Past& past, const Layer& f, int l, int j, int half, const float* bar, const float* turned, int rows, Desk& o) const {
     constexpr int SEEN = SLOTS + FlareFile::PLACES;
-    constexpr size_t ONE = size_t(SLOTS) * HD;
-    const int group = h.heads / h.kv, A = h.heads * HD, wide = A + 2 * h.kv * HD, all = rows * group, cut = (all + 7) / 8 * 4, n = half ? all : std::min(cut, all);
+    constexpr size_t ONE = size_t(SLOTS) * K;
+    const int group = h.heads / h.kv, A = h.heads * K, wide = A + 2 * h.kv * K, all = rows * group, cut = (all + 7) / 8 * 4, n = half ? all : std::min(cut, all);
     struct Local {
-        alignas(64) float key[SEEN * HD], value[SEEN * HD], query[HD * 64 * FlareFile::PLACES], score[4][SEEN];
+        alignas(64) float key[SEEN * K], value[SEEN * K], query[K * 64 * FlareFile::PLACES], score[4][SEEN];
     };
     thread_local std::unique_ptr<Local> mine;
     if (!mine) mine.reset(new Local()); // zeros
@@ -385,30 +434,30 @@ void Flare::look(const Past& past, const Layer& f, int l, int j, int half, const
     }
     // The places see each other, too.
     float* const own = a.key + ONE;
-    std::fill_n(own, 8 * HD, 0.f);
+    std::fill_n(own, 8 * K, 0.f);
     for (int r = 0; r < rows; r++) {
         const float* const y = o.y + r * wide;
-        alignas(16) float v[HD];
-        even(y + A + j * HD, f.key, v);
-        rotate(v, turned + r * HD);
-        for (int d = 0; d < HD; d++) own[d * 8 + r] = v[d];
-        std::copy_n(y + A + (h.kv + j) * HD, HD, a.value + ONE + size_t(r) * HD);
+        alignas(16) float v[K];
+        even(y + A + j * K, f.key, K, v);
+        rotate(v, turned + r * K, K);
+        for (int d = 0; d < K; d++) own[d * 8 + r] = v[d];
+        std::copy_n(y + A + (h.kv + j) * K, K, a.value + ONE + size_t(r) * K);
     }
     // Queries, four side by side.
     for (int i = half * cut; i < n; i++) {
-        alignas(16) float v[HD];
-        even(o.y + i / group * wide + (j * group + i % group) * HD, f.ask, v);
-        rotate(v, turned + i / group * HD);
-        for (int d = 0; d < HD; d++) a.query[(i / 4 * HD + d) * 4 + i % 4] = v[d];
+        alignas(16) float v[K];
+        even(o.y + i / group * wide + (j * group + i % group) * K, f.ask, K, v);
+        rotate(v, turned + i / group * K, K);
+        for (int d = 0; d < K; d++) a.query[(i / 4 * K + d) * 4 + i % 4] = v[d];
     }
-    constexpr float ROOT = 0.125f * 1.44269504f; // one by the root of HD, times the logarithm of e
+    constexpr float ROOT = (K == 64 ? .125f : .0883883476f) * 1.44269504f; // one by the root of K, times the logarithm of e
     for (int first = half * cut; first < n; first += 4) {
-        const float* const q = a.query + first * HD;
+        const float* const q = a.query + first * K;
         for (int p = 0; p < SEEN; p += 8) {
-            const float* const k = a.key + p * HD;
+            const float* const k = a.key + p * K;
             F s[4][2];
             for (auto& v : s) v[0] = v[1] = vdupq_n_f32(0);
-            for (int d = 0; d < HD; d++) {
+            for (int d = 0; d < K; d++) {
                 const F u = vld1q_f32(k + 8 * d), v = vld1q_f32(k + 8 * d + 4);
                 UNROLL
                 for (int i = 0; i < 4; i++) {
@@ -434,20 +483,20 @@ void Flare::look(const Past& past, const Layer& f, int l, int j, int half, const
             }
             const float by = 1 / vaddvq_f32(sum);
             const int row = (first + i) / group, head = j * group + (first + i) % group;
-            float* const to = o.mixed + row * A + head * HD;
-            for (int d = 0; d < HD; d += 16) {
+            float* const to = o.mixed + row * A + head * K;
+            for (int d = 0; d < K; d += 16) {
                 F t[4];
                 for (F& v : t) v = vdupq_n_f32(0);
                 for (int p = 0; p < SEEN; p += 4) {
                     if (!some[p / 4]) continue;
-                    const float* const v = a.value + p * HD + d;
+                    const float* const v = a.value + p * K + d;
                     const F w0 = vdupq_n_f32(s[p]), w1 = vdupq_n_f32(s[p + 1]), w2 = vdupq_n_f32(s[p + 2]), w3 = vdupq_n_f32(s[p + 3]);
                     UNROLL
                     for (int c = 0; c < 4; c++) {
                         t[c] = vfmaq_f32(t[c], vld1q_f32(v + 4 * c), w0);
-                        t[c] = vfmaq_f32(t[c], vld1q_f32(v + HD + 4 * c), w1);
-                        t[c] = vfmaq_f32(t[c], vld1q_f32(v + 2 * HD + 4 * c), w2);
-                        t[c] = vfmaq_f32(t[c], vld1q_f32(v + 3 * HD + 4 * c), w3);
+                        t[c] = vfmaq_f32(t[c], vld1q_f32(v + K + 4 * c), w1);
+                        t[c] = vfmaq_f32(t[c], vld1q_f32(v + 2 * K + 4 * c), w2);
+                        t[c] = vfmaq_f32(t[c], vld1q_f32(v + 3 * K + 4 * c), w3);
                     }
                 }
                 for (int c = 0; c < 4; c++) vst1q_f32(to + d + 4 * c, vmulq_n_f32(t[c], by));
@@ -456,8 +505,47 @@ void Flare::look(const Past& past, const Layer& f, int l, int j, int half, const
     }
 }
 
+// Every row times its share, and the one before it times its own. share: the usual ones [2][dim]. own [rows][stride 4 dim / group]: for the
+// groups of a row, what is added to the first and to the second. to can be from.
+void Flare::blend(const float* from, const float* share, const float* own, int rows, float* to, bool add) const {
+    const int D = h.dim, G = D / more.group, W = 4 * G;
+    for (int r = rows; r--;) {
+        const float *const x = from + r * D, *const z = r ? x - D : nullptr;
+        for (int g = 0; g < G; g++) {
+            const F a = vdupq_n_f32(own[r * W + g]), b = vdupq_n_f32(own[r * W + G + g]);
+            for (int d = g * more.group; d < (g + 1) * more.group; d += 4) {
+                F v = vmulq_f32(vaddq_f32(vld1q_f32(share + d), a), vld1q_f32(x + d));
+                if (z) v = vfmaq_f32(v, vaddq_f32(vld1q_f32(share + D + d), b), vld1q_f32(z + d));
+                vst1q_f32(to + r * D + d, add ? vaddq_f32(vld1q_f32(to + r * D + d), v) : v);
+            }
+        }
+    }
+}
+
+void Flare::follow(const float* state, int64_t last, int n, float cap, uint32_t* id, float* score) const {
+    const int N = more.rank;
+    thread_local std::vector<int8_t> code;
+    code.resize(size_t(h.dim) * 2);
+    alignas(16) float g[1024];
+    float scale[2];
+    digits(state, nullptr, h.dim, gate.fit, false, code.data(), scale);
+    const int8_t* const x = code.data();
+    for (int p = 0; p < N / OUTS; p++) multiply(gate, p, &x, scale, 1, g + p * OUTS, OUTS, false);
+    for (int i = 0; i < N; i++) g[i] *= float(before.number[last * N + i]) * before.scale[last];
+    std::vector<std::pair<float, uint32_t>> all;
+    for (int k = 0; k < n; k++) {
+        const int8_t* const w = after.number + int64_t(id[k]) * N;
+        float sum = 0;
+        for (int i = 0; i < N; i++) sum += g[i] * float(w[i]);
+        const float s = cap > 0 ? std::atanh(std::clamp(score[k] / cap, -.999999f, .999999f)) * cap : score[k];
+        all.push_back({s * more.raw + sum * after.scale[id[k]], id[k]});
+    }
+    std::stable_sort(all.begin(), all.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+    for (int k = 0; k < n; k++) std::tie(score[k], id[k]) = all[size_t(k)];
+}
+
 void Flare::guess(Pool& pool, const Past& past, int at, const float* word, int count, float* out) const {
-    const int D = h.dim, A = h.heads * HD, Q = A + 2 * h.kv * HD, M = h.hidden, n = count + 1;
+    const int K = more.head, D = h.dim, A = h.heads * K, Q = A + 2 * h.kv * K, M = h.hidden, n = count + 1, W = chained() ? 4 * D / more.group : 0;
     need(count > 0 && n <= h.places, "it does not guess so many words at once");
     thread_local Desk o;
     o.space.share([&](auto next) {
@@ -466,11 +554,16 @@ void Flare::guess(Pool& pool, const Past& past, int at, const float* word, int c
         next(o.mixed, size_t(n) * size_t(A));
         next(o.units, size_t(n) * size_t(M));
         next(o.code, size_t(n + 1) * size_t(std::max({D, A, M})) / 4);
+        next(o.side, W ? size_t(n) * size_t(D) : 0);
+        next(o.own, size_t(n) * size_t(W));
     });
-    std::copy_n(word, D, o.x);
+    if (W)
+        for (int d = 0; d < D; d++) o.x[spot[d]] = word[d] * more.first;
+    else
+        std::copy_n(word, D, o.x);
     for (int r = 1; r < n; r++) std::copy_n(empty, D, o.x + r * D);
-    alignas(16) float turned[FlareFile::PLACES * HD], bar[SLOTS + FlareFile::PLACES], scale[FlareFile::PLACES];
-    for (int r = 0; r < n; r++) turn(at + r, turned + r * HD);
+    alignas(16) float turned[FlareFile::PLACES * 128], bar[SLOTS + FlareFile::PLACES], scale[FlareFile::PLACES];
+    for (int r = 0; r < n; r++) turn(at + r, turned + r * K);
     constexpr float NEVER = -std::numeric_limits<float>::infinity();
     for (int i = 0; i < SLOTS; i++) bar[i] = past.where[i] >= 0 && past.where[i] < at ? 0 : NEVER;
     for (int i = 0; i < FlareFile::PLACES; i++) bar[SLOTS + i] = i < n ? 0 : NEVER;
@@ -483,14 +576,29 @@ void Flare::guess(Pool& pool, const Past& past, int at, const float* word, int c
         }
     };
     const auto each = [&](int panels, const auto& f) { pool.run(panels, [&](int p, int) { f(p); }, true); };
+    // Files of the second kind: the inputs of the heads or of the hidden units, and what they give, are mixed before they go on.
+    const auto enter = [&](const Layer& f, int part) {
+        for (int r = 0; r < n; r++) even(o.x + r * D, f.size[part], D, o.side + r * D);
+        send(o.side, f.p[OWN + part], false);
+        each(W / OUTS, [&, to = o.own](int p) { multiply(f.p[OWN + part], p, x, scale, n, to + p * OUTS, size_t(W), false); });
+        blend(o.side, f.share[part], o.own, n, o.side, false);
+    };
+    const auto leave = [&](const Layer& f, int part) { blend(o.side, f.share[part] + 2 * D, o.own + W / 2, n, o.x, true); };
     for (int l = 0; l < h.layers; l++) {
         const Layer& f = layer[size_t(l)];
-        send(o.x, f.p[HEADS], true);
+        if (W) enter(f, 0);
+        send(W ? o.side : o.x, f.p[HEADS], !W);
         each(Q / OUTS, [&, y = o.y](int p) { multiply(f.p[HEADS], p, x, scale, n, y + p * OUTS, size_t(Q), false); });
-        pool.run(2 * h.kv, [&, desk = &o](int i, int) { look(past, f, l, i / 2, i % 2, bar, turned, n, *desk); });
+        pool.run(2 * h.kv, [&, desk = &o](int i, int) {
+            if (K == 64)
+                look<64>(past, f, l, i / 2, i % 2, bar, turned, n, *desk);
+            else
+                look<128>(past, f, l, i / 2, i % 2, bar, turned, n, *desk);
+        });
         send(o.mixed, f.p[JOIN], false);
-        each(D / OUTS, [&, to = o.x](int p) { multiply(f.p[JOIN], p, x, scale, n, to + p * OUTS, size_t(D), true); });
-        send(o.x, f.p[GATES], true);
+        each(D / OUTS, [&, to = W ? o.side : o.x](int p) { multiply(f.p[JOIN], p, x, scale, n, to + p * OUTS, size_t(D), !W); });
+        if (W) leave(f, 0), enter(f, 1);
+        send(W ? o.side : o.x, f.p[GATES], !W);
         // 16 gates, then the 16 numbers that they are for.
         each(M / OUTS, [&, to = o.units](int p) {
             alignas(16) float g[FlareFile::PLACES * 2 * OUTS];
@@ -503,11 +611,13 @@ void Flare::guess(Pool& pool, const Past& past, int at, const float* word, int c
                 }
         });
         send(o.units, f.p[DOWN], false);
-        each(D / OUTS, [&, to = o.x](int p) { multiply(f.p[DOWN], p, x, scale, n, to + p * OUTS, size_t(D), true); });
+        each(D / OUTS, [&, to = W ? o.side : o.x](int p) { multiply(f.p[DOWN], p, x, scale, n, to + p * OUTS, size_t(D), !W); });
+        if (W) leave(f, 1);
     }
     for (int r = 1; r < n; r++) {
-        const float *const v = o.x + r * D, by = 1 / std::sqrt(squares(v, D) / float(D) + EPS);
-        for (int d = 0; d < D; d += 4) vst1q_f32(out + (r - 1) * D + d, vmulq_n_f32(vmulq_f32(vld1q_f32(v + d), vld1q_f32(end + d)), by));
+        float *const v = W ? o.side : out + (r - 1) * D, *const to = out + (r - 1) * D;
+        even(o.x + r * D, end, D, v);
+        for (int d = 0; W && d < D; d++) to[d] = v[spot[d]];
     }
 }
 } // namespace zd

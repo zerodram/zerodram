@@ -1419,6 +1419,15 @@ int zd_ahead(zd_session* s, int64_t token, int count, float* hidden) {
     });
 }
 
+int zd_follow(zd_model* m, const float* hidden, int64_t last, int k, uint32_t* token, float* score) {
+    return guard([&] {
+        need(m && hidden && token && score && last >= 0 && last < m->h.vocab && k > 0, "invalid arguments");
+        need(m->flare && m->flare->chained(), "this model has no pairs of tokens");
+        for (int i = 0; i < k; i++) need(token[i] < uint64_t(m->h.vocab), "invalid token");
+        m->flare->follow(hidden, last, k, m->muse.cap, token, score);
+    });
+}
+
 int zd_see(zd_model* m, const uint8_t* rgb, int height, int width, int most, int* size, int64_t* ids, const int32_t* cancel) {
     return guard([&] {
         need(m && rgb && size, "invalid arguments");

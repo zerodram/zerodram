@@ -40,7 +40,7 @@ FUNCTIONS = dict(
     session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp', filed='lp', truncate='ipi',
     append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi', scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip',
     encode='lpslipl', decode='lpplpl', chat='lpppipl',
-    sieve='ips', flare='ips', ahead='iplip', ease='ipl', eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
+    sieve='ips', flare='ips', ahead='iplip', follow='ipplipp', ease='ipl', eye='ips', see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl',
     unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp', joints='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', power='ii', warm='-df', round='-piipppip', settle='-piippfiiiipp')
 KINDS = {'p': C.c_void_p, 'i': C.c_int, 'u': C.c_uint32, 'l': C.c_int64, 'f': C.c_float, 'd': C.c_double, 's': C.c_char_p, '-': None}
 
@@ -206,6 +206,12 @@ class Model:
         check(self.dll.zd_flare(self.h, str(path).encode()))
         with open(path, 'rb') as f:
             self.states = int.from_bytes(f.read(44)[40:], 'little')
+
+    def follow(self, hidden, last, tokens, scores):
+        """The best tokens of a place, from `select`, in the order that they have after the token `last`. For files of `flare` with pairs."""
+        x, tokens, scores = np.ascontiguousarray(hidden, 'f').reshape(self.dim), np.array(tokens, 'u4').ravel(), np.array(scores, 'f').ravel()
+        check(self.dll.zd_follow(self.h, x.ctypes.data, int(last), len(tokens), tokens.ctypes.data, scores.ctypes.data))
+        return tokens, scores
 
     def sieve(self, path):
         """Finds likely words for sampling faster, `select` with exact=False, with the rough copy of the token table in this file."""

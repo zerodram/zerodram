@@ -761,13 +761,16 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
     step = step > 0 ? step + .1 * (each - step) : each;
     row = 0;
     for (const auto& [s, count] : on) {
+        int64_t last = s->tokens.back();
         for (int i = 0; i < count; i++) {
-            const uint32_t* const token = &id[(row + size_t(i)) * BEST];
-            const float* const v = &score[(row + size_t(i)) * BEST];
+            uint32_t* const token = &id[(row + size_t(i)) * BEST];
+            float* const v = &score[(row + size_t(i)) * BEST];
+            if (m->flare->chained()) m->flare->follow(&h[(row + size_t(i)) * D], last, BEST, m->muse.cap, token, v);
             const int64_t t = choose(token, v, std::min(BEST, s->answer->o.top_k), s->answer->o, s->tokens.size() + size_t(i), FREE);
             if (m->text.special(t)) break;
             const double x = f.sure[i][0] + f.sure[i][1] * odds(share(token, v, t));
             s->idea.push_back({t, s->chance(i ? 3 : 1, 1 / (1 + std::exp(-x)))});
+            last = t;
         }
         row += size_t(count);
     }

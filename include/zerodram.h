@@ -158,6 +158,10 @@ int zd_flare(zd_model*, const char* file);
    for zd_select. The session does not change, and the branches of zd_run_tree stay. The file has a limit for count, often 3. */
 int zd_ahead(zd_session*, int64_t token, int count, float* hidden);
 
+/* Some files also say how well a token follows another one. For such a file: the k best tokens of a place, with their scores from
+   zd_select, get the scores and the order that they have after the token `last`, which is the one before it. hidden [dim]: its state. */
+int zd_follow(zd_model*, const float* hidden, int64_t last, int k, uint32_t* token, float* score);
+
 /* Shows a picture to a model with an eye: rgb [height][width][3]. Its parts take the places of tokens in a conversation, size[0] rows
    with size[1] of them each: as many as its details need, 256 or more if it is not small, and `most` of them at most. most = 0: 1024.
    size[2] is 1 if it has details, such as tiny letters, that are lost all the same. ids [most, or 1024]: their numbers, which are below zero, for zd_append, zd_run
