@@ -12,6 +12,8 @@ namespace {
 struct Whole : Blocks {
     enum { IN = 120, RAW, MIXED, OUT, INPUT, SCORES, UNITS, SUMS, GATES }; // what a sheet is for. The last one: and those that follow
 
+    static constexpr int MOST = 20480; // hidden units
+
     // The keys and values of a head for all positions of a layer. half: from 32 dimensions of the values to the next ones.
     struct Past {
         int8_t *key, *val;
@@ -42,7 +44,7 @@ struct Whole : Blocks {
           text(net, m.feed ? &m.purse : nullptr, B::FULL, [&](int) { return fixed(d) + size_t(blocks * BLOCK) * line(d) + size_t(d.line[0].pos) * unpacked(d); }, stop) {}
 
     // Blocks on their way at the same time. Those of a large feed-forward network need much memory.
-    static int steps(const Decoder& d) { return d.m.h.experts ? 4 : 3; }
+    static int steps(const Decoder& d) { return d.m.h.experts ? 4 : d.M > WIDEST ? 1 : 3; }
 
     // Bytes for a row, for a token that it sees, and for all that does not depend on their number.
     static size_t line(const Decoder& d) { return size_t(d.D) * (d.m.h.experts ? 6 : 4) + size_t(d.slots) * 8 + unpacked(d) + 64; }
@@ -236,7 +238,7 @@ struct Whole : Blocks {
         std::vector<const Sheet*> y;
         for (size_t i = 0; i < t.size(); i++) y.push_back(&gates(b, t, i));
         each(b, [&](int r, int i) {
-            float v[WIDEST], h[16384];
+            float v[WIDEST], h[MOST];
             Decoder::Extent none{vdupq_n_f32(0), vdupq_n_f32(0)};
             for (size_t c = 0; c < t.size(); c++) {
                 fetch(t[c], *y[c], i, grow[size_t(r)], v);
@@ -339,7 +341,7 @@ void Decoder::sweep(Spill* spill, const int32_t* cancel) {
 
 int Decoder::most(zd_session& s, int from, int left) {
     static constexpr int LEAST = Bridge::BLOCK;
-    if (unaided || m.h.kind != 2 || left < LEAST || D > 8192 || D % 64 || M > 16384 || M % 64 || A % 64 || m.h.experts > 1024 || m.card || m.aide ||
+    if (unaided || m.h.kind != 2 || left < LEAST || D > 8192 || D % 64 || M > Whole::MOST || M % 64 || A % 64 || m.h.experts > 1024 || m.card || m.aide ||
         m.flags & ZD_SCALAR || !m.bridge() || !m.bridge()->good())
         return 0;
     if (!m.feed) return left;
