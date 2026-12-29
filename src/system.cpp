@@ -1,4 +1,6 @@
 #include "system.hpp"
+#include <atomic>
+#include <mutex>
 #ifdef __APPLE__
 #include <algorithm>
 #include <mach/mach.h>
@@ -11,6 +13,25 @@
 #endif
 
 namespace zd {
+static std::mutex guard;
+static Neighbours story;
+static std::atomic<bool> told{false};
+
+void pretend(const Neighbours* n) {
+    std::lock_guard<std::mutex> g(guard);
+    if (n) story = *n;
+    told = n != nullptr;
+}
+
+bool pretended() { return told; }
+
+static Neighbours truth();
+Neighbours neighbours() {
+    if (!told) return truth();
+    std::lock_guard<std::mutex> g(guard);
+    return story;
+}
+
 #ifdef __APPLE__
 static task_vm_info_data_t info() {
     task_vm_info_data_t v{};
@@ -40,18 +61,41 @@ int64_t unused() {
     return std::max<int64_t>(0, int64_t(pages) * int64_t(vm_kernel_page_size) - all / 8);
 }
 
-Neighbours neighbours() {
-    static const mach_port_t host = mach_host_self();
-    vm_statistics64_data_t v{};
-    mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
-    int64_t all = 0;
-    size_t k = sizeof all;
-    if (host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&v), &n) != KERN_SUCCESS ||
-        sysctlbyname("hw.memsize", &all, &k, nullptr, 0))
-        return {};
+// A number of the kernel, which has 4 or 8 bytes. False: this version of the system does not have it.
+static bool ask(const char* name, int64_t& to) {
+    uint64_t v = 0;
+    size_t n = sizeof v;
+    if (sysctlbyname(name, &v, &n, nullptr, 0) || (n != 4 && n != 8)) return false;
+    to = int64_t(v); // little endian
+    return true;
+}
+
+static Neighbours truth() {
+    int64_t all, free, ahead, purgeable, files, programs, packed, inside, pages, wired, small;
     const auto bytes = [](int64_t pages) { return pages * int64_t(vm_kernel_page_size); };
-    return {bytes(int64_t(v.free_count) + v.purgeable_count) - all / 16, bytes(v.external_page_count),
-            bytes(int64_t(v.decompressions) - info().decompressions), bytes(int64_t(v.compressions)), true, all / 16};
+    // host_statistics64() would tell all this with one call, but only a few times in a second to all programs together. Then it repeats the
+    // last answer.
+    if (ask("vm.page_free_count", free) && ask("vm.page_speculative_count", ahead) && ask("vm.page_purgeable_count", purgeable) &&
+        ask("vm.page_pageable_external_count", files) && ask("vm.page_pageable_internal_count", programs) &&
+        ask("vm.compressor_input_bytes", packed) && ask("vm.compressor.pages_compressed", inside)) {
+        packed /= int64_t(vm_kernel_page_size);
+        inside = packed - inside;
+        // What is left is packed.
+        small = ask("vm.pages", pages) && ask("vm.page_wired_count", wired) ? pages - wired - free - files - programs : 0;
+        if (ask("vm.page_wired_unmanaged_count", wired)) small += wired;
+        free += ahead;
+    } else {
+        static const mach_port_t host = mach_host_self();
+        vm_statistics64_data_t v{};
+        mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
+        if (host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&v), &n) != KERN_SUCCESS) return {};
+        free = v.free_count, purgeable = v.purgeable_count, files = v.external_page_count, programs = v.internal_page_count;
+        packed = int64_t(v.compressions), inside = int64_t(v.decompressions), small = v.compressor_page_count;
+    }
+    if (!ask("hw.memsize", all)) return {};
+    const task_vm_info_data_t own = info();
+    return {bytes(free + purgeable) - std::max<int64_t>(all / 48, 384 << 20), bytes(files), bytes(inside - own.decompressions),
+            bytes(packed), true, all / 16, bytes(programs) - int64_t(own.internal), bytes(free + files + programs - small - small / 4)};
 }
 
 void patient(bool yes) { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, yes ? IOPOL_UTILITY : IOPOL_DEFAULT); }
@@ -77,7 +121,7 @@ bool exhausted() {
 }
 
 int64_t unused() { return 0; }
-Neighbours neighbours() { return {}; }
+static Neighbours truth() { return {}; }
 void patient(bool) {}
 #endif
 } // namespace zd

@@ -687,6 +687,73 @@ class Engine(Tools):
             self.assertAlmostEqual((whole - work()) / size, .4, delta=.02)
         self.assertLess(wired() - before, 1 << 20)
 
+    @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only macOS tells how the other programs are doing')
+    def test_others(self):
+        """Free memory goes to the buffer at once. When other programs wait for what the system has packed, it gives back what is missing and
+        no more. When its own passes wait for the disk, it grows, but not at the cost of the last files and programs of the others. It holds
+        less if the system would have to warn all programs. The results stay the same."""
+        press, others, ids = zd.core.library().zd_press, zd.core.library().zd_others, tokens(8, 60)
+        path = self.model('large', seed=93, dim=512, hidden=1024, experts=32, layers=2)
+        size, much, before = os.path.getsize(path), 1 << 40, wired()
+        now = dict(room=0, files=much, back=0, packed=0, least=1 << 20, programs=much, calm=much)
+
+        def tell(**k):
+            now.update(k)
+            others(np.array(list(now.values()), np.int64).ctypes.data)
+
+        def waits(good):
+            for _ in range(1000):
+                if good():
+                    return
+                time.sleep(.01)
+            self.fail((held() / size, (wired() - before) / size))
+        with zd.Model(path, 1) as m, m.session(100) as s:
+            want = s.append(ids)
+        with zd.Model(path, 2, 0, 1) as m:
+            least = m.stats()['least']
+        tell()
+        self.addCleanup(others, None)
+        with zd.Model(path, 2, 0, least + .7 * size) as m, m.session(100) as s:
+            def held():
+                return m.stats()['weights_held']
+
+            def work():
+                press(0, 200)
+                s.rewind(0)
+                self.assertTrue(same(s.append(ids), want))
+                return held()
+
+            def rests():
+                tell(room=0)
+                part = held()
+                time.sleep(1.3)  # in a pause it looks once a second
+                self.assertEqual(held(), part)
+                return part / size
+            s.append(ids)
+            waits(lambda: wired() - before > .4 * size)
+            press(0, 100_000)  # the model has not just been opened any more
+            whole = last = rests()
+            for part in .1, .2:
+                def waiting():
+                    tell(room=-size // 10, back=now['back'] + (1 << 30))
+                    return held() < (whole - part) * size
+                waits(waiting)
+                last, before_that = rests(), last
+                self.assertLess(before_that - last, .16)  # a look gives back a twenty-fourth at most
+            for k in 'files', 'programs':
+                tell(**{k: 0})
+                for _ in range(8):
+                    self.assertEqual(work() / size, last)
+                tell(**{k: much})
+            waits(lambda: work() > (last + .02) * size)
+            self.assertLess(held() / size, whole - .1)
+            tell(room=1 << 26)  # so much is free that everything fits
+            waits(lambda: held() == whole * size)
+            waits(lambda: (work(), wired() - before > .4 * size)[1])
+            tell(calm=-much)
+            waits(lambda: (work(), wired() - before < .1 * size)[1])
+        self.assertLess(wired() - before, 1 << 20)
+
     def test_histories_under_pressure(self):
         """The same while other programs need memory at random times, also for the conversations."""
         press, stop = zd.core.library().zd_press, threading.Event()

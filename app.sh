@@ -39,7 +39,7 @@ cat >Info.plist <<PLIST
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>ZeroDRAM</string>
 <key>CFBundleDisplayName</key><string>ZeroDRAM</string>
-<key>CFBundleIdentifier</key><string>io.github.zerodram.zerodram</string>
+<key>CFBundleIdentifier</key><string>io.github.zerodram</string>
 <key>CFBundleExecutable</key><string>ZeroDRAM</string>
 <key>CFBundleIconFile</key><string>icon</string>
 <key>CFBundlePackageType</key><string>APPL</string>

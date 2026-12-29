@@ -66,11 +66,15 @@ What is left is a buffer for experts.
 * **A program that reads large files does not push the experts out.** macOS makes room for a backup or a download with pages that nobody
   has used for a second or two, and most experts are used less often. So the engine asks the system to hold them while it works. Next to
   a program that read 2 GB per second, Qwen3-30B-A3B with a limit of 8 GB wrote 16 to 31 tokens per second, and version 2.1 wrote 2.2 to 2.4.
-* **A program that needs memory gets it.** If macOS says that memory is short, the engine first holds only half as many experts, so
-  that the system can take the others, and then gives back an eighth of the buffer per second until that is enough. It takes the memory
-  again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs come back. Half a minute after the last
-  answer it does not hold any. On Linux the sign is that memory of the program was moved to the disk: then the buffer gives back four
-  times as much.
+* **A program that needs memory gets it, and no more than that.** On a Mac the engine looks ten times a second how much memory is free, how much the other
+  programs had to unpack, and how much its own passes had to read. What is free it takes at once, up to its limit. If nothing is free, it weighs: a byte that another
+  program has to unpack counts as much as four that a pass reads. When the passes need more, the buffer grows a bit, and macOS packs what the other programs have
+  not used for long. When the others need more, they get what is missing. And it holds only so many experts that macOS has no reason to warn all programs, which
+  it does as soon as what is packed takes more memory than all that it could still take. Half a minute after the last answer it holds none.
+  [What that brings](results.md#beside-a-busy-program).
+* **If macOS warns all the same**, the engine first holds only half as many experts, so that the system can take the others, and then gives back an eighth of
+  the buffer per second until that is enough. It takes the memory again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs
+  come back. On Linux the sign is that memory of the program was moved to the disk: then the buffer gives back four times as much.
 * **Between two answers the others come first.** When a program needs memory, macOS does not simply take the old pages of files. It also packs memory of
   other programs, which they have to unpack later: for a program that took 3 GB while the engine was waiting, it packed 5 GB. So three seconds after an answer the engine
   begins to look four times a second whether the system packs something, and if so, gives back four times as much, at most half of the buffer. Now it is 1 GB. The next answer takes the memory again.
@@ -108,10 +112,8 @@ time, even with a temperature of 0. That is why the option is off unless somebod
 
 Without `--memory`, a file that is larger than half of the memory of the computer gets a limit of that half. `--memory 0` maps the file
 and leaves everything to the system. On a Mac a file with experts that has at most 70 percent of the size of the memory, such as gpt-oss-20b with
-16 GB, also uses memory that is free: up to another quarter, always less than half of what is free at the moment, and nothing if less than a sixteenth of the
-memory is free. These are pages of the weight file that the system can take at any time, and at the first sign that another program needs memory the
-engine gives all of them back. With 0.4 GB more a word of gpt-oss-20b had to read 2.3 experts from the disk instead of 3.1. When the engine took more than that,
-the system began to pack the memory of the other programs, which makes a computer slow. So it does not.
+16 GB, may take up to another quarter, by the rule above: at once if it is free, and otherwise only while the passes need it more than the other programs do. With
+0.4 GB more a word of gpt-oss-20b had to read 2.3 experts from the disk instead of 3.1.
 
 ## Lighter copies
 

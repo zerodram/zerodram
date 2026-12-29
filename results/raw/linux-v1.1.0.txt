@@ -1,4 +1,4 @@
-# https://github.com/zerodram/zerodram/actions/runs/51323319128 (.github/workflows/weights.yml, commit 32c0f6f), December 23, 2026: parts of the logs
+# .github/workflows/weights.yml on the machines of GitHub (run 51323319128, commit 32c0f6f), December 23, 2026: parts of the logs
 
 ## Ubuntu 24.04 on arm64, Clang
 $ lscpu || sysctl machdep.cpu.brand_string hw.ncpu

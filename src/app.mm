@@ -48,6 +48,32 @@ bool vacant(int port) {
     return ok;
 }
 
+// Until version 3.8.2 the app had another identifier, and the system keeps chats and settings in places with that name. They move once,
+// before the app has been open for the first time. What is there already comes from --picture, which keeps nothing.
+void inherit() {
+    NSUserDefaults* const now = NSUserDefaults.standardUserDefaults;
+    NSString *const own = NSBundle.mainBundle.bundleIdentifier ?: @"", *const end = [@"." stringByAppendingString:own.pathExtension];
+    if (!own.length || [now objectForKey:@"port"]) return;
+    NSFileManager* const files = NSFileManager.defaultManager;
+    NSString* const place = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES)[0] stringByAppendingPathComponent:@"WebKit"];
+    NSString* const to = [place stringByAppendingPathComponent:own];
+    for (NSString* name in [files contentsOfDirectoryAtPath:place error:nil]) {
+        if (![name hasPrefix:@"io.github."] || ![name hasSuffix:end] || [name isEqual:own]) continue;
+        for (NSRunningApplication* old in [NSRunningApplication runningApplicationsWithBundleIdentifier:name]) { // it still writes there
+            const pid_t p = old.processIdentifier;
+            [old terminate];
+            for (int i = 0; i < 1000 && !kill(p, 0); i++) usleep(10000);
+            if (!kill(p, 0)) [old forceTerminate];
+            usleep(500000);
+        }
+        [files moveItemAtPath:to toPath:[to stringByAppendingString:@".before"] error:nil];
+        if (![files moveItemAtPath:[place stringByAppendingPathComponent:name] toPath:to error:nil]) return;
+        NSDictionary* const then = [now persistentDomainForName:name];
+        for (NSString* key in then) [now setObject:then[key] forKey:key]; // the port, too: the chats belong to the address of the page
+        return;
+    }
+}
+
 NSColor* colour(unsigned rgb, double alpha = 1) {
     return [NSColor colorWithSRGBRed:(rgb >> 16) / 255. green:(rgb >> 8 & 255) / 255. blue:(rgb & 255) / 255. alpha:alpha];
 }
@@ -213,6 +239,7 @@ int icon(NSString* folder) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)__unused n {
+    if (!self.picture) inherit();
     WKWebViewConfiguration* const c = [WKWebViewConfiguration new];
     [c.userContentController addScriptMessageHandler:self name:@"app"];
     c.preferences.tabFocusesLinks = YES;

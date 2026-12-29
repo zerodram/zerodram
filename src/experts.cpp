@@ -368,8 +368,8 @@ Store::Clock::time_point Store::now() {
 // How many pages the buffer should give back. The system takes pages away from its programs when it needs memory: as many as
 // it has taken since the last time, and three times more so that it can stop. A few now and then are normal. While the
 // buffer fills up, the system only makes room for it: then it is enough that it does not get larger, which is one page.
-// Pages of the file are taken before those of programs. Then it counts what other programs need again soon after the system
-// has packed it: they are slow because of this buffer.
+// Pages of the file are taken before those of programs. Then it counts what other programs need again after the system has
+// packed it: they are slow because of this buffer.
 size_t Store::pressure(Clock::time_point now, const Neighbours& others) {
     const int64_t n = (base ? 0 : displaced()) + others.back + feigned.load(std::memory_order_relaxed), taken = seen < 0 ? 0 : n - seen;
     const double steps = std::clamp(std::chrono::duration<double>(now - since) / STEP, 1., 10.);
@@ -399,16 +399,18 @@ void Store::shrink(size_t to) {
 
 // While nobody waits for an answer, the other programs come first. When they need memory, the system takes pages of this buffer only together
 // with more of theirs, which it packs. So a part of the buffer leaves as soon as this begins, but at most half of it. True: it has happened.
-bool Store::yield(Clock::time_point now) {
+bool Store::yield(Clock::time_point now, const Neighbours& others) {
     if (busy || now - ended < REST || now < glance) return false;
     glance = now + STEP;
-    const int64_t sum = (grand() ? neighbours().packed : 0) + feigned.load(std::memory_order_relaxed), fresh = packed < 0 ? 0 : sum - packed;
+    const int64_t sum = others.packed + feigned.load(std::memory_order_relaxed), fresh = packed < 0 ? 0 : sum - packed;
     const size_t more = used - std::min(used, had), own = std::min(all, used), least = std::max(stays(TALKS), mine() / 2);
     packed = sum;
     had = used;
     // While the buffer grows, it may be the reason.
     if (own <= least || fresh <= int64_t(16 << 20) + int64_t(4 * more) * PAGE) return false;
-    shrink(own - std::min(own - least, std::max((all + away) / 32, size_t(4 * fresh) / size_t(PAGE))));
+    // The system stops as soon as some memory is free. It tells how much is missing only on a Mac.
+    const size_t n = base && others.known ? size_t(std::max<int64_t>(-others.room, 0)) : size_t(4 * fresh);
+    shrink(own - std::min(own - least, std::max((all + away) / 32, n / size_t(PAGE))));
     polite = true;
     calm = now;
     seen = -1;
@@ -421,9 +423,11 @@ bool Store::yield(Clock::time_point now) {
 // fit(), so as long as there is one the buffer only grows, and what the system wants waits for its end.
 void Store::breathe() {
     const auto now = Store::now();
-    if (yield(now) || now < look) return;
+    if (now < look && (busy || now < glance)) return;
+    const Neighbours others = grand() || pretended() ? neighbours() : Neighbours{};
+    if (yield(now, others) || now < look) return;
     look = now + STEP;
-    const Neighbours others = grand() ? neighbours() : Neighbours{};
+    if (base && others.known && !exhausted()) return balance(now, others);
     const auto [last, then, size] = std::tuple(seen, since, before);
     if (const size_t n = pressure(now, others)) {
         if (busy) {
@@ -451,26 +455,57 @@ void Store::breathe() {
     const bool wider = away && (all < goal || may >= goal); // else it holds more of what it has
     if (!wider && may >= goal) return;
     // Memory that nobody uses can be taken soon. If there is none, the system finds old pages of files, as long as it is not
-    // hurried, and as long as there are some. Those of the buffer that it does not hold are no room for a larger one. What is not its own
-    // must be free: the system would pack the memory of other programs for it.
-    const int64_t room = others.known ? others.room : unused();
-    const size_t step = (all + away) / 24 + 1, free = wider && now - calm > std::chrono::seconds(2) ? size_t(std::max<int64_t>(room, 0)) / size_t(2 * PAGE) : 0;
-    const size_t own = wider ? (base ? used - std::min(used, held) : 0) : step;
+    // hurried.
+    const size_t step = (all + away) / 24 + 1, free = wider && now - calm > std::chrono::seconds(2) ? size_t(unused()) / size_t(2 * PAGE) : 0;
     const bool still = polite || (!busy && now - ended > std::chrono::minutes(1)); // the others need it more
-    if (free < step && ((wider && all >= goal) || still || now - calm <= patience || (others.known && others.files - int64_t(own) * PAGE < others.least))) return;
-    if (wider) {
-        const size_t n = std::min(away, std::max(step, free));
-        all += n;
-        away -= n;
-        most = int(all / width) - READERS;
-        filled = 0;
-        work.notify_one();
-    } else if ((may += step) >= goal) {
+    if (free < step && ((wider && all >= goal) || still || now - calm <= patience)) return;
+    if (wider)
+        grow(std::max(step, free));
+    else if ((may += step) >= goal)
         may = ours;
-    }
     grown = true;
     look = now + std::chrono::seconds(1);
     if (!away && may >= mine()) patience = std::chrono::seconds(QUIET);
+}
+
+void Store::grow(size_t n) {
+    n = std::min(n, away);
+    all += n;
+    away -= n;
+    most = int(all / width) - READERS;
+    filled = 0;
+    work.notify_one();
+}
+
+// The same on a Mac that tells how the other programs are doing. Whoever has too little memory has to wait: a pass for the disk, another
+// program until the system has unpacked its pages. The buffer gets larger or smaller until the others need a quarter of the
+// bytes that passes need. It holds its pages, so the system does not take them, but packs what other programs have not used for long.
+// It does not hold so many that the system would warn all programs: see calm in Neighbours. What nobody uses it takes at once, and it
+// gives back only what is missing: the system stops to pack when some memory is free.
+void Store::balance(Clock::time_point now, const Neighbours& others) {
+    const int64_t n = others.back + feigned.load(std::memory_order_relaxed);
+    const double t = std::chrono::duration<double>(now - since).count(), k = std::min(t, 1.);
+    const bool known = seen >= 0 && t < 5; // after a pause what was before says nothing
+    strain = known ? strain + (double(demand - met) / t - strain) * k : 0;
+    theirs = known ? theirs + (double(std::max<int64_t>(n - seen, 0)) / t - theirs) * k : 0;
+    seen = n;
+    since = now;
+    met = demand;
+    // What is held counts as gone for the system. The rest it could take, but it is used too often.
+    may = std::min(ours, size_t(std::max<int64_t>(int64_t(held) + others.calm / PAGE, 0)));
+    if (held > firmly()) work.notify_one(); // see loosen()
+    const int64_t pledge = int64_t(all - std::min(all, used)) * PAGE, room = others.room - pledge; // the readers are about to take this
+    if (away && room >= std::min<int64_t>(64 << 20, int64_t(away) * PAGE)) return grow(size_t(room / PAGE));
+    // Somebody waits for a model that was just opened.
+    const double more = (std::max(strain, now - born < std::chrono::seconds(20) ? 1e9 : 0.) - 4 * theirs) * k / 2;
+    const size_t step = (all + away) / 24 + 1, some = std::min(step, size_t(std::fabs(more)) / size_t(PAGE));
+    if (more > 0) {
+        const bool scarce = others.files - int64_t(used - std::min(used, held)) * PAGE < others.least || others.programs < others.least;
+        if (!polite && !scarce && away && pledge < int64_t(step) * PAGE) grow(some);
+    } else if (others.room < 0 && !busy) {
+        const size_t least = stays(TALKS), own = std::min(all, used);
+        if (own > least) shrink(own - std::min({own - least, some, size_t(-others.room) / size_t(PAGE)}));
+    }
 }
 
 // Is an expert of a mapped file in memory? The system takes neighbours together, so it is enough to look at some pages.
@@ -1006,7 +1041,10 @@ void Store::read(Desk& own) {
             reads.fetch_add(1, std::memory_order_relaxed);
             moved.fetch_add(f.bytes, std::memory_order_relaxed);
         }
-        if (extra) filling--;
+        if (extra)
+            filling--;
+        else
+            demand += f.bytes;
         if (!holds) loose(id);
         if (ok) {
             e.good = true;
@@ -1083,6 +1121,12 @@ void Purse::give(size_t bytes) {
 
 extern "C" uint32_t zd_checksum(const void* p, int64_t bytes) {
     return zd::checksum(static_cast<const uint8_t*>(p), size_t(bytes));
+}
+
+extern "C" void zd_others(const int64_t* n) {
+    if (!n) return zd::pretend(nullptr);
+    const zd::Neighbours v{n[0], n[1], n[2], n[3], true, n[4], n[5], n[6]};
+    zd::pretend(&v);
 }
 
 // For tests: as if the system had packed so many bytes of this process, and as if so much time had passed.

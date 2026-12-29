@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define ZD_VERSION "3.8.2"
+#define ZD_VERSION "3.8.3"
 
 typedef struct zd_model zd_model;
 typedef struct zd_session zd_session;
@@ -254,6 +254,9 @@ uint32_t zd_checksum(const void*, int64_t bytes);
 /* For tests: as if the system had packed so many bytes of this process because it needs memory, and as if so much time had
    passed for the buffer that holds the experts of a model. */
 void zd_press(int64_t bytes, int64_t milliseconds);
+/* For tests: how the other programs are doing, instead of what the system says: the seven numbers of Neighbours in src/system.hpp, from
+   room to calm without known. NULL: what the system says. */
+void zd_others(const int64_t* numbers);
 /* For tests: as if the process had used so many joules more, and as if the hottest place in the chip had this temperature.
    0: what its sensors say. Less: as if there were none. */
 void zd_warm(double joules, float degrees);

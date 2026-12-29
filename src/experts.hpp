@@ -246,9 +246,14 @@ private:
     bool grand() const { return (all + away + lent[TALKS] + lent[VIEWS] + lent[ROWS]) * size_t(PAGE) > MODEST; }
     size_t pressure(Clock::time_point, const Neighbours&);
     void breathe();
-    bool yield(Clock::time_point);
+    void balance(Clock::time_point, const Neighbours&);
+    void grow(size_t);
+    bool yield(Clock::time_point, const Neighbours&);
     void shrink(size_t to);
     Clock::time_point look{}, calm{};    // the next time to look at the system, the last time that it needed memory
+    double strain = 0, theirs = 0;       // bytes per second that passes need from the disk, and that other programs need from what is packed
+    int64_t demand = 0, met = 0;         // the bytes that passes have needed, and those until `since`
+    const Clock::time_point born = now();
     Clock::time_point ended = now();     // of the last pass
     std::chrono::seconds patience{QUIET};
     bool grown = false, busy = false;    // since then; a pass is running

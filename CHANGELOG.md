@@ -3,6 +3,12 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 3.8.3
+
+* **Quicker while you use the computer.** The model shares the memory with your browser and everything else. Until now it gave back more than a gigabyte as soon as another program needed some, and
+  waited long before it took it again. Now it looks ten times a second, gives back only what is missing, and takes what is free at once. Beside a program that works like a browser with twelve tabs, gpt-oss 20B fast
+  writes 26 tokens per second instead of 18, and Qwen4 35B 33 instead of 20. The first word comes 0.3 to 0.4 seconds sooner. [Measurements](docs/results.md#beside-a-busy-program), [how it works](docs/large.md#experts-on-demand).
+
 ## 3.8.2
 
 * **New in the list of models: gpt-oss 20B fast**, 10.5 GB in place of 11.5. On a MacBook Air with 16 GB it writes 49 tokens per second where the exact file writes 40, since nearly all of it fits into the memory. 681 of its 768 experts are those of OpenAI, bit by bit,
@@ -220,7 +226,7 @@ format with a message.
 * **Files that are longer than the conversation.** With every question go the passages that have most to do with it, and the page shows which
   ones. The model proposes more words to look for, also in the language of the file.
 * **Answers read aloud** with the voices of the computer, and the address for other programs in the panel of the engine.
-* **The models are on [Hugging Face](https://huggingface.co/dgjy)**, ready to use: Qwen4 35B, DeepSeek V4 Flash, Qwen3 30B, DeepSeek R1 8B,
+* **The models are on [Hugging Face](https://huggingface.co/zerodram)**, ready to use: Qwen4 35B, DeepSeek V4 Flash, Qwen3 30B, DeepSeek R1 8B,
   Nemotron Cascade 8B and SmolLM2.
 * The library knows two more kinds of large files. Format 8 is for the layers of DeepSeek V4: short keys that are values at the same time,
   groups of older tokens, an index that chooses among them, four mixed states, and experts by table. Format 9 is for those of Qwen4:
