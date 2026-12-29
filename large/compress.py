@@ -976,7 +976,8 @@ def compress(files, S, train, test, names, o):
 
     for i, L in Loader(files, net, range(count)):
         tick = time.time()
-        torch.cuda.reset_peak_memory_stats()
+        if dev == 'cuda':
+            torch.cuda.reset_peak_memory_stats()
         s = S.layer(i)
         L.reorder(net, S.resid, s['value'], s['hidden'])
         width, E = bits[i], len(L.M)
