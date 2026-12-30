@@ -40,7 +40,7 @@ The same questions on the same computer, one program after the other, each from 
 
 **Mac.** Unzip the app, move it to the applications and open it. The first time macOS refuses, because the app has [no paid certificate](#questions): go to System Settings → Privacy & Security and click *Open Anyway*.
 
-**Windows.** Unzip the folder and open `ZeroDRAM.exe`. The chat has a window of its own, and closing it ends the program. The first time Windows warns you, because the program has [no paid certificate](#questions): click *More info* → *Run anyway*.
+**Windows.** Unzip the folder and open `ZeroDRAM.exe`. The chat has a window of its own, and closing it ends the program. The first time Windows warns you, because [it does not know the program yet](#questions): click *More info* → *Run anyway*.
 
 **Linux.** `tar xzf ZeroDRAM-linux-*.tar.gz && ZeroDRAM/zerodram serve --open`
 
@@ -141,7 +141,7 @@ what it had understood of the document, so that nobody waits for the same docume
 **Are the answers worse than those of the original?** A little, as with every compressed model. In an exam with questions of MMLU Qwen4 35B had 76.9% right in our file and 77.7% in the original with 114 GB, Qwen3 30B 77.9% and 78.8%. gpt-oss 20B keeps its experts bit by bit.
 [Compared with other files of the same size](docs/results.md#how-close-to-the-originals).
 
-**Why does my computer warn me about the program?** Because we do not pay Apple and Microsoft for certificates. You can check where a file comes from in another way: GitHub's computers make the files for download from the public source, and certify that.
+**Why does my computer warn me about the program?** macOS does it because we do not pay Apple for a certificate. Windows does it with every new program without a signature, until [many people have downloaded it](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). If *Smart App Control* is on, Windows 11 does not open such a program at all. You can check where a file comes from in another way: GitHub's computers make the files for download from the public source, and certify that.
 `gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` shows it. Every package for Windows has been checked with Microsoft Defender before it is published. Or build the program yourself, which takes a minute.
 
 **What does it send?** Nothing, except what you ask for: the download of a model, and, if you switch on the globe below the text, the search on the internet. The search engine and the pages that it opens then see what every browser shows them. Chats stay on your computer.

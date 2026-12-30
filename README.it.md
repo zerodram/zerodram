@@ -40,7 +40,7 @@ Le stesse domande sullo stesso computer, un programma dopo l'altro, sempre parte
 
 **Mac.** Apri lo zip, sposta l'app nelle Applicazioni e aprila. La prima volta macOS la blocca, perché l'app [non ha un certificato a pagamento](#domande): vai in Impostazioni di Sistema → Privacy e sicurezza e fai clic su *Apri comunque*.
 
-**Windows.** Estrai la cartella e apri `ZeroDRAM.exe`. La chat ha una finestra tutta sua, e chiudendola il programma termina. La prima volta Windows ti avvisa, perché il programma [non ha un certificato a pagamento](#domande): fai clic su *Ulteriori informazioni* → *Esegui comunque*.
+**Windows.** Estrai la cartella e apri `ZeroDRAM.exe`. La chat ha una finestra tutta sua, e chiudendola il programma termina. La prima volta Windows ti avvisa, perché [non conosce ancora il programma](#domande): fai clic su *Ulteriori informazioni* → *Esegui comunque*.
 
 **Linux.** `tar xzf ZeroDRAM-linux-*.tar.gz && ZeroDRAM/zerodram serve --open`
 
@@ -141,7 +141,7 @@ ciò che aveva capito del documento, così nessuno aspetta due volte per lo stes
 **Le risposte sono peggiori di quelle dell'originale?** Un po', come con ogni modello compresso. In un esame con domande di MMLU Qwen4 35B ne ha azzeccate il 76,9% nel nostro file e il 77,7% nell'originale di 114 GB, Qwen3 30B il 77,9% e il 78,8%. gpt-oss 20B conserva i suoi esperti bit per bit.
 [Confronto con altri file della stessa grandezza](docs/results.md#how-close-to-the-originals).
 
-**Perché il computer mi avvisa di stare attento?** Perché non paghiamo ad Apple e Microsoft i certificati. Da dove viene un file lo puoi controllare in un altro modo: i file da scaricare li creano i computer di GitHub dal codice pubblico, e lo certificano.
+**Perché il computer mi avvisa di stare attento?** macOS lo fa perché non paghiamo ad Apple un certificato. Windows lo fa con ogni programma nuovo senza firma, finché [non l'hanno scaricato in tanti](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). Se è attivo il *Controllo intelligente delle app*, Windows 11 non apre affatto un programma così. Da dove viene un file lo puoi controllare in un altro modo: i file da scaricare li creano i computer di GitHub dal codice pubblico, e lo certificano.
 `gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` lo mostra. Ogni pacchetto per Windows viene controllato con Microsoft Defender prima di essere pubblicato. Oppure costruisci il programma da te: ci vuole un minuto.
 
 **Che cosa invia?** Niente, tranne ciò che chiedi tu: il download di un modello e, se accendi il mappamondo sotto il testo, la ricerca su internet. Il motore di ricerca e le pagine che apre vedono allora quello che mostra loro ogni browser. Le chat restano sul computer.
