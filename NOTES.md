@@ -1234,4 +1234,17 @@ Our trellis weights as bit planes: weight `t(2y+1) = t·Σ 2^p s_p` with `s_p = 
 
 - Cold it is slower than NEON, because the memory feeds one cluster with at most 74 GB/s. Hot, where the watts decide (6 W without a fan), it does a third more work for the same heat.
 - **The slow cores are twelve times as thrifty as the fast ones** for these products. They get a fifth of the speed. What a long answer needs is the best mix: the unit on one fast core and NEON on the slow ones, perhaps .25 J instead of .435.
-- Still to be measured: all 281 matrices and the experts, both clusters together, and why a whole pass on the slow cores took .23 J when its products need .036.
+- **Both clusters together** (`both.cpp`, `powerboth.sh`; from the battery, 10:00): threads with the unit take panels from the front of a matrix, those with NEON from its end.
+
+| who computes | passes a second | whole computer | J a pass, without the rest of the Mac |
+| --- | --- | --- | --- |
+| unit, one thread, class of a waiting user | 39.8 | 13.2 W | .308 |
+| NEON, six threads in the class of the background | 15.4 | 2.3 W | .082 |
+| both | 49.2 | 14.5 W | .274 |
+| two threads with the unit and the six | 55.4 | 16.3 W | .276 |
+| the unit and six threads of the class of long tasks | 59.6 | 22.9 W | .368 |
+| NEON, ten threads, class of long tasks / of a waiting user | 71.6 / 71.5 | 30.6 / 31.5 W | .413 / .426 |
+
+- **Where a whole pass on the slow cores loses** (`v410/slow`): 7.7 passes a second with six threads, 7.0 with ten, .15 to .18 J; 810 million cycles at 1.04 GHz, of which the products need about 535. At full power 26% of the time of all threads is waiting for the next job (`sample`), at 27 ms a pass.
+- **Not taken.** In a long answer the Mac gives away about 12.6 W more than when it rests. For the dense products that is 37 passes a second with what we have (a mix of the background and full power) and 47 with the unit, so a quarter more; they are not half of the energy of a pass. That leaves about 10% in an answer of 1,500 words,
+  and it would cost 1.2 GB of memory for a second copy of these matrices, which the experts need more. It could pay for a model without experts, like Muse Glimmer: there the products are nearly everything, and only one of the two layouts has to be in memory if all threads use the unit or none does.

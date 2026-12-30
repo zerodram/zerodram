@@ -29,5 +29,7 @@ only
   for cpu in ""; do echo "wanted: ${cpu:-the best}"; ZERODRAM_CPU=$cpu; if [ -n "$cpu" ]; then export ZERODRAM_CPU; else unset ZERODRAM_CPU; fi; $B/probe $W/first-1.zdram 1 || true; done; unset ZERODRAM_CPU
   python3 $L/muse/why.py $W/muse.zdram $W/texts.npz; }
 [ -f $W/exam.jsonl ] || { step exam; rm -f $W/exam.tmp; SHORT=1 bash $L/exam.sh $W/muse.zdram $W/exam.tmp && mv $W/exam.tmp $W/exam.jsonl; keep exam.jsonl; }  # one or two words per second with two cores: two hours
+[ -z "$KEEP" ] || ! signed || { step "places of their own"; bash $L/own.sh || echo "that did not work"; }
+[ -n "$SIEVE" ] || { step "without a quick choice: the program makes it from the first words that the model writes"; exit 0; }
 [ -f $W/muse.sieve ] || { step sieve; python3 $L/words.py $W/texts.npz $W/muse.i32; python3 sieve.py $W/muse.zdram $W/new.sieve $W/muse.i32 --states 20000 && mv $W/new.sieve $W/muse.sieve; echo 'made with right states' > $W/right.txt; keep muse.sieve right.txt; }
 wait; step done; ls -l $W/muse.{zdram,scout,sieve}; sha256sum $W/muse.{zdram,scout,sieve}
