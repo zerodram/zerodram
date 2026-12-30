@@ -1,4 +1,4 @@
-// Names of files and what somebody types are UTF-8, and paths may be long.
+// Names of files and what somebody types are UTF-8, paths may be long, and windows are sharp.
 1 24 "zerodram.manifest"
 1 ICON "zerodram.ico"
 #include "version.h" // build.sh writes it

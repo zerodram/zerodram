@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-SIZES = 16, 20, 24, 32, 40, 48, 64, 256
+SIZES = 16, 20, 24, 32, 40, 48, 64, 128, 160, 192, 256
 MORE = 8  # points per pixel and direction
 
 
@@ -45,7 +45,7 @@ def bitmap(p):  # from the last row to the first, then a mask that nobody needs
 
 
 if __name__ == '__main__':
-    pictures = [(png if n == 256 else bitmap)(drawn(n)) for n in SIZES]
+    pictures = [(png if n > 64 else bitmap)(drawn(n)) for n in SIZES]
     at, head = 6 + 16 * len(SIZES), struct.pack('<3H', 0, 1, len(SIZES))
     for n, p in zip(SIZES, pictures):
         head += struct.pack('<4B2H2I', n % 256, n % 256, 0, 0, 1, 32, len(p), at)

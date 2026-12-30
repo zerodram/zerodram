@@ -39,7 +39,7 @@ if [[ $(uname) = Darwin ]]; then
     fi
 elif [[ $windows ]]; then # MSYS2 with clang, everything in one file
     flags+=("${posix[@]}")
-    kind=(-shared) ext=dll link=(-static -lws2_32 -lpsapi -lshell32 -lole32) end=.exe
+    kind=(-shared) ext=dll link=(-static -lws2_32 -lpsapi -lshell32 -lole32 -lgdi32) end=.exe
     wide=("${base[@]}") matrix=("${base[@]}")
 else
     kind=(-shared -Wl,-soname,libzerodram.so) ext=so link=(-ldl)

@@ -67,15 +67,8 @@ jobs:
           cp ../../{LICENSE,NOTICE,README.md,README.it.md} .
         shell: msys2 {0}
       - run: ./made/ZeroDRAM/terminal/zerodram.exe version && Compress-Archive made/ZeroDRAM ZeroDRAM-windows.zip
-      - run: ./tests/windows/scan.ps1 ZeroDRAM-windows.zip made/ZeroDRAM/ZeroDRAM.exe made/ZeroDRAM/terminal/zerodram.exe made/ZeroDRAM/terminal/zerodram-reader.exe
       - run: ./tests/windows/window.ps1 made/ZeroDRAM
-      - run: | # the script that installs it, with this file, where scripts may not run
-          mkdir there | Out-Null; Copy-Item ZeroDRAM-windows.zip, install.ps1 there
-          "$((Get-FileHash ZeroDRAM-windows.zip).Hash.ToLower())  ZeroDRAM-windows.zip" | Set-Content there/SHA256SUMS
-          Start-Process python '-m http.server 8123 -d there'; Start-Sleep 3
-          $env:ZERODRAM_FROM = 'http://127.0.0.1:8123'; $env:ZERODRAM_APPS = "$PWD\apps"
-          powershell -NoProfile -ExecutionPolicy Restricted -Command 'irm http://127.0.0.1:8123/install.ps1 | iex'
-          apps/ZeroDRAM/terminal/zerodram.exe version
+      - run: ./tests/windows/install.ps1 ZeroDRAM-windows.zip
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: ZeroDRAM-windows.zip
@@ -83,3 +76,15 @@ jobs:
         with:
           name: windows
           path: ZeroDRAM-windows.zip
+  scan: # Microsoft Defender looks at the package, on a Windows for everybody, as those for servers leave out most of it
+    needs: windows
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows
+      - run: |
+          Expand-Archive ZeroDRAM-windows.zip made
+          ./tests/windows/scan.ps1 ZeroDRAM-windows.zip made/ZeroDRAM/ZeroDRAM.exe made/ZeroDRAM/terminal/zerodram.exe made/ZeroDRAM/terminal/zerodram-reader.exe

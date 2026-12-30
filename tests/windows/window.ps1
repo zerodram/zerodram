@@ -1,5 +1,5 @@
 # Opens ZeroDRAM.exe as the Explorer does, and looks at what somebody sees: tests/windows/window.ps1 FOLDER [PICTURES]
-# With a model in the folder of the models the program has to open it by itself and to answer.
+# -question: there is one model in the folder of the models, so the page has to open it, and it has to answer
 param([string]$folder = 'made/ZeroDRAM', [string]$pictures = 'pictures', [switch]$question)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $pictures | Out-Null
@@ -14,7 +14,6 @@ public static class Screen2 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr w, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint p);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
     public struct Window { public IntPtr Handle; public string Title, Kind; public uint Process; }
     public static List<Window> All() {
         var o = new List<Window>();
@@ -49,9 +48,13 @@ $exe = (Resolve-Path "$folder/ZeroDRAM.exe").Path
 $shell = New-Object -ComObject Shell.Application
 $before = @([Screen2]::All() | ForEach-Object { $_.Handle })
 
-'-- opened'
+'-- opened, twice, since somebody cannot wait'
+$icon = { @([Screen2]::All() | Where-Object { $_.Kind -eq 'Static' -and $_.Title -eq 'ZeroDRAM' }).Count }
 $shell.ShellExecute($exe)
-$t = After 60 { (& $chats).Count }; Check ($t -ge 0) "its window is there after $t s"
+$t = After 5 $icon; Check ($t -ge 0) "its icon is there after $t s"; Shot 'icon'
+$shell.ShellExecute($exe)
+$t = After 60 { (& $chats).Count }; Check ($t -ge 0) "its window is there $t s later"
+$t = After 5 { -not (& $icon) }; Check ($t -ge 0) 'the icon has gone'
 $t = After 60 { (curl.exe -s -o NUL -w '%{http_code}' $page) -eq '200' }; Check ($t -ge 0) "the page answers $t s later"
 Start-Sleep 6; Shot 'window'
 [Screen2]::All() | Where-Object { $before -notcontains $_.Handle } | ForEach-Object { "       new: $($_.Title) | $($_.Kind) | $((Get-Process -Id $_.Process).Name)" }
@@ -65,16 +68,24 @@ Check ((& $chats).Count -eq 1) 'and has one window'
 if ($question) {
     '-- a question'
     $t = After 120 { (curl.exe -s "$page/engine" | ConvertFrom-Json).model }; Check ($t -ge 0) "the model is open after $t s"
-    Start-Sleep 3; $w = (& $chats)[0]; [Screen2]::SetForegroundWindow($w.Handle) | Out-Null; Start-Sleep 1
-    [System.Windows.Forms.SendKeys]::SendWait('What is the capital of Italy? One word.{ENTER}')
-    $t = After 120 { (curl.exe -s "$page/engine" | ConvertFrom-Json).work.tokens -gt 20 }; Check ($t -ge 0) "it writes after $t s"
-    Start-Sleep 30; Shot 'answer'
+    Shot 'model'
+    '{"messages":[{"role":"user","content":"What is the capital of Italy? One word."}],"max_tokens":300,"stream":false}' | Set-Content question.json
+    $a = curl.exe -s -H 'Content-Type: application/json' -d '@question.json' "$page/v1/chat/completions" | ConvertFrom-Json
+    Check ($a.choices[0].message.content -match 'Rome') "the answer is $($a.choices[0].message.content)"
 }
 
 '-- closed'
-foreach ($w in & $chats) { [Screen2]::PostMessage($w.Handle, 16, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+function Close-Chat { foreach ($w in & $chats) { [Screen2]::PostMessage($w.Handle, 16, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } }
+Close-Chat
 $t = After 30 { -not (& $programs).Count }; Check ($t -ge 0) "the program has ended $t s after its window"
 Shot 'closed'
-Get-Process msedge -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object { "       $($_.Count) processes of the browser are left" }
+
+'-- opened, closed, and opened at once again'
+$shell.ShellExecute($exe); $t = After 60 { (& $chats).Count }; Check ($t -ge 0) "its window is there after $t s"
+Start-Sleep 2; Close-Chat; After 5 { -not (& $chats).Count } | Out-Null
+$shell.ShellExecute($exe); $t = After 60 { (& $chats).Count }; Check ($t -ge 0) "and again after $t s"
+Start-Sleep 5; Shot 'again'
+Check ((& $programs).Count -eq 1 -and (& $chats).Count -eq 1 -and (curl.exe -s -o NUL -w '%{http_code}' $page) -eq '200') 'it runs once, and the page answers'
+Close-Chat; $t = After 30 { -not (& $programs).Count }; Check ($t -ge 0) "the program has ended $t s after its window"
 if ($script:bad) { "$($script:bad) things are wrong"; exit 1 }
 exit 0

@@ -63,7 +63,8 @@ static HANDLE start(const std::string& page) {
     std::wstring folder = wide(home);
     std::replace(folder.begin(), folder.end(), L'/', L'\\');
     const std::wstring with = L"--app=" + wide(page) + L" --user-data-dir=\"" + folder +
-                              L"\" --no-first-run --no-default-browser-check --disable-background-mode --disable-component-update --disable-sync --disable-extensions";
+                              L"\" --no-first-run --no-default-browser-check --disable-search-engine-choice-screen --edge-skip-compat-layer-relaunch"
+                              L" --disable-background-mode --disable-component-update --disable-sync --disable-extensions";
     for (const wchar_t* const browser : {L"msedge.exe", L"chrome.exe"}) {
         SHELLEXECUTEINFOW s{};
         s.cbSize = sizeof s;
@@ -77,6 +78,51 @@ static HANDLE start(const std::string& page) {
     return nullptr;
 }
 
+// The icon in the middle of the screen, until the chat has its window: a browser can need some seconds the first time.
+struct Icon {
+    HWND window;
+
+    Icon() {
+        const int size = MulDiv(128, int(GetDpiForSystem()), 96);
+        window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"ZeroDRAM", WS_POPUP, 0, 0, size, size, nullptr, nullptr, nullptr, nullptr);
+        BITMAPINFO of{};
+        of.bmiHeader.biSize = sizeof of.bmiHeader;
+        of.bmiHeader.biWidth = size;
+        of.bmiHeader.biHeight = -size;
+        of.bmiHeader.biPlanes = 1;
+        of.bmiHeader.biBitCount = 32;
+        void* pixels;
+        const HDC paper = CreateCompatibleDC(nullptr);
+        const HBITMAP picture = CreateDIBSection(paper, &of, DIB_RGB_COLORS, &pixels, nullptr, 0);
+        const HGDIOBJ before = SelectObject(paper, picture);
+        const auto icon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
+        DrawIconEx(paper, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL);
+        POINT at{(GetSystemMetrics(SM_CXSCREEN) - size) / 2, (GetSystemMetrics(SM_CYSCREEN) - size) / 2}, corner{};
+        SIZE all{size, size};
+        BLENDFUNCTION how{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        if (icon && UpdateLayeredWindow(window, nullptr, &at, &all, paper, &corner, 0, &how, ULW_ALPHA)) ShowWindow(window, SW_SHOWNOACTIVATE);
+        SelectObject(paper, before);
+        DeleteObject(picture);
+        DeleteDC(paper);
+        DestroyIcon(icon);
+    }
+    Icon(const Icon&) = delete;
+    ~Icon() { hide(); }
+
+    void hide() {
+        if (window) DestroyWindow(window);
+        window = nullptr;
+    }
+    static void wait(DWORD ms) { // and lets the system talk to the window meanwhile
+        for (const ULONGLONG until = GetTickCount64() + ms; MsgWaitForMultipleObjects(0, nullptr, FALSE, ms, QS_ALLINPUT) == WAIT_OBJECT_0;) {
+            for (MSG m; PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE);) DispatchMessageW(&m);
+            const ULONGLONG now = GetTickCount64();
+            if (now >= until) return;
+            ms = DWORD(until - now);
+        }
+    }
+};
+
 static void (*end)() = nullptr;
 
 void when_closed(void (*f)()) { end = f; }
@@ -84,19 +130,21 @@ void when_closed(void (*f)()) { end = f; }
 void show(const std::string& page) {
     std::thread([page] {
         CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // some browsers are started that way
+        Icon icon;
         if (const HANDLE browser = start(page)) {
             Windows w;
             w.process = GetProcessId(browser);
             bool seen = false;
-            for (int i = 0, gone = 0; seen || i < 300; i++, Sleep(200)) {
+            for (int i = 0, gone = 0; seen || i < 300; i++, Icon::wait(200)) {
                 if (w.process && WaitForSingleObject(browser, 0) == WAIT_OBJECT_0) w.process = 0;
                 w.look();
-                seen |= !w.all.empty();
+                if (!w.all.empty()) seen = true, icon.hide();
                 gone = w.all.empty() ? gone + 1 : 0;
                 if (seen && gone > 4) return end();
             }
         } else
             ShellExecuteW(nullptr, L"open", wide(page).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        icon.hide();
         const std::wstring at = wide(page);
         say((L"ZeroDRAM is running, and the chat is in your browser: " + at + L"\n\nClose this window to end the program.").c_str(),
             (L"ZeroDRAM è in funzione e la chat è nel browser: " + at + L"\n\nChiudi questa finestra per terminare il programma.").c_str(), MB_ICONINFORMATION);
@@ -105,18 +153,20 @@ void show(const std::string& page) {
 }
 
 bool alone(int port, const std::string& page) {
-    CreateMutexW(nullptr, FALSE, L"Local\\ZeroDRAM.window"); // the system gives it back at the end
-    if (GetLastError() != ERROR_ALREADY_EXISTS && !port_in_use(port)) return true;
-    for (int i = 0; i < 100 && !port_in_use(port); i++) Sleep(200); // it is just starting
+    const HANDLE one = CreateMutexW(nullptr, FALSE, L"Local\\ZeroDRAM.window"); // whoever has it is the program. The system takes it back at the end
     Windows w;
-    w.look();
-    if (w.all.empty()) {
-        if (const HANDLE browser = start(page)) CloseHandle(browser);
-        else ShellExecuteW(nullptr, L"open", wide(page).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    } else {
-        if (IsIconic(w.all[0])) ShowWindow(w.all[0], SW_RESTORE);
-        SetForegroundWindow(w.all[0]);
+    for (int i = 0; WaitForSingleObject(one, 200) == WAIT_TIMEOUT; i++) { // the other one runs, is just starting, or ending
+        w.look();
+        if (!w.all.empty()) {
+            if (IsIconic(w.all[0])) ShowWindow(w.all[0], SW_RESTORE);
+            SetForegroundWindow(w.all[0]);
+            return false;
+        }
+        if (i > (port_in_use(port) ? 50 : 300)) break; // its page is somewhere else, or it hangs
     }
+    if (!port_in_use(port)) return true;
+    if (const HANDLE browser = start(page)) CloseHandle(browser);
+    else ShellExecuteW(nullptr, L"open", wide(page).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     return false;
 }
 } // namespace zd
