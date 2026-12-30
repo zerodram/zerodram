@@ -170,7 +170,7 @@ class Qwen:
             e, b = cum.exp()[..., None], beta[:, :, t, None]
             lower = b * (many(K @ K.mT) * fade).tril(-1)
             K, qk, Q = many(K), many(Q @ K.mT), many(Q)
-            d = torch.linalg.solve_triangular(eye + lower, b * (val[:, :, t] - e * (K @ S)), upper=False, unitriangular=True)
+            d = torch.linalg.solve_triangular(eye[:len(fade[0, 0]), :len(fade[0, 0])] + lower, b * (val[:, :, t] - e * (K @ S)), upper=False, unitriangular=True)
             out.append(e * (Q @ S) + (qk * fade) @ d)
             last = cum[..., -1:, None]
             S = last.exp() * S + (K * (last - cum[..., None]).exp()).mT @ d
