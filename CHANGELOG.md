@@ -6,7 +6,7 @@ format with a message.
 ## 4.0.0
 
 * **Runs on Windows**, with a program to double-click: the same engine, and the same chat in the browser. PDF files, scanned pages and pictures are read with what Windows 10 and 11 have inside. On GitHub's computers with 16 GB of memory and 4 threads
-  gpt-oss 20B fast writes 19 tokens per second there, and Qwen4 35B 10. [All measurements](docs/results.md#windows-and-linux)
+  gpt-oss 20B fast writes 18 to 23 tokens per second there, and Qwen4 35B 10. [All measurements](docs/results.md#windows-and-linux)
 * **Opens GGUF files as they are.** Whoever has gpt-oss, Qwen3 30B or Coder, or a Qwen3 without experts for llama.cpp or LM Studio can use the same file here: `zerodram chat MODEL.gguf`, or *Open a GGUF file* in the
   app. Nothing is converted or copied, and the memory limit works as with our own files. [Which files, how fast, and how it works](docs/gguf.md).
 * **Makes documents.** Ask for a Word document, an Excel table, a presentation or a PDF, and there is a file below the answer. Every other answer can be saved like this, too. Formulas stay formulas. [More](docs/server.md#documents)

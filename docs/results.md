@@ -38,24 +38,67 @@ later should measure again.
 
 ## Windows and Linux
 
-Anyone can repeat these measurements: `bench/github.sh` loads the programs and the models, measures one program after the other and prints the tables. It ran on the free computers that GitHub gives to public
-projects, virtual machines with four threads of a server and 16 GB of memory
-([gpt-oss on Windows](../results/raw/github-windows-gpt-oss-v4.0.0.jsonl), [on Linux](../results/raw/github-linux-gpt-oss-v4.0.0.jsonl),
-[Qwen4 on Windows](../results/raw/github-windows-qwen4-v4.0.0.jsonl), [on Linux](../results/raw/github-linux-qwen4-v4.0.0.jsonl)). Six questions, 100 tokens for each answer, a pause before each, and
-the median of all. *Taken* is by how much the free memory of the computer fell. *Program* is the largest memory of the program itself, without the pages of a mapped file.
+Anyone can repeat these measurements: `bench/github.sh` loads the programs and the models, measures one program after the other and prints the tables, and the workflow [`measure`](../.github/workflows/measure.yml) does that on the free computers that GitHub gives to public
+projects. These are virtual machines with four threads of a server and 16 GB of memory. Six questions, up to 100 tokens for each answer, the median of all, and the lowest and the highest speed of an answer in parentheses. The columns mean the same as [above](#compared-with-other-programs), but the limits are those that each
+program chooses. Raw results: gpt-oss on [Windows](../results/raw/github-windows-gpt-oss-v4.0.0.jsonl) and [Linux](../results/raw/github-linux-gpt-oss-v4.0.0.jsonl), Qwen4 on [Windows](../results/raw/github-windows-qwen4-v4.0.0.jsonl) and [Linux](../results/raw/github-linux-qwen4-v4.0.0.jsonl).
 
-{{GITHUB}}
+| **gpt-oss 20B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| *Windows, AMD EPYC 9V45* | | | | | | |
+| **ZeroDRAM, our file** | **23 (18 to 24)** | 0.3 | 15.8 | 10.4 | 10.2 | 17 |
+| **ZeroDRAM, GGUF** | **13 (10 to 13)** | 0.9 | 20.5 | 11.7 | 10.4 | 18 |
+| llama.cpp | 14 (12 to 14) | 1.0 | 83.5 | 17.2 | 10.8 | 0 |
+| llama.cpp, --no-repack | 11 | 1.2 | 28.7 | 11.8 | 0.6 | 0 |
+| *Linux, AMD EPYC 7763* | | | | | | |
+| **ZeroDRAM, our file** | **12 (9.9 to 13)** | 0.8 | 21.2 | 12.0 | 10.1 | 19 |
+| **ZeroDRAM, GGUF** | **7.8 (7.3 to 8.0)** | 1.7 | 28.4 | 13.3 | 10.3 | 22 |
+| llama.cpp | 8.9 (8.7 to 9.2) | 1.6 | 65.5 | 17.3 | 10.6 | 27 |
+| llama.cpp, --no-repack | 8.1 (7.9 to 8.2) | 1.9 | 36.6 | 12.5 | 0.4 | 21 |
+| *Linux, AMD EPYC 7763, with 8 GB* | | | | | | |
+| **ZeroDRAM, our file** | **10 (5.5 to 12)** | 2.0 | 21.5 | 8.5 | 7.4 | 59 |
+| **ZeroDRAM, GGUF** | **3.4 (1.5 to 4.7)** | 7.8 | 26.8 | 8.6 | 5.4 | 192 |
+| llama.cpp | Linux stopped it | | | | | |
+| llama.cpp, --no-repack | 5.0 (3.1 to 5.7) | 5.3 | 56.2 | 8.6 | 0.4 | 106 |
+
+| **Qwen4 35B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| *Windows, AMD EPYC 7763* | | | | | | |
+| **ZeroDRAM, our file** | **9.9 (7.1 to 11)** | 3.2 | 16.9 | 13.3 | 12.9 | 22 |
+| **ZeroDRAM, our file, limit of 4 GB** | **8.3 (6.3 to 8.8)** | 3.7 | 18.0 | 4.6 | 3.7 | 174 |
+| llama.cpp | 5.8 (5.8 to 5.9) | 2.1 | 37.3 | 12.2 | 3.0 | 0 |
+| llama.cpp, --no-repack | 5.9 (5.7 to 6.0) | 2.1 | 37.0 | 11.9 | 2.5 | 0 |
+| *Linux, Intel Xeon 6975P-C* | | | | | | |
+| **ZeroDRAM, our file** | **16 (7.5 to 17)** | 1.4 | 13.5 | 14.7 | 14.1 | 25 |
+| **ZeroDRAM, our file, limit of 4 GB** | **4.3 (3.9 to 5.0)** | 8.1 | 12.7 | 4.7 | 3.7 | 153 |
+| llama.cpp | 5.5 (5.4 to 5.5) | 1.6 | 28.9 | 15.7 | 3.4 | 21 |
+| llama.cpp, --no-repack | 4.6 | 1.6 | 29.0 | 14.2 | 1.8 | 21 |
+| *Linux, Intel Xeon 6975P-C, with 8 GB* | | | | | | |
+| **ZeroDRAM, our file** | **13 (9.5 to 14)** | 3.9 | 13.5 | 8.2 | 7.2 | 56 |
+| llama.cpp | 4.8 (4.4 to 5.1) | 2.6 | 36.9 | 8.6 | 3.4 | 69 |
+| llama.cpp, --no-repack | 4.1 (3.8 to 4.4) | 2.9 | 35.3 | 8.5 | 1.8 | 68 |
 
 * llama.cpp is build b13797 of December 29 with its own settings and a context of 8,192 tokens. `--no-repack` keeps it from making its own copy of the weights of the experts.
-* It has no file of Qwen4 of our size and kind, so it got the one that has about as many bits for each weight, `UD-IQ2_XXS` by Unsloth. With gpt-oss it has the original weights, the same as in the row *GGUF*.
-* "With 8 GB" is the same computer, but Linux gives the program 8 GB and no swap, as a computer of that size would. llama.cpp was stopped by Linux when it made its copy.
-* These computers are shared, and their disks are slow: between 290 and 420 MB per second, a tenth of that of a MacBook. That is why the first answer of all takes so long. A PC of your own with an NVMe disk is
-  quicker, above all with a small limit.
+* It has no file of Qwen4 of our size and kind, so it got the one that has about as many bits for each weight, `UD-IQ2_XXS` by Unsloth. With gpt-oss it has the file of the row *GGUF*. *Our file* is `gpt-oss-20b-fast.zdram` and `qwen4-35b.zdram`.
+* *With 8 GB* is the same computer, but Linux gives the program 8 GB and no swap, as a computer of that size would. llama.cpp was stopped by Linux when it made its copy of the weights of gpt-oss.
+* Windows does not say how much it reads for a program that touches the pages of a mapped file, so there is a 0 for llama.cpp.
+* These computers are shared with others, and GitHub gives another processor every time, so compare only the rows below one computer. On Linux the disk reads up to 2 GB per second at first and about 0.6 for long. A small limit costs more there than on a PC with an SSD of its own, and all first answers take long.
 
-**The same on a small Mac.** GitHub also has virtual Macs with three cores of an M1 and 7.5 GB of memory, with a disk that reads 1.3 GB per second
-([Qwen4](../results/raw/github-macos-qwen4-v4.0.0.jsonl)):
+**A small Mac.** GitHub also has virtual Macs with three cores of an M1 and 7.5 GB of memory. Their disk reads 0.9 to 1.3 GB per second. The cache for experts of llama.cpp has 1.5 GB here
+([Qwen4](../results/raw/github-macos-qwen4-v4.0.0.jsonl), [gpt-oss](../results/raw/github-macos-gpt-oss-v4.0.0.jsonl)):
 
-{{SMALLMAC}}
+| **Qwen4 35B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM, our file** | **5.9 (4.0 to 12)** | 4.2 | 8.4 | 4.4 | 1.9 | 160 |
+| **ZeroDRAM, our file, limit of 4 GB** | **4.2 (2.2 to 5.7)** | 5.1 | 9.6 | 4.1 | 1.8 | 169 |
+| llama.cpp | 1.0 (0.4 to 1.1) | 22.8 | 104.0 | 4.8 | 3.5 | 111 |
+| llama.cpp, cache for experts | 0.2 (0.1 to 0.8) | 33.1 | 58.7 | 5.0 | 3.4 | 1192 |
+
+| **gpt-oss 20B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM, our file** | **5.0 (1.8 to 7.2)** | 2.9 | 15.9 | 4.6 | 0.9 | 293 |
+| **ZeroDRAM, GGUF** | **1.9 (1.3 to 2.4)** | 4.0 | 10.6 | 4.7 | 0.1 | 392 |
+| llama.cpp | stopped: the system had to swap more than 4 GB | | | | | |
+| llama.cpp, cache for experts | 0.2 (0.2 to 0.3) | 71.7 | 139.1 | 5.2 | 3.5 | 1102 |
 
 **Exact files.** The workflow `.github/workflows/weights.yml` makes the exact 135M files on new virtual machines of GitHub
 ([parts of the log](../results/raw/linux-v1.1.0.txt), Ubuntu 24.04 with four cores of a Neoverse V3).
