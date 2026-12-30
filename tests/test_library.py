@@ -248,6 +248,8 @@ class Library(unittest.TestCase):
         p, state, until = self.serve(), self.state, self.until
         all = self.get('/library')
         self.assertEqual(Path(all['folder']), self.models)
+        self.assertFalse(self.models.exists())  # not before the first download, but its disk is known already
+        self.assertGreater(all['free'], 0)
         self.assertEqual({m['state'] for m in all['models']}, {'none'})
         self.assertEqual(all['models'][0]['en'], '"quoted"')
         self.assertIsNone(self.get('/engine')['model'])

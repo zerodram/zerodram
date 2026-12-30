@@ -28,9 +28,15 @@ int64_t size_of(const std::string& path) {
     return stat(path.c_str(), &s) || !S_ISREG(s.st_mode) ? -1 : int64_t(s.st_size);
 }
 
-int64_t free_bytes(const std::string& folder) {
+// Of the disk where the folder is, or will be: before the first download there is none.
+int64_t free_bytes(std::string folder) {
     struct statvfs s;
-    return statvfs(folder.c_str(), &s) ? -1 : int64_t(s.f_bavail) * int64_t(s.f_frsize);
+    while (statvfs(folder.c_str(), &s)) {
+        const size_t at = folder.rfind('/');
+        if (errno != ENOENT || at == folder.npos || folder.size() < 2) return -1;
+        folder.resize(std::max<size_t>(at, 1));
+    }
+    return int64_t(s.f_bavail) * int64_t(s.f_frsize);
 }
 
 void make_folder(const std::string& path) {
