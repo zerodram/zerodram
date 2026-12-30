@@ -778,11 +778,17 @@ class Page(unittest.TestCase):
 const parts = [{text: 'Ecco:\n\n```python\ndef add(a, b):\n    return a + b\n```\n\nE in JavaScript:\n\n```js\nconst add = (a, b) => a + b;\n```\n\n```run python\nprint(add(2, 3))\n```'},
   {text: 'Corretto:\n\n~~~py\ndef add(a, b):\n    return b + a\n~~~\n\n```text\nnot a program\n```'}];
 console.log(JSON.stringify([theirs(parts, true), theirs(parts, false), theirs([{text: 'nothing'}], true),
-  ['progetto.zip', 'dati.tar.gz', 'run.sh', 'setup.exe', 'Tool.app', 'calc.py', 'a.command'].map(filename), ["x = input('> ')", '# input()', 'print(1)'].map(s => ASKING.test(s))]));
+  ['progetto.zip', 'dati.tar.gz', 'run.sh', 'setup.exe', 'Tool.app', 'calc.py', 'a.command'].map(filename), ["x = input('> ')", '# input()', 'print(1)'].map(s => ASKING.test(s)),
+  ['Crea un piccolo progetto Python con main.py, utils.py e README.md e dammelo come file zip', 'Comprimi questi file in un archivio', 'Make a zip with these three files', "Cos'è un file zip?", 'Come faccio a comprimere un file?', 'Riassumi il documento', 'Il CAP è nel file'].map(zipped), ['Scrivi un piccolo sito con index.html, style.css e script.js e dammelo in uno zip', 'Fammi un sito per la mia pizzeria'].map(builds),
+  ["Ecco:\n\n```run python\nreadme = \x27\x27\x27# Progetto\n\n```bash\npython main.py\n```\n\x27\x27\x27\nprint(len(readme))  # \x27\x27\x27\n```\n\nFatto.", '```run python\nprint(1)\n```', "```run\nconsole.log('a')\n```\nx", "```run python\nx = \x27\x27\x27\n```", 'no program'].map(s => [runblock(s)?.[1] ?? null, runblock(s)?.index ?? null, unrun(s)])]));
 ''', None, True)
         self.assertEqual(got[:3], [['def add(a, b):\n    return a + b\n', 'def add(a, b):\n    return b + a\n'], ['const add = (a, b) => a + b;\n'], []])
         self.assertEqual(got[3], ['progetto.zip', 'dati.tar.gz', 'run.sh.txt', 'setup.exe.txt', 'Tool.app.txt', 'calc.py', 'a.command.txt'])  # archives keep their names, programs do not
         self.assertEqual(got[4], [True, False, False])  # a program that waits for somebody to type
+        self.assertEqual(got[5], [True, True, True, False, False, False, False])  # who wants a zip gets it from a program
+        self.assertEqual(got[6], [False, True])  # a site in a zip is packed by a program
+        self.assertEqual(got[7], [["readme = '''# Progetto\n\n```bash\npython main.py\n```\n'''\nprint(len(readme))  # '''\n", 7, 'Ecco:\n\n\nFatto.'],  # a README in it
+                                  ['print(1)\n', 0, ''], ["console.log('a')\n", 0, 'x'], [None, None, "```run python\nx = '''\n```"], [None, None, 'no program']])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_python(self):

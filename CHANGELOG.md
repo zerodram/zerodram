@@ -9,8 +9,11 @@ format with a message.
   error or the same program comes back, and a program that waits for somebody to type counts as a program for you: the model writes it in an ordinary block of code, for you to run.
 * **The model tries its own programs.** When you ask for a program, such as a calculator, a game or a tool, the model writes it for you and then runs its functions once with a few examples in its closed place, so it sees whether
   they work before it finishes the answer. The program that tries knows what the blocks of the answer define.
-* **Files from programs.** A program in Python can write files with `open()`: they come to you with one click, and a folder of them as a `.zip`. `saveFile('project.zip', {'main.py': …, 'README.md': …})` makes the archive of a whole
-  project, and any other kind of file can be given as text or bytes, so the model can pack, convert and compress files with the standard library of Python.
+* **Files from programs.** A program in Python can write files with `open()`: they come to you with one click, and a folder of them as a `.zip`. Ask for a project "as a zip" and you get the archive. `saveFile('project.zip', {'main.py': …, 'README.md': …})` makes the archive of a whole
+  project, and any other kind of file can be given as text or bytes, so the model can pack, convert and compress files with the standard library of Python. The files that you attach are in the folder of
+  the program as they came, archives, documents and pictures too, up to 50 MB in all.
+* A program in Python that holds a text with blocks of code, such as the README of a project, is no longer cut at the first line with three backticks.
+* An answer that stops in the middle of its program goes on from there. A site that you want "in a zip" comes as an archive of its files.
 * **No thinking before the answer, for now.** Models went round in circles in their thoughts. Until they can do better, nobody turns thoughts on, and the button and the setting are gone. Models that always think, such as
   gpt-oss, think briefly, and the engine ends their thoughts as soon as they repeat themselves.
 

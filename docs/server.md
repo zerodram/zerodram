@@ -302,12 +302,15 @@ checksums that it knows, keeps them in a folder `.python-314.0.8` beside the mod
 Python begins about a second later than one in JavaScript. Code blocks in Python in an answer get the button *Run* as well.
 
 **Programs for you.** When you ask for a program of your own, a calculator, a game or a tool, the model writes it in an ordinary block of code, for you to run. Then it tries its functions once with a few examples, in a
-program of its own that knows what the blocks of the answer define, and it finishes the answer after it has seen the result. A program in that closed place cannot wait for somebody to type, so `input()` gets nothing
-there, and the model is told that such a program is for you. If the same error or the same program comes back, no more programs run for that question: the model finishes with what it knows.
+program of its own that knows what the blocks of the answer define, and it finishes the answer after it has seen the result. A program in that closed place cannot wait for somebody to type: one that calls
+`input()` does not run there, it becomes an ordinary block for you, and the model is told so. If the same error or the same program comes back, no more programs run for that question: the model finishes with
+what it knows. Who asks for a project "as a zip" gets the archive from a program, and the model is reminded of it until it is there.
 
 **Files from programs.** `saveFile(name, content)` gives you a file: rows or `{sheet: rows}` for `.xlsx` and `.csv`, Markdown for `.docx`, `.pptx` and `.pdf`, `{path: text}` for the `.zip` of a project, and text or bytes
 for any other kind. A program in Python can also just write files with `open()`: those in its folder come to you one by one, and a folder below it as a `.zip`. So with the standard library of Python a model can pack and
-compress (`zipfile`, `tarfile`, `gzip`, `bz2`, `lzma`) and convert (`csv`, `json`, `xml`, `sqlite3`) whatever you attach.
+compress (`zipfile`, `tarfile`, `gzip`, `bz2`, `lzma`) and convert (`csv`, `json`, `xml`, `sqlite3`) whatever you attach. The files that you attach are in the
+folder of a program in Python as they came, up to 50 MB in all, so `open(name, 'rb')` reads an archive, a document or a picture byte by byte: the texts that the app reads out of them are there as well, with
+`readText(name)`.
 
 **Many files, or very long ones.** "What is the total of all invoices, and who are the three largest customers?" No model adds up 300 numbers in its head without a mistake, and the passages that a search has found are not
 enough for a sum. So the answer to such a question also begins with a program. It goes through the whole text of every file, and the model sees only the beginning of a few of them, to know what to look for. It works
