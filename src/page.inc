@@ -2380,7 +2380,7 @@ const sheeted = all => { // tables as a spreadsheet shows them, with what their 
       if (formula) v = value(s, i, k);
     } catch {}
     const n = typeof v === 'number' || typeof v === 'object';
-    return h('td', {class: n ? 'num' : null, title: formula ? x : null}, typeof v === 'number' ? Number.isFinite(v) ? v.toLocaleString(LANG, {maximumFractionDigits: formula ? 4 : 12, useGrouping: false}) : '#DIV/0!' : typeof v === 'object' ? typeof wrote === 'object' ? wrote.toISOString().slice(0, 10) : numbered(v) ?? String(wrote) : String(v));
+    return h('td', {class: n ? 'num' : null, title: formula ? x : null}, typeof v === 'number' ? Number.isFinite(v) ? (Number.isInteger(v) ? v : +v.toPrecision(11)).toLocaleString(LANG, {maximumFractionDigits: formula && Math.abs(v) >= .01 ? 4 : 12, useGrouping: false}) : '#DIV/0!' : typeof v === 'object' ? typeof wrote === 'object' ? wrote.toISOString().slice(0, 10) : numbered(v) ?? String(wrote) : String(v));
   }));
   const go = s => {
     const rows = sheets[s][1], many = Math.min(200, Math.max(1, ...rows.map(r => r.length))), body = h('tbody', {}, rows.slice(0, SHOWN).map((_, i) => row(s, i, many)));
@@ -2519,11 +2519,12 @@ function rowsof(f, sheet, most = 1 / 0) { // the rows of a table. Numbers are nu
 function apart() { // this is what runs there, together with NUMERAL, figured and rowsof
   const made = [], shows = [], tables = [], lost = new Set(), odd = new Set(), sizes = {out: 2e5, made: 5e7};
   let out = '', silent = false;
-  const flat = v => JSON.stringify(v, (k, w) => typeof w === 'number' ? +w.toPrecision(12) : typeof w === 'bigint' ? String(w) : w instanceof Map || w instanceof Set ? [...w] : w);
-  const say = x => typeof x === 'string' ? x : typeof x === 'number' ? String(+x.toPrecision(15)) : typeof x !== 'object' || !x || x instanceof Error ? String(x) : x instanceof Date ? isNaN(x) ? 'Invalid Date' : x.toISOString() :
+  const tidy = (v, digits = 15) => Number.isInteger(v) ? v : +v.toPrecision(digits); // 68065.38, where a sum gives 68065.37999999999
+  const flat = v => JSON.stringify(v, (k, w) => typeof w === 'number' ? tidy(w, 12) : typeof w === 'bigint' ? String(w) : w instanceof Map || w instanceof Set ? [...w] : w);
+  const say = x => typeof x === 'string' ? x : typeof x === 'number' ? String(tidy(x)) : typeof x !== 'object' || !x || x instanceof Error ? String(x) : x instanceof Date ? isNaN(x) ? 'Invalid Date' : x.toISOString() :
     (Array.isArray(x) || x instanceof Set || x instanceof Map) && [...x].some(v => v && typeof v === 'object') && (flat(x)?.length > 100) ? '[\n' + [...x].map(v => '  ' + flat(v)).join(',\n') + '\n]' : flat(x);
   const print = (...x) => void (!silent && out.length < sizes.out && (out += x.map(say).join(' ') + '\n'));
-  const cell = v => typeof v === 'number' || typeof v === 'boolean' ? v : v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : v === null || v === undefined ? '' : typeof v === 'object' ? flat(v) : String(v);
+  const cell = v => typeof v === 'number' ? tidy(v) : typeof v === 'boolean' ? v : v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : v === null || v === undefined ? '' : typeof v === 'object' ? flat(v) : String(v);
   const grid = list => list.length && list.every(r => r && typeof r === 'object' && !Array.isArray(r)) ? (keys => [keys, ...list.map(r => keys.map(k => k in r ? r[k] : ''))])([...new Set(list.flatMap(Object.keys))]) : list.map(r => Array.isArray(r) ? r : [r]);
   const rows = (list, name) => {
     const all = grid(list), wide = silent ? 0 : all.reduce((n, r) => Math.max(n, r.length), 0);
@@ -2566,9 +2567,10 @@ function apart() { // this is what runs there, together with NUMERAL, figured an
         if (content instanceof ArrayBuffer) content = new Uint8Array(content);
         if (ArrayBuffer.isView(content)) content = new Uint8Array(content.buffer, content.byteOffset, content.byteLength).slice();
         const other = !/\.(xlsx?|csv|tsv|docx|pptx|pdf|md)$/i.test(name) && content && typeof content === 'object' && !(content instanceof Uint8Array); // no table, whatever it looks like
-        if (other) content = Array.isArray(content) && !/json$/i.test(name) && content.every(x => typeof x !== 'object') ? content.join('\n') : JSON.stringify(content, null, 2);
+        const written = () => JSON.stringify(content, (k, v) => typeof v === 'number' ? tidy(v) : v, 2);
+        if (other) content = Array.isArray(content) && !/json$/i.test(name) && content.every(x => typeof x !== 'object') ? content.map(say).join('\n') : written();
         else if (Array.isArray(content)) content = rows(content, String(name));
-        else if (content && typeof content === 'object' && !(content instanceof Uint8Array)) content = Object.values(content).every(Array.isArray) ? Object.fromEntries(Object.entries(content).map(([k, v]) => [k, rows(v, String(name))])) : JSON.stringify(content, null, 2);
+        else if (content && typeof content === 'object' && !(content instanceof Uint8Array)) content = Object.values(content).every(Array.isArray) ? Object.fromEntries(Object.entries(content).map(([k, v]) => [k, rows(v, String(name))])) : written();
         else if (!(content instanceof Uint8Array)) content = String(content ?? '');
         if (silent) return;
         if (made.length > 19 || (sizes.made -= content.length || flat(content).length) < 0) throw new Error('these files are too large, or there are too many of them');

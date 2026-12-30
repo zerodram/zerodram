@@ -442,6 +442,10 @@ out.sheet = texts(box(sheet), '.sheet td');
 out.site = [box(site).querySelector('.code pre').hidden, box(site).querySelectorAll('.frame').length];
 site.text = site.text.replace('Hi', 'Hello'); // written while somebody looks: the same in the end
 out.fenced = (n => [texts(box(n), '.leaf h1, .leaf p'), box(n).querySelectorAll('.code').length])((say('docx', 'Here it is:\\n\\n```markdown\\n# Bees\\n\\nThey fly.\\n```'), draw(), talk.nodes[talk.at]));
+const exact = await execute(`const n = [.1 + .2, 2 ** 53 - 1]; print(...n, n); for (const kind of ['csv', 'json', 'xlsx']) saveFile('n.' + kind, [['n'], ...n.map(x => [x]), ['=A2/3']]); saveFile('n.txt', n);`, []);
+const last = say(null, 'Numbers.', {ran: exact});
+draw();
+out.exact = [exact.output, ...exact.files.map(f => f.content), texts(box(last).querySelectorAll('.exhibit')[2], 'td')];
 const n = say('pptx', ''), full = slides.text;
 live.set(n, {seen: 0, from: 0, stop: new AbortController(), start: performance.now()});
 draw();
@@ -713,6 +717,10 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got['sheet'], ['n', 'twice', '4', '8'])
         self.assertEqual(got['fenced'], [['Bees', 'They fly.'], 0])
         self.assertEqual([got['site'], got['early'], got['grown']], [[True, 1], 0, [True, True, 1]])
+        many, rows = 2**53 - 1, [['n'], [.3], [2**53 - 1], ['=A2/3']]  # no 0.30000000000000004, and a whole number stays as it is
+        printed, sheet, data, book, lines, cells = got['exact']
+        self.assertEqual([printed, sheet, json.loads(data), book, lines], [f'0.3 {many} [0.3,{many}]', rows, rows, rows, f'0.3\n{many}'])
+        self.assertEqual([x.replace(',', '.') for x in cells], ['n', '0.3', str(many), '0.1'])
 
     def test_program_with_a_wrong_name(self):
         """Nothing stops at a name that is not there. A column without a value says that something is wrong, single gaps do not."""
