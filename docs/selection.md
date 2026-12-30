@@ -80,8 +80,8 @@ number that no word had: the table later gave the "best" one less. With the best
 
 | | Qwen4 | gpt-oss-20b |
 | --- | --- | --- |
-| one state, without and with it | {{Q1}} ms | {{G1}} ms |
-| three states | {{Q3}} ms | {{G3}} ms |
+| one state, without and with it | 2.7 and 0.6 ms | 4.0 and 1.1 ms |
+| three states, without and with it | 5.8 and 1.4 ms | 6.8 and 2.0 ms |
 | the first word is another one | 0 of 3,418 states | 0 of 3,354 states |
 | a word is missing that could be drawn (temperature 0.6, top-p 0.95) | 0 of 3,418, before 0 | 2 of 3,354, before 10 |
 | the file | 98 MB | 80 MB |

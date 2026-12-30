@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="453" viewBox="0 0 760 453" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#efefef">
+<title>gpt-oss 20B, ZeroDRAM, our file: 54 tokens per second, 9.5 GB; gpt-oss 20B, ZeroDRAM, the same GGUF file: 35 tokens per second, 10.0 GB; gpt-oss 20B, llama.cpp, GGUF file: 34 tokens per second, 12.1 GB; gpt-oss 20B, MLX: 33 tokens per second, 12.4 GB; gpt-oss 20B, Ollama, GGUF file: 34 tokens per second, 12.1 GB; gpt-oss 20B, ZeroDRAM, limit of 6 GB: 20 tokens per second, 5.9 GB; gpt-oss 20B, llama.cpp, cache for experts: 4.2 tokens per second, 5.4 GB; Qwen4 35B, ZeroDRAM, our file: 56 tokens per second, 10.9 GB; Qwen4 35B, llama.cpp, UD-IQ2_XXS: 22 tokens per second, 12.7 GB; Qwen4 35B, ZeroDRAM, limit of 4 GB: 17 tokens per second, 4.2 GB; Qwen4 35B, llama.cpp, cache for experts: 12 tokens per second, 7.6 GB</title>
+<text x="16" y="28" font-size="16" font-weight="600">Faster, with less memory</text>
+<text x="16" y="49" fill="#9c9c9c">Six short answers on a MacBook Air with an M4, 16 GB and no fan. Medians.</text>
+<text x="236" y="80"><tspan font-weight="600">Tokens per second</tspan><tspan fill="#9c9c9c">  longer is better</tspan></text>
+<text x="532" y="80"><tspan font-weight="600">Memory taken, GB</tspan><tspan fill="#9c9c9c">  shorter is better</tspan></text>
+<text x="16" y="112" font-weight="600" font-size="14">gpt-oss 20B</text>
+<text x="16" y="139.0"><tspan font-weight="600">ZeroDRAM</tspan><tspan fill="#9c9c9c">  our file</tspan></text>
+<path fill="#338ced" d="M236 126h209.0a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-209.0z"/>
+<text x="457.0" y="139.0" font-weight="600">54</text>
+<path fill="#338ced" d="M532 126h115.4a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-115.4z"/>
+<text x="659.4" y="139.0" font-weight="600">9.5</text>
+<text x="16" y="166.0"><tspan font-weight="600">ZeroDRAM</tspan><tspan fill="#9c9c9c">  the same GGUF file</tspan></text>
+<path fill="#338ced" d="M236 153h134.4a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-134.4z"/>
+<text x="382.4" y="166.0" font-weight="600">35</text>
+<path fill="#338ced" d="M532 153h121.5a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-121.5z"/>
+<text x="665.5" y="166.0" font-weight="600">10.0</text>
+<text x="16" y="193.0"><tspan>llama.cpp</tspan><tspan fill="#9c9c9c">  GGUF file</tspan></text>
+<path fill="#565656" d="M236 180h128.3a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-128.3z"/>
+<text x="376.3" y="193.0">34</text>
+<path fill="#565656" d="M532 180h147.5a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-147.5z"/>
+<text x="691.5" y="193.0">12.1</text>
+<text x="16" y="220.0"><tspan>MLX</tspan><tspan fill="#9c9c9c">  </tspan></text>
+<path fill="#565656" d="M236 207h123.6a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-123.6z"/>
+<text x="371.6" y="220.0">33</text>
+<path fill="#565656" d="M532 207h152.0a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-152.0z"/>
+<text x="696.0" y="220.0">12.4</text>
+<text x="16" y="247.0"><tspan>Ollama</tspan><tspan fill="#9c9c9c">  GGUF file</tspan></text>
+<path fill="#565656" d="M236 234h128.1a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-128.1z"/>
+<text x="376.1" y="247.0">34</text>
+<path fill="#565656" d="M532 234h147.5a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-147.5z"/>
+<text x="691.5" y="247.0">12.1</text>
+<text x="16" y="274.0"><tspan font-weight="600">ZeroDRAM</tspan><tspan fill="#9c9c9c">  limit of 6 GB</tspan></text>
+<path fill="#338ced" d="M236 261h76.2a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-76.2z"/>
+<text x="324.2" y="274.0" font-weight="600">20</text>
+<path fill="#338ced" d="M532 261h70.7a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-70.7z"/>
+<text x="614.7" y="274.0" font-weight="600">5.9</text>
+<text x="16" y="301.0"><tspan>llama.cpp</tspan><tspan fill="#9c9c9c">  cache for experts</tspan></text>
+<path fill="#565656" d="M236 288h12.3a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-12.3z"/>
+<text x="260.3" y="301.0">4.2</text>
+<path fill="#565656" d="M532 288h64.0a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-64.0z"/>
+<text x="608.0" y="301.0">5.4</text>
+<text x="16" y="335" font-weight="600" font-size="14">Qwen4 35B</text>
+<text x="16" y="362.0"><tspan font-weight="600">ZeroDRAM</tspan><tspan fill="#9c9c9c">  our file</tspan></text>
+<path fill="#338ced" d="M236 349h214.0a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-214.0z"/>
+<text x="462.0" y="362.0" font-weight="600">56</text>
+<path fill="#338ced" d="M532 349h133.3a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-133.3z"/>
+<text x="677.3" y="362.0" font-weight="600">10.9</text>
+<text x="16" y="389.0"><tspan>llama.cpp</tspan><tspan fill="#9c9c9c">  UD-IQ2_XXS</tspan></text>
+<path fill="#565656" d="M236 376h83.7a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-83.7z"/>
+<text x="331.7" y="389.0">22</text>
+<path fill="#565656" d="M532 376h156.0a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-156.0z"/>
+<text x="700.0" y="389.0">12.7</text>
+<text x="16" y="416.0"><tspan font-weight="600">ZeroDRAM</tspan><tspan fill="#9c9c9c">  limit of 4 GB</tspan></text>
+<path fill="#338ced" d="M236 403h63.5a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-63.5z"/>
+<text x="311.5" y="416.0" font-weight="600">17</text>
+<path fill="#338ced" d="M532 403h49.3a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-49.3z"/>
+<text x="593.3" y="416.0" font-weight="600">4.2</text>
+<text x="16" y="443.0"><tspan>llama.cpp</tspan><tspan fill="#9c9c9c">  cache for experts</tspan></text>
+<path fill="#565656" d="M236 430h44.6a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-44.6z"/>
+<text x="292.6" y="443.0">12</text>
+<path fill="#565656" d="M532 430h90.9a4.0 4.0 0 0 1 4.0 4.0v9.0a4.0 4.0 0 0 1 -4.0 4.0h-90.9z"/>
+<text x="634.9" y="443.0">7.6</text>
+</svg>

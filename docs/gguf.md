@@ -26,7 +26,15 @@ them, and `--memory` says how much there may be of it all. The answer does not d
 
 `gpt-oss-20b-MXFP4.gguf`, 12.1 GB, on a MacBook Air with an M4 and 16 GB:
 
-{{SPEEDS}}
+| | tokens per second | first word, s | memory taken, GB |
+| --- | --- | --- | --- |
+| the program chooses the limit | 35 | 0.3 | 10.0 |
+| `--memory 8000` | 30 | 0.7 | 7.9 |
+| `--memory 6000` | 16 | 1.4 | 6.0 |
+| `--memory 4000` | 5.0 | 2.2 | 4.1 |
+| llama.cpp, the same file | 34 | 0.5 | 12.1 |
+
+Six questions, 150 tokens for each answer, the median ([how it was measured](results.md#compared-with-other-programs)). In answers of more than about 500 tokens the program becomes slower on this computer, because it keeps the chip below 60 °C.
 
 **Our own files are smaller and faster**, so use them if there is one for your model: gpt-oss 20B has 11.5 instead of 12.1 GB with the same experts, and Qwen3 30B 10.7 instead of 18.6 GB as `Q4_K_M`. Their token tables and the
 attention have fewer bits, and long texts are read on the neural engine, which knows only our blocks.

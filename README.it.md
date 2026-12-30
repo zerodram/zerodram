@@ -12,7 +12,7 @@
 | **Windows** | **[Scarica il programma](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-windows.zip)** per Windows 10 o 11. Novità della versione 4 |
 | **Linux** | Scarica il programma per **[x86-64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-x86_64.tar.gz)** o **[arm64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-aarch64.tar.gz)** |
 
-* **Modelli grandi, poca memoria.** Su un MacBook Air, che non ha ventola, Qwen4 35B scrive {{QWENFREE}} token al secondo se può usare 11 GB, 42 con un limite di 8 GB, 18 con 4 GB e 5,5 con 2 GB.
+* **Modelli grandi, poca memoria.** Su un MacBook Air, che non ha ventola, Qwen4 35B scrive 56 token al secondo se può usare 11 GB, 42 con un limite di 8 GB, 17 con 4 GB e 5,5 con 2 GB.
 * **Il limite lo decidi tu, e le risposte restano le stesse**, bit per bit. Con meno memoria ci vuole solo più tempo.
 * **I tuoi file GGUF si aprono così come sono**, se sono di gpt-oss o Qwen3, e il limite vale anche per loro. Non si converte niente.
 * **Una chat completa, non solo un motore.** Legge PDF, foto e cartelle con centinaia di file, crea documenti Word, Excel e PowerPoint, e fa i conti con piccoli programmi invece di tirare a indovinare. Una chat può avere un milione di token. Gli altri programmi lo usano come l'API di OpenAI.
@@ -22,12 +22,16 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/compare-dark.svg">
-  <img src="docs/compare-light.svg" width="760" alt="{{CHART}}">
+  <img src="docs/compare-light.svg" width="760" alt="Barre: su un MacBook Air con 16 GB ZeroDRAM scrive 54 token al secondo con gpt-oss 20B e occupa 9,5 GB, llama.cpp 34 con 12,1 GB, MLX 33 con 12,4 GB, Ollama 34 con 12,1 GB. Qwen4 35B: ZeroDRAM 56 con 10,9 GB, llama.cpp 22 con 12,7 GB">
 </picture>
 
 Le stesse domande sullo stesso computer, un programma dopo l'altro, sempre partendo da freddo. *Memory taken* è di quanto è scesa la memoria libera del computer. Qui llama.cpp, MLX e Ollama calcolano sulla scheda grafica, ZeroDRAM sul processore.
 
-{{COMPARISON}}
+* **I nostri file** scrivono 54 token al secondo con gpt-oss 20B e 56 con Qwen4 35B. llama.cpp arriva a 34 e 22, e ha bisogno di 2–3 GB in più.
+* **Lo stesso file GGUF** di gpt-oss è ugualmente veloce nei due programmi, nelle risposte brevi. ZeroDRAM occupa 2 GB in meno, e la sua prima risposta comincia 6 secondi dopo l'avvio invece di 20.
+* **Un testo lungo** di 6.200 token viene letto in 8–9 secondi dai nostri file. llama.cpp ha bisogno di 21 secondi con gpt-oss e 37 con Qwen4.
+* **Con un limite piccolo** di 4 GB Qwen4 35B scrive ancora 17 token al secondo. Dal 28 dicembre anche llama.cpp può lasciare gli esperti sull'SSD: 12 token al secondo con 7,6 GB.
+* **Dove gli altri sono migliori:** conoscono molti più modelli. E in una risposta di 1.500 token dal file GGUF llama.cpp scrive 33 token al secondo su questo computer e ZeroDRAM 16, perché tiene il chip sotto i 60 °C. Con i nostri file sono 32 contro 33 con gpt-oss, e 35 contro 24 con Qwen4.
 
 [Tutti i numeri, le versioni e i comandi](docs/results.md#compared-with-other-programs), e [le stesse prove su Windows, su Linux e su un computer con 8 GB](docs/results.md#windows-and-linux) (in inglese). `bench/rivals.py` le ripete sul tuo.
 
@@ -94,13 +98,13 @@ Token al secondo su un MacBook Air (M4, 16 GB, senza ventola), a metà classific
 
 | limite per l'intero programma | libero | 8 GB | 6 GB | 4 GB | 2 GB | 1 GB |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Qwen4 35B** | {{QWENFREE}} | 42 | 32 | 18 | 5,5 | 1,5 |
-| **gpt-oss 20B veloce** | {{FASTFREE}} | 45 | 20 | 7 | | |
-| **gpt-oss 20B** | {{EXACTFREE}} | 34 | 14 | 6 | | |
+| **Qwen4 35B** | 56 | 42 | 32 | 17 | 5,5 | 1,5 |
+| **gpt-oss 20B veloce** | 54 | 45 | 20 | 7 | | |
+| **gpt-oss 20B** | 48 | 35 | 14 | 6 | | |
 | **Qwen3 30B** | | 30–40 | | 18 | 7 | 3 |
 | **DeepSeek V4 Flash** | | 1,3 | | | | |
 
-La prima parola arriva dopo 0,2–2 secondi. Su questo computer le risposte lunghe sono più lente, circa 28 token al secondo con Qwen4 in 8 GB, perché l'app tiene il chip vicino ai 60 °C. Un documento di 50 pagine viene letto in meno di un minuto, dal motore neurale del Mac.
+La prima parola arriva dopo 0,2–2 secondi. Su questo computer le risposte lunghe sono più lente, perché l'app tiene il chip sotto i 60 °C: su 1.500 token Qwen4 scrive 35 token al secondo e gpt-oss 20B veloce 32. Un documento di 50 pagine viene letto in meno di un minuto, dal motore neurale del Mac.
 I processori senza unità per matrici, come quelli di quasi tutti i PC e dei Mac prima dell'M4, sono più lenti. [Tutte le misure, e come ripeterle](docs/results.md).
 
 ## Come funziona?
@@ -127,7 +131,7 @@ ciò che aveva capito del documento, così nessuno aspetta due volte per lo stes
 
 **Che cosa invia?** Niente, tranne ciò che chiedi tu: il download di un modello e, se accendi il mappamondo sotto il testo, la ricerca su internet. Il motore di ricerca e le pagine che apre vedono allora quello che mostra loro ogni browser. Le chat restano sul computer.
 
-**Il mio computer ha solo 8 GB.** Allora il programma ne prende da solo circa 4, e tu puoi dargliene di più o di meno. {{EIGHT}}
+**Il mio computer ha solo 8 GB.** Allora il programma ne prende da solo circa 4, e tu puoi dargliene di più o di meno. Su un Mac virtuale con 7,5 GB e tre core di un M1 Qwen4 35B scrive 5,9 token al secondo, e con llama.cpp 1,0. Su Linux con 8 GB sono 13, e 4,8 ([misurato da GitHub](docs/results.md#windows-and-linux)).
 
 **Perché non usare semplicemente la scheda grafica del Mac?** Ha bisogno di tutti i pesi in memoria. Se un modello ci sta e ti lascia abbastanza spazio, MLX e llama.cpp sono buone scelte. Questo programma è per i modelli che non ci stanno, o che devono lasciare posto agli altri tuoi programmi.
 
@@ -137,7 +141,7 @@ ciò che aveva capito del documento, così nessuno aspetta due volte per lo stes
 * **Con poca memoria la velocità la decide l'SSD**, e resta impegnato: con 2 GB Qwen4 35B legge circa 400 MB per ogni token. Un disco esterno o vecchio è molto più lento.
 * **I file lunghi richiedono tempo** la prima volta: 100 pagine circa due minuti sul MacBook Air, e da tre a quattro volte tanto senza motore neurale, come su Windows, su Linux o su un Mac con processore Intel. La pagina comincia mentre scrivi.
 * **«Bit per bit» riguarda il processore.** Il motore neurale di un Mac, che legge i testi lunghi, arrotonda in altri punti. Quindi una risposta su un file lungo può avere altre parole con un altro limite. `--no-neural` lo esclude.
-* **Windows è nuovo.** Windows riconosce il testo di un PDF come quello di una scansione, quindi nei caratteri piccoli ogni tanto una lettera può essere sbagliata. {{WINDOWS}}
+* **Windows è nuovo.** Windows riconosce il testo di un PDF come quello di una scansione, quindi nei caratteri piccoli ogni tanto una lettera può essere sbagliata. Sui computer virtuali di GitHub, con quattro thread e 16 GB, gpt-oss 20B veloce scrive 23 token al secondo e Qwen4 35B 9,9.
 * **Le schede grafiche** aiutano solo se sono di NVIDIA, su Linux, e [con alcuni dei modelli](docs/large.md#on-a-gpu).
 
 ## Prove, licenza

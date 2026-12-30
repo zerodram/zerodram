@@ -19,19 +19,51 @@ highest value in parentheses.
 ## Compared with other programs
 
 `bench/rivals.py` starts one program after the other as a server, asks each the same six questions through the same interface, and stops it. It looks at all of them from outside, in the same way. Every program begins with its files on the SSD and not in memory, and every question waits
-until the hottest place of the chip has 42 °C or less. Up to 150 tokens for an answer, temperature 0.6, short thoughts. This was in the night of December 30, 2026, on the MacBook Air. A browser and an editor were open, but nobody used them. {{ROUNDS}}
+until the hottest place of the chip has 42 °C or less. Up to 150 tokens for an answer, temperature 0.6, short thoughts. This was in the night of December 30, 2026, on the MacBook Air. A browser and another app were open, but nobody used them. Our three files of gpt-oss and llama.cpp with the same model ran in three rounds with some time between them, Qwen4 (with both programs, also with the small limit and the cache) and Ollama in two, all others in one. In the first round our program was the first of all and had only 4 GB of free memory at the beginning, because the browser held the rest. It wrote 45 tokens per second there and 57 in the next round, and all these answers count. Raw results: [short questions](../results/raw/mac-rivals-v4.0.0.jsonl), [a long text](../results/raw/mac-rivals-text-v4.0.0.jsonl), [long answers](../results/raw/mac-rivals-answer-v4.0.0.jsonl).
 
-{{MAC}}
+| **gpt-oss 20B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM, our file** | **54 (31 to 60)** | 0.2 | 3.8 | 9.5 | 0.9 | 15 |
+| **ZeroDRAM, exact file** | **48 (34 to 52)** | 0.2 | 4.1 | 9.9 | 1.1 | 19 |
+| **ZeroDRAM, GGUF** | **35 (27 to 44)** | 0.3 | 5.5 | 10.0 | 0.1 | 23 |
+| llama.cpp | 34 (31 to 35) | 0.5 | 20.1 | 12.1 | 0.8 | 26 |
+| MLX | 33 (32 to 33) | 0.6 | 12.0 | 12.4 | 12.7 | 14 |
+| Ollama | 34 (31 to 35) | 0.5 | 11.5 | 12.1 | 0.8 to 12.6 | 15 |
+| llama.cpp, on the processor | 25 (21 to 26) | 0.7 | 15.5 | 10.5 | 0.7 | 20 |
+| **ZeroDRAM, our file, limit of 6 GB** | **20 (9.3 to 30)** | 1.2 | 3.8 | 5.9 | 0.9 | 128 |
+| **ZeroDRAM, our file, limit of 4 GB** | **7.2 (4.5 to 10)** | 1.9 | 3.9 | 4.0 | 0.9 | 345 |
+| **ZeroDRAM, GGUF, limit of 4 GB** | **5.0 (3.6 to 6.2)** | 2.2 | 5.1 | 4.1 | 0.1 | 470 |
+| llama.cpp, cache of 3 GB for experts | 4.2 (2.9 to 5.1) | 4.8 | 12.1 | 5.4 | 6.9 | 342 |
+| llama.cpp, cache of 6 GB for experts | 9.0 (6.0 to 9.4) | 2.1 | 17.5 | 8.5 | 13.4 | 77 |
+| llama.cpp, cache of its own size | stopped: macOS had to swap more than 4 GB | | | | | |
+
+| **Qwen4 35B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM, our file** | **56 (37 to 58)** | 0.4 | 4.0 | 10.9 | 2.1 | 21 |
+| llama.cpp, UD-IQ2_XXS | 22 (19 to 25) | 0.6 | 10.2 | 12.7 | 1.9 | 16 |
+| **ZeroDRAM, our file, limit of 4 GB** | **17 (16 to 19)** | 2.1 | 4.0 | 4.2 | 1.8 | 142 |
+| llama.cpp, UD-IQ2_XXS, cache of 3 GB for experts | 12 (9.4 to 15) | 1.0 | 5.4 | 7.6 | 5.7 | 41 |
 
 * *Tokens per second*: in the middle of an answer, the median of all answers. *First word*: from the question to the first word. *Of the first answer*: from the start of the program, with everything that it reads for that.
 * *Memory taken*: how much more memory the computer has when the program has ended and the system has dropped its copies of the files. So it does not matter in which way a program holds its weights. *Of the program* is the number that the Activity Monitor shows. Some programs leave their weights
-  out there, because they are pages of a file, and others do not. *Read* is what came from the SSD for a word.
+  out there, because they are pages of a file, and others do not. *Read* is everything that came from the SSD, also at the start, divided by the tokens of all answers.
 * ZeroDRAM 4.0 with `--power auto`, as in the app, on the processor. *Our file* is `gpt-oss-20b-fast.zdram` and `qwen4-35b.zdram`, *exact file* is `gpt-oss-20b.zdram` with the experts of OpenAI bit by bit, and *GGUF* is the same file that llama.cpp and Ollama got.
 * llama.cpp b13797 of December 29, the program for macOS that the project publishes, with its own settings and a context of 8,192 tokens, on the graphics unit. The file is the one of the project, `gpt-oss-20b-MXFP4.gguf`. Ollama 0.40.26 with the same file and context. MLX 0.33.0 with mlx-lm 0.32.2 and
   the file `gpt-oss-20b-MXFP4-Q8`.
-* *Cache for experts* is new in llama.cpp since December 28: `--cpu-moe --moe-cache-mib 3072 --no-repack` keeps 3 GB of the experts in memory and reads the others from the SSD, as ZeroDRAM does. {{FIT}}
+* *Cache for experts* is new in llama.cpp since December 28: `--cpu-moe --moe-cache-mib 3072 --no-repack` keeps 3 GB of the experts in memory and reads the others from the SSD, as ZeroDRAM does. There is also `--moe-cache-fit`, which is meant to find the right size by itself. With it macOS had to swap more than 4 GB, so we stopped the program. The project still works on this part for the Mac ([pull request 36132](https://github.com/ggml-org/llama.cpp/pull/36132)).
 * For Qwen4 llama.cpp has no file that is as large as ours and made in the same way. It got the one that has about as many bits for each weight, `UD-IQ2_XXS` by Unsloth.
-{{LONGER}}
+
+**Long texts and long answers.** One question about [a guide of this project](architecture.md), 4,700 words long, then a second one, and one answer of 1,500 tokens:
+
+| | first word after a text of 6,200 tokens, s | after the next question about it, s | an answer of 1,500 tokens, tokens per second |
+| --- | --- | --- | --- |
+| **gpt-oss 20B: ZeroDRAM, our file** | 7.9 | 0.6 | 32 |
+| **gpt-oss 20B: ZeroDRAM, GGUF** | 21.6 | 1.3 | 16 |
+| gpt-oss 20B: llama.cpp | 21.2 | 1.2 | 33 |
+| **Qwen4 35B: ZeroDRAM, our file** | 8.7 | 0.6 | 35 |
+| Qwen4 35B: llama.cpp, UD-IQ2_XXS | 36.5 | 1.6 | 24 |
+
+Our own files read a long text on the neural engine. A GGUF file is read on the processor, and that takes as long as llama.cpp on the graphics unit. In a long answer ZeroDRAM becomes slower, because it keeps the chip below 60 °C (`--power auto`): this computer has no fan. After the answer the chip had 50 °C, and 58 °C with llama.cpp, which knows no such limit. So **for long answers from a GGUF file llama.cpp is faster on a MacBook Air**, and our own files are about equal with gpt-oss, and faster with Qwen4.
 
 **Where the others are better.** They run many more models, also those without experts, which need the graphics unit. On a computer with much more memory, or with a large graphics card, they are the better choice for long texts. And llama.cpp learns to work with little memory, too: whoever reads this
 later should measure again.
@@ -81,7 +113,7 @@ program chooses. Raw results: gpt-oss on [Windows](../results/raw/github-windows
 * It has no file of Qwen4 of our size and kind, so it got the one that has about as many bits for each weight, `UD-IQ2_XXS` by Unsloth. With gpt-oss it has the file of the row *GGUF*. *Our file* is `gpt-oss-20b-fast.zdram` and `qwen4-35b.zdram`.
 * *With 8 GB* is the same computer, but Linux gives the program 8 GB and no swap, as a computer of that size would. llama.cpp was stopped by Linux when it made its copy of the weights of gpt-oss.
 * Windows does not say how much it reads for a program that touches the pages of a mapped file, so there is a 0 for llama.cpp.
-* These computers are shared with others, and GitHub gives another processor every time, so compare only the rows below one computer. On Linux the disk reads up to 2 GB per second at first and about 0.6 for long. A small limit costs more there than on a PC with an SSD of its own, and all first answers take long.
+* These computers are shared with others, and GitHub gives another processor every time, so compare only the rows below one computer. Three of these four disks read 0.33 to 0.46 GB per second. That of the Xeon began with 2, and gave about 0.65 while the program with the limit of 4 GB kept it busy. So a small limit costs more there than on a PC with an SSD of its own, and all first answers take long.
 
 **A small Mac.** GitHub also has virtual Macs with three cores of an M1 and 7.5 GB of memory. Their disk reads 0.9 to 1.3 GB per second. The cache for experts of llama.cpp has 1.5 GB here
 ([Qwen4](../results/raw/github-macos-qwen4-v4.0.0.jsonl), [gpt-oss](../results/raw/github-macos-gpt-oss-v4.0.0.jsonl)):
