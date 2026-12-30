@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define ZD_VERSION "4.0.1"
+#define ZD_VERSION "4.0.2"
 
 typedef struct zd_model zd_model;
 typedef struct zd_session zd_session;

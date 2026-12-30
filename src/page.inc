@@ -157,11 +157,10 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .text th { font-weight: 600; } .text .right { text-align: right; } .text .center { text-align: center; }
 .code { background: var(--box); border: 1px solid var(--line); border-radius: 12px; margin: .9em 0; overflow: hidden; }
 .code > div:first-child { display: flex; align-items: center; padding: 2px 4px 0 14px; font: 12.5px var(--sans); color: var(--dim); }
-.code iframe { display: block; width: 100%; height: 420px; min-height: 120px; border: 0; border-top: 1px solid var(--line); background: #fff; resize: vertical; }
 .view { padding: 3px 9px; border-radius: 8px; font-size: 12.5px; color: var(--accent); font-weight: 500; }
 .view:hover { background: var(--chip); }
-.code pre { margin: 0; padding: 6px 14px 13px; overflow-x: auto; }
-.code code { background: none; padding: 0; font: 13px/1.6 var(--mono); }
+.code pre, pre.raw { margin: 0; padding: 6px 14px 13px; overflow-x: auto; }
+.code code { background: none; padding: 0; font: 13px/1.6 var(--mono); } .code pre code, .code .lines { display: block; }
 .code .k { color: var(--accent); font-weight: 600; } .code .s { color: var(--good); } .code .n { color: var(--lit); }
 .code .c { color: var(--dim); font-style: italic; }
 :root[data-look=light] .code .s { color: #8a4b12; } :root[data-look=light] .code .n { color: #2f4f86; }
@@ -173,6 +172,24 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .grid .scroll { margin: 0; padding: 0 14px; max-height: 460px; overflow: auto; } .grid table { width: 100%; } .grid th { position: sticky; top: 0; background: var(--board); } .grid .num { text-align: right; white-space: nowrap; } .grid > .link { margin: 6px 14px 9px; }
 .chart { position: relative; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; } .chart img { display: block; width: 100%; max-width: 680px; height: auto; margin: 0 auto; }
 .chart .icon { position: absolute; top: 6px; right: 6px; color: #6b665a; background: #ffffffd0; opacity: 0; transition: opacity .15s; } .chart:hover .icon, .chart .icon:focus-visible { opacity: 1; }
+.exhibit { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--box); } .exhibit:not(.paged) { overflow: hidden; }
+.exhibit figcaption { display: flex; align-items: center; gap: 10px; padding: 6px 7px 6px 13px; border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; background: var(--box); font: 14px var(--sans); } .exhibit figcaption svg.i:first-child { color: var(--dim); }
+.exhibit figcaption b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .paged > figcaption { position: sticky; top: -8px; z-index: 1; }
+.take { display: flex; align-items: center; gap: 6px; padding: 4px 11px 4px 8px; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--chip); } .take:hover { color: var(--ink); } .take svg.i { width: 15px; height: 15px; }
+.exhibit > img { display: block; max-width: 100%; max-height: 520px; margin: 0 auto; background: #fff; } .exhibit > .link { margin: 4px 14px 9px; }
+.exhibit .leaf { padding: 26px 38px 30px; } .clipped { max-height: 400px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 330px, #0000 400px); mask-image: linear-gradient(#000 330px, #0000 400px); } .clipped.all { max-height: none; -webkit-mask-image: none; mask-image: none; }
+.exhibit .raw { margin: 0; border: 0; border-radius: 0; padding-top: 6px; }
+.frame { height: 440px; min-height: 120px; resize: vertical; overflow: hidden; background: #fff; border-radius: 0 0 12px 12px; } .frame iframe { display: block; width: 100%; height: 100%; border: 0; } .code .frame { border-top: 1px solid var(--line); }
+.sheet { overflow: auto; max-height: 440px; } .sheet:last-child { border-radius: 0 0 11px 11px; } .sheet table { border-collapse: separate; border-spacing: 0; font: 13px/1.45 var(--sans); font-variant-numeric: tabular-nums; } .sheet td, .sheet th { border: 0 solid var(--line); border-width: 0 1px 1px 0; padding: 4px 10px; text-align: left; white-space: pre-wrap; overflow-wrap: break-word; max-width: 320px; vertical-align: top; }
+.sheet .num { text-align: right; white-space: nowrap; } .sheet th { font-weight: 400; font-size: 11.5px; text-align: center; color: var(--dim); background: var(--panel); position: sticky; top: 0; z-index: 1; } .sheet tbody th { left: 0; z-index: 0; min-width: 34px; } .sheet .names td { font-weight: 600; }
+.tabs { display: flex; flex-wrap: wrap; gap: 3px; padding: 6px 10px; border-top: 1px solid var(--line); } .tabs button { padding: 3px 11px; font-size: 13px; color: var(--dim); } .tabs button[aria-pressed=true] { background: var(--chip); color: var(--ink); font-weight: 550; }
+.slides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; }
+.slide { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; cursor: zoom-in; --box: #fff; --ink: #1c1b18; --dim: #595959; --line: #bfbfbf; --chip: #f0f0ee; --accent: #22604a; background: #fff; color: var(--ink); } .slide.zoomed { grid-column: 1 / -1; cursor: zoom-out; }
+.slide > .text { position: absolute; inset: 0 auto auto 0; width: 960px; height: 540px; padding: 126px 73px 0; transform-origin: 0 0; transform: scale(var(--k, .36)); font-family: Calibri, Carlito, var(--sans); line-height: 1.2; } .slide p, .slide li, .slide ul, .slide ol { margin: .4em 0; }
+.slide > .text > h2 { position: absolute; left: 73px; right: 73px; top: 33px; height: 79px; margin: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1; font-weight: 700; } .slide > .text::before { content: ''; position: absolute; left: 73px; top: 116px; width: 60px; height: 3px; background: var(--accent); }
+.slide > .opens { padding: 296px 91px 0; font-size: 20px; color: var(--dim); } .slide > .opens > h2 { left: 91px; right: 91px; top: 134px; height: 150px; justify-content: flex-end; color: var(--ink); } .slide > .opens::before { left: 0; top: 0; width: 24px; height: 540px; }
+.slide > i { position: absolute; right: 3.5%; bottom: 3%; font: normal 10px var(--sans); color: #8a8a8a; } .slide table { width: 100%; font: inherit; } .slide th { background: var(--chip); } .slide th, .slide td, .slide tr:last-child > td { border-bottom: 1px solid var(--line); padding: 5px 8px; } .slide .scroll { overflow: hidden; margin: 10px 0; } .slide .code > div { display: none; }
+@media (max-width: 560px) { .slides { grid-template-columns: 1fr; } .exhibit .leaf { padding: 18px 18px 22px; } }
 .m.assistant .files { justify-content: flex-start; margin: 12px 0 6px; } .file.made { min-width: 210px; padding-right: 12px; } .file.made svg.i:last-child { color: var(--accent); }
 math { font: 1.08em "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math; }
 math[display=block] { margin: 0; padding: .55em 0 .35em; overflow-x: auto; overflow-y: hidden; }
@@ -203,6 +220,7 @@ main.empty #hint { position: absolute; inset: auto 0 0; }
 
 #ask { max-width: 768px; width: calc(100% - 32px); margin: 0 auto; background: var(--box); border: 1px solid var(--line);
   border-radius: 20px; padding: 10px; box-shadow: var(--shade); }
+#ask { position: relative; } #end { position: absolute; left: 50%; bottom: calc(100% + 12px); margin-left: -17px; border-radius: 50%; background: var(--box); border: 1px solid var(--line); box-shadow: var(--shade); color: var(--ink); } #end:hover { background: var(--chip); }
 #ask:focus-within { border-color: color-mix(in srgb, var(--dim) 55%, var(--line)); }
 #ask.drop { outline: 2px dashed var(--accent); outline-offset: 3px; }
 #text { display: block; width: 100%; resize: none; border: 0; outline: 0; background: none; padding: 5px 8px 10px;
@@ -384,7 +402,7 @@ const WORDS = {
     remove: 'Delete', export: 'Save as Markdown', look: 'Light or dark', wipe: 'Delete all chats', shelf: 'Texts that have been read, on the disk', shelve: 'Long texts that have been read stay on the disk, so they open at once', empty: 'Empty', side: 'Chat list', motor: 'Engine',
     temporary: 'Temporary chat: it is not kept', write: 'Write a message', send: 'Send', stop: 'Stop', broken: 'This document cannot be opened.', locked: 'A password is needed to open this file.', attach: 'Add files',
     settings: 'Settings of the answers', think: 'Think first', briefly: 'Think: briefly', deeply: 'Think: in depth', variants: 'Answers at once', hint: 'Everything stays on this computer. Answers can be wrong.',
-    web: 'Search the internet', online: 'Searches go to DuckDuckGo or Wikipedia, and pages are opened. The rest stays on this computer. Answers can be wrong.', wonder: 'Thinking about what to search for', surf: 'Searching: {0}', visit: 'Reading {0} pages', searched: 'Searched: {0}', looked: '{0} sources', lookedone: '1 source', nothing: 'nothing found', foundhint: 'These passages of the internet went with the question. Only the searches and the addresses of the pages have left this computer.', sources: 'Sources',
+    web: 'Search the internet', online: 'Searches go to DuckDuckGo or Wikipedia, and pages are opened. The rest stays on this computer. Answers can be wrong.', wonder: 'Thinking about what to search for', surf: 'Searching: {0}', visit: 'Reading {0} pages', searched: 'Searched: {0}', looked: '{0} sources', lookedone: '1 source', vain: 'nothing found', foundhint: 'These passages of the internet went with the question. Only the searches and the addresses of the pages have left this computer.', sources: 'Sources',
     waits: 'Waits for the end of the answer', line: 'Send after this answer', copy: 'Copy', copied: 'Copied', again: 'Another answer', aloud: 'Read aloud', edit: 'Edit', before: 'Previous version', next: 'Next version',
     thoughts: 'Thoughts', thinking: 'Thinking', reading: 'Reading the text: {0} of {1} tokens', cut: 'The answer reached its longest length.', halted: 'You stopped this answer.', goon: 'Go on',
     ahead: 'the model reads it: {0}%', known: 'read already', advised: 'Recommended for this computer', rated: 'here about {0} tokens per second', news: 'What is new',
@@ -395,7 +413,7 @@ const WORDS = {
     rate: 'Tokens per second', precise: 'more precise', fast: 'faster', trade: 'Precision or speed', tradehint: 'Faster: it mostly uses the group of experts that is in memory already and waits less for the disk. Answers can change a bit.', kept: 'Chats in memory', filed: 'Chats on the disk, encrypted', returned: 'Left to other programs', besides: 'Free memory used besides', hits: 'Found in memory',
     read: 'Read from the disk', guesses: 'Right guesses', context: 'Longest conversation', kernels: 'Kernels', licence: 'Licence', origin: 'Original', threads: 'Threads', others: 'For other programs', othershint: 'Programs that know the interface of OpenAI can use the open model at this address.',
     fixed: 'Other computers can reach this server, so its settings are fixed.', busy: 'Possible when no answer is being written.', offline: 'The server does not answer.', system: 'Instruction for the model',
-    temperature: 'Temperature', nucleus: 'Top p', candidates: 'Top k', length: 'Longest answer (tokens, empty: no limit)', emoji: 'Emojis in the answers', seed: 'Seed (empty: random)', save: 'Save', key: 'Key of this server', keyhint: 'This server asks for a key.',
+    temperature: 'Temperature', nucleus: 'Top p', candidates: 'Top k', length: 'Longest answer, in tokens', endless: 'no limit', emoji: 'Emojis in the answers', seed: 'Seed (empty: random)', save: 'Save', key: 'Key of this server', keyhint: 'This server asks for a key.',
     sure: 'Delete all chats on this computer?', billion: '{0} billion', ofweights: '{0} weights', million: '{0} million',
 
     space: 'Room of the chat', free: 'Free', rules: 'Instructions', brief: 'Summary', papers: 'Files', yours: 'Your messages', theirs: 'Answers', press: 'Compress now', pressing: 'Compressing the old messages', wordsof: '{0} words',
@@ -467,14 +485,14 @@ const WORDS = {
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
     code: 'Run programs: the model calculates instead of guessing. By itself only for tables and charts', programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
-    saveas: 'Save as', savefile: 'Save the file', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
+    saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
   it: {
     chats: 'Conversazioni', new: 'Nuova chat', find: 'Cerca nelle chat', today: 'Oggi', week: 'Ultimi 7 giorni', older: 'Prima', rename: 'Rinomina',
     remove: 'Elimina', export: 'Salva in Markdown', look: 'Chiaro o scuro', wipe: 'Elimina tutte le chat', shelf: 'Testi già letti, sul disco', shelve: 'I testi lunghi già letti restano sul disco, così si riaprono subito', empty: 'Svuota', side: 'Elenco delle chat', motor: 'Motore',
     temporary: 'Chat temporanea: non viene conservata', write: 'Scrivi un messaggio', send: 'Invia', stop: 'Ferma', broken: 'Non riesco ad aprire questo documento.', locked: 'Per aprire questo file serve una password.', attach: 'Aggiungi file',
     settings: 'Impostazioni delle risposte', think: 'Ragiona prima', briefly: 'Ragiona: breve', deeply: 'Ragiona: a fondo', variants: 'Risposte insieme', hint: 'Tutto resta su questo computer. Le risposte possono essere sbagliate.',
-    web: 'Cerca su internet', online: 'Le ricerche vanno a DuckDuckGo o Wikipedia, e si aprono le pagine trovate. Il resto resta su questo computer. Le risposte possono essere sbagliate.', wonder: 'Penso a cosa cercare', surf: 'Cerco: {0}', visit: 'Leggo {0} pagine', searched: 'Cercato: {0}', looked: '{0} fonti', lookedone: '1 fonte', nothing: 'non ho trovato nulla', foundhint: 'Questi passi di internet sono andati al modello con la domanda. Da questo computer sono uscite solo le ricerche e gli indirizzi delle pagine.', sources: 'Fonti',
+    web: 'Cerca su internet', online: 'Le ricerche vanno a DuckDuckGo o Wikipedia, e si aprono le pagine trovate. Il resto resta su questo computer. Le risposte possono essere sbagliate.', wonder: 'Penso a cosa cercare', surf: 'Cerco: {0}', visit: 'Leggo {0} pagine', searched: 'Cercato: {0}', looked: '{0} fonti', lookedone: '1 fonte', vain: 'non ho trovato nulla', foundhint: 'Questi passi di internet sono andati al modello con la domanda. Da questo computer sono uscite solo le ricerche e gli indirizzi delle pagine.', sources: 'Fonti',
     waits: 'Aspetta la fine della risposta', line: 'Invia dopo questa risposta', copy: 'Copia', copied: 'Copiato', again: 'Un\'altra risposta', aloud: 'Leggi ad alta voce', edit: 'Modifica', before: 'Versione precedente', next: 'Versione successiva',
     thoughts: 'Ragionamento', thinking: 'Sta ragionando', reading: 'Leggo il testo: {0} di {1} token', cut: 'La risposta ha raggiunto la lunghezza massima.', halted: 'Hai fermato questa risposta.', goon: 'Continua',
     ahead: 'il modello lo legge: {0}%', known: 'già letto', advised: 'Consigliato per questo computer', rated: 'qui circa {0} token al secondo', news: 'Novità',
@@ -485,7 +503,7 @@ const WORDS = {
     rate: 'Token al secondo', precise: 'più preciso', fast: 'più veloce', trade: 'Precisione o velocità', tradehint: 'Più veloce: usa soprattutto il gruppo di esperti già in memoria e aspetta meno il disco. Le risposte possono cambiare un po’.', kept: 'Chat in memoria', filed: 'Chat sul disco, cifrate', returned: 'Lasciata agli altri programmi', besides: 'Memoria libera usata in più', hits: 'Trovati in memoria',
     read: 'Letti dal disco', guesses: 'Previsioni giuste', context: 'Conversazione più lunga', kernels: 'Istruzioni', licence: 'Licenza', origin: 'Originale', threads: 'Thread', others: 'Per altri programmi', othershint: 'I programmi che conoscono l\'interfaccia di OpenAI possono usare il modello aperto a questo indirizzo.',
     fixed: 'Altri computer possono raggiungere questo server, quindi le sue impostazioni sono bloccate.', busy: 'Possibile quando nessuna risposta è in corso.', offline: 'Il server non risponde.', system: 'Istruzioni per il modello',
-    temperature: 'Temperatura', nucleus: 'Top p', candidates: 'Top k', length: 'Risposta più lunga (token, vuoto: senza limite)', emoji: 'Emoji nelle risposte', seed: 'Seme (vuoto: casuale)', save: 'Salva', key: 'Chiave di questo server', keyhint: 'Questo server chiede una chiave.',
+    temperature: 'Temperatura', nucleus: 'Top p', candidates: 'Top k', length: 'Risposta più lunga, in token', endless: 'senza limite', emoji: 'Emoji nelle risposte', seed: 'Seme (vuoto: casuale)', save: 'Salva', key: 'Chiave di questo server', keyhint: 'Questo server chiede una chiave.',
     sure: 'Eliminare tutte le chat su questo computer?', billion: '{0} miliardi', ofweights: '{0} di pesi', million: '{0} milioni',
 
     space: 'Spazio della chat', free: 'Libero', rules: 'Istruzioni', brief: 'Riassunto', papers: 'File', yours: 'I tuoi messaggi', theirs: 'Risposte', press: 'Comprimi adesso', pressing: 'Comprimo i messaggi vecchi', wordsof: '{0} parole',
@@ -557,7 +575,7 @@ const WORDS = {
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
     code: 'Esegue programmi: il modello calcola invece di tirare a indovinare. Da solo soltanto per tabelle e grafici', programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
-    saveas: 'Salva come', savefile: 'Salva il file', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
+    saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
 };
 const LANG = navigator.language.slice(0, 2) in WORDS ? navigator.language.slice(0, 2) : 'en';
@@ -582,7 +600,7 @@ const SHAPES = {
   add: 'M12 5v14M5 12h14', press: 'M12 3v6M9 6.5l3 3 3-3M12 21v-6M9 17.5l3-3 3 3M5 12h14', menu: 'M4 7h16M4 12h16M4 17h10', chip: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   up: 'M12 19V5M6 11l6-6 6 6', stop: 'M7 7h10v10H7z', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', done: 'M5 12.5l4.5 4.5L19 7.5',
   again: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
-  left: 'M14.5 6l-6 6 6 6', right: 'M9.5 6l6 6-6 6', down: 'M6 9.5l6 6 6-6', bin: 'M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v5M14 11v5',
+  left: 'M14.5 6l-6 6 6 6', end: 'M12 5v14M6 13l6 6 6-6', right: 'M9.5 6l6 6-6 6', down: 'M6 9.5l6 6 6-6', bin: 'M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v5M14 11v5',
   save: 'M12 4v11M7 11l5 5 5-5M5 20h14', clip: 'M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 5 5l-8.500 8.500a1.700 1.700 0 0 1-2.500-2.500L15 7',
   tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', sun: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
   voice: 'M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11', close: 'M6 6l12 12M18 6L6 18', file: 'M6 3h8l4 4v14H6zM14 3v4h4', mind: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3',
@@ -885,13 +903,17 @@ const KEYS = new Set(('and as assert async await auto bool boolean break case ca
   'raise return self short signed sizeof static str string struct super switch template this throw throws trait True False true try type typedef typename ' +
   'typeof undefined union unsigned use using var virtual void volatile where while with yield then fi done echo local select insert update delete create ' +
   'table from where join on group by order having limit values into set and or not null primary key').split(' '));
-function colours(code, language) {
-  const hash = /^(py|python|sh|bash|zsh|shell|ruby|rb|yaml|yml|toml|r|perl|make|makefile|dockerfile|ini)$/i.test(language), sql = /sql/i.test(language);
-  const out = [], rule = new RegExp((hash ? '(#[^\\n]*' : '(//[^\\n]*|/\\*[\\s\\S]*?\\*/|<!--[\\s\\S]*?-->' + (sql || /lua|haskell/i.test(language) ? '|--[^\\n]*' : '')) +
+const PLAIN = /^(|text|txt|plain|plaintext|output|console|markdown|md|csv|log)$/i;
+const coloured = language => { // what gets a colour: remarks, texts, numbers, words
+  const hash = /^(py|python|sh|bash|zsh|shell|ruby|rb|yaml|yml|toml|r|perl|make|makefile|dockerfile|ini)$/i.test(language);
+  return new RegExp((hash ? '(#[^\\n]*' : '(//[^\\n]*|/\\*[\\s\\S]*?\\*/|<!--[\\s\\S]*?-->' + (/sql|lua|haskell/i.test(language) ? '|--[^\\n]*' : '')) +
     ')|("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`)|\\b(\\d[\\w.]*)|([A-Za-z_$][\\w$]*)', 'g');
-  if (/^(|text|txt|plain|plaintext|output|console|markdown|md|csv|log)$/i.test(language)) return [code];
+};
+function colours(code, language) {
+  if (PLAIN.test(language)) return [code];
+  const out = [], sql = /sql/i.test(language);
   let at = 0;
-  for (const m of code.matchAll(rule)) {
+  for (const m of code.matchAll(coloured(language))) {
     const kind = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : KEYS.has(sql ? m[4].toLowerCase() : m[4]) ? 'k' : '';
     if (!kind) continue;
     if (m.index > at) out.push(code.slice(at, m.index));
@@ -900,6 +922,20 @@ function colours(code, language) {
   }
   out.push(code.slice(at));
   return out;
+}
+// The same for a program that is being written: lines that are complete, outside of a text or a remark, keep their colours. Only the rest is made again.
+function tint(box, code, language) {
+  let from = 0, k = 0, end = 0, at = 0;
+  for (let e; (e = box.children[k]) && e.whole && code.startsWith(e.whole, from); k++) from += e.whole.length;
+  while (box.children.length > k) box.lastChild.remove();
+  const rest = code.slice(from);
+  if (rest.length > 4000) for (const m of [...(PLAIN.test(language) ? [] : rest.matchAll(coloured(language))), {index: rest.length, 0: ''}]) {
+    const line = rest.lastIndexOf('\n', m.index - 1) + 1;
+    if (line > at) end = line;
+    at = m.index + m[0].length;
+  }
+  if (end) box.append(Object.assign(h('span', {class: 'lines'}, colours(rest.slice(0, end), language)), {whole: rest.slice(0, end)})); // a block of its own, else all of it is laid out again with every word
+  box.append(h('span', {}, colours(rest.slice(end), language)));
 }
 
 async function copy(text, button) {
@@ -919,21 +955,28 @@ async function copy(text, button) {
 
 // A page or a picture that the model has written can be looked at. It runs in a frame of its own, which the server allows neither
 // the network nor anything of this page, see /view.
-const drawn = (text, language) => /^(html|xhtml|svg|xml)$/i.test(language) && /<svg[\s>]|<body[\s>]|<html[\s>]|<div[\s>]|<canvas[\s>]/i.test(text) && !(/^xml$/i.test(language) && !/<svg[\s>]/i.test(text));
+const drawn = (text, language) => /^(html|xhtml|svg|xml)$/i.test(language) && /<!doctype html|<svg[\s>]|<body[\s>]|<html[\s>]|<div[\s>]|<canvas[\s>]/i.test(text) && !(/^xml$/i.test(language) && !/<svg[\s>]/i.test(text));
 function viewer(text, box) {
   const button = h('button', {type: 'button', class: 'view', 'aria-pressed': 'false', title: t('viewhint'), onclick: () => {
-    const old = box().querySelector('iframe');
-    if (old) old.remove();
-    else {
-      const frame = h('iframe', {src: '/view', sandbox: 'allow-scripts', title: t('view')});
-      frame.onload = () => frame.contentWindow.postMessage(text, '*');
-      box().append(frame);
-    }
+    const old = box().querySelector('.frame');
+    old ? old.remove() : box().append(framed(text));
     box().querySelector('pre').hidden = !old;
     button.setAttribute('aria-pressed', !old);
     button.textContent = t(old ? 'view' : 'unview');
   }}, t('view'));
+  button.entire = /<!doctype html|<html[\s>]|^\s*<svg[\s>]/i.test(text); // such a one is shown by itself, see message()
   return button;
+}
+function framed(text) {
+  const box = h('div', {class: 'frame'}), look = new IntersectionObserver(all => {
+    if (!all.some(e => e.isIntersecting)) return;
+    look.disconnect();
+    const frame = h('iframe', {src: '/view', sandbox: 'allow-scripts', title: t('view')});
+    frame.onload = () => frame.contentWindow.postMessage(text, '*');
+    box.append(frame);
+  }, {root: $('log'), rootMargin: '300px'});
+  look.observe(box);
+  return box;
 }
 
 // A program in JavaScript that needs nothing of a page can be tried out, see execute().
@@ -957,11 +1000,28 @@ const begins = s => ITEM.test(s) || FENCE.test(s) || LINE.test(s) || /^ {0,3}(#{
 const grid = (lines, i) => lines[i].includes('|') && /^[\s|:-]*-[\s|:-]*$/.test(lines[i + 1] || '') && lines[i + 1].includes('|');
 const cells = s => s.trim().replace(/\\\|/g, '\0').replace(/^\||\|$/g, '').split('|').map(x => x.trim().replace(/\0/g, '|'));
 
-// The blocks of a text: [source, function that makes the element].
-function blocks(lines) {
+// Puts an element into a box for every source, from the given place on. What has the same source stays as it is, with what is open or selected in it.
+// make(i, old) may also change the old one.
+function compose(box, sources, make, from = 0) {
+  sources.forEach((source, i) => {
+    const old = box.children[from + i];
+    if (old && old.source === source) return;
+    const e = make(i, old);
+    e.source = source;
+    if (e === old) return e.cited = false;
+    if (old?.open) e.open = true;
+    old ? old.replaceWith(e) : box.append(e);
+  });
+  while (box.children.length > from + sources.length) box.lastChild.remove();
+  return box;
+}
+
+// The blocks of a text: [source, function that makes the element, the line where it begins]. The function gets the element that was there before.
+// more: the text is still being written. Else a program without an end is complete, too.
+function blocks(lines, more) {
   const out = [];
   let i = 0;
-  const add = (from, make) => out.push([lines.slice(from, i).join('\n'), make]);
+  const add = (from, make, mark = '') => out.push([lines.slice(from, i).join('\n') + mark, make, from]);
   while (i < lines.length) {
     const from = i, l = lines[i];
     let m;
@@ -970,14 +1030,20 @@ function blocks(lines) {
     } else if ((m = FENCE.exec(l))) {
       const [, space, marks, language] = m, body = [], end = new RegExp('^ *' + marks[0] + '{' + marks.length + ',} *$');
       for (i++; i < lines.length && !end.test(lines[i]); i++) body.push(lines[i].slice(Math.min(space.length, lead(lines[i]))));
-      const open = i++ >= lines.length; // there is no end yet
-      add(from, () => {
-        const text = body.join('\n'), button = tool('copy', t('copy'), () => copy(text, button)), shown = h('pre', {}, h('code', {}, colours(text, language === 'run' ? 'js' : language)));
-        if (language === 'run') return h('details', {class: 'code ran'}, h('summary', {}, icon('code'), h('span', {class: 'grow'}, t(open ? 'writing' : 'ran')), button), shown);
-        const box = h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, language || 'text'), drawn(text, language) && viewer(text, () => box), runs(text, language) && runner(text, () => box),
-          tool('save', t('savefile'), () => hand(text, `${headed('', talk)}.${ENDINGS[language.toLowerCase()] || (HARMLESS.test('.' + language) ? language.toLowerCase() : 'txt')}`)), button), shown);
-        return box;
-      });
+      const open = i++ >= lines.length && more; // there is no end yet
+      add(from, old => {
+        let text = body.join('\n');
+        if (open && old?.grow && old.language === language) return old.grow(text), old;
+        const run = language === 'run', button = tool('copy', t('copy'), () => copy(text, button)), code = h('code'), shown = h('pre', {}, code), kind = run ? 'js' : language, tinted = () => open ? tint(code, text, kind) : code.childNodes.length || code.append(...colours(text, kind));
+        const box = run ? h('details', {class: 'code ran', ontoggle: () => box.open && tinted()}, h('summary', {}, icon('code'), h('span', {class: 'grow'}, t(open ? 'writing' : 'ran')), button), shown) // nobody sees it before it is opened
+          : h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, language || 'text'), !open && drawn(text, language) && viewer(text, () => box), !open && runs(text, language) && runner(text, () => box),
+            tool('save', t('savefile'), () => hand(text, `${headed('', talk)}.${ENDINGS[language.toLowerCase()] || (HARMLESS.test('.' + language) ? language.toLowerCase() : 'txt')}`)), button), shown);
+        if (!run) tinted();
+        return open ? Object.assign(box, {language, grow: s => {
+          text = s;
+          if (!run || box.open) tinted();
+        }}) : box;
+      }, open ? '\0' : '');
     } else if ((m = /^\s*(\\\[|\$\$)(.*)$/.exec(l)) && !/\$\$.*\S.*\$\$.*\S/.test(l)) {
       const end = m[1] === '$$' ? '$$' : '\\]';
       let body = m[2], at = body.indexOf(end);
@@ -993,13 +1059,17 @@ function blocks(lines) {
     } else if (/^ {0,3}>/.test(l)) {
       const body = [];
       for (; i < lines.length && lines[i].trim() && (/^ {0,3}>/.test(lines[i]) || !begins(lines[i]) && !grid(lines, i)); i++) body.push(lines[i].replace(/^ {0,3}> ?/, ''));
-      add(from, () => h('blockquote', {}, blocks(body).map(x => x[1]())));
+      add(from, () => h('blockquote', {}, blocks(body, more).map(x => x[1]())));
     } else if (grid(lines, i)) {
       const head = cells(l), side = cells(lines[i + 1]).map(x => /^:-+:$/.test(x) ? 'center' : /-:$/.test(x) ? 'right' : null), body = [];
       for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes('|'); i++) body.push(cells(lines[i]));
       const long = head.map((_, k) => body.some(r => (r[k] || '').length > 40)); // such a column stays wide enough to read
-      const row = (tag, r) => h('tr', {}, head.map((_, k) => h(tag, {class: [side[k], long[k] && 'long'].filter(Boolean).join(' ') || null}, inline(r[k] || ''))));
-      add(from, () => h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, row('th', head)), h('tbody', {}, body.map(r => row('td', r))))));
+      const row = (tag, r) => h('tr', {}, head.map((_, k) => h(tag, {class: [side[k], long[k] && 'long'].filter(Boolean).join(' ') || null}, inline(r[k] || '')))), key = [l, lines[from + 1], long].join('\n');
+      add(from, old => {
+        const rows = old?.key === key ? old.rows : h('tbody'), box = old?.key === key ? old : Object.assign(h('div', {class: 'scroll'}, h('table', {}, h('thead', {}, row('th', head)), rows)), {key, rows});
+        compose(rows, body.map(r => r.join('\0')), k => row('td', body[k]));
+        return box;
+      });
     } else if ((m = ITEM.exec(l))) {
       const deep = m[1].length, ordered = /\d/.test(m[2]), items = [];
       while (i < lines.length && (m = ITEM.exec(lines[i])) && Math.abs(m[1].length - deep) < 2 && /\d/.test(m[2]) === ordered && !LINE.test(lines[i])) {
@@ -1019,13 +1089,14 @@ function blocks(lines) {
         while (k < lines.length && !lines[k].trim()) k++;
         if (k > i && ITEM.test(lines[k] || '')) i = k;
       }
-      add(from, () => h(ordered ? 'ol' : 'ul', ordered ? {start: parseInt(l.trim())} : {}, items.map(body => {
-        const inner = blocks(body);
+      const start = ordered ? parseInt(l.trim()) : 0;
+      add(from, old => compose(old?.first === start && old.localName === (ordered ? 'ol' : 'ul') ? old : Object.assign(h(ordered ? 'ol' : 'ul', ordered ? {start} : {}), {first: start}), items.map(x => x.join('\n')), n => {
+        const inner = blocks(items[n], more);
         return h('li', {}, inner.map(([s, make], k) => {
           const e = make();
           return e.tagName === 'P' && (k === 0 || inner.length === 1) ? [...e.childNodes] : e;
         }));
-      })));
+      }));
     } else {
       const body = [];
       do body.push(lines[i++]); while (i < lines.length && lines[i].trim() && !begins(lines[i]) && !grid(lines, i));
@@ -1085,18 +1156,13 @@ function growing(s) {
   return /^\s*(#{1,6}|[-*+•>_=~]+|\|[\s|:-]*|\d{1,9}[.)]?|`+|\$+|\\)\s*$/.test(l) ? upto(last) : [...lines.slice(0, last), closed(l)].join('\n'); // a line of nothing but marks
 }
 
-// Shows a text that may still grow: only what has changed is made again.
-function render(box, text) {
-  const list = blocks(text.replace(/\t/g, '    ').split('\n'));
-  list.forEach(([source, make], i) => {
-    const old = box.children[i];
-    if (old && old.source === source) return;
-    const e = make();
-    e.source = source;
-    if (old?.open) e.open = true;
-    old ? old.replaceWith(e) : box.append(e);
-  });
-  while (box.children.length > list.length) box.lastChild.remove();
+// Shows a text. open: it is still being written. Only its last two blocks can change then, so only they are read again: the last page of a book is written as
+// quickly as the first one.
+function render(box, text, open) {
+  const past = box.past && text.startsWith(box.past.text) ? box.past : {text: '', count: 0}, rest = text.slice(past.text.length);
+  const list = blocks((open ? growing(rest) : rest).replace(/\t/g, '    ').split('\n'), open), sure = list.length - 2;
+  compose(box, list.map(x => x[0]), (i, old) => list[i][1](old), past.count);
+  box.past = !open || sure < 3 ? past : {text: text.slice(0, past.text.length + rest.split('\n', list[sure][2]).join('\n').length + 1), count: past.count + sure};
 }
 
 // --------------------------------------------------------------------------------------------------------------- files
@@ -1294,7 +1360,7 @@ async function recall(old, question, most, given) { // the passages of them that
 let key = sessionStorage.getItem('key') || '', engine = null;
 const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, count: 1, look: '', side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
-if (!settings.since) Object.assign(settings, {since: 3.3, max_tokens: settings.max_tokens === 4096 ? 0 : settings.max_tokens}); // this was the limit before, thoughts included
+if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
 const app = window.webkit?.messageHandlers?.app; // the app for the Mac does what a page cannot do itself
 
@@ -1520,7 +1586,8 @@ const stretch = (list, most) => { // the first ones, together at most so many to
   return list.slice(0, i === list.length ? i : end || Math.max(1, i));
 };
 const question = (x, up, text, own, parts) => {
-  const {code, must, reads} = codes(x, up, text, own), kind = wished(text), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en')); // wants: a table that the program itself makes
+  const last = text && path(x, up).findLast(o => o.role === 'user' && !o.hidden), again = !own.length && last && !wished(text) && changes(text) && (last.make || last.wants), kind = wished(text) || again || null; // again: a file that was made here shall be another one
+  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en'), again); // wants: a table that the program itself makes
   return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
 const asked = (x, up, text, own, parts) => ({text, ...(own.length && {files: own}), ...(parts?.length && {parts}), ...((own.length || rest(x, up).brief || books(x, up).length) && {seek: true}), ...(settings.web && text && !engine?.fixed && {web: true})}); // a message of the user
@@ -1781,7 +1848,7 @@ function equation(list) {
   return out;
 }
 
-const elements = text => blocks(text.split('\n')).map(x => x[1]());
+const elements = text => blocks(text.split('\n')).map(([source, make]) => Object.assign(make(), {source}));
 const cellsof = table => [...table.rows].map(r => [...r.cells]);
 const worded = x => [...x.childNodes].map(c => c.nodeType === 3 ? c.data : c.localName === 'br' ? '\n' : worded(c)).join('');
 const tongue = (text, other = LANG) => { // the language of a text
@@ -1880,13 +1947,99 @@ function figured(rows, comma) { // texts -> {v: number, as: how Excel writes it}
 }
 const column = k => (k > 25 ? column(Math.floor(k / 26) - 1) : '') + String.fromCharCode(65 + k % 26);
 const TERMS = {SOMMA: 'SUM', MEDIA: 'AVERAGE', SE: 'IF', MASSIMO: 'MAX', MINIMO: 'MIN', ARROTONDA: 'ROUND', 'CONTA.SE': 'COUNTIF', 'SOMMA.SE': 'SUMIF', 'CONTA.NUMERI': 'COUNT', 'CONTA.VALORI': 'COUNTA', MITTELWERT: 'AVERAGE', SUMME: 'SUM', WENN: 'IF', SOMME: 'SUM', MOYENNE: 'AVERAGE', SI: 'IF', SUMA: 'SUM', PROMEDIO: 'AVERAGE', SOMA: 'SUM'}; // a file has the English ones
+const FORMULA = /^=[^=\s]/, english = s => (s.includes(';') || !s.includes('(') ? s.replace(/(\d),(\d)/g, '$1.$2') : s).slice(1).replace(/;/g, ',').replace(/[A-Z][A-Z.]+(?=\()/g, n => TERMS[n] || n);
+const cleared = sheets => sheets.map(([name, rows]) => [name, figured(rows.map(r => r.map(x => x instanceof Date ? x.toISOString().slice(0, 10) : x ?? '')), LANG !== 'en' && !american())]);
+// The sums and products of a table, and the usual functions. value(sheet, row, column) throws what it does not know, or what goes round in a circle.
+const TERM = /\s*(?:(\d+(?:\.\d+)?(?:e[-+]?\d+)?)|"((?:[^"]|"")*)"|(?:(?:'([^']+)'|([\p{L}_][\p{L}\d_. ]*))!)?\$?([a-z]{1,3})\$?(\d+)(?::\$?([a-z]{1,3})\$?(\d+))?(?![\p{L}\d_(])|(\p{L}[\p{L}\d.]*)|(<=|>=|<>|[-+*/^&=<>(),%]))/iuy;
+function reckon(sheets) { // [[name, rows of figured()]]
+  const known = new Map(), all = v => v.flat(9), counts = v => all(v).filter(x => typeof x === 'number'), sum = v => counts(v).reduce((a, b) => a + b, 0), broken = () => { throw new Error('unknown'); };
+  const single = v => Array.isArray(v) ? v.length === 1 && v[0].length === 1 ? v[0][0] : broken() : v, digit = v => (v = single(v)) === '' ? 0 : typeof v === 'boolean' || typeof v === 'number' || typeof v === 'string' && v.trim() && !isNaN(v) ? +v : broken();
+  const compared = {'=': (a, b) => a === b, '<>': (a, b) => a !== b, '<': (a, b) => a < b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b}, plain = v => typeof v === 'string' ? v.toLowerCase() : v;
+  const fits = rule => {
+    const [, how = '=', to] = /^(<=|>=|<>|=|<|>)?(.*)$/s.exec(String(single(rule))), other = to.trim() && !isNaN(to) ? +to : to.toLowerCase();
+    return v => typeof v === typeof other && compared[how || '='](plain(v), other);
+  };
+  const round = (x, n) => Math.sign(x) * +(Math.round(+(Math.abs(x) + 'e' + n)) + 'e' + -n) || 0;
+  const does = {
+    SUM: sum, PRODUCT: v => counts(v).reduce((a, b) => a * b, 1), AVERAGE: v => sum(v) / counts(v).length, MIN: v => counts(v).sort((a, b) => a - b)[0] ?? 0, MAX: v => counts(v).sort((a, b) => b - a)[0] ?? 0,
+    COUNT: v => counts(v).length, COUNTA: v => all(v).filter(x => x !== '').length, ROUND: ([x, n = 0]) => round(digit(x), digit(n)), ABS: ([x]) => Math.abs(digit(x)), SQRT: ([x]) => Math.sqrt(digit(x)), INT: ([x]) => Math.floor(digit(x)),
+    IF: ([a, b = true, c = false]) => single(a) ? b : c, AND: v => all(v).every(Boolean), OR: v => all(v).some(Boolean), NOT: ([x]) => !single(x), IFERROR: ([a, b]) => typeof single(a) === 'number' && !Number.isFinite(single(a)) ? b : a,
+    COUNTIF: ([area, rule]) => all(area).filter(fits(rule)).length, SUMIF: ([area, rule, own = area]) => sum([all(own).filter((_, i) => fits(rule)(all(area)[i]))]),
+  };
+  const place = s => [...s.toUpperCase()].reduce((n, c) => 26 * n + c.charCodeAt() - 64, 0) - 1;
+  const value = (s, i, k) => {
+    const x = sheets[s][1][i]?.[k] ?? '', v = typeof x === 'object' ? x.v : x, key = [s, i, k].join();
+    if (typeof v !== 'string' || !FORMULA.test(v)) return v;
+    if (!known.has(key)) {
+      known.set(key, new Error('circle'));
+      try {
+        known.set(key, single(solve(english(v), s)));
+      } catch (e) {
+        known.set(key, e);
+      }
+    }
+    const out = known.get(key);
+    if (out instanceof Error) throw out;
+    return out;
+  };
+  const solve = (text, s) => {
+    const parts = [];
+    for (let at = 0; text.slice(at).trim(); at = TERM.lastIndex) (TERM.lastIndex = at, parts.push(TERM.exec(text) || broken()));
+    let p = 0;
+    const is = (...marks) => marks.includes(parts[p]?.[10]) && parts[p++][10];
+    const one = () => {
+      const m = parts[p++] || broken();
+      if (m[1]) return +m[1];
+      if (m[2] !== undefined) return m[2].replace(/""/g, '"');
+      if (m[5]) {
+        const name = (m[3] || m[4])?.trim().toLowerCase(), at = name ? sheets.findIndex(x => String(x[0]).trim().toLowerCase() === name) : s, [k, i] = [place(m[5]), m[6] - 1], [k2, i2] = m[7] ? [place(m[7]), Math.min(m[8] - 1, sheets[at]?.[1].length)] : [k, i];
+        if (at < 0 || k2 < k || k2 - k > 200) broken();
+        return m[7] ? Array.from({length: Math.max(0, i2 - i + 1)}, (_, y) => Array.from({length: k2 - k + 1}, (_, x) => value(at, i + y, k + x))) : value(at, i, k);
+      }
+      if (m[9]) {
+        const word = m[9].toUpperCase(), given = [];
+        if (!is('(')) return /^(TRUE|VERO)$/.test(word) || !/^(FALSE|FALSO)$/.test(word) && broken();
+        if (!is(')')) {
+          do given.push(whole()); while (is(','));
+          is(')') || broken();
+        }
+        return (does[word] || broken)(given);
+      }
+      if (m[10] !== '(') broken();
+      const v = whole();
+      return is(')') ? v : broken();
+    };
+    const part = () => {
+      let v = one();
+      while (is('%')) v = digit(v) / 100;
+      return v;
+    };
+    const signed = () => is('-') ? -digit(signed()) : is('+') ? signed() : part();
+    const level = (next, marks, how) => () => {
+      let v = next();
+      for (let m; (m = is(...marks));) v = how(m, v, next());
+      return v;
+    };
+    const power = level(signed, ['^'], (_, a, b) => digit(a) ** digit(b)), times = level(power, ['*', '/'], (m, a, b) => m === '*' ? digit(a) * digit(b) : digit(a) / digit(b)), more = level(times, ['+', '-'], (m, a, b) => m === '+' ? digit(a) + digit(b) : digit(a) - digit(b));
+    const whole = level(level(more, ['&'], (_, a, b) => String(single(a)) + single(b)), ['=', '<>', '<', '>', '<=', '>='], (m, a, b) => compared[m](plain(single(a)), plain(single(b)))), v = whole();
+    return p === parts.length ? v : broken();
+  };
+  return value;
+}
 function book(sheets) { // Excel. [[name, rows]]: a row has texts, numbers, true or false, dates. A text that begins with = is a formula
   const looks = [], names = new Set(), look = (...x) => {
     const key = x.join('\0');
     return (looks.includes(key) ? looks.indexOf(key) : looks.push(key) - 1) + 1;
   };
-  const pages = sheets.map(([name, rows]) => {
-    rows = figured(rows.map(r => r.map(x => x instanceof Date ? x.toISOString().slice(0, 10) : x ?? '')), LANG !== 'en' && !american());
+  const known = cleared(sheets), value = reckon(known), result = (...at) => { // for programs that show a file without calculating
+    try {
+      const v = value(...at);
+      return Number.isFinite(v) ? `<v>${+v.toPrecision(15)}</v>` : '';
+    } catch {
+      return '';
+    }
+  };
+  const pages = known.map(([name, rows], n) => {
     const head = rows.length > 1 && rows[0].length > 0 && rows[0].every(x => typeof x === 'string' && x[0] !== '='), many = Math.max(1, ...rows.map(r => r.length)), size = Array(many).fill(8);
     const lines = rows.map((r, i) => `<row r="${i + 1}">${r.map((x, k) => {
       const at = `r="${column(k)}${i + 1}"`, {v = x, as = ''} = typeof x === 'object' ? x : {}, top = head && !i, long = typeof v === 'string' && (v.length > 60 || v.includes('\n'));
@@ -1895,7 +2048,7 @@ function book(sheets) { // Excel. [[name, rows]]: a row has texts, numbers, true
       if (v === '') return '';
       if (typeof v === 'number') return Number.isFinite(v) ? `<c ${at}${s}><v>${v}</v></c>` : '';
       if (typeof v === 'boolean') return `<c ${at}${s} t="b"><v>${+v}</v></c>`;
-      if (/^=[^=\s]/.test(v)) return `<c ${at}${s}><f>${clean(v.slice(1).replace(/;/g, ',').replace(/[A-Z][A-Z.]+(?=\()/g, n => TERMS[n] || n))}</f></c>`;
+      if (FORMULA.test(v)) return `<c ${at}${s}><f>${clean(english(v))}</f>${result(n, i, k)}</c>`;
       return `<c ${at}${s} t="inlineStr"><is><t${/^\s|\s$|\n/.test(v) ? ' xml:space="preserve"' : ''}>${clean(v)}</t></is></c>`;
     }).join('')}</row>`).join('');
     let own = (name || t('tab')).replace(/[[\]:*?/\\']/g, ' ').trim().slice(0, 28) || t('tab');
@@ -1924,16 +2077,25 @@ const tables = text => { // [name, rows] of all tables in it, each with the head
   return out;
 };
 const lined = text => text.split('\n').filter(s => s.trim()).map(s => [s.replace(/^\s*(?:[-*+]|#+)\s+/, '')]);
-function deck(text) { // PowerPoint. A slide for every heading of the first two kinds, or for every part between lines. The first one with nothing but a few words is the title
-  const [W, H] = [12192000, 6858000], slides = [];
+const parted = list => { // a slide for every heading of the first two kinds, or for every part between lines
+  const out = [];
   let now = null;
-  for (const x of elements(text)) {
+  for (const x of list) {
     const n = x.localName;
     if (n === 'hr') now = null;
-    else if (/^h[12]$/.test(n)) slides.push(now = {head: x, body: []});
-    else (now || (slides.push(now = {head: null, body: []}), now)).body.push(x);
+    else if (/^h[12]$/.test(n)) out.push(now = {head: x, body: []});
+    else (now || (out.push(now = {head: null, body: []}), now)).body.push(x);
   }
-  if (!slides.length) slides.push({head: null, body: []});
+  return out.length ? out : [{head: null, body: []}];
+};
+const laid = ({head, body}, first) => { // what is on a slide, and how large, in hundredths of points. The first one with nothing but a few words is the title
+  const tables = body.flatMap(x => x.localName === 'table' ? [x] : [...x.querySelectorAll('table')]), rest = body.filter(x => !x.querySelector('table')), said = rest.map(worded).join('\n'), opens = first && head && !tables.length && said.length < 300 && rest.every(x => x.localName === 'p' && !x.querySelector('math, code'));
+  const told = rest.flatMap(x => x.querySelector('li') ? [...x.querySelectorAll('li')] : [x]).map(x => worded(x).split('\n')), high = size => told.reduce((n, l) => n + l.reduce((k, s) => k + Math.ceil(s.length * size / 156000 || 1), 0) * size * .012 + size * .0045, 0); // in points
+  const all = 6858000 - 1600200 - 500000, much = rest.length ? tables.length ? Math.min(.6, 12700 * high(1800) / all + .02) : 1 : 0, size = opens ? 2000 : [2400, 2200, 2000, 1800, 1600, 1400].find(n => 12700 * high(n) < .95 * all * much) || 1200;
+  return {tables, rest, opens, all, much, size, title: opens ? 4400 : head && worded(head).length > 60 ? 2600 : head && worded(head).length > 38 ? 3000 : 3600, cell: x => cellsof(x).length > 11 ? 1100 : cellsof(x).length > 7 ? 1300 : 1500};
+};
+function deck(text) { // PowerPoint
+  const [W, H] = [12192000, 6858000], slides = parted(elements(text));
   const ns = `xmlns:a="${OFFICE}drawingml/2006/main" xmlns:r="${OFFICE}officeDocument/2006/relationships" xmlns:p="${OFFICE}presentationml/2006/main"`, lang = tongue(text) + '-' + COUNTRIES[tongue(text)];
   const inline = (nodes, size, way = {}) => nodes.map(c => {
     const n = c.localName;
@@ -1974,14 +2136,11 @@ function deck(text) { // PowerPoint. A slide for every heading of the first two 
         none('lnL')}${none('lnR')}${none('lnT')}${edge('lnB')}${i ? '<a:noFill/>' : '<a:solidFill><a:srgbClr val="F0F0EE"/></a:solidFill>'}</a:tcPr></a:tc>`).join('')}</a:tr>`).join('')}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
   };
   const group = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
-  const slide = ({head, body}, first) => {
-    const tables = body.flatMap(x => x.localName === 'table' ? [x] : [...x.querySelectorAll('table')]), rest = body.filter(x => !x.querySelector('table')), said = rest.map(worded).join('\n'), opens = first && head && !tables.length && said.length < 300 && rest.every(x => x.localName === 'p' && !x.querySelector('math, code'));
-    const title = head ? `<a:p>${inline([...head.childNodes], opens ? 4400 : worded(head).length > 60 ? 2600 : worded(head).length > 38 ? 3000 : 3600)}</a:p>` : '';
-    if (opens) return box(2, 'Title', 'type="ctrTitle"', title) + box(3, 'Subtitle', 'type="subTitle" idx="1"', lines(rest, 2000).join(''));
-    const told = rest.flatMap(x => x.querySelector('li') ? [...x.querySelectorAll('li')] : [x]).map(x => worded(x).split('\n')), high = size => told.reduce((n, l) => n + l.reduce((k, s) => k + Math.ceil(s.length * size / 156000 || 1), 0) * size * .012 + size * .0045, 0); // in points
-    const top = 1600200, all = H - top - 500000, much = rest.length ? tables.length ? Math.min(.6, 12700 * high(1800) / all + .02) : 1 : 0, size = [2400, 2200, 2000, 1800, 1600, 1400].find(n => 12700 * high(n) < .95 * all * much) || 1200;
+  const slide = (x, first) => {
+    const {tables, rest, opens, all, much, size, title: big, cell} = laid(x, first), top = 1600200, title = x.head ? `<a:p>${inline([...x.head.childNodes], big)}</a:p>` : '';
+    if (opens) return box(2, 'Title', 'type="ctrTitle"', title) + box(3, 'Subtitle', 'type="subTitle" idx="1"', lines(rest, size).join(''));
     return box(2, 'Title', 'type="title"', title) + (much ? box(3, 'Content', 'idx="1"', lines(rest, size).join(''), tables.length ? place(838200, top, W - 1676400, Math.round(all * much)) : '') : '') +
-      tables.map((x, i) => table(x, 4 + i, Math.round(top + all * (much + (1 - much) * i / tables.length)), all * (1 - much) / tables.length - 90000, cellsof(x).length > 11 ? 1100 : cellsof(x).length > 7 ? 1300 : 1500)).join('');
+      tables.map((x, i) => table(x, 4 + i, Math.round(top + all * (much + (1 - much) * i / tables.length)), all * (1 - much) / tables.length - 90000, cell(x))).join('');
   };
   const page = (tag, inner, more = '') => `${XML}<p:${tag} ${ns}${tag === 'sldLayout' ? ' preserve="1"' : ''}><p:cSld><p:spTree>${group}${inner}</p:spTree></p:cSld>${more}</p:${tag}>`, own = '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
   const level = (n, size, way = '') => `<a:lvl${n}pPr marL="${way ? 0 : 342900 * n}" indent="${way ? 0 : -342900}"${way}><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:buFont typeface="Arial"/>${way ? '<a:buNone/>' : '<a:buChar char="•"/>'}<a:defRPr sz="${size}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl${n}pPr>`;
@@ -2175,6 +2334,81 @@ function unprint() {
 }
 const give = (name, content) => deliver(name, content).catch(e => show(t('failed'), h('div', {class: 'in'}, h('p', {}, e.message))));
 const deliver = async (name, content) => ending(name) === 'pdf' && !(content instanceof Uint8Array) ? paper(typeof content === 'string' ? content : (Array.isArray(content) ? [['', content]] : Object.entries(content)).map(marked).join('\n\n'), filename(name)) : hand(await produce(ending(name), content), name);
+// What a file looks like, before somebody saves it. The page draws it out of what will be written into the file.
+const PHOTOS = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml'}, EARLY = 9000; // so many letters of a text at first
+const heading = (name, content) => h('figcaption', {}, icon('file'), h('b', {class: 'grow', title: name}, name), h('span', {class: 'small'}, KINDS[ending(name)] || ending(name).toUpperCase()), content !== undefined && h('button', {type: 'button', class: 'take', title: t('savefile'), onclick: () => give(name, content)}, icon('save'), t('save')));
+const exhibit = (name, content) => {
+  let inside;
+  try {
+    inside = glimpse(ending(name), content);
+  } catch {} // then there is only its name
+  return inside ? h('figure', {class: 'exhibit'}, heading(name, content), inside) : h('div', {class: 'files'}, parcel(name, content));
+};
+function glimpse(kind, content) { // see produce(). Nothing for what the page cannot draw
+  if (PHOTOS[kind]) return h('img', {src: URL.createObjectURL(new Blob([content], {type: PHOTOS[kind]})), alt: ''});
+  if (content instanceof Uint8Array) return null;
+  const sheets = Array.isArray(content) ? [['', content]] : typeof content === 'object' ? Object.entries(content) : null, text = sheets ? sheets.map(marked).join('\n\n') : content;
+  if (/^(xlsx|csv|tsv)$/.test(kind)) {
+    const own = sheets || tables(text), code = !own.length && (/```(?:csv|tsv)\n([\s\S]*?)\n```/.exec(text)?.[1] || kind !== 'xlsx' && text);
+    return sheeted(own.length ? own : [['', code ? rowsof({list: [['', code]]}) : lined(text)]]);
+  }
+  if (kind === 'pptx') return slides(h('div', {class: 'slides'}), elements(text));
+  if (/^html?$/.test(kind)) return framed(text);
+  return /^(docx|pdf|md)$/.test(kind) ? shortened(text, 'text leaf', render) : shortened(text, '', (box, s) => box.replaceChildren(h('pre', {class: 'code raw'}, h('code', {}, colours(s, kind)))));
+}
+const shortened = (text, way, fill) => { // its beginning, and all of it if somebody wants
+  const box = h('div', {class: way}), inside = h('div', {class: 'clipped'}, box), early = text.length > EARLY && text.slice(0, text.lastIndexOf('\n', EARLY) + 1 || EARLY), more = h('button', {type: 'button', class: 'link', hidden: true, onclick: () => {
+    const all = inside.classList.toggle('all');
+    if (all && early) fill(box, text);
+    more.textContent = t(all ? 'lesser' : 'showall');
+    if (!all) inside.parentNode.scrollIntoView({block: 'nearest'});
+  }}, t('showall'));
+  fill(box, early || text);
+  new ResizeObserver(() => more.hidden = !early && !inside.classList.contains('all') && box.offsetHeight <= 330).observe(box);
+  return [inside, more];
+};
+const sheeted = all => { // tables as a spreadsheet shows them, with what their formulas give
+  const sheets = cleared(all), value = reckon(sheets), box = h('div', {class: 'sheet'});
+  const row = (s, i, many) => h('tr', {}, h('th', {}, i + 1), Array.from({length: many}, (_, k) => {
+    const x = sheets[s][1][i][k] ?? '', wrote = all[s][1][i][k], formula = typeof x === 'string' && FORMULA.test(x);
+    let v = x;
+    try {
+      if (formula) v = value(s, i, k);
+    } catch {}
+    const n = typeof v === 'number' || typeof v === 'object';
+    return h('td', {class: n ? 'num' : null, title: formula ? x : null}, typeof v === 'number' ? Number.isFinite(v) ? v.toLocaleString(LANG, {maximumFractionDigits: formula ? 4 : 12, useGrouping: false}) : '#DIV/0!' : typeof v === 'object' ? String(typeof wrote === 'object' ? wrote.toISOString().slice(0, 10) : wrote) : String(v));
+  }));
+  const go = s => {
+    const rows = sheets[s][1], many = Math.min(200, Math.max(1, ...rows.map(r => r.length))), body = h('tbody', {}, rows.slice(0, SHOWN).map((_, i) => row(s, i, many)));
+    if (rows.length > 1 && rows[0].every(x => typeof x === 'string')) body.firstChild.className = 'names';
+    const more = rows.length > SHOWN && h('button', {type: 'button', class: 'link', onclick: () => {
+      body.append(...rows.slice(SHOWN, 5000).map((_, i) => row(s, SHOWN + i, many)));
+      more.remove();
+    }}, t('morerows'));
+    box.replaceChildren(...[h('table', {}, h('thead', {}, h('tr', {}, h('th'), Array.from({length: many}, (_, k) => h('th', {}, column(k))))), body), more].filter(Boolean));
+  };
+  const tabs = all.length > 1 && h('div', {class: 'tabs'}, all.map(([name], i) => h('button', {type: 'button', 'aria-pressed': String(!i), onclick: e => {
+    for (const b of tabs.children) b.setAttribute('aria-pressed', b === e.currentTarget);
+    go(i);
+  }}, name || `${t('tab')} ${i + 1}`)));
+  go(0);
+  return [box, tabs];
+};
+const slides = (box, list) => { // as deck() writes them. Those that stay the same are not drawn again
+  const all = parted(list), clone = list => list.map(e => e.cloneNode(true));
+  return compose(box, all.map(({head, body}) => [head, ...body].map(x => x?.source).join('\n\n')), i => {
+    const {tables, rest, opens, size, title, cell} = laid(all[i], !i), head = all[i].head && h('h2', {}, h('span', {}, clone([...all[i].head.childNodes]))), said = h('div', {}, clone(rest)), page = h('div', {class: 'text' + (opens ? ' opens' : '')}, head, said, tables.map(x => {
+      const e = h('div', {class: 'scroll'}, x.cloneNode(true));
+      e.style.fontSize = cell(x) / 100 + 'px';
+      return e;
+    }));
+    if (head) head.style.fontSize = title / 100 + 'px';
+    said.style.fontSize = size / 100 + 'px';
+    const e = h('div', {class: 'slide', onclick: () => e.classList.toggle('zoomed')}, page, !opens && h('i', {}, i + 1));
+    new ResizeObserver(() => page.style.setProperty('--k', e.clientWidth / 960)).observe(e);
+    return e;
+  });
+};
 const parcel = (name, content) => h('button', {type: 'button', class: 'file made', title: t('savefile'), onclick: () => give(name, content)}, icon('file'),
   h('span', {class: 'grow'}, h('b', {}, name), h('span', {class: 'small'}, KINDS[ending(name)] || ending(name).toUpperCase())), icon('save'));
 // What belongs into the file: nothing of the programs, and no words around it.
@@ -2183,6 +2417,10 @@ const manuscript = s => {
   s = /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n([\s\S]*?)\n``` *(?:\n+[^\n]{0,300})?$/.exec(s)?.[1] || s;
   const at = s.search(/^# /m);
   return at > 0 && at < 400 && !/^#|\|/m.test(s.slice(0, at)) ? s.slice(at) : s;
+};
+const unfenced = (s, kind) => { // some models write a whole file as a block of code. Then it is shown as what it is, also while it grows
+  const begins = kind && /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n/.exec(s);
+  return begins ? s.slice(begins[0].length).replace(/\n`{1,3} *(?:\n+[^\n]{0,300})?$/, '') : s;
 };
 const headed = (text, x) => worded(h('p', {}, inline(/^#{1,3} +(.*?) *#*$/m.exec(text.replace(/^```[\s\S]*?^```/gm, ''))?.[1] || x.title || t('file')))).replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 60).trim();
 
@@ -2206,9 +2444,14 @@ function wished(text) {
     if (ORDER.test(clause) && clause.length - clause.search(ORDER) < 90 && !(/\b(?:il|lo|la|l['’]|i|gli|le|the)\s*$/i.test(lead) && clause.length - clause.search(ORDER) > 28)) return kind;
     if (!clause.trim() && !after.trim() || noun && !clause.replace(/\W/g, '')) return kind; // nothing but its name
   }
-  return null;
+  return WRITING.test(text) && (!/\?\s*$/.test(text) || BEGS.test(text)) ? 'docx' : null; // a document of whatever kind
 }
-const MADE = 'The program here makes {0} of your answer, and the user gets it with one click. So write nothing but {1}. No words to the user before or after it.', AS = 'the document itself, complete, in Markdown: its title with #, its sections with ##, and lists, tables or formulas where they help';
+const WRITING = new RegExp(`(?:^|[^\\p{L}])(?:fa(?:i|mmi|cci|r|re|rmi|rci|temi)?|cre\\w*|scriv\\w*|prepar\\w*|gener\\w*|produ[cr]\\w*|elabor\\w*|redig\\w*|compon\\w*|realizz\\w*|stil[ai]\\w*|dammi|darmi|vog(?:lio|liamo)|vorrei|serve|bisogno di|make|write|create|prepare|generate|produce|draft|compose|give|need|want|erstell\\w*|schreib\\w*|mach\\w*|fais|faire|cré\\w*|écri\\w*|rédig\\w*|haz\\w*|escrib\\w*|escrev\\w*|faça|quero|quiero)(?:[ ,]+(?:me|mi|us|ci|please|per favore|anche|ora|adesso|subito|pure|now|also|just|bitte|mir|moi))*\\s+(?:un|uno|a|an|one|ein|une|um)\\s+(?:(?:bel(?:lo)?|nuovo|breve|corto|lungo|lunghissimo|completo|dettagliato|semplice|piccolo|grande|vero|unico|formale|professionale|approfondito|discorsivo|proprio|new|short|long|detailed|complete|simple|full|nice|good|proper|formal|professional|comprehensive|very|neues|kurzes|langes|nouveau|court|nuevo|largo|corto|novo|e|ed|and|und|et|y)[ ,]+){0,5}(?:documento|document|dokument)(?!\\p{L}|\\s+(?:d['’]? ?i(?:dentità|dentity)|di (?:identità|riconoscimento|viaggio|trasporto)|fiscale|valido))`, 'iu');
+const BEGS = /^\W*(?:(?:e|ma|ok\w*|and|but|so|ciao|hi|hello),? )?(?:(?:mi|ci|me l[oaie]|l[oaie]) )?(?:puoi|potresti|riesci|fai|faresti|scrivi|prepari|crei|aggiungi|togli|metti|can|could|would|will|please|per favore)/i; // a question that asks for something to be done
+const CHANGES = /(?:^|[^\p{L}])(?:tropp[oaie]|rend(?:i|ilo|ila|erlo|erla)|rif(?:ai|allo|alla|are|arlo|arla)|riscriv\w*|aggiung\w*|togli\w*|rimuov\w*|elimina\w*|cambia\w*|modific\w*|corregg\w*|sistemal[oa]|miglior\w*|allung\w*|accorci\w*|ampli[ao]\w*|approfondi\w*|espand\w*|svilupp\w*|sostituisc\w*|inserisc\w*|traduci\w*|manca(?:no)?|dev(?:e|ono|['’ ]?ess)\w*|dovrebbe\w*|(?:più|piu|meno) (?:lung|cort|brev|dettagliat|complet|discorsiv|formal|semplic|chiar|approfondit|schematic|sintetic|element|tecnic|ricc)\w*|too (?:long|short|many|much|few|formal|simple)|make (?:it|the)|rewrite|redo|add|remove|delete|change|replace|fix|improve|expand|extend|shorten|longer|shorter|translate|should (?:be|have)|must (?:be|have)|needs? (?:to|more|less)|missing|(?:more|less) (?:detail|formal|simple|complete)\w*)(?!\p{L})/iu;
+const changes = text => text.length < 1500 && CHANGES.test(text) && !HOW.test(text) && (!/\?\s*$/.test(text) || BEGS.test(text)); // to what has been written, no question about it
+const MADE = 'The program here makes {0} of your answer, and the user gets it with one click. So write nothing but {1}. No words to the user before or after it.', AS = 'the document itself, complete, in Markdown: its title with #, its sections with ##, and lists, tables or formulas where they help. It can be as long as it needs to be, nothing limits your answer';
+const AGAIN = 'This is about the file that you have made. Write all of it anew, from its title to its end, with what the user wants to be different, and leave nothing out.';
 const ORDERS = {
   docx: ['a Word document', AS], pdf: ['a PDF', AS], md: ['a Markdown file', AS], txt: ['a text file', 'the text itself, without marks'],
   xlsx: ['an Excel file', 'its tables in Markdown, each below a heading with ## that names the sheet. The first row holds the names of the columns. Where something is calculated, write a formula like =SUM(B2:B9): the first row below the names is row 2'],
@@ -2310,7 +2553,9 @@ function apart() { // this is what runs there, together with NUMERAL, figured an
         if (content instanceof Blob) content = new FileReaderSync().readAsArrayBuffer(content);
         if (content instanceof ArrayBuffer) content = new Uint8Array(content);
         if (ArrayBuffer.isView(content)) content = new Uint8Array(content.buffer, content.byteOffset, content.byteLength).slice();
-        if (Array.isArray(content)) content = rows(content);
+        const other = !/\.(xlsx?|csv|tsv|docx|pptx|pdf|md)$/i.test(name) && content && typeof content === 'object' && !(content instanceof Uint8Array); // no table, whatever it looks like
+        if (other) content = Array.isArray(content) && !/json$/i.test(name) && content.every(x => typeof x !== 'object') ? content.join('\n') : JSON.stringify(content, null, 2);
+        else if (Array.isArray(content)) content = rows(content);
         else if (content && typeof content === 'object' && !(content instanceof Uint8Array)) content = Object.values(content).every(Array.isArray) ? Object.fromEntries(Object.entries(content).map(([k, v]) => [k, rows(v)])) : JSON.stringify(content, null, 2);
         else if (!(content instanceof Uint8Array)) content = String(content ?? '');
         if (silent) return;
@@ -2474,19 +2719,19 @@ const throughout = (files, text) => { // must a program go through these files?
 };
 const plots = text => PLOT.test(text) && (new RegExp(MAKE, 'i').test(text) || /\b(?:mostra\w*|disegna\w*|visualizza\w*|show|draw|plot)\b/i.test(text) && !/\b(?:pag(?:ina)?|page|fig(?:ura|ure)?|slide)\b\.? ?\d/i.test(text)); // not one that is on a page already
 // Can the model run programs for this question, and must it begin with one? Else some of them invent the numbers.
-const codes = (x, up, text, own) => {
+const codes = (x, up, text, own, kind) => { // kind: of the file that somebody wants. A text needs no program for it
   if (!engine?.model) return {};
   const all = [...new Set([...books(x, up), ...own])], table = all.some(tabular), reads = !!text && throughout(own.length ? own : all, text), must = plots(text) || EXECUTE.test(text) || table && NUMBERS.test(text) || reads;
-  return {code: must || table || settings.code, must, reads};
+  return {code: must || table || settings.code && (!kind || /xlsx|csv/.test(kind)), must, reads};
 };
 const shape = f => { // what a program gets
   const names = f.list.filter(p => p?.[0].startsWith('sheet ')).map(p => p[0].slice(6)), text = x => JSON.stringify(rowsof(f, x, 200).slice(0, 3)).slice(0, 700);
   return names.length > 1 ? `The sheets of ${JSON.stringify(f.name)} are ${names.slice(0, 20).map(n => JSON.stringify(n)).join(', ')}. ` + names.slice(0, 3).map(n => `readRows(${JSON.stringify(f.name)}, ${JSON.stringify(n)}) begins with ${text(n)}.`).join(' ') : `readRows(${JSON.stringify(f.name)}) begins with ${text()}.`;
 };
 const beginning = f => `readText(${JSON.stringify(f.name)}) begins with ${JSON.stringify(f.list.map(x => x[1]).join('\n\n').slice(0, 600))}.`;
-const noted = (x, up, own, make, code, wants, reads) => { // reads: a program has to go through all files. The language of the question
+const noted = (x, up, own, make, code, wants, reads, again) => { // reads: a program has to go through all files. The language of the question
   const way = rest(x, up).way, told = way.some(o => o.order?.includes('```run')), all = unboxed(told && !reads ? own : [...new Set([...books(x, up), ...own])]), tables = all.filter(f => tabular(f) && f.list.length), texts = all.filter(f => !tabular(f) && f.list.some(([, s]) => s.trim()));
-  return [make && MADE.replace(/\{(\d)\}/g, (_, i) => ORDERS[make][i]), code && !told && TOOLS, code && tables.slice(0, 4).map(shape).join('\n'), reads && READS, reads && [all.length > 1 && `There are ${all.length} files.`, ...texts.slice(0, 2).map(beginning), reads !== 'en' && `Write titles and the names of columns in ${LANGUAGES[reads]}.`].filter(Boolean).join('\n'), wants && `The user wants ${ORDERS[wants][0]}: the program has to give it with saveFile.`].filter(Boolean).join('\n\n');
+  return [make && MADE.replace(/\{(\d)\}/g, (_, i) => ORDERS[make][i]), make && again && AGAIN, code && !told && TOOLS, code && tables.slice(0, 4).map(shape).join('\n'), reads && READS, reads && [all.length > 1 && `There are ${all.length} files.`, ...texts.slice(0, 2).map(beginning), reads !== 'en' && `Write titles and the names of columns in ${LANGUAGES[reads]}.`].filter(Boolean).join('\n'), wants && `The user wants ${ORDERS[wants][0]}: the program has to give it with saveFile.`].filter(Boolean).join('\n\n');
 };
 const pictured = c => { // a chart in the page
   const text = figure(c), img = h('img', {width: 680, height: +/height="([\d.]+)"/.exec(text)[1], src: URL.createObjectURL(new Blob([text], {type: 'image/svg+xml'})), alt: c.title || t('chart')}), save = tool('save', t('savefile'), () => {
@@ -2517,7 +2762,10 @@ const tabled = ({title, rows: [head, ...rows]}) => { // a table that a program s
   return h('figure', {class: 'grid'}, h('figcaption', {}, h('b', {class: 'grow'}, name), h('span', {class: 'small num'}, t('rows', number(rows.length))), tool('save', t('savefile'), () => give(name + '.xlsx', [head, ...rows]))),
     h('div', {class: 'text scroll'}, h('table', {}, h('thead', {}, row('th', head)), body)), more);
 };
-const outcome = r => h('div', {class: 'outcome'}, (r.tables || []).map(tabled), r.charts.map(pictured), r.files.length > 0 && h('div', {class: 'files'}, r.files.map(f => parcel(f.name, f.content))));
+const outcome = r => { // a table that is in one of the files is shown once
+  const there = new Set(r.files.flatMap(f => Array.isArray(f.content) ? [f.content] : f.content && typeof f.content === 'object' && !(f.content instanceof Uint8Array) ? Object.values(f.content) : []).map(x => JSON.stringify(x)));
+  return h('div', {class: 'outcome'}, (r.tables || []).filter(x => !there.has(JSON.stringify(x.rows))).map(tabled), r.charts.map(pictured), r.files.map(f => exhibit(filename(f.name), f.content)));
+};
 
 // ------------------------------------------------------------------------------------------------------- the internet
 // Only when somebody turns it on. The model writes what to look for, and the passages of the pages that have most to do with the
@@ -2674,7 +2922,7 @@ function cite(body, all, own, used) { // makes links of the numbers, and notes w
 }
 const listed = f => h('button', {type: 'button', class: 'link small given', onclick: () => show(t('sources'), h('div', {class: 'in'}, h('p', {class: 'small'}, t('foundhint')),
   f.sources.map((s, i) => [h('h3', {}, `${i + 1}. ${s.title}`), h('p', {class: 'small'}, abroad(s.link, s.link)), h('pre', {}, s.text)])), true)},
-  [t('searched', f.words.join(' · ')), !f.sources.length ? t('nothing') : f.sources.length === 1 ? t('lookedone') : t('looked', number(f.sources.length))].join(' — '));
+  [t('searched', f.words.join(' · ')), !f.sources.length ? t('vain') : f.sources.length === 1 ? t('lookedone') : t('looked', number(f.sources.length))].join(' — '));
 
 const history = (x, up) => {
   const {brief, way} = rest(x, up), most = (engine?.settings?.context || Infinity) - 2048;
@@ -2974,7 +3222,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
         if (me.thinking && !n.spent) n.spent = Math.round((performance.now() - me.thinking) / 1000);
       }
       if (delta?.content || delta?.reasoning_content) at.begun();
-      const program = up.code && delta?.content && PROGRAM.exec(n.text);
+      const program = up.code && delta?.content?.includes('`') && PROGRAM.exec(n.text);
       if (program) { // nothing that comes after it can know what it prints
         n.text = n.text.slice(0, program.index + program[0].length);
         own.abort();
@@ -3129,22 +3377,39 @@ const stopping = () => {
 };
 
 // ----------------------------------------------------------------------------------------------------------- the thread
-let down = true, level = 0, due = new Set();
-const log = $('log');
-log.onscroll = () => { // it follows until somebody goes up. That something large has come below is no reason to stop
-  down = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || down && log.scrollTop >= level;
+let down = true, level = 0, away = false, held = 0, due = new Set();
+const log = $('log'), left = () => log.scrollHeight - log.scrollTop - log.clientHeight;
+// The page follows the text until somebody goes up, be it by a finger's breadth, and again from the end on. That something large has come below is no reason to stop.
+log.onscroll = () => {
+  const top = log.scrollTop, rest = left();
+  down = rest < 2 || (top < level ? false : down || top > level && rest < 60);
+  level = top;
+  away = !down && rest > log.clientHeight;
+  far();
+};
+const far = () => $('end').hidden = down || shopping() || left() < .5 * log.clientHeight; // the button that goes to the end
+for (const kind of ['wheel', 'touchmove']) log.addEventListener(kind, e => e.deltaY >= 0 || (held = performance.now()), {passive: true}); // the event above comes a moment later
+const follow = () => {
+  if (!down || performance.now() - held < 150) return;
+  if (log.scrollTop < level && left() > 1) return void (down = false);
+  log.scrollTop = log.scrollHeight;
   level = log.scrollTop;
 };
-const follow = () => down && (log.scrollTop = log.scrollHeight, level = log.scrollTop);
+const toend = () => {
+  down = true;
+  held = away = 0;
+  follow();
+  far();
+};
 // The words come in groups, one for every pass of the engine, and now and then one is late. Here they flow evenly, about a tenth of a second behind.
-// Thirty pictures per second are enough for the eye.
+// Thirty pictures per second are enough for the eye, and two if somebody reads further up.
 let painted = 0;
 function paint(n) {
   if (!due.size) requestAnimationFrame(tick);
   due.add(n);
 }
 function tick(time) {
-  if (time - painted < 25) return requestAnimationFrame(tick);
+  if (time - painted < (away ? 500 : 25)) return requestAnimationFrame(tick);
   painted = time;
   const now = [...due];
   due.clear();
@@ -3154,6 +3419,7 @@ function tick(time) {
     if (more) paint(n);
   });
   follow();
+  if (!down) far();
 }
 const extent = n => (n.thoughts || '').length + n.text.length;
 function flow(n, time) { // decides how many letters are to be seen. Returns whether others wait
@@ -3237,34 +3503,62 @@ function message(x, n) {
   const body = h('div', {class: 'text'}), before = h('div'), foot = h('div', {class: 'tools'}), box = h('article', {class: 'm assistant' + (up?.hidden ? ' onward' : '')}, up?.portion && h('p', {class: 'part small num'}, mark ? t('onpages', mark) : '·'), before, body, foot);
   const work = h('span', {class: 'busy small', role: 'status'}, spin(), h('span')), speak = tool('voice', t('aloud'), () => aloud(body, speak));
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
-  let state = '', details = null, touched = false, warning = null, result = null, gift = null;
+  const form = up && asker(x, n)?.make; // the kind of file that this answer is
+  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, sign = '';
+  const paged = (text, end) => {
+    if (!sheet) {
+      body.replaceWith(sheet = h('figure', {class: 'exhibit paged'}));
+      sheet.append(h('figcaption'), body);
+      body.classList.add('leaf');
+    }
+    const name = filename(`${headed(text, x)}.${form}`), flat = /^(xlsx|csv)$/.test(form);
+    if (sign !== name + end + text.length * end) {
+      sheet.firstChild.replaceWith(heading(name, end ? text : undefined));
+      if (end && flat) {
+        inside?.remove();
+        sheet.append(inside = h('div', {}, glimpse(form, text)));
+      }
+    }
+    sign = name + end + text.length * end;
+    if (form === 'pptx') {
+      if (!inside) sheet.append(inside = h('div', {class: 'slides'}));
+      slides(inside, end ? elements(text) : [...body.children]);
+    } else if (inside && !end) inside = inside.remove();
+    body.hidden = !!inside;
+  };
   const update = () => {
     const me = live.get(n), size = me ? Math.max(0, me.seen - (n.thoughts || '').length) : n.text.length; // so many letters are to be seen
     const now = me ? me.runs ? 'runs' : size ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
     if (n.thoughts) {
       if (!details) {
-        details = h('details', {class: 'thoughts', open: !!me && !n.text}, h('summary', {onclick: () => touched = true}), h('div', {class: 'text'}));
+        details = h('details', {class: 'thoughts', open: !!me && !n.text, ontoggle: () => details.open && !live.has(n) && render(details.lastChild, n.thoughts.trim())}, h('summary', {onclick: () => touched = true}), h('div', {class: 'text'}));
         before.replaceChildren(details);
       }
       details.firstChild.textContent = now === 'thoughts' ? t('thinking') + '…' : t('thoughts') + (n.spent ? ` · ${number(n.spent)} s` : '');
-      if (details.open || !me) render(details.lastChild, me && !size ? growing(n.thoughts.slice(0, me.seen).trim()) : n.thoughts.trim());
-      if (state === 'thoughts' && now !== 'thoughts' && !touched) details.open = false;
+      if (details.open) me && !size ? render(details.lastChild, n.thoughts.slice(0, me.seen).trim(), true) : render(details.lastChild, n.thoughts.trim());
+      if (state === 'thoughts' && now !== 'thoughts' && !touched && down) details.open = false; // not while somebody reads them
     } else if (now === 'reading') {
       const {done, total} = me.progress;
       if (state !== now) before.replaceChildren(h('div', {class: 'wait small'}, h('span'), h('div', {class: 'track'}, h('i'))));
       before.querySelector('span').textContent = t('reading', number(done), number(total));
       before.querySelector('i').style.width = done / total * 100 + '%';
     } else if (state !== now) before.replaceChildren();
-    render(body, me ? growing(n.text.slice(0, size)) : n.text);
+    const text = unfenced(me ? n.text.slice(0, size) : n.text, form);
+    render(body, text, !!me);
+    if (form && me && now === 'text' && (sheet || /^(#{1,3} \S.*|\|.*\|.*)\n/m.test(text) && !text.includes('```run'))) paged(text, 0);
+    if (me && state === 'done') { // it goes on
+      [warning, below].forEach(e => e?.remove());
+      warning = null;
+    }
     if (n.ran && !result) {
-      body.after(result = outcome(n.ran));
+      (sheet || body).after(result = outcome(n.ran));
       body.querySelector('details.ran:last-of-type')?.append(printout(n.ran));
     }
     if (from) cite(body, from, path(x, n.up).flatMap(o => o.role === 'user' && o.text.match(/https?:\/\/[^\s<>"'/]+/g) || []), used);
     if (now === 'done') {
       if (used.size) {
         below.replaceChildren(...[...used].sort((a, b) => a - b).map(k => abroad(from[k - 1].link, `${k} ${home(from[k - 1].link)}`, {title: from[k - 1].title})));
-        body.after(below);
+        (sheet || body).after(below);
       }
       const u = n.use, facts = [];
       if (u) {
@@ -3273,21 +3567,23 @@ function message(x, n) {
         facts.push(t('first', span(u.first_ms)));
         if (u.experts) facts.push(t('found', number(100 * (1 - u.experts_read / u.experts))));
       }
-      const ask = goes || n.problem || !n.text ? null : asker(x, n);
-      if (ask?.make && !gift) (result || body).after(gift = h('div', {class: 'files'}, parcel(filename(`${headed(manuscript(wording(x, n)), x)}.${ask.make}`), manuscript(wording(x, n)))));
+      if (form && !goes && !n.problem && n.text) paged(manuscript(wording(x, n)), 1);
+      body.querySelectorAll('button.view').forEach(b => b.entire && (!state || down) && (b.entire = false, b.click())); // not while somebody reads its text
       foot.replaceChildren(...goes ? [] : [which, copier, n.text && saver(x, n), tool('again', t('again'), () => {
         down = true;
         answer(x, x.nodes[head.up]);
       }), n.text && voices().length > 0 && speak, h('span', {class: 'small'}, facts.join(' · '))].filter(Boolean));
       const full = u && engine?.settings && u.total_tokens >= engine.settings.context - 1, note = n.problem || (n.cut ? t(full ? 'full' : 'cut') : n.halt && t('halted')), room = full && n.id === x.at && pressable(x, x.nodes[n.up]?.up);
       warning?.remove();
-      if (note) body.after(warning = h('p', {class: n.problem || full ? 'problem' : 'small'}, note, n.text && !full && n.id === x.at && (n.cut || n.halt) && [' ', h('button', {type: 'button', class: 'link', onclick: () => {
+      const goon = word => h('button', {type: 'button', class: 'link', onclick: () => {
+        if (word !== 'goon') (settings.max_tokens = 0, keep());
         down = true;
         answer(x, x.nodes[n.up], true, n);
-      }}, t('goon'))], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
+      }}, t(word));
+      if (note) (sheet || body).after(warning = h('p', {class: n.problem || full ? 'problem' : 'small'}, note, n.text && !full && n.id === x.at && (n.cut || n.halt) && [' ', goon('goon'), n.cut && settings.max_tokens > 0 && [' · ', goon('unlimit')]], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
       else if (n.id === x.at && !up?.task) {
         const more = figures(x, up);
-        if (up?.short || more) body.after(warning = h('p', {class: 'small'}, up.short && [t('some'), ' ', wholly(x), more && ' · '], more));
+        if (up?.short || more) (sheet || body).after(warning = h('p', {class: 'small'}, up.short && [t('some'), ' ', wholly(x), more && ' · '], more));
       }
     } else if (state !== now || now === 'wait') {
       work.lastChild.textContent = now === 'runs' ? t('running') + '…' : now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
@@ -3347,7 +3643,7 @@ const opening = () => !engine?.model && (!engine || engine.opening || (!stock &&
 const shopping = () => view === 'models' || (!engine?.model && !opening() && !path(talk).length);
 const steady = new WeakMap(); // an older message -> [what it shows, its element]. It stays as long as that is the same, with what is open or selected in it
 function draw() {
-  const way = path(talk), top = log.scrollTop, shop = shopping();
+  const way = path(talk), top = log.scrollTop, shop = shopping(), had = new Map(shown);
   shown.clear();
   $('main').className = shop ? 'models' : way.length ? '' : 'empty';
   $('shop').classList.toggle('now', shop);
@@ -3361,10 +3657,12 @@ function draw() {
       const from = found, up = talk.nodes[n.up], same = after.get(n.up), old = i < way.length - 2 && !live.has(n) && !n.hidden;
       if (n.found?.sources.length) found = n.found;
       if (n.hidden) return [];
-      const sign = [same.length, same.indexOf(n), !!after.get(n.id)?.some(o => o.hidden), from, up?.portion, up?.hidden, speaks, LANG, n.text, n.thoughts, n.spent, n.use, n.problem, n.cut, n.halt,
-        n.files, n.parts, n.found, n.ran, engine?.settings?.context];
+      const frame = [same.length, same.indexOf(n), !!after.get(n.id)?.some(o => o.hidden), from, up?.portion, up?.hidden, speaks, LANG], fits = m => m && frame.every((v, k) => v === m.frame[k]);
+      const sign = [...frame, n.text, n.thoughts, n.spent, n.use, n.problem, n.cut, n.halt, n.files, n.parts, n.found, n.ran, engine?.settings?.context];
       let m = old && steady.get(n);
-      m = m && m[0].every((v, k) => v === sign[k]) ? m[1] : message(talk, n);
+      if (m && m[0].every((v, k) => v === sign[k])) m = m[1];
+      else if (n.role !== 'user' && fits(had.get(n))) (m = had.get(n)).update();
+      else m = Object.assign(message(talk, n), {frame});
       old ? steady.set(n, [sign, m]) : steady.delete(n);
       shown.set(n, m);
       return [m.box];
@@ -3374,8 +3672,9 @@ function draw() {
     boxes.forEach((e, i) => log.childNodes[i] === e || log.insertBefore(e, log.childNodes[i] || null));
     folded(talk);
   }
-  log.scrollTop = top;
+  if (log.scrollTop !== top) log.scrollTop = top; // else it would stop somebody who is scrolling
   if (!shop) follow();
+  far();
   named();
   buttons();
 }
@@ -4532,7 +4831,7 @@ function options() {
     $('box').close();
     buttons();
   }}, h('label', {}, h('span', {}, t('system')), system), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05),
-    field('top_k', t('candidates'), {min: 1, max: 1000}), field('max_tokens', t('length'), {min: 1, max: 1048576}), field('count', t('variants'), {min: 1, max: 4}), field('seed', t('seed'), {min: 0, max: 4294967295})), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'emoji', checked: settings.emoji}), t('emoji')),
+    field('top_k', t('candidates'), {min: 1, max: 1000}), field('max_tokens', t('length'), {min: 1, max: 1048576, placeholder: t('endless')}), field('count', t('variants'), {min: 1, max: 4}), field('seed', t('seed'), {min: 0, max: 4294967295})), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'emoji', checked: settings.emoji}), t('emoji')),
     h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'shelf', checked: settings.shelf}), t('shelve')), h('button', {class: 'main'}, t('save'))));
 }
 
@@ -4581,7 +4880,7 @@ const picker = h('input', {type: 'file', multiple: true, hidden: true, onchange:
   take(picker.files);
   picker.value = '';
 }});
-$('ask').append(h('div', {id: 'chosen', class: 'files'}), h('textarea', {id: 'text', rows: 1, placeholder: t('write'), 'aria-label': t('write')}), picker, h('div', {class: 'row'}, tool('clip', t('attach'), () => picker.click()), tool('tune', t('settings'), options),
+$('ask').append(tool('end', t('toend'), toend, {id: 'end', hidden: true}), h('div', {id: 'chosen', class: 'files'}), h('textarea', {id: 'text', rows: 1, placeholder: t('write'), 'aria-label': t('write')}), picker, h('div', {class: 'row'}, tool('clip', t('attach'), () => picker.click()), tool('tune', t('settings'), options),
   h('button', {type: 'button', id: 'think', class: 'pill words', title: t('think'), hidden: true, onclick: () => {
     const off = engine?.model?.thoughts === 'choice'; // off, briefly, in depth
     [settings.think, settings.deep] = !settings.think && off ? [true, false] : !settings.deep ? [settings.think, true] : [off ? false : settings.think, false];

@@ -3,6 +3,18 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.2
+
+* **Answers without an end.** At first nothing limits their length but the room of the conversation, up to a million tokens with Qwen4 35B. A limit that was set in an earlier version, and maybe forgotten, is taken back once. Whoever
+  wants one can set it in the settings, and an answer that has reached it can go on without it.
+* **Every file can be seen in the chat before you save it**: Word documents and PDFs as a page that grows while the model writes, presentations as slides, Excel and CSV files as sheets with the results of their formulas, pictures, web
+  pages, and texts. [More](docs/server.md#documents)
+* "Write a document about ..." now makes a Word document, without its name. What you say about it afterwards, such as "longer" or "add a chapter", gives the whole document anew.
+* **Go up while the model writes.** Slow scrolling was pulled back to the end again and again, up to 20 times a second. Now the page stays where you are, and a button leads back to the end.
+* A long program that is being written costs the page a third of the time or less, and about a twentieth if it is folded. The end of an answer with 60,000 letters is drawn in 1 ms instead of 8.
+* Excel files have the results of the usual formulas inside. So previews on the telephone and in the Finder show them, too.
+* Repaired: a search on the internet that had found nothing said that a file has no text. Lists that a program saved as `.json` or `.txt` became tables. A decimal comma in a formula, such as `=B2*0,22`, got into the Excel file, where it has to be a point.
+
 ## 4.0.1
 
 * **On Windows a program like any other.** `ZeroDRAM.exe` opens the chat in a window of its own, at once and without a black window with text, and ends when that window is closed. It has an icon now. The program for the terminal is

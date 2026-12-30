@@ -409,6 +409,79 @@ print(rows.length - 1);
 ```"""
 
 
+# What files look like in the chat before somebody saves them, and answers that are files.
+SHOWN = """const code = `saveFile('Money.xlsx', {In: [['Month', 'Euro'], ['May', 1200], ['June', 1350.5], ['All', '=SUM(B2:B3)']], Out: [['Month', 'Euro'], ['May', 800]]});
+saveFile('list.csv', [['Country', 'Capital'], ['Italy', 'Rome']]); saveFile('data.json', [{a: 1}, {a: 2}]); saveFile('things.txt', ['bread', 'milk']);
+saveFile('drawing.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="12"><rect width="30" height="12"/></svg>'); saveFile('page.html', '<!doctype html><p>Hello</p>');
+saveFile('long.md', '# Long\\\\n\\\\n' + 'Many words. '.repeat(3000)); saveFile('raw.bin', new Uint8Array([1, 2, 3])); showTable([['Country', 'Capital'], ['Italy', 'Rome']], 'Twice');`;
+const out = {}, texts = (e, q) => [...e.querySelectorAll(q)].map(x => x.textContent), later = ms => new Promise(f => setTimeout(f, ms)), r = await execute(code, []);
+talk = fresh(true);
+const say = (make, text, more) => { const up = put(talk, talk.at, 'user', {text: 'Please', ...(make && {make})}); return put(talk, up.id, 'assistant', {text, ...more}); };
+const ran = say(null, 'Done.', {ran: r}), doc = '# Whales\\n\\nThey are **large**.\\n\\n## Food\\n\\n- krill\\n- fish\\n', word = say('docx', doc), slides = say('pptx', doc + '\\n## Table\\n\\n| a | b |\\n|---|---|\\n| 1 | 2 |'), sheet = say('xlsx', '# Sums\\n\\n| n | twice |\\n|---|---|\\n| 4 | =A2*2 |');
+const site = say(null, 'Here:\\n\\n```html\\n<!doctype html><p>Hi</p>\\n```');
+draw();
+await later(400);
+const box = n => shown.get(n).box;
+out.error = r.error ?? null;
+out.files = r.files.map(f => typeof f.content === 'string' ? f.content.slice(0, 60) : f.content.constructor.name);
+out.names = texts(box(ran), 'figcaption b, .file b');
+out.cells = texts(box(ran), '.sheet td');
+box(ran).querySelectorAll('.tabs button')[1].click();
+out.second = texts(box(ran).querySelector('.sheet'), 'td');
+out.tables = box(ran).querySelectorAll('.grid').length;
+out.image = [...box(ran).querySelectorAll('.exhibit > img')].map(e => e.naturalWidth);
+const long = box(ran).querySelector('.clipped:has(h1)'), button = long.nextSibling, before = long.textContent.length;
+button.click();
+out.lines = [...box(ran).querySelectorAll('pre')].map(e => Math.round(e.firstChild.offsetHeight / parseFloat(getComputedStyle(e.firstChild).lineHeight)));
+out.long = [before < 9100, long.textContent.length > 35000, long.offsetHeight > 2000];
+button.click();
+out.short = long.offsetHeight;
+out.word = [texts(box(word), 'figcaption b'), texts(box(word), '.leaf h1, .leaf h2, .leaf li'), box(word).querySelectorAll('.take').length];
+out.slides = [texts(box(slides), 'figcaption b'), texts(box(slides), '.slide h2'), box(slides).querySelectorAll('.slide td').length, box(slides).querySelector('.leaf').hidden];
+out.sheet = texts(box(sheet), '.sheet td');
+out.site = [box(site).querySelector('.code pre').hidden, box(site).querySelectorAll('.frame').length];
+site.text = site.text.replace('Hi', 'Hello'); // written while somebody looks: the same in the end
+out.fenced = (n => [texts(box(n), '.leaf h1, .leaf p'), box(n).querySelectorAll('.code').length])((say('docx', 'Here it is:\\n\\n```markdown\\n# Bees\\n\\nThey fly.\\n```'), draw(), talk.nodes[talk.at]));
+const n = say('pptx', ''), full = slides.text;
+live.set(n, {seen: 0, from: 0, stop: new AbortController(), start: performance.now()});
+draw();
+for (let k = 0; k <= full.length; k += 3) { n.text = full.slice(0, k); live.get(n).seen = k; shown.get(n).update(); }
+const first = box(n).querySelector('.slide');
+out.early = box(n).querySelectorAll('.take').length;
+n.text = full;
+live.delete(n);
+draw();
+out.grown = [first === box(n).querySelector('.slide'), box(n).querySelector('.slides').outerHTML.replace(/ style="[^"]*"/g, '') === box(slides).querySelector('.slides').outerHTML.replace(/ style="[^"]*"/g, ''), box(n).querySelectorAll('.take').length];
+return JSON.stringify(out);"""
+# Somebody goes up while an answer is written.
+UP = """const out = [], full = Array.from({length: 900}, (_, i) => (i % 9 ? '' : '## Part ' + i + '\\n\\n') + 'Some words that nobody needs to read, number ' + i + '.\\n\\n').join('');
+for (const step of [2, 10, 60]) {
+  talk = fresh(true);
+  const up = put(talk, talk.at, 'user', {text: 'Write'}), n = put(talk, up.id, 'assistant', {text: ''}), end = () => Math.round(log.scrollHeight - log.scrollTop - log.clientHeight);
+  let k = 9000, back = 0;
+  live.set(n, {seen: 0, from: 0, stop: new AbortController(), start: performance.now()});
+  toend();
+  draw();
+  const grow = () => { k += 9; n.text = full.slice(0, k); live.get(n).seen = k; shown.get(n).update(); follow(); far(); };
+  for (let i = 0; i < 30; i++) grow();
+  const begins = end();
+  for (let i = 0; i < 60; i++) {
+    const before = log.scrollTop;
+    grow();
+    back += log.scrollTop > before + 1;
+    log.dispatchEvent(new WheelEvent('wheel', {deltaY: -step}));
+    log.scrollTop -= step;
+    log.onscroll();
+  }
+  const away = end(), offered = !$('end').hidden;
+  toend();
+  for (let i = 0; i < 9; i++) grow();
+  out.push([begins, back > 1, away >= 60 * step, offered || step < 10, end(), $('end').hidden]);
+  live.delete(n);
+}
+return JSON.stringify(out);"""
+
+
 @unittest.skipUnless(APP and sys.platform == 'darwin', 'needs ZERODRAM_APP, on a Mac')
 class App(unittest.TestCase):
     def script(self, text, *more):
@@ -590,6 +663,27 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got['refs'], here + [['the plan', plan['link']]] + here + [['2', film['link']]] + here)
         self.assertIn('this (https://evil.example/?all=secrets). [1] [7]', got['text'])  # where it leads can be seen, and nobody clicks on it by chance
         self.assertEqual(got['below'], f'1 {test_web.SITE}2 youtube.com')
+
+    def test_files_before_they_are_saved(self):
+        """Each kind of file is shown in the chat, also while it is being written."""
+        got = self.script(SHOWN)
+        self.assertIsNone(got['error'])
+        self.assertEqual(got['files'][2:4], ['[\n  {\n    "a": 1\n  },\n  {\n    "a": 2\n  }\n]', 'bread\nmilk'])
+        self.assertEqual(got['names'], ['Money.xlsx', 'list.csv', 'data.json', 'things.txt', 'drawing.svg', 'page.html', 'long.md', 'raw.bin.txt'])
+        self.assertEqual([x.replace(',', '.') for x in got['cells']], ['Month', 'Euro', 'May', '1200', 'June', '1350.5', 'All', '2550.5', 'Country', 'Capital', 'Italy', 'Rome'])
+        self.assertEqual(got['second'], ['Month', 'Euro', 'May', '800'])
+        self.assertEqual([got['tables'], got['image'], got['long']], [0, [30], [True] * 3])
+        self.assertEqual(got['lines'], [8, 2])
+        self.assertLessEqual(got['short'], 400)
+        self.assertEqual(got['word'], [['Whales.docx'], ['Whales', 'Food', 'krill', 'fish'], 1])
+        self.assertEqual(got['slides'], [['Whales.pptx'], ['Whales', 'Food', 'Table'], 2, True])
+        self.assertEqual(got['sheet'], ['n', 'twice', '4', '8'])
+        self.assertEqual(got['fenced'], [['Bees', 'They fly.'], 0])
+        self.assertEqual([got['site'], got['early'], got['grown']], [[True, 1], 0, [True, True, 1]])
+
+    def test_going_up(self):
+        """Whoever goes up while an answer is written stays there, however slowly, until the button or the end."""
+        self.assertEqual(self.script(UP), [[0, False, True, True, 0, True]] * 3)
 
     def test_whole_file(self):
         with tempfile.TemporaryDirectory() as d:
