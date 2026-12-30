@@ -93,6 +93,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --json            run, bench, info: for programs
 )";
 std::atomic<bool> stopped{false};
+bool clicked = false; // opened with a double click, on Windows
 
 #if !defined(_WIN32)
 bool ask_line(std::string& line) { return bool(std::getline(std::cin, line)); }
@@ -779,8 +780,12 @@ int server(Arguments& a) {
         h->work();
     }
     const std::string page = "http://" + (a.site.host == "0.0.0.0" ? "localhost" : a.site.host) + ":" + std::to_string(a.site.port);
-    std::fprintf(stderr, "%s\n%s  (chat page and /v1/chat/completions). Ctrl-C ends.\n",
-                 h ? h->name.c_str() : folder.c_str(), page.c_str());
+    if (clicked)
+        std::fprintf(stderr, "ZeroDRAM " ZD_VERSION "\n\nThe chat opens by itself. If it does not, open %s in your browser.\nThe models are in %s\n\n"
+                             "Close this window to end the program.\n", page.c_str(), folder.c_str());
+    else
+        std::fprintf(stderr, "%s\n%s  (chat page and /v1/chat/completions). Ctrl-C ends.\n",
+                     h ? h->name.c_str() : folder.c_str(), page.c_str());
     if (a.open) a.site.page = page;
     if (a.tied)
         std::thread([] {
@@ -802,6 +807,7 @@ int main(int n, char** v) {
         if (port_in_use(47381)) return browse("http://127.0.0.1:47381"), 0; // it runs already
         n = int(std::size(app));
         v = const_cast<char**>(app);
+        clicked = true;
     }
 #endif
     try {

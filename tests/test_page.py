@@ -1,5 +1,7 @@
 """The chat page: what a model writes becomes text and a few harmless elements, never HTML. Needs node, else only the
 form of the file is checked."""
+import base64
+import io
 import json
 import random
 import re
@@ -7,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -341,6 +344,7 @@ class Page(unittest.TestCase):
         script = re.search('<script>(.*)</script>', text, re.S)[1]
         self.assertEqual(re.findall(r'.{9}\beval\b', script[:script.index('function apart()')] + script[script.index('const shuttle = '):]), [])  # nothing but the closed frame runs programs
         self.assertNotRegex(script, r'(inner|outer)HTML|insertAdjacent|document\.write|\beval\(|new Function|set\w*\(.style')
+        self.assertNotRegex(script, r'\(\?<[=!]')  # macOS 12 does not know these, and then nothing of the page would run
         link = "id: 'version', title: t('news'), target: '_blank', rel: 'noopener', href: 'https://github.com/"  # opens in the browser
         self.assertEqual(text.count(link), 1)
         a, b = text.index('- the internet\n'), text.index('const history = ')  # only when somebody turns it on, and only by way of the server
@@ -497,6 +501,17 @@ class Page(unittest.TestCase):
         for kind, sentences in kinds.items():
             for s in sentences:
                 with self.subTest(s): self.assertEqual(next(out), None if kind == 'none' else kind)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_archives(self):
+        """The archive that a file of an office program is, also from a browser that cannot compress, like the one of macOS 12."""
+        parts = {'[Content_Types].xml': '<a/>' * 300, 'word/è.xml': 'perché ' * 99, 'empty': ''}
+        for packs in True, False:
+            out = self.run_script(f"if (!{json.dumps(packs)}) delete globalThis.CompressionStream; archive(JSON.parse(require('fs').readFileSync(0))).then(async b => console.log(JSON.stringify(Buffer.from(await b.arrayBuffer()).toString('base64'))));", parts, True)
+            with self.subTest(packs=packs), zipfile.ZipFile(io.BytesIO(base64.b64decode(out))) as z:
+                self.assertIsNone(z.testzip())
+                self.assertEqual({n: z.read(n).decode() for n in z.namelist()}, parts)
+                self.assertEqual({i.compress_type for i in z.infolist()}, {zipfile.ZIP_DEFLATED if packs else zipfile.ZIP_STORED})
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_questions_for_programs(self):

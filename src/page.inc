@@ -36,7 +36,7 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
 .icon { display: inline-grid; place-items: center; width: 34px; height: 34px; color: var(--dim); flex: none; }
 .icon:hover:not(:disabled), .icon[aria-pressed=true] { background: var(--chip); color: var(--ink); }
 .small { font-size: 13px; color: var(--dim); line-height: 1.45; }
-.num { font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; } p.num a { white-space: nowrap; }
 .grow { flex: 1; min-width: 0; }
 [hidden] { display: none !important; }
 
@@ -421,7 +421,7 @@ const WORDS = {
     already: 'You can use it already. What is missing comes when it is needed, so it is slow until the download is complete.',
     swift: 'One more small file ({0}) lets this model write faster, with the same answers.', swiftly: 'The file that makes it faster: {0} of {1}',
     sight: 'With one more small file ({0}) this model can see pictures.', sightly: 'The file for seeing pictures: {0} of {1}',
-    needs: '{0} on the disk · works from {1} of memory, {2} is better', beside: 'only {0} more on the disk beside {1} · works from {2} of memory, {3} is better',
+    needs: '{0} on the disk · from {1} of memory, better {2}', beside: 'only {0} more on the disk beside {1} · from {2} of memory, better {3}',
     needed: 'These need it, too, and will not work without it: {0}.',
     begin: 'Choose your first model',
     beginhint: 'It is downloaded once. From then on everything works without the internet.',
@@ -511,7 +511,7 @@ const WORDS = {
     already: 'Puoi già usarlo. Quello che manca arriva quando serve, quindi è lento finché non è completo.',
     swift: 'Un altro piccolo file ({0}) fa scrivere questo modello più in fretta, con le stesse risposte.', swiftly: 'Il file che lo rende più veloce: {0} di {1}',
     sight: 'Con un altro piccolo file ({0}) questo modello può vedere le immagini.', sightly: 'Il file per vedere le immagini: {0} di {1}',
-    needs: '{0} sul disco · funziona da {1} di memoria, meglio con {2}', beside: 'solo altri {0} sul disco accanto a {1} · funziona da {2} di memoria, meglio con {3}',
+    needs: '{0} sul disco · da {1} di memoria, meglio {2}', beside: 'solo altri {0} sul disco accanto a {1} · da {2} di memoria, meglio {3}',
     needed: 'Serve anche a questi, che senza non funzionano: {0}.',
     begin: 'Scegli il tuo primo modello',
     beginhint: 'Si scarica una volta sola. Da quel momento funziona tutto senza internet.',
@@ -1722,10 +1722,10 @@ async function archive(parts) { // {name: text or bytes}
   let at = 0;
   for (const [name, content] of Object.entries(parts)) {
     const raw = typeof content === 'string' ? new TextEncoder().encode(content) : content, title = new TextEncoder().encode(name);
-    const packed = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    const packed = globalThis.CompressionStream ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()) : raw; // macOS 12 has none
     let sum = -1;
     for (const b of raw) sum = sum >>> 8 ^ CRC[(sum ^ b) & 255];
-    const facts = [[20, 2], [2048, 2], [8, 2], [time, 2], [day, 2], [~sum >>> 0, 4], [packed.length, 4], [raw.length, 4], [title.length, 2], [0, 2]], head = little([0x04034b50, 4], ...facts);
+    const facts = [[20, 2], [2048, 2], [packed === raw ? 0 : 8, 2], [time, 2], [day, 2], [~sum >>> 0, 4], [packed.length, 4], [raw.length, 4], [title.length, 2], [0, 2]], head = little([0x04034b50, 4], ...facts);
     out.push(head, title, packed);
     list.push(little([0x02014b50, 4], [20, 2], ...facts, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]), title);
     at += head.length + title.length + packed.length;
@@ -2193,7 +2193,7 @@ const BEHIND = /(?:\b(?:de|da|ne|su|a)(?:l(?:l[oae]|l['’])?|i|gli|lle)|\b(?:qu
 const HOW = /^\W*(?:e |ma |and |but |so )?(?:come (?:si|faccio|posso|fai|creo|converto|esporto|salvo|apro)|how (?:do|can|to|does|would)|perch[eé]|why|what(?:'s| is| are| does)|cos['’]?(?:a |è)|che (?:cos|differenz)|qual)/i;
 function wished(text) {
   if (HOW.test(text) || /\b(script|codice|code|funzione|function|python|javascript|java|macro|vba|regex|librer[iy]a?|library|api|software)\b/i.test(text)) return null;
-  const all = Object.entries(WANTED).flatMap(([kind, words]) => [...text.matchAll(new RegExp(`(?<![\\p{L}\\d./])\\.?(?:${words})(?![\\p{L}\\d])`, 'giu'))].map(m => [m.index, m.index + m[0].length, kind, m[0]])).sort((a, b) => a[0] - b[0]);
+  const all = Object.entries(WANTED).flatMap(([kind, words]) => [...text.matchAll(new RegExp(`(^|[^\\p{L}\\d./])(\\.?(?:${words}))(?![\\p{L}\\d])`, 'giu'))].map(m => [m.index + m[1].length, m.index + m[0].length, kind, m[2]])).sort((a, b) => a[0] - b[0]);
   for (const [from, to, kind, word] of all) {
     const start = Math.max(...['. ', '? ', '! ', '\n', ': '].map(s => text.lastIndexOf(s, from - 1) + 1)), clause = text.slice(start, from), after = text.slice(to, to + 40);
     const lead = clause.replace(/(?:(?:^|\s)(?:file|files|(?:documento|archivo|document|fichier) de|documento|document|doc|foglio|tabella|sheet|table|formato|format|fichier|datei|archivo|arquivo|di|of|tipo|microsoft|nuovo|new|bel|breve|short|semplice|simple|completo|\d+))+\s*$/i, ' '), noun = lead.length < clause.trimEnd().length;
@@ -2372,7 +2372,7 @@ w.onerror = m => parent.postMessage({error: m.message || 'the program could not 
 onmessage = e => e.source === parent && w.postMessage(e.data);
 parent.postMessage('ready', '*');</scr` + 'ipt>';
 // The files in which a program has not found what it looked for. Some print them instead of calling notFound.
-const LOST = /(?<!\p{L})(?:missing|(?:not|nothing) found|no match|skipped|failed|mancant\p{L}*|non trovat\p{L}*|saltat\p{L}*)(?!\p{L})[^\n]*/giu;
+const LOST = /(?:^|[^\p{L}])(?:missing|(?:not|nothing) found|no match|skipped|failed|mancant\p{L}*|non trovat\p{L}*|saltat\p{L}*)(?!\p{L})[^\n]*/giu;
 const unmatched = (output, told, names) => {
   const said = (output.match(LOST) || []).join('\n');
   return names.filter(name => told.includes(name) || said.includes(name));
@@ -2421,7 +2421,7 @@ const execute = (code, files = [], signal, before = []) => new Promise((done, st
 const LACKS = /^ReferenceError: (?:Can't find variable: )?([\p{L}$_][\p{L}\p{N}$_]*)/u;
 const resume = async (code, files, signal, earlier) => { // earlier: those for the same question that have ended well
   const r = await execute(code, files, signal), name = LACKS.exec(r.error)?.[1].replace(/\$/g, '\\$&');
-  if (!name || !earlier.some(s => new RegExp(`^(?:const|let|var|class|(?:async )?function)\\b.*(?<![\\p{L}\\p{N}$_])${name}(?![\\p{L}\\p{N}$_])`, 'mu').test(s))) return r;
+  if (!name || !earlier.some(s => new RegExp(`^(?:const|let|var|class|(?:async )?function)\\b.*[^\\p{L}\\p{N}$_\\n]${name}(?![\\p{L}\\p{N}$_])`, 'mu').test(s))) return r;
   const again = await execute(code, files, signal, earlier);
   return /^(?:Reference|Syntax)Error/.test(again.error) ? r : again;
 };
@@ -2440,14 +2440,14 @@ const report = (r, {last, wants, chart, papered, lost, lang, asked} = {}) => [r.
 const TABLE = /\.(xlsx?|xlsm|csv|tsv|ods|numbers)$/i, tabular = f => TABLE.test(f.name) || f.list?.some(p => p && (p[0].startsWith('sheet ') || f.files && TABLE.test(p[0])));
 const PLOT = /\b(grafic[oi](?: a (?:barre|linee|torta|dispersione))?|istogramm[ai]|diagramm[ai] a (?:barre|torta|linee)|charts?|plots?|histograms?|bar graph|line graph|scatter)\b/i;
 const EXECUTE = /\b(?:esegu\w*|fa(?:i|llo|lla) girare|run|execute)\b.{0,40}\b(?:codice|programma|script|code|program|it|lo|questo|this)\b|\b(?:us(?:a|ando|are)|con|tramite|using|with|use) (?:un |il |del |a |the |some )?(?:codice|programma|code|program|script)(?=\s*(?:$|[.,;:!?)]|(?:per|to|e|and) (?:calc|comp|cont|count)))/i;
-const NUMBERS = /(?<!\p{L})(?:quant[oaie]|total\p{L}*|somm\p{L}*|medi[ae]|median\p{L}*|massim\p{L}*|minim\p{L}*|max|min|percent\p{L}*|cont(?:a|ami|are|eggi\p{L}*)|calcol\p{L}*|confront\p{L}*|differenz\p{L}*|andament\p{L}*|variazion\p{L}*|deviazion\p{L}*|varianz\p{L}*|correl\p{L}*|più|meno|maggior\p{L}*|minor\p{L}*|classific\p{L}*|ordina\p{L}*|raggrupp\p{L}*|filtr\p{L}*|per (?:ogni|ciascun\p{L}*|mese|anno|settimana|giorno|categoria|regione)|how (?:much|many)|sum|average|mean|count|calculat\p{L}*|comput\p{L}*|compar\p{L}*|trend\p{L}*|deviation|varianc\p{L}*|most|least|highest|lowest|top \d+|sort\p{L}*|rank\p{L}*|group|filter|(?:per|by) (?:month|year|week|day|category|region))(?!\p{L})/iu;
+const NUMBERS = /(?:^|[^\p{L}])(?:quant[oaie]|total\p{L}*|somm\p{L}*|medi[ae]|median\p{L}*|massim\p{L}*|minim\p{L}*|max|min|percent\p{L}*|cont(?:a|ami|are|eggi\p{L}*)|calcol\p{L}*|confront\p{L}*|differenz\p{L}*|andament\p{L}*|variazion\p{L}*|deviazion\p{L}*|varianz\p{L}*|correl\p{L}*|più|meno|maggior\p{L}*|minor\p{L}*|classific\p{L}*|ordina\p{L}*|raggrupp\p{L}*|filtr\p{L}*|per (?:ogni|ciascun\p{L}*|mese|anno|settimana|giorno|categoria|regione)|how (?:much|many)|sum|average|mean|count|calculat\p{L}*|comput\p{L}*|compar\p{L}*|trend\p{L}*|deviation|varianc\p{L}*|most|least|highest|lowest|top \d+|sort\p{L}*|rank\p{L}*|group|filter|(?:per|by) (?:month|year|week|day|category|region))(?!\p{L})/iu;
 // The same for texts, however long and many they are. How often something is there, and on which pages:
-const COUNTS = /(?<!\p{L})(?:quante volte(?! (?:al|alla|a|all|per|devo|deve|bisogna|posso|va|vanno)\b)|quante (?:parole|righe|pagine)|(?:in|a|su) (?:quali|quale|che) pagin[ae]|cont(?:a|ami|are) (?:le|i|gli|l|quant\p{L}*|tutt\p{L}*|il numero)|how many (?:times(?! (?:a|per|should|do i|must)\b)|words|lines|pages)|(?:on )?(?:which|what) pages?|count (?:the|all|how))(?!\p{L})/iu;
+const COUNTS = /(?:^|[^\p{L}])(?:quante volte(?! (?:al|alla|a|all|per|devo|deve|bisogna|posso|va|vanno)\b)|quante (?:parole|righe|pagine)|(?:in|a|su) (?:quali|quale|che) pagin[ae]|cont(?:a|ami|are) (?:le|i|gli|l|quant\p{L}*|tutt\p{L}*|il numero)|how many (?:times(?! (?:a|per|should|do i|must)\b)|words|lines|pages)|(?:on )?(?:which|what) pages?|count (?:the|all|how))(?!\p{L})/iu;
 // what amounts make together, if there are some:
-const SUMS = /(?<!\p{L})(?:somm(?:a|e|are|ami|iamo|ando)|total[ei]|complessiv\p{L}*|in tutto|in media|medi[ae] (?:d\p{L}{1,4}|tra|fra|per)|quant[oaie] (?:ho|abbiamo|ha|hanno|si [eè]|è stat[oa]) (?:spes|pagat|incassat|guadagnat|ricevut|fatturat|vers|costat)\p{L}*|sum|totals?|altogether|(?:on )?average|add up|how much (?:did|have|has|was|were))(?!\p{L})/iu;
+const SUMS = /(?:^|[^\p{L}])(?:somm(?:a|e|are|ami|iamo|ando)|total[ei]|complessiv\p{L}*|in tutto|in media|medi[ae] (?:d\p{L}{1,4}|tra|fra|per)|quant[oaie] (?:ho|abbiamo|ha|hanno|si [eè]|è stat[oa]) (?:spes|pagat|incassat|guadagnat|ricevut|fatturat|vers|costat)\p{L}*|sum|totals?|altogether|(?:on )?average|add up|how much (?:did|have|has|was|were))(?!\p{L})/iu;
 // which of many files, and those with the same form in a table:
-const ACROSS = /(?<!\p{L})(?:(?:quali|quant[ie]|in che) (?:file|document[oi]|fattur[ae]|scontrin[oi]|ricevut[ae]|contratt[oi]|letter[ae]|e-?mail|verbal[ie]|cedolin[oi]|bust[ae] paga|ordin[ei]|preventiv[oi])|(?:which|how many) (?:of (?:the|these) )?(?:files|documents|invoices|receipts|contracts|letters|e-?mails|orders|payslips))(?!\p{L})/iu;
-const ALIKE = /(?<!\p{L})(?:tabell\p{L}*|elenc\p{L}*|lista\p{L}*|table|list|ogni|ciascun\p{L}*|tutt[ie]|each|every|all|(?:più|meno) \p{L}+|maggior\p{L}*|minor\p{L}*|highest|lowest|largest|smallest|cheapest|latest|earliest|longest|shortest|most|least|ordin\p{L}*|sort\p{L}*|confront\p{L}*|compar\p{L}*)(?!\p{L})/iu;
+const ACROSS = /(?:^|[^\p{L}])(?:(?:quali|quant[ie]|in che) (?:file|document[oi]|fattur[ae]|scontrin[oi]|ricevut[ae]|contratt[oi]|letter[ae]|e-?mail|verbal[ie]|cedolin[oi]|bust[ae] paga|ordin[ei]|preventiv[oi])|(?:which|how many) (?:of (?:the|these) )?(?:files|documents|invoices|receipts|contracts|letters|e-?mails|orders|payslips))(?!\p{L})/iu;
+const ALIKE = /(?:^|[^\p{L}])(?:tabell\p{L}*|elenc\p{L}*|lista\p{L}*|table|list|ogni|ciascun\p{L}*|tutt[ie]|each|every|all|(?:più|meno) \p{L}+|maggior\p{L}*|minor\p{L}*|highest|lowest|largest|smallest|cheapest|latest|earliest|longest|shortest|most|least|ordin\p{L}*|sort\p{L}*|confront\p{L}*|compar\p{L}*)(?!\p{L})/iu;
 const alike = texts => { // forms, such as invoices, have a good part of their words in common
   const some = texts.filter((_, i) => i % Math.ceil(texts.length / 24) === 0).map(f => new Set(spelled(f.list.map(x => x[1]).join('\n').slice(0, 3000)))), count = new Map();
   for (const s of some) for (const w of s) count.set(w, (count.get(w) || 0) + 1);
@@ -2496,7 +2496,7 @@ const pictured = c => { // a chart in the page
   return h('figure', {class: 'chart'}, img, save);
 };
 const SHOWN = 60; // rows of a table at first
-const COUNTED = /(?<!\p{L})(?:n|nr|num|numero|number|no|id|cod\p{L}*|code|ann[oi]|years?|cap|zip|tel\p{L}*|phone|pagin[ae]|pages?|righ[ae]|lines?|fattura|invoice|vers\p{L}*)(?!\p{L})|[°#]/iu; // numbers that are names
+const COUNTED = /(?:^|[^\p{L}])(?:n|nr|num|numero|number|no|id|cod\p{L}*|code|ann[oi]|years?|cap|zip|tel\p{L}*|phone|pagin[ae]|pages?|righ[ae]|lines?|fattura|invoice|vers\p{L}*)(?!\p{L})|[°#]/iu; // numbers that are names
 const tabled = ({title, rows: [head, ...rows]}) => { // a table that a program shows
   const fixed = head.map((x, k) => { // what toFixed() gives are numbers, too
     const long = new Set(rows.map(r => r[k]).filter(v => v && typeof v === 'string').map(v => /^-?\d{1,15}\.(\d{1,4})$/.exec(v)?.[1].length));
@@ -3564,7 +3564,7 @@ function card(m) { // of the list, or a file that nobody knows
   const uses = now ? h('span', {class: 'using'}, icon('done'), t('using')) : startable(m) && plain(t('use'), () => use(m.file), here || held);
   load.disabled = short > 0 && !part && !m.copy && !lightest(m).length;
   return h('article', {class: 'card', 'data-id': m.id}, h('div', {class: 'grow'}, h('h3', {}, title(m.file), m.maker && h('span', {class: 'small'}, m.maker), m === best && h('span', {class: 'advised'}, t('advised'))), m.id && h('p', {}, m[LANG] || m.en),
-    h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', root(m)?.state === 'here' ? t('beside', bytes(m.bytes), root(m).name, about(m.least), about(m.good)) : t('needs', bytes(m.bytes), about(m.least), about(m.good)), ' · ', m.origin ? link(m.origin, m.licence) : m.licence] : [bytes(m.bytes), GGUF.test(m.file) && ' · GGUF', m.link && ' · ' + t('linked')], (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
+    h('p', {class: 'small num'}, m.id ? [m.weights && t('ofweights', amount(m.weights)) + ' · ', root(m)?.state === 'here' ? t('beside', bytes(m.bytes), root(m).name, about(m.least), about(m.good)) : t('needs', bytes(m.bytes), about(m.least), about(m.good)), '\u00a0· ', m.origin ? link(m.origin, m.licence) : m.licence] : [bytes(m.bytes), GGUF.test(m.file) && ' · GGUF', m.link && ' · ' + t('linked')], (here || now) && settings.rates?.[m.file] && ' · ' + t('rated', number(settings.rates[m.file]))),
     moving(m) && [h('div', {class: 'track'}, h('i')), h('p', {class: 'small num how'})], m.copy > 0 && h('p', {class: 'small num'}, t(tight(m) ? 'tightcopy' : 'lightcopy', bytes(m.copy), bytes(m.bytes))), m.state === 'part' && h('p', {class: 'small num'}, held ? t('partly', bytes(m.done), bytes(m.bytes)) : `${t('stopped')} · ${bytes(m.done)} / ${bytes(goal(m))}`),
     m.error ? h('p', {class: 'problem'}, m.error) : here || held ? '' : startable(m) && m.state !== 'checking' ? h('p', {class: 'small'}, t('already')) : !moving(m) && short > 0 && h('p', {class: 'small'}, part ? t('partroom', bytes(most)) : t('noroom', bytes(short))),
     (here || held) && !fixed && Object.keys(EXTRAS).map(word => [word, absent(m, word)]).map(([word, o]) => o && h('p', {class: 'small num ' + word}, !moving(o) && [t(word, bytes(o.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: m.id})}, t(o.state === 'part' ? 'resume' : 'download')), o.error && h('span', {class: 'problem'}, ' ' + o.error)]))),
@@ -3575,7 +3575,7 @@ function shelves() {
   const box = h('div', {class: 'shop'}), first = stock && !stock.files.length;
   if (!stock) return box;
   const mine = stock.files.filter(f => !known(f.file));
-  box.append(h('h1', {}, first ? t('begin') : t('models')), h('p', {class: 'small'}, first ? t('beginhint') + ' ' : '', stock.free >= 0 ? t('room', bytes(stock.free)) : '', app ? [' · ', h('button', {type: 'button', class: 'link', onclick: () => app.postMessage('folder')}, t('folder'))] : ''),
+  box.append(h('h1', {}, first ? t('begin') : t('models')), h('p', {class: 'small'}, first ? t('beginhint') + ' ' : '', stock.free >= 0 ? t('room', bytes(stock.free)) : '', app ? ['\u00a0· ', h('button', {type: 'button', class: 'link', onclick: () => app.postMessage('folder')}, t('folder'))] : ''),
     ...stock.models.map(card), ...(mine.length ? [h('h2', {}, t('mine')), ...mine.map(card)] : []), h('p', {class: 'small'}, engine?.fixed ? t('fixed') : [t('ggufhint'), ' ', h('button', {type: 'button', class: 'link', id: 'gguf', onclick: guest}, t('gguf'))]));
   requestAnimationFrame(progress);
   return box;

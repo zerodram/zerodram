@@ -55,6 +55,18 @@ def wired():
     return room[7]
 
 
+def taken():
+    """Bytes of this process that the system itself has packed or moved to the disk so far. Such a buffer gets smaller for a real reason."""
+    if sys.platform == 'linux':
+        return 1024 * int(next((line.split()[1] for line in open('/proc/self/status') if line.startswith('VmSwap:')), 0))
+    if sys.platform != 'darwin':
+        return 0
+    system, info, length = C.CDLL(None), (C.c_uint64 * 60)(), C.c_uint32(120)  # task_vm_info
+    if system.task_info(C.c_uint32.in_dll(system, 'mach_task_self_'), 22, info, C.byref(length)):
+        raise OSError('no numbers about this process')
+    return info[17]
+
+
 def parts():
     """macOS: how many private mappings share an object, as parts of a larger mapping do."""
     system = C.CDLL(None)
@@ -571,11 +583,16 @@ class Engine(Tools):
                 self.assertLess(sizes[-1], .7 * whole)
                 for i in range(1, len(sizes)):
                     self.assertTrue(sizes[i] <= sizes[i - 1] or slow[i] or slow[i - 1], (i, sizes, slow))
-                press(0, 40_000_000)  # a quiet time
-                sizes = []
-                while len(sizes) < 90 and (not sizes or sizes[-1] < whole):
-                    press(0, 1100)
-                    sizes.append(held())
+                for _ in range(4):
+                    press(0, 40_000_000)  # a quiet time
+                    sizes, before = [], taken()
+                    while len(sizes) < 90 and (not sizes or sizes[-1] < whole):
+                        press(0, 1100)
+                        sizes.append(held())
+                    if (sizes == sorted(sizes) and sizes[-1] == whole) or taken() == before:
+                        break
+                else:
+                    self.skipTest('the system needs memory all the time')
                 self.assertEqual(sizes, sorted(sizes))
                 self.assertEqual(sizes[-1], whole)
 
@@ -605,11 +622,17 @@ class Engine(Tools):
                     break
                 time.sleep(.01)
             self.assertAlmostEqual(held() / whole, .5, delta=.1)
-            press(0, 40_000_000)
-            for _ in range(90):
-                press(0, 1100)
-                if work() == whole:
+            for _ in range(4):
+                press(0, 40_000_000)
+                before = taken()
+                for _ in range(90):
+                    press(0, 1100)
+                    if work() == whole:
+                        break
+                if held() == whole or taken() == before:
                     break
+            else:
+                self.skipTest('the system needs memory all the time')
             self.assertEqual(held(), whole)
 
     @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only then the buffer consists of pages of the file')
