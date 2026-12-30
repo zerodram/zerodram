@@ -989,6 +989,14 @@ private:
         o.keep = !store || store->type != Json::BOOL || store->yes;
         if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
         o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
+        if (const Json* v = j.get("avoid"); v && v->type != Json::NONE) {
+            if (v->type != Json::LIST || v->list.size() > 1000) throw Refusal{400, "avoid must be a list of up to 1000 words"};
+            for (const Json& x : v->list) {
+                if (x.type != Json::TEXT || x.text.empty() || x.text.size() > 64) throw Refusal{400, "avoid must be a list of words"};
+                o.plain.words.push_back(x.text);
+            }
+            std::sort(o.plain.words.begin(), o.plain.words.end());
+        }
         const bool stream = yes(j.get("stream")), usage = so && yes(so->get("include_usage")),
                    progress = so && yes(so->get("include_progress")), think = thinks(j);
         bool more = chat && yes(j.get("continue_final_message")); // the last message has no end yet
@@ -996,6 +1004,7 @@ private:
         if (chat) {
             const std::vector<Message> talk = conversation(host, j);
             more = more && (talk.back().role == "assistant" || !o.limit);
+            if (more && !o.plain.words.empty()) o.plain.past = talk.back().text;
             for (const Message& x : talk)
                 if (x.role != "assistant") o.plain.allow(x.text);
             prompt = settled(host, j, m->text.prompt(talk, think, more, brief(j)));

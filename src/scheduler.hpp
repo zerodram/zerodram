@@ -70,6 +70,7 @@ private:
     int place = 0; // see Text::next
     bool musing = false; // it is inside of its thoughts
     int mused = 0;       // and these have so many tokens
+    size_t spoken = 0;   // where the answer begins in the text
     int32_t quit = 0;
     std::atomic<int> fed{0};
     State state = OPEN;

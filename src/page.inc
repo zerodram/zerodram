@@ -1851,6 +1851,8 @@ function equation(list) {
 const elements = text => blocks(text.split('\n')).map(([source, make]) => Object.assign(make(), {source}));
 const cellsof = table => [...table.rows].map(r => [...r.cells]);
 const worded = x => [...x.childNodes].map(c => c.nodeType === 3 ? c.data : c.localName === 'br' ? '\n' : worded(c)).join('');
+const COMMON = {en: 'the and of to is that with for you are', it: 'il che di è per una sono con non la', fr: 'le et est les des que pour une dans vous', de: 'der und die das ist nicht mit ein zu sie',
+  es: 'el que los es por una con para las más', pt: 'o que não uma os é com para mais são'};
 const tongue = (text, other = LANG) => { // the language of a text
   const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.split(' ').includes(w)).length, k]).sort((a, b) => b[0] - a[0]);
   return often[0][0] ? often[0][1] : other;
@@ -2957,6 +2959,22 @@ const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|
 const sober = (x, up) => !settings.emoji && ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
 const TONGUES = /alfabet|alphabet|cirillic|cyrillic|ideogra|kanji|hanzi|hiragana|katakana|hangul|cines|giappones|corean|mandarin|russ[oaie]\b|ucrain|bulgar|serb|arab|persian|ebraic|hindi|thailand|armen|georgian|tibet|chinese|japanese|korean|russian|ukrain|hebrew|thai\b|lingu[ae]|language|tradu[cz]|translat|etimolog|etymolog|unicode/i;
 const latin = (x, up) => ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => TONGUES.test(s)); // nobody speaks of other scripts: then one of their letters is a slip, unless the model is sure of it
+// Compressed models sometimes go on in English in the middle of an Italian sentence, about once in a thousand words. These words are held back when
+// nobody has written English. None of them is a word of the other languages here, but some look like German ones.
+const STRAYS = `able about according across after again against almost along already although always among another any anyway around because become becomes been
+  before began behind being below between beyond both brought called came cannot could despite did does doing during each either enough especially
+  every everything few following found further gave given goes gone had have having her here herself himself his how however including indeed
+  instead into its itself just kept knew known largely least likely many meanwhile might moreover most much neither never nevertheless not nothing
+  often other otherwise our ours own particularly perhaps quite rather really remained same saw seemed several she should since something
+  sometimes soon still such taken than that their theirs them themselves then there thereby therefore these they this those though through
+  throughout thus together too took toward towards unless until unlike upon used using very went were what whatever when whenever where whereas
+  whether which while who whole whom whose why with within without would yet you your`.split(/\s+/), OTHERS = {de: 'after her most not such these'};
+const avoided = (x, up) => {
+  const said = path(x, up).filter(o => o.role === 'user' && !o.hidden).map(o => o.text), read = [...said, ...books(x, up).map(f => sections(f).slice(0, 30).map(p => p[1]).join('\n').slice(0, 20000))], speaks = tongue(said.join('\n'), 'en');
+  if (speaks === 'en' || [settings.system, ...said].some(s => TONGUES.test(s) || /ingl[eéê]s|english|englisch|anglais/i.test(s)) || path(x, up).some(o => o.found)) return [];
+  const words = new Set(read.flatMap(s => s.toLowerCase().split(/[^a-z]+/))), free = new Set(OTHERS[speaks]?.split(' '));
+  return ['the', 'and', 'of', 'with'].some(w => words.has(w)) ? [] : STRAYS.filter(w => !words.has(w) && !free.has(w));
+};
 async function* replies(r) { // what comes line by line
   const from = r.body.pipeThrough(new TextDecoderStream()).getReader();
   for (let rest = ''; ;) {
@@ -3225,7 +3243,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
       messages: [...history(x, up.id), ...(n.text ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!n.text,
       stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: chance(x, up.id), top_p: settings.top_p,
-      top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), ...seed, ...effort(up),
+      top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), ...seed, ...effort(up),
     }, own.signal));
     for await (const j of events(r)) {
       const delta = j.choices?.[0]?.delta;
@@ -3453,8 +3471,6 @@ function flow(n, time) { // decides how many letters are to be seen. Returns whe
 
 // Reads an answer aloud, except code. Another click ends it. Only voices of this computer: others would get the text.
 const speech = window.speechSynthesis, voices = () => speech ? speech.getVoices().filter(v => v.localService) : [];
-const COMMON = {en: 'the and of to is that with for you are', it: 'il che di è per una sono con non la', fr: 'le et est les des que pour une dans vous', de: 'der und die das ist nicht mit ein zu sie',
-  es: 'el que los es por una con para las más', pt: 'o que não uma os é com para mais são'};
 let speaker = null;
 voices(); // some browsers load them now
 function hush() {

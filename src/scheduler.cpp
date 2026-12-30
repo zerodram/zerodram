@@ -1096,23 +1096,30 @@ int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const
     const Answer& a = *s.answer;
     const int k = a.o.temperature <= 0 ? 1 : a.o.top_k;
     const Plain& plain = a.o.plain;
-    if (!plain.pictures && !plain.letters) return choose(id, score, k, a.o, s.tokens.size());
+    const bool words = !plain.words.empty() && !a.musing && k > 1;
+    if (!plain.pictures && !plain.letters && !words) return choose(id, score, k, a.o, s.tokens.size());
+    const std::string_view said = std::string_view(a.text).substr(std::min(a.spoken, a.text.size()));
     uint32_t good[MOST];
     float best[MOST];
     std::string text;
     int n = 0;
     const auto sift = [&](const uint32_t* v, const float* w, int count) {
-        std::bitset<MOST> odd;
-        if (plain.letters && k > 1) { // as sure as this: more than half of all chances
+        std::bitset<MOST> odd, slip;
+        if ((plain.letters || words) && k > 1) {
             double all = 0, some = 0;
+            const auto chance = [&](int i) { return std::exp(double(w[i]) - double(w[0])); };
             for (int i = 0; i < std::min(count, k); i++) {
-                const double p = std::exp(double(w[i]) - double(w[0]));
                 text.clear();
                 m->text.decode(v[i], text);
-                all += p;
-                if ((odd[size_t(i)] = plain.strange(text))) some += p;
+                all += chance(i);
+                if ((odd[size_t(i)] = plain.letters && plain.strange(text)))
+                    some += chance(i);
+                else
+                    slip[size_t(i)] = words && plain.slips(said, text);
             }
-            if (some > .5 * all) odd.reset();
+            if (some > .5 * all) odd.reset(); // it is sure of them: more than half of all chances
+            for (int i = 0; i < std::min(count, k); i++)
+                if (slip[size_t(i)] && chance(i) < .8 * all) odd[size_t(i)] = true; // a word of another language needs nearly all of them
         }
         for (int i = n = 0; i < count && n < k; i++) {
             if (odd[size_t(i)]) continue;
@@ -1157,8 +1164,10 @@ void Scheduler::add(Seat& s, int64_t t) {
             finish(s, Answer::STOP);
             return;
         }
+        const bool was = a.musing;
         a.musing = m->text.musing(a.musing, t, a.place);
         a.mused += a.musing;
+        if (was && !a.musing) a.spoken = a.text.size();
     }
     // Its thoughts have taken long enough. Or it wants to stop inside of them, and the answer is still missing.
     if (const int most = a.o.thoughts; a.musing && (end || (most && a.mused >= most))) {
@@ -1181,6 +1190,7 @@ void Scheduler::add(Seat& s, int64_t t) {
             write(m->text.finish());
             for (int64_t i : m->text.finish()) m->text.next(i, a.place, a.text);
             a.musing = false;
+            a.spoken = a.text.size();
         }
     }
     if (a.numbers.written >= a.o.limit || s.tokens.size() >= size_t(limits.context)) {

@@ -660,6 +660,31 @@ class Exchange(unittest.TestCase):
         for k in (dict(temperature=0), dict(temperature=.5, seed=1)):  # it is sure
             self.assertEqual(answer(count=9, foreign=False, **k), 'xyabc' + ''.join(han[:4]))
 
+    def test_avoided_words(self):
+        """Words of another language come only if the model is nearly certain, but in programs, names, quotations and titles they are free."""
+        words, talk = [a + b + c for a in 'bdfgl' for b in 'aeiou' for c in 'mnrst'], [dict(role='user', content='hi')]
+        synthetic.harmonic(self.dir / 'w.zdram', np.random.default_rng(1), more=[*'abc', *(' ' + w for w in words)])
+        self.change(model='w.zdram')
+
+        def answer(past='', count=5, **k):
+            more = dict(messages=[*talk, dict(role='assistant', content=past)], continue_final_message=True) if past else dict(messages=talk)
+            return json.loads(Server.call(dict(max_tokens=count, avoid=words) | more | k)[1])['choices'][0]['message']['content']
+
+        def some(*past, **k):  # after a c the model is certain of the first one
+            out = [answer(*past, temperature=2, top_k=1000, top_p=1, seed=seed, **k).split('c')[0] for seed in range(40)]
+            return sum(any(' ' + w in x for w in words) for x in out)
+        self.assertGreater(some(avoid=[]), 4)
+        self.assertGreater(some(avoid=words[:100]), 1)
+        self.assertEqual(some(), 0)
+        for past in 'He said "this" and', '**x** (y) and', 'x\n```\ny\n```\nand', '* one of', 'and `x` or':
+            self.assertEqual(some(past), 0, past)
+        for past in 'He said "this', 'x **y', 'x *y', '\n```run\nx', 'x `y', 'x (y', 'x \u00ab y', f'x {words[3]} y {words[5]}, {words[9]} z':
+            self.assertGreater(some(past), 1, past)
+        for k in dict(temperature=0), dict(temperature=.5, seed=1):  # it is certain
+            self.assertEqual(answer(count=6, **k), 'xyabc ' + words[0])
+        for bad in 'the', [1], [''], ['x' * 65], ['x'] * 1001:
+            self.assertEqual(Server.call(dict(messages=talk, avoid=bad))[0], 400)
+
     def test_experts(self):
         about = self.change(model='c.zdram')['model']
         for _ in range(100):

@@ -276,6 +276,15 @@ put(more, more.at, 'user', {text: 'go on'});
 const all = JSON.parse(require('fs').readFileSync(0));
 console.log(JSON.stringify([...all.map(s => plain(one(s))), plain(more), ...all.map(s => { const x = one(s); return latin(x, x.at); })]));
 '''
+AVOIDED = r'''
+const out = JSON.parse(require('fs').readFileSync(0)).map(([texts, more = {}]) => {
+  const x = fresh();
+  Object.assign(settings, {system: more.system || ''});
+  for (const s of texts) put(x, x.at, 'user', {text: s, ...(more.file && {files: [{name: 'a.txt', text: more.file}]}), ...(more.found && {found: {sources: []}})});
+  return avoided(x, x.at);
+});
+console.log(JSON.stringify(out));
+'''
 CASES = [
     # text
     ('Hi **you**, *me* and `a <b>`.', 'p(Hi strong(you), em(me) and code(a <b>).)'),
@@ -386,6 +395,21 @@ class Page(unittest.TestCase):
         wanted = ['Write five emojis for a birthday', 'Aggiungi qualche faccina', 'Non ti capisco. Usa le emoji!', 'What does this emoji mean?']
         self.assertEqual(self.run_script(SOBER, without + wanted, True), [True] * len(without) + [False] * len(wanted) + [True] * (1 + len(without + wanted)))
         self.assertEqual(self.run_script(SOBER, ['How do I say hello in Japanese?', 'Come si scrive ciao in cinese?', 'Traduci questo'], True)[-3:], [False] * 3)  # letters of other scripts
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_words_of_another_language(self):
+        """English words are held back where somebody has written another language, and nobody speaks of English or has written some."""
+        italian, others = 'Racconta la storia di Roma per una scuola', ['Erzähle mir die Geschichte der Stadt', 'Cuéntame la historia de España para una clase', 'Raconte la vie des abeilles et les fleurs', 'Conte a história do Brasil para uma escola']
+        free = [['Tell me the story of Rome'], ['Write a poem'], ['ciao'], [italian + ' in inglese'], ['Traduci questa frase per me'], [italian, 'Who was the king of Rome?'], [italian + ': The fall of Rome']]
+        held = [[italian], [italian, 'ora più lungo'], [italian + ' con many esempi']]
+        more = [[[italian], dict(system='Answer in English')], [[italian], dict(file='The whale is the largest of all animals, and it lives with others.')], [[italian], dict(found=True)], [[italian], dict(file='La balena è il più grande animale.')]]
+        out = self.run_script(AVOIDED, [[x] for x in free + held + [[s] for s in others]] + more, True)
+        self.assertEqual(out[:len(free)], [[]] * len(free))
+        first, again, less, de, es, fr, pt, *rest = out[len(free):]
+        self.assertGreater(len(first), 150)
+        self.assertEqual([again, sorted(set(first) - set(less)), rest], [first, ['many'], [[], [], [], first]])
+        self.assertEqual([sorted(set(first) - set(x)) for x in (de, es, fr, pt)], [['after', 'her', 'most', 'not', 'such', 'these'], [], [], []])
+        self.assertFalse({'come', 'me', 'so', 'no', 'in', 'a', 'i', 'e', 'per', 'on', 'son', 'as', 'or', 'die', 'also', 'war', 'for', 'he', 'can', 'must', 'the', 'and', 'of', 'like', 'one', 'under', 'made', 'was', 'will', 'has', 'some'} & set(first))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_long_files(self):
