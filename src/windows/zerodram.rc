@@ -1,2 +1,28 @@
 // Names of files and what somebody types are UTF-8, and paths may be long.
 1 24 "zerodram.manifest"
+1 ICON "zerodram.ico"
+#include "version.h" // build.sh writes it
+1 VERSIONINFO
+FILEVERSION NUMBERS
+PRODUCTVERSION NUMBERS
+FILEOS 0x40004
+FILETYPE 1
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904B0"
+        {
+            VALUE "CompanyName", "The ZeroDRAM project"
+            VALUE "FileDescription", "ZeroDRAM"
+            VALUE "FileVersion", TEXT
+            VALUE "InternalName", "zerodram"
+            VALUE "LegalCopyright", "Apache License 2.0"
+            VALUE "ProductName", "ZeroDRAM"
+            VALUE "ProductVersion", TEXT
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x0409, 0x04B0
+    }
+}

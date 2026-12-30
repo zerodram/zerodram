@@ -771,7 +771,7 @@ int server(Arguments& a) {
     if (is_folder(path) || path == Library::usual_folder()) {
         folder = path;
         const auto all = weight_files(path);
-        path = all.size() == 1 ? path + "/" + all[0].file : "";
+        path = all.size() == 1 && !clicked ? path + "/" + all[0].file : ""; // after a double click the page comes first, and opens it
     } else {
         const size_t slash = path.rfind('/');
         folder = slash == path.npos ? "." : slash ? path.substr(0, slash) : "/";
@@ -807,8 +807,11 @@ int main(int n, char** v) {
 #if defined(_WIN32)
     // With a double click it does what the app does on a Mac.
     static const char* const app[] = {"zerodram", "serve", "--open", "--port", "47381", "--readings", "12000"};
-    if (prepare_window(); n < 2 && own_window()) {
-        if (port_in_use(47381)) return browse("http://127.0.0.1:47381"), 0; // it runs already
+    static const char* const page = "http://127.0.0.1:47381";
+    if (prepare_window(); windowed() || (n < 2 && own_window())) {
+        if (windowed() && !alone(47381, page)) return 0;
+        if (port_in_use(47381)) return browse(page), 0; // it runs already
+        when_closed([] { stopped = true; });
         n = int(std::size(app));
         v = const_cast<char**>(app);
         clicked = true;
@@ -850,6 +853,9 @@ int main(int n, char** v) {
         return 2;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "zerodram: %s\n", e.what());
+#if defined(_WIN32)
+        if (clicked) alert(e.what()); // the text above has no window, or one that closes now
+#endif
         return 1;
     }
 }

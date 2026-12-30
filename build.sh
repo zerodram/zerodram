@@ -39,7 +39,7 @@ if [[ $(uname) = Darwin ]]; then
     fi
 elif [[ $windows ]]; then # MSYS2 with clang, everything in one file
     flags+=("${posix[@]}")
-    kind=(-shared) ext=dll link=(-static -lws2_32 -lpsapi -lshell32) end=.exe
+    kind=(-shared) ext=dll link=(-static -lws2_32 -lpsapi -lshell32 -lole32) end=.exe
     wide=("${base[@]}") matrix=("${base[@]}")
 else
     kind=(-shared -Wl,-soname,libzerodram.so) ext=so link=(-ldl)
@@ -50,7 +50,7 @@ fi
 obj=$(mktemp -d)
 trap 'rm -rf "$obj"' EXIT
 mkdir -p "$out"
-rm -f "$out"/libzerodram.* "$out"/libzerodram_{cuda,neural}.* "$out/zerodram$end" "$out/zerodram-reader$end"
+rm -f "$out"/libzerodram.* "$out"/libzerodram_{cuda,neural}.* "$out/zerodram$end" "$out/zerodram-reader$end" "$out/window/ZeroDRAM.exe"
 jobs=()
 compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
@@ -61,7 +61,10 @@ for f in card engine guest strips eye experts attic power heat pull source light
 done
 if [[ $windows ]]; then
     for f in posix child system; do compile windows/$f:windows-$f "${wide[@]}"; done
-    names=$obj/names.obj && windres -O coff src/windows/zerodram.rc -o "$names"
+    compile windows/window:windows-window -march=x86-64 # it tells if the CPU is too old for everything else
+    version=$(sed -n 's/^#define ZD_VERSION "\(.*\)"/\1/p' include/zerodram.h)
+    printf '#define NUMBERS %s,0\n#define TEXT "%s"\n' "${version//./,}" "$version" > "$obj/version.h"
+    names=$obj/names.obj && windres -O coff -I "$obj" -I src/windows src/windows/zerodram.rc -o "$names"
 fi
 compile sme "${matrix[@]}"
 compile soft "${halves[@]}"
@@ -76,6 +79,9 @@ for p in "${jobs[@]}"; do wait "$p" || bad=1; done
 [[ $bad = 0 ]] || exit 1
 
 "$cxx" "${flags[@]}" "$obj"/*.o ${names:+"$names"} -pthread ${link[@]+"${link[@]}"} -o "$out/zerodram$end"
+if [[ $windows ]]; then # the same without a window of text, see window.cpp. A folder of its own, since capital letters make no other name there
+    mkdir -p "$out/window" && "$cxx" "${flags[@]}" "$obj"/*.o "$names" -mwindows -pthread "${link[@]}" -o "$out/window/ZeroDRAM.exe"
+fi
 rm -f "$obj"/{shelf,scheduler,host,pixels,library,server,main}.o
 "$cxx" "${flags[@]}" "${kind[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/libzerodram.$ext"
 echo "$out/zerodram$end $out/libzerodram.$ext"

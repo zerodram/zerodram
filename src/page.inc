@@ -3426,7 +3426,10 @@ async function restock() {
     if (sign(before) !== sign(stock)) shopping() || !engine?.model && !path(talk).length ? draw() : panel(false);
     progress();
     if (!before && window.asked) adopt(window.asked); // the app was opened with this file
-    else if (!before && engine && !engine.model && !engine.opening && !engine.fixed && b.models.some(f => f.file === settings.model)) use(settings.model); // as last time
+    else if (!before && engine && !engine.model && !engine.opening && !engine.fixed) {
+      const last = b.models.find(f => f.file === settings.model) || (b.models.length === 1 && b.models[0]);
+      if (last) use(last.file); // as last time, or the only one
+    }
     const done = before ? a.models.filter(m => m.state === 'here' && before.models.some(o => o.id === m.id && moving(o))) : [], fresh = done.find(m => m.of) || done[0]; // that one has brought the other one
     if (fresh) app?.postMessage('ready');
     if (fresh && engine && !engine.model && !engine.opening) use(fresh.file); // the first one

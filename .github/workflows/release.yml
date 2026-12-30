@@ -61,9 +61,13 @@ jobs:
         with:
           msystem: CLANG64
           install: mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-lld mingw-w64-clang-x86_64-cppwinrt
-      - run: ./build.sh made/ZeroDRAM && rm made/ZeroDRAM/libzerodram.dll && cp LICENSE NOTICE README.md README.it.md made/ZeroDRAM
+      - run: | # one program to open, and a folder with those for the terminal
+          ./build.sh made/ZeroDRAM/terminal && cd made/ZeroDRAM
+          mv terminal/window/ZeroDRAM.exe . && rmdir terminal/window && rm terminal/libzerodram.dll
+          cp ../../{LICENSE,NOTICE,README.md,README.it.md} .
         shell: msys2 {0}
-      - run: ./made/ZeroDRAM/zerodram.exe version && Compress-Archive made/ZeroDRAM ZeroDRAM-windows.zip
+      - run: ./made/ZeroDRAM/terminal/zerodram.exe version && Compress-Archive made/ZeroDRAM ZeroDRAM-windows.zip
+      - run: ./tests/windows/window.ps1 made/ZeroDRAM
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: ZeroDRAM-windows.zip

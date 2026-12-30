@@ -87,7 +87,8 @@ Pixels pixels(std::string_view file, const std::string& reader, const std::funct
 
 std::string reader_program() {
 #if defined(_WIN32)
-    const std::string path = own_folder() + "/zerodram-reader.exe";
+    std::string path = own_folder() + "/zerodram-reader.exe";
+    if (access(path.c_str(), X_OK)) path = own_folder() + "/terminal/zerodram-reader.exe"; // ZeroDRAM.exe is one folder above
 #else
     const std::string path = own_folder() + "/zerodram-reader";
 #endif
