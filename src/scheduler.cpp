@@ -49,7 +49,8 @@ int64_t choose(const uint32_t* id, const float* score, int k, const Options& o, 
     double w[MOST], sum = 0, part = 0;
     int n = 0;
     for (int i = 0; i < k; i++) sum += w[i] = std::exp((double(score[i]) - double(score[0])) / temperature);
-    while (n < k && (!n || part < o.top_p * sum))
+    const double least = o.min_p > 0 ? std::log(o.min_p) : -HUGE_VAL;
+    while (n < k && (!n || (part < o.top_p * sum && double(score[n]) - double(score[0]) >= least)))
         part += w[n++]; // the fewest tokens with this share of the weight
     const uint64_t here = mix(o.seed, position);
     double best = -1;
@@ -183,7 +184,7 @@ std::shared_ptr<Answer> Scheduler::ask(std::vector<int64_t> prompt, Options o, s
         if (t >= m->h.vocab || t < (m->h.kind == 4 ? INT32_MIN : 0)) throw std::invalid_argument("invalid token");
         shown |= t < 0;
     }
-    if (!(o.temperature >= 0 && o.temperature <= 100 && o.top_p >= 0 && o.top_p <= 1) || o.limit < 0)
+    if (!(o.temperature >= 0 && o.temperature <= 100 && o.top_p >= 0 && o.top_p <= 1 && o.min_p >= 0 && o.min_p <= 1) || o.limit < 0)
         throw std::invalid_argument("invalid sampling options");
     o.top_k = o.top_k <= 0 ? MOST : std::min(o.top_k, MOST);
     o.top_k = int(std::min<int64_t>(o.top_k, m->h.vocab));

@@ -86,7 +86,7 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 
 * **Fare domande sui tuoi file.** Trascina sulla pagina PDF, scansioni, foto, file ZIP o intere cartelle. Il modello legge mentre scrivi la domanda. Un PDF di 2.000 pagine è pronto dopo 5 secondi, e ciò che il modello ha capito di un file resta sul disco, così lo legge una volta sola.
 * **Avere numeri esatti.** «Qual è il totale di queste 300 fatture?» Il modello scrive un piccolo programma che le esamina tutte, lo esegue in un riquadro chiuso e risponde con quello che stampa. Nella nostra prova il totale era giusto al centesimo.
-* **Avere documenti.** Un file Word, una tabella Excel, una presentazione, un PDF, un grafico. Anche ogni altra risposta si può salvare così.
+* **Avere documenti.** Un file Word, una tabella Excel, una presentazione, un PDF, un grafico. Anche ogni altra risposta si può salvare così. Per un libro o venti pagine il modello fa prima una scaletta, poi più capitoli crescono insieme.
 * **Mostrargli immagini.** Qwen4 vede foto, grafici, disegni, scritte a mano e le figure di un PDF.
 * **Fargli cercare qualcosa.** Solo se accendi il mappamondo sotto il testo, e la risposta nomina le fonti.
 * **Scrivere senza fine.** Una chat lunga si comprime da sola, e ciò che serve della parte vecchia torna parola per parola.

@@ -991,6 +991,7 @@ private:
         o.temperature = number(j, "temperature", o.temperature, 0, 2);
         o.top_p = number(j, "top_p", o.top_p, 0, 1);
         o.top_k = int(number(j, "top_k", o.top_k, 0, 1024));
+        o.min_p = number(j, "min_p", o.min_p, 0, 1);
         const int most = scheduler.context();
         o.limit = int(number(j, "max_tokens", number(j, "max_completion_tokens", most, 0, 1e9), 0, 1e9));
         const Json* seed = j.get("seed");

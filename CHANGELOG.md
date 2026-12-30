@@ -10,6 +10,12 @@ format with a message.
 * **Steady when the memory is nearly full.** A model that needs all of its weights for every token, such as Muse Glimmer, keeps them in memory while it writes, as far as the other programs can spare that. Before, the system threw away the oldest pages of the
   file, which are the ones that come next, and with a few hundred megabytes too little the model wrote a third as fast. Twenty seconds after an answer all of it is free for others. Only on a Mac, where a program may do that.
 * **A window gives memory back.** Layers that see only the last tokens forget the others: half of the layers of gpt-oss, also in a GGUF file, three quarters of those of Muse Glimmer. It holds for conversations in memory, not yet for those in temporary files.
+* **Answers that read well.** The chat now tells the models how to write: the answer first, whole sentences instead of lists with bold words, no praise for the question and no summary at the end, and frankly what they do not know. It does so in the
+  language of your first message, for English, Italian, German, French, Spanish and Portuguese. Your own instructions come before it, and a switch in the settings turns it off. {{before and after}}
+* **Fewer mistakes in spelling.** Inside of a word or a number that has begun, the engine takes only pieces that have at least half of the best one's chance. Before, a rare draw made "battagie" of "battaglie". {{numbers}}
+  Other programs get it with the field [`steady`](docs/server.md).
+* **Books.** Ask for a manual, a textbook or twenty pages, and the model first makes a plan and then writes up to four chapters at the same time, while the document grows on the page. One pass of the engine gives the next word of all four. {{numbers}}
+  Stop it, and it goes on later where it was. "Add a chapter about ..." writes only what has to change.
 * **No English words in the middle of an Italian sentence.** A compressed model slips into another language about once in a thousand words. When somebody writes Italian, French, German, Spanish or Portuguese, common English words
   now come only where the model is nearly certain of them, and freely in programs, names, quotations and titles.
 * When a program finds nothing in some of the files, the answer says what they are instead: two letters among 298 invoices.

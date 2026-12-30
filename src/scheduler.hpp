@@ -29,6 +29,7 @@ struct Unseen : std::invalid_argument {
 struct Options {
     double temperature = .2, top_p = .9; // temperature 0: always the best token
     int top_k = 40;
+    double min_p = 0; // a token needs so much of the best one's chance, both as the model gives them, without the temperature
     int limit = 1024; // most tokens of the answer. 0: only read the prompt, for the next one that begins like it
     uint64_t seed = 0;
     std::vector<std::string> stop;

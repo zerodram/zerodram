@@ -86,7 +86,7 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 
 * **Ask about your files.** Drop PDFs, scans, photos, ZIP files or whole folders on the page. The model reads while you write the question. A PDF with 2,000 pages is ready after 5 seconds, and what the model has understood of a file stays on the disk, so it reads it only once.
 * **Get exact numbers.** "What is the total of these 300 invoices?" The model writes a small program that goes through all of them, runs it in a closed frame, and answers with what it prints. In our test the total was right to the cent.
-* **Get documents.** A Word file, an Excel table, a presentation, a PDF, a chart. Every answer can also be saved as one.
+* **Get documents.** A Word file, an Excel table, a presentation, a PDF, a chart. Every answer can also be saved as one. For a book or twenty pages the model first makes a plan, and then several chapters grow at the same time.
 * **Show it pictures.** Qwen4 sees photos, charts, drawings, handwriting and the figures in a PDF.
 * **Let it look something up.** Only if you switch on the globe below the text, and the answer names its sources.
 * **Write without an end.** A long chat is compressed by itself, and what a question needs of the old part comes back word for word.

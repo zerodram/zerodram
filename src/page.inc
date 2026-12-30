@@ -1370,7 +1370,7 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', manner: true, press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, count: 1, look: '', side: true, panel: false, // the two panels
+const settings = {system: '', manner: true, press: .7, temperature: .6, top_p: .95, top_k: 40, min_p: .1, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, count: 1, look: '', side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -3461,7 +3461,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     await catchUp(JSON.stringify(history(x, up.id)), me, n);
     const own = new AbortController();
     stop.signal.addEventListener('abort', () => own.abort());
-    const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), steady: .5, ...seed, ...effort(up)};
+    const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), min_p: settings.min_p, steady: .5, ...seed, ...effort(up)};
     if (n.book || up.long && !n.text) {
       const done = compiled(x, up, n, me, way, stop.signal);
       if (await done) return delete me.book;
@@ -5167,12 +5167,12 @@ function options() {
   show(t('settings'), h('form', {class: 'in', onsubmit: e => {
     e.preventDefault();
     const f = e.target.elements;
-    Object.assign(settings, {system: f.system.value, manner: f.manner.checked, temperature: +f.temperature.value, top_p: +f.top_p.value, top_k: Math.max(1, +f.top_k.value || 40), max_tokens: Math.max(0, +f.max_tokens.value || 0), emoji: f.emoji.checked, shelf: f.shelf.checked, seed: f.seed.value === '' ? '' : +f.seed.value, count: Math.min(4, Math.max(1, +f.count.value || 1))});
+    Object.assign(settings, {system: f.system.value, manner: f.manner.checked, temperature: +f.temperature.value, top_p: +f.top_p.value, top_k: Math.max(1, +f.top_k.value || 40), min_p: +f.min_p.value, max_tokens: Math.max(0, +f.max_tokens.value || 0), emoji: f.emoji.checked, shelf: f.shelf.checked, seed: f.seed.value === '' ? '' : +f.seed.value, count: Math.min(4, Math.max(1, +f.count.value || 1))});
     if (!settings.shelf) forget({all: true});
     keep();
     $('box').close();
     buttons();
-  }}, h('label', {}, h('span', {}, t('system')), system), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05),
+  }}, h('label', {}, h('span', {}, t('system')), system), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05), range('min_p', 'Min p', 0, .5, .05),
     field('top_k', t('candidates'), {min: 1, max: 1000}), field('max_tokens', t('length'), {min: 1, max: 1048576, placeholder: t('endless')}), field('count', t('variants'), {min: 1, max: 4}), field('seed', t('seed'), {min: 0, max: 4294967295})), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'manner', checked: settings.manner}), t('manner')), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'emoji', checked: settings.emoji}), t('emoji')),
     h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'shelf', checked: settings.shelf}), t('shelve')), h('button', {class: 'main'}, t('save'))));
 }

@@ -50,24 +50,24 @@ def draw(token, weight, seed, position):
     return max(zip(token, weight), key=lambda x: -x[1] / math.log((mix(here, x[0]) >> 11) / 2**53))[0]
 
 
-def pick(m, h, place, temperature, seed, top_k=40, top_p=.9):
+def pick(m, h, place, temperature, seed, top_k=40, top_p=.9, min_p=0):
     """The next token after the state h, the one with this number in its text."""
     token, score = (x[0].tolist() for x in m.select(h, top_k if temperature else 1, not temperature))
     if not temperature:
         return token[0]
     weight = [math.exp((x - score[0]) / temperature) for x in score]
     share = list(itertools.accumulate(weight))
-    end = bisect.bisect_left(share, top_p * share[-1]) + 1
+    end = min(bisect.bisect_left(share, top_p * share[-1]) + 1, sum(math.exp(x - score[0]) >= min_p for x in score))
     return draw(token[:end], weight, seed, place)
 
 
-def follow(m, ids, temperature, seed, most=60, top_k=40, top_p=.9, last=lambda token: token < 4):
+def follow(m, ids, temperature, seed, most=60, top_k=40, top_p=.9, min_p=0, last=lambda token: token < 4):
     """The tokens of a text and those after it. last: is this one of the special tokens of the synthetic tokenizer?"""
     ids = ids.tolist()
     with m.session(max(300, len(ids) + most)) as s:
         h = s.append(ids)
         for _ in range(most):
-            ids.append(pick(m, h, len(ids), temperature, seed, top_k, top_p))
+            ids.append(pick(m, h, len(ids), temperature, seed, top_k, top_p, min_p))
             if last(ids[-1]):
                 break
             h = s.append(ids[-1:])
@@ -134,13 +134,14 @@ class Program(unittest.TestCase):
             self.assertTrue(r.stderr)
 
     def test_sampling(self):
-        """The answers follow the rules: the best tokens up to top_k, of them the fewest with the share top_p."""
+        """The answers follow the rules: the best tokens up to top_k, of them the fewest with the share top_p, and none with less than
+        min_p of the best one's chance."""
         with zd.Model(self.model, 2) as m:
-            for i, (t, k, p) in enumerate(((0, 40, .9), (.8, 40, .9), (.2, 40, .9), (1.5, 5, 1), (1, 100, .5), (2, 1, .1))):
-                q, seed = TEXT[i], 7**i * 1234567
-                r = self.answer(self.model, q, '--temperature', str(t), '--top-k', str(k), '--top-p', str(p), '--seed',
+            for i, (t, k, p, least) in enumerate(((0, 40, .9, 0), (.8, 40, .9, .2), (.2, 40, .9, 0), (1.5, 5, 1, 0), (1, 100, .5, .01), (2, 1, .1, 0), (2, 100, 1, .5))):
+                q, seed = TEXT[i % len(TEXT)], 7**i * 1234567
+                r = self.answer(self.model, q, '--temperature', str(t), '--top-k', str(k), '--top-p', str(p), '--min-p', str(least), '--seed',
                                 str(seed))
-                ids = write(m, q, t, seed, 60, k, p)
+                ids = write(m, q, t, seed, 60, k, p, least)
                 ids = ids[len(m.chat([dict(role='user', content=q)])):]
                 self.assertEqual((r['text'], r['tokens']), (m.decode(ids), len(ids)))
 
