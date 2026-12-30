@@ -30,6 +30,7 @@ jobs:
       - run: | # the script that installs it, with this file
           mkdir there apps && cp ZeroDRAM-mac.zip there && (cd there && shasum -a 256 * > SHA256SUMS)
           ZERODRAM_FROM=file://$PWD/there ZERODRAM_APPS=$PWD/apps sh < install.sh && ls apps
+      - run: python3 tests/update_app.py dist/ZeroDRAM.app # it gets a newer version and starts again
   linux: # for systems from 2022 on
     strategy:
       matrix:
@@ -69,6 +70,7 @@ jobs:
       - run: ./made/ZeroDRAM/terminal/zerodram.exe version && Compress-Archive made/ZeroDRAM ZeroDRAM-windows.zip
       - run: ./tests/windows/window.ps1 made/ZeroDRAM
       - run: ./tests/windows/install.ps1 ZeroDRAM-windows.zip
+      - run: python tests/update_app.py made/ZeroDRAM # it gets a newer version and starts again
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: ZeroDRAM-windows.zip

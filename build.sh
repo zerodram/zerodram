@@ -56,7 +56,7 @@ compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
     jobs+=($!)
 }
-for f in card engine guest strips eye grip experts attic power heat pull source lighten slim kinds grid joint fours tight head sieve sift flare thin neon exact round pack system text shelf scheduler host child pixels web library server main; do
+for f in card engine guest strips eye grip experts attic power heat pull source lighten slim kinds grid joint fours tight head sieve sift flare thin neon exact round pack system text shelf scheduler host child pixels web library update server main; do
     [[ $windows && $f = child ]] || compile $f "${wide[@]}"
 done
 if [[ $windows ]]; then
@@ -82,7 +82,7 @@ for p in "${jobs[@]}"; do wait "$p" || bad=1; done
 if [[ $windows ]]; then # the same without a window of text, see window.cpp. A folder of its own, since capital letters make no other name there
     mkdir -p "$out/window" && "$cxx" "${flags[@]}" "$obj"/*.o "$names" -mwindows -pthread "${link[@]}" -o "$out/window/ZeroDRAM.exe"
 fi
-rm -f "$obj"/{shelf,scheduler,host,pixels,library,server,main}.o
+rm -f "$obj"/{shelf,scheduler,host,pixels,library,update,server,main}.o
 "$cxx" "${flags[@]}" "${kind[@]}" "$obj"/*.o -pthread ${link[@]+"${link[@]}"} -o "$out/libzerodram.$ext"
 echo "$out/zerodram$end $out/libzerodram.$ext"
 

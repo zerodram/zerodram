@@ -56,7 +56,9 @@ On Windows, in PowerShell:
 irm https://raw.githubusercontent.com/zerodram/zerodram/main/install.ps1 | iex
 ```
 
-This loads the newest version, checks it and puts it into its place (what it does: [install.sh](install.sh), [install.ps1](install.ps1)). Your computer does not warn you then, as only browsers mark their files as downloaded. Later the same line renews it.
+This loads the newest version, checks it and puts it into its place (what it does: [install.sh](install.sh), [install.ps1](install.ps1)). Your computer does not warn you then, as only browsers mark their files as downloaded.
+
+**A newer version** shows itself beside the chats: one click loads it, checks it and starts ZeroDRAM again, and your chats stay where they are. In the terminal `zerodram update` does it. Versions before 4.0.3 do not have this yet: load the files once more, or use the line above.
 
 Choose a model, wait for the download, write. You can begin before a large file is complete. If your computer has 8 GB of memory, Qwen3 30B is a good first model, with 16 GB Qwen4 35B or gpt-oss 20B fast.
 
@@ -146,7 +148,7 @@ what it had understood of the document, so that nobody waits for the same docume
 **Why does my computer warn me about the program?** macOS does it because we do not pay Apple for a certificate. Windows does it with every new program without a signature, until [many people have downloaded it](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). If *Smart App Control* is on, Windows 11 does not open such a program at all. You can check where a file comes from in another way: GitHub's computers make the files for download from the public source, and certify that.
 `gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` shows it. Every package for Windows has been checked with Microsoft Defender before it is published. Or build the program yourself, which takes a minute.
 
-**What does it send?** Nothing, except what you ask for: the download of a model, and, if you switch on the globe below the text, the search on the internet. The search engine and the pages that it opens then see what every browser shows them. Chats stay on your computer.
+**What does it send?** Nothing of yours, except what you ask for: the download of a model, and, if you switch on the globe below the text, the search on the internet. The search engine and the pages that it opens then see what every browser shows them. Once a day the page asks GitHub for the number of the newest version of ZeroDRAM. A click on the version number at the bottom of the list of chats leads to the switch that ends this. Chats stay on your computer.
 
 **How do I remove it?** Delete the program and its folders. [Here is where they are](docs/server.md#where-everything-is). Models take most of the room; the page shows how much each of them has, and deletes them, too.
 

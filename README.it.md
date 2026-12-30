@@ -56,7 +56,9 @@ Su Windows, in PowerShell:
 irm https://raw.githubusercontent.com/zerodram/zerodram/main/install.ps1 | iex
 ```
 
-Scarica l'ultima versione, la controlla e la mette al suo posto (che cosa fa: [install.sh](install.sh), [install.ps1](install.ps1)). Così il computer non ti avvisa, perché solo i browser segnano i loro file come scaricati. Più avanti la stessa riga la aggiorna.
+Scarica l'ultima versione, la controlla e la mette al suo posto (che cosa fa: [install.sh](install.sh), [install.ps1](install.ps1)). Così il computer non ti avvisa, perché solo i browser segnano i loro file come scaricati.
+
+**Una versione nuova** si presenta accanto alle chat: con un clic si scarica, viene controllata e ZeroDRAM si riavvia, con le tue chat al loro posto. Nel terminale lo fa `zerodram update`. Le versioni prima della 4.0.3 non lo sanno ancora fare: scarica i file un'altra volta, o usa la riga qui sopra.
 
 Scegli un modello, aspetta il download, scrivi. Con un file grande puoi cominciare prima che sia completo. Se il computer ha 8 GB di memoria, Qwen3 30B è un buon primo modello, con 16 GB Qwen4 35B o gpt-oss 20B veloce.
 
@@ -146,7 +148,7 @@ ciò che aveva capito del documento, così nessuno aspetta due volte per lo stes
 **Perché il computer mi avvisa di stare attento?** macOS lo fa perché non paghiamo ad Apple un certificato. Windows lo fa con ogni programma nuovo senza firma, finché [non l'hanno scaricato in tanti](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). Se è attivo il *Controllo intelligente delle app*, Windows 11 non apre affatto un programma così. Da dove viene un file lo puoi controllare in un altro modo: i file da scaricare li creano i computer di GitHub dal codice pubblico, e lo certificano.
 `gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` lo mostra. Ogni pacchetto per Windows viene controllato con Microsoft Defender prima di essere pubblicato. Oppure costruisci il programma da te: ci vuole un minuto.
 
-**Che cosa invia?** Niente, tranne ciò che chiedi tu: il download di un modello e, se accendi il mappamondo sotto il testo, la ricerca su internet. Il motore di ricerca e le pagine che apre vedono allora quello che mostra loro ogni browser. Le chat restano sul computer.
+**Che cosa invia?** Niente di tuo, tranne ciò che chiedi tu: il download di un modello e, se accendi il mappamondo sotto il testo, la ricerca su internet. Il motore di ricerca e le pagine che apre vedono allora quello che mostra loro ogni browser. Una volta al giorno la pagina chiede a GitHub il numero dell'ultima versione di ZeroDRAM. Un clic sul numero della versione, in fondo all'elenco delle chat, porta all'interruttore che lo spegne. Le chat restano sul computer.
 
 **Come lo tolgo?** Cancella il programma e le sue cartelle: [ecco dove sono](docs/server.md#where-everything-is) (in inglese). Lo spazio lo occupano soprattutto i modelli; la pagina mostra quanto è grande ognuno e può anche cancellarli.
 

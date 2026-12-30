@@ -289,6 +289,9 @@ details.brief .text { font: 14.5px/1.6 var(--sans); padding: 8px 0 4px; }
 .plain { border: 1px solid var(--line); }
 .plain:hover:not(:disabled) { background: var(--chip); }
 #version { text-decoration: none; }
+#release { position: relative; margin: 0 10px 10px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--box); font-size: 14px; }
+#release > .icon { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; } #release b { padding-right: 22px; }
+.tender b { display: block; font-weight: 600; } .tender > p:first-child { margin-top: 0; } .tender p { margin: 6px 0 0; } .tender .bar { margin: 11px 0 3px; } .tender .deeds { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
 #version:hover { text-decoration: underline; }
 .advised { color: var(--accent); font-size: 13px; font-weight: 500; }
 .using { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 14px; padding: 7px 4px; }
@@ -421,6 +424,10 @@ const WORDS = {
     pressed: 'Compressed from {0} to {1} tokens. The model goes on with this summary, you still see everything.', unpress: 'Undo the compression', selfpress: 'Compress by itself', at: 'at {0}%', never: 'never', shortly: 'This chat is still short, there is nothing to compress.',
     loose: 'Thoughts take room only while the model writes. It does not read them again.', failedpress: 'The compression did not work: {0}', andgo: 'Compress and go on',
     ideas: [['Explain', 'Explain in simple words how a neural network learns'], ['Write code', 'Write a Python function that finds the duplicates in a folder, with a short test'], ['Compare', 'Compare three ways to cool a small house in summer, in a table'], ['Plan', 'Plan a week of dinners for two with few ingredients']],
+    fresher: 'Version {0} is out', renew: 'Update', fetching: 'Downloading version {0}', prepared: 'Version {0} is ready', relaunch: 'Start again', relaunching: 'ZeroDRAM starts again with version {0}.', byhand: 'Version {0} is in its place. Close ZeroDRAM and start it again.', later: 'Not now',
+    latest: 'This is the newest version.', lookup: 'Look for a newer version', lookups: 'Look for newer versions once a day', lookhint: 'GitHub is asked for the number of the newest version. It sees the address of this computer, as every site does, and the number of this version. Nothing else goes there.',
+    unasked: 'Nobody could be asked: {0}', unrenewed: 'That did not work, and nothing has changed: {0}', files: 'Open the page with the files', history: 'All versions',
+    built: 'This program does not come from a package of the project, so it cannot be exchanged from here.', moved: 'Move ZeroDRAM to the folder Applications and open it there: then it can be updated from here.', guarded: 'Only the administrator of this computer may change the folder of this program.',
     more: 'More models',
     download: 'Download',
     resume: 'Go on',
@@ -511,6 +518,10 @@ const WORDS = {
     pressed: 'Compressi da {0} a {1} token. Il modello continua con questo riassunto, tu vedi ancora tutto.', unpress: 'Annulla la compressione', selfpress: 'Comprimi da sola', at: 'al {0}%', never: 'mai', shortly: 'Questa chat è ancora corta: non c\'è niente da comprimere.',
     loose: 'I ragionamenti occupano spazio solo mentre il modello scrive. Poi non li rilegge.', failedpress: 'La compressione non è riuscita: {0}', andgo: 'Comprimi e continua',
     ideas: [['Spiega', 'Spiegami con parole semplici come impara una rete neurale'], ['Scrivi codice', 'Scrivi una funzione Python che trova i file doppi in una cartella, con un piccolo test'], ['Confronta', 'Confronta in una tabella tre modi di rinfrescare una casa piccola d\'estate'], ['Organizza', 'Organizza una settimana di cene per due con pochi ingredienti']],
+    fresher: 'È uscita la versione {0}', renew: 'Aggiorna', fetching: 'Scarico la versione {0}', prepared: 'La versione {0} è pronta', relaunch: 'Riavvia', relaunching: 'ZeroDRAM si riavvia con la versione {0}.', byhand: 'La versione {0} è al suo posto. Chiudi ZeroDRAM e riaprilo.', later: 'Non ora',
+    latest: 'Questa è la versione più nuova.', lookup: 'Cerca una versione nuova', lookups: 'Cerca da solo le versioni nuove, una volta al giorno', lookhint: 'Si chiede a GitHub il numero dell\'ultima versione. GitHub vede l\'indirizzo di questo computer, come ogni sito, e il numero di questa versione. Nient\'altro.',
+    unasked: 'Non è stato possibile chiedere: {0}', unrenewed: 'Non ha funzionato, e non è cambiato nulla: {0}', files: 'Apri la pagina con i file', history: 'Tutte le versioni',
+    built: 'Questo programma non viene da un pacchetto del progetto, perciò da qui non si può sostituire.', moved: 'Sposta ZeroDRAM nella cartella Applicazioni e aprilo da lì: poi si potrà aggiornare da qui.', guarded: 'La cartella di questo programma può cambiarla solo chi amministra il computer.',
     more: 'Altri modelli',
     download: 'Scarica',
     resume: 'Riprendi',
@@ -4257,6 +4268,8 @@ async function poll() {
   if (!document.hidden) try {
     const old = engine, e = await (await call('/engine')).json();
     engine = e;
+    if (poll.version && poll.version !== e.version) return remember(), location.reload(); // another version of the program, which has its own page
+    poll.version = e.version;
     noticed();
     if (e.model) {
       const time = performance.now(), w = e.work, same = mark && w.tokens >= mark.tokens;
@@ -4432,6 +4445,70 @@ async function change(what, where = '/engine') { // other settings: the engine o
     show(t('failed'), h('div', {class: 'in'}, h('p', {class: 'problem'}, reason(e))));
   }
   poll();
+}
+
+// ------------------------------------------------------------------------------------------------- a newer version of the program
+let release = null; // what the engine knows about it, see update.hpp
+const remember = () => localStorage.setItem('again', JSON.stringify({talk: talk?.id, text: $('text').value})); // for the page after the next start
+const fallow = () => !live.size && !pressing && !files.length && !stock?.models.some(moving) && !(talk.temporary && path(talk).length); // nobody loses anything if the program ends now
+const tendered = where => { // what there is, and what somebody can do with it
+  const v = release, act = (word, f, best) => h('button', {type: 'button', class: best ? 'main' : 'plain', onclick: f}, t(word)), page = word => v.page && h('a', {href: v.page, target: '_blank', rel: 'noopener'}, t(word));
+  if (!v?.newer) return [];
+  if (v.state === 'placed') return [h('p', {}, t(app || v.again ? 'relaunching' : 'byhand', v.newest))];
+  if (v.state === 'loading') {
+    const part = h('i');
+    part.style.width = (v.bytes ? v.done / v.bytes * 100 : 0) + '%';
+    return [h('b', {}, t('fetching', v.newest)), h('div', {class: 'bar'}, part)];
+  }
+  if (v.state === 'ready') return [h('b', {}, t('prepared', v.newest)), h('div', {class: 'deeds'}, act('relaunch', relaunch, true))];
+  if (v.obstacle) return [h('b', {}, t('fresher', v.newest)), h('p', {class: 'small'}, t(v.obstacle === 'locked' ? 'guarded' : v.obstacle === 'moved' ? 'moved' : 'built')), h('p', {}, page('files'))];
+  return [h('b', {}, t('fresher', v.newest)), v.error && h('p', {class: 'problem'}, t('unrenewed', v.error)), h('div', {class: 'deeds'}, act('renew', upgrade, true), page('news'))];
+};
+function tender(e) { // beside the chats, and in the window about this version if somebody has opened it
+  const word = e && h('p', {class: 'problem'}, t('unrenewed', reason(e))), box = $('release'), more = $('renewal');
+  box.hidden = !release?.newer || (settings.skipped === release.newest && !release.state);
+  box.replaceChildren(h('div', {class: 'tender'}, tendered(), word), ...(release?.state ? [] : [tool('close', t('later'), () => {
+    settings.skipped = release.newest;
+    keep();
+    tender();
+  })]));
+  if (more) more.replaceChildren(h('div', {class: 'tender'}, release && !release.newer ? h('p', {}, t('latest')) : tendered(), word));
+}
+async function renew(what) { // look, load, stop or place. Without it: how far is it?
+  release = await (await call('/update', what && {do: what})).json();
+  tender();
+}
+const lookup = () => renew('look').then(() => {
+  [settings.looked, settings.behind] = [Date.now(), release.newer]; // whoever is behind sees it again after the next start
+  keep();
+});
+async function upgrade() { // downloads it, and starts it if nobody is in the middle of something
+  try {
+    for (await renew('load'); release.state === 'loading'; await renew()) await new Promise(done => setTimeout(done, 200));
+    if (release.state === 'ready' && fallow()) await relaunch();
+  } catch (e) {
+    tender(e);
+  }
+}
+async function relaunch() {
+  remember();
+  try {
+    await renew('place');
+    app?.postMessage('again'); // the others start again by themselves, see poll()
+  } catch (e) {
+    tender(e);
+  }
+}
+function renewal() { // the window about this version
+  const auto = h('input', {type: 'checkbox', checked: settings.lookups !== false, onchange: () => (settings.lookups = auto.checked, keep())}), box = h('div', {id: 'renewal'}, h('p', {class: 'wait'}, spin(), ' ', t('lookup') + '…'));
+  show('ZeroDRAM ' + (engine?.version || ''), h('div', {class: 'in'}, box, !engine?.fixed && [h('label', {class: 'check'}, auto, t('lookups')), h('p', {class: 'small'}, t('lookhint'))],
+    h('p', {class: 'small'}, h('a', {href: 'https://github.com/zerodram/zerodram/releases', target: '_blank', rel: 'noopener'}, t('history')))));
+  if (engine?.fixed) return box.remove();
+  if (release?.state) return tender();
+  lookup().catch(e => box.replaceChildren(h('p', {class: 'problem'}, t('unasked', reason(e)))));
+}
+function seek_newer(first) { // now and then, if somebody has not switched it off
+  if (settings.lookups !== false && engine && !engine.fixed && !release?.state && (first && settings.behind || Date.now() - (settings.looked || 0) > 864e5)) lookup().catch(() => {});
 }
 
 // --------------------------------------------------------------------------------------------------------- the question
@@ -5124,7 +5201,7 @@ const flip = name => () => layout({[name]: !open[name]});
 $('side').setAttribute('aria-label', t('chats'));
 $('side').append(h('header', {}, logo(), h('b', {class: 'grow'}, 'ZeroDRAM'), tool('menu', t('side'), flip('side'))),
   h('button', {id: 'new', type: 'button', class: 'entry', onclick: () => select(fresh())}, icon('add'), t('new')), h('button', {id: 'shop', type: 'button', class: 'entry', onclick: () => go('models')}, icon('shelf'), t('models'), h('span', {id: 'loading', class: 'num'})), h('input', {id: 'find', type: 'search', placeholder: t('find'), 'aria-label': t('find'), oninput: list}), h('div', {id: 'talks'}),
-  h('footer', {}, tool('sun', t('look'), () => look(true)), tool('bin', t('wipe'), () => show(t('wipe'), h('div', {class: 'in'}, h('p', {}, t('sure')), h('button', {type: 'button', class: 'main', onclick: () => {
+  h('div', {id: 'release', hidden: true}), h('footer', {}, tool('sun', t('look'), () => look(true)), tool('bin', t('wipe'), () => show(t('wipe'), h('div', {class: 'in'}, h('p', {}, t('sure')), h('button', {type: 'button', class: 'main', onclick: () => {
     if (store) shelf().clear();
     frame();
     forget({all: true});
@@ -5132,7 +5209,7 @@ $('side').append(h('header', {}, logo(), h('b', {class: 'grow'}, 'ZeroDRAM'), to
     talks.clear();
     $('box').close();
     select(fresh());
-  }}, t('wipe'))))), h('span', {class: 'grow'}), h('a', {class: 'small num', id: 'version', title: t('news'), target: '_blank', rel: 'noopener', href: 'https://github.com/zerodram/zerodram/releases'})));
+  }}, t('wipe'))))), h('span', {class: 'grow'}), h('button', {type: 'button', class: 'small num', id: 'version', title: t('lookup'), onclick: renewal})));
 $('bar').append(tool('menu', t('side'), flip('side'), {id: 'sider'}), h('span', {id: 'title', class: 'grow'}), tool('ghost', t('temporary'), () => select(fresh(!talk.temporary)), {id: 'ghost'}),
   h('button', {id: 'used', type: 'button', class: 'num', title: t('motor'), onclick: flip('engine')}, icon('chip'), h('span')));
 $('ideas').append(...WORDS[LANG].ideas.map(([name, s]) => h('button', {type: 'button', title: s, onclick: () => {
@@ -5223,6 +5300,8 @@ addEventListener('resize', () => {
   width = innerWidth;
   layout(change);
 });
+const resumed = JSON.parse(localStorage.getItem('again') || 'null'); // the program has just been exchanged
+localStorage.removeItem('again');
 talk = fresh();
 look();
 layout({side: innerWidth > WIDE.side && settings.side, engine: innerWidth > WIDE.engine && settings.panel});
@@ -5231,10 +5310,14 @@ poll();
 opened.then(() => {
   if (store) store.transaction('talks').objectStore('talks').getAll().onsuccess = e => {
     e.target.result.forEach(x => talks.set(x.id, x));
+    if (talks.has(resumed?.talk)) select(talks.get(resumed.talk));
     list();
   };
 });
+if (resumed?.text) ($('text').value = resumed.text, size(), buttons());
 $('text').focus();
+setTimeout(seek_newer, 5000, true);
+setInterval(seek_newer, 36e5);
 </script>
 </body>
 </html>

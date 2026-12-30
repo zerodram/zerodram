@@ -15,6 +15,13 @@ format with a message.
 * When a program finds nothing in some of the files, the answer says what they are instead: two letters among 298 invoices.
 * **The compressor harms no kind of text more than another**, if the sample texts say of which kind they are ([large/README.md](large/README.md)).
 
+## 4.0.3
+
+* **ZeroDRAM updates itself.** When there is a newer version, a card beside the chats says so. One click loads it, compares it with its checksum, tries it, puts it in the place of the old one and starts it, on Macs, Windows and Linux. The chats, the
+  settings, the models and a message that is not sent yet stay where they are. If something goes wrong, the old version stays as it was. In the terminal: `zerodram update`, and `zerodram update --check` only looks.
+* The page looks for newer versions once a day: it asks GitHub for the number of the newest one, and for nothing else. A click on the version number below the chats leads to the switch for this. `ZERODRAM_FROM=` (empty) forbids it for a whole
+  computer. [How it works](docs/terminal.md#newer-versions)
+
 ## 4.0.2
 
 * **Answers without an end.** At first nothing limits their length but the room of the conversation, up to a million tokens with Qwen4 35B. A limit that was set in an earlier version, and maybe forgotten, is taken back once. Whoever

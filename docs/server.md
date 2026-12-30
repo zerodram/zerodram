@@ -348,6 +348,8 @@ And there is the engine itself:
 | `POST /read/page` | a page of the PDF in the body, as a picture (JPEG). Its number is in the header `X-Page` |
 | `POST /see` | shows the picture in the body to the model, and keeps what it has seen: `{"name": "zerodram:18x24-…", "rows": 18, "columns": 24, "tokens": 434, "fine": false}`. The name can stand for the picture in messages. If it is not known any more, the answer to such a message is an error 409 with the code `unknown_picture`. `fine`: it has details that are lost. The header `X-Most` allows fewer tokens, 64 to 1,024 |
 | `POST /web` | opens a public page: `{"link": "https://…", "language": "it", "seconds": 8}`. The answer is what the site has sent, unchanged, with its status, type and final address in `X-Status`, `X-Type` and `X-Link` |
+| `GET /update` | is there a newer version of the program, as far as is known? `version`, `newest`, `newer`, `state` (empty, `loading`, `ready` or `placed`), `done` of `bytes`, `error`, and `obstacle` if it cannot be exchanged from here. This asks nobody |
+| `POST /update` | `{"do": "look"}` asks GitHub for the newest version, `load` downloads, checks and tries it, `stop` ends that, and `place` puts it in the place of this one. Then the program starts again by itself, unless another one has started it (`again`). [More](terminal.md#newer-versions) |
 | `POST /read/first` | `{"read": "…", "pages": [12, 13]}`: these pages are needed before the others |
 | `POST /engine/readings` | deletes the readings of a chat and what was recognised in its files, `{"user": "…"}`, or all, `{"all": true}` |
 | `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it, and with `"known": true` how many of these it has read already |
@@ -361,7 +363,7 @@ A program that starts the server can pass `--tied`: the server then ends when it
 ## Who can use it
 
 The server listens on this computer only. `--host` allows other computers, and then a key in `ZERODRAM_KEY` is required, which clients send as
-`Authorization: Bearer …`; the page asks for it. Such a server cannot be changed from outside: `POST /engine` and `POST /library` are refused.
+`Authorization: Bearer …`; the page asks for it. Such a server cannot be changed from outside: `POST /engine`, `POST /library` and `POST /update` are refused.
 The app always sets a key, new at every start, so that other programs and users of the computer cannot use its server.
 
 Web pages of others cannot use the server: requests with a foreign `Origin` or `Host` are refused, so a page in the same browser cannot reach it, not
