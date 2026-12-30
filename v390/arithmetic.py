@@ -1,7 +1,7 @@
-"""arithmetic.py MODEL.zdram OUT.jsonl SECONDS: the 40 sums of v400/exam/sums.py without thoughts, one after the other, until the time is over; and how often the guesses of its next words were right in these answers"""
+"""arithmetic.py MODEL.zdram OUT.jsonl [SECONDS]: the 40 sums of v400/exam/sums.py without thoughts, one after the other, until the time is over; and how often the guesses of its next words were right in these answers"""
 import http.client, json, os, re, socket, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/../v400/exam'); import sums
-MODEL, OUT, LIMIT = sys.argv[1], sys.argv[2], float(sys.argv[3])
+MODEL, OUT, LIMIT = sys.argv[1], sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 1e9
 with socket.socket() as x: x.bind(('127.0.0.1', 0)); port = x.getsockname()[1]
 p = subprocess.Popen([os.environ['ZERODRAM_PROGRAM'], 'serve', MODEL, '--port', str(port), '--readings', '0'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def call(way, path, body=None):

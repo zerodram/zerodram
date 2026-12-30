@@ -24,11 +24,11 @@ def runs(kind, name, test, a):
         try: r = subprocess.run(cmd, cwd=t, capture_output=True, text=True, timeout=5)
         except subprocess.TimeoutExpired: return False, 'too slow'
         return 'GOOD' in r.stdout, (r.stderr.strip().splitlines() or [''])[-1][:150]
-SHORT = 'SHORT' in os.environ; IT = IT[:3] if SHORT else IT  # for a machine that writes a word per second
+SHORT = 'SHORT' in os.environ; FIRST = int(os.environ.get('FIRST', 0)); IT = IT[:3] if SHORT else IT[3:] if FIRST else IT  # SHORT: for a machine that writes a word per second. FIRST: goes on with this round
 begin, words, good = time.time(), 0, {}
 for i, q in enumerate(IT): a, n = ask(q, 160 if SHORT else 400 if not THINK else 4000, i); words += n; print(f'\n### {q}\n{a}', flush=True)
 old = eval(re.search(r'^T = (\[.*?^\])', open(HERE + '/../repair/code.py').read(), re.S | re.M)[1]); jobs = [('py', h, f'Write a Python function `{h}` that {w}. Only the code.', t) for h, w, t in old] + tasks.T
-for k in range(ROUNDS):
+for k in range(FIRST, ROUNDS):
     for i, (kind, name, text, test) in enumerate(jobs):
         a, n = ask(text, 700 if not THINK else 6000, 1000 * k + i); words += n; ok, why = runs(kind, name, test, a); good.setdefault(kind, []).append(ok); open(OUT, 'a').write(json.dumps(dict(round=k, kind=kind, name=name, ok=ok, why=why, tokens=n, answer=a)) + '\n')
         print('ok   ' if ok else 'WRONG', name, '' if ok else why, flush=True)
