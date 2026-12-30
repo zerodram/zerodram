@@ -736,14 +736,19 @@ bool own_window() {
 }
 
 bool port_in_use(int port) {
-    const SOCKET s = socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in to{};
     to.sin_family = AF_INET;
     to.sin_port = htons(uint16_t(port));
     to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    const bool yes = !connect(s, reinterpret_cast<const sockaddr*>(&to), sizeof to);
-    closesocket(s);
-    return yes;
+    const auto works = [&](auto way) { // is there nobody at first: Windows needs two seconds to find out that a call has no answer
+        const SOCKET s = socket(AF_INET, SOCK_STREAM, 0);
+        const BOOL alone = TRUE;
+        setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&alone), sizeof alone);
+        const bool yes = !way(s, reinterpret_cast<const sockaddr*>(&to), int(sizeof to));
+        closesocket(s);
+        return yes;
+    };
+    return !works(::bind) && works(::connect);
 }
 
 void prepare_window() {
