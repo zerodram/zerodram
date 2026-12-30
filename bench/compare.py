@@ -2,7 +2,7 @@
 
     compare.py RESULT.jsonl ... OUT      writes OUT-light.svg and OUT-dark.svg
 
-Several rows with the same name count together, with their medians."""
+If a program was measured several times all of its answers count together. The numbers are medians."""
 import json
 import statistics
 import sys
@@ -66,8 +66,10 @@ def main(files, out):
         with open(name) as f:
             for row in map(json.loads, f):
                 if row.get('rate') and row.get('taken'):
-                    found.setdefault(row['name'], []).append((row['rate'], row['taken'] / 1e9))
-    middle = lambda name, i: statistics.median(x[i] for x in found[name])
+                    rates, taken = found.setdefault(row['name'], ([], []))
+                    rates.extend(row['rates'])
+                    taken.append(row['taken'] / 1e9)
+    middle = lambda name, i: statistics.median(found[name][i])
     groups = [(title, [(who, what, middle(name, 0), middle(name, 1)) for name, who, what in group if name in found]) for title, group in GROUPS]
     groups = [x for x in groups if x[1]]
     for mode, colors in COLORS.items():

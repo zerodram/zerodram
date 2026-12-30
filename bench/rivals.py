@@ -2,7 +2,7 @@
 server with the interface of OpenAI, the clock is that of this script, and what it says about memory comes from the system and not from the program. For macOS,
 Linux and Windows.
 
-    rivals.py OUT.jsonl NAME='COMMAND ... {port} ...' ... [--file FILE ...] [--questions 8] [--words 150] [--pause 20] [--text FILE] [--heat PROGRAM]
+    rivals.py OUT.jsonl NAME='COMMAND ... {port} ...' ... [--file FILE ...] [--questions 8] [--ask QUESTION] [--words 150] [--pause 20] [--text FILE] [--heat PROGRAM]
 
     rivals.py out.jsonl 'llama.cpp=llama-server -m gpt-oss-20b-MXFP4.gguf --port {port}' \\
         'ZeroDRAM=zerodram serve gpt-oss-20b-MXFP4.gguf --port {port}' --file gpt-oss-20b-MXFP4.gguf
@@ -175,7 +175,7 @@ def measure(name, command, o, first):
     try:
         r.ready(o.most)
         line['ready_s'] = round(time.perf_counter() - r.start, 2)
-        for i, q in enumerate(QUESTIONS[:o.questions]):
+        for i, q in enumerate(o.ask or QUESTIONS[:o.questions]):
             if i:
                 wait(o)
             rows.append(r.ask([dict(role='user', content=q)], o.words, i, o.most, more))
@@ -223,6 +223,7 @@ def main():
     p.add_argument('programs', nargs='+')
     p.add_argument('--file', action='append', default=[])
     p.add_argument('--questions', type=int, default=len(QUESTIONS))
+    p.add_argument('--ask', action='append', help='a question of your own in place of the usual ones, such as one with a long answer')
     p.add_argument('--words', type=int, default=150, help='tokens of an answer')
     p.add_argument('--rounds', type=int, default=1)
     p.add_argument('--pause', type=float, default=20, help='seconds before every question')
@@ -234,7 +235,7 @@ def main():
     p.add_argument('--cool', type=float, default=45, help='degrees that a question waits for')
     p.add_argument('--log', help='what the programs print')
     o = p.parse_args()
-    first = dict(machine(), questions=o.questions, words=o.words, pause_s=o.pause, more=o.more, **{'disk': system.disk(o.file[0])} if o.file else {})
+    first = dict(machine(), questions=len(o.ask or QUESTIONS[:o.questions]), words=o.words, pause_s=o.pause, more=o.more, **{'disk': system.disk(o.file[0])} if o.file else {})
     for i in range(o.rounds):
         for x in turns(o.programs, i):
             measure(*x.split('=', 1), o, first)

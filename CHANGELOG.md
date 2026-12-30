@@ -7,12 +7,12 @@ format with a message.
 
 * **Runs on Windows**, with a program to double-click: the same engine, and the same chat in the browser. PDF files, scanned pages and pictures are read with what Windows 10 and 11 have inside. On GitHub's computers with 16 GB of memory and 4 threads
   gpt-oss 20B fast writes 19 tokens per second there, and Qwen4 35B 10. [All measurements](docs/results.md#windows-and-linux)
-* **Opens GGUF files as they are.** Whoever has gpt-oss, Qwen3 30B or Coder, or a Qwen3 without experts for llama.cpp or LM Studio can use the same file here: `zerodram chat MODEL.gguf`, or *Open a GGUF file…* in the
+* **Opens GGUF files as they are.** Whoever has gpt-oss, Qwen3 30B or Coder, or a Qwen3 without experts for llama.cpp or LM Studio can use the same file here: `zerodram chat MODEL.gguf`, or *Open a GGUF file* in the
   app. Nothing is converted or copied, and the memory limit works as with our own files. [Which files, how fast, and how it works](docs/gguf.md).
 * **Makes documents.** Ask for a Word document, an Excel table, a presentation or a PDF, and there is a file below the answer. Every other answer can be saved like this, too. Formulas stay formulas. [More](docs/server.md#documents)
 * **Calculates instead of guessing.** For tables, charts and exact numbers the model writes a small program, reads what it prints and goes on. The programs run apart from everything, without the network and without your files. [More](docs/server.md#programs-and-charts)
 * **Exact answers about hundreds of files.** For a sum, a list or a count the program of the model goes through all of them, from the first line to the last. A ZIP file with 298 invoices of two different layouts and two letters: the total was right to the cent, after 17 to 34 seconds. If some files
-  do not fit, the model gets to know where, and corrects its program. [Large files and many of them](docs/server.md#large-ones-and-many-of-them)
+  do not fit, the model gets to know where, and corrects its program. [Large files and many of them](docs/server.md#files)
 * **On Linux and Windows the memory limit follows what is free.** Half of the memory belongs to the engine; what is beyond that it takes as long as nobody else needs it, and gives it back within a tenth of a second. On a computer with 8 GB gpt-oss 20B fast
   writes 9 tokens per second in place of 1, and Qwen4 35B 10 in place of 4. The limits of containers count as well.
 * **Faster on Intel and AMD.** The program asks the memory for the next weights a little ahead of time: 8 to 12% more tokens per second on the servers with Intel processors and with the newest ones of AMD (Zen 5) that we could measure. Older AMD processors do that well enough by themselves.

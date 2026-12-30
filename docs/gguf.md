@@ -8,7 +8,7 @@ zerodram run gpt-oss-20b-MXFP4.gguf --memory 6000 "Why is the sky blue?"
 zerodram serve gpt-oss-20b-MXFP4.gguf --open
 ```
 
-Nothing is converted, copied or written beside the file, and it is ready in less than a second. In the app and on the chat page: *Models* → *Open a GGUF file…*, or drop the file on
+Nothing is converted, copied or written beside the file, and it is ready in less than a second. In the app and on the chat page: *Models* → *Open a GGUF file*, or drop the file on
 the window of the app. The file stays where it is. The folder for models gets a link to it, and when you remove the model there, only the link goes.
 
 ## Which files

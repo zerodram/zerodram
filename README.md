@@ -41,7 +41,7 @@ The same questions on the same computer, one program after the other, each from 
 
 Choose a model, wait for the download, write. You can begin before a large file is complete. If your computer has 8 GB of memory, Qwen3 30B is a good first model, with 16 GB Qwen4 35B or gpt-oss 20B fast.
 
-**You have a GGUF file already?** *Open a GGUF file…* on the page with the models, or `zerodram chat MODEL.gguf`. [Which files work](docs/gguf.md).
+**You have a GGUF file already?** *Open a GGUF file* on the page with the models, or `zerodram chat MODEL.gguf`. [Which files work](docs/gguf.md).
 
 **In the terminal:**
 

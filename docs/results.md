@@ -838,18 +838,18 @@ A model with 9 GB in memory is felt by everything else that is open, and by the 
 
 How fast is an answer while you use the computer? `bench/beside.py` asks five questions through the page of the open app, 160 tokens for each answer. Beside it works a program that behaves like a browser: it has twelve tabs of 100 MB, goes to
 another one every two seconds, mostly one of three, and draws 60 times a second. MacBook Air M4 with 16 GB, on battery, a real browser was open, too. The versions took turns,
-three rounds with gpt-oss and two with Qwen4 ([mac-beside-v3.8.3.jsonl](../results/raw/mac-beside-v3.8.3.jsonl)). Medians of all answers, with their range:
+three rounds with gpt-oss and two with Qwen4 ([mac-beside-v3.8.3.jsonl](../results/raw/mac-beside-v3.8.3.jsonl), which is what version 4.0 was called then). Medians of all answers, with their range:
 
 | | version | tokens per second | first token, s | read per token, MB | an answer of 160 tokens, s |
 | --- | --- | --- | --- | --- | --- |
 | **gpt-oss 20B fast** | 3.8.2 | 18 (6 to 30) | 1.6 | 96 | 10.1 |
-| | 3.8.3 | **26** (13 to 40) | 1.2 | 54 | 7.5 |
+| | 4.0 | **26** (13 to 40) | 1.2 | 54 | 7.5 |
 | **Qwen4 35B** | 3.8.2 | 20 (14 to 26) | 1.8 | 100 | 9.8 |
-| | 3.8.3 | **33** (24 to 45) | 1.5 | 43 | 6.3 |
+| | 4.0 | **33** (24 to 45) | 1.5 | 43 | 6.3 |
 
 * Version 3.8.2 gave back an eighth of its memory, 1.2 GB, as soon as 0.3 GB of the other programs had been unpacked, and took it again after ten seconds to ten minutes. Now it gives back only what is
   missing, and takes free memory at once ([how](large.md#experts-on-demand)).
-* The other program feels a bit more of the model than before. A tab that macOS had packed took 26 ms at most, and with 3.8.2 20 ms. Of 17,300 pictures drawn beside 3.8.3 six came more than 8 ms late,
+* The other program feels a bit more of the model than before. A tab that macOS had packed took 26 ms at most, and with 3.8.2 20 ms. Of 17,300 pictures drawn beside 4.0 six came more than 8 ms late,
   the worst one 33 ms. Beside 3.8.2 it was one of 17,200, 72 ms late.
 * If the computer does nothing else, both models are faster ([gpt-oss](#a-lighter-file), [Qwen4](#qwen4-35b)).
 
