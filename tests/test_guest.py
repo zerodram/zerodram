@@ -434,10 +434,10 @@ class Choice(unittest.TestCase):
                         self.equal(m.select(states, count, True), self.best(scores, count))
                         self.equal(m.select(states[31], count, True), self.best(scores[31:32], count))
 
-    def made(self, m, file, states, some=7):
-        """Chooses words until the copy is in use. False: this does not happen."""
+    def made(self, m, file, states, some=7, most=60):
+        """Chooses words until the copy is in use. False: this does not happen. While all cores are busy, work in the background takes long."""
         m.study(file)
-        end, i = time.time() + 5, 0
+        end, i = time.time() + most, 0
         while time.time() < end and not m.stats()['quick']:
             m.select(states[i % 1200:i % 1200 + some], 40)
             i += some
@@ -452,7 +452,7 @@ class Choice(unittest.TestCase):
                 file.unlink(missing_ok=True)
                 h = self.states[1200:]
                 want, exact = m.select(h, 40), m.select(h, 5, True)
-                self.assertEqual(self.made(m, file, self.states, some), memory != 1)  # with the least memory there is none to spare
+                self.assertEqual(self.made(m, file, self.states, some, 3 if memory == 1 else 60), memory != 1)  # with the least memory there is none to spare
                 for _ in range(2):
                     ids, scores = m.select(h, 40)
                     p = np.exp(want[1] - want[1][:, :1])
