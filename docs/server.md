@@ -195,14 +195,14 @@ can reach the server (`--host`), it opens none.
   (automatic) or 52 °C (cool). Automatic gives the first ten seconds of an answer all of the power, as long as no place in the chip has more than 75 °C.
   So a short answer is fast, a long one does not heat the computer, and there are no pauses. The answers are the same.
   [What it changes](results.md#power-and-heat).
-* **Preview.** A block of code with a page in HTML or a picture in SVG has a button that shows it. It runs in a frame without a network, without
-  the conversations and without access to the rest of the page.
+* **Preview.** A page in HTML or a picture in SVG is shown as soon as it is complete, and a button leads back to its code. It runs in a frame without a network, without
+  the conversations and without access to the rest of the page. [Files](#documents) have a preview, too.
 * **Several answers at once.** ×2 to ×4 answers to the same question share every pass over the weights and the memory of the question, so
   they take much less time than one after another. The arrows below an answer show them.
 * **Branches.** Another answer or an edited question starts a new branch, and the old one stays. The engine keeps what both have in common.
 * **Reading ahead.** As soon as a file is there, or somebody begins to write, the model reads the file and the chat. So the answer to a document
   of 4,116 tokens began after 0.3 seconds instead of 13.6 (Qwen3-30B-A3B, MacBook Air M4), because writing the question took longer than reading.
-* An answer that was stopped, or that reached its longest length, can go on.
+* An answer can be as long as the conversation has room. In the settings you can set a longest length. An answer that has reached it, or that was stopped, can go on.
 * **Messages wait in line.** What is sent while an answer is being written waits below it and goes to the model afterwards.
 * Thoughts of models that think are folded above the answer. While a long text is read, a bar shows how far the model is.
 * Tables, lists, code with colours, and formulas, also reactions with `\ce{...}`. All of it is built as text and plain elements: whatever a model writes, it cannot run
@@ -254,10 +254,14 @@ them. A temporary chat is forgotten when the page is closed. What the model has 
 
 ### Documents
 
-Ask for a file and you get one: a Word document, an Excel table, a PowerPoint presentation, a PDF, a CSV file. The model writes its answer
-as usual, and the page makes the file of it, on your computer and in a few milliseconds. Word gets headings, lists, tables, code, links
+Ask for a file and you get one: a Word document, an Excel table, a PowerPoint presentation, a PDF, a CSV file. If you just ask for "a document", it is one for Word. The model writes its answer
+as usual, and the page makes the file of it, on your computer and in a few milliseconds.
+
+You see the file in the chat while it is being written: a document as a page, a presentation as slides (a click makes one larger), a table as a sheet with letters and numbers at its sides and with the results of its
+formulas. The button *Save* stays at the top. What you say about the file afterwards, such as "longer" or "add a chapter about ...", gives the whole file anew, and the old one stays above. Files that a program of the
+model saves are shown in the same way, also pictures, web pages and texts. Long ones show their beginning first. Word gets headings, lists, tables, code, links
 and formulas that can be edited there. Excel gets a sheet for every table, with numbers that are numbers and with formulas like
-`=SUM(B2:B9)`. PowerPoint gets a title, and a slide with points or a table for every heading. A PDF is printed by the browser: the app for
+`=SUM(B2:B9)`, and with the results of the usual ones for programs that do not calculate. PowerPoint gets a title, and a slide with points or a table for every heading. A PDF is printed by the browser: the app for
 the Mac asks only where to put it, elsewhere choose "Save as PDF" in the window that opens.
 
 The arrow below an answer saves any answer in one of these formats, whether somebody asked for a file or not. The arrow above a block of
