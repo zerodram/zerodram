@@ -461,7 +461,7 @@ class Page(unittest.TestCase):
     def test_words_of_another_language(self):
         """English words are held back where somebody has written another language, and nobody speaks of English or has written some."""
         italian, others = 'Racconta la storia di Roma per una scuola', ['Erzähle mir die Geschichte der Stadt', 'Cuéntame la historia de España para una clase', 'Raconte la vie des abeilles et les fleurs', 'Conte a história do Brasil para uma escola']
-        free = [['Tell me the story of Rome'], ['Write a poem'], ['ciao'], [italian + ' in inglese'], ['Traduci questa frase per me'], [italian, 'Who was the king of Rome?'], [italian + ': The fall of Rome']]
+        free = [['Tell me the story of Rome'], ['Write a poem'], ['ok'], [italian + ' in inglese'], ['Traduci questa frase per me'], [italian, 'Who was the king of Rome?'], [italian + ': The fall of Rome']]
         held = [[italian], [italian, 'ora più lungo'], [italian + ' con many esempi']]
         more = [[[italian], dict(system='Answer in English')], [[italian], dict(file='The whale is the largest of all animals, and it lives with others.')], [[italian], dict(found=True)], [[italian], dict(file='La balena è il più grande animale.')]]
         out = self.run_script(AVOIDED, [[x] for x in free + held + [[s] for s in others]] + more, True)
@@ -620,6 +620,36 @@ class Page(unittest.TestCase):
         self.assertEqual([own, slides], ['docx', 'pptx'])
         self.assertEqual(after, [['docx', True]] * len(changes) + [[None, False]] * len(others))
         self.assertEqual(plain, [None] * len(changes + others))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_manner(self):
+        """What a model is told about its writing, in the language of the first message, and before it what the user wants."""
+        first = {'Perch\u00e9 il cielo \u00e8 blu?': 'it', 'Why is the sky blue?': 'en', 'Warum ist der Himmel blau?': 'de', 'Pourquoi le ciel est bleu ?': 'fr', '\u00bfPor qu\u00e9 el cielo es azul?': 'es', 'Por que o c\u00e9u n\u00e3o \u00e9 verde?': 'pt', 'ok': 'en', 'Come stai?': 'it', 'Wie geht es dir?': 'de',
+                 'Comment vas-tu ?': 'fr', '\u00bfC\u00f3mo est\u00e1s?': 'es', 'Tell me a story': 'en', 'Quanto fa 12 per 8?': 'it', 'Spiegami i buchi neri': 'it', 'fammi una tabella': 'it', 'Fais une liste de villes': 'fr', 'Escreva um poema': 'pt'}
+        script = """
+          engine = {settings: {context: 32768}, model: {file: 'a', weights: 3.5e10}};
+          const out = {}, system = (x, up, draft) => history(x, up, draft).filter(m => m.role === 'system').map(m => m.content);
+          out.first = JSON.parse(require('fs').readFileSync(0)).map(s => { const x = fresh(), up = put(x, 0, 'user', {text: s}); return [system(x, up.id), system(fresh(), 0, s), MANNER]; });
+          const x = fresh(), one = put(x, 0, 'user', {text: 'Come stai?'}), two = put(x, one.id, 'assistant', {text: 'Bene'}), three = put(x, two.id, 'user', {text: 'And what is the time in the city?'});
+          out.stays = system(x, three.id);
+          settings.system = 'Parla come Dante.';
+          out.own = system(x, three.id);
+          settings.manner = false;
+          out.off = system(x, three.id);
+          settings.system = ' ';
+          out.none = system(x, three.id);
+          settings.manner = true;
+          engine.model.weights = 1.3e8;
+          out.small = system(x, three.id);
+          console.log(JSON.stringify(out));"""
+        out = self.run_script(script, [*first], True)
+        for (text, lang), (said, ahead, manner) in zip(first.items(), out['first']):
+            with self.subTest(text):
+                self.assertEqual((said, ahead), ([manner[lang]],) * 2)  # what is read while somebody writes stays right
+        self.assertEqual(sorted(manner), sorted({*first.values()}))
+        self.assertEqual((out['stays'], out['off'], out['none'], out['small']), ([manner['it']], ['Parla come Dante.'], [], []))
+        self.assertTrue(out['own'][0].startswith(manner['it']) and out['own'][0].endswith(':\n\nParla come Dante.'))
+        self.assertTrue(all(600 < len(s) < 1400 for s in manner.values()))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_long_documents(self):

@@ -19,6 +19,26 @@ public:
                                     // them in the middle of a sentence. In plain sentences they come only if the model is nearly certain
     std::string past;               // what the answer goes on with, if it does
 
+    double steady = 0; // inside of words and numbers another piece than the best one needs so much of its chance. What is rarer there is no other
+                       // thought, but a mistake in spelling or a wrong year
+    enum Sort { NONE, LETTER, DIGIT };
+
+    // What this text ends with, or begins with. Letters are those of scripts with spaces between the words.
+    static Sort sort(std::string_view s, bool end) {
+        size_t i = 0;
+        if (s.empty()) return NONE;
+        if (end)
+            for (i = s.size() - 1; i && s.size() - i < 4 && (uint8_t(s[i]) & 0xC0) == 0x80;) i--;
+        const uint8_t c = uint8_t(s[i]);
+        if (c < 0x80) return (c | 32) >= 'a' && (c | 32) <= 'z' ? LETTER : c >= '0' && c <= '9' ? DIGIT : NONE;
+        if (i + length(char(c)) > s.size()) return c >= 0xC3 && c < 0xE0 ? LETTER : NONE; // only its beginning
+        const uint32_t x = code(s.substr(i, length(char(c))));
+        return x >= 0xC0 && x < 0x900 && x != 0xD7 && x != 0xF7 ? LETTER : NONE;
+    }
+
+    // Would `best` or `next` go on with a word or a number that has begun? A number may also begin here.
+    static bool within(Sort last, Sort best, Sort next) { return best == DIGIT || (last != NONE && (best == last || next == last)); }
+
     // Would `next` be one of these words after `before`? Programs, names, quotations and titles may have them, and so does a text that is
     // in this language.
     bool slips(std::string_view before, std::string_view next) const {

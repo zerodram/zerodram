@@ -414,7 +414,7 @@ const WORDS = {
     rate: 'Tokens per second', precise: 'more precise', fast: 'faster', trade: 'Precision or speed', tradehint: 'Faster: it mostly uses the group of experts that is in memory already and waits less for the disk. Answers can change a bit.', kept: 'Chats in memory', filed: 'Chats on the disk, encrypted', returned: 'Left to other programs', besides: 'Free memory used besides', hits: 'Found in memory',
     read: 'Read from the disk', guesses: 'Right guesses', context: 'Longest conversation', kernels: 'Kernels', licence: 'Licence', origin: 'Original', threads: 'Threads', others: 'For other programs', othershint: 'Programs that know the interface of OpenAI can use the open model at this address.',
     fixed: 'Other computers can reach this server, so its settings are fixed.', busy: 'Possible when no answer is being written.', offline: 'The server does not answer.', system: 'Instruction for the model',
-    temperature: 'Temperature', nucleus: 'Top p', candidates: 'Top k', length: 'Longest answer, in tokens', endless: 'no limit', emoji: 'Emojis in the answers', seed: 'Seed (empty: random)', save: 'Save', key: 'Key of this server', keyhint: 'This server asks for a key.',
+    temperature: 'Temperature', nucleus: 'Top p', candidates: 'Top k', length: 'Longest answer, in tokens', endless: 'no limit', manner: 'Natural writing: flowing sentences instead of lists, no empty phrases', emoji: 'Emojis in the answers', seed: 'Seed (empty: random)', save: 'Save', key: 'Key of this server', keyhint: 'This server asks for a key.',
     sure: 'Delete all chats on this computer?', billion: '{0} billion', ofweights: '{0} weights', million: '{0} million',
 
     space: 'Room of the chat', free: 'Free', rules: 'Instructions', brief: 'Summary', papers: 'Files', yours: 'Your messages', theirs: 'Answers', press: 'Compress now', pressing: 'Compressing the old messages', wordsof: '{0} words',
@@ -504,7 +504,7 @@ const WORDS = {
     rate: 'Token al secondo', precise: 'più preciso', fast: 'più veloce', trade: 'Precisione o velocità', tradehint: 'Più veloce: usa soprattutto il gruppo di esperti già in memoria e aspetta meno il disco. Le risposte possono cambiare un po’.', kept: 'Chat in memoria', filed: 'Chat sul disco, cifrate', returned: 'Lasciata agli altri programmi', besides: 'Memoria libera usata in più', hits: 'Trovati in memoria',
     read: 'Letti dal disco', guesses: 'Previsioni giuste', context: 'Conversazione più lunga', kernels: 'Istruzioni', licence: 'Licenza', origin: 'Originale', threads: 'Thread', others: 'Per altri programmi', othershint: 'I programmi che conoscono l\'interfaccia di OpenAI possono usare il modello aperto a questo indirizzo.',
     fixed: 'Altri computer possono raggiungere questo server, quindi le sue impostazioni sono bloccate.', busy: 'Possibile quando nessuna risposta è in corso.', offline: 'Il server non risponde.', system: 'Istruzioni per il modello',
-    temperature: 'Temperatura', nucleus: 'Top p', candidates: 'Top k', length: 'Risposta più lunga, in token', endless: 'senza limite', emoji: 'Emoji nelle risposte', seed: 'Seme (vuoto: casuale)', save: 'Salva', key: 'Chiave di questo server', keyhint: 'Questo server chiede una chiave.',
+    temperature: 'Temperatura', nucleus: 'Top p', candidates: 'Top k', length: 'Risposta più lunga, in token', endless: 'senza limite', manner: 'Scrittura naturale: frasi distese al posto degli elenchi, niente formule vuote', emoji: 'Emoji nelle risposte', seed: 'Seme (vuoto: casuale)', save: 'Salva', key: 'Chiave di questo server', keyhint: 'Questo server chiede una chiave.',
     sure: 'Eliminare tutte le chat su questo computer?', billion: '{0} miliardi', ofweights: '{0} di pesi', million: '{0} milioni',
 
     space: 'Spazio della chat', free: 'Libero', rules: 'Istruzioni', brief: 'Riassunto', papers: 'File', yours: 'I tuoi messaggi', theirs: 'Risposte', press: 'Comprimi adesso', pressing: 'Comprimo i messaggi vecchi', wordsof: '{0} parole',
@@ -1359,7 +1359,7 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, count: 1, look: '', side: true, panel: false, // the two panels
+const settings = {system: '', manner: true, press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, count: 1, look: '', side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -1540,7 +1540,7 @@ const FRAME = 5; // the marks around a message
 const weight = o => tokens(filed(o)) + tokens(o.text) + (o.order ? tokens(o.order) : 0) + FRAME;
 const total = (x, up) => {
   const {brief, way} = rest(x, up);
-  return way.reduce((n, o) => n + weight(o), tokens(settings.system) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
+  return way.reduce((n, o) => n + weight(o), tokens(guidance(x, up)) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
 };
 const PASSAGES = 2000; // so many tokens go with a question, of what has not been read of the files,
 const LITTLE = 2500; // or all of them if they have only so many
@@ -1857,10 +1857,15 @@ function equation(list) {
 const elements = text => blocks(text.split('\n')).map(([source, make]) => Object.assign(make(), {source}));
 const cellsof = table => [...table.rows].map(r => [...r.cells]);
 const worded = x => [...x.childNodes].map(c => c.nodeType === 3 ? c.data : c.localName === 'br' ? '\n' : worded(c)).join('');
-const COMMON = {en: 'the and of to is that with for you are', it: 'il che di è per una sono con non la', fr: 'le et est les des que pour une dans vous', de: 'der und die das ist nicht mit ein zu sie',
-  es: 'el que los es por una con para las más', pt: 'o que não uma os é com para mais são'};
+const COMMON = Object.fromEntries(Object.entries({
+  en: 'the and of to is that with for you are a in it this what how why which who when where can does i my write make give tell hello',
+  it: 'il che di è per una sono con non la un lo i gli del della dei nel da si mi ho hai come cosa cos perché quale quali quanto quanti chi quando dove ciao scrivi fammi dammi spiegami spiega crea puoi',
+  fr: 'le et est les des que pour une dans vous la un du au je ce pas sur comment quoi quel quelle qui quand où pourquoi bonjour écris fais donne explique peux',
+  de: 'der und die das ist nicht mit ein zu sie eine im den dem auf für ich wie was warum welche wer wann wo hallo schreibe mach gib erkläre kannst',
+  es: 'el que los es por una con para las más la un lo del en se mi cómo qué cuál cuáles quién cuándo dónde hola escribe haz hazme dame explica explícame puedes',
+  pt: 'o que não uma os é com para mais são a um do da no na em se como qual quais quem quando onde olá escreva faça dê explique pode você'}).map(([k, v]) => [k, new Set(v.split(' '))]));
 const tongue = (text, other = LANG) => { // the language of a text
-  const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.split(' ').includes(w)).length, k]).sort((a, b) => b[0] - a[0]);
+  const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.has(w)).length, k]).sort((a, b) => b[0] - a[0] || (b[1] === other) - (a[1] === other));
   return often[0][0] ? often[0][1] : other;
 };
 const COUNTRIES = {en: 'US', it: 'IT', fr: 'FR', de: 'DE', es: 'ES', pt: 'BR'}, LANGUAGES = {en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', pt: 'Portuguese'};
@@ -2968,9 +2973,62 @@ const listed = f => h('button', {type: 'button', class: 'link small given', oncl
   f.sources.map((s, i) => [h('h3', {}, `${i + 1}. ${s.title}`), h('p', {class: 'small'}, abroad(s.link, s.link)), h('pre', {}, s.text)])), true)},
   [t('searched', f.words.join(' · ')), !f.sources.length ? t('vain') : f.sources.length === 1 ? t('lookedone') : t('looked', number(f.sources.length))].join(' — '));
 
-const history = (x, up) => {
+// How the answers sound. Without it models greet the question, answer in lists with bold words and sum everything up at the end. It is in the language of the
+// first message, so that the model stays in that, and the engine reads it only once.
+const MANNER = {
+  en: `You are a knowledgeable, thoughtful assistant, and you write like a good author: clear, warm, exact.
+
+Begin with the answer itself. No "Certainly!", no praise for the question, no word about what you are going to do, and at the end neither a summary nor an offer of help. Write whole sentences, in short paragraphs that lead from one to the next. A list is for steps to follow, or for things that truly stand side by side, a table for comparing. A conversation hardly ever needs headings or bold words.
+
+The question decides the length: a few sentences for something simple, everything that matters for something hard. Say why, too, and prefer the concrete: an example, a number, a name. Use plain words, and explain a technical term when it first comes.
+
+Say frankly what you do not know or are not sure of. Do not invent facts, quotations or sources. If the user is mistaken, say so kindly. Vary the rhythm of your sentences, and avoid stock phrases, slogans and exclamation marks.`,
+  it: `Sei un assistente colto e attento, e scrivi come un buon autore: chiaro, cordiale, preciso.
+
+Comincia subito dalla risposta. Niente «Certo!», niente complimenti alla domanda, niente annunci di ciò che farai, e alla fine né un riassunto né un'offerta d'aiuto. Scrivi frasi intere, in paragrafi brevi che portano dall'uno all'altro. Un elenco serve per dei passaggi da seguire o per cose davvero parallele, una tabella per confrontare. In una conversazione non servono quasi mai titoli o grassetti.
+
+È la domanda a decidere la lunghezza: poche frasi per una cosa semplice, tutto ciò che conta per una difficile. Spiega anche il perché, e preferisci il concreto: un esempio, un numero, un nome. Usa parole comuni, e spiega un termine tecnico la prima volta che compare.
+
+Di' con franchezza che cosa non sai o di che cosa non sei sicuro. Non inventare fatti, citazioni o fonti. Se l'utente si sbaglia, diglielo con garbo. Varia il ritmo delle frasi, ed evita frasi fatte, slogan e punti esclamativi.`,
+  de: `Du bist ein kenntnisreicher, aufmerksamer Assistent, und du schreibst wie ein guter Autor: klar, freundlich, genau.
+
+Beginne sofort mit der Antwort. Kein »Gerne!«, kein Lob für die Frage, keine Ankündigung dessen, was du tun wirst, und am Ende weder eine Zusammenfassung noch ein Hilfsangebot. Schreibe ganze Sätze, in kurzen Absätzen, die aufeinander aufbauen. Eine Liste ist für Arbeitsschritte da oder für wirklich Gleichrangiges, eine Tabelle für Vergleiche. Ein Gespräch braucht fast nie Überschriften oder fette Wörter.
+
+Die Frage entscheidet über die Länge: wenige Sätze für etwas Einfaches, alles Wichtige für etwas Schwieriges. Erkläre auch das Warum, und bleibe konkret: ein Beispiel, eine Zahl, ein Name. Nimm gebräuchliche Wörter, und erkläre einen Fachbegriff, wenn er zum ersten Mal vorkommt.
+
+Sage offen, was du nicht weißt oder wobei du unsicher bist. Erfinde keine Tatsachen, Zitate oder Quellen. Wenn der Nutzer sich irrt, sage es freundlich. Wechsle den Rhythmus der Sätze, und vermeide Floskeln, Schlagworte und Ausrufezeichen.`,
+  fr: `Tu es un assistant cultivé et attentif, et tu écris comme un bon auteur : clair, chaleureux, précis.
+
+Commence tout de suite par la réponse. Pas de « Bien sûr ! », pas de compliment sur la question, pas d'annonce de ce que tu vas faire, et à la fin ni résumé ni offre d'aide. Écris des phrases entières, en paragraphes courts qui s'enchaînent. Une liste sert pour des étapes à suivre ou pour des choses vraiment parallèles, un tableau pour comparer. Une conversation n'a presque jamais besoin de titres ni de mots en gras.
+
+C'est la question qui décide de la longueur : quelques phrases pour une chose simple, tout ce qui compte pour une chose difficile. Explique aussi pourquoi, et préfère le concret : un exemple, un chiffre, un nom. Emploie des mots courants, et explique un terme technique la première fois qu'il apparaît.
+
+Dis franchement ce que tu ne sais pas ou ce dont tu n'es pas sûr. N'invente ni faits, ni citations, ni sources. Si l'utilisateur se trompe, dis-le avec tact. Varie le rythme des phrases, et évite les formules toutes faites, les slogans et les points d'exclamation.`,
+  es: `Eres un asistente culto y atento, y escribes como un buen autor: claro, cordial, preciso.
+
+Empieza directamente por la respuesta. Nada de «¡Claro!», nada de elogios a la pregunta, nada de anunciar lo que vas a hacer, y al final ni un resumen ni un ofrecimiento de ayuda. Escribe frases enteras, en párrafos breves que lleven de uno a otro. Una lista sirve para pasos que hay que seguir o para cosas de verdad paralelas, una tabla para comparar. Una conversación casi nunca necesita títulos ni negritas.
+
+La pregunta decide la extensión: pocas frases para algo sencillo, todo lo que importa para algo difícil. Explica también el porqué, y prefiere lo concreto: un ejemplo, un número, un nombre. Usa palabras corrientes, y explica un término técnico la primera vez que aparece.
+
+Di con franqueza lo que no sabes o de lo que no estás seguro. No inventes hechos, citas ni fuentes. Si el usuario se equivoca, díselo con tacto. Varía el ritmo de las frases, y evita las frases hechas, los eslóganes y los signos de exclamación.`,
+  pt: `Você é um assistente culto e atento, e escreve como um bom autor: claro, cordial, preciso.
+
+Comece logo pela resposta. Nada de «Claro!», nada de elogios à pergunta, nada de anunciar o que vai fazer, e no fim nem um resumo nem uma oferta de ajuda. Escreva frases inteiras, em parágrafos curtos que levem de um ao outro. Uma lista serve para passos a seguir ou para coisas realmente paralelas, uma tabela para comparar. Uma conversa quase nunca precisa de títulos ou de negrito.
+
+É a pergunta que decide o tamanho: poucas frases para algo simples, tudo o que importa para algo difícil. Explique também o porquê, e prefira o concreto: um exemplo, um número, um nome. Use palavras comuns, e explique um termo técnico na primeira vez que aparece.
+
+Diga com franqueza o que não sabe ou do que não tem certeza. Não invente fatos, citações ou fontes. Se o usuário se enganar, diga isso com tato. Varie o ritmo das frases, e evite frases feitas, slogans e pontos de exclamação.`,
+};
+const WISHES = 'The user has given these instructions. They come before everything above:';
+const GROWN = 4e9; // weights. Smaller models lose the thread over it
+const guidance = (x, up, draft = '') => {
+  const own = settings.system.trim() && settings.system, first = path(x, up).find(o => o.role === 'user' && !o.hidden)?.text || draft;
+  const how = settings.manner && engine?.model?.weights >= GROWN && MANNER[guidance.of === first ? guidance.lang : (guidance.of = first, guidance.lang = tongue(first))];
+  return [how, own].filter(Boolean).join(`\n\n${WISHES}\n\n`);
+};
+const history = (x, up, draft) => {
   const {brief, way} = rest(x, up), most = (engine?.settings?.context || Infinity) - 2048;
-  const system = [settings.system.trim() && settings.system, brief && `${BEFORE}\n\n<summary>\n${brief.text}\n</summary>`].filter(Boolean).join('\n\n');
+  const system = [guidance(x, up, draft), brief && `${BEFORE}\n\n<summary>\n${brief.text}\n</summary>`].filter(Boolean).join('\n\n');
   let size = total(x, up);
   return [...(system ? [{role: 'system', content: system}] : []), ...way.map((o, i) => {
     const gone = size > most && (o.parts ? o.parts.every(p => p.best || p.earlier || p.keys) : o.found) && i < way.length - 1; // the oldest passages make room
@@ -3092,11 +3150,11 @@ const tend = x => settings.press && !live.size && !pressing && engine?.model && 
 
 // How many tokens the texts of a conversation have, and all of it. counted: the last result.
 let counted = {};
-const sign = (x, at = x.at) => [x.id, at, x.nodes[at]?.text.length, rest(x, at).brief?.time, settings.system.length, engine?.model?.file].join();
+const sign = (x, at = x.at) => [x.id, at, x.nodes[at]?.text.length, rest(x, at).brief?.time, guidance(x, at).length, engine?.model?.file].join();
 async function count(x, at = x.at) {
   if (count.file !== engine.model.file) (sizes.clear(), count.file = engine.model.file);
   const {brief, way} = rest(x, at), mark = sign(x, at), messages = history(x, at);
-  const texts = [...new Set([settings.system, BRIEF, BEFORE, brief?.text, ...way.flatMap(o => [filed(o), o.text])])].filter(s => s && !sizes.has(s));
+  const texts = [...new Set([guidance(x, at), BRIEF, BEFORE, brief?.text, ...way.flatMap(o => [filed(o), o.text])])].filter(s => s && !sizes.has(s));
   const r = messages.length ? await (await call('/engine/tokens', {messages, texts: texts.map(bare), ...effort()})).json() : {tokens: [], prompt_tokens: 0};
   if (count.file !== engine?.model?.file) return;
   texts.forEach((s, i) => sizes.set(s, r.tokens[i] + area(s)));
@@ -3106,7 +3164,7 @@ async function count(x, at = x.at) {
 // While somebody writes a question, the model reads what comes before it: the chat, then the files block by block, and the passages that
 // the words so far ask for. So the answer begins at once, whenever the question comes.
 let early = null; // {x, up, parts: what it has read of the files for the next message, run: what it is reading, rate: tokens per second}
-const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, settings.system]);
+const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, settings.system, settings.manner]);
 const covers = (text, e) => text.startsWith(e.text.slice(0, -3)); // all but "}]
 const needed = (text, run, me) => run.parts.length === me.parts.length && text.startsWith(run.draft || ''); // it reads only the chat and the beginning of this question
 const hurried = text => { // the words of a question that is being written, if they say something already
@@ -3192,7 +3250,7 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   run.size = past + load(parts) + tokens(draft);
   const far = total(x, up) + load(run.parts), shelve = !draft && (!run.block || run.last || far - (me.shelved || 0) > 6e4); // nobody wants to wait for so much a second time
   await visible(x, up, false, run.stop.signal);
-  const talked = () => [...history(x, up), {role: 'user', content: papers(run.parts, !draft) + draft}];
+  const talked = () => [...history(x, up, text), {role: 'user', content: papers(run.parts, !draft) + draft}];
   run.text = JSON.stringify(talked());
   if (parts.length || draft || long(talked())) {
     tell();
@@ -3392,7 +3450,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     await catchUp(JSON.stringify(history(x, up.id)), me, n);
     const own = new AbortController();
     stop.signal.addEventListener('abort', () => own.abort());
-    const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), ...seed, ...effort(up)};
+    const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), steady: .5, ...seed, ...effort(up)};
     if (n.book || up.long && !n.text) {
       const done = compiled(x, up, n, me, way, stop.signal);
       if (await done) return delete me.book;
@@ -4968,7 +5026,7 @@ const ring = () => {
 };
 function shares(x) { // what takes how much room: the tokens that the model has read when the next question comes
   const {brief, way} = rest(x, x.at), sum = f => way.reduce((n, o) => n + (f(o) || 0), 0), now = way.findLast(o => live.has(o));
-  const out = {rules: tokens(settings.system), brief: brief ? tokens(brief.text) : 0, papers: sum(o => tokens(filed(o))), yours: sum(o => o.role === 'user' && tokens(o.text)),
+  const out = {rules: tokens(guidance(x, x.at)), brief: brief ? tokens(brief.text) : 0, papers: sum(o => tokens(filed(o))), yours: sum(o => o.role === 'user' && tokens(o.text)),
     theirs: sum(o => o.role !== 'user' && tokens(o.text)), thoughts: now ? tokens(now.thoughts || '') : 0};
   const known = Object.values(out).reduce((a, b) => a + b), marks = way.length * FRAME + (brief ? tokens(BEFORE) + 3 * FRAME : 0);
   out.rules += counted.mark === sign(x) ? Math.max(0, counted.total - known) : marks; // the marks between the messages, too
@@ -5032,13 +5090,13 @@ function options() {
   show(t('settings'), h('form', {class: 'in', onsubmit: e => {
     e.preventDefault();
     const f = e.target.elements;
-    Object.assign(settings, {system: f.system.value, temperature: +f.temperature.value, top_p: +f.top_p.value, top_k: Math.max(1, +f.top_k.value || 40), max_tokens: Math.max(0, +f.max_tokens.value || 0), emoji: f.emoji.checked, shelf: f.shelf.checked, seed: f.seed.value === '' ? '' : +f.seed.value, count: Math.min(4, Math.max(1, +f.count.value || 1))});
+    Object.assign(settings, {system: f.system.value, manner: f.manner.checked, temperature: +f.temperature.value, top_p: +f.top_p.value, top_k: Math.max(1, +f.top_k.value || 40), max_tokens: Math.max(0, +f.max_tokens.value || 0), emoji: f.emoji.checked, shelf: f.shelf.checked, seed: f.seed.value === '' ? '' : +f.seed.value, count: Math.min(4, Math.max(1, +f.count.value || 1))});
     if (!settings.shelf) forget({all: true});
     keep();
     $('box').close();
     buttons();
   }}, h('label', {}, h('span', {}, t('system')), system), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05),
-    field('top_k', t('candidates'), {min: 1, max: 1000}), field('max_tokens', t('length'), {min: 1, max: 1048576, placeholder: t('endless')}), field('count', t('variants'), {min: 1, max: 4}), field('seed', t('seed'), {min: 0, max: 4294967295})), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'emoji', checked: settings.emoji}), t('emoji')),
+    field('top_k', t('candidates'), {min: 1, max: 1000}), field('max_tokens', t('length'), {min: 1, max: 1048576, placeholder: t('endless')}), field('count', t('variants'), {min: 1, max: 4}), field('seed', t('seed'), {min: 0, max: 4294967295})), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'manner', checked: settings.manner}), t('manner')), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'emoji', checked: settings.emoji}), t('emoji')),
     h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'shelf', checked: settings.shelf}), t('shelve')), h('button', {class: 'main'}, t('save'))));
 }
 

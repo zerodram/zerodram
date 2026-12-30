@@ -1097,15 +1097,26 @@ int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const
     const Answer& a = *s.answer;
     const int k = a.o.temperature <= 0 ? 1 : a.o.top_k;
     const Plain& plain = a.o.plain;
-    const bool words = !plain.words.empty() && !a.musing && k > 1;
-    if (!plain.pictures && !plain.letters && !words) return choose(id, score, k, a.o, s.tokens.size());
+    const bool words = !plain.words.empty() && !a.musing && k > 1, steady = plain.steady > 0 && k > 1;
+    if (!plain.pictures && !plain.letters && !words && !steady) return choose(id, score, k, a.o, s.tokens.size());
     const std::string_view said = std::string_view(a.text).substr(std::min(a.spoken, a.text.size()));
     uint32_t good[MOST];
     float best[MOST];
     std::string text;
     int n = 0;
+    const Plain::Sort last = Plain::sort(a.text.empty() ? plain.past : a.text, true);
     const auto sift = [&](const uint32_t* v, const float* w, int count) {
-        std::bitset<MOST> odd, slip;
+        std::bitset<MOST> odd, strange, slip;
+        if (steady) {
+            Plain::Sort top = Plain::NONE;
+            for (int i = 0; i < std::min(count, k); i++) {
+                text.clear();
+                m->text.decode(v[i], text);
+                const Plain::Sort x = Plain::sort(text, false);
+                if (!i) top = x;
+                odd[size_t(i)] = double(w[i]) - double(w[0]) < std::log(plain.steady) && Plain::within(last, top, x);
+            }
+        }
         if ((plain.letters || words) && k > 1) {
             double all = 0, some = 0;
             const auto chance = [&](int i) { return std::exp(double(w[i]) - double(w[0])); };
@@ -1113,12 +1124,12 @@ int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const
                 text.clear();
                 m->text.decode(v[i], text);
                 all += chance(i);
-                if ((odd[size_t(i)] = plain.letters && plain.strange(text)))
+                if ((strange[size_t(i)] = plain.letters && plain.strange(text)))
                     some += chance(i);
                 else
                     slip[size_t(i)] = words && plain.slips(said, text);
             }
-            if (some > .5 * all) odd.reset(); // it is sure of them: more than half of all chances
+            if (some <= .5 * all) odd |= strange; // else it is sure of them: more than half of all chances
             for (int i = 0; i < std::min(count, k); i++)
                 if (slip[size_t(i)] && chance(i) < .8 * all) odd[size_t(i)] = true; // a word of another language needs nearly all of them
         }

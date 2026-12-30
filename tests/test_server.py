@@ -660,6 +660,26 @@ class Exchange(unittest.TestCase):
         for k in (dict(temperature=0), dict(temperature=.5, seed=1)):  # it is sure
             self.assertEqual(answer(count=9, foreign=False, **k), 'xyabc' + ''.join(han[:4]))
 
+    def test_steady(self):
+        """Inside of words and numbers only what the model is sure of. Between them it is as free as before."""
+        words, talk = [' ' + a + b for a in 'bdfgl' for b in 'aeiou'], [dict(role='user', content='hi')]
+        synthetic.harmonic(self.dir / 's.zdram', np.random.default_rng(1), more=['a', '\u00e8', 'b', *words[:3], '1', '9', '4', '-', *words[3:]])
+        self.change(model='s.zdram')
+
+        def answers(past, **k):
+            talked = [*talk, dict(role='assistant', content=past)]
+            return [json.loads(Server.call(dict(messages=talked, continue_final_message=True, max_tokens=5, temperature=2, top_k=1000, top_p=1, seed=seed) | k)[1])['choices'][0]['message']['content'] for seed in range(30)]
+        self.assertGreater(len({x[:4] for x in answers('x')}), 3)
+        out = answers('x', steady=1)
+        self.assertEqual({x[:4] for x in out}, {'ya\u00e8b'})
+        self.assertGreater(len({x[4:] for x in out}), 3)  # the word may end in many ways
+        self.assertGreater(len({x[:3] for x in answers(words[2])}), 3)
+        self.assertEqual({x[:3] for x in answers(words[2], steady=1)}, {'194'})  # a number begins here
+        self.assertGreater(len({x[:1] for x in answers('-', steady=1)}), 3)  # and here none
+        self.assertEqual((answers('x', steady=.999), answers('x', steady=0)), (out, answers('x')))
+        for bad in 2, -1, 'x':
+            self.assertEqual(Server.call(dict(messages=talk, steady=bad))[0], 400)
+
     def test_avoided_words(self):
         """Words of another language come only if the model is nearly certain, but in programs, names, quotations and titles they are free."""
         words, talk = [a + b + c for a in 'bdfgl' for b in 'aeiou' for c in 'mnrst'], [dict(role='user', content='hi')]
