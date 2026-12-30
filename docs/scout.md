@@ -10,8 +10,8 @@ There are several kinds, since the makers of the models went different ways.
 | model | file | the network | what it starts from | a guess is right |
 | --- | --- | --- | --- | --- |
 | Qwen4 35B | `qwen4-35b.scout`, 240 MB | one more layer, trained together with the model, by Alibaba | what the model has computed for the last word, and the word after it | 3 of 4 |
-| Muse Glimmer 1.5 30B | {{GB}} | five layers that fill several empty places at once, and small tables for the way from word to word: DFlash 2, by Meta | what five layers of the model have made of the last 256 words and of the first 16 | [see below](#a-way-through-the-likely-words) |
-| MiniCPM5 15B | {{MB}} | five layers that fill several empty places at once, and a small table for the way from word to word: DSpark, by OpenBMB | what five layers of the model have made of the last 256 words and of the first 16 | {{}} |
+| Muse Glimmer 1.5 30B | `muse-glimmer-30b.scout`, 1.5 GB | five layers that fill several empty places at once, and small tables for the way from word to word: DFlash 2, by Meta | what five layers of the model have made of the last 256 words and of the first 16 | [see below](#a-way-through-the-likely-words) |
+| MiniCPM5 15B | `minicpm5-15b.scout`, 254 MB | five layers that fill several empty places at once, and a small table for the way from word to word: DSpark, by OpenBMB | what five layers of the model have made of the last 256 words and of the first 16 | 1 of 3 in texts that others have written |
 | gpt-oss 20B, [not in the app yet](#what-it-costs-and-what-it-brings) | 386 MB | eight layers that fill several empty places at once: DFlare, by Tencent | what seven layers of the model have made of the last 256 words and of the first 16 | 3 of 4, see below |
 
 ## Several words in one go
@@ -46,7 +46,7 @@ the second one *next day*. The network that Meta has published for Muse Glimmer 
 * **The network does not choose words, but sixteen for every place.** Two tables have 256 numbers for each of the 202,048 words, one for a word that goes before and one for a word that comes after it. Their product, weighed by the
   state of the place, is added to the score of the word. So the engine goes from place to place and takes the best word after the one that it has just taken. This costs next to nothing, 16 short products for a place.
 
-No model in our list needs guesses more: it has no experts, so every pass reads the whole file, {{GB}}. On a MacBook Air M4 a pass with one word takes about 108 milliseconds, one with 4 words 186, with 8 words 286, and with 16
+No model in our list needs guesses more: it has no experts, so every pass reads the whole file, 8.7 GB. On a MacBook Air M4 a pass with one word takes about 108 milliseconds, one with 4 words 186, with 8 words 286, and with 16
 words 383. (These are times of a file with random numbers that has layers of the same shape.) So 16 words cost less than four passes with one.
 
 We have measured how often a guess is right with the weights that Meta has published, not yet rounded, in three answers of the model itself and one text with code, at 176 places. A place counts here if the words before it are those that the model would
