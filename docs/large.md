@@ -53,7 +53,7 @@ What is left is a buffer for experts.
   experts that are used least. Only when these have the least that they can work with, the rest of a conversation goes to the
   encrypted temporary file, as always with small models. DeepSeek V4 and Qwen4 change their states with every token, so they keep them
   in memory. There is always room for one conversation of 8,192 tokens, and longer ones or more of them take it from the experts. So a small
-  limit also decides how long a conversation can be: with Qwen4 12,384 tokens with 2 GB, 52,576 with 2.5, and all 65,536 with 3. The
+  limit also decides how long a conversation can be: with Qwen4 28,640 tokens with 2 GB, 483,296 with 3, and a million from 4 GB on. The
   server keeps the states of conversations that wait for the next question, too, but in no more than an eighth of this memory.
 * **Long prompts borrow.** A pass with thousands of tokens needs up to 180 MB for their numbers, a pass with a single one nearly
   nothing. So this part of the limit holds experts, too. A long prompt gets it at once, and gives it back with the first new token.
@@ -72,6 +72,9 @@ What is left is a buffer for experts.
   not used for long. When the others need more, they get what is missing. And it holds only so many experts that macOS has no reason to warn all programs, which
   it does as soon as what is packed takes more memory than all that it could still take. Half a minute after the last answer it holds none.
   [What that brings](results.md#beside-a-busy-program).
+* **On Linux and Windows the limit follows what is free,** if nobody gives one. Half of the memory of the computer belongs to the engine. What is beyond that, up to seven eighths, it takes only while nobody else needs it. Ten times a second
+  it looks how much the system could give to a new program without writing to the disk, leaves a reserve of 0.4 to 2 GB, and lets go of what is missing. On Linux the limits of a container count as well. Before version 4 it kept
+  seven eighths for itself. With 8 GB that was too much: the system took its pages away, and it brought them back. gpt-oss 20B fast then wrote 1.2 tokens per second, and now 9 to 10 ([measured](results.md#windows-and-linux)).
 * **If macOS warns all the same**, the engine first holds only half as many experts, so that the system can take the others, and then gives back an eighth of
   the buffer per second until that is enough. It takes the memory again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs
   come back. On Linux the sign is that memory of the program was moved to the disk: then the buffer gives back four times as much.

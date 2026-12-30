@@ -38,6 +38,9 @@ attention have fewer bits, and long texts are read on the neural engine, which k
 **The weights stay in their blocks.** A row of a matrix is a strip of blocks of 32 or 256 weights, each with its scales. For a word alone the processor decodes a block into registers, multiplies it at once with the numbers that go in, and forgets it. There is never an unpacked
 copy. If there are many words, as in a prompt, the matrix unit of the processor is quicker. It needs whole numbers with the same scale in a whole row: so the program first divides every input by its largest size in this pass, multiplies the weights with that, and gives nearly all of them 8 bits and the few large ones 15.
 
+**On processors of Intel and AMD** the blocks have products of their own, with AVX2, VNNI or AVX-512, whichever the processor has. The quickest instruction there wants one of the two numbers without a sign. So the weights are raised until none is negative, and what that was too much is taken away at the end. The results are those
+of an Apple chip, bit for bit. [How fast that is](results.md#windows-and-linux).
+
 **An expert lies in three places** of such a file, its gates, ups and downs, each between those of the other experts. The program maps these pieces so that they follow each other. To the part that decides what stays in memory it is one expert like any other.
 
 **What is not in the file as we need it** is made when it is opened: the vocabulary and its rules, the angles of the positions, and the vectors. That is a few megabytes.
