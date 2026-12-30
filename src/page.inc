@@ -2808,9 +2808,9 @@ const ORDERS = {
 
 // Somebody who wants a site gets a page in one piece, see webpage(). A model that has programs and pages of the internet before it as well does not know
 // where to write it, and what it thinks about that can go round in circles.
-const SITES = /(?:^|[^\p{L}\d@./-])((?:sit[oi]|pagin[ae]|página|sitio|site|page) (?:web|internet|html)|(?:web|home|landing) ?(?:sites?|pages?|seiten?|auftritt)|landing|web ?app|app web|sit[oi] vetrina|sit[oie]|gioco (?:html|web|nel browser)|browser game|(?:file |codice )?html)(?![\p{L}\d]|\.\w)/iu;
+const SITES = /(?:^|[^\p{L}\d@./-])((?:sit[oi]|pagin[ae]|página|sitio|site|page) (?:web|internet|html)|(?:web|home|landing) ?(?:sites?|pages?|seiten?|auftritt)|pagina portfolio|portfolio (?:page|online|web)|landing|web ?app|app web|web application|applicazion[ei] web|sit[oi] vetrina|sit[oie]|gioco (?:html|web|nel browser)|browser game|(?:file |codice )?html)(?![\p{L}\d]|\.\w)/iu;
 const DEVELOPS = /\b(?:svilupp\w*|progett\w*|disegn\w*|program\w*|codific\w*|vorrei|voglio|vogliamo|serve|bisogno|design\w*|develop\w*|code|want|need|like|give|dammi|entwick\w*|entwirf|cria\w*|développ\w*|desarroll\w*|desenvolv\w*|quiero|quero|veux|voudrais|brauche|möchte)\b/i;
-const THEREIN = /\b(?:per|for|su|sul|sull['’]|sull[ao]|sulle|sui|sugli|di|del|dell['’]|dell[ao]|delle|dei|degli|al|ai|all['’]|all[ao]|alle|agli|about|of|on|in|nel|nell[ao]|into|from|da|dai|dal|dall['’]|dall[ao]|dalle|con|with|to|für|über|von|pour|sur|de|para|sobre|che|that|which)\b/i;
+const THEREIN = /\b(?:per|for|su|sul|sull['’]|sull[ao]|sulle|sui|sugli|di|del|dell['’]|dell[ao]|delle|dei|degli|al|ai|all['’]|all[ao]|alle|agli|about|of|on|in|nel|nell[ao]|into|from|da|dai|dal|dall['’]|dall[ao]|dalle|con|with|to|für|über|von|pour|sur|de|para|sobre|che|that|which)\b|\b(?:sull|dell|all|dall|nell)['’]$/i;
 const GAME = /(?:^|[^\p{L}])((?:video)?gioc(?:o|hi|hino|hetto)|games?|spiel|jeu|juego|jogo)(?!\p{L})/iu; // "crea il gioco del serpente": to be played here, unless another place is named
 const GAMES = /(?:^|[^\p{L}\d])(?:snake|serpente|serpentone|tetris|pong|pac-?man|memory|tic[- ]?tac[- ]?toe|tris|campo minato|minesweeper|breakout|arkanoid|flappy|forza (?:4|quattro)|connect (?:4|four)|sudoku|2048|impiccato|hangman|space invaders|asteroids|frogger|labirinto|maze|browser|web|online|canvas|javascript|js|html5?)(?![\p{L}\d])/iu;
 const ELSEWHERE = /\b(?:python|pygame|java|kotlin|swift|rust|lua|unity|godot|unreal|roblox|scratch|excel|powerpoint|terminal\w*|console|arduino|da tavolo|di carte|di ruolo|di società|board|card|role[- ]playing)\b|c\+\+|c#/i;
@@ -2818,8 +2818,16 @@ const plays = text => {
   const m = GAME.exec(text), before = m && text.slice(0, m.index + m[0].length - m[1].length), verb = m && Math.max(...[ORDER, DEVELOPS].map(r => before.search(r)));
   return !!m && verb >= 0 && before.length - verb < 60 && !HOW.test(text) && GAMES.test(text) && !ELSEWHERE.test(text) && !THEREIN.test(before.slice(verb));
 };
+// "una calcolatrice in html", "a timer as a web page": whatever it is, it shall be a page. Then it is most often something that works, and else one of a few things to look at.
+const WITHIN = /\b(?:in|into|nel|as|come|con|with|using|usando|als|im|en|dans|em|no)\s+(?:(?:un['’]?|un[ao]|il|the|an?|one|ein\w*|une?|uma?|singl[eo]|singol[oa]|unic[oa]|sol[oa]|semplic[ei]|simple)\s+)*(?:html5?|browser|(?:(?:pagina|página|page|file|fichier|datei|ar[cq]\w*ivo) )(?:web|html5?)|(?:web|html) ?(?:page|file|seite|app)|web ?app|app web)(?![\p{L}\d])/iu;
+const TURNED = /\b(?:convert(?:i|ire|imi|ilo|ila|iamo|e|s|ed|ing)?|trasform\w*|tradu\w*|translat\w*|spieg\w*|expla\w*|turn|export\w*|esport\w*)\b/i;
+const SHEET = /\b(?:volantin\w*|curricul\w*|cv|resume|résumé|men[uù]|invit\w*|locandin\w*|brochure|depliant|bigliett\w*|newsletter|portfolio|vetrina|flyer|poster|sit[oi]|sites?|website|landing|home ?page)(?![\p{L}\d])/iu;
+const aspage = text => {
+  const m = WITHIN.exec(text), before = m && text.slice(0, m.index), verb = m && Math.max(...[ORDER, DEVELOPS].map(r => before.search(r)));
+  return !!m && verb >= 0 && before.length - verb < 90 && !/[.?!\n]\s/.test(before.slice(verb)) && !HOW.test(text) && !ELSEWHERE.test(text) && !TURNED.test(before);
+};
 const builds = text => { // does somebody want one? Not: "un articolo per il sito"
-  if (plays(text)) return true;
+  if (plays(text) || aspage(text)) return true;
   const m = SITES.exec(text), at = m && m.index + m[0].length - m[1].length, start = m && Math.max(...['. ', '? ', '! ', '\n', ': ', '; '].map(s => text.lastIndexOf(s, at - 1) + 1)), clause = m && text.slice(start, at);
   if (!m || HOW.test(text) || BEHIND.test(clause) && !/\b(?:rif\w*|crea\w*|fa\w*|make|build|create)\b/i.test(clause)) return false;
   const verb = Math.max(...[ORDER, DEVELOPS].map(r => clause.search(r)));
@@ -2844,9 +2852,9 @@ Choose six to eight sections that fit the subject, each kind at most twice. Real
 const TOOL = `The user sees your page at once, in a window of its own. Write all of it as one HTML file in one block that starts with \`\`\`html, with its styles and programs inside. Before the block one or two short sentences in the user's language and in plain words, for somebody who does not know HTML: what it does and how to use it. After the block nothing at all. Decide in a few lines how it works, what every key and button does and how it ends, then write it once.
 
 It has no network: no links to fonts, libraries, icons or photos. Everything in it works: whatever you say about keys and buttons is in the program, and every name that the program uses is declared. A clean modern look: system-ui letters, a soft background, one accent colour as a CSS variable, free space, round corners, states for hover and focus. It can be used with the mouse, the keyboard and a finger. No emojis.`;
-const TOOLISH = /\b(?:gioc\w*|games?|web ?app|app|calcol\w*|calculator|orologi\w*|clock|timer|cronometr\w*|to-?do|lista della spesa|quiz|convertitor\w*|converter|simula\w*|anima[zt]\w*|canvas|snake|tetris|editor|dashboard|kanban|player|pomodoro|interattiv\w*|interactive|spiel|jeu|juego|jogo)\b/i;
+const TOOLISH = /\b(?:gioc\w*|games?|web ?app|app|applicazion[ei]|application|calcol\w*|calculator|orologi\w*|clock|timer|cronometr\w*|to-?do|lista della spesa|quiz|convertitor\w*|converter|simula\w*|anima[zt]\w*|canvas|snake|tetris|editor|dashboard|kanban|player|pomodoro|interattiv\w*|interactive|spiel|jeu|juego|jogo|generatore|generator|metronom\w*|(?:page|pagina|html|app)[^.?!]{0,20}? (?:(?:per|che|to|that|which) (?:divid|calcol|convert|cont(?:are|a)\b|gest|simul|gener|mescol|misur|tener|tien|annot|segn|split|comput|count|track|manag|shuffl|measur)\w*))\b/i;
 const SUBJECT = /(?:\b(?:per|for|su|about|di|of|del|dell[ao]|sul|sull[ao]|für|pour|para)\b|\b(?:dell|sull|all)(?=['’]))\s*(?:(?:un['’]|una?|la|il|lo|l['’]|['’]|the|an?|my|our|ein\w*|une?|uma?|mi[oa]|nostr[oa]|nuov[oa]|new)\s*)*(?:web ?app|app|gioco|game|quiz|player|editor|spiel|jeu|juego|jogo)\b/gi;
-const toolish = text => TOOLISH.test(text.replace(SUBJECT, ' ')); // not a site about an app
+const toolish = text => TOOLISH.test(text.replace(SUBJECT, ' ')) || aspage(text) && !SHEET.test(text); // not a site about an app
 const REPAGE = 'This is about the page that you have made. Write all of it anew, from <!DOCTYPE html> to </html>, with what the user wants to be different. Keep the rest as it is, and leave nothing out.';
 
 // ---------------------------------------------------------------------------------------------------------- programs

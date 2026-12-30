@@ -547,12 +547,16 @@ class Page(unittest.TestCase):
             Build me a modern website for a coffee shop|create a landing page for a yoga studio|make a web page about whales|I want a personal website with a dark look|design a homepage for a bank|website for a florist
             write an HTML page with a clock|make a browser game with a snake|crea un gioco html|crea una web app per la lista della spesa|progetta il design di un sito per una libreria
             Crea il gioco del serpente per il browser, semplice e carino|Fai il gioco del serpente in una pagina html|crea il gioco del serpente|make a snake game|write a small tetris game|fammi un gioco di memory con le emoji|build a game for the browser
+            fammi una calcolatrice in una pagina web|crea un convertitore di unità in html|crea in html un gioco di memoria|build an interactive quiz in the browser|make a web page that tracks my steps|crea un volantino in html per la festa del paese
+            crea una pagina portfolio per una fotografa|sviluppa un'applicazione web per le note|crea il gioco del tris con html, css e javascript|mi crei un calendario in html?
             Erstelle eine Website für eine Bäckerei|Crée un site web pour une boulangerie|Crea un sitio web para una panadería|Cria um site para uma padaria'''
         others = '''come si crea un sito web?|how do I build a website?|che cos'è una landing page?|scrivi un articolo per il sito della scuola|scrivi una descrizione per il mio sito web|write a text about our website|riassumi questo sito: www.example.com
             quanto costa un sito web?|what is the best website for recipes?|qual è il sito della Ferrari?|cerca sul sito del comune gli orari|fammi un riassunto della pagina web|crea una lista di siti web di cucina|make a list of websites
             create a python script that downloads a web page|scrivi una email per vendere un sito web|write a review of this site|dimmi di che cosa parla questa pagina web|mi piace il tuo sito|il sito non funziona, perché?|the site is down
             spiegami come funziona l'html|crea una tabella con i siti più visitati|grazie|scrivi una poesia sul mare|Qual è il sito archeologico più grande?|crea una presentazione sui siti web
-            write a snake game in Python|crea un gioco di carte per la festa|inventa un gioco per bambini|come si crea il gioco del serpente?|scrivi un articolo sul gioco del Tetris|scrivi la storia dei giochi per browser|spiegami il gioco del memory'''
+            write a snake game in Python|crea un gioco di carte per la festa|inventa un gioco per bambini|come si crea il gioco del serpente?|scrivi un articolo sul gioco del Tetris|scrivi la storia dei giochi per browser|spiegami il gioco del memory
+            converti questo testo in html|traduci questa pagina html in italiano|come si fa una calcolatrice in html?|crea un quiz sull'html|scrivi un articolo sul browser web|crea una calcolatrice in python|crea un portfolio di investimenti
+            write a script that converts html to markdown|crea un quiz di dieci domande sulla cellula|scrivi un test per la mia app web'''
         sites, others = ([s.strip() for line in v.split('\n') for s in line.split('|')] for v in (sites, others))
         changes = ['cambia i colori in blu', 'aggiungi una sezione con le recensioni', 'make the header smaller', 'Rendilo più elegante']
         script = """
@@ -569,8 +573,9 @@ class Page(unittest.TestCase):
             seen(question(fresh(), 0, 'crea un sito web con le ultime notizie, cercale su internet', [])), seen(question(fresh(), 0, 'crea un sito internet per un bar', [])), seen(game.nodes[1]), seen(question(game, g.id, 'rendilo più veloce', [])),
             data.tools.map(toolish), data.looks.map(toolish)]));
           }"""
-        tools = ['crea un gioco html con un serpente', 'crea il gioco del serpente per il browser', 'crea una web app per la lista della spesa', 'una pagina html con un timer per la cucina', 'write an HTML page with a clock', "sviluppa un'app web di note", 'pagina web per calcolare la rata del mutuo']
-        looks = ["crea una landing page per un'app di meditazione", "sito web per la mia app", 'fammi un sito per il nostro nuovo gioco da tavolo', 'a website for my new game', "la home page dell'app", 'crea un sito web per una pasticceria', 'site web pour un jeu']
+        tools = ['crea un gioco html con un serpente', 'crea il gioco del serpente per il browser', 'crea una web app per la lista della spesa', 'una pagina html con un timer per la cucina', 'write an HTML page with a clock', "sviluppa un'app web di note", 'pagina web per calcolare la rata del mutuo', 'fammi una tastiera di pianoforte in html',
+                 'crea una pagina html per dividere le spese', 'crea un generatore di password in una pagina html', 'make a web page that tracks my water intake']
+        looks = ["crea una landing page per un'app di meditazione", "sito web per la mia app", 'fammi un sito per il nostro nuovo gioco da tavolo', 'a website for my new game', "la home page dell'app", 'crea un sito web per una pasticceria', 'site web pour un jeu', 'crea il mio curriculum in html', 'crea un menu del ristorante in html']
         *out, tools, looks = self.run_script(script, dict(sites=sites, others=others, changes=changes, tools=tools, looks=looks), True)
         self.assertEqual((tools, looks), ([True] * len(tools), [False] * len(looks)))
         for said, found, wanted in (sites, out[0], True), (others, out[1], False):
