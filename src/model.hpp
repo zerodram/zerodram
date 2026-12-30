@@ -331,6 +331,9 @@ struct Gate {
 // values. 1, 2: the first gate. 3: of a recurrence to queries, keys, values, gates of the results, steps and decays, of an
 // attention to queries, keys, values, gates, and the queries and the key of the index. 4: back to the state. 5, 6: the
 // second gate. 7: the router, with the score of the expert that all tokens use after the others.
+// Dense files (version 13) have one state of dim numbers and no gates, n-grams or experts: gate[0] and gate[1] have only n
+// and z, of dim numbers, for the inputs of matrices 3 and 5. 5: to the hidden units, 16 gates and then the 16 numbers that
+// they multiply, 6: back to the state.
 struct HybridLayer {
     Matrix m[HybridLayerFile::COUNT];
     bool looks;             // an attention
@@ -339,6 +342,7 @@ struct HybridLayer {
     const float16_t *conv = nullptr, *rate = nullptr;       // recurrence: [4][inputs], [value heads]
     const float16_t *nq = nullptr, *nk = nullptr, *iq = nullptr, *ik = nullptr; // attention, [kv heads][head] and [128]
     const float16_t *pg = nullptr, *pc = nullptr;           // n-grams: [4 dim], [4][4 dim]
+    const float16_t* zd = nullptr;                          // dense files (version 13): what is taken away from the hidden units
 };
 
 // The place of every token in the table.

@@ -258,6 +258,19 @@ factor for every input and a step and a bias for every output. [scout.md](scout.
 follows another one, and a checksum of every two megabytes. The number `next` there says what a place guesses: the token that belongs there (Muse Glimmer), or the one after it (MiniCPM 5), so that the place of the last
 token guesses, too.
 
+## Qwen3.8
+
+Format 13, files of kind 4, is for dense models with recurrences and attentions, such as Qwen3.8-27B: 64 layers, three of four with a recurrence and the others
+with an attention that sees the whole text, and no experts. The state of a token is a single vector, so the header has `HybridFile` with the same keys, twins,
+asks and reach, one bit per layer for the attentions, and no table of n-grams (`src/model.hpp`).
+
+* A layer has six matrices: two for the gate before the recurrence or the attention, one to all of its inputs, one from its results back to the state, one to
+  the hidden units, and one back. The matrix to the hidden units has them in groups of 16 gates and then the 16 numbers that the gates multiply.
+* Its vectors have half precision: the scales and shifts of the inputs of the two products into the layer (`n` and `z`, of the size of the state), the scales of
+  the results, the convolution and decay of a recurrence or the scales of queries and keys of an attention, and what is taken away from the hidden units (`zd`).
+* All matrices stay in memory: nothing is chosen, so every token reads every weight once, and the rows of a pass share that. Blocks, products and checks are
+  those of the large models. `src/dense.hpp` is the forward pass, and `large/qwen38.py` makes such a file.
+
 ## The eye
 
 `NAME.eyes` beside the file of a model lets it see pictures. The first 16,384 bytes are `EyeFile` in `src/eye.hpp`: the magic number `ZDEYES01`, the size of the file, the shape of the network, the three

@@ -1,4 +1,4 @@
-"""Small random hybrid models (files of kind 4), and an independent evaluation of them in NumPy."""
+"""Small random hybrid models (files of kind 4), dense ones among them (format 13), and an independent evaluation of them in NumPy."""
 import numpy as np
 
 from synthetic import DeepReference, LargeReference, grid, half, softmax
@@ -91,6 +91,43 @@ def hybrid(path, seed=0, dim=128, hidden=64, looks=(0, 1, 0, 1), vocab=1024, pos
     return m
 
 
+def dense(path, seed=0, dim=128, hidden=96, looks=(0, 1), vocab=1024, positions=1024, kv=1, heads=2, head=128, keys=2, twins=2, calm=False,
+          text=None):
+    """Writes a random dense hybrid model and returns it: one state, a recurrence with the SiLU of its gates or an attention that sees the
+    whole text, and then all hidden units. The index of an attention has weights, but it never chooses."""
+    rng = np.random.default_rng(seed)
+    noise = lambda *s: rng.normal(size=s).astype('f')
+    length = lambda q: np.sqrt((q.astype('d')**2).sum(0) + 1)
+    vector = lambda *s: np.exp(.2 * noise(*s)).astype('f2').astype('f')
+    small = lambda *s: (.1 * noise(*s)).astype('f2').astype('f')
+    heavy = lambda *s: (noise(*s) / 2).astype('f2').astype('f')
+
+    def matrix(k, n, size):
+        w, kind = grid(rng, k, n, wide=0 if calm else .02)
+        return w, kind, half(size * (.3 if calm else 1) * np.exp(.3 * noise(n)) / length(w)), half(.1 * noise(n))
+
+    def layer(look):
+        wide = heads * head if look else keys * twins * UNIT
+        main = 2 * (heads + kv) * head + 2 * UNIT if look else 2 * (keys * UNIT + wide) + 2 * up(keys * twins)
+        l = dict(m=[matrix(dim, main, 2), matrix(wide, dim, 1), matrix(dim, 2 * hidden, 2), matrix(hidden, dim, 1)],
+                 n1=vector(dim), z1=small(dim), n2=vector(dim), z2=small(dim), ao=vector(wide), zo=small(wide), zd=small(hidden))
+        if look:
+            l.update(nq=vector(kv, head), nk=vector(kv, head), iq=vector(UNIT), ik=vector(UNIT))
+        else:
+            l.update(conv=heavy(4, 2 * keys * UNIT + wide), rate=(-np.exp(noise(keys * twins) - 1)).astype('f2').astype('f'))
+        return l
+
+    def table():
+        w, kind = grid(rng, dim, vocab)
+        return w, kind, half(np.exp(.3 * noise(vocab)) / length(w)), rng.permutation(vocab)
+
+    m = dict(kv=kv, heads=heads, head=head, hidden=hidden, eps=1e-6, top=0, theta=1e5, speed=speeds(1e5, 64), norm=vector(dim),
+             input=np.exp(.2 * noise(dim)) * 3, table=table(), first=table(), layers=[layer(x) for x in looks],
+             dense=dict(keys=keys, twins=twins, asks=1, reach=positions // 4, looks=list(looks)))
+    write_large(path, m, (), positions, text)
+    return m
+
+
 def changes(path, model, m, size=.3, rank=32, some=lambda l, j: True, seed=7):
     """Writes random thin changes of the model m in the file `model`, see src/thin.hpp. Returns them in units of m: for every layer (D, U, base) of
     both matrices, or None where `some` says no."""
@@ -134,6 +171,7 @@ class HybridReference(LargeReference):
     what the attention keeps, half precision for what a recurrence keeps."""
     bytes = staticmethod(DeepReference.bytes)
     gone = None
+    swish = False  # the results of a recurrence have the SiLU of their gates
 
     def __init__(self, m, positions=1024):
         self.m, self.dim, self.heads, self.kv = m, len(m['input']), m['heads'], m['kv']
@@ -173,7 +211,7 @@ class HybridReference(LargeReference):
             a, b = one(q[h // s]) / UNIT**.5, rounded(one(k[h // s]))
             S[h] *= keep[h]
             S[h] += np.outer(b, rounded(sigmoid(step[h]) * (v[h] - b @ S[h])))
-            out[h] = self.unit(a @ S[h]) * sigmoid(z[h])
+            out[h] = self.unit(a @ S[h]) * (silu if self.swish else sigmoid)(z[h])
             if t % 32 == 31:
                 S[h] = rounded(S[h])
         return out.ravel()
@@ -284,3 +322,31 @@ class ScoutReference(HybridReference):
         state = self.given[t] if t < len(self.given) else self.states[-1]
         word = self.product(self.unit(self.guide.vector(ids[t])) * ne - ze, b)
         return np.array([self.product(self.unit(h) * n - zh, a) for h, n in zip(state, nh.reshape(B, -1))]) + word
+
+
+class DenseReference(HybridReference):
+    """The same for a dense hybrid model."""
+    swish = True
+
+    def __init__(self, m, positions=1024):
+        super().__init__(m, positions)
+        self.m, self.dim = dict(m, hybrid=m['dense']), len(m['norm'])
+        self.as_hybrid = []  # what the methods of HybridReference look for in a layer
+        for l in m['layers']:
+            v = [l['nq'], l['nk'], l['iq'], l['ik']] if 'nq' in l else [l['conv'], l['rate']]
+            self.as_hybrid.append(dict(m=[None, None, None, l['m'][0]], half=[None] * 10 + v))
+
+    def run(self, ids):
+        m, self.states, out = self.m, [], []
+        past = [{} for _ in m['layers']]
+        for t, token in enumerate(ids):
+            h = self.vector(token)
+            for i, l in enumerate(m['layers']):
+                x = self.unit(h) * l['n1'] - l['z1']
+                y = (self.attention if 'nq' in l else self.recurrence)(self.as_hybrid[i], x, past[i], t)
+                h = h + self.product(y * l['ao'] - l['zo'], l['m'][1])
+                x = self.unit(h) * l['n2'] - l['z2']
+                h = h + self.product(self.gated(self.product(x, l['m'][2]), l['zd']), l['m'][3])
+            self.states.append(h)
+            out.append(self.unit(h) * m['norm'])
+        return np.array(out)

@@ -46,6 +46,7 @@ struct Hybrid : Branched {
     };
 
     const int K, V, wide; // key and value heads of a recurrence, inputs of its convolution
+    const bool swish;     // the results of a recurrence have the SiLU of their gates, not the sigmoid: dense files
     std::vector<Part> part;
     std::vector<std::vector<Run>> view; // what a row sees
     std::vector<int> seen4;             // and how many tokens these are
@@ -55,7 +56,7 @@ struct Hybrid : Branched {
     float* size = nullptr;              // [n][4]: 1/rms of the branches
 
     Hybrid(zd_model& model, Scratch& s)
-        : Branched(model, s), K(m.hy.keys), V(m.hy.keys * m.hy.twins), wide((2 * K + V) * UNIT) {
+        : Branched(model, s), K(m.hy.keys), V(m.hy.keys * m.hy.twins), wide((2 * K + V) * UNIT), swish(m.h.version == 13) {
         const auto wider = [&](size_t& w, const Matrix& t) {
             w = std::max(w, size_t(t.t.panels) * R);
             inputs = std::max(inputs, size_t(t.t.k));
@@ -735,8 +736,8 @@ struct Hybrid : Branched {
                             vst1q_f32(out + d + 4 * c, vfmaq_n_f32(v[c], w, qk[i][u]));
                         }
                     }
-                    gated(out, in + wide + h * UNIT, f, h * UNIT, UNIT, inverse(out, UNIT, 1.f / float(UNIT)),
-                          second(r + i) + h * UNIT);
+                    (swish ? swished : gated)(out, in + wide + h * UNIT, f, h * UNIT, UNIT, inverse(out, UNIT, 1.f / float(UNIT)),
+                                              second(r + i) + h * UNIT);
                 }
             }
         }
@@ -747,6 +748,13 @@ struct Hybrid : Branched {
         const float16_t *ao = f.ao + from, *zo = f.zo + from;
         for (int d = 0; d < count; d += 4)
             vst1q_f32(o + d, vsubq_f32(vmulq_f32(vmulq_f32(vmulq_n_f32(vld1q_f32(x + d), by), sigmoid(vld1q_f32(g + d))), load(ao + d)),
+                                       load(zo + d)));
+    }
+    // The same with the SiLU of the gates, as the recurrences of dense files have it.
+    static void swished(const float* x, const float* g, const HybridLayer& f, int from, int count, float by, float* o) {
+        const float16_t *ao = f.ao + from, *zo = f.zo + from;
+        for (int d = 0; d < count; d += 4)
+            vst1q_f32(o + d, vsubq_f32(vmulq_f32(vmulq_f32(vmulq_n_f32(vld1q_f32(x + d), by), silu(vld1q_f32(g + d))), load(ao + d)),
                                        load(zo + d)));
     }
 
@@ -1385,7 +1393,7 @@ struct Hybrid : Branched {
             if (!i.hidden) i.state = nullptr;
     }
 
-    void pass(const int32_t* cancel) {
+    virtual void pass(const int32_t* cancel) {
         loose = m.prefer > 0 && direct;
         faint = direct ? m.rough : 0;
         const int L = int(m.h.layers);

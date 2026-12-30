@@ -1,7 +1,8 @@
 """Files of large models (kind 2, format 7, 10 or 12). Their weights are in blocks of whole numbers with a step of their own
 (src/grid.hpp), attention heads have 64 or 128 dimensions with normalised queries and keys, and a layer can have many
 experts, which stay in the file until a token needs them. DeepSeek V4 (kind 3, format 8) and hybrid models such as
-Qwen4-35B-A3B (kind 4, format 9) have other layers. See docs/format.md."""
+Qwen4-35B-A3B (kind 4, format 9) have other layers, and dense hybrid models such as Qwen3.8-27B (kind 4, format 13) have one
+state and no experts. See docs/format.md."""
 import hashlib
 import json
 import os
@@ -28,6 +29,7 @@ DEEP_LAYER = '<' + 'q2f' * 12 + '3q2i'
 HYBRID_MORE = '<q2Q12i', '<6q' + 'q2f' * 2 + 'q'  # the same for files of kind 4, with the place of the n-grams between them
 HYBRID_LAYER = '<' + 'q2f' * 8 + 'q'
 SCOUT, SCOUT_VERSION = '<' + 'q2f' * 2 + '2q', 11  # what follows in files that guess for another model of kind 4
+DENSE_VERSION = 13  # files of kind 4 with one state and no experts, see src/dense.hpp
 EYE, EYE_PART, EYE_PARTS = '<8sq10i3i2f6f', '<4q' + '2i5q' * 2 + '2I', 96  # files of eyes, see src/eye.hpp
 PAGE = 16384  # experts start at multiples of this
 SHEET = 4096  # bytes of a page with rows of n-grams
@@ -225,20 +227,30 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
     and half, all vectors in the order of zd_model::open.
     scout: files of kind 4 that guess for another model, see ScoutFile in src/model.hpp. front: the matrices for its branches and
     for the vector of a token, half: n and z of both, words: the numbers that the tokens have in that model, model: its file.
+    dense: files of kind 4 and format 13, with one state and no experts: keys, twins, asks and reach as for hybrid, and `looks`, a bool
+    for every layer. The layers are those of kind 2 (4 matrices, n1, z1, n2, z2, ao, zo, zd) with nq and nk [kv heads, head], and
+    perhaps iq and ik [128], in those with an attention, conv [4, inputs] and rate [value heads] in the others. norm: [dim].
     experts: results of `expert` for all experts of the first layer, then those of the next one."""
     path = Path(path)
     temporary = path.with_suffix('.tmp')
     w, kind, scale, tokens = m['table']
     dim, vocab = w.shape
     layers = [l if 'ready' in l else wide(l) for l in m['layers']]
-    large, deep, hybrid, muse = vocab > 65536, *(m.get(k) for k in ('deep', 'hybrid', 'muse'))
+    large, deep, hybrid, muse, dense = vocab > 65536, *(m.get(k) for k in ('deep', 'hybrid', 'muse', 'dense'))
+    if dense:
+        need(not hybrid and not m['top'] and len(dense['looks']) == len(layers), 'unsupported geometry')
+        hybrid = dict(rank=0, grams=None, **{k: dense[k] for k in ('keys', 'twins', 'asks', 'reach')})
+        for l, looks in zip(layers, dense['looks']):
+            l['looks'] = bool(looks)
     kind4, own = 4 if hybrid else 3 if deep else 2, bool(deep or hybrid)
     ways = m.get('ways', 0) | m.get('window', 0) << 16
     common = own or bool(ways & SIGMOIDS)  # layers with one more expert
-    if hybrid:
+    if hybrid and not dense:
         up = lift(*hybrid['last'][2:])
         close, (down,) = larger(up, hybrid['last'][2:], hybrid['last'][0])
         layers.append(dict(m=[down, hybrid['last'][1]]))
+    if dense:
+        close = (0, 1., 1.) * 2 + (0,)
     scout = m.get('scout')
     if scout:
         front, half = list(scout['front']), list(scout['half'])
@@ -277,6 +289,12 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
         for l, front, parts in zip(layers, records, directories):
             matrices = [(f.put(x[0].view('u1')), *x[1:]) if x else (0, 1., 1.) for x in parts]
             matrices += [(0, 1., 1.)] * (4 - len(parts))
+            if dense:  # matrices 3 to 6 of a hybrid layer, and its vectors in the order of zd_model::open
+                vectors = [l[k] for k in ('n1', 'z1', 'n2', 'z2', 'ao', 'zo', 'zd')]
+                vectors += [l['nq'], l['nk'], l.get('iq', np.ones(128)), l.get('ik', np.ones(128))] if l['looks'] else [l['conv'], l['rate']]
+                empty = [(0, 1., 1.)]
+                b += struct.pack(HYBRID_LAYER, *(x for y in empty * 3 + matrices[:4] + empty for x in y), f.put(flat(vectors, '<f2')))
+                continue
             if hybrid:
                 if 'looks' in l:
                     b += struct.pack(HYBRID_LAYER, *(x for y in matrices for x in y), f.put(flat(l['half'], '<f2')))
@@ -355,7 +373,8 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
             f.f.seek(directory)
             f.f.write(entries.tobytes())
         if hybrid:
-            start = f.at = (f.at + PAGE - 1) // PAGE * PAGE
+            if not dense:  # without experts the token table is last: the engine checks its last part up to the end of the file
+                start = f.at = (f.at + PAGE - 1) // PAGE * PAGE
             for x in sheets(g['rows'], int(max(np.add(g['prime'], g['begin']))), size // g['count'] * g['step'] // 8) if g else ():
                 f.put(x, SHEET)
             tail = tail[0] + struct.pack('<q', start if g else 0) + tail[1] + (ahead if scout else b'')
@@ -363,7 +382,7 @@ def write_large(path, m, experts=(), positions=32768, text=None, note=None, jobs
         f.f.truncate(size)
         items = 'codes', 'place', 'norm', 'input', 'cos', 'sin', 'turn', 'layer', 'text', 'note'
         f.f.seek(0)
-        version = SCOUT_VERSION if scout else 12 if muse else 10 if ways else VERSION[kind4]
+        version = SCOUT_VERSION if scout else DENSE_VERSION if dense else 12 if muse else 10 if ways else VERSION[kind4]
         f.f.write(struct.pack(HEADER, MAGIC, version, kind4, 0, len(m['layers']), dim, m['hidden'], m['kv'], m['heads'], vocab,
                               positions, size, f.small, *head['table'], *(head.get(k, 0) for k in items), 1., m['eps'], 0,
                               0, bytes(32)) + struct.pack('<' + MORE, m['head'], count, m['top'], far, *first, seat,
@@ -690,7 +709,8 @@ def verify(path, m):
         jobs = [(-1, 0, m['table'][0])] + ([(-1, 1, m['first'][0])] if m.get('first') else [])
         jobs += [(-1, 2 + i, x[0]) for i, x in enumerate(m['hybrid']['last'][:2])] if m.get('hybrid') else []
         jobs += [(-1, 4 + i, x[0]) for i, x in enumerate(scout['front'])] if scout else []
-        for layer, i, w in jobs + [(l, i, x[0]) for l, y in enumerate(m['layers']) for i, x in enumerate(y.get('m', ())) if x]:
+        first = 3 if m.get('dense') else 0  # where the matrices of a layer begin in the file
+        for layer, i, w in jobs + [(l, first + i, x[0]) for l, y in enumerate(m['layers']) for i, x in enumerate(y.get('m', ())) if x]:
             k, n = w.shape
             o = np.empty((n // 32, k // 4, 32, 4), 'i2')
             need(not dll.zd_unfold(h, layer, i, o.ctypes.data), 'verification')

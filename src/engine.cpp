@@ -7,6 +7,7 @@
 #include "sieve.hpp"
 #include "sift.hpp"
 #include "sweep.hpp"
+#include "dense.hpp"
 #include "whole.hpp"
 #include "sha.hpp"
 #include <sys/file.h>
@@ -52,7 +53,7 @@ Arena::Arena(const Header& h, int64_t positions) {
     // The attention of kinds 3 and 4 needs nothing from here.
     const bool deep = h.kind >= 3;
     const size_t wide = deep ? 0 : size_t(h.head ? h.head : HD), D = size_t(h.dim),
-                 K = deep ? size_t(GROUPS * 4) : std::max({D, size_t(h.hidden), size_t(h.heads) * wide}),
+                 K = deep ? std::max(size_t(GROUPS * 4), size_t(h.hidden)) : std::max({D, size_t(h.hidden), size_t(h.heads) * wide}),
                  P = deep ? size_t(R) : size_t(positions + 63) / 32 * 32, Q = h.kind ? 1 : size_t(h.heads / h.kv);
     size_t n = 0;
     auto take = [&](size_t b) {
@@ -527,10 +528,11 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         return;
     }
     std::memcpy(&h, top, sizeof h);
-    const bool deep4 = h.kind == 3, mixed = h.kind == 4, large = h.kind >= 2, late = h.kind == 2 && h.version == 12;
+    const bool deep4 = h.kind == 3, mixed = h.kind == 4, large = h.kind >= 2, late = h.kind == 2 && h.version == 12,
+               dense = mixed && h.version == 13; // one state, no experts, see dense.hpp
     need(guide || !mixed || h.version != 11 || std::memcmp(h.magic, "ZDARBOR", 8), "this file only guesses for another model");
     need(!std::memcmp(h.magic, "ZDARBOR", 8) && h.kind >= 0 && h.kind <= 4 &&
-             (mixed    ? h.version == (guide ? 11 : 9)
+             (mixed    ? (guide ? h.version == 11 : h.version == 9 || dense)
               : deep4 ? h.version == 8
               : large ? h.version == 6 || h.version == 7 || h.version == 10 || late
                       : h.version == 5) &&
@@ -550,7 +552,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
          "the weight file is not complete");
     hd = large ? int(h.head) : HD;
     need(h.layers > 0 && h.layers <= 128 && h.dim > 0 && h.dim <= 8192 && h.dim % R == 0 && h.hidden > 0 &&
-             h.hidden <= (h.kind == 2 ? LONGEST : GROUPS * 4) && h.hidden % R == 0 && h.kv > 0 && h.kv <= h.heads && h.heads % h.kv == 0 &&
+             h.hidden <= (h.kind == 2 || dense ? LONGEST : GROUPS * 4) && h.hidden % R == 0 && h.kv > 0 && h.kv <= h.heads && h.heads % h.kv == 0 &&
              h.heads <= 128 &&
              (deep4   ? hd == Past::WIDE && h.kv == 1
               : mixed ? hd >= HD && hd <= 512 && hd % HD == 0 && h.heads * hd <= GROUPS * 4
@@ -585,7 +587,8 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     if (mixed) {
         std::memcpy(&hy, top + sizeof h, sizeof hy);
-        need(h.experts && four <= GROUPS * 4 && hy.rank > 0 && hy.rank <= GROUPS * 4 && hy.rank % R == 0 && hy.keys > 0 &&
+        need((dense ? !h.experts && !hy.rank && !hy.grams && !guide
+                    : h.experts && four <= GROUPS * 4 && hy.rank > 0 && hy.rank <= GROUPS * 4 && hy.rank % R == 0) && hy.keys > 0 &&
                  hy.keys <= 128 && hy.twins > 0 && hy.twins <= 128 && hy.keys * hy.twins * UNIT <= GROUPS * 4 && hy.asks > 0 &&
                  hy.asks <= 64 && hy.reach > 0 && hy.grams >= 0 && hy.grams <= 64 && hy.grams % 2 == 0,
              "unsupported geometry");
@@ -605,7 +608,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     need(h.top + shared <= 32, "unsupported geometry");
     const bool gated = h.ways & GATED, closed = h.ways & CLOSED;
     const int64_t turns = (h.positions + 15) / 16 * 4096, G = h.kv, A = h.heads * hd, W = (h.heads + 2 * G) * hd + (gated ? A : 0),
-                  K = other ? GROUPS * 4 : std::max({h.dim, h.hidden, A}), E = h.experts,
+                  K = other ? std::max<int64_t>(GROUPS * 4, h.hidden) : std::max({h.dim, h.hidden, A}), E = h.experts,
                   each1 = E + shared; // experts of a layer
     const int64_t last = h.guess ? int64_t(h.guess) * GuessFile::PAGE : stop;
     need(h.guess >= 0 && last >= h.small + SPARE && last <= stop - (h.guess ? 2 * GuessFile::PAGE : 0), DAMAGED);
@@ -617,7 +620,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     const int64_t longest = std::min<int64_t>((h.positions + R - 1) / R * R, 2048),
                   row = deep4   ? 4 * (6 * h.dim + d.query + 9 * Past::WIDE + 2 * h.heads + A + h.heads * Past::INDEX +
                                        d.parts * d.rank) + K
-                        : mixed ? 4 * (2 * four + 2 * h.dim + 8 + std::max(flows, looks) +
+                        : mixed ? 4 * ((dense ? 0 : 2 * four) + 2 * h.dim + 8 + std::max({flows, looks, dense ? 2 * h.hidden : 0}) +
                                        std::max({hy.keys * hy.twins * UNIT, A, int64_t(hy.grams * hy.size)})) + K
                                 : 4 * (h.dim + std::max({W, h.hidden, closed ? h.dim : 0})) + K,
                   own = other ? 0
@@ -721,7 +724,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         return w;
     };
     table = matrix(h.table, h.dim, h.vocab, compact ? 0 : h.zero - 128, Names::bytes(compact, h.vocab));
-    floats(h.norm, mixed ? four : h.dim);
+    floats(h.norm, mixed && !dense ? four : h.dim);
     if (deep4)
         inside(d.layer, h.layers * int64_t(sizeof(DeepLayerFile)), 64);
     else if (mixed)
@@ -853,18 +856,28 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             o.looks = hy.looks[i / 64] >> i % 64 & 1;
             const bool grams = hy.grams && i == hy.place;
             const int64_t size[HybridLayerFile::COUNT][2] = {
-                {hy.grams * hy.size, grams ? four + D : 0}, {four, padded(hy.rank + 4)}, {hy.rank, four},
-                {D, o.looks ? looks : flows},             {o.looks ? A : V, D},       {four, padded(hy.rank + 4)},
-                {hy.rank, four},                           {D, padded(E + 1)}};
+                {hy.grams * hy.size, grams ? four + D : 0},
+                {four, dense ? 0 : padded(hy.rank + 4)},
+                {hy.rank, dense ? 0 : four},
+                {D, o.looks ? looks : flows},
+                {o.looks ? A : V, D},
+                {dense ? D : four, dense ? 2 * h.hidden : padded(hy.rank + 4)}, // dense: to the hidden units and back
+                {dense ? h.hidden : hy.rank, dense ? D : four},
+                {D, dense ? 0 : padded(E + 1)}};
             for (int j = 0; j < HybridLayerFile::COUNT; j++)
                 if (size[j][1]) o.m[j] = matrix(part.m[j], size[j][0], size[j][1], 0, lead);
             spot = part.front;
             for (int j = 0; j < 2; j++) {
                 Gate& g = o.gate[j];
+                if (dense) {
+                    for (auto* v : {&g.n, &g.z}) *v = half(D);
+                    continue;
+                }
                 for (auto* v : {&g.n, &g.z, &g.w}) *v = half(four);
                 g.s = half(D);
             }
             for (auto* v : {&o.ao, &o.zo}) *v = half(size[4][0]);
+            if (dense) o.zd = half(h.hidden);
             if (o.looks) {
                 for (auto* v : {&o.nq, &o.nk}) *v = half(G * hd);
                 for (auto* v : {&o.iq, &o.ik}) *v = half(UNIT);
@@ -879,10 +892,12 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
             }
             hybrid.push_back(o);
         }
-        tail.m[0] = matrix(hy.last[0], four, hy.rank, 0, lead);
-        tail.m[1] = matrix(hy.last[1], hy.rank, four, 0, lead);
-        spot = hy.front;
-        for (auto* v : {&tail.g.n, &tail.g.z}) *v = half(four);
+        if (!dense) {
+            tail.m[0] = matrix(hy.last[0], four, hy.rank, 0, lead);
+            tail.m[1] = matrix(hy.last[1], hy.rank, four, 0, lead);
+            spot = hy.front;
+            for (auto* v : {&tail.g.n, &tail.g.z}) *v = half(four);
+        }
         if (guide) {
             spot = ahead.front;
             for (int i = 0; i < 2; i++) {
@@ -1472,6 +1487,7 @@ int zd_truncate(zd_session* s, int n) {
 
 // The pass of a file of kind 3 or 4.
 static std::unique_ptr<Branched> branched(zd_model& m, Scratch& z) {
+    if (m.h.kind == 4 && m.h.version == 13) return std::make_unique<Dense>(m, z);
     if (m.h.kind == 4) return std::make_unique<Hybrid>(m, z);
     return std::make_unique<Deep>(m, z);
 }
