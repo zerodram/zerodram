@@ -111,7 +111,8 @@ def windows(folder, at, address):
             (to / 'NOTICE').write_text('new')
     (here / 'mine.txt').write_text('mine')
     offer(at / 'made' / 'ZeroDRAM', '9.9.9')
-    subprocess.Popen([here / 'ZeroDRAM.exe'], env=dict(os.environ, ZERODRAM_FROM=address, ZERODRAM_FOLDER=str(at / 'models')))
+    # The folder with the settings of the page is a new one, too: otherwise it may have looked today
+    subprocess.Popen([here / 'ZeroDRAM.exe'], env=dict(os.environ, ZERODRAM_FROM=address, ZERODRAM_FOLDER=str(at / 'models'), LOCALAPPDATA=str(at / 'local')))
     t = after(90, lambda: chats() and ask('/engine')['version'] == OWN)
     check(t >= 0, f'the window is there after {t} s')
     old = chats()

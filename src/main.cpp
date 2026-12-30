@@ -1,4 +1,5 @@
 // The zerodram program.
+#include "child.hpp"
 #include "guest.hpp"
 #include "json.hpp"
 #include "pixels.hpp"
@@ -775,6 +776,7 @@ const char* why_not(const std::string& obstacle) {
 // The newest version takes the place of this one.
 int renew(const Arguments& a) {
     Update u(false);
+    u.tidy();
     u.look([] { return !stopped; });
     Update::Now n = u.now();
     if (!n.newer) {

@@ -41,7 +41,7 @@ public:
     void stop();
     void place(); // after READY. This program goes on, and the next start is one of the new version. Throws
     Now now() const;
-    void tidy() const; // what an earlier exchange has left
+    void tidy(); // takes away what an earlier exchange has left. Before all others
 
     const std::string from; // address of the newest files. Empty: nobody wants to know
     std::string program;    // the file that somebody starts in the terminal. Empty: see "built"

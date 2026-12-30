@@ -253,7 +253,8 @@ void Update::load() {
     if (is.state != NOTHING) return;
     if (!is.newer) throw std::runtime_error("there is no newer version");
     if (!is.obstacle.empty()) throw std::runtime_error("this program cannot be exchanged from here");
-    if (worker.joinable()) worker.join(); // it has ended
+    going = false;
+    if (worker.joinable()) worker.join(); // it has ended, or see tidy()
     is.state = LOADING;
     is.error.clear();
     going = true;
@@ -386,9 +387,20 @@ Update::Now Update::now() const {
     return o;
 }
 
-void Update::tidy() const {
+void Update::tidy() {
     struct stat s;
     if (work.empty() || lstat(work.c_str(), &s)) return;
-    if (there(work + "/old") || std::time(nullptr) - int64_t(s.st_mtime) > 3600) clear(work); // else another program of ours is at it
+    if (!there(work + "/old") && std::time(nullptr) - int64_t(s.st_mtime) < 3600) return; // another program of ours is at it
+    clear(work);
+#if defined(_WIN32)
+    if (!there(work) || worker.joinable()) return;
+    going = true;
+    worker = std::thread([this] { // the old program is still ending, and its file stays until then
+        for (int i = 0; i < 100 && going && there(work); i++) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            clear(work);
+        }
+    });
+#endif
 }
 } // namespace zd

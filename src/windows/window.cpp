@@ -147,7 +147,7 @@ static std::atomic<bool> leaves{false};
 void when_closed(void (*f)()) { closed = f; }
 
 void hand_over(const std::string& program) {
-    next = place(program);
+    next = windows::place(program);
     leaves = true; // see show()
     EnumWindows([](HWND w, LPARAM) -> BOOL { // or the chat is in a browser, and a message tells so
         DWORD of = 0;
