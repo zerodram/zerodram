@@ -1204,3 +1204,34 @@ the program says which files it could not read, and then the model gets the text
 - **Why Muse wrote nonsense.** Its file is right. The products of whole texts for x86-64 (`tiles()` in `src/avx.cpp`) list the blocks of a panel that are not zero, those with small and those with large weights apart. The lists had 4,096 places, for up to 16,380 inputs, and Muse has 19,968: with few bits nearly all blocks are
   small, so one list ran into the other. Version 4.0 does not open files with so many inputs, so nothing that was published is touched. The tests had wide models, too, but with random weights of all sizes, which fill both lists alike, and on the Mac, whose kernels need no list. `v390/muse/probe.cpp` compares every product of a real
   file with plain sums and names the wrong one in a minute: run it first. A limit that is raised (`h.hidden`) needs a look at every table that has the old one as its size.
+
+# 4.0.1: a program of its own on Windows (Dec 30, 08:45 to 09:40; `v401`)
+
+- Somebody opened 4.0.0 on Windows: first a warning, then a black window with text. A program for the console is the wrong thing for a double click. `ZeroDRAM.exe` is the same engine linked with `-mwindows`, and the chat is a window of Edge (or Chrome) with `--app=` and a folder of its own, so its process ends with the
+  window and we know when to end. With the usual folder of the browser the process that we start hands over and ends at once, and nobody knows when the chat was closed.
+- **What the first seconds are made of**: `connect` to a port of this computer where nobody listens needs two seconds on Windows, not nothing. Ask with `bind` first. Icon after .1 s, chat after .4 to 1.3.
+- **One program at a time** by a mutex that its first thread owns. The system gives it up when that thread ends, and that is *before* the sockets of the process are closed: whoever waited for it sees the old port still in use. Only with a large model, whose memory takes a while to give back. Found by "opened, closed,
+  and opened at once again" with a real model on three computers; without a model it always passed. Two traps of the same kind in one morning: a check that says "it runs already" must also ask whether it is just ending.
+- A program without a window must never stay: five seconds after its chat was closed it ends itself, whatever a thread is still doing. All files are written beside and renamed, so nothing breaks.
+- Microsoft Defender on GitHub's computers: `MpCmdRun` hangs for ever on Windows Server, and works on `windows-11-arm`. Scan a file with the known test text first, else "found no threats" means nothing. Logs of a job can only be read when it has ended, so a step that hangs hides everything before it.
+- Pressing keys in a test is worthless there: the first-run questions of Windows and Edge lie over everything. Ask the page by HTTP, look at windows with `EnumWindows`, and keep pictures of the screen.
+- PowerShell and curl do not mark files as downloaded, so SmartScreen does not ask. A script for `irm … | iex` must not need modules that are scripts themselves (`Get-FileHash`, `Expand-Archive`): the policy "Restricted" of a new Windows refuses them. .NET has both.
+
+# The matrix unit of the M4 (Dec 30, night; `v410/sme`), for 4.1
+
+Our trellis weights as bit planes: weight `t(2y+1) = t·Σ 2^p s_p` with `s_p = ±1`, inputs in 16 planes, and `BMOPA` counts equal bits of 32 × 32 in one instruction. 0 of 1,117,056 sums wrong on 60 dense matrices of Qwen4 (1.17 GB). The fixed cost was the end of every panel, where the compiler spilled the registers; by hand it is
+3.6 ns a set of planes, 131 GB/s from the cache.
+
+| dense matrices of Qwen4 | passes a second | whole computer | J a pass, without the rest of the Mac |
+| --- | --- | --- | --- |
+| unit, one thread | 40.6 | 14.2 W | .324 |
+| unit, two threads | 48.6 | 16.7 W | .324 |
+| NEON, 4 threads | 52.7 | 30.1 W | .552 |
+| NEON, 10 threads | 75.5 | 33.8 W | .435 |
+| three rows at once: unit / NEON 10 | 20.1 / 44.1 | 12.7 / 34.3 W | .581 / .756 |
+| NEON on the slow cores (`taskpolicy -b`), 10 threads | 16.4 | 1.6 W | **.036** |
+| unit from there | 8.0 | 2.1 W | .139 |
+
+- Cold it is slower than NEON, because the memory feeds one cluster with at most 74 GB/s. Hot, where the watts decide (6 W without a fan), it does a third more work for the same heat.
+- **The slow cores are twelve times as thrifty as the fast ones** for these products. They get a fifth of the speed. What a long answer needs is the best mix: the unit on one fast core and NEON on the slow ones, perhaps .25 J instead of .435.
+- Still to be measured: all 281 matrices and the experts, both clusters together, and why a whole pass on the slow cores took .23 J when its products need .036.
