@@ -4,7 +4,8 @@ import numpy as np, torch
 import zerodram as zd
 sys.path.insert(0, os.environ['LARGE'])
 import glimmer
-from glimmer import CLOSED, GATED, Glimmer, Source
+from glimmer import *  # the kept state names the classes of the program that wrote it
+from glimmer import CLOSED, GATED, Glimmer, Rate, Source, Words
 from zerodram.large import write_large
 W, ORIGINAL = sys.argv[1:3]; P = W + '/layers'; t0 = time.time(); AFTER = 1, 13, 25, 37
 def log(*x): print(f'{time.time() - t0:5.0f} s ', *x, flush=True)
@@ -14,11 +15,13 @@ wide = lambda x: (np.array(x).view('<u2').astype('<u4') << 16).view('<f4')
 ids = np.load(W + '/texts.npz')['train'][0][:48].astype(int); own = {i: wide(np.load(f'{P}/after-{i}.npy', mmap_mode='r')[:48]) for i in AFTER}; D = own[1].shape[1]
 def size(x): return f'{np.sqrt((np.asarray(x, "d")**2).mean()):.2e}'
 log('ids', ids[:6].tolist(), 'the compressor after some layers:', {i: size(x[1:]) for i, x in own.items()}, 'first token', {i: size(x[:1]) for i, x in own.items()})
-def far(a, b): a, b = a.astype('d'), b.astype('d'); return f'far {np.median(np.abs(a - b).max(1) / np.abs(b).max(1)):.3f}, cosine {np.median((a * b).sum(1) / np.sqrt((a * a).sum(1) * (b * b).sum(1))):.4f}'
+def far(a, b):
+    a, b = a.astype('d'), b.astype('d'); d, c = np.abs(a - b).max(1) / np.abs(b).max(1), (a * b).sum(1) / np.sqrt((a * a).sum(1) * (b * b).sum(1))
+    return f'far {np.median(d[1:]):.3f}, cosine {np.median(c[1:]):.4f} (first token {d[0]:.3f}, {c[0]:.4f})' if len(a) > 1 else f'far {d[0]:.3f}, cosine {c[0]:.4f}'
 with zd.Model(W + '/muse.zdram', os.cpu_count()) as e:
     e.flare(W + '/muse.scout')
     with e.session(200) as s: x = np.asarray(s.append(ids, states=len(ids))[1]).reshape(len(ids), -1, D)
-    for j, i in enumerate((1, 13, 25, 37, 49)): log(f'the whole file after layer {i}: size {size(x[1:, j])}', *([far(x[1:, j], own[i][1:]), '| first token', far(x[:1, j], own[i][:1])] if i in own else []))
+    for j, i in enumerate((1, 13, 25, 37, 49)): log(f'the whole file after layer {i}: size {size(x[1:, j])}', *([far(x[:, j], own[i])] if i in own else []))
     whole = x[:, 0].copy()
 source = Source(ORIGINAL); net = Glimmer(source, 1024); c = source.config['text_config']; begin, (first, second, by, *_) = torch.load(P + '/state.pt', weights_only=False, map_location='cpu'); f = lambda x: x.cpu().numpy()
 log('state of layer', begin, 'window', net.window, 'free', net.free, 'least', net.least, 'eps', net.eps, 'heads', net.H, net.G, net.HD)
