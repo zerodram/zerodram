@@ -1181,7 +1181,9 @@ the program says which files it could not read, and then the model gets the text
 - **Only words that the model writes itself count** in the statistics: before, texts of users and tools made half of them. Twice the step takes about 1.2 bits away.
 - **MiniCPM5**: 7,216,660,480 bytes, 3.82 bits a weight (the first try had 9.59 GB). Divergence .0406, agent .035, code .010, maths .007, talk .057, Italian .068, pages .085. 38 of 40 programs with the engine (Python 29 of 30, JavaScript 4 of 5, SQL 5 of 5), without thoughts.
   Its predictor is weak on our texts: .320 .136 .071 .038 .023 .012 .007, so about 1.6 words in a pass (the card says 3.4 to 4.1).
-- **Muse**: 8,725,700,608 bytes, 2.56 bits. Same first word 84%, divergence .233, by kind: code .040, agent .053, own .22, world .42, pages .43. Predictor .455 .267 .173 .128 .093 .076 .060, about 2.25 words in a pass. Its quick table and its exam are missing.
+- **Muse**: 8,725,700,608 bytes, 2.56 bits. Same first word 84%, divergence .233, by kind: code .040, agent .053, own .22, world .42, pages .43. Predictor .455 .267 .173 .128 .093 .076 .060, about 2.25 words in a pass (on texts of others; on its own answers it should be better, see the morning's table).
+  **Its exam** (Dec 30, 8:15 to 10:12; the engine on two old x86 cores of Kaggle, .9 words per second, no thoughts, temperature .6): 38 of 40 programs, Python 28 of 30 (`top_k`, `median` wrong), JavaScript 5 of 5, SQL 5 of 5. Three answers in Italian are sensible (mitosis, a formal mail, how long a journey takes).
+  It needs no published quick table: the program makes one from the first 1,024 words (`zd_study`).
 - A cloud machine's disk can become read-only, a private place has a limit of 100 GB and counts old versions, and a new machine has only what was kept: every step must ask for its result, not for its working files.
 - The scratch folder of the Mac loses files that nobody has touched for three days (every midnight). What must stay belongs into a branch.
 
