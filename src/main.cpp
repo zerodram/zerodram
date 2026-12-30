@@ -810,7 +810,7 @@ int main(int n, char** v) {
     static const char* const page = "http://127.0.0.1:47381";
     if (prepare_window(); windowed() || (n < 2 && own_window())) {
         if (windowed() && !alone(47381, page)) return 0;
-        if (port_in_use(47381)) return browse(page), 0; // it runs already
+        if (!windowed() && port_in_use(47381)) return browse(page), 0; // it runs already
         when_closed([] { stopped = true; });
         n = int(std::size(app));
         v = const_cast<char**>(app);

@@ -178,16 +178,21 @@ bool alone(int port, const std::string& page) {
     const HANDLE one = CreateMutexW(nullptr, FALSE, L"Local\\ZeroDRAM.window"); // whoever has it is the program. The system takes it back at the end
     Windows w;
     std::unique_ptr<Icon> icon;
-    for (int i = 0; WaitForSingleObject(one, 200) == WAIT_TIMEOUT; i++, Icon::wait(0)) { // the other one runs, is just starting, or ending
+    DWORD got;
+    for (int i = 0; (got = WaitForSingleObject(one, 200)) == WAIT_TIMEOUT; i++, Icon::wait(0)) { // the other one runs, is just starting, or ending
         w.look();
         if (!w.all.empty()) {
             if (IsIconic(w.all[0])) ShowWindow(w.all[0], SW_RESTORE);
             SetForegroundWindow(w.all[0]);
-            return false;
+            Icon::wait(500);
+            if (IsWindow(w.all[0])) return false;
+            continue; // somebody was just closing it
         }
         if (i > (port_in_use(port) ? 50 : 300)) break; // its page is somewhere else, or it hangs
         if (i == 1) icon = std::make_unique<Icon>();
     }
+    for (int i = 0; port_in_use(port); i++, Icon::wait(200))
+        if (got != WAIT_ABANDONED || i == 50) break; // abandoned: the other one has ended this moment, and its port goes last
     if (!port_in_use(port)) return true;
     if (const HANDLE browser = start(page)) CloseHandle(browser);
     else ShellExecuteW(nullptr, L"open", wide(page).c_str(), nullptr, nullptr, SW_SHOWNORMAL);

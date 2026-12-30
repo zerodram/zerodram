@@ -36,6 +36,7 @@
 #include <random>
 #include <sys/socket.h>
 #include <sys/utsname.h>
+#include <utility>
 
 namespace zd {
 namespace {
@@ -1200,7 +1201,8 @@ void serve(std::unique_ptr<Host> host, const Settings& settings, const Site& sit
             open--;
         }
     }
-    // Every connection looks at stop.
+    // Every connection looks at stop. Nobody new comes in: another program may want the address already.
+    close(std::exchange(door.n, -1));
     std::unique_lock<std::mutex> g(lock);
     empty.wait(g, [&] { return !open; });
 }
