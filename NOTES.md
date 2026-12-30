@@ -1184,3 +1184,13 @@ the program says which files it could not read, and then the model gets the text
 - **Muse**: 8,725,700,608 bytes, 2.56 bits. Same first word 84%, divergence .233, by kind: code .040, agent .053, own .22, world .42, pages .43. Predictor .455 .267 .173 .128 .093 .076 .060, about 2.25 words in a pass. Its quick table and its exam are missing.
 - A cloud machine's disk can become read-only, a private place has a limit of 100 GB and counts old versions, and a new machine has only what was kept: every step must ask for its result, not for its working files.
 - The scratch folder of the Mac loses files that nobody has touched for three days (every midnight). What must stay belongs into a branch.
+
+# The night before 4.0 (Dec 30)
+
+- **The page must run in the browser engine of macOS 12.** `(?<!…)` and `(?<=…)` came with Safari 16.4: one such expression, and the whole script is a syntax error, so the window stays white. Nine of them had come in with the programs. `(?:^|[^\p{L}])(?:…)` does the same where only a hit counts; 400,000 made-up sentences gave the same
+  answers. `CompressionStream` is missing there, too: Word and Excel files are stored unpacked then. `tests/test_page.py` looks for both.
+- **Tests about a lack of memory meet a real one** when compilers and a model of 17 GB work beside them: macOS had packed 29 to 457 MB of the test's own process. They ask the system now how much it has really taken (`taken()` in `tests/test_engine.py`), wait for a quiet moment, and are skipped if there is none.
+- **Work in the background starves** (`QOS_CLASS_BACKGROUND`) while every processor has a normal program: 4.9 s instead of 0.2 for the quick table of a small model. That is what we want on a computer in use, but a test must wait a minute, not five seconds. GitHub's Mac has three processors.
+- Sometimes GitHub has no free Mac with an Apple chip for hours ("The job was not acquired by Runner"). The package is made on an Intel Mac as well: same source, both architectures.
+- `install.sh`: one line in the terminal. curl does not mark a file as downloaded, so macOS does not ask. An app that is already there may be protected (App Management), then `mv` is refused: say what to do. A script that comes through a pipe must do nothing before its last line is there.
+- Ollama's own file of gpt-oss 20B (13.79 GB) has `gpt-oss` as its architecture now, and 16 bits for the attention and both tables, like the "F16" files of others. `v400/wide.py` makes such a file from the usual one.
