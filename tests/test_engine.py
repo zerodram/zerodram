@@ -384,7 +384,7 @@ class Engine(Tools):
         with zd.Model(path, *a, **k) as m, m.session(len(ids)) as s:
             return zd.run([(s, ids)])[0]
 
-    @unittest.skipUnless(platform.machine() == 'x86_64', 'for x86-64')
+    @unittest.skipUnless(platform.machine() in ('x86_64', 'AMD64'), 'for x86-64')
     def test_newer_cpus(self):
         """The kernels for AVX-VNNI and AVX-512, if this CPU has the instructions."""
         paths = [self.model(seed=1), self.model('exact', seed=2),

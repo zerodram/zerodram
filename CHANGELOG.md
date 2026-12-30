@@ -5,16 +5,22 @@ format with a message.
 
 ## 4.0.0
 
+* **Runs on Windows**, with a program to double-click: the same engine, and the same chat in the browser. PDF files, scanned pages and pictures are read with what Windows 10 and 11 have inside. On GitHub's computers with 16 GB of memory and 4 threads
+  gpt-oss 20B fast writes 19 tokens per second there, and Qwen4 35B 10. [All measurements](docs/results.md#windows-and-linux)
 * **Opens GGUF files as they are.** Whoever has gpt-oss, Qwen3 30B or Coder, or a Qwen3 without experts for llama.cpp or LM Studio can use the same file here: `zerodram chat MODEL.gguf`, or *Open a GGUF file…* in the
   app. Nothing is converted or copied, and the memory limit works as with our own files. [Which files, how fast, and how it works](docs/gguf.md).
-* **Fewer words get lost.** The small file that says which words are likely ([how](docs/selection.md#likely-words-without-the-whole-table)) has a better rule: of 3,354 choices of gpt-oss 20B two now miss a word that could have been drawn, before it was ten. The files are the same.
-* **A model without this small file makes it by itself**, from the first 1,024 words that it writes.
-
-## 3.8.3
-
-* **Quicker while you use the computer.** The model shares the memory with your browser and everything else. Until now it gave back more than a gigabyte as soon as another program needed some, and
+* **Makes documents.** Ask for a Word document, an Excel table, a presentation or a PDF, and there is a file below the answer. Every other answer can be saved like this, too. Formulas stay formulas. [More](docs/server.md#documents)
+* **Calculates instead of guessing.** For tables, charts and exact numbers the model writes a small program, reads what it prints and goes on. The programs run apart from everything, without the network and without your files. [More](docs/server.md#programs-and-charts)
+* **On Linux and Windows the memory limit follows what is free.** Half of the memory belongs to the engine; what is beyond that it takes as long as nobody else needs it, and gives it back within a tenth of a second. On a computer with 8 GB gpt-oss 20B fast
+  writes 9 tokens per second in place of 1, and Qwen4 35B 10 in place of 4. The limits of containers count as well.
+* **Quicker while you use the Mac.** The model shares the memory with your browser and everything else. Until now it gave back more than a gigabyte as soon as another program needed some, and
   waited long before it took it again. Now it looks ten times a second, gives back only what is missing, and takes what is free at once. Beside a program that works like a browser with twelve tabs, gpt-oss 20B fast
   writes 26 tokens per second instead of 18, and Qwen4 35B 33 instead of 20. The first word comes 0.3 to 0.4 seconds sooner. [Measurements](docs/results.md#beside-a-busy-program), [how it works](docs/large.md#experts-on-demand).
+* **Fewer words get lost.** The small file that says which words are likely ([how](docs/selection.md#likely-words-without-the-whole-table)) has a better rule: of 3,354 choices of gpt-oss 20B two now miss a word that could have been drawn, before it was ten. The files are the same.
+* **A model without this small file makes it by itself**, from the first 1,024 words that it writes.
+* The packages are built in public, by GitHub, from the source that you see, and each has a certificate: `gh attestation verify FILE --repo zerodram/zerodram`.
+* The project has moved to [github.com/zerodram/zerodram](https://github.com/zerodram/zerodram), and the models to [huggingface.co/zerodram](https://huggingface.co/zerodram). The app for the Mac has a new identifier. Your chats and settings move with it when you open it for the first time.
+* Repaired: `--disk N` did not free the room that it promised on a Mac if the file had just been loaded. A request that is too large got no answer at all from time to time, now it gets the reason.
 
 ## 3.8.2
 
