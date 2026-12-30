@@ -2,6 +2,8 @@
 # Only for throw-away computers, since it changes the settings of the scanner.
 $ErrorActionPreference = 'Continue'
 $scanner = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+# On a computer that has just started the scanner can be late.
+for ($i = 0; $i -lt 30 -and -not (Get-MpComputerStatus -ErrorAction SilentlyContinue).AMServiceEnabled; $i++) { Start-Service WinDefend -ErrorAction SilentlyContinue; Start-Sleep 10 }
 $out = (Get-MpPreference).ExclusionPath; if ($out) { Remove-MpPreference -ExclusionPath $out } # GitHub leaves out whole disks
 Set-MpPreference -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableArchiveScanning $false -DisableBlockAtFirstSeen $false -MAPSReporting 2 -SubmitSamplesConsent 3 -CloudBlockLevel 2 -CloudExtendedTimeout 50 -PUAProtection 1
 & $scanner -SignatureUpdate | Select-Object -Last 1
