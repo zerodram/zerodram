@@ -127,7 +127,7 @@ TWO(vqrdmulhq_s16, _mm_mulhrs_epi16) // but not for -32768 times itself
 TWO(vqaddq_u16, _mm_adds_epu16) TWO(vminq_u16, _mm_min_epu16) TWO(vpaddq_s16, _mm_hadd_epi16)
 TWO(vzip1q_u8, _mm_unpacklo_epi8) TWO(vzip2q_u8, _mm_unpackhi_epi8) TWO(vzip1q_s8, _mm_unpacklo_epi8) TWO(vzip2q_s8, _mm_unpackhi_epi8) TWO(vzip1q_s16, _mm_unpacklo_epi16)
 TWO(vzip2q_s16, _mm_unpackhi_epi16) TWO(vzip1q_s32, _mm_unpacklo_epi32) TWO(vzip2q_s32, _mm_unpackhi_epi32)
-TWO(vzip1q_s64, _mm_unpacklo_epi64) TWO(vzip2q_s64, _mm_unpackhi_epi64) TWO(vpaddq_s32, _mm_hadd_epi32)
+TWO(vzip1q_s64, _mm_unpacklo_epi64) TWO(vzip2q_s64, _mm_unpackhi_epi64) TWO(vpaddq_s32, _mm_hadd_epi32) TWO(vmulq_s32, _mm_mullo_epi32)
 #undef TWO
 ARM __m128i vmvnq_u8(__m128i a) { return _mm_xor_si128(a, _mm_set1_epi8(-1)); }
 ARM __m128i vbicq_u8(__m128i a, __m128i b) { return _mm_andnot_si128(b, a); }

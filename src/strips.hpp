@@ -15,11 +15,13 @@ struct Fed {
     static constexpr int MOST = 127 * 128;
     const int8_t* x;                // [k/32][high 32, low 32]
     const float *unit, *sum, *half; // [k/32], [k/32], [k/16]
+    const int32_t *total, *part;    // [k/32], [k/16]: the sums as whole numbers
 
     Fed() = default;
     Fed(const uint8_t* p, size_t k)
-        : x(reinterpret_cast<const int8_t*>(p)), unit(reinterpret_cast<const float*>(p + 2 * k)), sum(unit + k / 32), half(sum + k / 32) {}
-    static constexpr size_t bytes(size_t k) { return (2 * k + k / 2 + 63) & ~size_t(63); }
+        : x(reinterpret_cast<const int8_t*>(p)), unit(reinterpret_cast<const float*>(p + 2 * k)), sum(unit + k / 32), half(sum + k / 32),
+          total(reinterpret_cast<const int32_t*>(half + k / 16)), part(total + k / 32) {}
+    static constexpr size_t bytes(size_t k) { return (2 * k + 7 * k / 8 + 63) & ~size_t(63); }
     // The length of the difference to the inputs from which it was made.
     float left(const float* from, size_t k) const;
 };
@@ -45,6 +47,12 @@ public:
     Quant code(const float* x, uint8_t* out) const;
 };
 
+// One number for each of up to Blocks::ROWS rows of inputs. It does not depend on the other rows.
+using Product = void (*)(const uint8_t* strip, size_t k, const Fed* in, int rows, float* y);
+#if !defined(__aarch64__)
+const Product* products(); // the ones for this CPU, in the order of foreign::All
+#endif
+
 // A kind of blocks.
 struct Blocks {
     static constexpr int ROWS = 4;
@@ -52,8 +60,7 @@ struct Blocks {
     int type;         // its number in GGUF files
     int count, bytes; // weights in a block, and its size
     void (*read)(const uint8_t* strip, size_t k, float* w);
-    // One number for each of up to ROWS rows of inputs. It does not depend on the other rows. Null: weights that are ordinary numbers.
-    void (*dot)(const uint8_t* strip, size_t k, const Fed* in, int rows, float* y);
+    Product dot; // null: weights that are ordinary numbers
     // The weights times the sizes are low + 128*high times the unit that it returns. It is a small part of their usual size, so nearly all have no high
     // part, and rounding costs much less than the few bits of the file have cost. mark [k/4]: not 0 where one of four has it. In high
     // and mark nothing else may change, both begin with zeros.

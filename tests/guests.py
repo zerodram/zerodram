@@ -128,6 +128,12 @@ def noise(rng, kind, n, size=1.):
     return b.tobytes()
 
 
+def numbers(kind):
+    """Where a block has the numbers of its weights."""
+    first = {Q4_0: 2, IQ4_NL: 2, Q4_1: 4, Q5_0: 2, Q5_1: 4, Q8_0: 2, MXFP4: 1, Q2_K: 16, Q3_K: 0, Q4_K: 16, Q5_K: 16, Q6_K: 0, IQ4_XS: 8}[kind]
+    return slice(first, {Q2_K: 80, Q3_K: 96, Q6_K: 192}.get(kind, SIZE[kind][1]))
+
+
 # ------------------------------------------------------------------------------------------------------------------------------------ files
 LETTERS = {0: 'B', 1: 'b', 2: 'H', 3: 'h', 4: 'I', 5: 'i', 6: 'f', 7: '?', 10: 'Q', 11: 'q', 12: 'd'}
 TEXT, LIST = 8, 9

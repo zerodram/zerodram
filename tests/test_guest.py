@@ -1,5 +1,9 @@
 """GGUF files, opened as they are."""
+import hashlib
 import os
+import platform
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -15,6 +19,28 @@ from zerodram.core import library
 
 def address(a):
     return a.ctypes.data
+
+
+def product(kind, data, x):
+    """The products of a strip with the rows of x."""
+    out = np.empty(len(x), 'f')
+    library().zd_strip(kind, address(data), x.shape[1], address(x), len(x), address(out))
+    return out
+
+
+def extremes(rng, kind, k=512):
+    """Weights and inputs whose whole numbers are as large as they can be: nothing may run over."""
+    count, size = SIZE[kind]
+    one = guests.fed(np.ones((1, 1, 32), 'f'))[0, 0, 0]
+    for byte in 0, 0x7f, 0x80, 0xff, 0x77, 0x88, None:
+        data = np.frombuffer(noise(rng, kind, k // count), 'u1').copy()
+        if byte is not None:
+            body = data.reshape(-1, size)[:, guests.numbers(kind)]
+            data.reshape(-1, size)[:, guests.numbers(kind)] = np.full_like(body, byte)
+        q = weights(kind, data.tobytes()).ravel()
+        x = np.stack([np.full(k, one), np.where(q < 0, -one, one), np.where(rng.integers(0, 2, k) > 0, one, -one), one * 16192 / 16256 * np.sign(q + .5)]).astype('f')
+        x[3, ::32] = one  # the others have the largest low digit, too
+        yield data, x
 
 
 class Strips(unittest.TestCase):
@@ -51,6 +77,45 @@ class Strips(unittest.TestCase):
                         np.testing.assert_array_less(np.abs(out - want[:rows]), 2e-6 * size_of[:rows] + 1e-6)
                     for rows in 1, 2, 3:  # a row does not depend on the others
                         np.testing.assert_array_equal(got[rows], got[4][:rows])
+
+    def test_extremes(self):
+        rng = np.random.default_rng(4)
+        for kind in BLOCKS:
+            for i, (data, x) in enumerate(extremes(rng, kind)):
+                with self.subTest(kind=NAMES[kind], i=i):
+                    w = weights(kind, data.tobytes()).ravel()
+                    want = guests.fed(x.reshape(4, -1, 32)).reshape(4, -1) @ w
+                    np.testing.assert_array_less(np.abs(product(kind, data, x) - want), 2e-6 * np.abs(x) @ np.abs(w) + 1e-6)
+
+    @staticmethod
+    def digest(folder):
+        """Of many products, and of a model."""
+        rng, h = np.random.default_rng(5), hashlib.sha256()
+        for kind in BLOCKS:
+            count = SIZE[kind][0]
+            for k in (256, 2816) if count == 256 else (32, 64, 96, 128, 160, 192, 224, 256, 2880):
+                data = np.frombuffer(noise(rng, kind, k // count), 'u1')
+                x = (rng.normal(size=(4, k)) * np.exp(rng.normal(0, 2, (4, k // 32)).repeat(32, 1))).astype('f')
+                for rows in 1, 2, 3, 4:
+                    h.update(product(kind, data, x[:rows]).tobytes())
+            for data, x in extremes(rng, kind):
+                h.update(product(kind, data, x).tobytes())
+        for i, (name, more) in enumerate(Models.KINDS):
+            with zd.Model(guests.small(Path(folder) / f'{os.getpid()}-{i}.gguf', name, i, **more)) as m, m.session(80) as s:
+                h.update(zd.run([(s, list(range(40)))])[0].tobytes())
+                h.update(zd.run([(s, [7])])[0].tobytes())
+                tier = m.tier
+        return f'{tier} {h.hexdigest()}'
+
+    @unittest.skipUnless(platform.machine() in ('x86_64', 'AMD64'), 'for x86-64')
+    def test_newer_cpus(self):
+        """The products for AVX-VNNI and AVX-512 give the same bits, if this CPU has the instructions."""
+        with tempfile.TemporaryDirectory() as folder:
+            lines = [subprocess.run([sys.executable, '-c', 'import sys, test_guest as t; print(t.Strips.digest(sys.argv[1]))', folder], capture_output=True, text=True,
+                                    check=True, env=dict(os.environ, ZERODRAM_CPU=name)).stdout.split() for name in ('avx2', 'avxvnni', 'avx512')]
+        print('kernels:', *(x[0] for x in lines), end=' ')
+        self.assertEqual(lines[0][0], 'avx2')
+        self.assertEqual({x[1] for x in lines}, {lines[0][1]})
 
     def test_sizes(self):
         """Weights times sizes, as whole numbers times a unit: the unit is small, and the rounding has no direction."""

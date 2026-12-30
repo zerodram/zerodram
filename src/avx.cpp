@@ -1,6 +1,7 @@
 // The kernels that take most of the time, for x86-64 CPUs. This file is compiled three times: for AVX2, for AVX-VNNI and
 // for AVX-512 with VNNI. All give the same numbers. The other kernels are those for 64-bit ARM, see x86.hpp.
 #if defined(__x86_64__)
+#include "foreign.hpp"
 #include "fours.hpp"
 #include "joint.hpp"
 #include "lanes.hpp"
@@ -24,6 +25,7 @@ struct Kernels {
     decltype(&fours_dot) fours;
     decltype(&neon_scores) cache;
     decltype(Isa::tiles) tiles, scores, pairs;
+    const Product* foreign; // for the blocks of GGUF files
 };
 extern const Kernels avx2, avxvnni, avx512;
 
@@ -563,7 +565,7 @@ void cache(const int8_t* x, int rows, size_t k, size_t next, const int8_t* w, si
 #define TEXT(x) NAME(x)
 } // namespace
 
-const Kernels LEVEL = {TEXT(LEVEL), dot, fours, cache, tiles, scores<false>, scores<true>};
+const Kernels LEVEL = {TEXT(LEVEL), dot, fours, cache, tiles, scores<false>, scores<true>, foreign::All::DOTS};
 
 #if !defined(__AVX512VNNI__) && !defined(__AVXVNNI__)
 namespace {
@@ -587,6 +589,8 @@ void grid_dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, in
 }
 
 void fours_dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc) { best().fours(t, panel, rows, x, acc); }
+
+const Product* products() { return best().foreign; }
 
 void neon_scores(const int8_t* x, int rows, size_t k, size_t next, const int8_t* w, size_t step, size_t panels,
                  int32_t* acc, size_t stride) {

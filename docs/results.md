@@ -965,9 +965,28 @@ the chat page lets it keep the words that it was read with (`"reread": false`, [
 
 So nothing is lost, but the thoughts are a quarter longer. Below 4,000 tokens the page has the chat read again instead, which takes a few seconds.
 
-## Linux
+## Windows and Linux
 
-The workflow `.github/workflows/weights.yml` makes the exact 135M files on new virtual machines of GitHub
+Anyone can repeat these measurements: `bench/github.sh` loads the programs and the models, measures one program after the other and prints the tables. It ran on the free computers that GitHub gives to public
+projects, virtual machines with four threads of a server and 16 GB of memory
+([gpt-oss on Windows](../results/raw/github-windows-gpt-oss-v4.0.0.jsonl), [on Linux](../results/raw/github-linux-gpt-oss-v4.0.0.jsonl),
+[Qwen4 on Windows](../results/raw/github-windows-qwen4-v4.0.0.jsonl), [on Linux](../results/raw/github-linux-qwen4-v4.0.0.jsonl)). Six questions, 100 tokens for each answer, a pause before each, and
+the median of all. *Taken* is by how much the free memory of the computer fell. *Program* is the largest memory of the program itself, without the pages of a mapped file.
+
+{{GITHUB}}
+
+* llama.cpp is build b13797 of December 29 with its own settings and a context of 8,192 tokens. `--no-repack` keeps it from making its own copy of the weights of the experts.
+* It has no file of Qwen4 of our size and kind, so it got the one that has about as many bits for each weight, `UD-IQ2_XXS` by Unsloth. With gpt-oss it has the original weights, the same as in the row *GGUF*.
+* "With 8 GB" is the same computer, but Linux gives the program 8 GB and no swap, as a computer of that size would. llama.cpp was stopped by Linux when it made its copy.
+* These computers are shared, and their disks are slow: between 290 and 420 MB per second, a tenth of that of a MacBook. That is why the first answer of all takes so long. A PC of your own with an NVMe disk is
+  quicker, above all with a small limit.
+
+**The same on a small Mac.** GitHub also has virtual Macs with three cores of an M1 and 7.5 GB of memory, with a disk that reads 1.3 GB per second
+([Qwen4](../results/raw/github-macos-qwen4-v4.0.0.jsonl)):
+
+{{SMALLMAC}}
+
+**Exact files.** The workflow `.github/workflows/weights.yml` makes the exact 135M files on new virtual machines of GitHub
 ([parts of the log](../results/raw/linux-v1.1.0.txt), Ubuntu 24.04 with four cores of a Neoverse V3).
 The files are the same as on the M4, byte for byte, and so are the results, bit for bit, with Clang and with GCC. `bench`, one run
 each:
@@ -1012,7 +1031,6 @@ for every option and on every computer:
 
 ## What is missing
 
-* Other computers. The speed on Linux is that of a virtual machine that shares its processor with others, and no comparison with
-  llama.cpp was made there.
+* Other computers. The numbers for Windows and Linux are those of virtual machines that share their processor with others.
 * The traffic of the memory and the energy of the disk. macOS gives no counters for them to normal programs.
 * The compact 360M file from the original weights, and a real 1.7B model.
