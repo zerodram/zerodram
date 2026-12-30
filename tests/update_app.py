@@ -69,7 +69,8 @@ def mac(app, at, address):
     program = app / 'Contents' / 'Helpers' / 'zerodram'
     t = after(60, lambda: out(program, 'version') == 'zerodram 9.9.9')
     check(t >= 0, f'the new version is in its place after {t} s: {out(program, "version")}. {said.read_text()[:600]}')
-    runs = lambda: [x for x in out('ps', '-axo', 'pid,command').splitlines() if f'{app}/Contents/' in x and 'picture' not in x and 'ps -axo' not in x and '/bin/sh' not in x]
+    own = str(app).removeprefix('/private') + '/Contents/'  # an app knows its place without this
+    runs = lambda: [x for x in out('ps', '-axo', 'pid,command').splitlines() if own in x and 'picture' not in x and '/bin/sh' not in x]
     t = after(60, lambda: any('serve --tied' in x for x in runs()) and any('MacOS/ZeroDRAM' in x for x in runs()))
     check(t >= 0, f'and starts by itself after {t} s: {runs()}')
     t = after(30, lambda: not (at / 'here' / '.zerodram-update').exists())
