@@ -324,6 +324,29 @@ PROGRAMS = {
            "try { indexedDB.open('zerodram'); print('opened') } catch (e) { print(e.name) } print(typeof document, typeof localStorage, origin)",
     'much': "for (let i = 0; i < 1e5; i++) print('line ' + i)",
 }
+# Many texts: every page of all of them, also of those in an archive, and the tables that a program shows to the user.
+BILL = 'Bill No. {}\nCustomer: {}\nTotal to pay {} EUR\n'
+MANY = {
+    'names': "print(fileNames); print(fileNames.map(n => readPages(n).length));",
+    'sums': r"""const rows = [['File', 'Total']];
+        for (const name of fileNames) { const m = /to pay ([\d.,]+)/.exec(readText(name)); if (m) rows.push([name, toNumber(m[1])]); }
+        showTable(rows, 'Bills'); print(rows.length - 1, rows.slice(1).reduce((n, r) => n + r[1], 0));""",
+    'cells': "print(readRows('list.csv').length, readRows('list.csv')[1]);",
+    'numbers': "print(['1.129,48', '1,129.48', '27,50', '-3.5', '1 200', '\u20ac 12,00', 'none', 7, null].map(toNumber));",
+    'tables': "showTable('First', [{a: 1, b: new Date(Date.UTC(2026, 4, 13))}, {a: 2, b: 'x'}]); showTable([['only a head']]); showTable(5); ",
+    'crowd': "for (let i = 0; i < 20; i++) showTable([['n'], ...Array.from({length: 3000}, (_, k) => [k])], 'T' + i);",
+}
+GO = """const out = {}, zip = Uint8Array.from(atob(%s), c => c.charCodeAt(0));
+take([new File([%s], 'one.txt'), new File([zip], 'more.zip')]);
+while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
+for (const [name, code] of Object.entries(%s)) out[name] = await execute(code, [...files]);
+out.crowd = [out.crowd.error ?? null, out.crowd.tables.map(t => t.rows.length)];
+const shown = outcome({...out.sums, tables: [{title: 'Bills', rows: [['File', 'Total'], ...Array.from({length: 100}, (_, i) => ['f' + i, i + .5])]}]});
+document.body.append(shown);
+const lines = () => shown.querySelectorAll('tbody tr').length, before = lines();
+[...shown.querySelectorAll('button')].at(-1).click();
+out.shown = [before, lines(), shown.querySelector('figcaption, .cap')?.textContent ?? shown.textContent.slice(0, 40)];
+return JSON.stringify(out);"""
 RUN = """const own = new File([%s], 'spent.csv'), out = {}, real = call, asked = [], said = ['Let me count.\\n\\n```run\\nconst [, ...all] = readRows("spent.csv");\\nprint(all.length);\\nshowChart({type: "bar", title: "T", labels: ["a"], series: [{values: [1]}]});\\n```\\nIt prints 5.', 'There are **300** lines.', 'print(1);\\n```', 'saveFile("t", 5); saveFile("t.xlsx", [["a"], [1]]);\\n```', 'Here it is.'];
 take([own]);
 while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
@@ -356,6 +379,33 @@ send();
 await silence(5);
 out.file = {asked: asked.slice(2).map(m => m.slice(all.length)), files: path(talk, talk.at).filter(n => n.ran).map(n => n.ran.files.map(f => f.name)), cards: [...document.querySelectorAll('.file.made b')].map(b => b.textContent), last: talk.nodes[talk.at].text};
 return JSON.stringify(out);"""
+
+# A model that gives the answers of this list, one after the other.
+LINES = """const asked = [], real = call, said = %s;
+await poll();
+clearTimeout(poll.timer);
+poll = async () => {};
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  asked.push(body.messages.map(m => m.content));
+  return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
+};
+engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
+take(%s.map(([name, text]) => new File([text], name)));
+while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
+$('text').value = %s;
+send();
+for (let quiet = 0; quiet < 10; await new Promise(r => setTimeout(r, 30))) quiet = asked.length >= said.length && !live.size ? quiet + 1 : 0;
+const all = path(talk, talk.at);
+return JSON.stringify({asked: asked.map(m => m.at(m.at(-1).startsWith('```') ? -2 : -1)), path: all.map(n => [n.role, n.text, n.ran ?? null]), tables: [...document.querySelectorAll('.grid')].map(g => [...g.querySelectorAll('tbody tr')].map(r => r.textContent))});"""
+MISS = r"""const rows = [['Kunde', 'Summe']];
+for (const name of fileNames) {
+  const text = readText(name), who = %s.exec(text), sum = /to pay ([\d.,]+)/.exec(text);
+  if (who && sum) rows.push([who[1], toNumber(sum[1])]); else notFound(name);
+}
+showTable(rows, 'Bills');
+print(rows.length - 1);
+```"""
 
 
 @unittest.skipUnless(APP and sys.platform == 'darwin', 'needs ZERODRAM_APP, on a Mac')
@@ -441,6 +491,50 @@ class App(unittest.TestCase):
         self.assertIn('The user still waits for an Excel file', file['asked'][1][2])
         self.assertNotIn('waits', file['asked'][2][4])
         self.assertEqual((file['files'], file['cards'], file['last']), ([[], [], ['t.txt', 't.xlsx']], ['t.txt', 't.xlsx'], 'Here it is.'))
+
+    def test_programs_for_many_texts(self):
+        """A program goes through every file as a whole, also through those of an archive. The tables that it shows are for the user."""
+        box = io.BytesIO()
+        with zipfile.ZipFile(box, 'w') as z:
+            z.writestr('bills/two.txt', BILL.format(2, 'Miller', '27.50'))
+            z.writestr('bills/three.txt', BILL.format(3, 'Benz', '1,000.00') + 'Nothing else.')
+            z.writestr('list.csv', 'Day,Sum\n1,5\n2,7\n')
+        got = self.script(GO % (json.dumps(base64.b64encode(box.getvalue()).decode()), json.dumps(BILL.format(1, 'Rossi', '1,129.48')), json.dumps(MANY)))
+        for name in MANY:
+            if name not in ('crowd', 'tables'):
+                self.assertFalse(got[name].get('error'), (name, got[name]))
+        names, pages = got['names']['output'].split('\n')
+        self.assertEqual((sorted(json.loads(names)), json.loads(pages)), (['bills/three.txt', 'bills/two.txt', 'list.csv', 'one.txt'], [1] * 4))
+        self.assertEqual(got['sums']['output'], '3 2156.98')
+        self.assertEqual([(t['title'], sorted(t['rows'][1:])) for t in got['sums']['tables']], [('Bills', [['bills/three.txt', 1000], ['bills/two.txt', 27.5], ['one.txt', 1129.48]])])
+        self.assertEqual(got['cells']['output'], '3 [1,5]')
+        self.assertEqual(json.loads(got['numbers']['output'])[:6], [1129.48, 1129.48, 27.5, -3.5, 1200, 12])
+        self.assertIsNone(json.loads(got['numbers']['output'])[6])
+        first = got['tables']['tables'][0]
+        self.assertEqual((first['title'], first['rows'][0], len(first['rows']), 'showTable' in got['tables']['error']), ('First', ['a', 'b'], 3, True))
+        self.assertLessEqual(len(got['crowd'][1]), 8)
+        self.assertEqual(got['shown'][:2], [60, 100])
+        self.assertIn('Bills', got['shown'][2])
+
+    def test_program_that_misses_files(self):
+        """If a program has found nothing in many of the files, the model is told how it is written there, and corrects it."""
+        bills = [[f'{i}.txt', BILL.format(i, f'Client {i}', f'{i}.50') if i % 2 else BILL.format(i, f'Client {i}', f'{i}.50').replace('Customer: ', 'Customer\n')] for i in range(1, 9)]
+        told = lambda *answers, files=bills: self.script(LINES % (json.dumps(answers), json.dumps(files), json.dumps('Make a table with the customer and the total of all these bills')))
+        got = told(MISS % r'/Customer: (.+)/', MISS % r'/Customer:?\s+(.+)/', 'There are 8.')
+        first, second = [n[2] for n in got['path'] if n[2]]
+        self.assertEqual((first['output'], first['lost'], first['tables'], second['output'], second['lost']), ('4', ['2.txt', '4.txt', '6.txt', '8.txt'], [], '8', []))
+        self.assertEqual([len(t) for t in got['tables']], [8])  # only the one that has all
+        self.assertRegex(got['asked'][1], r'(?s)nothing in 4 of the files.*readText\("2.txt"\) begins with "Bill No. 2\\nCustomer\\nClient 2.*\n/Customer: \(\.\+\)/ finds nothing there, because it says "Customer\\nClient 2\\n')
+        self.assertNotIn('/to pay', got['asked'][1])
+        self.assertIn('all rows, so do not write it once more: "Bills", 8 rows', got['asked'][2])
+        # A few may be something else. Then what has been found is shown, and the answer says it.
+        got = told(MISS % r'/Customer: (.+)/', 'There are 7, and a letter.', files=[b for b in bills if int(b[0][0]) % 2] + [['x.txt', 'Dear Ann, thank you.\n']] + [[f'{i}.txt', BILL.format(i, f'Client {i}', '1.00')] for i in range(10, 14)])
+        self.assertEqual([len(t) for t in got['tables']], [8])
+        self.assertRegex(got['asked'][1], '(?s)Tell the user in a few words that nothing was found in x.txt\\.\n\nIf all that is needed for "Make a table')
+        # Nor is it asked for more than two corrections.
+        again = MISS % r'/Customer: (.+)/'
+        got = told(again, again, again, 'There are 4.')
+        self.assertEqual([('Now write the program again' in a, 'If it is there, write the program again' in a) for a in got['asked'][1:4]], [(True, False), (True, False), (False, True)])
 
     def test_internet(self):
         with tempfile.TemporaryDirectory() as d:

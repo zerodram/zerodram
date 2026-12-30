@@ -168,6 +168,8 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .code.ran summary::-webkit-details-marker { display: none; } .code.ran summary svg.i { width: 16px; height: 16px; } .code.ran[open] { background: var(--box); }
 .print { border-top: 1px solid var(--line); padding: 8px 14px 12px; font: 13px/1.6 var(--mono); } .print p { margin: 0 0 4px; font-family: var(--sans); } .print pre { padding: 0; white-space: pre-wrap; max-height: 320px; overflow-y: auto; }
 .printed .outcome { padding: 0 14px 12px; margin: 0; } .outcome { margin: .9em 0; } .outcome:empty { display: none; }
+.grid { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; } .grid figcaption { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; border-bottom: 1px solid var(--line); font: 14px var(--sans); }
+.grid .scroll { margin: 0; padding: 0 14px; max-height: 460px; overflow: auto; } .grid table { width: 100%; } .grid th { position: sticky; top: 0; background: var(--board); } .grid .num { text-align: right; white-space: nowrap; } .grid > .link { margin: 6px 14px 9px; }
 .chart { position: relative; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; } .chart img { display: block; width: 100%; max-width: 680px; margin: 0 auto; }
 .chart .icon { position: absolute; top: 6px; right: 6px; color: #6b665a; background: #ffffffd0; opacity: 0; transition: opacity .15s; } .chart:hover .icon, .chart .icon:focus-visible { opacity: 1; }
 .m.assistant .files { justify-content: flex-start; margin: 12px 0 6px; } .file.made { min-width: 210px; padding-right: 12px; } .file.made svg.i:last-child { color: var(--accent); }
@@ -462,7 +464,7 @@ const WORDS = {
     coolhint: 'The computer stays cool and quiet. The answers are the same and take longer.',
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
-    code: 'Run programs: the model calculates instead of guessing. By itself only for tables and charts', programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
+    code: 'Run programs: the model calculates instead of guessing. By itself only for tables and charts', programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
     saveas: 'Save as', savefile: 'Save the file', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
   it: {
@@ -552,7 +554,7 @@ const WORDS = {
     coolhint: 'Il computer resta fresco e silenzioso. Le risposte sono le stesse, ma arrivano più lente.',
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
-    code: 'Esegue programmi: il modello calcola invece di tirare a indovinare. Da solo soltanto per tabelle e grafici', programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
+    code: 'Esegue programmi: il modello calcola invece di tirare a indovinare. Da solo soltanto per tabelle e grafici', programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
     saveas: 'Salva come', savefile: 'Salva il file', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
 };
@@ -1516,8 +1518,8 @@ const stretch = (list, most) => { // the first ones, together at most so many to
   return list.slice(0, i === list.length ? i : end || Math.max(1, i));
 };
 const question = (x, up, text, own, parts) => {
-  const {code, must} = codes(x, up, text, own), kind = wished(text), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants); // wants: a table that the program itself makes
-  return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(wants && {wants}), ...(order && {order})};
+  const {code, must, reads} = codes(x, up, text, own), kind = wished(text), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en')); // wants: a table that the program itself makes
+  return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
 const asked = (x, up, text, own, parts) => ({text, ...(own.length && {files: own}), ...(parts?.length && {parts}), ...((own.length || rest(x, up).brief || books(x, up).length) && {seek: true}), ...(settings.web && text && !engine?.fixed && {web: true})}); // a message of the user
 const old = (x, up) => { // the messages that the model does not see any more, and which passages of them it has got back
@@ -1665,7 +1667,7 @@ async function seek(x, n, signal) { // what else of the files and of the old mes
     if (most > 200 && !satisfied(all, n.text, have, parts, more)) parts.push(...(await extracts(all, n.text + more, most, {later: !own.length, given: have})).map(p => ({...p, best: true})));
   }
   if (!aim && !n.portion && endless(all) && left <= room) parts.push(...await again(all, n.text + await synonyms(x, n, all, 2, signal), parts));
-  if (eyes() && (depicts(n.text) || own.some(scant))) await leaf(x, n, parts, signal);
+  if (eyes() && (depicts(n.text) || own.length <= SHEETS && own.some(scant)) && !n.reads) await leaf(x, n, parts, signal);
   parts.push(...await recall(gone, n.text, few, back));
   const now = seen(x, n.up, parts);
   for (const f of own) if (unread([f], now).length || sections(f).length < f.pages) for (const p of parts) if (p.file === f) p.partial = true;
@@ -1780,11 +1782,11 @@ function equation(list) {
 const elements = text => blocks(text.split('\n')).map(x => x[1]());
 const cellsof = table => [...table.rows].map(r => [...r.cells]);
 const worded = x => [...x.childNodes].map(c => c.nodeType === 3 ? c.data : c.localName === 'br' ? '\n' : worded(c)).join('');
-const tongue = text => { // the language of a text
+const tongue = (text, other = LANG) => { // the language of a text
   const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.split(' ').includes(w)).length, k]).sort((a, b) => b[0] - a[0]);
-  return often[0][0] ? often[0][1] : LANG;
+  return often[0][0] ? often[0][1] : other;
 };
-const COUNTRIES = {en: 'US', it: 'IT', fr: 'FR', de: 'DE', es: 'ES', pt: 'BR'};
+const COUNTRIES = {en: 'US', it: 'IT', fr: 'FR', de: 'DE', es: 'ES', pt: 'BR'}, LANGUAGES = {en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', pt: 'Portuguese'};
 const american = () => /-(US|CA|MX|PH)$/.test(navigator.language); // where paper has another size
 // How wide the columns of a table are, together 1.
 const widths = rows => {
@@ -2225,7 +2227,25 @@ print(names, rows.length);
 \`\`\`
 
 The program is JavaScript. It runs at once, you get what it prints, and then you write the answer with these numbers. Never write results that no program has printed. For other questions just answer.
-There are print(x); fileNames, the names of the attached files; readText(name); readRows(name, sheet), all rows of a table, in which numbers are numbers already; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf. There is no network, no other library and no Python.`;
+There are print(x); fileNames, the names of the attached files; readText(name); readPages(name), the texts of its pages; readRows(name, sheet), all rows of a table, in which numbers are numbers already; toNumber('1.234,50'); showTable(rows, title), which shows the user a table, so you need not write it; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf. There is no network, no other library and no Python.`;
+// Forms and long texts: a program reads all of them, the model only passages.
+const READS = `A program can read the attached files as a whole, also what you have not seen of them. For this question begin with one that goes through all of them and takes what is needed with regular expressions. They have to fit how it is written there, and small differences. Keep it short, without comments. For example, if date and total are wanted:
+
+\`\`\`run
+const rows = [['Date', 'Total', 'File']];
+for (const name of fileNames) {
+  const text = readText(name), date = /Date:\\s*(\\S+)/.exec(text), total = /Total\\D*([\\d.,]+)/.exec(text);
+  if (date && total) rows.push([date[1], toNumber(total[1]), name]);
+  else notFound(name);
+}
+showTable(rows, 'Invoices');
+print(rows.length - 1, 'files, together', rows.slice(1).reduce((n, r) => n + r[1], 0));
+\`\`\`
+
+Print all that the answer needs, also sums for every name, the largest ones and so on, if they are asked for. Call notFound(name) for every file in which something is not where you expect it, then you see how it is written there.`;
+// What a program gets: the files, and those in an archive one by one, with their pages and sheets.
+const leaves = text => /^\[(?:page|sheet) [^\]\n]{1,80}\]\n/.test(text) ? text.split(/\n\n(?=\[(?:page|sheet) [^\]\n]{1,80}\]\n)/).map(s => [s.slice(1, s.indexOf(']')), s.slice(s.indexOf('\n') + 1)]) : [['', text]];
+const unboxed = files => files.flatMap(f => f.files ? f.list.slice(1).filter(Boolean).map(([name, text]) => ({name, list: leaves(text)})) : [{name: f.name, list: f.list.filter(Boolean)}]);
 function rowsof(f, sheet, most = 1 / 0) { // the rows of a table. Numbers are numbers, everything else is what the model has seen. Programs use this, too
   const sheets = f.list.filter(p => p?.[0].startsWith('sheet ')), named = ([title]) => title.slice(6), wanted = String(sheet ?? '').toLowerCase();
   if (sheets.length) {
@@ -2248,13 +2268,15 @@ function rowsof(f, sheet, most = 1 / 0) { // the rows of a table. Numbers are nu
   return figured(rows, mark === ';').map((r, i) => r.map((x, k) => typeof x !== 'object' ? x : /[dy%]/.test(x.as) ? rows[i][k] : x.v));
 }
 function apart() { // this is what runs there, together with NUMERAL, figured and rowsof
-  const made = [], shows = [], sizes = {out: 2e5, made: 5e7};
+  const made = [], shows = [], tables = [], lost = new Set(), sizes = {out: 2e5, made: 5e7};
   let out = '';
   const flat = v => JSON.stringify(v, (k, w) => typeof w === 'number' ? +w.toPrecision(12) : typeof w === 'bigint' ? String(w) : w instanceof Map || w instanceof Set ? [...w] : w);
   const say = x => typeof x === 'string' ? x : typeof x === 'number' ? String(+x.toPrecision(15)) : typeof x !== 'object' || !x || x instanceof Error ? String(x) : x instanceof Date ? isNaN(x) ? 'Invalid Date' : x.toISOString() :
     (Array.isArray(x) || x instanceof Set || x instanceof Map) && [...x].some(v => v && typeof v === 'object') && (flat(x)?.length > 100) ? '[\n' + [...x].map(v => '  ' + flat(v)).join(',\n') + '\n]' : flat(x);
   const print = (...x) => void (out.length < sizes.out && (out += x.map(say).join(' ') + '\n'));
-  onmessage = async ({data: {code, files}}) => {
+  const cell = v => typeof v === 'number' || typeof v === 'boolean' ? v : v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : v === null || v === undefined ? '' : typeof v === 'object' ? flat(v) : String(v);
+  const rows = list => list.length && list.every(r => r && typeof r === 'object' && !Array.isArray(r)) ? (keys => [keys, ...list.map(r => keys.map(k => cell(r[k])))])([...new Set(list.flatMap(Object.keys))]) : list.map(r => (Array.isArray(r) ? r : [r]).map(cell));
+  onmessage = async ({data: {code, files, comma}}) => {
     const find = name => {
       const s = String(name ?? files[0]?.name ?? '').toLowerCase().trim(), f = files.find(f => f.name.toLowerCase() === s) || files.find(f => s && f.name.toLowerCase().includes(s)) || (files.length === 1 && files[0]);
       if (!f) throw new Error(files.length ? `there is no file "${name}", only ${files.map(f => `"${f.name}"`).join(', ')}` : 'no file is attached');
@@ -2263,13 +2285,26 @@ function apart() { // this is what runs there, together with NUMERAL, figured an
     Object.assign(self, {
       print, alert: print, console: Object.fromEntries(['log', 'info', 'warn', 'error', 'debug', 'table', 'dir'].map(n => [n, print])), fileNames: files.map(f => f.name),
       readText: name => find(name).list.map(([title, s]) => s).join('\n\n'),
+      readPages: name => find(name).list.map(([title, s]) => s),
       readRows: (name, sheet) => rowsof(find(name), sheet),
+      toNumber(x) { // as somebody writes it
+        if (typeof x === 'number') return x;
+        const m = /([-+−]?)[^\d\-−]*(\d[\d.,'’\u00a0\u202f ]*)/.exec(String(x ?? '')), s = m?.[2].replace(/['’\u00a0\u202f ]/g, '').replace(/[.,]+$/, ''), last = s?.match(/[.,](?=[^.,]*$)/)?.[0];
+        if (!m) return NaN;
+        const parts = last ? s.split(last) : [s], thousands = !last || parts.length > 2 || !/[.,]/.test(parts[0]) && parts[0].length < 4 && parts[0] !== '0' && parts[1].length === 3 && (last === ',' || comma);
+        return +(thousands ? s.replace(/[.,]/g, '') : parts[0].replace(/[.,]/g, '') + '.' + parts[1]) * (/[-−]/.test(m[1]) ? -1 : 1);
+      },
+      showTable(content, title) {
+        if (Array.isArray(title)) [content, title] = [title, content];
+        if (!Array.isArray(content)) throw new Error('showTable needs rows: [[name, …], [value, …], …]');
+        content = rows(content);
+        if (tables.length > 7 || (sizes.made -= flat(content).length) < 0) throw new Error('these tables are too large, or there are too many of them');
+        tables.push({title: String(title ?? ''), rows: content});
+      },
       saveFile(name, content) {
         if (content instanceof Blob) content = new FileReaderSync().readAsArrayBuffer(content);
         if (content instanceof ArrayBuffer) content = new Uint8Array(content);
         if (ArrayBuffer.isView(content)) content = new Uint8Array(content.buffer, content.byteOffset, content.byteLength).slice();
-        const cell = v => typeof v === 'number' || typeof v === 'boolean' ? v : v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : v === null || v === undefined ? '' : typeof v === 'object' ? flat(v) : String(v);
-        const rows = list => list.length && list.every(r => r && typeof r === 'object' && !Array.isArray(r)) ? (keys => [keys, ...list.map(r => keys.map(k => cell(r[k])))])([...new Set(list.flatMap(Object.keys))]) : list.map(r => (Array.isArray(r) ? r : [r]).map(cell));
         if (Array.isArray(content)) content = rows(content);
         else if (content && typeof content === 'object' && !(content instanceof Uint8Array)) content = Object.values(content).every(Array.isArray) ? Object.fromEntries(Object.entries(content).map(([k, v]) => [k, rows(v)])) : JSON.stringify(content, null, 2);
         else if (!(content instanceof Uint8Array)) content = String(content ?? '');
@@ -2279,20 +2314,51 @@ function apart() { // this is what runs there, together with NUMERAL, figured an
       showChart(x) {
         if (shows.length < 12) shows.push(JSON.parse(JSON.stringify(x)));
       },
+      notFound: (...names) => void names.flat().forEach(name => lost.add(String(name))),
     });
     for (const n of ['replace', 'replaceAll', 'trim', 'split', 'includes', 'startsWith', 'endsWith']) Number.prototype[n] ||= function (...x) { return String(this)[n](...x); }; // many programs expect texts
     const start = performance.now(), later = Object.getPrototypeOf(async () => {}).constructor;
     let error, value;
-    try {
-      value = /\bawait\b|^\s*return\b/m.test(code) ? await new later(code)() : (0, eval)(code);
-      if (value instanceof Promise) value = await value;
+    const go = async () => {
+      let v = /\bawait\b|^\s*return\b/m.test(code) ? await new later(code)() : (0, eval)(code);
+      if (v instanceof Promise) v = await v;
       await new Promise(done => setTimeout(done)); // what it has put off
+      return v;
+    };
+    try {
+      value = await go();
     } catch (e) {
       const line = e?.line ?? /(?:<anonymous>|eval)[^\n]*?:(\d+)(?::\d+)?\)?(?:\n|$)/.exec(e?.stack || '')?.[1];
       error = `${e?.name || 'Error'}: ${e?.message ?? e}${line && e?.name !== 'SyntaxError' ? ` (line ${line})` : ''}`;
     }
-    if (!out && !error && !made.length && !shows.length && value !== undefined && typeof value !== 'function') print(value);
-    postMessage({output: out, error, files: made, charts: shows, ms: Math.round(performance.now() - start)});
+    if (!out && !error && !made.length && !shows.length && !tables.length && value !== undefined && typeof value !== 'function') print(value);
+    const more = lost.size > 0 && !error && performance.now() - start < 1500;
+    postMessage({output: out, error, files: made, charts: shows, tables, lost: [...lost], more, ms: Math.round(performance.now() - start)});
+    if (more) { // once more, to see which patterns find nothing in the first of those files, and what it says where they begin to fit
+      const [first] = lost, {readText, readPages} = self, exec = RegExp.prototype.exec, failed = [];
+      let at = null, tried = new Map();
+      const from = read => name => (at = find(name).name, tried = new Map(), read(name));
+      const near = ({source, flags}, text) => {
+        for (let n = source.length; n > 3; n--) {
+          let m = null;
+          try {
+            m = exec.call(new RegExp(source.slice(0, n), flags.replace(/[gy]/g, '')), text);
+          } catch {}
+          if (m && /[^]*\p{L}{3}/u.test(m[0])) return text.slice(m.index, m.index + m[0].length + 30);
+        }
+      };
+      Object.assign(self, {print() {}, showTable() {}, showChart() {}, saveFile() {}, readText: from(readText), readPages: from(readPages), notFound(name) {
+        if (String(name) === first && at === first && !failed.length) for (const [pattern, [text, done, r]] of tried) if (!done) failed.push([pattern, near(r, text) ?? '']);
+      }});
+      RegExp.prototype.exec = function (s) {
+        const r = exec.call(this, s);
+        if (at === first && tried.size < 12) tried.set(String(this), [String(s).slice(0, 1e5), !!(r || tried.get(String(this))?.[1]), this]);
+        return r;
+      };
+      await go().catch(() => {});
+      RegExp.prototype.exec = exec;
+      postMessage({failed});
+    }
   };
 }
 const shuttle = () => `<scr${'ipt'}>const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(`const NUMERAL = ${NUMERAL};\n${figured}\n${rowsof}\n(${apart})();`).replace(/</g, '\\u003c')}], {type: 'text/javascript'})));
@@ -2300,7 +2366,13 @@ w.onmessage = m => parent.postMessage(m.data, '*');
 w.onerror = m => parent.postMessage({error: m.message || 'the program could not begin'}, '*');
 onmessage = e => e.source === parent && w.postMessage(e.data);
 parent.postMessage('ready', '*');</scr` + 'ipt>';
-const execute = (code, files = [], signal) => new Promise((done, stopped) => { // -> {output, error, files, charts, ms}
+// The files in which a program has not found what it looked for. Some print them instead of calling notFound.
+const LOST = /(?<!\p{L})(?:missing|(?:not|nothing) found|no match|skipped|failed|mancant\p{L}*|non trovat\p{L}*|saltat\p{L}*)(?!\p{L})[^\n]*/giu;
+const unmatched = (output, told, names) => {
+  const said = (output.match(LOST) || []).join('\n');
+  return names.filter(name => told.includes(name) || said.includes(name));
+};
+const execute = (code, files = [], signal) => new Promise((done, stopped) => { // -> {output, error, files, charts, tables, lost, failed, ms}
   const box = h('iframe', {src: '/view', sandbox: 'allow-scripts', hidden: true, title: t('programs')});
   const end = (r, fail) => {
     removeEventListener('message', hear);
@@ -2308,7 +2380,8 @@ const execute = (code, files = [], signal) => new Promise((done, stopped) => { /
     clearTimeout(late);
     box.remove(); // the thread ends with it
     if (fail) return stopped(fail);
-    let {output = '', error, files: all, charts, ms} = r || {}; // it can be anything
+    let {output = '', error, files: all, charts, tables, lost, failed, ms} = {...r, ...hints}; // it can be anything
+    tables = (Array.isArray(tables) ? tables : []).slice(0, 8).map(x => ({title: String(x?.title ?? '').slice(0, 200), rows: (Array.isArray(x?.rows) ? x.rows : []).map(r => (Array.isArray(r) ? r : [r]).map(v => typeof v === 'number' || typeof v === 'boolean' ? v : String(v ?? '')))})).filter(x => x.rows.length && x.rows[0].length);
     charts = (Array.isArray(charts) ? charts : []).flatMap(c => {
       try {
         return [plot(c)];
@@ -2317,14 +2390,17 @@ const execute = (code, files = [], signal) => new Promise((done, stopped) => { /
         return [];
       }
     });
-    done({output: String(output).trimEnd(), ...(error && {error: String(error).slice(0, 1000)}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? ''})), charts, ms: +ms || 0});
+    done({output: String(output).trimEnd(), ...(error && {error: String(error).slice(0, 1000)}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? ''})), charts, tables, lost: unmatched(String(output), Array.isArray(lost) ? lost : [], unboxed(files).map(f => f.name)), failed: (Array.isArray(failed) ? failed : []).slice(0, 12).map(x => [0, 1].map(i => String(x?.[i] ?? '').slice(0, 200))), ms: +ms || 0});
   };
+  let hints = null, result = null;
   const hear = e => {
     if (e.source !== box.contentWindow) return;
-    if (e.data !== 'ready') return end(e.data);
+    if (result) return (hints = {failed: e.data?.failed}, end(result));
+    if (e.data !== 'ready' && !e.data?.more) return end(e.data);
     clearTimeout(late);
+    if (e.data !== 'ready') return (result = e.data, late = setTimeout(() => end(result), 1000));
     late = setTimeout(() => end({error: `the program was stopped after ${PATIENCE} seconds`}), PATIENCE * 1000);
-    box.contentWindow.postMessage({code, files: files.map(f => ({name: f.name, list: f.list.filter(Boolean)}))}, '*');
+    box.contentWindow.postMessage({code, files: unboxed(files), comma: LANG !== 'en' && !american()}, '*');
   };
   const halt = () => end(null, new DOMException('stopped', 'AbortError'));
   let late = setTimeout(() => end({error: 'the program could not begin'}), 5000);
@@ -2337,27 +2413,66 @@ const execute = (code, files = [], signal) => new Promise((done, stopped) => { /
   document.body.append(box);
 });
 const middle = (s, most) => s.length <= most ? s : `${s.slice(0, most / 2)}\n… (${s.length - most} letters are left out here) …\n${s.slice(-most / 2)}`;
-const report = (r, last, wants) => [r.error && `The program stopped with an error: ${r.error}. The language is JavaScript.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && 'It printed nothing. Only what you give to print(...) comes here.',
-  r.files.length > 0 && `The user has got ${r.files.map(f => f.name).join(', ')}.`, r.charts.length > 0 && 'The user sees the chart.', last ? 'No more programs can run for this question. Finish the answer with what you know now.' : wants ? `The user still waits for ${ORDERS[wants][0]}: make it now with a \`\`\`run block that calls saveFile.` : r.error ? 'Correct it with another ```run block, or answer without it.' : 'Go on with your answer.',
-  'The user does not see this message. Use the language of the question, say what matters, and do not repeat what you have written already.'].filter(Boolean).join('\n\n');
-const TABLE = /\.(xlsx?|xlsm|csv|tsv|ods|numbers)$/i, tabular = f => TABLE.test(f.name) || f.list?.some(p => p?.[0]?.startsWith('sheet '));
+const misses = failed => { // those that nearly fit say the most
+  const near = failed.filter(x => x[1]).slice(0, 4);
+  return near.length ? near.map(([pattern, text]) => `\n${pattern} finds nothing there, because it says ${JSON.stringify(text)}`).join('') : failed.length ? `\nThese find nothing there: ${failed.slice(0, 4).map(x => x[0]).join('  ')}` : '';
+};
+// What the model is told about it. lost: how one of the files is written in which the program has found nothing. lang: the language of the question.
+const report = (r, {last, wants, papered, lost, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is JavaScript.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
+  r.files.length > 0 && `The user has got ${r.files.map(f => f.name).join(', ')}.`, r.charts.length > 0 && 'The user sees the chart.', !lost?.must && r.tables.map(x => `${papered ? 'This table comes at the end of the document' : 'The user sees this table with all rows'}, so do not write it once more: ${JSON.stringify(x.title || x.rows[0])}, ${x.rows.length - 1} rows.`).join('\n\n'),
+  lost && `It has found nothing in ${r.lost.length} of the files, because it is written there in another way${lost.must ? ', so the result is not complete, and the user has not got it' : ', or because it is not there'}. ${lost.text}${misses(r.failed || [])}`,
+  !lost && r.lost?.length > 0 && `Tell the user in a few words that nothing was found in ${r.lost.slice(0, 5).join(', ')}${r.lost.length > 5 ? ` and ${r.lost.length - 5} other files` : ''}.`,
+  last ? 'No more programs can run for this question. Finish the answer with what you know now.' : lost ? `${lost.must ? 'Now write' : 'If it is there, write'} the program again so that it goes through all files and finds both ways of writing.${lost.must ? '' : ' If not, go on with your answer.'}` : wants ? `The user still waits for ${ORDERS[wants][0]}: make it now with a \`\`\`run block that calls saveFile.` : r.error ? 'Correct it with another ```run block, or answer without it.' : asked ? `If all that is needed for ${JSON.stringify(asked)} has been printed, write the answer now. If a number or a name is missing, do not guess: begin with another complete \`\`\`run block that prints it. It knows nothing of the earlier ones.` : 'Go on with your answer.',
+  `The user does not see this message. ${lang ? `Write in ${lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].filter(Boolean).join('\n\n');
+const TABLE = /\.(xlsx?|xlsm|csv|tsv|ods|numbers)$/i, tabular = f => TABLE.test(f.name) || f.list?.some(p => p && (p[0].startsWith('sheet ') || f.files && TABLE.test(p[0])));
 const PLOT = /\b(grafic[oi](?: a (?:barre|linee|torta|dispersione))?|istogramm[ai]|diagramm[ai] a (?:barre|torta|linee)|charts?|plots?|histograms?|bar graph|line graph|scatter)\b/i;
 const EXECUTE = /\b(?:esegu\w*|fa(?:i|llo|lla) girare|run|execute)\b.{0,40}\b(?:codice|programma|script|code|program|it|lo|questo|this)\b|\b(?:us(?:a|ando|are)|con|tramite|using|with|use) (?:un |il |del |a |the |some )?(?:codice|programma|code|program|script)(?=\s*(?:$|[.,;:!?)]|(?:per|to|e|and) (?:calc|comp|cont|count)))/i;
 const NUMBERS = /(?<!\p{L})(?:quant[oaie]|total\p{L}*|somm\p{L}*|medi[ae]|median\p{L}*|massim\p{L}*|minim\p{L}*|max|min|percent\p{L}*|cont(?:a|ami|are|eggi\p{L}*)|calcol\p{L}*|confront\p{L}*|differenz\p{L}*|andament\p{L}*|variazion\p{L}*|deviazion\p{L}*|varianz\p{L}*|correl\p{L}*|più|meno|maggior\p{L}*|minor\p{L}*|classific\p{L}*|ordina\p{L}*|raggrupp\p{L}*|filtr\p{L}*|per (?:ogni|ciascun\p{L}*|mese|anno|settimana|giorno|categoria|regione)|how (?:much|many)|sum|average|mean|count|calculat\p{L}*|comput\p{L}*|compar\p{L}*|trend\p{L}*|deviation|varianc\p{L}*|most|least|highest|lowest|top \d+|sort\p{L}*|rank\p{L}*|group|filter|(?:per|by) (?:month|year|week|day|category|region))(?!\p{L})/iu;
-const plots = text => PLOT.test(text) && (new RegExp(MAKE, 'i').test(text) || /\b(?:mostra\w*|disegna\w*|visualizza\w*|show|draw|plot)\b/i.test(text));
+// The same for texts, however long and many they are. How often something is there, and on which pages:
+const COUNTS = /(?<!\p{L})(?:quante volte(?! (?:al|alla|a|all|per|devo|deve|bisogna|posso|va|vanno)\b)|quante (?:parole|righe|pagine)|(?:in|a|su) (?:quali|quale|che) pagin[ae]|cont(?:a|ami|are) (?:le|i|gli|l|quant\p{L}*|tutt\p{L}*|il numero)|how many (?:times(?! (?:a|per|should|do i|must)\b)|words|lines|pages)|(?:on )?(?:which|what) pages?|count (?:the|all|how))(?!\p{L})/iu;
+// what amounts make together, if there are some:
+const SUMS = /(?<!\p{L})(?:somm(?:a|e|are|ami|iamo|ando)|total[ei]|complessiv\p{L}*|in tutto|in media|medi[ae] (?:d\p{L}{1,4}|tra|fra|per)|quant[oaie] (?:ho|abbiamo|ha|hanno|si [eè]|è stat[oa]) (?:spes|pagat|incassat|guadagnat|ricevut|fatturat|vers|costat)\p{L}*|sum|totals?|altogether|(?:on )?average|add up|how much (?:did|have|has|was|were))(?!\p{L})/iu;
+// which of many files, and those with the same form in a table:
+const ACROSS = /(?<!\p{L})(?:(?:quali|quant[ie]|in che) (?:file|document[oi]|fattur[ae]|scontrin[oi]|ricevut[ae]|contratt[oi]|letter[ae]|e-?mail|verbal[ie]|cedolin[oi]|bust[ae] paga|ordin[ei]|preventiv[oi])|(?:which|how many) (?:of (?:the|these) )?(?:files|documents|invoices|receipts|contracts|letters|e-?mails|orders|payslips))(?!\p{L})/iu;
+const ALIKE = /(?<!\p{L})(?:tabell\p{L}*|elenc\p{L}*|lista\p{L}*|table|list|ogni|ciascun\p{L}*|tutt[ie]|each|every|all|(?:più|meno) \p{L}+|maggior\p{L}*|minor\p{L}*|highest|lowest|largest|smallest|cheapest|latest|earliest|longest|shortest|most|least|ordin\p{L}*|sort\p{L}*|confront\p{L}*|compar\p{L}*)(?!\p{L})/iu;
+const alike = texts => { // forms, such as invoices, have a good part of their words in common
+  const some = texts.filter((_, i) => i % Math.ceil(texts.length / 24) === 0).map(f => new Set(spelled(f.list.map(x => x[1]).join('\n').slice(0, 3000)))), count = new Map();
+  for (const s of some) for (const w of s) count.set(w, (count.get(w) || 0) + 1);
+  return some.reduce((n, s) => n + [...s].filter(w => count.get(w) > .7 * some.length).length / (s.size || 1), 0) / some.length > .35;
+};
+const akin = texts => { // -> does another text have at least a fifth of the words that most of them have?
+  const some = texts.filter((_, i) => i % Math.ceil(texts.length / 24) === 0).map(f => new Set(spelled(f.list.map(x => x[1]).join('\n').slice(0, 3000)))), count = new Map();
+  for (const s of some) for (const w of s) count.set(w, (count.get(w) || 0) + 1);
+  const usual = [...count].filter(([w, n]) => n > .6 * some.length && /\p{L}{3}/u.test(w)).map(x => x[0]);
+  return f => {
+    const own = new Set(spelled(f.list.map(x => x[1]).join('\n').slice(0, 5000)));
+    return !usual.length || usual.filter(w => own.has(w)).length >= .2 * usual.length;
+  };
+};
+const amounts = texts => { // how many of them, up to 20
+  let n = 0;
+  for (const f of texts) for (const [, s] of f.list) if ((n += (s.slice(0, 2e5).match(/\d[.,]\d\d(?!\d)/g) || []).length) > 19) return 20;
+  return n;
+};
+const throughout = (files, text) => { // must a program go through these files?
+  const texts = wish(text) ? [] : unboxed(files.filter(f => !tabular(f))).filter(f => f.list.some(([, s]) => s.trim())), many = texts.length > 2;
+  return texts.length > 0 && (COUNTS.test(text) || SUMS.test(text) && amounts(texts) > (many ? 2 : 11) || many && (ACROSS.test(text) || (ALIKE.test(text) || /xlsx|csv/.test(wished(text))) && alike(texts)));
+};
+const plots = text => PLOT.test(text) && (new RegExp(MAKE, 'i').test(text) || /\b(?:mostra\w*|disegna\w*|visualizza\w*|show|draw|plot)\b/i.test(text) && !/\b(?:pag(?:ina)?|page|fig(?:ura|ure)?|slide)\b\.? ?\d/i.test(text)); // not one that is on a page already
 // Can the model run programs for this question, and must it begin with one? Else some of them invent the numbers.
 const codes = (x, up, text, own) => {
   if (!engine?.model) return {};
-  const table = [...own, ...books(x, up)].some(tabular), must = plots(text) || EXECUTE.test(text) || table && NUMBERS.test(text);
-  return {code: must || table || settings.code, must};
+  const all = [...new Set([...books(x, up), ...own])], table = all.some(tabular), reads = !!text && throughout(own.length ? own : all, text), must = plots(text) || EXECUTE.test(text) || table && NUMBERS.test(text) || reads;
+  return {code: must || table || settings.code, must, reads};
 };
 const shape = f => { // what a program gets
   const names = f.list.filter(p => p?.[0].startsWith('sheet ')).map(p => p[0].slice(6)), text = x => JSON.stringify(rowsof(f, x, 200).slice(0, 3)).slice(0, 700);
   return names.length > 1 ? `The sheets of ${JSON.stringify(f.name)} are ${names.slice(0, 20).map(n => JSON.stringify(n)).join(', ')}. ` + names.slice(0, 3).map(n => `readRows(${JSON.stringify(f.name)}, ${JSON.stringify(n)}) begins with ${text(n)}.`).join(' ') : `readRows(${JSON.stringify(f.name)}) begins with ${text()}.`;
 };
-const noted = (x, up, own, make, code, wants) => {
-  const way = rest(x, up).way, told = way.some(o => o.order?.includes('```run')), tables = (told ? own : [...new Set([...books(x, up), ...own])]).filter(f => tabular(f) && f.list?.some(Boolean));
-  return [make && MADE.replace(/\{(\d)\}/g, (_, i) => ORDERS[make][i]), code && !told && TOOLS, code && tables.slice(0, 4).map(shape).join('\n'), wants && `The user wants ${ORDERS[wants][0]}: the program has to give it with saveFile.`].filter(Boolean).join('\n\n');
+const beginning = f => `readText(${JSON.stringify(f.name)}) begins with ${JSON.stringify(f.list.map(x => x[1]).join('\n\n').slice(0, 600))}.`;
+const noted = (x, up, own, make, code, wants, reads) => { // reads: a program has to go through all files. The language of the question
+  const way = rest(x, up).way, told = way.some(o => o.order?.includes('```run')), all = unboxed(told && !reads ? own : [...new Set([...books(x, up), ...own])]), tables = all.filter(f => tabular(f) && f.list.length), texts = all.filter(f => !tabular(f) && f.list.some(([, s]) => s.trim()));
+  return [make && MADE.replace(/\{(\d)\}/g, (_, i) => ORDERS[make][i]), code && !told && TOOLS, code && tables.slice(0, 4).map(shape).join('\n'), reads && READS, reads && [all.length > 1 && `There are ${all.length} files.`, ...texts.slice(0, 2).map(beginning), reads !== 'en' && `Write titles and the names of columns in ${LANGUAGES[reads]}.`].filter(Boolean).join('\n'), wants && `The user wants ${ORDERS[wants][0]}: the program has to give it with saveFile.`].filter(Boolean).join('\n\n');
 };
 const pictured = c => { // a chart in the page
   const text = figure(c), img = h('img', {src: URL.createObjectURL(new Blob([text], {type: 'image/svg+xml'})), alt: c.title || t('chart')}), save = tool('save', t('savefile'), () => {
@@ -2367,7 +2482,23 @@ const pictured = c => { // a chart in the page
   });
   return h('figure', {class: 'chart'}, img, save);
 };
-const outcome = r => h('div', {class: 'outcome'}, r.charts.map(pictured), r.files.length > 0 && h('div', {class: 'files'}, r.files.map(f => parcel(f.name, f.content))));
+const SHOWN = 60; // rows of a table at first
+const COUNTED = /(?<!\p{L})(?:n|nr|num|numero|number|no|id|cod\p{L}*|code|ann[oi]|years?|cap|zip|tel\p{L}*|phone|pagin[ae]|pages?|righ[ae]|lines?|fattura|invoice)(?!\p{L})|[°#]/iu; // whole numbers that are names
+const tabled = ({title, rows: [head, ...rows]}) => { // a table that a program shows
+  const how = head.map((x, k) => {
+    const all = rows.map(r => r[k]).filter(v => v !== '' && v !== undefined), own = all.filter(v => typeof v === 'number' && Number.isFinite(v)), digits = Math.min(4, Math.max(0, ...own.map(v => String(+v.toFixed(4)).split('.')[1]?.length || 0)));
+    return own.length > .6 * all.length && {minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: digits || !COUNTED.test(x) ? 'always' : false};
+  });
+  const row = (kind, r) => h('tr', {}, head.map((_, k) => h(kind, {class: how[k] ? 'num' : ''}, typeof r[k] === 'number' && how[k] ? r[k].toLocaleString(LANG, how[k]) : String(r[k] ?? ''))));
+  const body = h('tbody', {}, rows.slice(0, SHOWN).map(r => row('td', r))), name = title || t('tab');
+  const more = rows.length > SHOWN && h('button', {type: 'button', class: 'link', onclick: () => {
+    body.append(...rows.slice(SHOWN, 5000).map(r => row('td', r)));
+    more.remove();
+  }}, t('morerows'));
+  return h('figure', {class: 'grid'}, h('figcaption', {}, h('b', {class: 'grow'}, name), h('span', {class: 'small num'}, t('rows', number(rows.length))), tool('save', t('savefile'), () => give(name + '.xlsx', [head, ...rows]))),
+    h('div', {class: 'text scroll'}, h('table', {}, h('thead', {}, row('th', head)), body)), more);
+};
+const outcome = r => h('div', {class: 'outcome'}, (r.tables || []).map(tabled), r.charts.map(pictured), r.files.length > 0 && h('div', {class: 'files'}, r.files.map(f => parcel(f.name, f.content))));
 
 // ------------------------------------------------------------------------------------------------------- the internet
 // Only when somebody turns it on. The model writes what to look for, and the passages of the pages that have most to do with the
@@ -2830,7 +2961,9 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
         own.abort();
         me.runs = true;
         paint(n);
-        n.ran = await execute(program[1], books(x, up.id), stop.signal);
+        const all = books(x, up.id);
+        await Promise.race([Promise.all(all.map(f => arriving.get(f)?.end)), new Promise((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason)))]); // it reads all pages
+        n.ran = await execute(program[1], all, stop.signal);
         me.runs = false;
         break;
       }
@@ -2861,8 +2994,12 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
 }
 
 function proceed(x, up, n) { // with what the program has printed
-  const at = x.at, count = chain(x, n).filter(o => o.ran).length, last = count >= TURNS, wants = !last && up.wants && !n.ran.files.some(f => ending(f.name) === up.wants) && up.wants;
-  answer(x, put(x, n.id, 'user', {hidden: true, text: report(n.ran, last, wants), ...(!last && {code: true}), ...(wants && {wants, must: count < 4}), ...(up.task && {task: up.task})}));
+  const at = x.at, r = n.ran, own = asker(x, n), all = unboxed(books(x, n.id)), count = chain(x, n).filter(o => o.ran).length, last = count >= TURNS;
+  // Files in which it has found nothing: those that are of the same kind as the others count, not a letter between bills.
+  const absent = !last && own.reads && count < 4 ? all.filter(f => r.lost?.includes(f.name)) : [], kin = akin(all.filter(f => !absent.includes(f))), other = absent.find(kin);
+  const must = other && count < 3 && (absent.length > 2 || absent.length > .2 * all.length), lost = other && {must, text: beginning(other)}, wants = !last && up.wants && (must || !r.files.some(f => ending(f.name) === up.wants)) && up.wants;
+  if (must) Object.assign(r, {files: [], charts: [], tables: []}); // the next program makes them again
+  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, wants, lost, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must) && {must: count < 4}), ...(up.task && {task: up.task})}));
   if (at !== n.id) (x.at = at, talk === x && draw()); // somebody looks at another version
 }
 const spilt = n => n.cut && engine?.settings && n.use?.total_tokens >= engine.settings.context - 1; // the answer has filled the conversation
@@ -3039,7 +3176,10 @@ function aloud(body, button) {
   });
 }
 
-const wording = (x, n) => chain(x, n).map(o => o.text.replace(RUNS, '').trim()).filter(Boolean).join('\n\n'); // an answer without its programs
+const wording = (x, n) => { // an answer without its programs, but with the tables that they show
+  const parts = chain(x, n).map(o => [o.text.replace(RUNS, '').trim(), ...(o.ran?.tables || []).map(({title, rows}) => marked([title, rows]))]);
+  return (asker(x, n).make ? [...parts.map(p => p[0]), ...parts.flatMap(p => p.slice(1))] : parts.flat()).filter(Boolean).join('\n\n');
+};
 const asker = (x, n) => x.nodes[chain(x, n)[0].up]; // the question
 const printout = r => h('div', {class: 'print'}, r.output && [h('p', {class: 'small'}, t('output')), h('pre', {}, r.output)], r.error && h('p', {class: 'problem'}, r.error), !r.output && !r.error && h('p', {class: 'small'}, t('silent')));
 const saver = (x, n) => {

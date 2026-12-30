@@ -499,6 +499,36 @@ class Page(unittest.TestCase):
                 with self.subTest(s): self.assertEqual(next(out), None if kind == 'none' else kind)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_questions_for_programs(self):
+        """Which questions about texts need a program that goes through all of them: how often something is there, sums, and what many forms say."""
+        file = lambda name, *pages: dict(name=name, pages=len(pages), list=[[f'page {i + 1}', p] for i, p in enumerate(pages)])
+        word = lambda r, n: ' '.join(''.join(r.choice('aeioulmnrst') for _ in range(r.randrange(4, 9))) for _ in range(n))
+        for text, right in (('Mostra il grafico a pagina 12', False), ('Show the chart on page 3', False), ('Fai un grafico dei dati di pagina 12', True), ('Mostra un grafico delle vendite', True), ('Cosa dice il grafico?', False)):
+            with self.subTest(text): self.assertEqual(self.run_script(f'console.log(JSON.stringify(plots({json.dumps(text)})));', None, True), right)
+        r = random.Random(4)
+        files = dict(
+            bills=[file(f'bill-{i}.pdf', f"""INVOICE No. {i}\nSupplier: Office Goods, Mill Road 14\nCustomer: {word(r, 2)}\nDate: {i + 3}/05/2026\n{word(r, 2)} 4 x 48.90 = 195.60\n
+                Net 195.60\nVAT 22% 43.03\nTotal to pay 238.63 EUR\nThe goods belong to the supplier until everything is paid.""") for i in range(5)],
+            papers=[file(f'paper {i}.pdf', *(word(r, 200) for _ in range(4))) for i in range(4)],
+            book=[file('book.pdf', *(word(r, 300) for _ in range(20)))],
+            account=[file('account.pdf', *('\n'.join(f'{d}/03/2026 {word(r, 2)} {r.randrange(9, 90)},{r.randrange(10, 99)}' for d in range(1, 20)) for _ in range(3)))])
+        yes = dict(
+            bills="""Fai una tabella con numero, cliente, data e totale di tutte le fatture|Quanto fa la somma dei totali?|Qual è la fattura più alta?|In quali fatture compare il toner?|Crea un Excel con tutte le fatture
+                Quanto ha speso in tutto la Rossi?|Make a table of all invoices|How much did Miller pay altogether?|Elenca i clienti|ordina le fatture per data""",
+            papers='Quali documenti parlano di clima?|Which files mention the climate?|Quante parole ci sono in tutto?',
+            book='Quante volte compare la parola mare?|In quali pagine si parla di Ismaele?|On which pages is Ahab mentioned?|Conta le parole del testo|How many times does the captain speak?',
+            account='Quanto ho speso in totale al supermercato?|Qual è la somma dei bonifici?|What is the total of March?')
+        no = dict(
+            bills='Riassumi questi documenti|Chi è il fornitore?|Cosa significa imponibile?|Scrivi una mail al fornitore|Translate everything into Italian',
+            papers="Fai una tabella che confronta i metodi di tutti gli articoli|Qual è l'articolo più interessante?|Qual è il tema comune?|Quanto è importante il clima?",
+            book='Quante volte al giorno mangia?|Chi è Ahab?|Cosa conta di più per Ahab?|How many times a day does he pray?|Perché prova un totale disinteresse?|In media quanto dura un viaggio?',
+            account='Di che banca è?|Riassumilo|Che cosa ho comprato il 3 marzo?')
+        asked = [(right, kind, s.strip()) for right, all in ((True, yes), (False, no)) for kind, v in all.items() for line in v.split('\n') for s in line.split('|')]
+        out = self.run_script("const {texts, asked: all} = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(all.map(([kind, s]) => throughout(texts[kind], s))));", dict(texts=files, asked=[a[1:] for a in asked]), True)
+        for (right, kind, s), got in zip(asked, out):
+            with self.subTest(f'{kind}: {s}'): self.assertEqual(got, right)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_numbers(self):
         """Numbers of a table are recognised as a whole: a comma means one thing in all of it. Codes and telephone numbers stay as they are."""
         tables = [([['1.234,50', '7'], ['3,5', '-2']], [[1234.5, 7], [3.5, -2]]), ([['1,234.50', '1,000'], ['3.5', 'x']], [[1234.5, 1000], [3.5, 'x']]), ([['12%', '€ 3.20', '5 kg']], [[.12, 3.2, '5 kg']]),
