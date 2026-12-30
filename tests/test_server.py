@@ -628,10 +628,9 @@ class Exchange(unittest.TestCase):
 
         some, talk = [*'abcdefghijklmnopqrstuvwABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'], [dict(role='user', content='hi')]
         ends = set()
-        for more in [*some[:20], '!\n'], [*some[:20], '.'], some[:30], some[:57]:
-            synthetic.harmonic(self.dir / 'd.zdram', np.random.default_rng(1), more=more, round='thoughts')
-            self.change(model='a.zdram')
-            self.change(model='d.zdram', context=8192)
+        for i, more in enumerate(([*some[:20], '!\n'], [*some[:20], '.'], some[:30], some[:57])):
+            synthetic.harmonic(self.dir / f'd{i}.zdram', np.random.default_rng(1), more=more, round='thoughts')
+            self.change(model=f'd{i}.zdram', context=8192)
             for budget in 0, 30, 5000:
                 t, most = [], budget
                 for x in itertools.cycle(['x', 'y', *more, '\n\n']):  # the last one begins a message, a part of the thoughts
@@ -647,10 +646,9 @@ class Exchange(unittest.TestCase):
                     self.assertEqual(got['choices'][0]['message']['reasoning_content'].rstrip('\n'), text.rstrip('\n'))
                     ends.add(len(t))
         self.assertGreater(len(ends), 6)
-        for more in some[:20], some[:57], ['```', *some[:13]], ['```', *some[:40]]:
-            synthetic.harmonic(self.dir / 'd.zdram', np.random.default_rng(1), more=more, round='text')
-            self.change(model='a.zdram')
-            self.change(model='d.zdram', context=8192)
+        for i, more in enumerate((some[:20], some[:57], ['```', *some[:13]], ['```', *some[:40]])):
+            synthetic.harmonic(self.dir / f'e{i}.zdram', np.random.default_rng(1), more=more, round='text')
+            self.change(model=f'e{i}.zdram', context=8192)
             t = []
             for x in itertools.cycle(['y', *more, 'x']):
                 t.append(x)
