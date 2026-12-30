@@ -1309,12 +1309,6 @@ async function call(path, body, signal, more) { // more: headers
   if (!r.ok) throw failure((await r.json().catch(() => null))?.error || {message: r.statusText});
   return r;
 }
-for (const kind of ['click', 'auxclick']) addEventListener(kind, e => { // the program for Windows shows other sites in the usual browser
-  const a = engine?.window && e.button < 2 && e.target.closest?.('a[target=_blank]');
-  if (!a) return;
-  e.preventDefault();
-  call('/visit', {link: a.href.replace(/\\/g, '%5C')}).catch(() => window.open(a.href, '_blank', 'noopener'));
-});
 // Long texts that the engine has read stay in files. They go with their chat.
 const whose = x => ({user: x.id, store: settings.shelf && !x.temporary});
 const forget = what => call('/engine/readings', what).then(poll, () => {}); // a server for others does not allow it
@@ -4650,6 +4644,12 @@ document.onkeydown = e => {
   else if (command && e.shiftKey && e.key.toLowerCase() === 'o') (e.preventDefault(), select(fresh()));
 };
 $('veil').onclick = () => layout(innerWidth > WIDE.side ? {engine: false} : {side: false, engine: false});
+for (const kind of ['click', 'auxclick']) addEventListener(kind, e => { // the program for Windows shows other sites in the usual browser
+  const a = engine?.window && e.button < 2 && e.target.closest?.('a[target=_blank]');
+  if (!a) return;
+  e.preventDefault();
+  call('/visit', {link: a.href.replace(/\\/g, '%5C')}).catch(() => window.open(a.href, '_blank', 'noopener'));
+});
 matchMedia('(prefers-color-scheme: dark)').onchange = () => look();
 let width = innerWidth;
 addEventListener('resize', () => {
