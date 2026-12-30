@@ -3,6 +3,7 @@ R"page(<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="google" content="notranslate">
 <title>ZeroDRAM</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%2322604a'/%3E%3Cpath fill='%23f0c25c' d='M3 3h2.600v2.600H3zM6.700 6.700h2.600v2.600H6.700zM10.400 3H13v2.600h-2.600zM3 10.400h2.600V13H3z'/%3E%3Cpath fill='%235d8f7c' d='M6.700 3h2.600v2.600H6.700zM3 6.700h2.600v2.600H3zM10.400 6.700H13v2.600h-2.600zM6.700 10.400h2.600V13H6.700zM10.400 10.400H13V13h-2.600z'/%3E%3C/svg%3E">
 <style>
@@ -4644,6 +4645,12 @@ document.onkeydown = e => {
   else if (command && e.shiftKey && e.key.toLowerCase() === 'o') (e.preventDefault(), select(fresh()));
 };
 $('veil').onclick = () => layout(innerWidth > WIDE.side ? {engine: false} : {side: false, engine: false});
+for (const kind of ['click', 'auxclick']) addEventListener(kind, e => { // the program for Windows shows other sites in the usual browser
+  const a = engine?.window && e.button < 2 && e.target.closest?.('a[target=_blank]');
+  if (!a) return;
+  e.preventDefault();
+  call('/visit', {link: a.href.replace(/\\/g, '%5C')}).catch(() => window.open(a.href, '_blank', 'noopener'));
+});
 matchMedia('(prefers-color-scheme: dark)').onchange = () => look();
 let width = innerWidth;
 addEventListener('resize', () => {

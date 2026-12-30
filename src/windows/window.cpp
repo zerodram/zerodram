@@ -2,6 +2,7 @@
 // Windows draws, and when that one has been closed, the program ends. This file is compiled for every processor of 64 bits.
 #include "inside.hpp"
 #include <algorithm>
+#include <memory>
 #include <objbase.h>
 #include <shellapi.h>
 #include <thread>
@@ -28,6 +29,21 @@ __attribute__((constructor(101))) static void instructions() {
     if (GetConsoleProcessList(other, 2) > 1) WriteFile(GetStdHandle(STD_ERROR_HANDLE), EN, sizeof EN - 1, &done, nullptr);
     else MessageBoxA(nullptr, italian() ? IT : EN, "ZeroDRAM", MB_OK | MB_SETFOREGROUND | MB_ICONERROR);
     ExitProcess(2);
+}
+
+bool visit(const std::string& link) {
+    const auto begins = [&](const char* with) { return !link.rfind(with, 0); };
+    const bool plain = std::all_of(link.begin(), link.end(), [](char c) { return c > ' ' && c < 127 && c != '"' && c != '<' && c != '>' && c != '\\'; });
+    if (!plain || link.size() > 8000 || !(begins("https://") || begins("http://") || begins("mailto:"))) return false;
+    std::thread([link] {
+        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        INPUT nothing{}; // a mouse that has not moved: only the program of the last input may bring a window to the front
+        nothing.type = INPUT_MOUSE;
+        SendInput(1, &nothing, sizeof nothing);
+        AllowSetForegroundWindow(ASFW_ANY);
+        ShellExecuteW(nullptr, L"open", wide(link).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }).detach();
+    return true;
 }
 
 bool windowed() {
@@ -64,7 +80,7 @@ static HANDLE start(const std::string& page) {
     std::replace(folder.begin(), folder.end(), L'/', L'\\');
     const std::wstring with = L"--app=" + wide(page) + L" --user-data-dir=\"" + folder +
                               L"\" --no-first-run --no-default-browser-check --disable-search-engine-choice-screen --edge-skip-compat-layer-relaunch"
-                              L" --disable-background-mode --disable-component-update --disable-sync --disable-extensions";
+                              L" --disable-background-mode --disable-component-update --disable-sync --disable-extensions --disable-features=Translate";
     for (const wchar_t* const browser : {L"msedge.exe", L"chrome.exe"}) {
         SHELLEXECUTEINFOW s{};
         s.cbSize = sizeof s;
@@ -123,9 +139,15 @@ struct Icon {
     }
 };
 
-static void (*end)() = nullptr;
+static void (*closed)() = nullptr;
 
-void when_closed(void (*f)()) { end = f; }
+void when_closed(void (*f)()) { closed = f; }
+
+static void finish() {
+    closed();
+    Sleep(5000); // usually the program has ended long before. Without a window nobody could end it, so it must not take longer
+    TerminateProcess(GetCurrentProcess(), 0);
+}
 
 void show(const std::string& page) {
     std::thread([page] {
@@ -140,7 +162,7 @@ void show(const std::string& page) {
                 w.look();
                 if (!w.all.empty()) seen = true, icon.hide();
                 gone = w.all.empty() ? gone + 1 : 0;
-                if (seen && gone > 4) return end();
+                if (seen && gone > 4) return finish();
             }
         } else
             ShellExecuteW(nullptr, L"open", wide(page).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -148,14 +170,15 @@ void show(const std::string& page) {
         const std::wstring at = wide(page);
         say((L"ZeroDRAM is running, and the chat is in your browser: " + at + L"\n\nClose this window to end the program.").c_str(),
             (L"ZeroDRAM è in funzione e la chat è nel browser: " + at + L"\n\nChiudi questa finestra per terminare il programma.").c_str(), MB_ICONINFORMATION);
-        end();
+        finish();
     }).detach();
 }
 
 bool alone(int port, const std::string& page) {
     const HANDLE one = CreateMutexW(nullptr, FALSE, L"Local\\ZeroDRAM.window"); // whoever has it is the program. The system takes it back at the end
     Windows w;
-    for (int i = 0; WaitForSingleObject(one, 200) == WAIT_TIMEOUT; i++) { // the other one runs, is just starting, or ending
+    std::unique_ptr<Icon> icon;
+    for (int i = 0; WaitForSingleObject(one, 200) == WAIT_TIMEOUT; i++, Icon::wait(0)) { // the other one runs, is just starting, or ending
         w.look();
         if (!w.all.empty()) {
             if (IsIconic(w.all[0])) ShowWindow(w.all[0], SW_RESTORE);
@@ -163,6 +186,7 @@ bool alone(int port, const std::string& page) {
             return false;
         }
         if (i > (port_in_use(port) ? 50 : 300)) break; // its page is somewhere else, or it hangs
+        if (i == 1) icon = std::make_unique<Icon>();
     }
     if (!port_in_use(port)) return true;
     if (const HANDLE browser = start(page)) CloseHandle(browser);

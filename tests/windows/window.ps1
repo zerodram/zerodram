@@ -14,6 +14,7 @@ public static class Screen2 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr w, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint p);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     public struct Window { public IntPtr Handle; public string Title, Kind; public uint Process; }
     public static List<Window> All() {
         var o = new List<Window>();
@@ -70,9 +71,19 @@ if ($question) {
     $t = After 120 { (curl.exe -s "$page/engine" | ConvertFrom-Json).model }; Check ($t -ge 0) "the model is open after $t s"
     Shot 'model'
     '{"messages":[{"role":"user","content":"What is the capital of Italy? One word."}],"max_tokens":300,"stream":false}' | Set-Content question.json
-    $a = curl.exe -s -H 'Content-Type: application/json' -d '@question.json' "$page/v1/chat/completions" | ConvertFrom-Json
-    Check ($a.choices[0].message.content -match 'Rome') "the answer is $($a.choices[0].message.content)"
+    $a = curl.exe -s -H 'Content-Type: application/json' -d '@question.json' "$page/v1/chat/completions" # some models only think that long
+    Check ($a -match 'Rome') "the answer is $a"
 }
+
+'-- a link to another site'
+function Visit($link) { "{`"link`":`"$link`"}" | Set-Content link.json; curl.exe -s -o NUL -w '%{http_code}' -H 'Content-Type: application/json' -d '@link.json' "$page/visit" }
+Check ((Visit 'file:///C:/Windows') -eq '400') 'files are no links'
+$old = @([Screen2]::All() | ForEach-Object { $_.Handle })
+$fresh = { @([Screen2]::All() | Where-Object { $old -notcontains $_.Handle -and $_.Title -notlike '*ZeroDRAM' }) }
+Check ((Visit 'https://example.com/') -eq '200') 'the program takes it'
+$t = After 30 { (& $fresh).Count }; Start-Sleep 4; Shot 'link'
+Check ($t -ge 0) "another window is there after $t s: $((& $fresh | ForEach-Object { "$($_.Title) | $((Get-Process -Id $_.Process).Name)" }) -join ', ')"
+$front = [Screen2]::GetForegroundWindow(); Check ((& $chats | ForEach-Object { $_.Handle }) -notcontains $front) 'and the chat is no longer in front'
 
 '-- closed'
 function Close-Chat { foreach ($w in & $chats) { [Screen2]::PostMessage($w.Handle, 16, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } }

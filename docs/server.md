@@ -3,7 +3,7 @@
 They are one thing: `zerodram serve` starts a server for this computer only, its page is the chat, and ZeroDRAM.app for the Mac is a
 window with that page and the program inside. `ZeroDRAM.exe` for Windows is the same: the page has a window of its own, and whoever closes it ends the program.
 Microsoft Edge draws that window, or Chrome, with a folder only for it, `%LOCALAPPDATA%\ZeroDRAM\window`. So the chats stay when somebody cleans the browser, and
-extensions do not see them. Without both of them the page opens in the usual browser, and a small window ends the program.
+extensions do not see them. Links to other sites open in the browser that you have chosen. Without Edge and Chrome the page opens there, too, and a small window ends the program.
 
 ```bash
 zerodram serve --open                                    # the folder of the downloads

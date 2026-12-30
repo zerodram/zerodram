@@ -133,4 +133,5 @@ bool alone(int port, const std::string& page); // is it the only one? If not, th
 void show(const std::string& page);            // the chat, in a window of its own
 void when_closed(void (*f)());                 // f runs when that window has been closed
 void alert(const std::string& why);            // tells why the program ends
+bool visit(const std::string& link);           // another site, in the browser that somebody has chosen. False: that is no link
 } // namespace zd

@@ -17,6 +17,7 @@ format with a message.
 * **Installed with one line on Windows, too**, in PowerShell: `irm https://raw.githubusercontent.com/zerodram/zerodram/main/install.ps1 | iex`. It checks what it loads, makes an entry in the start menu, and Windows does not warn.
 * Every package for Windows is checked with Microsoft Defender before it is published.
 * On Windows with a processor without AVX2 the program says so. Until now it ended without a word.
+* Quicker there: the first two seconds of every start were lost with waiting for nobody.
 * Repaired: before the first download the page did not say how much room is free on the disk.
 
 ## 4.0.0
