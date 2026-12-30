@@ -94,6 +94,9 @@ int zd_stats(zd_model*, int64_t out[12]);
 int64_t zd_moved(const zd_model*);
 /* So many tokens the neural engine has helped with since then, see ZD_NEURAL. */
 int64_t zd_helped(const zd_model*);
+/* On a Mac: so many bytes of the weights of a model without experts stay in memory, whatever other programs read, until 20 seconds
+   after the last pass. */
+int64_t zd_gripped(const zd_model*);
 
 /* Sessions: the history of one conversation */
 
@@ -149,15 +152,17 @@ int zd_eye(zd_model*, const char* file);
 
 /* A small file beside a large model has a rough copy of its token table. With it zd_select finds the likely words for sampling (exact = 0,
    k <= 64) after a look at a seventh of the table. They have the same scores as without it. The file stays in memory, clean pages that the
-   system does not count for this program. Nobody else uses the model during zd_sieve. */
+   system does not count for this program. If it was made without states of zd_ahead, it is not asked for those. Nobody else uses the model
+   during zd_sieve. */
 int zd_sieve(zd_model*, const char* file);
 /* The same for a model that came without such a file: this is where its own one is or will be. If there is none the model makes it by itself, from the
    states of the first 1024 words that somebody chooses. That takes some seconds in the background, and zd_select uses it from then on. Its memory comes from
-   that of the experts. Nobody else uses the model during zd_study. */
+   that of the experts. With a file of zd_flare half of the states are those of zd_ahead. Nobody else uses the model during zd_study. */
 int zd_study(zd_model*, const char* file);
 /* 1 if such a file is in use, by zd_sieve or zd_study. */
 int zd_quick(zd_model*);
-/* Makes such a file at once, from states of words that the model has written [count, dim], at least 256 of them. */
+/* Makes such a file at once, from states of words that the model has written [count, dim], at least 256 of them. With a file of zd_flare about half of
+   them should be those of zd_ahead: they are large in other places, and what is made here serves both. */
 int zd_sift(zd_model*, const char* file, const float* states, int64_t count);
 
 /* A small file beside a model of kind 2 that guesses several tokens at once, from what the model has thought of those before them. It
@@ -209,8 +214,9 @@ int zd_keep(zd_session*, const int32_t* lane, int count);
 /* The next token */
 
 /* The k best tokens of every state, equal to a full evaluation of all scores followed by a sort, lower numbers first if
-   scores are equal. exact 0: scores from the integer pass, for sampling. They are reproducible and about 1e-3 from the
-   full evaluation. */
+   scores are equal. exact ZD_QUICK: scores from the integer pass, for sampling. They are reproducible and about 1e-3 from
+   the full evaluation. ZD_AHEAD: the same, for states of zd_ahead. */
+enum { ZD_QUICK = 0, ZD_EXACT = 1, ZD_AHEAD = 2 };
 int zd_select(zd_model*, const float* hidden, int rows, int k, int exact, uint32_t* ids, float* scores);
 
 /* The full evaluation: the scores of all tokens for every state, [rows][vocabulary]. */

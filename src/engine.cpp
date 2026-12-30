@@ -1230,6 +1230,10 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
                               h.storage ? &form : nullptr,
                               flags & ZD_LEARN ? std::make_unique<Habits>(path, lighter.good() ? lighter.bytes : h.bytes, size_t(h.layers * each1)) : nullptr));
     }
+    if (whole && !E) { // every token needs all of it, but not the table with the tokens of the input, if it has one of its own, and not the guesses
+        const int64_t end = h.guess ? last : h.bytes, a = first.t.panels ? first.start(0) : end, b = first.t.panels ? int64_t(first.end) : end;
+        grip.reset(new Grip({{base, size_t(a)}, {base + b, size_t(end - b)}}));
+    }
     // The feed closes it.
     if (!whole) {
         resident = room(rest) + vectors + held.n + hints.n + recent.bytes();
@@ -1508,6 +1512,7 @@ int zd_study(zd_model* m, const char* file) {
             } catch (const std::exception&) {
                 // It is damaged, and another one will take its place.
             }
+            if (made && m->flare && !made->ahead()) made = nullptr; // it comes from a time without this network
             if (made) return need(m->adopt(std::move(made), true), "no memory for the rough copy of the token table");
         }
         m->apprentice = std::make_unique<zd::Apprentice>(*m, file);
@@ -1525,9 +1530,12 @@ int zd_flare(zd_model* m, const char* file) {
             flare = std::make_shared<const zd::Flare>(file, *m, z->pool);
         }
         m->beside += flare->h.bytes;
-        std::lock_guard<std::mutex> g(m->lock);
-        if (m->flare) m->beside -= m->flare->h.bytes;
-        m->flare = std::move(flare);
+        {
+            std::lock_guard<std::mutex> g(m->lock);
+            if (m->flare) m->beside -= m->flare->h.bytes;
+            m->flare = std::move(flare);
+        }
+        if (m->apprentice) m->apprentice = std::make_unique<zd::Apprentice>(*m, std::string(m->apprentice->file)); // it needs other states now
     });
 }
 
@@ -2013,6 +2021,8 @@ const char* zd_note(const zd_model* m) { return m->note.c_str(); }
 int64_t zd_moved(const zd_model* m) { return (m->store ? m->store->moved.load() : 0) + (m->feed ? m->feed->moved() : 0); }
 
 int64_t zd_helped(const zd_model* m) { return m->helped; }
+
+int64_t zd_gripped(const zd_model* m) { return m->grip ? int64_t(m->grip->held()) : 0; }
 
 int zd_stats(zd_model* m, int64_t* o) {
     std::fill_n(o, 12, 0);

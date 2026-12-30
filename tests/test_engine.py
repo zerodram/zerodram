@@ -771,6 +771,45 @@ class Engine(Tools):
             press(0, 3100)
             self.assertAlmostEqual(rests(1 << 40), whole, delta=.01)
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'only there a program may hold so much')
+    def test_grip(self):
+        """A model that needs all of its weights for every token holds them while it is in use, as far as the other programs can spare that."""
+        others, ids, path = zd.core.library().zd_others, tokens(8, 60), self.model('large', seed=94, dim=512, hidden=1024, experts=0, layers=2)
+        size = os.path.getsize(path)
+
+        def tell(calm):
+            others(np.array([1 << 40, 1 << 40, 0, 0, 1 << 20, 1 << 40, calm], np.int64).ctypes.data)
+
+        def after(good):
+            end = time.time() + 10
+            while not good() and time.time() < end:
+                time.sleep(.05)
+            return good()
+        self.addCleanup(others, None)
+        with zd.Model(path, 2) as m, m.session(200) as s:
+            held = lambda: m.stats()['gripped']
+            tell(0)
+            want = s.append(ids)
+            self.assertEqual(held(), 0)  # nobody can spare anything
+            time.sleep(.3)
+            tell(1 << 40)
+            before = wired()
+            with m.session(200) as other:
+                self.assertTrue(same(other.append(ids), want))
+            self.assertGreater(held(), .7 * size)
+            self.assertGreater(wired() - before, .5 * size)
+            self.assertTrue(after(lambda: not held()), 'nobody asks it any more')
+            s.append(ids[:1])
+            self.assertGreater(held(), 0)
+            tell(-1)
+            self.assertTrue(after(lambda: not held()), 'others need it')
+            s.append(ids[:1])
+            self.assertEqual(held(), 0)
+        with zd.Model(path, 2, 0, 1) as m, m.session(100) as s:
+            tell(1 << 40)
+            s.append(ids)
+            self.assertEqual(m.stats()['gripped'], 0)  # with a limit it reads them again and again
+
     @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only macOS tells how the other programs are doing')
     def test_others(self):
         """Free memory goes to the buffer at once. When other programs wait for what the system has packed, it gives back what is missing and

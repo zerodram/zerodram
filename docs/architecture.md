@@ -244,7 +244,7 @@ picture smaller, looks which places lose more than 30% of their contrast, and ta
 |---|---|
 | `include/zerodram.h` | the C interface |
 | `src/engine.cpp`, `model.hpp`, `session.hpp` | opening and checking files, the pass over the layers, sessions |
-| `src/feed.hpp` | reading pieces of the file ahead |
+| `src/feed.hpp`, `grip.cpp` | reading pieces of the file ahead, and holding those that every token needs |
 | `src/kernels.hpp`, `neon.cpp`, `sme.cpp`, `avx.cpp`, `math.hpp`, `lanes.hpp` | decoding and products, attention, softmax, sigmoid |
 | `src/port.hpp`, `x86.hpp`, `ahead.hpp` | what depends on the processor |
 | `src/grid.cpp`, `experts.cpp`, `uses.hpp` | weight blocks of large models, experts: reading, foreseeing, making room |

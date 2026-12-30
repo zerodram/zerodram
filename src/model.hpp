@@ -5,6 +5,7 @@
 #include "errands.hpp"
 #include "feed.hpp"
 #include "foresight.hpp"
+#include "grip.hpp"
 #include "math.hpp"
 #include "pool.hpp"
 #include "power.hpp"
@@ -561,6 +562,7 @@ struct zd_model {
     bool placed(int layer) const { return !muse.free || (layer + 1) % muse.free; }
 
     std::unique_ptr<zd::Feed> feed;   // with a memory limit
+    std::unique_ptr<zd::Grip> grip;   // without one, and without experts
     std::unique_ptr<zd::Spill> spill; // with conversations in files
     std::unique_ptr<zd::Card> card;   // on a GPU
     std::mutex pass;                  // with one of them, or experts, a single pass runs at a time
@@ -655,15 +657,20 @@ class Lease {
     zd_model* m;
     std::unique_lock<std::mutex> turn, own;
     std::unique_ptr<Scratch> s;
+    Grip* const grip[2]; // of the model and of its scout
 
 public:
-    explicit Lease(zd_model* model) : m(model->guide ? model->guide : model) {
+    explicit Lease(zd_model* model) : m(model->guide ? model->guide : model), grip{m->grip.get(), model == m ? nullptr : model->grip.get()} {
         if (m->feed || m->spill || m->store || m->card) take();
         if (model != m) own = std::unique_lock<std::mutex>(model->pass);
         fetch();
+        for (Grip* g : grip) if (g) g->enter();
     }
 
-    ~Lease() { bring(); }
+    ~Lease() {
+        for (Grip* g : grip) if (g) g->leave();
+        bring();
+    }
 
     Lease(const Lease&) = delete;
     Lease& operator=(const Lease&) = delete;

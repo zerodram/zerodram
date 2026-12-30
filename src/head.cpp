@@ -319,8 +319,9 @@ float zd_model::score(const int16_t* row, const float* x, float scale) const {
                    : ::score(row, x, int(h.dim), h.scale, 128 - h.zero, 1.f);
 }
 
-extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int strict, uint32_t* ids, float* scores) {
+extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int exact, uint32_t* ids, float* scores) {
     try {
+        const bool ahead = exact == ZD_AHEAD, strict = exact && !ahead;
         const auto& h = m->h;
         const int D = int(h.dim), V = int(h.vocab), top = m->table.t.top;
         need(x && ids && scores && rows > 0 && rows <= 256 && k > 0 && k <= 1024 && k <= V, "invalid selection");
@@ -337,9 +338,10 @@ extern "C" int zd_select(zd_model* m, const float* x, int rows, int k, int stric
         if (zd_model* const own = m->guide ? m->guide : m; !strict && k <= Sieve::MOST && rows <= Sieve::ROWS) {
             std::lock_guard<std::mutex> g(own->lock);
             sieve = own->sieve;
+            if (ahead && sieve && !sieve->ahead()) sieve = nullptr;
         }
         Lease z(m);
-        if (m->apprentice && m->apprentice->add(x, rows)) {
+        if (m->apprentice && m->apprentice->add(x, rows, ahead)) {
             if (auto made = m->apprentice->take()) m->adopt(std::move(made), true);
             m->apprentice = nullptr;
         }

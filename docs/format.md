@@ -270,7 +270,7 @@ normalisation. The columns are sorted by size, since then a panel needs fewer bi
 
 `NAME.sieve` beside the file of a model says which words are likely, [without a look at the whole table](selection.md#likely-words-without-the-whole-table).
 The first 4,096 bytes are `SieveFile` in `src/sieve.hpp`: the magic number `ZDSIEVE1`, the size of the file, the numbers of a state and the words of the model, how many words go on after each look
-and how far below the best sure one they may be, how many groups of 1, 2, 4, 8 and 16 numbers both looks have, which rule these limits belong to, where the parts are, the digest of the model's file, and its own digest. From byte
+and how far below the best sure one they may be, how many groups of 1, 2, 4, 8 and 16 numbers both looks have, which rule these limits belong to, where the parts are, the digest of the model's file, its own digest, and a 1 if it also knows the states of a network that guesses several words. From byte
 512 on it has a CRC-32C of every megabyte of the rest. The rule is 1. In files from before version 4 it is 0, and the engine then takes the limits that a new file has.
 
 A state `x` gives `line = aim x` (16 numbers), and `y = (x - backᵀ line) fit`. Both looks sort `y` with their own `order`. A group of a word stands for one of 16 centres. The estimate of a word after a look is

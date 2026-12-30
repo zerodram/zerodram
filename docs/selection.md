@@ -95,3 +95,7 @@ usually are. The first 1,024 words that the model writes say that well enough: w
 3,386 choices in all twelve lost a word that could be drawn. Two slow threads make the file while the model goes on writing. It is always the same one, bit for bit, and lies with the other
 things that can be made again, on a Mac in `~/Library/Caches/ZeroDRAM`, so the next time it is there from the start. It has averages, and no words of yours. For our own large models [`large/sieve.py`](../large/sieve.py)
 makes the file, from many more states.
+
+**A network that guesses several words at once** ([scouts](scout.md)) chooses them from the same table, but its states are large in other places. With a copy that was made from states of the model alone, the engine found the best word of the
+network for Muse Glimmer 1.5 in 2 to 10 of 100 places. With one made from both it finds it in 96 to 100, and for the model itself it is as good as before. So the file says whether it knows such states, and if not, it is not asked for them. A
+model that makes its own file collects 512 states of each kind.

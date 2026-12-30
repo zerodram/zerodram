@@ -78,6 +78,9 @@ Whoever asks it pays for the answer, also if no guess is sure enough to go along
 for wide passes, gains less from a guess. So the engine compares: what eight passes with the network promise, in words, against the passes without it that fit into the same time. If that is
 less, the network rests for 48 passes, and twice as long every time that it fails again. None of this changes a word of the answer.
 
+If several conversations write at the same time, these networks rest. A guess needs a row in the pass, as the next word of another conversation does, but that one is right for sure, and the network would have to think about one conversation
+after the other. The layer of Qwen4 stays on, as it takes all of them together.
+
 ## What it costs, and what it brings
 
 With Qwen4 the guesses made answers 16 to 24% faster when they were new ([measured](results.md#qwen4-35b)). Its network is one layer and takes 2 milliseconds, and a second word in a pass costs [a third](architecture.md) of the first.

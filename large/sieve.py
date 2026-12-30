@@ -1,6 +1,6 @@
 """Makes the file with which the engine finds the likely next words of a model without a look at all of its token table.
 
-    sieve.py MODEL.zdram OUT.sieve TEXTS...    TEXTS: files with text, or with numbers of tokens (.i32, 32 bits each)
+    sieve.py MODEL.zdram OUT.sieve TEXTS... [--ahead MODEL.scout] [--engine]    TEXTS: files with text, or with numbers of tokens (.i32, 32 bits each)
 
 The score of a word is the product of the state of the model and the row of the word in the token table. This file has a rough copy of
 the rows, in two parts of 192 bytes a word. The engine reads the first part for all words, the second one for those that can still be
@@ -9,7 +9,11 @@ among the best, and the table only for the few that are left. docs/selection.md 
 A copy is good if it is exact where the states are large, so the texts should be like those that the model will write: its own answers.
 10,000 words of them are enough. The last fifth of the states is not used for the file. It shows at the end what the file is worth.
 
-Needs numpy, the library of the engine, room for the token table in single precision (2.9 GB for Qwen4), and two minutes."""
+If a network guesses several words at once for the model (--ahead), a third of the states are its own. They are large in other places: a file for
+Muse Glimmer 1.5 that was made without them finds the best word of the network in 2 to 10 of 100 places, and one with them in 96 to 100.
+
+Needs numpy, the library of the engine, room for the token table in single precision (2.9 GB for Qwen4), and two minutes. With --engine the engine
+makes the file, as it does for models that come without one: in seconds, and with little memory."""
 import argparse
 import ctypes
 import hashlib
@@ -39,16 +43,19 @@ def table(m, step=64):
     return W
 
 
-def states(m, files, most):
-    """The states of the model for some texts."""
-    out, n = [], 0
+def states(m, files, most, places=0):
+    """The states of the model for some texts. places: after every 16 words also those of the network beside it, for so many words that may follow."""
+    out, n, step = [], 0, 16 if places else 256
     for f in map(Path, files):
         ids = np.fromfile(f, '<i4') if f.suffix == '.i32' else m.encode(f.read_text('utf8', 'replace'))
         for i in range(0, len(ids), 4096):
             with m.session(4096) as s:
-                for j in range(i, min(i + 4096, len(ids)), 256):
-                    out.append(zd.run([(s, ids[j:min(j + 256, i + 4096)].tolist())])[0])
-                    n += len(out[-1])
+                for j in range(i, min(i + 4096, len(ids)), step):
+                    out.append(zd.run([(s, ids[j:min(j + step, i + 4096)].tolist())])[0])
+                    if places and j + step < min(i + 4096, len(ids)):
+                        out.append(s.ahead(ids[j + step], places))
+                        n += places
+                    n += min(step, i + 4096 - j, len(ids) - j)
             if n >= most:
                 return np.concatenate(out)[:most]
     return np.concatenate(out)
@@ -166,9 +173,9 @@ def build(W, H, scan=192, second=192, common=50000, seed=0):
     return out
 
 
-def write(path, model, parts, allow=(1.5, 1), margin=(8, 8), most=(8192, 512)):
+def write(path, model, parts, allow=(1.5, 1), margin=(8, 8), most=(8192, 512), ahead=False):
     """The file for this model. allow: a score can be so much wrong, in units of how wrong it usually is. margin: after each look the words go on
-    that can be up to so much below what one of them has for sure, but at most so many."""
+    that can be up to so much below what one of them has for sure, but at most so many. ahead: some states were those of the network."""
     V, D = parts['lines'].shape[0], parts['aim'].shape[1]
     first, second = parts['looks']
     G = first['codes'].shape[1]
@@ -197,7 +204,7 @@ def write(path, model, parts, allow=(1.5, 1), margin=(8, 8), most=(8192, 512)):
 
     def head(own):
         h = struct.pack('<8sq5i10i4fi13q', b'ZDSIEVE1', at, D, V, LINES, *most, *first['sizes'], *second['sizes'], *allow, *margin, 1, *places)
-        return (h + digest + own).ljust(512, b'\0') + struct.pack(f'<{len(sums)}I', *sums).ljust(HEAD - 512, b'\0')
+        return (h + digest + own + struct.pack('<2i', ahead, 0)).ljust(512, b'\0') + struct.pack(f'<{len(sums)}I', *sums).ljust(HEAD - 512, b'\0')
 
     if len(sums) > (HEAD - 512) // 4:
         raise ValueError('the table is too large')
@@ -229,15 +236,22 @@ if __name__ == '__main__':
     p.add_argument('out')
     p.add_argument('texts', nargs='+')
     p.add_argument('--states', type=int, default=40000, help='as many of them at most')
+    p.add_argument('--ahead', help='the file of the network that guesses several words, for a model that has one')
+    p.add_argument('--engine', action='store_true', help='the engine makes it')
     p.add_argument('--memory', type=float, default=0, help='limit for the engine, in GB')
     a = p.parse_args()
     if not a.out.endswith('.sieve'):
         sys.exit('the file should be called NAME.sieve, and lie beside NAME.zdram')
     m = zd.Model(a.model, memory=int(a.memory * 1e9))
-    H = states(m, a.texts, a.states)
+    if a.ahead:
+        m.flare(a.ahead)
+    H = states(m, a.texts, a.states, m.places - 1 if a.ahead else 0)
     log(f'{len(H)} states of {m.dim} numbers')
     use = len(H) * 4 // 5
-    write(a.out, a.model, build(table(m), H[:use]))
+    if a.engine:
+        m.sift(a.out, H[:use])
+    else:
+        write(a.out, a.model, build(table(m), H[:use]), ahead=bool(a.ahead))
     log(f'{Path(a.out).stat().st_size / 1e6:.0f} MB')
     if len(H) > use:
         log('{} other states: {:.3%} miss a word that could be drawn, with a chance of {:.2e} on average'.format(len(H) - use, *test(m, H[use:], a.out)))

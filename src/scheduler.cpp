@@ -744,7 +744,8 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
     for (const Plan& p : plan) {
         p.s->idea.clear();
         const int count = std::min({p.most, p.deep, m->flare->words()});
-        if (count < 1 || (p.s->rest && p.s->rest--)) continue;
+        // It thinks about one conversation after the other, and a guess needs a row as a word of another conversation does. But that one is right for sure.
+        if (count < 1 || plan.size() > 1 || (p.s->rest && p.s->rest--)) continue;
         on.push_back({p.s, count});
         rows += size_t(count);
     }
@@ -756,7 +757,7 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
         need(!zd_ahead(s->session, s->tokens.back(), count, &h[row * D]), zd_error());
         row += size_t(count);
     }
-    need(!zd_select(m, h.data(), int(rows), BEST, 0, id.data(), score.data()), zd_error());
+    need(!zd_select(m, h.data(), int(rows), BEST, ZD_AHEAD, id.data(), score.data()), zd_error());
     const double each = (now() - start) / double(on.size());
     step = step > 0 ? step + .1 * (each - step) : each;
     row = 0;

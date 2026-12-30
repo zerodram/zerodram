@@ -56,7 +56,7 @@ compile() { # NAME FLAGS. NAME: of the source file, and maybe of the object
     "$cxx" "${flags[@]}" "${@:2}" -c "src/${1%:*}.cpp" -o "$obj/${1#*:}.o" &
     jobs+=($!)
 }
-for f in card engine guest strips eye experts attic power heat pull source lighten slim kinds grid joint fours tight head sieve sift flare thin neon exact round pack system text shelf scheduler host child pixels web library server main; do
+for f in card engine guest strips eye grip experts attic power heat pull source lighten slim kinds grid joint fours tight head sieve sift flare thin neon exact round pack system text shelf scheduler host child pixels web library server main; do
     [[ $windows && $f = child ]] || compile $f "${wide[@]}"
 done
 if [[ $windows ]]; then

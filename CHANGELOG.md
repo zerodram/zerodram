@@ -7,6 +7,8 @@ format with a message.
 
 * **The engine knows two more kinds of models**: Muse Glimmer 1.5 (30 billion weights, all of them needed for every token, a window of 2,048 tokens in three of four layers) and MiniCPM5 (15 billion weights, 2.5 billion for a token). Both can have the network
   that their makers have published, which guesses several tokens at once ([how it works](docs/scout.md)). Muse Glimmer has 8.7 GB in place of 59.6, MiniCPM5 7.2 in place of 30. Each had 38 of 40 small programs right, and both files are still being tested. [How they are made](large/README.md).
+* **Steady when the memory is nearly full.** A model that needs all of its weights for every token, such as Muse Glimmer, keeps them in memory while it writes, as far as the other programs can spare that. Before, the system threw away the oldest pages of the
+  file, which are the ones that come next, and with a few hundred megabytes too little the model wrote a third as fast. Twenty seconds after an answer all of it is free for others. Only on a Mac, where a program may do that.
 * **A window gives memory back.** Layers that see only the last tokens forget the others: half of the layers of gpt-oss, also in a GGUF file, three quarters of those of Muse Glimmer. It holds for conversations in memory, not yet for those in temporary files.
 * **No English words in the middle of an Italian sentence.** A compressed model slips into another language about once in a thousand words. When somebody writes Italian, French, German, Spanish or Portuguese, common English words
   now come only where the model is nearly certain of them, and freely in programs, names, quotations and titles.

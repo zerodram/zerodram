@@ -1192,6 +1192,7 @@ void zd_model::visit(const char* path, int64_t memory) {
             const uintptr_t from = reinterpret_cast<uintptr_t>(p) / PAGE * PAGE;
             madvise(reinterpret_cast<void*>(from), reinterpret_cast<uintptr_t>(p) + n - from, MADV_WILLNEED);
         }
+        if (memory >= 0) grip.reset(new Grip(solid));
         batch = SEGMENT;
         least = space(threads) + int64_t(fixed);
         return;
