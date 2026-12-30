@@ -3,6 +3,19 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.6
+
+* **Your picture in the profile.** A click on the round face in your profile chooses a picture, or drop one on it. It is cut to a square and stays on this computer with the rest of the profile, below the chats too. *Remove the picture* brings
+  the letter back.
+* **Previews as on a telephone, a tablet and a computer.** A page that the model writes is shown whole on a telephone (390 × 844) and on a tablet (820 × 1180), in a frame like theirs, and on a computer in a browser window. Below
+  each, its size and how much it is reduced. On a telephone the page fills the width and begins as on a telephone. *Large* shows it at the height of the window.
+* **What the model searches on the internet.** A small dropdown above the answer shows the searches and the pages that are being read, one by one: read, being read, or not reachable. Afterwards it lists the sources with their links,
+  and *The texts it has read* shows what the model got from them. [More](docs/server.md#the-internet)
+* **Clearer code.** Blocks of code have a header with the name of the language (Python, JavaScript, Bash…), numbers for the lines from four lines on, which errors of programs name, a button that wraps long lines, names of functions in
+  a colour of their own, and a thin scrollbar.
+* **Narrow windows.** Below 1000 pixels the chats cover the page when they are opened, so the conversation keeps its width. In a window as narrow as a telephone the dialogs fill it, code has smaller letters, and the buttons below
+  the messages are always there where nothing can point at them.
+
 ## 4.0.5
 
 * **Programs in Python.** The model can now calculate with programs in Python as well as in JavaScript, and does so when you ask for Python. It is the real Python 3.14, with its whole standard library, in the same closed place as the

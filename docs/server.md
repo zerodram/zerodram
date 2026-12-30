@@ -169,7 +169,8 @@ They are encrypted. A reading that is kept names them, together with their keys.
 
 The globe below the text allows the model to look something up. It is off until somebody turns it on.
 
-1. The model reads the last messages and writes up to three searches, or that none is needed. The page shows them below the question.
+1. The model reads the last messages and writes up to three searches, or that none is needed. A small dropdown above the answer shows them, and then the pages that are
+   opened, one by one: read, being read, or not reachable. Afterwards it lists the sources with their links; *The texts it has read* shows what the model got from them.
 2. The server asks the HTML page of DuckDuckGo, and Wikipedia if there is no answer. It opens up to seven results, or the addresses that are in the question.
    Pictures, scripts and cookies are not loaded.
 3. The page takes the text out of the pages and PDFs, and gives the passages that have most to do with the question to the model, up to 2,600 tokens, with
@@ -195,7 +196,7 @@ can reach the server (`--host`), it opens none.
   (automatic) or 52 °C (cool). Automatic gives the first ten seconds of an answer all of the power, as long as no place in the chip has more than 75 °C.
   So a short answer is fast, a long one does not heat the computer, and there are no pauses. The answers are the same.
   [What it changes](results.md#power-and-heat).
-* **Sites.** "Make a site for my bakery" gives a whole page, and you watch it grow while the model writes. It looks as in a browser on a computer, only smaller; buttons show it as on a tablet or a telephone, large, as
+* **Sites.** "Make a site for my bakery" gives a whole page, and you watch it grow while the model writes. It looks as in a browser window on a computer, only smaller; buttons show it whole on a tablet (820 × 1180) or a telephone (390 × 844), in a frame like theirs, with its size and how much it is reduced below. On a telephone the page fills the width. Further buttons show it large, as
   code, or save it. Say what you want to be different, and the whole page is written anew. The model gets an instruction of its own for this, in place of the one for programs and of a search on the internet, unless you ask for one.
   It writes the contents. The style comes with ZeroDRAM: eight sets of colours, four kinds of letters, a layout for computers and telephones, and small drawings that fit what a picture is said to show. Models of this size are
   not good at that. The file that you save or copy has all of it inside and needs nothing else. Games and tools get a style by the model.
@@ -218,7 +219,7 @@ can reach the server (`--host`), it opens none.
 
 Your name below the chats opens it. Every change counts at once.
 
-* **Profile and instructions.** How the model shall call you, what you do, what else it shall know. How you want the answers: short or in depth, in simple words, step by step, without lists, formal or friendly, frank. And instructions in your own
+* **Profile and instructions.** Your picture: a click on the round face chooses one, or drop one on it; it is cut to a square of 192 pixels and stays on this computer. How the model shall call you, what you do, what else it shall know. How you want the answers: short or in depth, in simple words, step by step, without lists, formal or friendly, frank. And instructions in your own
   words. The model gets all of it at the beginning of every chat, from the next question on, in those that are there already, too. *What the model gets* shows it word for word. A switch turns the profile off without deleting it.
 * **Appearance.** Light or dark, six colours, the size of the letters, with or without serifs, and the width of the text.
 * **Answers.** Several at once, a longest length, and for experts temperature, top p, top k and the seed.
