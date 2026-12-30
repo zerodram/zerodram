@@ -1,7 +1,8 @@
 # In the terminal, and from other programs
 
 The program is one file. The app for the Mac has it inside, as `ZeroDRAM.app/Contents/Helpers/zerodram`, and the [downloads](https://github.com/zerodram/zerodram/releases/latest) for Windows and Linux are a folder with it. After
-`./build.sh` it is `python/zerodram/zerodram`.
+`./build.sh` it is `python/zerodram/zerodram`. On a Mac and on Linux `curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh`
+[installs it, or renews it](../install.sh): on Linux as `~/.local/bin/zerodram`.
 
 ```bash
 zerodram get                                              # the list of models

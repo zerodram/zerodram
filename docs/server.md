@@ -296,6 +296,17 @@ the same way, with the button above it.
 
 All this is the work of the page. Programs that use the interface below get the plain text of the model.
 
+## Where everything is
+
+| | Mac | Windows | Linux |
+| --- | --- | --- | --- |
+| the program | `/Applications/ZeroDRAM.app` | the folder that you unzipped | the folder that you unpacked, or `~/.local/share/zerodram/program` and `~/.local/bin/zerodram` from the script |
+| models | `~/Library/Application Support/ZeroDRAM` | `%LOCALAPPDATA%\ZeroDRAM\models` | `~/.local/share/zerodram/models` |
+| [what has been read](#read-once), 12 GB at most | `~/Library/Caches/ZeroDRAM` | `%LOCALAPPDATA%\ZeroDRAM\readings` | `~/.cache/zerodram` |
+| chats, their pictures, settings | `~/Library/WebKit/io.github.zerodram` | in the browser, as the data of the page | in the browser, as the data of the page |
+
+To remove ZeroDRAM, delete these. A Mac keeps some small files for every app besides, here with the names `io.github.zerodram` and `zerodram-reader`, in `~/Library/Caches`, `~/Library/HTTPStorages` and `~/Library/Preferences`. Nothing starts together with the computer, and there is no installer that changes anything else.
+
 ## The interface for programs
 
 `/v1/chat/completions`, `/v1/completions` and `/v1/models` follow the OpenAI API, with streaming. Requests can also have these fields:

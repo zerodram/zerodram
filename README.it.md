@@ -43,9 +43,11 @@ Le stesse domande sullo stesso computer, un programma dopo l'altro, sempre parte
 
 **Linux.** `tar xzf ZeroDRAM-linux-*.tar.gz && ZeroDRAM/zerodram serve --open`
 
+**Mac o Linux, con una riga nel terminale.** `curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh` scarica l'ultima versione, la controlla e la mette al suo posto ([che cosa fa](install.sh)). Così il Mac non ti avvisa, perché solo i browser segnano i loro file come scaricati. Più avanti la stessa riga la aggiorna.
+
 Scegli un modello, aspetta il download, scrivi. Con un file grande puoi cominciare prima che sia completo. Se il computer ha 8 GB di memoria, Qwen3 30B è un buon primo modello, con 16 GB Qwen4 35B o gpt-oss 20B veloce.
 
-**Hai già un file GGUF?** *Apri un file GGUF* nella pagina dei modelli, oppure `zerodram chat MODELLO.gguf`. [Quali file funzionano](docs/gguf.md).
+**Hai già un file GGUF?** *Apri un file GGUF* nella pagina dei modelli, oppure `zerodram chat MODELLO.gguf`. [Quali file funzionano, e come usare quelli di Ollama](docs/gguf.md#which-files) (in inglese).
 
 **Nel terminale:**
 
@@ -130,6 +132,8 @@ ciò che aveva capito del documento, così nessuno aspetta due volte per lo stes
 `gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` lo mostra. Oppure costruisci il programma da te: ci vuole un minuto.
 
 **Che cosa invia?** Niente, tranne ciò che chiedi tu: il download di un modello e, se accendi il mappamondo sotto il testo, la ricerca su internet. Il motore di ricerca e le pagine che apre vedono allora quello che mostra loro ogni browser. Le chat restano sul computer.
+
+**Come lo tolgo?** Cancella il programma e le sue cartelle: [ecco dove sono](docs/server.md#where-everything-is) (in inglese). Lo spazio lo occupano soprattutto i modelli; la pagina mostra quanto è grande ognuno e può anche cancellarli.
 
 **Il mio computer ha solo 8 GB.** Allora il programma ne prende da solo circa 4, e tu puoi dargliene di più o di meno. Su un Mac virtuale con 7,5 GB e tre core di un M1 Qwen4 35B scrive 5,9 token al secondo, e con llama.cpp 1,0. Su Linux con 8 GB sono 13, e 4,8 ([misurato da GitHub](docs/results.md#windows-and-linux)).
 

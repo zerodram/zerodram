@@ -43,9 +43,11 @@ The same questions on the same computer, one program after the other, each from 
 
 **Linux.** `tar xzf ZeroDRAM-linux-*.tar.gz && ZeroDRAM/zerodram serve --open`
 
+**Mac or Linux, with one line in the terminal.** `curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh` loads the newest version, checks it and puts it into its place ([what it does](install.sh)). A Mac does not warn you then, as only browsers mark their files as downloaded. Later the same line renews it.
+
 Choose a model, wait for the download, write. You can begin before a large file is complete. If your computer has 8 GB of memory, Qwen3 30B is a good first model, with 16 GB Qwen4 35B or gpt-oss 20B fast.
 
-**You have a GGUF file already?** *Open a GGUF file* on the page with the models, or `zerodram chat MODEL.gguf`. [Which files work](docs/gguf.md).
+**You have a GGUF file already?** *Open a GGUF file* on the page with the models, or `zerodram chat MODEL.gguf`. [Which files work, and how to use those of Ollama](docs/gguf.md#which-files).
 
 **In the terminal:**
 
@@ -130,6 +132,8 @@ what it had understood of the document, so that nobody waits for the same docume
 `gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` shows it. Or build the program yourself, which takes a minute.
 
 **What does it send?** Nothing, except what you ask for: the download of a model, and, if you switch on the globe below the text, the search on the internet. The search engine and the pages that it opens then see what every browser shows them. Chats stay on your computer.
+
+**How do I remove it?** Delete the program and its folders. [Here is where they are](docs/server.md#where-everything-is). Models take most of the room; the page shows how much each of them has, and deletes them, too.
 
 **My computer has only 8 GB.** Then the program takes about 4 GB by itself, and you can give it more or less. On a virtual Mac with 7.5 GB and three cores of an M1 Qwen4 35B writes 5.9 tokens per second, and with llama.cpp 1.0. On Linux with 8 GB it is 13, and 4.8 ([measured by GitHub](docs/results.md#windows-and-linux)).
 

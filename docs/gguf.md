@@ -15,7 +15,13 @@ the window of the app. The file stays where it is. The folder for models gets a 
 
 * **Kinds of models:** gpt-oss, Qwen3 with experts (30B-A3B, Coder), and Qwen3 without. In the terms of the format: `general.architecture` is `gpt-oss`, `qwen3moe` or `qwen3`.
 * **Kinds of weights:** MXFP4, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, IQ4_NL and IQ4_XS, in any mixture, as the usual files `Q4_K_M` or `UD-Q3_K_XL` have them. IQ1, IQ2 and IQ3 are missing so far.
+  Everything but the experts may have 16 or 32 bits as well (F16, BF16, F32), as in the files of gpt-oss that are called `F16`. These parts get 8 bits when the file is opened, and lie in memory then. In our test a file of 13.8 GB of this kind gave the same answer as the one below, at the same speed.
 * **Several parts:** name the first one, `…-00001-of-00003.gguf`. The others have to lie beside it.
+* **Models that Ollama has downloaded** are such files, too, only with other names. In a terminal, while Ollama is running:
+
+  ```bash
+  zerodram chat "$(ollama show gpt-oss:20b --modelfile | sed -n 's/^FROM //p')"
+  ```
 
 For all other files the program says what is missing. Qwen4 is not among them yet: take [our file](https://huggingface.co/zerodram/Qwen4-35B-A3B-ZeroDRAM).
 
