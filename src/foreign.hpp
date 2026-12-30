@@ -2,6 +2,7 @@
 // file that includes it, and it uses no functions of the library of C++ that a linker could share: on x86-64 this is compiled for every kind of processor,
 // see avx.cpp.
 #pragma once
+#include "ahead.hpp"
 #include "port.hpp"
 #include "strips.hpp"
 #include "unroll.hpp"
@@ -96,13 +97,39 @@ inline void eight(uint32_t a, uint32_t b, float by, float* out) {
     vst1q_f32(out + 4, vmulq_f32(vcvtq_f32_u32(vmovl_high_u16(h)), vdupq_n_f32(by)));
 }
 
+// Eight numbers of 16 bits, each `step` bytes after the one before. They go into one register first: a processor waits if it has to read several numbers
+// at once that were written one by one.
+INLINE void halves(const uint8_t* p, size_t step, float* out) {
+#if defined(__aarch64__)
+    uint16x8_t v = vdupq_n_u16(0);
+    v = vld1q_lane_u16(reinterpret_cast<const uint16_t*>(p), v, 0), v = vld1q_lane_u16(reinterpret_cast<const uint16_t*>(p + step), v, 1);
+    v = vld1q_lane_u16(reinterpret_cast<const uint16_t*>(p + 2 * step), v, 2), v = vld1q_lane_u16(reinterpret_cast<const uint16_t*>(p + 3 * step), v, 3);
+    v = vld1q_lane_u16(reinterpret_cast<const uint16_t*>(p + 4 * step), v, 4), v = vld1q_lane_u16(reinterpret_cast<const uint16_t*>(p + 5 * step), v, 5);
+    v = vld1q_lane_u16(reinterpret_cast<const uint16_t*>(p + 6 * step), v, 6), v = vld1q_lane_u16(reinterpret_cast<const uint16_t*>(p + 7 * step), v, 7);
+    const float16x8_t h = vreinterpretq_f16_u16(v);
+    vst1q_f32(out, vcvt_f32_f16(vget_low_f16(h)));
+    vst1q_f32(out + 4, vcvt_high_f32_f16(h));
+#else
+    const auto at = [&](int i) __attribute__((always_inline)) {
+        uint16_t v;
+        std::memcpy(&v, p + size_t(i) * step, 2);
+        return int(v);
+    };
+    __m128i a = _mm_cvtsi32_si128(at(0)), b = _mm_cvtsi32_si128(at(4));
+    a = _mm_insert_epi16(a, at(1), 1), a = _mm_insert_epi16(a, at(2), 2), a = _mm_insert_epi16(a, at(3), 3);
+    b = _mm_insert_epi16(b, at(5), 1), b = _mm_insert_epi16(b, at(6), 2), b = _mm_insert_epi16(b, at(7), 3);
+    _mm256_storeu_ps(out, _mm256_cvtph_ps(_mm_unpacklo_epi64(a, b)));
+#endif
+}
+
 // Every kind of blocks says how many weights and bytes a block has, how many factors there are for 32 weights, the largest whole number, whether
 // something is added to them, and how much below zero they can be. open: the factors of up to 256 weights, and what is added. values: the whole numbers
 // number 32j to 32j+31 of these weights.
 struct Q80 { // eight bits
     static constexpr int COUNT = 32, BYTES = 34, PARTS = 1, MOST = 127, BELOW = 128;
     static constexpr bool ADDS = false;
-    static void open(const uint8_t* p, int n, float* by, float*) {
+    static INLINE void open(const uint8_t* p, int n, float* by, float*) {
+        if (n == 8) return halves(p, BYTES, by);
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j);
     }
     static INLINE Y values(const uint8_t* p, int j) { return load(p + BYTES * j + 2); }
@@ -111,7 +138,8 @@ struct Q80 { // eight bits
 struct Q40 {
     static constexpr int COUNT = 32, BYTES = 18, PARTS = 1, MOST = 8, BELOW = 8;
     static constexpr bool ADDS = false;
-    static void open(const uint8_t* p, int n, float* by, float*) {
+    static INLINE void open(const uint8_t* p, int n, float* by, float*) {
+        if (n == 8) return halves(p, BYTES, by);
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j);
     }
     static INLINE Y values(const uint8_t* p, int j) { return minus(nibbles(p + BYTES * j + 2), all(8)); }
@@ -120,7 +148,8 @@ struct Q40 {
 struct Q41 {
     static constexpr int COUNT = 32, BYTES = 20, PARTS = 1, MOST = 15, BELOW = 0;
     static constexpr bool ADDS = true;
-    static void open(const uint8_t* p, int n, float* by, float* add) {
+    static INLINE void open(const uint8_t* p, int n, float* by, float* add) {
+        if (n == 8) return halves(p, BYTES, by), halves(p + 2, BYTES, add);
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j), add[j] = half(p + BYTES * j + 2);
     }
     static INLINE Y values(const uint8_t* p, int j) { return nibbles(p + BYTES * j + 4); }
@@ -129,7 +158,8 @@ struct Q41 {
 struct Q50 {
     static constexpr int COUNT = 32, BYTES = 22, PARTS = 1, MOST = 16, BELOW = 16;
     static constexpr bool ADDS = false;
-    static void open(const uint8_t* p, int n, float* by, float*) {
+    static INLINE void open(const uint8_t* p, int n, float* by, float*) {
+        if (n == 8) return halves(p, BYTES, by);
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j);
     }
     static INLINE Y values(const uint8_t* p, int j) { // 16 is taken away where the fifth bit is not set
@@ -141,7 +171,8 @@ struct Q50 {
 struct Q51 {
     static constexpr int COUNT = 32, BYTES = 24, PARTS = 1, MOST = 31, BELOW = 0;
     static constexpr bool ADDS = true;
-    static void open(const uint8_t* p, int n, float* by, float* add) {
+    static INLINE void open(const uint8_t* p, int n, float* by, float* add) {
+        if (n == 8) return halves(p, BYTES, by), halves(p + 2, BYTES, add);
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j), add[j] = half(p + BYTES * j + 2);
     }
     static INLINE Y values(const uint8_t* p, int j) {
@@ -163,7 +194,18 @@ struct MXFP4 {
     static constexpr int COUNT = 32, BYTES = 17, PARTS = 1, MOST = 12, BELOW = 12;
     static constexpr bool ADDS = false;
     alignas(16) static constexpr int8_t TABLE[16] = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};
-    static void open(const uint8_t* p, int n, float* by, float*) {
+    static INLINE void open(const uint8_t* p, int n, float* by, float*) {
+#if defined(__AVX512VNNI__)
+        if (n == 8) { // the same numbers, faster there than with the table
+            __m128i a = _mm_cvtsi32_si128(p[0]), b = _mm_cvtsi32_si128(p[4 * BYTES]);
+            a = _mm_insert_epi8(a, p[BYTES], 1), a = _mm_insert_epi8(a, p[2 * BYTES], 2), a = _mm_insert_epi8(a, p[3 * BYTES], 3);
+            b = _mm_insert_epi8(b, p[5 * BYTES], 1), b = _mm_insert_epi8(b, p[6 * BYTES], 2), b = _mm_insert_epi8(b, p[7 * BYTES], 3);
+            const __m256i e = _mm256_cvtepu8_epi32(_mm_unpacklo_epi32(a, b)), one = _mm256_set1_epi32(1);
+            const __m256i small = _mm256_sllv_epi32(_mm256_set1_epi32(0x00200000), e), large = _mm256_slli_epi32(_mm256_sub_epi32(e, one), 23);
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(by), _mm256_blendv_epi8(small, large, _mm256_cmpgt_epi32(e, one)));
+            return;
+        }
+#endif
         for (int j = 0; j < n; j++) by[j] = POWERS.v[p[BYTES * j]];
     }
     static INLINE const uint8_t* place(const uint8_t* p, int j) { return p + BYTES * j + 1; }
@@ -179,7 +221,8 @@ struct Uneven {
 
 struct IQ4NL : Uneven {
     static constexpr int COUNT = 32, BYTES = 18;
-    static void open(const uint8_t* p, int n, float* by, float*) {
+    static INLINE void open(const uint8_t* p, int n, float* by, float*) {
+        if (n == 8) return halves(p, BYTES, by);
         for (int j = 0; j < n; j++) by[j] = half(p + BYTES * j);
     }
     static INLINE const uint8_t* place(const uint8_t* p, int j) { return p + BYTES * j + 2; }
@@ -265,7 +308,7 @@ struct Sums {
 };
 
 #if defined(__aarch64__)
-template <class T> struct Weights {
+template <class T, bool> struct Weights {
     static constexpr int ABOVE = 0; // the weights are what they are
     int8x16_t v[8];
 
@@ -311,7 +354,17 @@ template <class T, int ABOVE> struct Raised {
 };
 template <class T, int ABOVE> constexpr Raised<T, ABOVE> RAISED;
 
-template <class T> struct Weights {
+#if defined(__AVX512VNNI__) || defined(__AVXVNNI__)
+INLINE __m256i add4(__m256i s, __m256i w, __m256i x) { // the products of four numbers each, and s
+#if defined(__AVX512VNNI__)
+    return _mm256_dpbusd_epi32(s, w, x);
+#else
+    return _mm256_dpbusd_avx_epi32(s, w, x);
+#endif
+}
+#endif
+
+template <class T, bool WIDE> struct Weights { // WIDE: with registers of 64 bytes, see below
     static constexpr bool LENDS = !WHOLE_SUMS && T::BELOW > 64, TABLED = requires { T::TABLE; };
     static constexpr int ABOVE = LENDS ? 0 : T::BELOW;
 
@@ -321,27 +374,6 @@ template <class T> struct Weights {
         else
             return _mm256_add_epi8(T::values(p, j), all(ABOVE));
     }
-#if defined(__AVX512VNNI__)
-    __m512i v[4]; // twice the same 32: for the high digits and for the low ones, which lie side by side
-
-    template <int C> INLINE void read(const uint8_t* p, int j, std::integral_constant<int, C>) {
-        UNROLL for (int t = 0; t < C; t++) {
-            if constexpr (TABLED) {
-                const __m512i q = _mm512_broadcast_i32x4(_mm_loadu_si128(reinterpret_cast<const __m128i*>(T::place(p, j + t)))),
-                              n = _mm512_and_si512(_mm512_srlv_epi64(q, _mm512_setr_epi64(0, 0, 4, 4, 0, 0, 4, 4)), _mm512_set1_epi8(15));
-                v[t] = _mm512_shuffle_epi8(_mm512_broadcast_i32x4(_mm_load_si128(reinterpret_cast<const __m128i*>(RAISED<T, ABOVE>.v))), n);
-            } else
-                v[t] = _mm512_broadcast_i64x4(above(p, j + t));
-        }
-    }
-    template <int C, bool WHOLE> INLINE Sums times(const int8_t* x, std::integral_constant<int, C>, std::bool_constant<WHOLE>) const {
-        __m512i d[4] = {_mm512_setzero_si512(), _mm512_setzero_si512(), _mm512_setzero_si512(), _mm512_setzero_si512()};
-        UNROLL for (int t = 0; t < C; t++) d[t] = _mm512_dpbusd_epi32(d[t], v[t], _mm512_loadu_si512(x + 64 * t));
-        const auto pairs = [](__m512i a, __m512i b) __attribute__((always_inline)) { return _mm512_add_epi32(_mm512_unpacklo_epi32(a, b), _mm512_unpackhi_epi32(a, b)); };
-        const __m512i a = pairs(d[0], d[1]), b = pairs(d[2], d[3]), s = _mm512_add_epi32(_mm512_unpacklo_epi64(a, b), _mm512_unpackhi_epi64(a, b));
-        return halves<WHOLE>(_mm256_add_epi32(_mm256_slli_epi32(_mm512_castsi512_si256(s), 7), _mm512_extracti64x4_epi64(s, 1)));
-    }
-#else
     Y v[4], size[LENDS ? 4 : 1];
 
     template <int C> INLINE void read(const uint8_t* p, int j, std::integral_constant<int, C>) {
@@ -352,9 +384,9 @@ template <class T> struct Weights {
     }
     INLINE __m256i sums(const int8_t* x, int t) const { // of the products with 32 inputs, in eight parts
         const Y high = _mm256_loadu_si256(reinterpret_cast<const Y*>(x)), low = _mm256_loadu_si256(reinterpret_cast<const Y*>(x + 32));
-#if defined(__AVXVNNI__)
+#if defined(__AVX512VNNI__) || defined(__AVXVNNI__)
         const __m256i none = _mm256_setzero_si256();
-        return _mm256_add_epi32(_mm256_slli_epi32(_mm256_dpbusd_avx_epi32(none, v[t], high), 7), _mm256_dpbusd_avx_epi32(none, v[t], low));
+        return add4(_mm256_slli_epi32(add4(none, v[t], high), 7), v[t], low);
 #else
         const auto pairs = [&](Y y) __attribute__((always_inline)) { // of two products, in 16 bits
             if constexpr (LENDS)
@@ -370,24 +402,57 @@ template <class T> struct Weights {
         UNROLL for (int t = 0; t < C; t++) d[t] = sums(x + 64 * t, t);
         return halves<WHOLE>(_mm256_hadd_epi32(_mm256_hadd_epi32(d[0], d[1]), _mm256_hadd_epi32(d[2], d[3])));
     }
-#endif
     template <bool WHOLE> static INLINE Sums halves(__m256i s) {
         const __m128i a = _mm256_castsi256_si128(s), b = _mm256_extracti128_si256(s, 1);
         return {WHOLE ? _mm_add_epi32(a, b) : a, b};
     }
 };
+
+#if defined(__AVX512VNNI__)
+template <class T> struct Weights<T, true> {
+    static constexpr bool TABLED = requires { T::TABLE; };
+    static constexpr int ABOVE = T::BELOW;
+    __m512i v[4]; // twice the same 32: for the high digits and for the low ones, which lie side by side
+
+    template <int C> INLINE void read(const uint8_t* p, int j, std::integral_constant<int, C>) {
+        UNROLL for (int t = 0; t < C; t++) {
+            if constexpr (TABLED) {
+                const __m512i q = _mm512_broadcast_i32x4(_mm_loadu_si128(reinterpret_cast<const __m128i*>(T::place(p, j + t)))),
+                              n = _mm512_and_si512(_mm512_srlv_epi64(q, _mm512_setr_epi64(0, 0, 4, 4, 0, 0, 4, 4)), _mm512_set1_epi8(15));
+                v[t] = _mm512_shuffle_epi8(_mm512_broadcast_i32x4(_mm_load_si128(reinterpret_cast<const __m128i*>(RAISED<T, ABOVE>.v))), n);
+            } else
+                v[t] = _mm512_broadcast_i64x4(Weights<T, false>::above(p, j + t));
+        }
+    }
+    template <int C, bool WHOLE> INLINE Sums times(const int8_t* x, std::integral_constant<int, C>, std::bool_constant<WHOLE>) const {
+        __m512i d[4] = {_mm512_setzero_si512(), _mm512_setzero_si512(), _mm512_setzero_si512(), _mm512_setzero_si512()};
+        UNROLL for (int t = 0; t < C; t++) d[t] = _mm512_dpbusd_epi32(d[t], v[t], _mm512_loadu_si512(x + 64 * t));
+        const auto pairs = [](__m512i a, __m512i b) __attribute__((always_inline)) { return _mm512_add_epi32(_mm512_unpacklo_epi32(a, b), _mm512_unpackhi_epi32(a, b)); };
+        const __m512i a = pairs(d[0], d[1]), b = pairs(d[2], d[3]), s = _mm512_add_epi32(_mm512_unpacklo_epi64(a, b), _mm512_unpackhi_epi64(a, b));
+        return Weights<T, false>::template halves<WHOLE>(_mm256_add_epi32(_mm256_slli_epi32(_mm512_castsi512_si256(s), 7), _mm512_extracti64x4_epi64(s, 1)));
+    }
+};
+#endif
 #endif
 
 // The sums of whole numbers over 16 or 32 weights are exact. As floating point numbers they are added in four lanes, in the order of the file, so the
 // result is the same on every CPU, and for one row or several.
 template <class T, int N> void dots(const uint8_t* p, size_t k, const Fed* in, float* y) {
-    constexpr int P = T::PARTS, ABOVE = Weights<T>::ABOVE;
+#if defined(__AVX512VNNI__)
+    using W = Weights<T, (N > 1)>; // for one row the narrow ones are faster
+#else
+    using W = Weights<T, false>;
+#endif
+    constexpr int P = T::PARTS, ABOVE = W::ABOVE;
     F sum[N];
     for (int r = 0; r < N; r++) sum[r] = vdupq_n_f32(0);
     for (size_t at = 0; at < k; at += GROUP, p += GROUP / T::COUNT * T::BYTES) {
         const int n = int(least(GROUP, k - at) / 32);
         alignas(16) float by[8 * P], add[8 * P];
         if (n < 8) std::memset(by, 0, sizeof by), std::memset(add, 0, sizeof add);
+#if !defined(__aarch64__)
+        ahead<GROUP / size_t(T::COUNT) * size_t(T::BYTES)>(p, DISTANCE.foreign);
+#endif
         T::open(p, n, by, add);
         F factor[N][2 * P];
         for (int r = 0; r < N; r++) {
@@ -422,7 +487,7 @@ template <class T, int N> void dots(const uint8_t* p, size_t k, const Fed* in, f
             }
         }
         const auto four = [&](int j, auto count) __attribute__((always_inline)) {
-            Weights<T> w;
+            W w;
             w.read(p, j, count);
             UNROLL for (int r = 0; r < N; r++) {
                 const Sums s = w.times(in[r].x + 2 * (at + size_t(j) * 32), count, std::bool_constant<P == 1>());
