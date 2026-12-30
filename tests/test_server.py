@@ -292,6 +292,7 @@ class Server(unittest.TestCase):
                 ('tools', 400, body(tools=[{}])),
                 ('too long', 400, dict(body=self.ask('word ' * 9000))),
                 ('unknown page', 404, dict(body={}, path='/x')),
+                ('a link, but this is no program with a window', 404, dict(body=dict(link='https://example.com/'), path='/visit')),
                 ('method', 405, dict(method='GET')),
                 ('other site', 403, head(Origin='http://evil.example')),
                 ('no origin', 403, head(Origin='null')),
