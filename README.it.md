@@ -101,6 +101,8 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 | [**gpt-oss 20B veloce**](https://huggingface.co/zerodram/gpt-oss-20b-ZeroDRAM) di OpenAI | 20,9 miliardi | 10,5 GB | 1 GB, meglio 8 o più | ragionamento, matematica e codice, circa un quinto più rapido del file esatto qui sotto |
 | [**gpt-oss 20B**](https://huggingface.co/zerodram/gpt-oss-20b-ZeroDRAM) di OpenAI | 20,9 miliardi | 11,5 GB | 1 GB, meglio 8 | lo stesso, quasi identico all'originale |
 | [**Qwen3 30B**](https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30,5 miliardi | 10,7 GB | 1 GB, meglio 4–8 | quasi tutto, in molte lingue, e rapido con poca memoria |
+| [**MiniCPM5 15B**](https://huggingface.co/zerodram/MiniCPM5-15B-A2.5B-ZeroDRAM) di OpenBMB | 15 miliardi | 7,2 GB | {{1 GB, meglio 4–5}} | un file piccolo per un computer con 8 GB, bravo con il codice, meglio in inglese e cinese che in italiano |
+| [**Muse Glimmer 1.5 30B**](https://huggingface.co/zerodram/Muse-Glimmer-1.5-30B-ZeroDRAM) di Meta | 27,9 miliardi | 8,7 GB | {{11 GB}} | il più nuovo. Ogni parola usa tutti i suoi pesi, quindi è più lento e vuole un computer con 16 GB |
 | [**DeepSeek V4 Flash**](https://huggingface.co/zerodram/DeepSeek-V4-Flash-0731-ZeroDRAM) | 284 miliardi | 114 GB, oppure 104 | 4 GB, meglio 64 o più | le domande più difficili, con pazienza o con molta memoria |
 | [**DeepSeek R1 8B**](https://huggingface.co/zerodram/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM) | 8,2 miliardi | 3,6 GB | 4 GB | pensa prima di rispondere: matematica, logica |
 | [**Nemotron Cascade 8B**](https://huggingface.co/zerodram/Nemotron-Cascade-8B-ZeroDRAM) di NVIDIA | 8,2 miliardi | 4,3 GB | 5 GB | lo stesso, e può anche rispondere subito |
@@ -166,5 +168,5 @@ ciò che aveva capito del documento, così nessuno aspetta due volte per lo stes
 Le prove creano piccoli modelli casuali, confrontano bit per bit tutti i nuclei di calcolo, i numeri di thread, i limiti e i modi di conservare i pesi, confrontano i risultati con una versione lenta della stessa aritmetica, danneggiano file, interrompono download, riempiono il disco, e usano il programma, il server e l'app come farebbe una persona.
 Girano su macOS, Linux e Windows a ogni modifica. `./build.sh && cd tests && PYTHONPATH=../python python3 -m unittest`
 
-Il programma ha la licenza Apache 2.0, vedi [LICENSE](LICENSE) e [NOTICE](NOTICE). I modelli mantengono la loro: Apache 2.0 per Qwen, gpt-oss e SmolLM2, MIT per DeepSeek, NVIDIA Open Model License per Nemotron.
+Il programma ha la licenza Apache 2.0, vedi [LICENSE](LICENSE) e [NOTICE](NOTICE). I modelli mantengono la loro: Apache 2.0 per Qwen, gpt-oss, Muse Glimmer, MiniCPM5 e SmolLM2, MIT per DeepSeek, NVIDIA Open Model License per Nemotron. Meta chiede a tutti di rispettare le [regole d'uso](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md) di Muse Glimmer.
 [Le novità di ogni versione](CHANGELOG.md) (in inglese).
