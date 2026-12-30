@@ -554,7 +554,8 @@ def run(source, train, test, kinds, own, o):
         step = Rate(S, net.count, .9 * left).step(0)
         # The table for the input stays on the disk when the engine runs, the other one is needed for every token.
         W = words(source)
-        X = torch.empty(ids.numel(), net.D, dtype=torch.bfloat16).pin_memory()
+        X = torch.empty(ids.numel(), net.D, dtype=torch.bfloat16)
+        X = X.pin_memory() if dev == 'cuda' else X
         for t in chunks(len(X), 8192):
             X[t] = W[ids.flatten()[t].cpu()].to(dev)[:, resid].bfloat16().cpu()
         first = Words(W, resid, stats.whole('emb'), S['often'].to(dev) + o.floor, step * o.words, o, f'{o.parts}/first.npy')
@@ -669,7 +670,8 @@ def main():
         return statistics(source, rows, own, o)
     if o.task == 'measure':
         some = slice(None, 12 * max(1, len(rows) // 12), max(1, len(rows) // 12))
-        return measure(source, rows[some, 256:768], own[some, 256:768], o)
+        a = min(256, max(0, rows.shape[1] - 512))  # from token 256 on, where texts are long enough
+        return measure(source, rows[some, a:a + 512], own[some, a:a + 512], o)
     assert o.rows + o.few <= len(rows) and o.rows % 4 == 0
     run(source, rows[:o.rows], test, [str(x) for x in data['names']], own_test, o)
 

@@ -1,8 +1,13 @@
 name: original
-# The converters for gpt-oss, Muse Glimmer and MiniCPM5 have references of their own. This compares them with the code that everybody uses.
+# The converters for gpt-oss, Muse Glimmer and MiniCPM5 have references of their own. This compares them with the code that everybody uses. The
+# compressor for Qwen3.8 is compared with it on a small model.
 on:
   pull_request:
-    paths: [large/gptoss.py, large/muse.py, large/minicpm.py, tests/test_gptoss.py, tests/test_muse.py, tests/test_minicpm.py, .github/workflows/original.yml]
+    paths: [large/gptoss.py, large/muse.py, large/minicpm.py, large/qwen38.py, large/glimmer.py, large/compress.py, tests/test_gptoss.py, tests/test_muse.py,
+            tests/test_minicpm.py, tests/test_qwen38.py, .github/workflows/original.yml]
+  push:  # the branch of the dense models, before it is merged
+    branches: [dense]
+    paths: [large/qwen38.py, large/glimmer.py, large/compress.py, tests/test_qwen38.py, .github/workflows/original.yml]
 permissions:
   contents: read
 jobs:
@@ -15,5 +20,5 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install numpy jinja2 transformers && python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: ./build.sh
-      - run: PYTHONPATH=../python python -m unittest -v test_gptoss test_muse test_minicpm
+      - run: PYTHONPATH=../python python -m unittest -v test_gptoss test_muse test_minicpm test_qwen38
         working-directory: tests
