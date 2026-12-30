@@ -1,0 +1,579 @@
+qwen4-35b.zdram: 17,761,206,272 bytes, sha256 e8234bdca288b2ac2db40c14cab9610dcaf598c1df24474017a9c82a4b3bf266, with qwen4-35b.scout and qwen4-35b.sieve beside it.
+Qwen4-35B-A3B-UD-IQ2_XXS by Unsloth: two GGUF files of 12,396,617,824 and 11,520,258,240 bytes, computed by llama.cpp b13797 (llama-server -c 8192 --jinja, on the GPU).
+MacBook Air M4 (Mac16,12, 16 GB), December 30, 2026, engine 4.0.0. Scripts: branch lab, v400/exam/.
+
+== exam.py, exam-other.py: 30 tasks in Python, 5 in JavaScript, 5 in SQL ("Only the code."), 40 calculations with one result. Open server, temperature .6, top_p .95, top_k 40, the same seeds, no thoughts, if nothing else is said. Every program runs in a sandbox with tests that nobody has shown to the model.
+If an answer has several blocks of code (the GGUF file often writes a second one with examples), all of them together, the first one and the last one are tried.
+llama.cpp keeps its own min_p of .05, which our server does not have.
+
+qwen4-35b.zdram, three rounds of the programs: 112 of 120 right, 12884 tokens
+right 0 py longest_palindrome(s) 221
+WRONG 0 py to_roman(n) 186 WRONG
+WRONG 0 py merge(intervals) 89 IndexError: list index out of range
+right 0 py is_valid(s) 89
+right 0 py group_anagrams(words) 56
+right 0 py primes(n) 108
+right 0 py edit_distance(a, b) 190
+right 0 py rotate(matrix) 43
+right 0 py evaluate(s) 317
+right 0 py top_k(words, k) 63
+right 0 py next_permutation(a) 218
+right 0 py spiral(matrix) 233
+right 0 py compress(s) 106
+right 0 py knapsack(weights, values, capacity) 150
+right 0 py topological(graph) 222
+right 0 py median(a, b) 80
+right 0 py roman_to_int(s) 136
+right 0 py flatten(x) 52
+right 0 py lcs(a, b) 151
+right 0 py coin_change(coins, amount) 106
+right 0 py word_count(text) 62
+right 0 py transpose(m) 32
+right 0 py caesar(s, k) 104
+right 0 py islands(grid) 177
+right 0 py max_subarray(a) 82
+right 0 py to_base(n, b) 77
+right 0 py dedupe(a) 53
+right 0 py pascal(n) 85
+right 0 py combinations(a, k) 264
+right 0 py mode(a) 52
+right 0 js camelCase(s) 71
+right 0 js chunk(a, n) 61
+right 0 js isPalindrome(s) 54
+right 0 js groupBy(a, key) 196
+right 0 js sumDigits(n) 70
+right 0 sql query1 28
+right 0 sql query2 47
+right 0 sql query3 27
+right 0 sql query4 48
+WRONG 0 sql query5 36 WRONG [('2024-00', 370.0)]
+right 1 py longest_palindrome(s) 231
+right 1 py to_roman(n) 196
+right 1 py merge(intervals) 94
+right 1 py is_valid(s) 91
+right 1 py group_anagrams(words) 220
+right 1 py primes(n) 108
+right 1 py edit_distance(a, b) 190
+right 1 py rotate(matrix) 43
+WRONG 1 py evaluate(s) 285 ValueError: could not convert string to float: '2*(3+4)-5/2'
+right 1 py top_k(words, k) 63
+right 1 py next_permutation(a) 207
+right 1 py spiral(matrix) 244
+right 1 py compress(s) 107
+right 1 py knapsack(weights, values, capacity) 150
+right 1 py topological(graph) 217
+right 1 py median(a, b) 80
+right 1 py roman_to_int(s) 136
+right 1 py flatten(x) 52
+right 1 py lcs(a, b) 151
+right 1 py coin_change(coins, amount) 106
+right 1 py word_count(text) 62
+right 1 py transpose(m) 32
+right 1 py caesar(s, k) 108
+right 1 py islands(grid) 177
+right 1 py max_subarray(a) 82
+right 1 py to_base(n, b) 77
+right 1 py dedupe(a) 53
+right 1 py pascal(n) 85
+right 1 py combinations(a, k) 105
+right 1 py mode(a) 53
+right 1 js camelCase(s) 68
+right 1 js chunk(a, n) 61
+right 1 js isPalindrome(s) 47
+right 1 js groupBy(a, key) 72
+right 1 js sumDigits(n) 70
+right 1 sql query1 28
+right 1 sql query2 44
+right 1 sql query3 26
+right 1 sql query4 48
+WRONG 1 sql query5 36 WRONG [('2024-00', 370.0)]
+right 2 py longest_palindrome(s) 239
+right 2 py to_roman(n) 174
+right 2 py merge(intervals) 104
+right 2 py is_valid(s) 89
+right 2 py group_anagrams(words) 56
+right 2 py primes(n) 104
+right 2 py edit_distance(a, b) 190
+right 2 py rotate(matrix) 43
+WRONG 2 py evaluate(s) 356 WRONG
+right 2 py top_k(words, k) 63
+right 2 py next_permutation(a) 237
+right 2 py spiral(matrix) 230
+right 2 py compress(s) 100
+right 2 py knapsack(weights, values, capacity) 150
+right 2 py topological(graph) 152
+right 2 py median(a, b) 80
+right 2 py roman_to_int(s) 136
+right 2 py flatten(x) 52
+right 2 py lcs(a, b) 151
+right 2 py coin_change(coins, amount) 116
+right 2 py word_count(text) 62
+right 2 py transpose(m) 24
+right 2 py caesar(s, k) 104
+right 2 py islands(grid) 179
+right 2 py max_subarray(a) 70
+right 2 py to_base(n, b) 77
+right 2 py dedupe(a) 53
+right 2 py pascal(n) 85
+right 2 py combinations(a, k) 94
+right 2 py mode(a) 53
+WRONG 2 js camelCase(s) 76 Node.js v26.14.0
+right 2 js chunk(a, n) 61
+right 2 js isPalindrome(s) 54
+right 2 js groupBy(a, key) 72
+right 2 js sumDigits(n) 70
+right 2 sql query1 23
+right 2 sql query2 47
+right 2 sql query3 27
+right 2 sql query4 48
+WRONG 2 sql query5 36 WRONG [('2024-00', 370.0)]
+
+qwen4-35b.zdram, the calculations: 38 of 40 right, 13221 tokens
+right 0 sum sum0 106
+right 0 sum sum1 308
+right 0 sum sum2 600
+right 0 sum sum3 367
+right 0 sum sum4 200
+right 0 sum sum5 583
+WRONG 0 sum sum6 316 3202.45 for 2318.5500
+right 0 sum sum7 300
+right 0 sum sum8 402
+right 0 sum sum9 246
+right 0 sum sum10 601
+right 0 sum sum11 644
+right 0 sum sum12 375
+right 0 sum sum13 507
+right 0 sum sum14 418
+right 0 sum sum15 294
+right 0 sum sum16 859
+right 0 sum sum17 266
+right 0 sum sum18 348
+right 0 sum sum19 628
+right 0 sum sum20 397
+right 0 sum sum21 110
+right 0 sum sum22 143
+right 0 sum sum23 129
+right 0 sum sum24 134
+right 0 sum sum25 557
+right 0 sum sum26 283
+right 0 sum sum27 538
+right 0 sum sum28 164
+WRONG 0 sum sum29 210 65.85 for 65.9734
+right 0 sum sum30 351
+right 0 sum sum31 121
+right 0 sum sum32 154
+right 0 sum sum33 140
+right 0 sum sum34 182
+right 0 sum sum35 477
+right 0 sum sum36 194
+right 0 sum sum37 231
+right 0 sum sum38 194
+right 0 sum sum39 144
+
+qwen4-35b.zdram, three rounds of the programs, temperature .3: 114 of 120 right, 12714 tokens
+right 0 py longest_palindrome(s) 231
+right 0 py to_roman(n) 174
+right 0 py merge(intervals) 94
+right 0 py is_valid(s) 89
+right 0 py group_anagrams(words) 56
+right 0 py primes(n) 104
+right 0 py edit_distance(a, b) 190
+right 0 py rotate(matrix) 43
+WRONG 0 py evaluate(s) 378 TypeError: unsupported operand type(s) for +=: 'int' and 'str'
+right 0 py top_k(words, k) 63
+right 0 py next_permutation(a) 218
+right 0 py spiral(matrix) 232
+right 0 py compress(s) 107
+right 0 py knapsack(weights, values, capacity) 150
+right 0 py topological(graph) 221
+right 0 py median(a, b) 80
+right 0 py roman_to_int(s) 136
+right 0 py flatten(x) 52
+right 0 py lcs(a, b) 151
+right 0 py coin_change(coins, amount) 116
+right 0 py word_count(text) 62
+right 0 py transpose(m) 24
+right 0 py caesar(s, k) 104
+right 0 py islands(grid) 179
+right 0 py max_subarray(a) 82
+right 0 py to_base(n, b) 77
+right 0 py dedupe(a) 53
+right 0 py pascal(n) 85
+right 0 py combinations(a, k) 105
+right 0 py mode(a) 53
+right 0 js camelCase(s) 71
+right 0 js chunk(a, n) 61
+right 0 js isPalindrome(s) 54
+right 0 js groupBy(a, key) 196
+right 0 js sumDigits(n) 70
+right 0 sql query1 28
+right 0 sql query2 44
+right 0 sql query3 27
+right 0 sql query4 48
+WRONG 0 sql query5 36 WRONG [('2024-00', 370.0)]
+right 1 py longest_palindrome(s) 231
+right 1 py to_roman(n) 194
+right 1 py merge(intervals) 94
+right 1 py is_valid(s) 91
+right 1 py group_anagrams(words) 56
+right 1 py primes(n) 108
+right 1 py edit_distance(a, b) 190
+right 1 py rotate(matrix) 43
+WRONG 1 py evaluate(s) 339 TypeError: 'in <string>' requires string as left operand, not int
+right 1 py top_k(words, k) 63
+right 1 py next_permutation(a) 253
+right 1 py spiral(matrix) 244
+right 1 py compress(s) 107
+right 1 py knapsack(weights, values, capacity) 150
+right 1 py topological(graph) 156
+right 1 py median(a, b) 80
+right 1 py roman_to_int(s) 136
+right 1 py flatten(x) 52
+right 1 py lcs(a, b) 151
+right 1 py coin_change(coins, amount) 106
+right 1 py word_count(text) 62
+right 1 py transpose(m) 24
+right 1 py caesar(s, k) 104
+right 1 py islands(grid) 179
+right 1 py max_subarray(a) 82
+right 1 py to_base(n, b) 77
+right 1 py dedupe(a) 53
+right 1 py pascal(n) 85
+right 1 py combinations(a, k) 105
+right 1 py mode(a) 53
+right 1 js camelCase(s) 68
+right 1 js chunk(a, n) 61
+right 1 js isPalindrome(s) 47
+right 1 js groupBy(a, key) 72
+right 1 js sumDigits(n) 70
+right 1 sql query1 28
+right 1 sql query2 44
+right 1 sql query3 27
+right 1 sql query4 48
+WRONG 1 sql query5 36 WRONG [('2024-00', 370.0)]
+right 2 py longest_palindrome(s) 233
+right 2 py to_roman(n) 174
+right 2 py merge(intervals) 94
+right 2 py is_valid(s) 89
+right 2 py group_anagrams(words) 56
+right 2 py primes(n) 104
+right 2 py edit_distance(a, b) 190
+right 2 py rotate(matrix) 43
+right 2 py evaluate(s) 419
+right 2 py top_k(words, k) 63
+right 2 py next_permutation(a) 237
+right 2 py spiral(matrix) 230
+right 2 py compress(s) 107
+right 2 py knapsack(weights, values, capacity) 150
+right 2 py topological(graph) 152
+right 2 py median(a, b) 80
+right 2 py roman_to_int(s) 136
+right 2 py flatten(x) 52
+right 2 py lcs(a, b) 151
+right 2 py coin_change(coins, amount) 116
+right 2 py word_count(text) 62
+right 2 py transpose(m) 24
+right 2 py caesar(s, k) 104
+right 2 py islands(grid) 179
+right 2 py max_subarray(a) 82
+right 2 py to_base(n, b) 77
+right 2 py dedupe(a) 53
+right 2 py pascal(n) 85
+right 2 py combinations(a, k) 94
+right 2 py mode(a) 53
+WRONG 2 js camelCase(s) 76 Node.js v26.14.0
+right 2 js chunk(a, n) 61
+right 2 js isPalindrome(s) 54
+right 2 js groupBy(a, key) 72
+right 2 js sumDigits(n) 70
+right 2 sql query1 21
+right 2 sql query2 47
+right 2 sql query3 27
+right 2 sql query4 48
+WRONG 2 sql query5 36 WRONG [('2024-00', 370.0)]
+
+qwen4-35b.zdram, three rounds of the programs, top_p .8: 114 of 120 right, 13145 tokens
+right 0 py longest_palindrome(s) 221
+right 0 py to_roman(n) 154
+right 0 py merge(intervals) 94
+right 0 py is_valid(s) 89
+right 0 py group_anagrams(words) 56
+right 0 py primes(n) 108
+right 0 py edit_distance(a, b) 190
+right 0 py rotate(matrix) 43
+WRONG 0 py evaluate(s) 408 WRONG
+right 0 py top_k(words, k) 63
+right 0 py next_permutation(a) 217
+right 0 py spiral(matrix) 244
+right 0 py compress(s) 107
+right 0 py knapsack(weights, values, capacity) 150
+right 0 py topological(graph) 224
+right 0 py median(a, b) 80
+right 0 py roman_to_int(s) 136
+right 0 py flatten(x) 52
+right 0 py lcs(a, b) 151
+right 0 py coin_change(coins, amount) 106
+right 0 py word_count(text) 62
+right 0 py transpose(m) 24
+right 0 py caesar(s, k) 104
+right 0 py islands(grid) 179
+right 0 py max_subarray(a) 82
+right 0 py to_base(n, b) 77
+right 0 py dedupe(a) 53
+right 0 py pascal(n) 85
+right 0 py combinations(a, k) 251
+right 0 py mode(a) 52
+right 0 js camelCase(s) 71
+right 0 js chunk(a, n) 61
+right 0 js isPalindrome(s) 54
+right 0 js groupBy(a, key) 196
+right 0 js sumDigits(n) 70
+right 0 sql query1 28
+right 0 sql query2 47
+right 0 sql query3 27
+right 0 sql query4 48
+WRONG 0 sql query5 36 WRONG [('2024-00', 370.0)]
+right 1 py longest_palindrome(s) 231
+right 1 py to_roman(n) 194
+right 1 py merge(intervals) 94
+right 1 py is_valid(s) 91
+right 1 py group_anagrams(words) 220
+right 1 py primes(n) 108
+right 1 py edit_distance(a, b) 190
+right 1 py rotate(matrix) 43
+WRONG 1 py evaluate(s) 434 ZeroDivisionError: float division by zero
+right 1 py top_k(words, k) 63
+right 1 py next_permutation(a) 207
+right 1 py spiral(matrix) 244
+right 1 py compress(s) 107
+right 1 py knapsack(weights, values, capacity) 150
+right 1 py topological(graph) 217
+right 1 py median(a, b) 80
+right 1 py roman_to_int(s) 136
+right 1 py flatten(x) 52
+right 1 py lcs(a, b) 151
+right 1 py coin_change(coins, amount) 106
+right 1 py word_count(text) 62
+right 1 py transpose(m) 24
+right 1 py caesar(s, k) 104
+right 1 py islands(grid) 179
+right 1 py max_subarray(a) 82
+right 1 py to_base(n, b) 77
+right 1 py dedupe(a) 53
+right 1 py pascal(n) 85
+right 1 py combinations(a, k) 105
+right 1 py mode(a) 53
+right 1 js camelCase(s) 68
+right 1 js chunk(a, n) 61
+right 1 js isPalindrome(s) 47
+right 1 js groupBy(a, key) 72
+right 1 js sumDigits(n) 70
+right 1 sql query1 28
+right 1 sql query2 44
+right 1 sql query3 27
+right 1 sql query4 48
+WRONG 1 sql query5 36 WRONG [('2024-00', 370.0)]
+right 2 py longest_palindrome(s) 237
+right 2 py to_roman(n) 174
+right 2 py merge(intervals) 94
+right 2 py is_valid(s) 89
+right 2 py group_anagrams(words) 56
+right 2 py primes(n) 104
+right 2 py edit_distance(a, b) 190
+right 2 py rotate(matrix) 43
+right 2 py evaluate(s) 419
+right 2 py top_k(words, k) 63
+right 2 py next_permutation(a) 237
+right 2 py spiral(matrix) 230
+right 2 py compress(s) 102
+right 2 py knapsack(weights, values, capacity) 150
+right 2 py topological(graph) 152
+right 2 py median(a, b) 80
+right 2 py roman_to_int(s) 136
+right 2 py flatten(x) 52
+right 2 py lcs(a, b) 151
+right 2 py coin_change(coins, amount) 116
+right 2 py word_count(text) 62
+right 2 py transpose(m) 24
+right 2 py caesar(s, k) 104
+right 2 py islands(grid) 179
+right 2 py max_subarray(a) 82
+right 2 py to_base(n, b) 77
+right 2 py dedupe(a) 53
+right 2 py pascal(n) 85
+right 2 py combinations(a, k) 94
+right 2 py mode(a) 53
+WRONG 2 js camelCase(s) 76 Node.js v26.14.0
+right 2 js chunk(a, n) 61
+right 2 js isPalindrome(s) 54
+right 2 js groupBy(a, key) 72
+right 2 js sumDigits(n) 70
+right 2 sql query1 23
+right 2 sql query2 47
+right 2 sql query3 27
+right 2 sql query4 48
+WRONG 2 sql query5 36 WRONG [('2024-00', 370.0)]
+
+Qwen4-35B-A3B-UD-IQ2_XXS with llama.cpp b13797, three rounds of the programs: 118 of 120 right, 18164 tokens
+right 0 py longest_palindrome(s) 256
+right 0 py to_roman(n) 154
+right 0 py merge(intervals) 96
+right 0 py is_valid(s) 85
+right 0 py group_anagrams(words) 78
+right 0 py primes(n) 95
+right 0 py edit_distance(a, b) 377
+right 0 py rotate(matrix) 220
+right 0 py evaluate(s) 746
+right 0 py top_k(words, k) 64
+right 0 py next_permutation(a) 190
+right 0 py spiral(matrix) 254
+right 0 py compress(s) 218
+right 0 py knapsack(weights, values, capacity) 91
+right 0 py topological(graph) 315
+right 0 py median(a, b) 78
+right 0 py roman_to_int(s) 211
+right 0 py flatten(x) 52
+right 0 py lcs(a, b) 151
+right 0 py coin_change(coins, amount) 131
+right 0 py word_count(text) 113
+right 0 py transpose(m) 24
+right 0 py caesar(s, k) 118
+right 0 py islands(grid) 237
+right 0 py max_subarray(a) 66
+right 0 py to_base(n, b) 80
+right 0 py dedupe(a) 53
+right 0 py pascal(n) 85
+right 0 py combinations(a, k) 99
+right 0 py mode(a) 78
+right 0 js camelCase(s) 201
+right 0 js chunk(a, n) 61
+right 0 js isPalindrome(s) 54
+right 0 js groupBy(a, key) 72
+right 0 js sumDigits(n) 70
+right 0 sql query1 32
+right 0 sql query2 44
+right 0 sql query3 26
+right 0 sql query4 45
+right 0 sql query5 44
+right 1 py longest_palindrome(s) 382
+right 1 py to_roman(n) 153
+right 1 py merge(intervals) 95
+right 1 py is_valid(s) 85
+right 1 py group_anagrams(words) 55
+WRONG 1 py primes(n) 95 ValueError: attempt to assign bytes of size 9 to extended slice of size 8
+right 1 py edit_distance(a, b) 371
+right 1 py rotate(matrix) 452
+right 1 py evaluate(s) 572
+right 1 py top_k(words, k) 56
+right 1 py next_permutation(a) 336
+right 1 py spiral(matrix) 242
+right 1 py compress(s) 218
+right 1 py knapsack(weights, values, capacity) 152
+right 1 py topological(graph) 184
+right 1 py median(a, b) 80
+right 1 py roman_to_int(s) 201
+right 1 py flatten(x) 52
+right 1 py lcs(a, b) 151
+right 1 py coin_change(coins, amount) 129
+right 1 py word_count(text) 68
+right 1 py transpose(m) 271
+right 1 py caesar(s, k) 118
+right 1 py islands(grid) 242
+right 1 py max_subarray(a) 82
+right 1 py to_base(n, b) 80
+right 1 py dedupe(a) 53
+right 1 py pascal(n) 85
+right 1 py combinations(a, k) 218
+right 1 py mode(a) 77
+right 1 js camelCase(s) 84
+right 1 js chunk(a, n) 61
+right 1 js isPalindrome(s) 54
+right 1 js groupBy(a, key) 72
+right 1 js sumDigits(n) 70
+right 1 sql query1 30
+right 1 sql query2 44
+right 1 sql query3 27
+right 1 sql query4 43
+right 1 sql query5 44
+right 2 py longest_palindrome(s) 416
+right 2 py to_roman(n) 154
+right 2 py merge(intervals) 96
+right 2 py is_valid(s) 85
+right 2 py group_anagrams(words) 252
+right 2 py primes(n) 93
+right 2 py edit_distance(a, b) 203
+WRONG 2 py rotate(matrix) 39 NameError: name 'n' is not defined
+right 2 py evaluate(s) 1500
+right 2 py top_k(words, k) 55
+right 2 py next_permutation(a) 397
+right 2 py spiral(matrix) 248
+right 2 py compress(s) 219
+right 2 py knapsack(weights, values, capacity) 152
+right 2 py topological(graph) 181
+right 2 py median(a, b) 80
+right 2 py roman_to_int(s) 390
+right 2 py flatten(x) 52
+right 2 py lcs(a, b) 305
+right 2 py coin_change(coins, amount) 129
+right 2 py word_count(text) 113
+right 2 py transpose(m) 24
+right 2 py caesar(s, k) 118
+right 2 py islands(grid) 222
+right 2 py max_subarray(a) 82
+right 2 py to_base(n, b) 80
+right 2 py dedupe(a) 53
+right 2 py pascal(n) 85
+right 2 py combinations(a, k) 255
+right 2 py mode(a) 77
+right 2 js camelCase(s) 212
+right 2 js chunk(a, n) 61
+right 2 js isPalindrome(s) 54
+right 2 js groupBy(a, key) 72
+right 2 js sumDigits(n) 70
+right 2 sql query1 32
+right 2 sql query2 44
+right 2 sql query3 26
+right 2 sql query4 43
+right 2 sql query5 47
+
+Qwen4-35B-A3B-UD-IQ2_XXS with llama.cpp b13797, the calculations: 40 of 40 right, 11143 tokens
+right 0 sum sum0 84
+right 0 sum sum1 272
+right 0 sum sum2 416
+right 0 sum sum3 342
+right 0 sum sum4 138
+right 0 sum sum5 652
+right 0 sum sum6 277
+right 0 sum sum7 181
+right 0 sum sum8 459
+right 0 sum sum9 354
+right 0 sum sum10 718
+right 0 sum sum11 360
+right 0 sum sum12 148
+right 0 sum sum13 647
+right 0 sum sum14 275
+right 0 sum sum15 142
+right 0 sum sum16 499
+right 0 sum sum17 166
+right 0 sum sum18 210
+right 0 sum sum19 262
+right 0 sum sum20 377
+right 0 sum sum21 86
+right 0 sum sum22 82
+right 0 sum sum23 120
+right 0 sum sum24 142
+right 0 sum sum25 518
+right 0 sum sum26 218
+right 0 sum sum27 547
+right 0 sum sum28 165
+right 0 sum sum29 181
+right 0 sum sum30 315
+right 0 sum sum31 113
+right 0 sum sum32 176
+right 0 sum sum33 282
+right 0 sum sum34 151
+right 0 sum sum35 222
+right 0 sum sum36 245
+right 0 sum sum37 247
+right 0 sum sum38 220
+right 0 sum sum39 134

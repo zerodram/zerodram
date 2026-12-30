@@ -55,6 +55,18 @@ def wired():
     return room[7]
 
 
+def taken():
+    """Bytes of this process that the system itself has packed or moved to the disk so far. Such a buffer gets smaller for a real reason."""
+    if sys.platform == 'linux':
+        return 1024 * int(next((line.split()[1] for line in open('/proc/self/status') if line.startswith('VmSwap:')), 0))
+    if sys.platform != 'darwin':
+        return 0
+    system, info, length = C.CDLL(None), (C.c_uint64 * 60)(), C.c_uint32(120)  # task_vm_info
+    if system.task_info(C.c_uint32.in_dll(system, 'mach_task_self_'), 22, info, C.byref(length)):
+        raise OSError('no numbers about this process')
+    return info[17]
+
+
 def parts():
     """macOS: how many private mappings share an object, as parts of a larger mapping do."""
     system = C.CDLL(None)
@@ -401,7 +413,7 @@ class Engine(Tools):
         with zd.Model(path, *a, **k) as m, m.session(len(ids)) as s:
             return zd.run([(s, ids)])[0]
 
-    @unittest.skipUnless(platform.machine() == 'x86_64', 'for x86-64')
+    @unittest.skipUnless(platform.machine() in ('x86_64', 'AMD64'), 'for x86-64')
     def test_newer_cpus(self):
         """The kernels for AVX-VNNI and AVX-512, if this CPU has the instructions."""
         paths = [self.model(seed=1), self.model('exact', seed=2),
@@ -591,11 +603,16 @@ class Engine(Tools):
                 self.assertLess(sizes[-1], some * whole)
                 for i in range(1, len(sizes)):
                     self.assertTrue(sizes[i] <= sizes[i - 1] or slow[i] or slow[i - 1], (i, sizes, slow))
-                press(0, 40_000_000)  # a quiet time
-                sizes = []
-                while len(sizes) < 90 and (not sizes or sizes[-1] < whole):
-                    press(0, 1100)
-                    sizes.append(held())
+                for _ in range(4):
+                    press(0, 40_000_000)  # a quiet time
+                    sizes, before = [], taken()
+                    while len(sizes) < 90 and (not sizes or sizes[-1] < whole):
+                        press(0, 1100)
+                        sizes.append(held())
+                    if (sizes == sorted(sizes) and sizes[-1] == whole) or taken() == before:
+                        break
+                else:
+                    self.skipTest('the system needs memory all the time')
                 self.assertEqual(sizes, sorted(sizes))
                 self.assertEqual(sizes[-1], whole)
 
@@ -625,11 +642,17 @@ class Engine(Tools):
                     break
                 time.sleep(.01)
             self.assertAlmostEqual(held() / whole, .5, delta=.1)
-            press(0, 40_000_000)
-            for _ in range(90):
-                press(0, 1100)
-                if work() == whole:
+            for _ in range(4):
+                press(0, 40_000_000)
+                before = taken()
+                for _ in range(90):
+                    press(0, 1100)
+                    if work() == whole:
+                        break
+                if held() == whole or taken() == before:
                     break
+            else:
+                self.skipTest('the system needs memory all the time')
             self.assertEqual(held(), whole)
 
     @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only then the buffer consists of pages of the file')
@@ -707,6 +730,114 @@ class Engine(Tools):
             self.assertAlmostEqual((whole - work()) / size, .4, delta=.02)
         self.assertLess(wired() - before, 1 << 20)
 
+    @unittest.skipIf(sys.platform == 'darwin', 'there these experts are pages of the file')
+    def test_free_memory(self):
+        """A part of the limit is only for memory that nobody else needs: the buffer takes it at once, and gives back what is missing, but not
+        its own part. After a while it takes free memory again. The results stay the same."""
+        press, others, ids = zd.core.library().zd_press, zd.core.library().zd_others, tokens(8, 60)
+        path = self.model('large', seed=94, dim=512, hidden=1024, experts=32, layers=2)
+        size = os.path.getsize(path)
+
+        def tell(room):
+            others(np.array([room, 0, 0, 0, 0, 0, 0], np.int64).ctypes.data)
+        with zd.Model(path, 1) as m, m.session(100) as s:
+            want = s.append(ids)
+        with zd.Model(path, 2, 0, 1) as m:
+            least = m.stats()['least']
+        tell(1 << 40)
+        self.addCleanup(others, None)
+        with zd.Model(path, 2, 0, least + .8 * size) as m, m.session(100) as s:
+            m.ease(.4 * size)
+
+            def work(ms=110):
+                press(0, ms)
+                s.rewind(0)
+                self.assertTrue(same(s.append(ids), want))
+                return m.stats()['weights_held'] / size
+
+            def rests(room):  # this part stays
+                tell(room)
+                return [work() for _ in range(20)][-1]
+            whole = rests(1 << 40)
+            tell(-size // 10)
+            less = work()  # one look
+            self.assertAlmostEqual(whole - less, .1, delta=.03)
+            tell(1 << 40)
+            self.assertEqual(work(), less)  # it waits for some seconds
+            press(0, 3100)
+            self.assertAlmostEqual(rests(1 << 40), whole, delta=.01)
+            self.assertAlmostEqual(whole - rests(-1 << 40), .4, delta=.03)
+            self.assertAlmostEqual(whole - rests(0), .4, delta=.03)
+            press(0, 3100)
+            self.assertAlmostEqual(rests(1 << 40), whole, delta=.01)
+
+    @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only macOS tells how the other programs are doing')
+    def test_others(self):
+        """Free memory goes to the buffer at once. When other programs wait for what the system has packed, it gives back what is missing and
+        no more. When its own passes wait for the disk, it grows, but not at the cost of the last files and programs of the others. It holds
+        less if the system would have to warn all programs. The results stay the same."""
+        press, others, ids = zd.core.library().zd_press, zd.core.library().zd_others, tokens(8, 60)
+        path = self.model('large', seed=93, dim=512, hidden=1024, experts=32, layers=2)
+        size, much, before = os.path.getsize(path), 1 << 40, wired()
+        now = dict(room=0, files=much, back=0, packed=0, least=1 << 20, programs=much, calm=much)
+
+        def tell(**k):
+            now.update(k)
+            others(np.array(list(now.values()), np.int64).ctypes.data)
+
+        def waits(good):
+            for _ in range(1000):
+                if good():
+                    return
+                time.sleep(.01)
+            self.fail((held() / size, (wired() - before) / size))
+        with zd.Model(path, 1) as m, m.session(100) as s:
+            want = s.append(ids)
+        with zd.Model(path, 2, 0, 1) as m:
+            least = m.stats()['least']
+        tell()
+        self.addCleanup(others, None)
+        with zd.Model(path, 2, 0, least + .7 * size) as m, m.session(100) as s:
+            def held():
+                return m.stats()['weights_held']
+
+            def work():
+                press(0, 200)
+                s.rewind(0)
+                self.assertTrue(same(s.append(ids), want))
+                return held()
+
+            def rests():
+                tell(room=0)
+                part = held()
+                time.sleep(1.3)  # in a pause it looks once a second
+                self.assertEqual(held(), part)
+                return part / size
+            s.append(ids)
+            waits(lambda: wired() - before > .4 * size)
+            press(0, 100_000)  # the model has not just been opened any more
+            whole = last = rests()
+            for part in .1, .2:
+                def waiting():
+                    tell(room=-size // 10, back=now['back'] + (1 << 30))
+                    return held() < (whole - part) * size
+                waits(waiting)
+                last, before_that = rests(), last
+                self.assertLess(before_that - last, .16)  # a look gives back a twenty-fourth at most
+            for k in 'files', 'programs':
+                tell(**{k: 0})
+                for _ in range(8):
+                    self.assertEqual(work() / size, last)
+                tell(**{k: much})
+            waits(lambda: work() > (last + .02) * size)
+            self.assertLess(held() / size, whole - .1)
+            tell(room=1 << 26)  # so much is free that everything fits
+            waits(lambda: held() == whole * size)
+            waits(lambda: (work(), wired() - before > .4 * size)[1])
+            tell(calm=-much)
+            waits(lambda: (work(), wired() - before < .1 * size)[1])
+        self.assertLess(wired() - before, 1 << 20)
+
     def test_histories_under_pressure(self):
         """The same while other programs need memory at random times, also for the conversations."""
         press, stop = zd.core.library().zd_press, threading.Event()
@@ -742,6 +873,7 @@ class Engine(Tools):
                 self.assertLessEqual(parts(), before)
             self.assertGreater(m.stats()['experts_read'], 64)
 
+    @unittest.skipIf(sys.platform == 'win32', 'no limit for files there')
     def test_full_disk(self):
         """A write that fails changes nothing: the session keeps its length and can go on."""
         for kind in ('compact', 'exact', 'large'):

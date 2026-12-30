@@ -37,10 +37,11 @@ public:
     // it is mapped. Else the buffer has copies. least, views, rows: bytes of it that must stay, and those that only
     // these may borrow. test: is this expert with so many bytes undamaged? origin: of a file that is not complete, else null.
     // Then there must be a buffer with copies. packed: the shape of packed experts, else null. They need a buffer, too.
-    // own: what this computer has used so far, else null.
+    // own: what this computer has used so far, else null. parts: where the parts of every expert are, if it is not in one
+    // piece, else null. They stay with the caller. The first experts are on their way before this returns.
     Store(int fd, const uint8_t* mapped, const ExpertFile* files, int count, int layer, size_t size, size_t least,
           size_t views, size_t rows, std::function<bool(int, const uint8_t*, size_t)> test, std::shared_ptr<Source> origin,
-          const Tight::Form* packed, std::unique_ptr<Habits> own);
+          const Tight::Form* packed, std::unique_ptr<Habits> own, const Slices* parts = nullptr);
     ~Store();
     Store(const Store&) = delete;
     Store& operator=(const Store&) = delete;
@@ -60,8 +61,13 @@ public:
     // Is it on the GPU? This does not change between plan() and release(), which says that the pass has its results.
     bool far(int e) const { return entry[size_t(e)].state.load(std::memory_order_relaxed) == FAR; }
     void release(int e);
-    // So many bytes of the buffer are only for memory that nobody else needs. They are pages of the file, which the system can take
-    // at any time. False: they are copies, and there is no such memory.
+    // Other tables that every pass needs, also pages of mapped files. As long as the engine works the system cannot take them, see lay(). Called before the
+    // first pass.
+    void ground(const std::vector<std::pair<const uint8_t*, size_t>>& tables);
+    // From now on the passes need this one of them, or none does and its pages leave the memory.
+    void ground(const uint8_t* table, bool needed);
+    // So many bytes of the buffer are only for memory that nobody else needs. The system can take pages of the file at any time, and copies leave
+    // by themselves when it tells how much is free. False: there is no such memory.
     bool ease(size_t bytes);
     // From now on experts move to this GPU.
     void share(Aide&);
@@ -101,7 +107,7 @@ public:
     // the process with these pages, the largest sum so far, or 0 if there are none. beyond(): those that it has besides, see ease().
     size_t outside() const {
         std::lock_guard<std::mutex> g(lock);
-        return base && buffer.n ? std::min(used, mine()) * size_t(PAGE) : view ? READERS * widest : 0;
+        return under + (base && buffer.n ? std::min(used, mine()) * size_t(PAGE) : view ? READERS * widest : 0);
     }
     size_t beyond() const {
         std::lock_guard<std::mutex> g(lock);
@@ -115,7 +121,7 @@ public:
     // What the process will have beside the memory that the system counts for it now, once the buffer is full.
     size_t coming() const {
         std::lock_guard<std::mutex> g(lock);
-        return (base && buffer.n ? used * size_t(PAGE) : view ? READERS * widest : 0) + (all > used ? (all - used) * size_t(PAGE) : 0);
+        return under + (base && buffer.n ? used * size_t(PAGE) : view ? READERS * widest : 0) + (all > used ? (all - used) * size_t(PAGE) : 0);
     }
 
     // For every expert whether it is in memory (128) and how many passes have used it, modulo 128. With this order of
@@ -200,6 +206,7 @@ private:
     bool firm(int id);
     void loose(int id);
     void loosen(std::unique_lock<std::mutex>&);
+    bool lay(std::unique_lock<std::mutex>&);
     void order(int id, bool rough, bool full);
     bool bring(int id, bool hold);
     struct Desk;
@@ -221,6 +228,7 @@ private:
     int file;
     const uint8_t *base, *view; // the mapped file, if the frames are its pages, or if packed experts are read from there
     const ExpertFile* files;
+    const Slices* const slices;              // null: every expert is in one piece
     std::unique_ptr<const Tight::Form> form; // of packed experts
     size_t widest = 0;                       // bytes of whole pages for the largest one of them
     const int layer;
@@ -237,6 +245,15 @@ private:
     size_t floor = 0, top = 0;           // of `all`, never lent. The largest `used`
     int64_t peak = 0;                    // see mostly()
     size_t held = 0, may = size_t(-1);   // pages that the system cannot take, and how many there may be
+    // The ground in pieces, those that a pass needs first in front.
+    struct Plate {
+        const uint8_t* table;
+        uint8_t* p;
+        size_t n;
+        bool needed = true, there = false, held = false; // there: in memory. held: and the system cannot take it
+    };
+    std::vector<Plate> plate;            // the readers use it, so it does not change after the first pass
+    size_t under = 0;                    // the bytes of all that are needed
     size_t part[3]{}, lent[3]{};         // pages that only these borrow, and what they have now
     size_t away = 0;                     // pages that the system has got back
     size_t ours = size_t(-1);            // the others are only for memory that nobody else needs
@@ -246,9 +263,15 @@ private:
     bool grand() const { return (all + away + lent[TALKS] + lent[VIEWS] + lent[ROWS]) * size_t(PAGE) > MODEST; }
     size_t pressure(Clock::time_point, const Neighbours&);
     void breathe();
-    bool yield(Clock::time_point);
+    void balance(Clock::time_point, const Neighbours&);
+    bool settle(Clock::time_point, const Neighbours&);
+    void grow(size_t);
+    bool yield(Clock::time_point, const Neighbours&);
     void shrink(size_t to);
     Clock::time_point look{}, calm{};    // the next time to look at the system, the last time that it needed memory
+    double strain = 0, theirs = 0;       // bytes per second that passes need from the disk, and that other programs need from what is packed
+    int64_t demand = 0, met = 0;         // the bytes that passes have needed, and those until `since`
+    const Clock::time_point born = now();
     Clock::time_point ended = now();     // of the last pass
     std::chrono::seconds patience{QUIET};
     bool grown = false, busy = false;    // since then; a pass is running

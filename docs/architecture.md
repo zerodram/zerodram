@@ -246,24 +246,27 @@ picture smaller, looks which places lose more than 30% of their contrast, and ta
 | `src/engine.cpp`, `model.hpp`, `session.hpp` | opening and checking files, the pass over the layers, sessions |
 | `src/feed.hpp` | reading pieces of the file ahead |
 | `src/kernels.hpp`, `neon.cpp`, `sme.cpp`, `avx.cpp`, `math.hpp`, `lanes.hpp` | decoding and products, attention, softmax, sigmoid |
-| `src/port.hpp`, `x86.hpp` | what depends on the processor |
+| `src/port.hpp`, `x86.hpp`, `ahead.hpp` | what depends on the processor |
 | `src/grid.cpp`, `experts.cpp`, `uses.hpp` | weight blocks of large models, experts: reading, foreseeing, making room |
 | `src/cuda.cu`, `gpu.hpp`, `card.cpp` | the engine for NVIDIA GPUs, and a helper that computes only experts: a library that is loaded only when it is needed |
 | `src/neural.mm`, `neural.hpp`, `bridge.hpp`, `blocks.hpp` | the neural engine: a library that is loaded only when it is needed, the way to it, blocks of rows |
 | `src/sweep.hpp`, `recurrence.hpp`, `whole.hpp`, `gaze.hpp`, `soft.hpp`, `dive.hpp`, `fleet.hpp` | long texts in one sweep: Qwen4, the models with attention, DeepSeek V4, experts |
 | `src/attic.cpp`, `flow.hpp`, `past.hpp` | the old part of a very long conversation in a file, what a session of Qwen4 and of DeepSeek V4 keeps |
 | `src/quads.hpp`, `unit.hpp` | the search in the index of a conversation, who uses the matrix unit |
-| `src/shelf.cpp` | texts that have been read, on the disk |
+| `src/shelf.cpp`, `cache.hpp` | texts that have been read, on the disk, and the folder for what can be made again |
 | `src/eye.cpp`, `picture.hpp`, `pixels.cpp` | what a model sees: the network for pictures, their places in a conversation, pictures from files |
-| `src/web.cpp`, `reader.mm` | opening public pages for the chat page, reading PDFs and pictures |
+| `src/web.cpp`, `reader.mm`, `reader.sh` | opening public pages for the chat page, reading PDFs and pictures on a Mac and on Linux |
 | `src/exact.cpp` | the cache of exact files |
-| `src/head.cpp` | token selection |
+| `src/head.cpp`, `sieve.cpp`, `sift.cpp` | token selection, likely words without the whole table, and making the file for that |
+| `src/guest.cpp`, `strips.cpp`, `foreign.hpp` | GGUF files: opening them, products with their blocks |
 | `src/cipher.cpp`, `sha.hpp`, `map.hpp`, `pool.hpp` | encryption, checksum, pages, threads |
 | `src/system.cpp` | what the system says about memory: of the process, and whether other programs need some |
 | `src/text.cpp`, `unicode.inc` | tokenizer |
 | `src/scheduler.cpp`, `host.cpp`, `main.cpp` | shared passes and guesses, opening models with their limits, the program |
 | `src/server.cpp`, `json.hpp`, `page.inc` | HTTP, the chat page ([server.md](server.md)) |
 | `src/library.cpp`, `source.cpp`, `child.cpp` | the models that can be downloaded, files of which only a part is here |
+| `src/app.mm` | the window of the app for the Mac |
+| `src/windows/` | what Windows does in another way: files, mapped memory, programs, sockets and the console with the names that the engine knows, and the reader for PDFs and pictures |
 | `src/round.cpp`, `pack.cpp` | used by the converter and the compressor only |
 | `python/zerodram/` | bindings, converter, compressor, table of likely tokens, writer of large files |
 | `large/` | the compressor for large models, for a GPU |

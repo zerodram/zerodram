@@ -1,8 +1,10 @@
 // See host.hpp.
 #include "host.hpp"
+#include "cache.hpp"
 #include "cipher.hpp"
 #include "experts.hpp"
 #include "flare.hpp"
+#include "guest.hpp"
 #include "json.hpp"
 #include "source.hpp"
 #include "thin.hpp"
@@ -11,6 +13,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <fstream>
+#include <mutex>
 #include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -23,6 +26,7 @@ constexpr int64_t OWN = 3000000; // code, stacks, heap
 // 0: there is none, or it cannot be used yet.
 int64_t file_size(const std::string& path) {
     struct stat s;
+    if (Guest::named(path)) return Guest::size(path);
     if (!stat(path.c_str(), &s)) return S_ISREG(s.st_mode) ? int64_t(s.st_size) : 0;
     Source::Now now; // it is still on its way
     return Source::look(path, now) && now.ready() ? now.bytes : 0;
@@ -59,10 +63,14 @@ void forget(const std::string& path) {
         }
     if (f >= 0) close(f);
 }
+
+std::mutex watch;
+std::string visitor; // the GGUF file that was open last
 #endif
 
 // Does every token need all of its weights?
 bool dense(const std::string& path) {
+    if (Guest::named(path)) return Guest::dense(path);
     Header h{};
     std::ifstream f(path, std::ios::binary);
     return f.read(reinterpret_cast<char*>(&h), sizeof h) && (h.kind < 2 || (h.kind == 2 && !h.experts));
@@ -81,13 +89,13 @@ int power_named(const std::string& name) {
 
 const char* const KIND_NAME[5] = {"exact", "compact", "large", "deep", "hybrid"};
 
-int64_t installed() {
-    const long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGESIZE);
-    return pages > 0 && page > 0 ? int64_t(pages) * page : 0;
-}
-
 #ifdef __APPLE__
 void leave(const std::string& folder, const std::vector<std::string>& except) {
+    {
+        std::lock_guard<std::mutex> g(watch);
+        if (!visitor.empty() && std::find(except.begin(), except.end(), visitor) == except.end())
+            for (const std::string& f : Guest::files(std::exchange(visitor, ""))) forget(f);
+    }
     DIR* const d = opendir(folder.empty() ? "." : folder.c_str());
     if (!d) return;
     while (const dirent* e = readdir(d)) { // this reads nothing of the files
@@ -116,14 +124,16 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
     // Without experts, a limit below the size of the file means that every token waits for the disk. So these models have to be larger to get one.
     const int64_t half = installed() / 2, most = dense(base) ? installed() / 10 * 7 : half;
-    if (!a.memory && half && file_size(base) + own + rough > most && (a.gpu < 0 || !travels(base))) {
+    if (!a.memory && half && file_size(base) + own + rough > most && (a.gpu < 0 || !travels(base)) && !(Guest::named(base) && Guest::dense(base))) {
         a.memory = half;
         a.ram |= !Cipher::usable();
         chosen = true;
+        // It takes more as long as nobody else needs that. On a Mac another quarter if nearly all of its experts are in memory then, and else an
+        // eighth: with that a pass of Qwen4-35B-A3B reads half as many. Elsewhere all that is free, see Store::settle().
 #ifdef __APPLE__
-        // It takes more as long as nobody else needs that: another quarter if nearly all of its experts are in memory then, and else an
-        // eighth. With that a pass of Qwen4-35B-A3B reads half as many.
         if (a.gpu < 0) easy = file_size(base) <= installed() / 10 * 7 ? installed() / 4 : installed() / 8;
+#else
+        if (a.gpu < 0 && neighbours().known) easy = installed() / 8 * 3;
 #endif
     }
     const int flags = (a.memory && !a.ram && a.gpu < 0 ? ZD_DISK : 0) | (a.local ? ZD_LOCAL : 0) | (a.learn ? ZD_LEARN : 0) |
@@ -167,12 +177,22 @@ Host::Host(const Settings& s, int talks) : settings(s) {
         if (!draft) useless(scout), own = 0;
     }
     if (rough && zd_sieve(model.get(), sieve.c_str())) useless(sieve), rough = 0;
+    // A model without such a file makes its own, if a look at all of its words takes milliseconds.
+    if (a.sieve && !model->sieve && a.gpu < 0 && model->compact && model->h.vocab * model->h.dim > 100 << 20)
+        if (const std::string mine = Cache::about(Cache::name(model->h.digest) + ".sieve"); !mine.empty()) {
+            if (zd_study(model.get(), mine.c_str())) useless(mine);
+            if (model->sieve) Cache::used(mine);
+        }
     if (const std::string eyes = with(base, ".eyes"); a.eyes && model->h.kind == 4 && whole_file(eyes) && zd_eye(model.get(), eyes.c_str())) useless(eyes);
     least = OWN + model->least + rough + own + (draft && !draft->guide ? draft->least : 0);
     if (a.memory && model->feed) a.memory = std::max(a.memory, least);
-    const size_t slash = a.model.rfind('/');
-    name = slash == std::string::npos ? a.model : a.model.substr(slash + 1);
+    name = a.model.substr(a.model.rfind('/') + 1);
     if (const size_t e = name.rfind(".zdram"); e != std::string::npos && e) name.resize(e);
+    if (model->guest) name = Guest::stem(name);
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> g(watch);
+    if (model->guest) visitor = a.model;
+#endif
 }
 
 void Host::work() {
@@ -206,10 +226,18 @@ double weights(const zd_model& m) {
            double(h.layers) * double(h.dim) * (2 * heads + 3 * double(h.hidden) * (E > 0 ? E : 1) + E);
 }
 
+Lexicon lexicon(const zd_model& m) {
+    const HybridFile& f = m.hy;
+    if (m.hybrid.empty() || !f.grams) return {};
+    const int64_t *last = m.at<int64_t>(f.prime) + 2 * (f.grams - 1), rows = last[0] + last[1], sheet = 4096,
+                  each = (sheet - 4) / (f.size / f.count * f.step / 8);
+    return {double(rows) * f.size, double((rows + each - 1) / each * sheet)};
+}
+
 int64_t footprint(const zd_model* m) { return footprint() + (m->store ? int64_t(m->store->outside()) : 0) + m->beside; }
 
 int64_t footprint_peak(const zd_model* m) {
-#ifndef __APPLE__
+#ifdef __linux__
     if (!m->feed) return -1; // it counts what is in memory of the weight file, too
 #endif
     return std::max(footprint_peak(), m->store ? m->store->mostly() : 0) + m->beside;
@@ -257,12 +285,15 @@ std::vector<Found> weight_files(const std::string& folder) {
         while (const dirent* e = readdir(d)) {
             std::string f = e->d_name;
             if (f.size() > 5 && !f.compare(f.size() - 5, 5, ".part")) f.resize(f.size() - 5);
-            if (f.size() < 7 || f[0] == '.' || f.compare(f.size() - 6, 6, ".zdram")) continue;
             const std::string path = (folder.empty() ? "" : folder + "/") + f;
+            const bool guest = Guest::named(f);
+            // One entry for all files of a model. A projector belongs to a model that sees, and is none.
+            if (f[0] == '.' || (guest ? Guest::files(f)[0] != f || f.find("mmproj") != f.npos : f.size() < 7 || f.compare(f.size() - 6, 6, ".zdram"))) continue;
             try {
-                base_of(path); // it is there
+                if (!guest) base_of(path); // it is there
             } catch (const std::exception&) { continue; }
-            if (const int64_t n = file_size(path)) v.push_back({f, n});
+            struct stat s;
+            if (const int64_t n = file_size(path)) v.push_back({f, n, !lstat(path.c_str(), &s) && S_ISLNK(s.st_mode)});
         }
         closedir(d);
     }

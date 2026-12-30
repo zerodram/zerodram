@@ -1,4 +1,5 @@
 // The zerodram program.
+#include "guest.hpp"
 #include "json.hpp"
 #include "pixels.hpp"
 #include "server.hpp"
@@ -29,7 +30,8 @@ zerodram bench MODEL [options]          speed and memory
 zerodram info  MODEL                    what the file holds
 zerodram version
 
-MODEL             a weight file, or the name of a model that was downloaded with get
+MODEL             a weight file, or the name of a model that was downloaded with get. GGUF files can be opened as they
+                  are, without a copy: gpt-oss, Qwen3 and Qwen3 with experts. Of several files the first one
 
 --memory MB       limit for the whole program, with the same results: weights that do not fit are read from
                   the file again and again, conversations stay in a temporary file, encrypted with a key
@@ -91,6 +93,11 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --json            run, bench, info: for programs
 )";
 std::atomic<bool> stopped{false};
+bool clicked = false; // opened with a double click, on Windows
+
+#if !defined(_WIN32)
+bool ask_line(std::string& line) { return bool(std::getline(std::cin, line)); }
+#endif
 
 void on_signal(int) { stopped = true; }
 
@@ -267,6 +274,10 @@ struct Arguments {
                 throw Usage{"unknown option " + k};
         }
         o.limit = most ? most : raw ? 1024 : 1 << 20; // an answer ends by itself, a text may not
+#if defined(_WIN32)
+        settings.draft = slashes(settings.draft);
+        for (size_t i = 1; i < std::min<size_t>(free.size(), 3) && (i < 2 || free[0] == "get" || free[0] == "light"); i++) free[i] = slashes(free[i]);
+#endif
         if (free.empty() || free[0] == "help" || free[0] == "version") {
             command = free.empty() ? "help" : free[0];
             return;
@@ -396,7 +407,7 @@ int chat(Host& h, Arguments& a) {
         if (person) {
             std::fputs("\n> ", stderr);
         }
-        if (!std::getline(std::cin, line)) {
+        if (!ask_line(line)) {
             if (person) std::fputs("\n", stderr);
             return 0;
         }
@@ -512,13 +523,17 @@ int info(Host& host, const Arguments& a) {
     }
     int64_t v[13];
     zd_info(m, v);
+    const Lexicon table = lexicon(*m);
+    char beside[100] = "";
+    if (table.numbers > 0)
+        std::snprintf(beside, sizeof beside, ", and %s for a table with %.1f million numbers", size(int64_t(table.bytes)).c_str(), table.numbers / 1e6);
     std::printf(
-        "%s\n%s weights, %s storage: %s, %.2f bits per weight (%.1f million weights)\n%lld layers of %lld dimensions, "
-        "%lld tokens, up to %lld positions\none conversation: %s%.0f bytes per token\nkernels: %s. checksum verified\n",
+        "%s\n%s weights, %s storage: %s, %.2f bits per weight (%.1f million weights)%s\n%lld layers of %lld dimensions, "
+        "%lld tokens, up to %lld positions\none conversation: %s%.0f bytes per token\nkernels: %s. %s\n",
         a.settings.model.c_str(), h.kind ? KIND_NAME[h.kind] : "exact INT8", h.storage ? "coded" : "plain",
-        size(h.bytes).c_str(), double(h.bytes) * 8 / weights(*m), weights(*m) / 1e6, (long long)h.layers,
-        (long long)h.dim, (long long)h.vocab, (long long)h.positions, h.kind ? "" : "about ", double(v[9]) / 32,
-        m->isa->name);
+        size(h.bytes).c_str(), (double(h.bytes) - table.bytes) * 8 / weights(*m), weights(*m) / 1e6, beside,
+        (long long)h.layers, (long long)h.dim, (long long)h.vocab, (long long)h.positions, h.kind ? "" : "about ", double(v[9]) / 32,
+        m->isa->name, m->guest ? "a GGUF file has no checksum" : "checksum verified");
     if (h.experts)
         std::printf("%lld experts in every layer, a token uses %s%lld of them%s\n", (long long)h.experts,
                     m->skip > 0 ? "up to " : "", (long long)h.top, m->shared ? ", and one that all tokens share" : "");
@@ -637,6 +652,7 @@ void find(std::string& model, bool local) {
     if (model.empty() || model.find('/') != model.npos || !stat(model.c_str(), &s)) return;
     Library library(Library::usual_folder());
     const Offer* const o = library.find(model);
+    if (const std::string own = library.folder + "/" + model; !o && Guest::named(model) && !stat(own.c_str(), &s)) model = own;
     if (!o) return;
     const auto n = library.now(*o);
     if (!n.ready) throw std::runtime_error(o->id + " is not on this computer yet. This downloads it: zerodram get " + o->id);
@@ -730,6 +746,7 @@ int get(const Arguments& a) {
 int light(const Arguments& a) {
     struct stat s;
     if (stat(a.settings.model.c_str(), &s)) throw std::runtime_error("cannot read " + a.settings.model);
+    if (Guest::named(a.settings.model)) throw std::runtime_error("lighter copies can only be made of our own files, not of GGUF files");
     Slim made(a.folder, a.settings.model, "", int64_t(s.st_size), a.wish);
     if (!wait([&] { return made.now(); })) {
         std::fputs("zerodram: stopped. The same command goes on from here\n", stderr);
@@ -767,8 +784,12 @@ int server(Arguments& a) {
         h->work();
     }
     const std::string page = "http://" + (a.site.host == "0.0.0.0" ? "localhost" : a.site.host) + ":" + std::to_string(a.site.port);
-    std::fprintf(stderr, "%s\n%s  (chat page and /v1/chat/completions). Ctrl-C ends.\n",
-                 h ? h->name.c_str() : folder.c_str(), page.c_str());
+    if (clicked)
+        std::fprintf(stderr, "ZeroDRAM " ZD_VERSION "\n\nThe chat opens by itself. If it does not, open %s in your browser.\nThe models are in %s\n\n"
+                             "Close this window to end the program.\n", page.c_str(), folder.c_str());
+    else
+        std::fprintf(stderr, "%s\n%s  (chat page and /v1/chat/completions). Ctrl-C ends.\n",
+                     h ? h->name.c_str() : folder.c_str(), page.c_str());
     if (a.open) a.site.page = page;
     if (a.tied)
         std::thread([] {
@@ -783,6 +804,16 @@ int server(Arguments& a) {
 } // namespace
 
 int main(int n, char** v) {
+#if defined(_WIN32)
+    // With a double click it does what the app does on a Mac.
+    static const char* const app[] = {"zerodram", "serve", "--open", "--port", "47381", "--readings", "12000"};
+    if (prepare_window(); n < 2 && own_window()) {
+        if (port_in_use(47381)) return browse("http://127.0.0.1:47381"), 0; // it runs already
+        n = int(std::size(app));
+        v = const_cast<char**>(app);
+        clicked = true;
+    }
+#endif
     try {
         Arguments a(n, v);
         if (a.command == "help" || a.command == "version") {

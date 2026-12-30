@@ -14,6 +14,7 @@ public:
     // So much of the limit is only for memory that nobody else needs, see Store::ease. Before anybody has borrowed something.
     bool ease(size_t bytes);
     size_t spare() const;
+    bool limited() const { return limit > 0; }
     // False: there is not so much. Nobody may call this during a pass.
     bool lend(size_t bytes);
     void give(size_t bytes);

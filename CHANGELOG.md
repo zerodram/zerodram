@@ -3,12 +3,36 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
-## 3.9.0, not released yet
+## 4.1.0, not released yet
 
 * **The engine knows two more kinds of models**: Muse Glimmer 1.5 (30 billion weights, all of them needed for every token, a window of 2,048 tokens in three of four layers) and MiniCPM5 (15 billion weights, 2.5 billion for a token). Both can have the network
   that their makers have published, which guesses several tokens at once ([how it works](docs/scout.md)). Their weight files are still to be made. [How to make them](large/README.md).
-* **A window gives memory back.** Layers that see only the last tokens forget the others: half of the layers of gpt-oss, three quarters of those of Muse Glimmer. It holds for conversations in memory, not yet for those in temporary files.
+* **A window gives memory back.** Layers that see only the last tokens forget the others: half of the layers of gpt-oss, also in a GGUF file, three quarters of those of Muse Glimmer. It holds for conversations in memory, not yet for those in temporary files.
 * **The compressor harms no kind of text more than another**, if the sample texts say of which kind they are ([large/README.md](large/README.md)).
+
+## 4.0.0
+
+* **Runs on Windows**, with a program to double-click: the same engine, and the same chat in the browser. PDF files, scanned pages and pictures are read with what Windows 10 and 11 have inside. On GitHub's computers with 16 GB of memory and 4 threads
+  gpt-oss 20B fast writes 18 to 23 tokens per second there, and Qwen4 35B 10. [All measurements](docs/results.md#windows-and-linux)
+* **Opens GGUF files as they are.** Whoever has gpt-oss, Qwen3 30B or Coder, or a Qwen3 without experts for llama.cpp, Ollama or LM Studio can use the same file here: `zerodram chat MODEL.gguf`, or *Open a GGUF file* in the
+  app. Nothing is converted or copied, and the memory limit works as with our own files. A file of Qwen3 30B with 18.6 GB writes 26 tokens per second on a MacBook Air with 16 GB. [Which files, how fast, and how it works](docs/gguf.md).
+* **Makes documents.** Ask for a Word document, an Excel table, a presentation or a PDF, and there is a file below the answer. Every other answer can be saved like this, too. Formulas stay formulas. [More](docs/server.md#documents)
+* **Calculates instead of guessing.** For tables, charts and exact numbers the model writes a small program, reads what it prints and goes on. The programs run apart from everything, without the network and without your files. [More](docs/server.md#programs-and-charts)
+* **Exact answers about hundreds of files.** For a sum, a list or a count the program of the model goes through all of them, from the first line to the last. A ZIP file with 298 invoices of two different layouts and two letters: the total was right to the cent, after 17 to 34 seconds. If some files
+  do not fit, the model gets to know where, and corrects its program. [Large files and many of them](docs/server.md#files)
+* **On Linux and Windows the memory limit follows what is free.** Half of the memory belongs to the engine; what is beyond that it takes as long as nobody else needs it, and gives it back within a tenth of a second. On a computer with 8 GB gpt-oss 20B fast
+  writes 9 tokens per second in place of 1, and Qwen4 35B 10 in place of 4. The limits of containers count as well.
+* **Faster on Intel and AMD.** The program asks the memory for the next weights a little ahead of time: 8 to 12% more tokens per second on the servers with Intel processors and with the newest ones of AMD (Zen 5) that we could measure. Older AMD processors do that well enough by themselves.
+* **Quicker while you use the Mac.** The model shares the memory with your browser and everything else. Until now it gave back more than a gigabyte as soon as another program needed some, and
+  waited long before it took it again. Now it looks ten times a second, gives back only what is missing, and takes what is free at once. Beside a program that works like a browser with twelve tabs, gpt-oss 20B fast
+  writes 26 tokens per second instead of 18, and Qwen4 35B 33 instead of 20. The first word comes 0.3 to 0.4 seconds sooner. [Measurements](docs/results.md#beside-a-busy-program), [how it works](docs/large.md#experts-on-demand).
+* **Fewer words get lost.** The small file that says which words are likely ([how](docs/selection.md#likely-words-without-the-whole-table)) has a better rule: of 3,354 choices of gpt-oss 20B two now miss a word that could have been drawn, before it was ten. The files are the same.
+* **A model without this small file makes it by itself**, from the first 1,024 words that it writes.
+* **Installed with one line** on a Mac and on Linux: `curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh`. It checks what it loads, and the same line renews it.
+* The packages are built in public, by GitHub, from the source that you see, and each has a certificate: `gh attestation verify FILE --repo zerodram/zerodram`.
+* The project has moved to [github.com/zerodram/zerodram](https://github.com/zerodram/zerodram), and the models to [huggingface.co/zerodram](https://huggingface.co/zerodram). The app for the Mac has a new identifier. Your chats and settings move with it when you open it for the first time.
+* `zerodram info` tells the bits per weight and the size of the table of n-grams apart: with Qwen4 35B 3.17 bits, and 3.9 GB for the table.
+* Repaired: `--disk N` did not free the room that it promised on a Mac if the file had just been loaded. A request that is too large got no answer at all from time to time, now it gets the reason.
 
 ## 3.8.2
 
@@ -227,7 +251,7 @@ format with a message.
 * **Files that are longer than the conversation.** With every question go the passages that have most to do with it, and the page shows which
   ones. The model proposes more words to look for, also in the language of the file.
 * **Answers read aloud** with the voices of the computer, and the address for other programs in the panel of the engine.
-* **The models are on [Hugging Face](https://huggingface.co/dgjy)**, ready to use: Qwen4 35B, DeepSeek V4 Flash, Qwen3 30B, DeepSeek R1 8B,
+* **The models are on [Hugging Face](https://huggingface.co/zerodram)**, ready to use: Qwen4 35B, DeepSeek V4 Flash, Qwen3 30B, DeepSeek R1 8B,
   Nemotron Cascade 8B and SmolLM2.
 * The library knows two more kinds of large files. Format 8 is for the layers of DeepSeek V4: short keys that are values at the same time,
   groups of older tokens, an index that chooses among them, four mixed states, and experts by table. Format 9 is for those of Qwen4:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+import guests
 import synthetic
 import test_server
 import zerodram as zd
@@ -26,6 +27,7 @@ class Window(unittest.TestCase):
         cls.path = Path(cls.folder.name)
         for i, (name, shape) in enumerate(KINDS.items()):
             synthetic.large(cls.path / f'{name}.zdram', 90 + i, calm=True, positions=8192, **shape)
+        guests.small(cls.path / 'guest.zdram', window=100, layers=4, vocab=1024, positions=8192)
 
     @classmethod
     def tearDownClass(cls):
@@ -33,9 +35,9 @@ class Window(unittest.TestCase):
         cls.folder.cleanup()
 
     def test_same_states(self):
-        """A text in one part or in several, then single tokens and branches, going back, and a copy."""
+        """A text in one part or in several, then single tokens and branches, going back, and a copy. The numbers of a GGUF file depend on the parts."""
         lose, ids = zd.core.library().zd_lose, tokens(5, 2000)
-        for name in KINDS:
+        for name in *KINDS, 'guest':
             with zd.Model(self.path / f'{name}.zdram', 3) as m:
                 def way(cuts):
                     """What comes out, and how much memory the conversation had at its end."""
@@ -55,12 +57,14 @@ class Window(unittest.TestCase):
                         s.rewind(0)
                         out.append(s.append(ids[:500]))
                     return np.array(out), size
-                lose(1 << 20)
-                want, most = way([])
-                for more in 0, 100, 700:
-                    lose(more)
-                    for cuts in [], [900], [33, 1000, 1699]:
+                for cuts in [], [900], [33, 1000, 1699]:
+                    if not cuts or name == 'guest':
+                        lose(1 << 20)
+                        want, most = way(cuts)
+                        want = want[len(cuts):]
+                    for more in 0, 100, 700:
                         with self.subTest(name=name, more=more, cuts=cuts):
+                            lose(more)
                             got, size = way(cuts)
                             self.assertTrue(np.array_equal(got[len(cuts):], want))
                             self.assertLess(size, .9 * most if more < 700 else most)

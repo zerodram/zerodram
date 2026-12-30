@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+import guests
 import hybrids
 import synthetic
 import test_server
@@ -113,7 +114,7 @@ class Library(unittest.TestCase):
         for way in 'good', 'moved', 'broken':
             Shelf.asked.clear()
             r = self.run_get(way)
-            self.assertEqual((r.returncode, r.stdout.strip()), (0, f'{self.models}/{way}.zdram'), r.stderr)
+            self.assertEqual((r.returncode, Path(r.stdout.strip())), (0, self.models / f'{way}.zdram'), r.stderr)
             self.assertEqual((self.models / (way + '.zdram')).read_bytes(), Shelf.content)
             self.assertFalse(self.part(way).exists())
         self.assertEqual(len(Shelf.asked), 4 + 1)  # it went on after every interruption
@@ -217,7 +218,7 @@ class Library(unittest.TestCase):
         r = subprocess.run([PROGRAM, 'info', 'change'], capture_output=True, text=True, env=self.env)
         self.assertIn('zerodram get change', r.stderr)
         r = self.run_get('change')
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, f'{self.models}/change.zdram'), r.stderr)
+        self.assertEqual((r.returncode, Path(r.stdout.strip())), (0, self.models / 'change.zdram'), r.stderr)
         self.assertEqual(sorted(x.name for x in self.models.iterdir()), ['change.zdram', 'root.scout', 'root.zdram'])
         # The server: both answer, each in its own way. If the other file leaves, this model cannot be used until it is back.
         self.serve()
@@ -246,7 +247,7 @@ class Library(unittest.TestCase):
     def test_server(self):
         p, state, until = self.serve(), self.state, self.until
         all = self.get('/library')
-        self.assertEqual(all['folder'], str(self.models))
+        self.assertEqual(Path(all['folder']), self.models)
         self.assertEqual({m['state'] for m in all['models']}, {'none'})
         self.assertEqual(all['models'][0]['en'], '"quoted"')
         self.assertIsNone(self.get('/engine')['model'])
@@ -284,6 +285,49 @@ class Library(unittest.TestCase):
         p.terminate()
         self.assertEqual(p.wait(10), 0)
         self.assertGreaterEqual(arrived(self.part('slow'))[0], 40000)
+
+    def test_guest(self):
+        """A GGUF file that lies elsewhere comes into the folder as a link, and only the link leaves it again."""
+        here = Path(self.box.name) / 'else where'
+        here.mkdir()
+        one, two, parts = guests.small(here / 'one.gguf', 'gpt-oss', 5), guests.small(here / 'two.gguf', 'qwen3', 7), guests.small(here / 'parts', 'qwen3moe', 6, split=2)
+        self.serve()
+        files = lambda: {m['file']: (m['bytes'], m.get('link', False)) for m in self.get('/engine/models')['models']}
+        add = lambda path: self.json(dict(add=str(path)), '/library')['added']
+        for _ in range(2):  # the second time it is there already
+            self.assertEqual([add(one), add(here / 'parts-00002-of-00002.gguf')], ['one.gguf', 'parts-00001-of-00002.gguf'])
+        want = {'one.gguf': (one.stat().st_size, True), 'parts-00001-of-00002.gguf': (sum(f.stat().st_size for f in here.glob('parts*')), True)}
+        self.assertEqual(files(), want)
+        for name in want:
+            self.json(dict(model=name), '/engine')
+            now = self.get('/engine')
+            self.assertEqual((now['model']['file'], now['model']['note']['format'], now['model']['bytes']), (name, 'GGUF', want[name][0]))
+            self.assertEqual(self.get('/v1/models')['data'][0]['id'], name.split('.')[0].split('-')[0])
+            self.json(self.ask('Hello', temperature=0, max_tokens=8))
+        # Another file with the same name, one that has moved, and a file that somebody has copied into the folder
+        (here / 'more').mkdir()
+        other = guests.small(here / 'more' / 'one.gguf', 'gpt-oss', 8)
+        self.assertEqual(add(other), 'one-2.gguf')
+        two.rename(self.models / 'mine.gguf')
+        self.assertEqual((add(self.models / 'mine.gguf'), files()['mine.gguf'][1]), ('mine.gguf', False))
+        one.rename(here / 'moved.gguf')
+        self.assertNotIn('one.gguf', files())
+        self.assertEqual((add(here / 'moved.gguf'), add(other)), ('moved.gguf', 'one.gguf'))
+        # What cannot be used says why, and does not come into the folder
+        before, wrong = files(), here / 'wrong.gguf'
+        wrong.write_bytes(b'GGUF' + bytes(8000))
+        for path, why in (wrong, 'version'), (here / 'none.gguf', 'cannot open'), ('one.gguf', 'path'), (here / 'x.txt', 'GGUF'), (guests.small(here / 'llama.gguf', more={'general.architecture': 'llama'}), 'llama'):
+            code, text = self.call(dict(add=str(path)), '/library')[:2]
+            self.assertEqual(code, 400)
+            self.assertIn(why, str(text))
+        self.assertEqual(files(), before)
+        # The open one leaves, too
+        self.json(dict(model='parts-00001-of-00002.gguf'), '/engine')
+        for name in before:
+            self.json(dict(remove=name), '/library')
+        self.assertIsNone(self.get('/engine')['model'])
+        self.assertEqual((files(), list(self.models.iterdir())), ({}, []))
+        self.assertEqual({f.name for f in here.glob('*.gguf')}, {'moved.gguf', 'parts-00001-of-00002.gguf', 'parts-00002-of-00002.gguf', 'wrong.gguf', 'llama.gguf'})
 
 
 if __name__ == '__main__':

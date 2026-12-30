@@ -51,9 +51,12 @@ ARM __m128i vld1q_u32(const uint32_t* p) { return ALL16(p); }
 ARM __m128 vld1q_f32(const float* p) { return _mm_loadu_ps(p); }
 ARM __m128i vld1_u8(const uint8_t* p) { return HALF(p); }
 ARM __m128i vld1_s16(const int16_t* p) { return HALF(p); }
+ARM __m128i vld1_u32(const uint32_t* p) { return HALF(p); }
 ARM __m128i vld1_f16(const float16_t* p) { return HALF(p); }
 ARM void vst1_f16(float16_t* p, __m128i v) { _mm_storel_epi64(reinterpret_cast<__m128i*>(p), v); }
 ARM void vst1_s16(int16_t* p, __m128i v) { _mm_storel_epi64(reinterpret_cast<__m128i*>(p), v); }
+ARM void vst1_s8(int8_t* p, __m128i v) { _mm_storel_epi64(reinterpret_cast<__m128i*>(p), v); }
+ARM void vst1_u32(uint32_t* p, __m128i v) { _mm_storel_epi64(reinterpret_cast<__m128i*>(p), v); }
 ARM __m128i vld1q_dup_s32(const int32_t* p) {
     int32_t v;
     std::memcpy(&v, p, 4);
@@ -63,6 +66,7 @@ ARM __m128 vld1q_dup_f32(const float* p) { return _mm_broadcast_ss(p); }
 ARM int8x16x4_t vld1q_s8_x4(const int8_t* p) { return {{ALL16(p), ALL16(p + 16), ALL16(p + 32), ALL16(p + 48)}}; }
 ARM void vst1q_u8(uint8_t* p, __m128i v) { _mm_storeu_si128(reinterpret_cast<__m128i*>(p), v); }
 ARM void vst1q_s8(int8_t* p, __m128i v) { _mm_storeu_si128(reinterpret_cast<__m128i*>(p), v); }
+ARM void vst1q_s16(int16_t* p, __m128i v) { _mm_storeu_si128(reinterpret_cast<__m128i*>(p), v); }
 ARM void vst1q_s32(int32_t* p, __m128i v) { _mm_storeu_si128(reinterpret_cast<__m128i*>(p), v); }
 ARM void vst1q_u32(uint32_t* p, __m128i v) { _mm_storeu_si128(reinterpret_cast<__m128i*>(p), v); }
 ARM void vst1q_f32(float* p, __m128 v) { _mm_storeu_ps(p, v); }
@@ -85,7 +89,7 @@ ARM __m128i vcreate_u64(uint64_t v) { return _mm_cvtsi64_si128(int64_t(v)); }
     ARM __m128i name(__m128i a) { return _mm_unpackhi_epi64(a, a); }
 #define JOIN(name) \
     ARM __m128i name(__m128i a, __m128i b) { return _mm_unpacklo_epi64(a, b); }
-SAME(vget_low_u8) SAME(vget_low_s16) SAME(vget_low_u16) SAME(vget_low_u32)
+SAME(vget_low_u8) SAME(vget_low_s8) SAME(vget_low_s16) SAME(vget_low_u16) SAME(vget_low_u32)
 HIGH(vget_high_u8) HIGH(vget_high_u16) HIGH(vget_high_u32)
 JOIN(vcombine_s8) JOIN(vcombine_s16) JOIN(vcombine_u32) JOIN(vcombine_u64)
 ARM __m128 vget_low_f32(__m128 a) { return a; }
@@ -94,12 +98,12 @@ ARM __m128 vcombine_f32(__m128 a, __m128 b) { return _mm_movelh_ps(a, b); }
 
 // Other names for the same bits.
 SAME(vreinterpretq_s8_u8) SAME(vreinterpretq_s8_s16) SAME(vreinterpretq_s8_s32) SAME(vreinterpretq_s8_u32)
-SAME(vreinterpretq_s16_u8) SAME(vreinterpretq_s16_u16) SAME(vreinterpretq_s16_s32) SAME(vreinterpretq_s32_s16)
+SAME(vreinterpretq_s16_u8) SAME(vreinterpretq_s16_s8) SAME(vreinterpretq_s16_u16) SAME(vreinterpretq_s16_s32) SAME(vreinterpretq_s32_s16)
 SAME(vreinterpretq_s32_s8) SAME(vreinterpretq_s64_s32) SAME(vreinterpretq_u8_s64) SAME(vreinterpretq_s64_s8) SAME(vreinterpretq_s8_s64)
 SAME(vreinterpretq_s32_u32) SAME(vreinterpretq_u8_u16) SAME(vreinterpretq_u8_s16) SAME(vreinterpretq_u8_u32) SAME(vreinterpretq_u8_u64)
 SAME(vreinterpretq_u8_s8) SAME(vreinterpretq_u8_s32) SAME(vreinterpretq_s32_u8) SAME(vreinterpretq_u16_s16)
 SAME(vreinterpretq_u16_u8) SAME(vreinterpretq_u32_s32) SAME(vreinterpretq_u32_u8) SAME(vreinterpret_u32_u8)
-SAME(vreinterpret_u8_u32)
+SAME(vreinterpret_u8_u32) SAME(vreinterpret_u32_s8)
 ARM __m128i vreinterpretq_s32_f32(__m128 a) { return _mm_castps_si128(a); }
 ARM __m128i vreinterpretq_u32_f32(__m128 a) { return _mm_castps_si128(a); }
 ARM __m128 vreinterpretq_f32_s32(__m128i a) { return _mm_castsi128_ps(a); }
@@ -112,24 +116,25 @@ ARM __m128 vreinterpretq_f32_u32(__m128i a) { return _mm_castsi128_ps(a); }
 #define TWO(name, f) \
     ARM __m128i name(__m128i a, __m128i b) { return f(a, b); }
 TWO(vandq_u8, _mm_and_si128) TWO(vandq_s8, _mm_and_si128) TWO(vandq_u16, _mm_and_si128) TWO(vandq_u32, _mm_and_si128)
-TWO(vorrq_u8, _mm_or_si128) TWO(vorrq_u16, _mm_or_si128) TWO(vorrq_s32, _mm_or_si128)
+TWO(vorrq_u8, _mm_or_si128) TWO(vorrq_u16, _mm_or_si128) TWO(vorrq_s32, _mm_or_si128) TWO(vorr_u32, _mm_or_si128)
 TWO(veorq_u8, _mm_xor_si128) TWO(veorq_u32, _mm_xor_si128) TWO(veorq_s32, _mm_xor_si128) TWO(veor_u8, _mm_xor_si128)
 TWO(vaddq_u8, _mm_add_epi8) TWO(vaddq_s16, _mm_add_epi16) TWO(vaddq_s32, _mm_add_epi32) TWO(vaddq_u32, _mm_add_epi32)
 TWO(vaddq_u64, _mm_add_epi64) TWO(vsubq_u8, _mm_sub_epi8) TWO(vsubq_s16, _mm_sub_epi16) TWO(vsubq_s32, _mm_sub_epi32)
 TWO(vsubq_u16, _mm_sub_epi16)
-TWO(vqaddq_u8, _mm_adds_epu8) TWO(vqsubq_u8, _mm_subs_epu8) TWO(vminq_u8, _mm_min_epu8) TWO(vceqq_u8, _mm_cmpeq_epi8)
+TWO(vqaddq_u8, _mm_adds_epu8) TWO(vqaddq_s8, _mm_adds_epi8) TWO(vqsubq_u8, _mm_subs_epu8) TWO(vminq_u8, _mm_min_epu8) TWO(vceqq_u8, _mm_cmpeq_epi8)
 TWO(vcgtq_s8, _mm_cmpgt_epi8) TWO(vcgtq_s16, _mm_cmpgt_epi16) TWO(vminq_s16, _mm_min_epi16) TWO(vmaxq_s16, _mm_max_epi16) TWO(vmaxq_s32, _mm_max_epi32)
 TWO(vqrdmulhq_s16, _mm_mulhrs_epi16) // but not for -32768 times itself
 TWO(vqaddq_u16, _mm_adds_epu16) TWO(vminq_u16, _mm_min_epu16) TWO(vpaddq_s16, _mm_hadd_epi16)
-TWO(vzip1q_u8, _mm_unpacklo_epi8) TWO(vzip2q_u8, _mm_unpackhi_epi8) TWO(vzip1q_s16, _mm_unpacklo_epi16)
+TWO(vzip1q_u8, _mm_unpacklo_epi8) TWO(vzip2q_u8, _mm_unpackhi_epi8) TWO(vzip1q_s8, _mm_unpacklo_epi8) TWO(vzip2q_s8, _mm_unpackhi_epi8) TWO(vzip1q_s16, _mm_unpacklo_epi16)
 TWO(vzip2q_s16, _mm_unpackhi_epi16) TWO(vzip1q_s32, _mm_unpacklo_epi32) TWO(vzip2q_s32, _mm_unpackhi_epi32)
-TWO(vzip1q_s64, _mm_unpacklo_epi64) TWO(vzip2q_s64, _mm_unpackhi_epi64) TWO(vpaddq_s32, _mm_hadd_epi32)
+TWO(vzip1q_s64, _mm_unpacklo_epi64) TWO(vzip2q_s64, _mm_unpackhi_epi64) TWO(vpaddq_s32, _mm_hadd_epi32) TWO(vmulq_s32, _mm_mullo_epi32)
 #undef TWO
 ARM __m128i vmvnq_u8(__m128i a) { return _mm_xor_si128(a, _mm_set1_epi8(-1)); }
 ARM __m128i vbicq_u8(__m128i a, __m128i b) { return _mm_andnot_si128(b, a); }
 ARM __m128i vtstq_u8(__m128i a, __m128i b) { return vmvnq_u8(_mm_cmpeq_epi8(_mm_and_si128(a, b), _mm_setzero_si128())); }
 ARM __m128i vabsq_s8(__m128i a) { return _mm_abs_epi8(a); }
 ARM __m128i vabsq_s16(__m128i a) { return _mm_abs_epi16(a); }
+ARM __m128i vshlq_n_s8(__m128i a, int n) { return _mm_and_si128(_mm_slli_epi16(a, n), _mm_set1_epi8(int8_t(255 << n))); }
 ARM __m128i vshlq_n_s16(__m128i a, int n) { return _mm_slli_epi16(a, n); }
 ARM __m128i vshrq_n_s16(__m128i a, int n) { return _mm_srai_epi16(a, n); }
 ARM int16_t vmaxvq_s16(__m128i a) {
@@ -138,6 +143,7 @@ ARM int16_t vmaxvq_s16(__m128i a) {
     return int16_t(_mm_extract_epi16(_mm_max_epi16(a, _mm_srli_epi32(a, 16)), 0));
 }
 ARM uint16_t vminvq_u16(__m128i a) { return uint16_t(_mm_cvtsi128_si32(_mm_minpos_epu16(a))); }
+ARM uint16_t vmaxvq_u16(__m128i a) { return uint16_t(~vminvq_u16(vmvnq_u8(a))); }
 ARM int16_t vaddvq_s16(__m128i a) {
     a = _mm_madd_epi16(a, _mm_set1_epi16(1));
     a = _mm_add_epi32(a, _mm_unpackhi_epi64(a, a));
@@ -148,6 +154,8 @@ ARM __m128i vbslq_u8(__m128i m, __m128i a, __m128i b) {
 }
 ARM __m128i vmulq_n_s16(__m128i a, int16_t b) { return _mm_mullo_epi16(a, _mm_set1_epi16(b)); }
 ARM __m128i vmulq_n_s32(__m128i a, int32_t b) { return _mm_mullo_epi32(a, _mm_set1_epi32(b)); }
+ARM __m128i vmlaq_s16(__m128i a, __m128i b, __m128i c) { return _mm_add_epi16(a, _mm_mullo_epi16(b, c)); }
+ARM __m128i vmlaq_n_s16(__m128i a, __m128i b, int16_t c) { return vmlaq_s16(a, b, _mm_set1_epi16(c)); }
 ARM __m128i vmlaq_s32(__m128i a, __m128i b, __m128i c) { return _mm_add_epi32(a, _mm_mullo_epi32(b, c)); }
 ARM __m128i vmlaq_n_s32(__m128i a, __m128i b, int32_t c) { return vmlaq_s32(a, b, _mm_set1_epi32(c)); }
 ARM __m128i vcltq_s32(__m128i a, __m128i b) { return _mm_cmplt_epi32(a, b); }
@@ -262,6 +270,8 @@ template <int N> ARM __m512i arm_insert_right8(__m512i a, __m512i b) { // the lo
 
 // Wider and narrower lanes.
 ARM __m128i vmovl_u8(__m128i a) { return _mm_cvtepu8_epi16(a); }
+ARM __m128i vmovl_s8(__m128i a) { return _mm_cvtepi8_epi16(a); }
+ARM __m128i vmovl_high_s8(__m128i a) { return _mm_cvtepi8_epi16(_mm_unpackhi_epi64(a, a)); }
 ARM __m128i vmovl_s16(__m128i a) { return _mm_cvtepi16_epi32(a); }
 ARM __m128i vmovl_high_s16(__m128i a) { return _mm_cvtepi16_epi32(_mm_unpackhi_epi64(a, a)); }
 ARM __m128i vmovn_s16(__m128i a) { return arm_narrow<0>(a); }

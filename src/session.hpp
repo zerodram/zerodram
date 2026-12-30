@@ -16,6 +16,7 @@ struct zd_session {
     int limit, cap, n = 0;
     int cache = -1; // its number on the GPU, which then has the cache
     zd::Map kv;     // the cache. With a file: only the records that are being filled
+    int given = 0;  // without one: so many of its panels may be used, see widen()
     std::atomic<bool> busy{false};
     std::vector<uint32_t> start; // exact files: [layers][panels+1], places in the region in units of 16 bytes
     // Finished records in a temporary file, a region for every layer.
@@ -119,6 +120,7 @@ struct zd_session {
     // other pass runs.
     int claim(int panels);
     void hold(int positions);
+    void widen(int positions); // before the cache gets so long
     size_t filed() const; // bytes of the records that are not in memory
     // An empty conversation gets the records of so many tokens, all layers of 32 of them at a time. Large and compact files.
     void begin(int tokens);
@@ -190,8 +192,13 @@ public:
         // Give back what one long conversation needed.
         size_t most = peak.load(std::memory_order_relaxed);
         if (window.n < 2 * size || used * 4 < most) {
-            window = Map(2 * size);
+            window = Map(2 * size, true);
             most = 0;
+        }
+        for (const auto& g : guests) {
+            const size_t all = std::min(size_t(g.s->region(1)), size_t(std::max(0, (g.after + R - 1) / R - g.s->held)) * m.most + 2 * size_t(PAGE));
+            for (const size_t from : {g.at, size + g.at})
+                if (!Map::ready(window.p + from, all)) throw std::bad_alloc();
         }
         most = std::max(most, used);
         peak.store(most, std::memory_order_relaxed);

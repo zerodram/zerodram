@@ -1,5 +1,7 @@
 """The chat page: what a model writes becomes text and a few harmless elements, never HTML. Needs node, else only the
 form of the file is checked."""
+import base64
+import io
 import json
 import random
 import re
@@ -7,7 +9,9 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 FILE = Path(__file__).parent.parent / 'src' / 'page.inc'
 # A small document, enough for the functions that make elements out of text.
@@ -143,6 +147,7 @@ WRITTEN = r'''
   };
   engine = {settings: {context: 65536}, model: {file: 'a', thoughts: 'choice'}};
   talk = fresh();
+  await new Response('').text(); // node loads this part now, and that can take longer than a pause between two words
   const type = async text => {
     for (const letter of text) {
       box.value += letter;
@@ -311,9 +316,9 @@ CASES = [
     ('$\\ce{2H2 + O^2- <=> H3C-H}$', 'p(math(mrow(mrow(mn(2)mspace.width=.17em()msub(mi.mathvariant=normal(H)mn(2))mo(+)msup(mi.mathvariant=normal(O)mrow(mn(2)mo.lspace=0.rspace=0(−)))mo(⇌)'
      'msub(mi.mathvariant=normal(H)mn(3))mi.mathvariant=normal(C)mo(−)mi.mathvariant=normal(H)))))'),
     # code, also while it is being written
-    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
+    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=icon(svg)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
      'span.class=k(return) span.class=s("a"))))'),
-    ('~~~\n```\n~~~\na', 'div.class=code(div(span.class=grow(text)button.class=icon(svg))pre(code(```)))p(a)'),
+    ('~~~\n```\n~~~\na', 'div.class=code(div(span.class=grow(text)button.class=icon(svg)button.class=icon(svg))pre(code(```)))p(a)'),
 ]
 
 
@@ -333,17 +338,19 @@ class Page(unittest.TestCase):
         """One file without anything from elsewhere, that the content security policy of the server allows."""
         text = page()
         for tag in 'style', 'script':
-            self.assertEqual((text.count(f'<{tag}>'), text.count(f'<{tag}'), text.count(f'</{tag}>')), (1, 1, 1))
+            self.assertEqual((text.count(f'<{tag}>'), len(re.findall(rf'<{tag}\b', text)), text.count(f'</{tag}>')), (1, 1, 1))
         plain = re.sub(r'<(style|script)>.*?</\1>', '', text, flags=re.S)
         self.assertNotRegex(plain, r'\s(style|on\w+)=')
         script = re.search('<script>(.*)</script>', text, re.S)[1]
+        self.assertEqual(re.findall(r'.{9}\beval\b', script[:script.index('function apart()')] + script[script.index('const shuttle = '):]), [])  # nothing but the closed frame runs programs
         self.assertNotRegex(script, r'(inner|outer)HTML|insertAdjacent|document\.write|\beval\(|new Function|set\w*\(.style')
+        self.assertNotRegex(script, r'\(\?<[=!]')  # macOS 12 does not know these, and then nothing of the page would run
         link = "id: 'version', title: t('news'), target: '_blank', rel: 'noopener', href: 'https://github.com/"  # opens in the browser
         self.assertEqual(text.count(link), 1)
         a, b = text.index('- the internet\n'), text.index('const history = ')  # only when somebody turns it on, and only by way of the server
         self.assertEqual(set(re.findall(r'https?://[\w.]+', text[a:b])), {'https://html.duckduckgo.com', 'https://duckduckgo.com'})
         self.assertNotIn('fetch(', text[a:b])
-        self.assertEqual({x for x in re.findall(r'https?://[\w.]+', (text[:a] + text[b:]).replace(link, ''))}, {'http://www.w3.org'})
+        self.assertEqual({x for x in re.findall(r'https?://[\w.]+', (text[:a] + text[b:]).replace(link, ''))}, {'http://www.w3.org', 'http://schemas.openxmlformats.org'})  # names, not addresses
 
     def run_script(self, end, data, talks=False):
         """The functions of the page that need no browser, then end. talks: with those for conversations, and 'writing': with what happens while
@@ -463,6 +470,108 @@ class Page(unittest.TestCase):
         for kind, sentences in kinds.items():
             for s in sentences:
                 with self.subTest(s): self.assertEqual(next(out), meaning[kind])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_files_to_make(self):
+        """Does somebody want a file, and which kind? Files that are there already are none, and neither are questions about such files."""
+        kinds = dict(
+            docx='''Fammi un documento Word sulla fotosintesi|scrivi una relazione in word sul riscaldamento globale|riassumi il pdf in word
+                trasforma questo pdf in un file word|convertilo in docx|Write a report about whales as a Word document|make me a word file with a letter to my landlord
+                esporta in word|in word per favore|mettilo in un documento word|Crea un .docx con il mio curriculum|Crée un document Word sur les abeilles
+                Erstelle ein Word-Dokument über Bienen|Haz un documento de Word sobre las abejas''',
+            xlsx='''crea un file excel con le spese di casa|fammi un foglio di calcolo per il budget|make an Excel spreadsheet of my workouts|Mettimi questi dati in excel
+                genera una tabella excel con i verbi irregolari|create an xlsx with ten planets|voglio un excel con le calorie
+                puoi farmi un foglio Excel con le entrate?|can you put this into Excel?|fammi un programma di allenamento in excel''',
+            pptx='''Fammi una presentazione su Dante|crea 10 slide sulla rivoluzione francese|make a powerpoint about black holes
+                prepara una presentazione powerpoint sul clima|create slides on photosynthesis|scrivi una presentazione powerpoint sui vulcani
+                dal pdf fammi delle slide''',
+            pdf='''scrivi una lettera di dimissioni in pdf|crea un pdf con la ricetta della carbonara|fammi un pdf del riassunto|ora fammi il pdf|save it as a pdf
+                generate a PDF with a study plan|Vorrei un PDF con le formule di fisica|pdf''',
+            csv='''dammi un csv con le capitali europee|make a CSV of the elements|esporta la tabella in csv''',
+            none='''riassumi il pdf|fammi un riassunto del pdf|di cosa parla questo pdf?|fammi un quiz dal pdf|summarize the attached PDF
+                what does the word serendipity mean?|give me a word that rhymes with orange|make a list of words|in a word, is it good?|help me excel at math
+                I want to excel in my exam|come si crea un pdf?|how do I convert a pdf to word?|scrivi una presentazione di me per il colloquio
+                Write a Python script that converts a PDF to Word|cosa c'è nel file excel?|spiegami la tabella del foglio excel|analizza il file excel allegato
+                make questions from this pdf|what is a pdf?|Traduci il documento word|correggi gli errori nel documento word|scrivi una poesia sul mare
+                fammi 5 domande sulle slide|write a word problem about trains|read the csv and tell me the total|calcola la media dal csv|explain the slides
+                scrivi in poche parole|fai un riassunto delle slide della lezione|Create a story about a man who works with Excel files
+                Che differenza c'è tra word e pdf?''')
+        kinds = {k: [s.strip() for line in v.split('\n') for s in line.split('|')] for k, v in kinds.items()}
+        out = iter(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(wished)));", [s for v in kinds.values() for s in v], True))
+        for kind, sentences in kinds.items():
+            for s in sentences:
+                with self.subTest(s): self.assertEqual(next(out), None if kind == 'none' else kind)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_archives(self):
+        """The archive that a file of an office program is, also from a browser that cannot compress, like the one of macOS 12."""
+        parts = {'[Content_Types].xml': '<a/>' * 300, 'word/è.xml': 'perché ' * 99, 'empty': ''}
+        for packs in True, False:
+            out = self.run_script(f"if (!{json.dumps(packs)}) delete globalThis.CompressionStream; archive(JSON.parse(require('fs').readFileSync(0))).then(async b => console.log(JSON.stringify(Buffer.from(await b.arrayBuffer()).toString('base64'))));", parts, True)
+            with self.subTest(packs=packs), zipfile.ZipFile(io.BytesIO(base64.b64decode(out))) as z:
+                self.assertIsNone(z.testzip())
+                self.assertEqual({n: z.read(n).decode() for n in z.namelist()}, parts)
+                self.assertEqual({i.compress_type for i in z.infolist()}, {zipfile.ZIP_DEFLATED if packs else zipfile.ZIP_STORED})
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_questions_for_programs(self):
+        """Which questions about texts need a program that goes through all of them: how often something is there, sums, and what many forms say."""
+        file = lambda name, *pages: dict(name=name, pages=len(pages), list=[[f'page {i + 1}', p] for i, p in enumerate(pages)])
+        word = lambda r, n: ' '.join(''.join(r.choice('aeioulmnrst') for _ in range(r.randrange(4, 9))) for _ in range(n))
+        for text, right in (('Mostra il grafico a pagina 12', False), ('Show the chart on page 3', False), ('Fai un grafico dei dati di pagina 12', True), ('Mostra un grafico delle vendite', True), ('Cosa dice il grafico?', False)):
+            with self.subTest(text): self.assertEqual(self.run_script(f'console.log(JSON.stringify(plots({json.dumps(text)})));', None, True), right)
+        r = random.Random(4)
+        files = dict(
+            bills=[file(f'bill-{i}.pdf', f"""INVOICE No. {i}\nSupplier: Office Goods, Mill Road 14\nCustomer: {word(r, 2)}\nDate: {i + 3}/05/2026\n{word(r, 2)} 4 x 48.90 = 195.60\n
+                Net 195.60\nVAT 22% 43.03\nTotal to pay 238.63 EUR\nThe goods belong to the supplier until everything is paid.""") for i in range(5)],
+            papers=[file(f'paper {i}.pdf', *(word(r, 200) for _ in range(4))) for i in range(4)],
+            book=[file('book.pdf', *(word(r, 300) for _ in range(20)))],
+            account=[file('account.pdf', *('\n'.join(f'{d}/03/2026 {word(r, 2)} {r.randrange(9, 90)},{r.randrange(10, 99)}' for d in range(1, 20)) for _ in range(3)))])
+        yes = dict(
+            bills="""Fai una tabella con numero, cliente, data e totale di tutte le fatture|Quanto fa la somma dei totali?|Qual è la fattura più alta?|In quali fatture compare il toner?|Crea un Excel con tutte le fatture
+                Quanto ha speso in tutto la Rossi?|Make a table of all invoices|How much did Miller pay altogether?|Elenca i clienti|ordina le fatture per data""",
+            papers='Quali documenti parlano di clima?|Which files mention the climate?|Quante parole ci sono in tutto?',
+            book='Quante volte compare la parola mare?|In quali pagine si parla di Ismaele?|On which pages is Ahab mentioned?|Conta le parole del testo|How many times does the captain speak?',
+            account='Quanto ho speso in totale al supermercato?|Qual è la somma dei bonifici?|What is the total of March?')
+        no = dict(
+            bills='Riassumi questi documenti|Chi è il fornitore?|Cosa significa imponibile?|Scrivi una mail al fornitore|Translate everything into Italian',
+            papers="Fai una tabella che confronta i metodi di tutti gli articoli|Qual è l'articolo più interessante?|Qual è il tema comune?|Quanto è importante il clima?",
+            book='Quante volte al giorno mangia?|Chi è Ahab?|Cosa conta di più per Ahab?|How many times a day does he pray?|Perché prova un totale disinteresse?|In media quanto dura un viaggio?',
+            account='Di che banca è?|Riassumilo|Che cosa ho comprato il 3 marzo?')
+        asked = [(right, kind, s.strip()) for right, all in ((True, yes), (False, no)) for kind, v in all.items() for line in v.split('\n') for s in line.split('|')]
+        out = self.run_script("const {texts, asked: all} = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(all.map(([kind, s]) => throughout(texts[kind], s))));", dict(texts=files, asked=[a[1:] for a in asked]), True)
+        for (right, kind, s), got in zip(asked, out):
+            with self.subTest(f'{kind}: {s}'): self.assertEqual(got, right)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_numbers(self):
+        """Numbers of a table are recognised as a whole: a comma means one thing in all of it. Codes and telephone numbers stay as they are."""
+        tables = [([['1.234,50', '7'], ['3,5', '-2']], [[1234.5, 7], [3.5, -2]]), ([['1,234.50', '1,000'], ['3.5', 'x']], [[1234.5, 1000], [3.5, 'x']]), ([['12%', '€ 3.20', '5 kg']], [[.12, 3.2, '5 kg']]),
+                  ([['007', '+39 333 1234567', '1.2.3', '12/2026']], [['007', '+39 333 1234567', '1.2.3', '12/2026']]), ([['0', '0.5', '']], [[0, .5, '']])]
+        out = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(t => figured(t).map(r => r.map(x => typeof x === 'object' && x ? x.v : x)))));", [t for t, _ in tables], True)
+        for (table, right), got in zip(tables, out):
+            with self.subTest(table): self.assertEqual(got, right)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_charts(self):
+        """What a program gives becomes a drawing, or a message that says what is missing."""
+        good = [dict(type='bar', title='A & <b>', labels=['x', 'y'], series=[dict(name='n', values=[1, '2,5'])]), dict(type='line', labels=list(range(40)), series=[dict(name='a', values=list(range(40))), dict(name='b', values=[None] * 40)]),
+                dict(type='pie', labels=['a', 'b', 'c'], series=[dict(values=[1, 2, 3])]), dict(type='points', series=[dict(name='p', values=[[1, 2], [3, 4]])]), dict(type='cloud', labels=['a'], series=[dict(values=[0])]),
+                dict(type='bar', labels=[f'a very long name of a thing {i}' for i in range(12)], series=[dict(values=[-i for i in range(12)])])]
+        bad = [dict(), dict(type='bar'), None, dict(type='bar', labels=['a'], series=[dict(values=['x'])])]
+        out = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(x => { try { return figure(plot(x)); } catch (e) { return {error: e.message}; } })));", good + bad, True)
+        for x, svg in zip(good, out):
+            with self.subTest(x):
+                self.assertIsInstance(svg, str, svg)
+                self.assertIn(x.get('title', ''), ''.join(ElementTree.fromstring(svg).itertext()))
+                self.assertNotRegex(svg, r'NaN|undefined|Infinity|<script')
+        for x, r in zip(bad, out[len(good):]):
+            with self.subTest(x): self.assertGreater(len(r['error']), 10)
+        values = [53560, 47630.47, 1200, 100, 20.5, 2.25, .5, -30]
+        svg, = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(x => figure(plot(x)))));", [dict(type='bar', labels=[f'the name of number {i}' for i in range(8)], series=[dict(values=values)])], True)
+        said = [e.text for e in ElementTree.fromstring(svg).iter() if e.text]
+        for text in ('53,560', '47,630', '1,200', '100', '20.5', '2.25', '0.5', '-30'):
+            with self.subTest(text): self.assertIn(text, said)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_pictures(self):
@@ -585,7 +694,7 @@ class Page(unittest.TestCase):
                 self.assertRegex(' '.join(words).replace('  ', ' ') + ' ', '^' + re.escape(text) + r'\s')
         self.assertEqual(asked[out['still'] - 1][0::2], [[words[0]], False])
         self.assertEqual(asked[-1][0::2], [[''.join(words)], False])
-        self.assertEqual([open for *_, open, _ in asked].count(False), 2)
+        self.assertEqual([open for *_, open, _ in asked].count(False), 2, asked)
         self.assertEqual(len({(t, a[2]) for t, a in zip(texts, asked)}), len(asked))
         self.assertEqual((out['fits'], out['needed']), ([True, True, False], [True, False, True, False]))
 

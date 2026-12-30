@@ -1,221 +1,422 @@
 # Results
 
-Measured on December 23, 2026 on one computer: a MacBook Air (Mac16,12) with an Apple M4 (4 performance and 6 efficiency cores),
-16 GB and no fan, macOS 27.3, on AC power and with nothing else running. The weight files are those of `tools/make.sh`. The raw
-results with the ranges of all runs are in [results/raw](../results/raw), and `bench/tables.py` turns them into these tables.
-Numbers are medians, with the lowest and the highest value in parentheses.
+How fast, how small and how exact the program is, and how that was measured. The raw data of every table are in [results/raw](../results/raw), and the scripts in [bench](../bench) repeat it.
 
-## Whole answers
+| | |
+| --- | --- |
+| [Compared with other programs](#compared-with-other-programs) | the same questions for llama.cpp, MLX and Ollama |
+| [Windows and Linux](#windows-and-linux) | also as a computer with 8 GB, and a small Mac |
+| [How close to the originals](#how-close-to-the-originals) | what the models lose when they are compressed |
+| [Qwen4 35B](#qwen4-35b), [gpt-oss 20B](#gpt-oss-20b), [Qwen3 30B](#large-models), [DeepSeek V4 Flash](#deepseek-v4-flash), [models with 8 billion weights](#models-with-8-billion-parameters-that-think) | speed, memory and quality of each one |
+| [Pictures](#pictures), [long texts](#long-texts), [shorter thoughts](#shorter-thoughts) | |
+| [Power and heat](#power-and-heat), [other programs](#other-programs), [beside a busy program](#beside-a-busy-program) | how it gets on with the rest of the computer |
+| [Small models](#small-models) | the engine alone, down to 6.6 MB |
+| [Exactness](#exactness), [what is missing](#what-is-missing) | |
 
-Eight questions, answers of up to 150 tokens with the usual sampling (temperature 0.2), a new process for each answer
-(`bench/answers.py`). All variants of a table wrote the same texts. *Peak* is the largest memory of the process as macOS counts it,
-including the code, the tokenizer and all buffers, for the worst of the eight answers.
+If nothing else is said, the computer is a MacBook Air (Mac16,12) with an Apple M4 (4 performance and 6 efficiency cores), 16 GB and no fan, macOS 27.3, on AC power. Numbers are medians, with the lowest and the
+highest value in parentheses.
 
-|  | limit | tokens per pass | tokens per second | peak, MB | read per 1,000 tokens, GB | processor cores per token, mJ |
+## Compared with other programs
+
+`bench/rivals.py` starts one program after the other as a server, asks each the same six questions through the same interface, and stops it. It looks at all of them from outside, in the same way. Every program begins with its files on the SSD and not in memory, and every question waits
+until the hottest place of the chip has 42 °C or less. Up to 150 tokens for an answer, temperature 0.6, short thoughts. This was in the night of December 30, 2026, on the MacBook Air. A browser and another app were open, but nobody used them. Our three files of gpt-oss and llama.cpp with the same model ran in three rounds with some time between them, Qwen4 (with both programs, also with the small limit and the cache) and Ollama in two, all others in one. In the first round our program was the first of all and had only 4 GB of free memory at the beginning, because the browser held the rest. It wrote 45 tokens per second there and 57 in the next round, and all these answers count. Raw results: [short questions](../results/raw/mac-rivals-v4.0.0.jsonl), [a long text](../results/raw/mac-rivals-text-v4.0.0.jsonl), [long answers](../results/raw/mac-rivals-answer-v4.0.0.jsonl).
+
+| **gpt-oss 20B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
 | --- | --- | --- | --- | --- | --- | --- |
-| compact-135m | smallest | 1.81 | 54.0 (23.9 to 71.0) | 6.6 | 38.6 | 95.1 |
-| compact-135m without the table | smallest | 1.18 | 34.6 (30.1 to 48.9) | 6.5 | 58.7 | 108.3 |
-| compact-135m | 20 MB | 1.83 | 59.9 (52.3 to 90.4) | 12.8 | 35.7 | 92.9 |
-| compact-135m | 30 MB | 1.82 | 77.3 (55.7 to 99.4) | 22.7 | 30.5 | 91.3 |
-| compact-135m | 50 MB | 1.83 | 115 (92 to 158) | 42.7 | 19.4 | 87.9 |
-| compact-135m-fast | none | 1.39 | 770 (701 to 827) | 6.9 | 0.0 | 27.7 |
-| exact-135m | smallest | 1.66 | 38.0 (27.6 to 43.2) | 9.0 | 59.0 | 101.5 |
-| exact-135m-fast | none | 1.39 | 703 (606 to 845) | 10.6 | 0.0 | 26.7 |
-| compact-360m | smallest | 1.87 | 21.6 (13.8 to 40.7) | 7.9 | 106.9 | 228.8 |
-| compact-360m without the table | smallest | 1.28 | 12.2 (9.9 to 37.8) | 7.9 | 155.6 | 253.6 |
-| compact-360m with the draft model compact-135m | smallest | 2.16 | 18.2 (12.7 to 36.9) | 12.9 | 115.4 | 236.0 |
-| compact-360m-fast | none | 1.50 | 351 (288 to 684) | 9.7 | 0.0 | 60.8 |
-| exact-360m | smallest | 1.60 | 14.1 (12.0 to 23.0) | 10.8 | 150.9 | 248.1 |
-| exact-360m-fast | none | 1.38 | 338 (294 to 399) | 14.4 | 0.0 | 58.5 |
+| **ZeroDRAM, our file** | **54 (31 to 60)** | 0.2 | 3.8 | 9.5 | 0.9 | 15 |
+| **ZeroDRAM, exact file** | **48 (34 to 52)** | 0.2 | 4.1 | 9.9 | 1.1 | 19 |
+| **ZeroDRAM, GGUF** | **35 (27 to 44)** | 0.3 | 5.5 | 10.0 | 0.1 | 23 |
+| llama.cpp | 34 (31 to 35) | 0.5 | 20.1 | 12.1 | 0.8 | 26 |
+| MLX | 33 (32 to 33) | 0.6 | 12.0 | 12.4 | 12.7 | 14 |
+| Ollama | 34 (31 to 35) | 0.5 | 11.5 | 12.1 | 0.8 to 12.6 | 15 |
+| llama.cpp, on the processor | 25 (21 to 26) | 0.7 | 15.5 | 10.5 | 0.7 | 20 |
+| **ZeroDRAM, our file, limit of 6 GB** | **20 (9.3 to 30)** | 1.2 | 3.8 | 5.9 | 0.9 | 128 |
+| **ZeroDRAM, our file, limit of 4 GB** | **7.2 (4.5 to 10)** | 1.9 | 3.9 | 4.0 | 0.9 | 345 |
+| **ZeroDRAM, GGUF, limit of 4 GB** | **5.0 (3.6 to 6.2)** | 2.2 | 5.1 | 4.1 | 0.1 | 470 |
+| llama.cpp, cache of 3 GB for experts | 4.2 (2.9 to 5.1) | 4.8 | 12.1 | 5.4 | 6.9 | 342 |
+| llama.cpp, cache of 6 GB for experts | 9.0 (6.0 to 9.4) | 2.1 | 17.5 | 8.5 | 13.4 | 77 |
+| llama.cpp, cache of its own size | stopped: macOS had to swap more than 4 GB | | | | | |
 
-* "Smallest" is `--memory 1`: the program takes as much as it needs and not more. The weights then come from the disk in every pass, at
-  2.3 GB per second. The files were not in the cache of the system, which the measurement checks before every run.
-* The disk decides the speed with a limit, and it varies: it read copies of the same files at 3.3 GB per second when they had just
-  been written. A pass then takes about a quarter less time.
-* Without a limit the file is mapped. Its pages belong to the cache of the system and are not in these numbers: add the size of the file
-  to see what the computer has in memory. The system takes them back when another program needs memory.
-* The energy is what macOS counts for the processor cores of the process. The disk, the memory chips and other units are not in it.
-* The draft model saves passes of the large model, but it is not faster here: both share the limit, and the draft model reads its own
-  weights for every token that it writes. It is meant for models that are much larger than their draft.
+| **Qwen4 35B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM, our file** | **56 (37 to 58)** | 0.4 | 4.0 | 10.9 | 2.1 | 21 |
+| llama.cpp, UD-IQ2_XXS | 22 (19 to 25) | 0.6 | 10.2 | 12.7 | 1.9 | 16 |
+| **ZeroDRAM, our file, limit of 4 GB** | **17 (16 to 19)** | 2.1 | 4.0 | 4.2 | 1.8 | 142 |
+| llama.cpp, UD-IQ2_XXS, cache of 3 GB for experts | 12 (9.4 to 15) | 1.0 | 5.4 | 7.6 | 5.7 | 41 |
 
-## One prompt, one token
+| **Qwen3 30B, a GGUF file with 18.6 GB** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM** | **26 (14 to 29)** | 1.9 | 4.1 | 10.4 | 0.1 | 70 |
+| llama.cpp, on the processor | 13 (7.1 to 17) | 5.2 | 25.8 | 10.9 | 1.0 | 67 |
+| llama.cpp, only the experts on the processor | 7.3 (4.9 to 8.4) | 6.4 | 13.7 | 10.9 | 1.1 | 62 |
+| llama.cpp, cache of 6 GB for experts | 5.8 (3.8 to 8.2) | 2.0 | 8.7 | 8.7 | 10.9 | 126 |
+| llama.cpp, cache of 3 GB for experts | 3.4 (2.8 to 3.8) | 2.7 | 7.6 | 5.5 | 5.9 | 317 |
+| llama.cpp, with its own settings | stopped: macOS had to swap more than 4 GB | | | | | |
+| **ZeroDRAM, limit of 8 GB** | **21 (13 to 25)** | 2.4 | 4.0 | 8.0 | 0.1 | 103 |
+| **ZeroDRAM, limit of 4 GB** | **6.3 (4.7 to 7.7)** | 3.1 | 4.0 | 4.0 | 0.1 | 351 |
 
-Every run is a new process (`bench/program.py`, five rounds, all configurations in turns, the number of threads that the program
-chooses): it opens the file, reads a prompt of 1,024 tokens and then writes single tokens, without guessing. *Afterwards* is the
-memory that it still holds at the end, with the conversation.
+The last table has **the same file for both programs**: `Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf` by Unsloth, larger than the memory of this computer. One round in the morning of the same day ([raw results](../results/raw/mac-rivals-larger-v4.0.0.jsonl)). *On the processor* is `-ngl 0 --no-repack`, where the system reads the pages of the file that it does not have in memory, and *only the experts on the processor* is `--cpu-moe --no-repack`.
 
-| file | limit | threads | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| compact-135m (v1.1.0) | smallest | 4 | 9.1 | 5.5 | 289 (285 to 309) | 30.21 (30.09 to 31.22) | 34.30 (33.90 to 86.76) |
-| compact-135m-fast (v1.1.0) | none | 8 | 26.9 | 11.8 | 101 (101 to 102) | 1.38 (1.34 to 1.40) | 1.78 (1.73 to 1.90) |
-| exact-135m (v1.1.0) | smallest | 4 | 11.5 | 7.5 | 443 (428 to 460) | 41.17 (40.90 to 41.80) | 50.55 (50.23 to 57.24) |
-| exact-135m-fast (v1.1.0) | none | 8 | 42.3 | 27.0 | 100 (98 to 101) | 1.57 (1.54 to 1.58) | 2.27 (2.23 to 2.49) |
-| compact-360m (v1.1.0) | smallest | 4 | 11.6 | 6.4 | 768 (745 to 800) | 83.65 (83.09 to 90.11) | 93.08 (92.26 to 98.90) |
-| compact-360m-fast (v1.1.0) | none | 8 | 42.6 | 18.7 | 234 (232 to 234) | 3.26 (3.24 to 3.35) | 3.84 (3.80 to 3.94) |
-| exact-360m (v1.1.0) | smallest | 4 | 14.6 | 9.3 | 1002 (973 to 1088) | 103.87 (102.40 to 189.23) | 118.47 (117.57 to 125.86) |
-| exact-360m-fast (v1.1.0) | none | 8 | 67.0 | 44.9 | 226 (225 to 233) | 3.38 (3.33 to 3.47) | 4.71 (4.68 to 4.81) |
+* *Tokens per second*: in the middle of an answer, the median of all answers. *First word*: from the question to the first word. *Of the first answer*: from the start of the program, with everything that it reads for that.
+* *Memory taken*: how much more memory the computer has when the program has ended and the system has dropped its copies of the files. So it does not matter in which way a program holds its weights. *Of the program* is the number that the Activity Monitor shows. Some programs leave their weights
+  out there, because they are pages of a file, and others do not. *Read* is everything that came from the SSD, also at the start, divided by the tokens of all answers.
+* ZeroDRAM 4.0 with `--power auto`, as in the app, on the processor. *Our file* is `gpt-oss-20b-fast.zdram` and `qwen4-35b.zdram`, *exact file* is `gpt-oss-20b.zdram` with the experts of OpenAI bit by bit, and *GGUF* is the same file that llama.cpp and Ollama got.
+* llama.cpp b13797 of December 29, the program for macOS that the project publishes, with its own settings and a context of 8,192 tokens, on the graphics unit. The file is the one of the project, `gpt-oss-20b-MXFP4.gguf`. Ollama 0.40.26 with the same file and context. MLX 0.33.0 with mlx-lm 0.32.2 and
+  the file `gpt-oss-20b-MXFP4-Q8`.
+* *Cache for experts* is new in llama.cpp since December 28: `--cpu-moe --moe-cache-mib 3072 --no-repack` keeps 3 GB of the experts in memory and reads the others from the SSD, as ZeroDRAM does. There is also `--moe-cache-fit`, which is meant to find the right size by itself. With it macOS had to swap more than 4 GB, so we stopped the program. The project still works on this part for the Mac ([pull request 36132](https://github.com/ggml-org/llama.cpp/pull/36132)).
+* For Qwen4 llama.cpp has no file that is as large as ours and made in the same way. It got `UD-IQ2_XXS` by Unsloth, which has about as many bits for each weight and a finer table of n-grams: 23.9 GB in all, ours has 17.8. It also [answers a little better](#qwen4-35b).
 
-Version 2.2 against 2.1 in turns, three rounds, the next token after 32 in ms ([small-v2.2.0.jsonl](../results/raw/small-v2.2.0.jsonl)):
+**Long texts and long answers.** One question about [a guide of this project](architecture.md), 4,700 words long, then a second one, and one answer of 1,500 tokens:
 
-| file | 1 thread | 4 threads | 8 threads |
+| | first word after a text of 6,200 tokens, s | after the next question about it, s | an answer of 1,500 tokens, tokens per second |
 | --- | --- | --- | --- |
-| compact-135m-fast | 4.87 to 3.85 | 1.87 to 1.77 | 1.34 to 1.28 |
-| compact-360m-fast | 12.78 to 10.00 | 4.28 to 3.93 | 3.25 to 2.91 |
-| exact-135m-fast | 2.41 to 2.41 | 1.75 to 1.74 | 1.47 to 1.47 |
+| **gpt-oss 20B: ZeroDRAM, our file** | 7.9 | 0.6 | 32 |
+| **gpt-oss 20B: ZeroDRAM, GGUF** | 21.6 | 1.3 | 16 |
+| gpt-oss 20B: llama.cpp | 21.2 | 1.2 | 33 |
+| **Qwen4 35B: ZeroDRAM, our file** | 8.7 | 0.6 | 35 |
+| Qwen4 35B: llama.cpp, UD-IQ2_XXS | 36.5 | 1.6 | 24 |
 
-Fewer threads need less memory, and more memory for weights gives more speed. With the small compact 135M file:
+Our own files read a long text on the neural engine. A GGUF file is read on the processor, and that takes as long as llama.cpp on the graphics unit. In a long answer ZeroDRAM becomes slower, because it keeps the chip below 60 °C (`--power auto`): this computer has no fan. After the answer the chip had 50 °C, and 58 °C with llama.cpp, which knows no such limit. So **for long answers from a GGUF file llama.cpp is faster on a MacBook Air**, and our own files are about equal with gpt-oss, and faster with Qwen4.
 
-| file | limit | threads | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
+**Where the others are better.** They run many more models, also those without experts, which need the graphics unit. On a computer with much more memory, or with a large graphics card, they are the better choice for long texts. And llama.cpp learns to work with little memory, too: whoever reads this
+later should measure again.
+
+## Windows and Linux
+
+Anyone can repeat these measurements: `bench/github.sh` loads the programs and the models, measures one program after the other and prints the tables, and the workflow [`measure`](../.github/workflows/measure.yml) does that on the free computers that GitHub gives to public
+projects. These are virtual machines with four threads of a server and 16 GB of memory. Six questions, up to 100 tokens for each answer, the median of all, and the lowest and the highest speed of an answer in parentheses. The columns mean the same as [above](#compared-with-other-programs), but the limits are those that each
+program chooses. Raw results: gpt-oss on [Windows](../results/raw/github-windows-gpt-oss-v4.0.0.jsonl) and [Linux](../results/raw/github-linux-gpt-oss-v4.0.0.jsonl), Qwen4 on [Windows](../results/raw/github-windows-qwen4-v4.0.0.jsonl) and [Linux](../results/raw/github-linux-qwen4-v4.0.0.jsonl).
+
+| **gpt-oss 20B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| *Windows, AMD EPYC 9V45* | | | | | | |
+| **ZeroDRAM, our file** | **23 (18 to 24)** | 0.3 | 15.8 | 10.4 | 10.2 | 17 |
+| **ZeroDRAM, GGUF** | **13 (10 to 13)** | 0.9 | 20.5 | 11.7 | 10.4 | 18 |
+| llama.cpp | 14 (12 to 14) | 1.0 | 83.5 | 17.2 | 10.8 | 0 |
+| llama.cpp, --no-repack | 11 | 1.2 | 28.7 | 11.8 | 0.6 | 0 |
+| *Linux, AMD EPYC 7763* | | | | | | |
+| **ZeroDRAM, our file** | **12 (9.9 to 13)** | 0.8 | 21.2 | 12.0 | 10.1 | 19 |
+| **ZeroDRAM, GGUF** | **7.8 (7.3 to 8.0)** | 1.7 | 28.4 | 13.3 | 10.3 | 22 |
+| llama.cpp | 8.9 (8.7 to 9.2) | 1.6 | 65.5 | 17.3 | 10.6 | 27 |
+| llama.cpp, --no-repack | 8.1 (7.9 to 8.2) | 1.9 | 36.6 | 12.5 | 0.4 | 21 |
+| *Linux, AMD EPYC 7763, with 8 GB* | | | | | | |
+| **ZeroDRAM, our file** | **10 (5.5 to 12)** | 2.0 | 21.5 | 8.5 | 7.4 | 59 |
+| **ZeroDRAM, GGUF** | **3.4 (1.5 to 4.7)** | 7.8 | 26.8 | 8.6 | 5.4 | 192 |
+| llama.cpp | Linux stopped it | | | | | |
+| llama.cpp, --no-repack | 5.0 (3.1 to 5.7) | 5.3 | 56.2 | 8.6 | 0.4 | 106 |
+
+| **Qwen4 35B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| *Windows, AMD EPYC 7763* | | | | | | |
+| **ZeroDRAM, our file** | **9.9 (7.1 to 11)** | 3.2 | 16.9 | 13.3 | 12.9 | 22 |
+| **ZeroDRAM, our file, limit of 4 GB** | **8.3 (6.3 to 8.8)** | 3.7 | 18.0 | 4.6 | 3.7 | 174 |
+| llama.cpp | 5.8 (5.8 to 5.9) | 2.1 | 37.3 | 12.2 | 3.0 | 0 |
+| llama.cpp, --no-repack | 5.9 (5.7 to 6.0) | 2.1 | 37.0 | 11.9 | 2.5 | 0 |
+| *Linux, Intel Xeon 6975P-C* | | | | | | |
+| **ZeroDRAM, our file** | **16 (7.5 to 17)** | 1.4 | 13.5 | 14.7 | 14.1 | 25 |
+| **ZeroDRAM, our file, limit of 4 GB** | **4.3 (3.9 to 5.0)** | 8.1 | 12.7 | 4.7 | 3.7 | 153 |
+| llama.cpp | 5.5 (5.4 to 5.5) | 1.6 | 28.9 | 15.7 | 3.4 | 21 |
+| llama.cpp, --no-repack | 4.6 | 1.6 | 29.0 | 14.2 | 1.8 | 21 |
+| *Linux, Intel Xeon 6975P-C, with 8 GB* | | | | | | |
+| **ZeroDRAM, our file** | **13 (9.5 to 14)** | 3.9 | 13.5 | 8.2 | 7.2 | 56 |
+| llama.cpp | 4.8 (4.4 to 5.1) | 2.6 | 36.9 | 8.6 | 3.4 | 69 |
+| llama.cpp, --no-repack | 4.1 (3.8 to 4.4) | 2.9 | 35.3 | 8.5 | 1.8 | 68 |
+
+* llama.cpp is build b13797 of December 29 with its own settings and a context of 8,192 tokens. `--no-repack` keeps it from making its own copy of the weights of the experts.
+* It has no file of Qwen4 of our size and kind, so it got the one that has about as many bits for each weight, `UD-IQ2_XXS` by Unsloth. With gpt-oss it has the file of the row *GGUF*. *Our file* is `gpt-oss-20b-fast.zdram` and `qwen4-35b.zdram`.
+* *With 8 GB* is the same computer, but Linux gives the program 8 GB and no swap, as a computer of that size would. llama.cpp was stopped by Linux when it made its copy of the weights of gpt-oss.
+* Windows does not say how much it reads for a program that touches the pages of a mapped file, so there is a 0 for llama.cpp.
+* These computers are shared with others, and GitHub gives another processor every time, so compare only the rows below one computer. Three of these four disks read 0.33 to 0.46 GB per second. That of the Xeon began with 2, and gave about 0.65 while the program with the limit of 4 GB kept it busy. So a small limit costs more there than on a PC with an SSD of its own, and all first answers take long.
+
+**A small Mac.** GitHub also has virtual Macs with three cores of an M1 and 7.5 GB of memory. Their disk reads 0.9 to 1.3 GB per second. The cache for experts of llama.cpp has 1.5 GB here
+([Qwen4](../results/raw/github-macos-qwen4-v4.0.0.jsonl), [gpt-oss](../results/raw/github-macos-gpt-oss-v4.0.0.jsonl)):
+
+| **Qwen4 35B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM, our file** | **5.9 (4.0 to 12)** | 4.2 | 8.4 | 4.4 | 1.9 | 160 |
+| **ZeroDRAM, our file, limit of 4 GB** | **4.2 (2.2 to 5.7)** | 5.1 | 9.6 | 4.1 | 1.8 | 169 |
+| llama.cpp | 1.0 (0.4 to 1.1) | 22.8 | 104.0 | 4.8 | 3.5 | 111 |
+| llama.cpp, cache for experts | 0.2 (0.1 to 0.8) | 33.1 | 58.7 | 5.0 | 3.4 | 1192 |
+
+| **gpt-oss 20B** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM, our file** | **5.0 (1.8 to 7.2)** | 2.9 | 15.9 | 4.6 | 0.9 | 293 |
+| **ZeroDRAM, GGUF** | **1.9 (1.3 to 2.4)** | 4.0 | 10.6 | 4.7 | 0.1 | 392 |
+| llama.cpp | stopped: the system had to swap more than 4 GB | | | | | |
+| llama.cpp, cache for experts | 0.2 (0.2 to 0.3) | 71.7 | 139.1 | 5.2 | 3.5 | 1102 |
+
+**Exact files.** The workflow `.github/workflows/weights.yml` makes the exact 135M files on new virtual machines of GitHub
+([parts of the log](../results/raw/linux-v1.1.0.txt), Ubuntu 24.04 with four cores of a Neoverse V3).
+The files are the same as on the M4, byte for byte, and so are the results, bit for bit, with Clang and with GCC. `bench`, one run
+each:
+
+| file | compiler | limit | threads | peak, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| compact-135m (v1.1.0) | smallest | 1 | 6.8 | 5.0 | 600 (597 to 600) | 32.15 (32.01 to 32.92) | 35.90 (35.28 to 38.96) |
-| compact-135m (v1.1.0) | smallest | 2 | 7.6 | 5.2 | 357 (352 to 361) | 30.30 (30.27 to 84.70) | 34.36 (34.10 to 34.41) |
-| compact-135m (v1.1.0) | 20 MB | 4 | 16.9 | 11.7 | 193 (189 to 199) | 27.58 (27.46 to 27.75) | 30.76 (30.25 to 30.95) |
-| compact-135m (v1.1.0) | 30 MB | 4 | 26.9 | 21.7 | 185 (184 to 187) | 23.37 (23.24 to 23.43) | 26.39 (26.16 to 28.14) |
-| compact-135m (v1.1.0) | 50 MB | 4 | 46.9 | 41.7 | 173 (172 to 175) | 15.73 (15.65 to 16.33) | 18.87 (18.62 to 20.07) |
+| exact-135m | Clang | smallest | 4 | 13 | 964 | 97.22 | 152.65 |
+| exact-135m | GCC | smallest | 4 | 13 | 1023 | 94.69 | 142.23 |
+| exact-135m-fast | Clang | none | 4 | unknown | 714 | 3.07 | 5.46 |
+| exact-135m-fast | GCC | none | 4 | unknown | 730 | 3.18 | 5.70 |
+| exact-135m-fast | Clang | none | 1 | unknown | 2767 | 8.62 | 13.97 |
+| exact-135m-fast | GCC | none | 1 | unknown | 2823 | 10.63 | 16.57 |
 
-And without a limit, by the number of threads:
+* The peak includes the pages of the program and of its libraries. Linux does not give this number without the pages of a mapped
+  weight file.
+* With the smallest limit the disk of the machine decides the speed: every token reads 91 MB.
+* These processors have no SME2. The program uses their dot product instructions.
 
-| file | limit | threads | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| compact-135m-fast (v1.1.0) | none | 1 | 21.1 | 10.8 | 340 (338 to 341) | 4.86 (4.78 to 4.86) | 5.63 (5.51 to 5.65) |
-| compact-135m-fast (v1.1.0) | none | 2 | 22.1 | 11.0 | 177 (177 to 180) | 2.74 (2.73 to 2.75) | 3.29 (3.28 to 3.29) |
-| compact-135m-fast (v1.1.0) | none | 4 | 23.7 | 11.3 | 132 (122 to 142) | 2.09 (2.07 to 2.13) | 2.61 (2.25 to 2.66) |
-| compact-135m-fast (v1.1.0) | none | 6 | 25.3 | 11.5 | 107 (106 to 110) | 1.47 (1.45 to 1.49) | 1.88 (1.83 to 1.98) |
-| compact-135m-fast (v1.1.0) | none | 8 | 26.9 | 11.8 | 99 (99 to 100) | 1.34 (1.31 to 1.35) | 1.70 (1.69 to 1.77) |
-| compact-135m-fast (v1.1.0) | none | 10 | 28.4 | 12.0 | 99 (98 to 99) | 1.17 (1.16 to 1.17) | 1.53 (1.53 to 1.54) |
+## How close to the originals
 
-Without a limit the program takes eight threads on this computer and leaves two cores to other programs. With a limit it takes four,
-because then the disk decides. The single tokens of these tables follow directly after the prompt. For about 0.2 s macOS then still
-spreads the threads that have used the matrix unit over fast and slow cores, which makes a few threads slower than they are later.
+*Divergence* says how far the predicted probabilities are from those of the original, on several kinds of text that no compressor has seen (0: equal). *Exam* is the share of right answers to questions of MMLU.
 
-## Several conversations
-
-One pass over the weights with one token for each conversation (`bench/engine.py`), 128 tokens in each:
-
-| file | limit | threads |  | ms |
+| | file | divergence | exam | exam of the original |
 | --- | --- | --- | --- | --- |
-| compact-135m-fast | none | automatic | one token for each of 2 sessions | 1.55 (1.46 to 1.99) |
-| compact-135m-fast | none | automatic | one token for each of 4 sessions | 2.04 (1.90 to 2.33) |
-| compact-135m-fast | none | automatic | one token for each of 8 sessions | 3.00 (2.83 to 3.29) |
-| compact-135m-fast | none | automatic | one token for each of 16 sessions | 4.84 (4.64 to 5.22) |
-| compact-135m-fast | none | automatic | one token for each of 32 sessions | 7.00 (6.68 to 7.71) |
-| exact-135m-fast | none | automatic | one token for each of 2 sessions | 2.15 (1.92 to 2.33) |
-| exact-135m-fast | none | automatic | one token for each of 4 sessions | 2.15 (2.04 to 2.40) |
-| exact-135m-fast | none | automatic | one token for each of 8 sessions | 3.35 (3.24 to 3.67) |
-| exact-135m-fast | none | automatic | one token for each of 16 sessions | 5.30 (5.04 to 5.62) |
-| exact-135m-fast | none | automatic | one token for each of 32 sessions | 9.44 (9.13 to 9.81) |
+| **[Qwen4 35B](#qwen4-35b)** | 17.8 GB instead of 114 | 0.213 | 76.9% | 77.7% |
+| **[DeepSeek V4 Flash](#deepseek-v4-flash)** | 114 GB instead of 167 | 0.064 | 83.1% | 84.9% |
+| **[Qwen3 30B](#quality)** | 10.7 GB instead of 61 | 0.054 | 77.9% | 78.8% |
+| **[DeepSeek R1 8B](#models-with-8-billion-parameters-that-think)** | 3.6 GB instead of 16 | 0.096 | 69.2% | 68.9% |
+| **[Nemotron Cascade 8B](#models-with-8-billion-parameters-that-think)** | 4.3 GB instead of 16 | 0.169 | 69.7% | 70.8% |
 
-## Compared with llama.cpp
+**[gpt-oss 20B](#gpt-oss-20b)** (11.5 GB instead of 13.8) keeps its experts as they are, bit by bit. In the answers of 16 conversations the divergence is 0.007, and the most likely word is the same 97 times out of 100. This is another test than the one above, and there was no exam.
 
-The same tokens in `llama-server` of llama.cpp (`bench/llama.py`), build 10434 from Ollama 0.32.14: a prompt of 1,024 tokens and
-single tokens after it, with a new process for every run. The models are the public Q8_0 file and files that llama.cpp made from
-it.
+**[gpt-oss 20B fast](#a-lighter-file)** (10.5 GB) keeps 681 of the 768 experts, and the 87 that are rarely asked have 1.6 bits per weight. We let both files write 120 small programs in Python, JavaScript and SQL and ran them all: 118 of the fast one were right, and 120 of the other. Of 40 calculations they had 38
+and 36 right.
 
-| file | limit | options | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Q8_0 | none | -ngl 0 -t 4 -c 2048 -np 1 | 284.4 | 248.9 | 1334 (1307 to 1337) | 2.48 (2.46 to 2.48) | 4.09 (4.05 to 4.23) |
-| Q4_K_M | none | -ngl 0 -t 4 -c 2048 -np 1 | 197.4 | 161.5 | 1229 (1208 to 1283) | 2.25 (2.24 to 2.27) | 3.81 (3.81 to 3.83) |
-| Q4_0 | none | -ngl 0 -t 4 -c 2048 -np 1 | 231.2 | 195.7 | 1113 (1110 to 1127) | 1.76 (1.75 to 1.77) | 3.31 (3.29 to 3.34) |
-| Q4_0 small buffers | none | -ngl 0 -t 4 -c 2048 -np 1 --cache-ram 0 -ub 64 -b 64 -ctk q8_0 -ctv q8_0 --no-warmup | 194.2 | 158.4 | 964 (962 to 970) | 1.80 (1.79 to 1.86) | 3.75 (3.74 to 3.77) |
-| Q8_0 GPU | none | -ngl 99 -c 2048 -np 1 | 135.3 | 135.3 | 151 (149 to 164) | 4.86 (4.68 to 6.21) | 3.64 (3.61 to 3.65) |
-| Q8_0 8 threads | none | -ngl 0 -t 8 -c 2048 -np 1 | 284.6 | 265.6 | 981 (981 to 981) | 2.38 (2.32 to 2.40) | 4.71 (4.56 to 4.71) |
-| Q4_0 8 threads | none | -ngl 0 -t 8 -c 2048 -np 1 | 232.0 | 212.9 | 871 (868 to 880) | 1.89 (1.75 to 1.94) | 4.23 (4.21 to 4.40) |
-| Q4_K_M 8 threads | none | -ngl 0 -t 8 -c 2048 -np 1 | 197.5 | 178.1 | 1268 (1252 to 1274) | 2.31 (2.29 to 2.36) | 4.50 (4.46 to 4.53) |
+Compared with the common files of Qwen3 30B for llama.cpp, on the same texts:
 
-* The pages of the mapped weight file are not in these numbers, the same as for ZeroDRAM without a limit. On the processor llama.cpp
-  also makes its own copy of the weights in another order, which is.
-* Eight threads instead of four make llama.cpp faster for the prompt with two of the three files, and slower for single tokens in a
-  long conversation with all of them. ZeroDRAM takes eight, and its times with four are in the table above.
-* Prompts depend on the build. An older one (b5046) that uses Apple's Accelerate library for them, measured with its own `llama-bench`
-  and four threads: 469 ms for the prompt and 2.5 ms for a token with Q8_0 and 508 ms for the prompt and 1.9 ms for a token with Q4_0.
-* llama.cpp runs far more models on far more computers. This says how the two do with one small model on one computer.
+| file | size | divergence | exam |
+| --- | --- | --- | --- |
+| Q4_K_M | 18.6 GB | 0.014 | 78.5% |
+| UD-Q3_K_XL | 13.8 GB | 0.035 | 78.5% |
+| **ZeroDRAM** | **10.7 GB** | **0.054** | **77.9%** |
+| UD-IQ2_M | 10.8 GB | 0.072 | 76.3% |
+| UD-Q2_K_XL | 11.8 GB | 0.073 | 76.7% |
 
-## Quality of the compact files
+ZeroDRAM opens the first two of them as well ([GGUF files](gguf.md)).
 
-How far the predictions are from those of the original model (`bench/quality.py`). *Divergence* is the Kullback–Leibler divergence
-per token, in nats. *Loss* is how much worse the real next token is predicted, in nats. *Same best token* counts how often both prefer
-the same token. ± is the standard error over the texts.
+## Qwen4 35B
 
-| text | file | MB | divergence from the original | loss above the original | same best token |
+Qwen4-35B-A3B has 40 layers with 256 experts each, of which a token asks 8. Three layers of four have a recurrence instead of an attention.
+With its 35.1 billion weights comes a table for the last two and three tokens, another 20.5 billion numbers. Raw results:
+[large-qwen4-v3.0.0.txt](../results/raw/large-qwen4-v3.0.0.txt).
+
+The original (114 GB, without the parts for pictures and for guesses) and the engine with the compressed file (17.8 GB: 3.17 bits for a weight, 1.5 for a number of the table)
+read the same texts, which no decision has used:
+
+| texts | divergence | loss | same best token |
+| --- | --- | --- | --- |
+| chats | 0.087 | 1.681 → 1.677 | 90.2% |
+| many languages | 0.397 | 3.133 → 3.144 | 76.0% |
+| programs | 0.203 | 1.364 → 1.369 | 90.7% |
+| mathematics | 0.124 | 1.029 → 1.047 | 91.1% |
+| web | 0.136 | 2.349 → 2.386 | 83.5% |
+| encyclopedia | 0.334 | 2.822 → 2.876 | 75.7% |
+| exam | 0.205 | 1.703 → 1.786 | 85.0% |
+| all | 0.213 | 2.063 → 2.083 | 84.5% |
+
+* Exam: 76.9% of 489 questions of MMLU are answered right, 77.7% by the original. The standard error is 1.9 points.
+* The divergence is about four times that of Qwen3 30B, although the file has more bits for a weight. The original itself is less sure of
+  these texts, and small errors move more of its probabilities. The loss says how much worse it predicts the texts: 1% on average.
+
+30 small tasks in Python, 5 in JavaScript and 5 in SQL, where every program is run, and 40 calculations with one result. At once, without thoughts, at a temperature of 0.6 ([qwen4-exam-v4.0.0.txt](../results/raw/qwen4-exam-v4.0.0.txt)):
+
+| | the weights | the table | programs, three rounds | calculations, one round |
+| --- | --- | --- | --- | --- |
+| ZeroDRAM, `qwen4-35b.zdram` | 13.9 GB | 3.9 GB | 112 of 120 | 38 of 40 |
+| llama.cpp, `UD-IQ2_XXS`, a GGUF file | 12.4 GB | 11.5 GB | 118 of 120 | 40 of 40 |
+
+So the larger GGUF file answers a little better. 3 of our 8 mistakes are one task of SQL: for the month of a date our file writes `%M`, and that is the minutes. The table is one cause. With the rows of the GGUF file in ours, `%M` has a probability of 18% there, in place of 67%.
+A finer table needs more room on the disk, but no memory. It is planned. At a temperature of 0.3 our file has 114 right, and with the choice of words that the maker of the model recommends for answers without thoughts (`top_p` 0.8) 114: differences that 120 programs cannot tell from chance. llama.cpp added its usual `min_p` of 0.05.
+
+On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each, with automatic power and 8 seconds between them
+([mac-qwen4-v3.8.1.jsonl](../results/raw/mac-qwen4-v3.8.1.jsonl)), in this order:
+
+| version | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3.8.1 | 8 GB | 41.2 (39.5 to 46.4) | 0.9 (0.5 to 1.0) | 8.0 GB | 8.02 GB | 2.05 | 26 | 31 |
+| 3.8.0 | 8 GB | 37.5 (35.0 to 40.2) | 0.8 (0.5 to 1.0) | 8.0 GB | 8.01 GB | 1.86 | 24 | 29 |
+| 3.8.1 | 8 GB | 42.2 (39.8 to 45.3) | 0.9 (0.5 to 1.0) | 7.9 GB | 8.02 GB | 2.08 | 26 | 31 |
+| 3.8.1 | 6 GB | 31.9 (28.9 to 34.3) | 1.3 (1.0 to 1.4) | 5.9 GB | 6.02 GB | 2.02 | 47 | 59 |
+| 3.8.1 | 4 GB | 18.0 (15.4 to 21.8) | 1.6 (1.4 to 1.7) | 4.0 GB | 4.02 GB | 1.90 | 97 | 126 |
+| 3.8.1 | 3 GB | 11.8 (11.0 to 14.3) | 1.7 (1.5 to 1.8) | 3.0 GB | 3.02 GB | 1.94 | 146 | 192 |
+
+That is 11% more than version 3.8.0. Eight other questions, with up to 300 tokens each, both versions in turn ([mac-app-v3.8.1.txt](../results/raw/mac-app-v3.8.1.txt)). Both write the same texts:
+
+| version | tokens per second | median | hottest sensor, before the first answer and after the last ones |
+| --- | --- | --- | --- |
+| 3.8.0 | 27 to 43 | 35.7 | 41 °C, 70 °C |
+| 3.8.1 | 31 to 54 | 42.7 | 47 °C, 71 °C |
+| 3.8.1 | 31 to 55 | 41.8 | 46 °C, 73 °C |
+| 3.8.0 | 25 to 40 | 32.5 | 46 °C, 72 °C |
+
+That is 24% more. With one word in a pass whose experts are all in memory, a pass takes 22 milliseconds, with two 27. The matrices that every word needs have 1.17 GB, its experts 0.42, and the memory of
+this computer gives about 100 GB per second. So most of what is left is reading memory, and only smaller matrices would change that.
+
+**Swift Qwen4**, the add-on, against Qwen4: twelve questions that need some thoughts and have one right answer, in the deep mode of the app (same file). Both have 12 of 12 right. Swift Qwen4 took 5,568 tokens in place of
+6,055, its thoughts were 21% shorter, and it was done in 160 instead of 194 seconds. This is a small test. UkisAI [says more](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B) about the model in 16 bits.
+
+Version 3.6.1, at full power, with the small file that
+[guesses the next tokens](architecture.md#5-many-tokens-one-pass) and without it. The rows with 8 GB ran in the order with, without, before its training, with, without
+([mac-qwen4-v3.6.1.jsonl](../results/raw/mac-qwen4-v3.6.1.jsonl), rows from 19:09 on. Those before are from the afternoon, with the file before its training and on battery):
+
+|   | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+|  | 8 GB | 35.8 (33.6 to 37.8) | 0.8 (0.4 to 1.0) | 8.0 GB | 8.01 GB | 1.80 | 24 | 29 |
+|  | 8 GB | 36.0 (33.8 to 37.2) | 0.8 (0.4 to 1.0) | 8.0 GB | 8.01 GB | 1.86 | 24 | 28 |
+| the file before its training | 8 GB | 34.1 (32.0 to 35.7) | 0.8 (0.5 to 1.0) | 8.0 GB | 8.01 GB | 1.74 | 24 | 29 |
+| `--no-scout` | 8 GB | 29.3 (25.4 to 31.7) | 0.7 (0.4 to 0.9) | 8.2 GB | 8.00 GB | 1.03 | 22 | 26 |
+| `--no-scout` | 8 GB | 28.8 (22.7 to 31.5) | 0.7 (0.4 to 0.9) | 8.2 GB | 8.00 GB | 1.03 | 22 | 26 |
+|  | 6 GB | 29.2 (25.8 to 31.2) | 1.2 (1.0 to 1.4) | 6.0 GB | 6.01 GB | 1.72 | 43 | 54 |
+| `--no-scout` | 6 GB | 25.1 (21.1 to 27.5) | 1.2 (1.0 to 1.4) | 6.2 GB | 6.00 GB | 1.02 | 40 | 50 |
+|  | 4 GB | 17.2 (15.5 to 21.4) | 1.6 (1.4 to 1.7) | 4.0 GB | 4.01 GB | 1.60 | 88 | 114 |
+| `--no-scout` | 4 GB | 16.6 (13.5 to 20.6) | 1.5 (1.3 to 1.7) | 3.0 GB | 4.00 GB | 1.02 | 81 | 106 |
+|  | 3 GB | 11.9 (10.8 to 14.2) | 1.7 (1.5 to 1.8) | 3.0 GB | 3.01 GB | 1.66 | 136 | 180 |
+| `--no-scout` | 3 GB | 12.0 (10.3 to 14.9) | 1.6 (1.5 to 1.8) | 3.2 GB | 3.00 GB | 1.02 | 124 | 162 |
+
+* With 8 GB the guesses make answers 23% faster, before the file was [trained further](large.md) 17%. The answers are the same with and without it, letter by letter: `bench/open.py` compares them.
+* Two tokens in a pass want more experts than one. So a guess helps where the experts are in memory: with 6 GB answers are 16% faster, and with 4 GB or less, where the disk decides, about as fast as before.
+* The small file takes 240 MB of the limit, and the first token comes a tenth of a second later, because there is less room for experts.
+
+Five other questions, with answers of 150 tokens, one after the other without a pause, at full power
+([mac-scout-v3.6.1.txt](../results/raw/mac-scout-v3.6.1.txt), the second run). The energy is that of the processor cores:
+
+| answer | tokens per second | with guesses | guesses that were right | energy per token |
+| --- | --- | --- | --- | --- |
+| about photography, Italian | 29.5 | 39.7 | 68 of 92 | 0.47 → 0.35 J |
+| a program | 28.3 | 36.1 | 66 of 74 | 0.44 → 0.36 J |
+| a table, Italian | 27.7 | 39.0 | 79 of 99 | 0.45 → 0.34 J |
+| a story | 30.1 | 31.3 | 51 of 82 | 0.40 → 0.40 J |
+| a summary, Italian | 30.4 | 35.3 | 45 of 58 | 0.39 → 0.34 J |
+| all | 29.2 | 36.0 | 309 of 405 | 0.43 → 0.36 J |
+
+Version 3.2 wrote 28.7 tokens per second with 8 GB, see [power and heat](#power-and-heat), and version 3.0
+([mac-qwen4-v3.0.0.jsonl](../results/raw/mac-qwen4-v3.0.0.jsonl)):
+
+|   | limit | tokens per second | first token, s | memory | reported for the process | experts used per token | read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+|  | 8 GB | 25.3 (24.1 to 28.4) | 0.7 | 8.1 GB | 8.0 GB | 368 | 27 | 33 |
+|  | 8 GB | 20.9 (15.6 to 23.3) | 1.2 | 8.1 GB | 8.0 GB | 366 | 49 | 61 |
+|  | 6 GB | 20.9 (18.3 to 22.8) | 1.2 | 6.3 GB | 6.0 GB | 368 | 48 | 59 |
+|  | 4 GB | 15.2 (12.7 to 18.1) | 1.5 | 4.1 GB | 4.0 GB | 366 | 90 | 116 |
+|  | 4 GB | 15.3 (12.4 to 17.9) | 1.5 | 4.1 GB | 4.0 GB | 367 | 90 | 116 |
+|  | 3 GB | 10.9 (9.2 to 13.3) | 1.6 | 3.3 GB | 3.0 GB | 369 | 132 | 173 |
+| `--prefer 1` | 4 GB | 21.3 (18.1 to 23.2) | 1.5 | 4.3 GB | 4.0 GB | 360 | 75 | 98 |
+| `--prefer 1` | 3 GB | 18.7 (16.7 to 20.6) | 1.6 | 3.3 GB | 3.0 GB | 357 | 94 | 125 |
+| later run | 3 GB | 10.5 (7.4 to 13.1) | 1.6 | 3.1 GB | 3.0 GB | 387 | 164 | 215 |
+| later run | 2 GB | 5.5 (4.6 to 5.9) | 1.7 | 2.1 GB | 2.0 GB | 388 | 247 | 401 |
+| later run | 1 GB | 1.5 (1.3 to 1.8) | 2.3 | 1.2 GB | 1.0 GB | 386 | 289 | 1405 |
+
+* The last three rows come from a later run on battery, with answers of up to 60 tokens instead of 150, and while the system synchronised files
+  with one of the cores. The row with 3 GB shows how much that matters.
+* While another program read a large file at about 2 GB per second, it wrote 6.6 to 6.8 tokens per second with a limit of 8 GB.
+* A text of 4,131 tokens and a question about it: the first token came after 22.0 s, and after 0.7 s if the model had read the text before.
+
+Version 3.1 reads long texts faster. The same text on one night, 3.0.1 and 3.1 with the same file
+([large-document-v3.1.0.jsonl](../results/raw/large-document-v3.1.0.jsonl), `bench/document.py`):
+
+| version | limit | first token, text and question at once | the text alone | first token, text read before | tokens per second then |
 | --- | --- | --- | --- | --- | --- |
-| books | exact-135m | 94.6 | 0.0663 ± 0.0008 | +0.0575 ± 0.0019 | 83.1% |
-| books | compact-135m | 66.8 | 0.0485 ± 0.0012 | +0.0408 ± 0.0023 | 87.2% |
-| books | llama.cpp Q8_0 | 144.8 | 0.0000 ± 0.0000 | +0.0000 ± 0.0000 | 99.9% |
-| books | llama.cpp Q6_K | 138.4 | 0.0039 ± 0.0001 | +0.0038 ± 0.0006 | 95.9% |
-| books | llama.cpp Q5_K_M | 112.1 | 0.0312 ± 0.0004 | +0.0283 ± 0.0012 | 88.6% |
-| books | llama.cpp Q4_K_M | 105.5 | 0.0541 ± 0.0009 | +0.0406 ± 0.0018 | 85.6% |
-| books | llama.cpp IQ4_XS | 91.3 | 0.1527 ± 0.0019 | +0.1269 ± 0.0029 | 76.4% |
-| books | llama.cpp Q4_0 | 91.7 | 0.2293 ± 0.0029 | +0.2033 ± 0.0046 | 72.3% |
-| books | llama.cpp Q3_K_M | 93.5 | 0.1439 ± 0.0015 | +0.1245 ± 0.0027 | 77.0% |
-| books | llama.cpp Q2_K | 88.2 | 0.2828 ± 0.0046 | +0.2473 ± 0.0054 | 68.4% |
-| books | exact-360m | 230.7 | 0.0191 ± 0.0003 | +0.0152 ± 0.0011 | 93.8% |
-| books | compact-360m | 190.9 | 0.0301 ± 0.0009 | +0.0287 ± 0.0016 | 90.1% |
-| languages | exact-135m | 94.6 | 0.1033 ± 0.0028 | +0.0847 ± 0.0042 | 79.8% |
-| languages | compact-135m | 66.8 | 0.0930 ± 0.0052 | +0.0686 ± 0.0049 | 82.5% |
-| languages | llama.cpp Q8_0 | 144.8 | 0.0000 ± 0.0000 | +0.0000 ± 0.0000 | 99.9% |
-| languages | llama.cpp Q6_K | 138.4 | 0.0079 ± 0.0003 | +0.0064 ± 0.0010 | 93.9% |
-| languages | llama.cpp Q5_K_M | 112.1 | 0.0497 ± 0.0016 | +0.0419 ± 0.0030 | 86.1% |
-| languages | llama.cpp Q4_K_M | 105.5 | 0.0746 ± 0.0021 | +0.0547 ± 0.0036 | 82.8% |
-| languages | llama.cpp IQ4_XS | 91.3 | 0.2407 ± 0.0080 | +0.1972 ± 0.0081 | 71.1% |
-| languages | llama.cpp Q4_0 | 91.7 | 0.3559 ± 0.0096 | +0.3107 ± 0.0088 | 65.1% |
-| languages | llama.cpp Q3_K_M | 93.5 | 0.2307 ± 0.0075 | +0.1993 ± 0.0068 | 71.0% |
-| languages | llama.cpp Q2_K | 88.2 | 0.4626 ± 0.0145 | +0.3723 ± 0.0126 | 60.5% |
-| languages | exact-360m | 230.7 | 0.0269 ± 0.0009 | +0.0179 ± 0.0017 | 91.9% |
-| languages | compact-360m | 190.9 | 0.0610 ± 0.0035 | +0.0459 ± 0.0030 | 86.2% |
-| chats | exact-135m | 94.6 | 0.0555 ± 0.0018 | +0.0662 ± 0.0025 | 88.6% |
-| chats | compact-135m | 66.8 | 0.0525 ± 0.0019 | +0.0568 ± 0.0026 | 89.5% |
-| chats | llama.cpp Q8_0 | 144.8 | 0.0000 ± 0.0000 | +0.0000 ± 0.0000 | 100.0% |
-| chats | llama.cpp Q6_K | 138.4 | 0.0039 ± 0.0001 | +0.0044 ± 0.0006 | 96.9% |
-| chats | llama.cpp Q5_K_M | 112.1 | 0.0308 ± 0.0008 | +0.0309 ± 0.0017 | 91.6% |
-| chats | llama.cpp Q4_K_M | 105.5 | 0.0508 ± 0.0014 | +0.0630 ± 0.0028 | 89.3% |
-| chats | llama.cpp IQ4_XS | 91.3 | 0.1486 ± 0.0040 | +0.1530 ± 0.0053 | 82.5% |
-| chats | llama.cpp Q4_0 | 91.7 | 0.2093 ± 0.0065 | +0.2249 ± 0.0072 | 79.3% |
-| chats | llama.cpp Q3_K_M | 93.5 | 0.1354 ± 0.0034 | +0.1394 ± 0.0054 | 83.0% |
-| chats | llama.cpp Q2_K | 88.2 | 0.2664 ± 0.0079 | +0.3105 ± 0.0102 | 76.7% |
-| chats | exact-360m | 230.7 | 0.0083 ± 0.0004 | +0.0084 ± 0.0008 | 95.8% |
-| chats | compact-360m | 190.9 | 0.0304 ± 0.0012 | +0.0361 ± 0.0020 | 92.4% |
+| 3.1 | 8 GB | 15.8 s | 15.9 s | 0.6 s | 24.2 |
+| 3.0.1 | 8 GB | 21.1 s | 20.6 s | 0.5 s | 24.6 |
+| 3.1 | 4 GB | 20.6 s | 20.6 s | 1.4 s | 11.7 |
+| 3.0.1 | 4 GB | 23.2 s | 23.2 s | 1.4 s | 12.5 |
+| 3.1 | 2 GB | 24.4 s | 24.3 s | 2.1 s | 5.1 |
+| 3.0.1 | 2 GB | 24.7 s | 24.0 s | 2.1 s | 5.1 |
 
-The texts were not used for the calibration: 48 parts of four books (Austen, Melville, Carroll, Chesterton), the Universal Declaration of
-Human Rights in 13 languages, and 64 chats that the original model wrote.
+The speed of writing is the same: with the eight questions of `bench/open.py` 26.8 tokens per second with 8 GB and 15.1 with 4 GB, and 27.0 and
+14.9 with 3.0.1 ([large-open-v3.1.0.jsonl](../results/raw/large-open-v3.1.0.jsonl)).
 
-* The reference for 135M is its public 8-bit GGUF file with floating point activations. It is the closest to the original that we had
-  here. llama.cpp gives the same predictions for this file: its row Q8_0 is a check of the whole measurement.
-* The other GGUF types were made by llama.cpp from that file, with its usual settings and without an importance matrix, and
-  evaluated by llama.cpp itself (`bench/gguf.py`). Its K types need rows of 256 numbers, which this small model does not have, so
-  llama.cpp takes a larger type for most of its matrices. For larger models its files are smaller in proportion.
-* The reference for 360M is the INT8 export with floating point activations, so the numbers for 360M say what our compressor adds
-  to the errors of that export.
-* The compact 135M file is closer to the original than the INT8 export on all three kinds of text and by all three measures. The
-  differences in divergence are 0.018 ± 0.001 on books, 0.010 ± 0.004 on languages and 0.003 ± 0.001 on chats.
-* All chats start with the same system text. A beginning that several texts share counts only once. Otherwise the way the numbers
-  happen to round in its 24 tokens would move the average of all chats, by up to 0.006 for the loss.
-* This says nothing about whether the answers are true. A model of this size is often wrong, in every format.
+## gpt-oss-20b
 
-## Compared with earlier versions
+gpt-oss-20b by OpenAI has 20.9 billion weights: 24 layers with 32 experts each, of which a token asks four. Its experts have 4 bits in the original, and
+the same numbers are in the file ([large.md](large.md#gpt-oss)). So only the attention, the routers and the token tables can make a difference. The original
+(13.8 GB) in FP32 and the engine with the file (11.45 GB) read the same texts. Raw results: [gptoss-v3.3.0.txt](../results/raw/gptoss-v3.3.0.txt).
 
-The same Python process with either library: memory beyond the interpreter, a prompt of 1,024 tokens, and the median time for a
-token with its selection. Version 0.9.7 mapped nothing and had no limit. Exact files choose the same tokens in both.
+| texts | tokens | divergence | loss | same best token |
+| --- | --- | --- | --- | --- |
+| answers in 16 conversations | 2,435 | 0.007 | 1.306 → 1.306 | 97.2% |
+| the questions and marks before them | 1,133 | 0.055 | 5.180 → 5.219 | 88.3% |
+| six texts without a conversation: Italian, English, Russian, Chinese, Python, C++ | 1,146 | 0.017 | | 92.5% |
 
-| version | file | size, MB | threads | peak, MB | afterwards, MB | prompt, ms | token, ms |
+* The conversations are questions and answers in many languages, about mathematics and with programs, two of each of eight kinds. Qwen4 35B has written the
+  answers. None of them was used to measure the inputs of the matrices.
+* What a model expects in the question of somebody else is hardly trained, and nobody sees it. In answers the file is as good as the original.
+* This is a small test. There was no exam as for the other models.
+* The reference is `large/gptoss.py`, which computes what the published code computes ([test](../tests/test_gptoss.py)).
+
+On the MacBook Air a server that stays open answers the eight questions of `bench/open.py` at full power, with 8 seconds between them as in a chat, so that the
+computer does not get hot ([mac-gptoss-v3.3.0.jsonl](../results/raw/mac-gptoss-v3.3.0.jsonl)):
+
+| limit | tokens per second | first token, s | memory | experts used per token | read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| 8 GB | 17.2 to 36.2, median 30.8 | 0.5 to 1.2 | 8.0 GB | 99.7 | 2.9 | 38 |
+| 8 GB, `--power auto` | 17.0 to 33.7, median 26.5 | 0.5 to 1.2 | 7.5 GB | 99.8 | 2.9 | 38 |
+| 6 GB | 7.7 to 23.1, median 13.5 | 1.1 to 1.8 | 5.9 GB | 99.5 | 10.4 | 134 |
+| 8 GB, forecasts of 3.2 | 15.2 to 35.6, median 29.1 | 0.5 to 1.1 | 7.9 GB | 99.8 | 5.5 | 70 |
+| 6 GB, forecasts of 3.2 | 7.1 to 21.3, median 13.5 | 1.1 to 1.6 | 6.0 GB | 99.5 | 15.2 | 196 |
+| 4 GB, forecasts of 3.2 | 4.1 to 9.0, median 5.8 | 1.5 to 2.1 | 4.0 GB | 99.3 | 35.6 | 458 |
+| 3 GB, forecasts of 3.2 | 3.0 to 5.5, median 3.9 | 1.7 to 2.4 | 2.9 GB | 99.6 | 51.8 | 666 |
+
+* An expert has 12.9 MB, eleven times as many as one of Qwen4. So a token that misses ten of them waits for 60 ms, and little memory costs more speed than with the
+  other models.
+* Before version 3.3 the forecasts of this kind of model did not learn. Now it reads 46% less with 8 GB and 31% less with 6 GB. Question by question the
+  answers came 6% and 4% faster, although the SSD gave 1.9 instead of 2.2 GB per second in the later measurement.
+* With a fixed text, one token after the other, the same change brought more: 33 instead of 39 ms per token with 8 GB, 68 instead of 84 with 6 GB, 151
+  instead of 173 with 4 GB. So this is not what an answer gains.
+
+### Version 3.8.1
+
+The eight questions of `bench/open.py`, with automatic power and 8 seconds between them ([mac-gptoss-v3.8.1.jsonl](../results/raw/mac-gptoss-v3.8.1.jsonl)). Its guesses come from the text itself, without a [network](scout.md#what-it-costs-and-what-it-brings):
+
+| gpt-oss-20b.zdram | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3.8.1 | 8 GB | 33.6 (18.5 to 43.9) | 1.0 (0.5 to 1.6) | 7.9 GB | 7.98 GB | 1.02 | 3.8 | 48 |
+| 3.8.0 | 8 GB | 28.0 (15.2 to 38.8) | 0.9 (0.6 to 1.3) | 7.6 GB | 7.59 GB | 1.02 | 4.0 | 52 |
+
+* The gain comes from the choice of a word, which takes 0.4 milliseconds in place of 4 ([how](selection.md#likely-words-without-the-whole-table)), and from less waiting between the steps of a pass.
+* An expert has 12.9 MB, and with this limit a token misses four of them. The SSD needs about 15 milliseconds for that, half of the time of a token. That is why the answers differ so much: a subject whose experts are there is quick.
+* Without a limit the app begins with half of the memory and takes some more while nobody else needs it ([how much](large.md)).
+
+### A lighter file
+
+`gpt-oss-20b-fast.zdram` has 10.54 GB, and 87 of its 768 experts are lighter than those of OpenAI ([which ones](large.md#a-lighter-file-and-why-its-first-version-could-not-program)). Eight questions in an open server without a limit for the memory, answers of 300 tokens,
+8 seconds between them, automatic power, each with its [quick choice of words](selection.md#likely-words-without-the-whole-table), one file after the other:
+
+| | tokens per second | first token, s |
+| --- | --- | --- |
+| `gpt-oss-20b-fast.zdram`, 10.54 GB | 49 (two rounds, 20 to 64) | 0.45 |
+| `gpt-oss-20b.zdram`, 11.45 GB | 40 (one round, 20 to 47) | 0.8 |
+
+The eight questions of `bench/open.py` with limits, as in the table above ([mac-gptoss-v3.8.2.jsonl](../results/raw/mac-gptoss-v3.8.2.jsonl)):
+
+| gpt-oss-20b-fast.zdram | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0.9.7 | INT8 135M | 138.3 | 4 | 66.1 | 66.1 | 134 (127 to 141) | 3.70 (3.64 to 3.73) |
-| 1.1.0 | exact-135m-fast | 111.7 | 4 | 35.5 | 23.7 | 134 (125 to 139) | 2.93 (2.77 to 3.00) |
-| 1.1.0 | exact-135m-fast | 111.7 | automatic | 39.3 | 24.2 | 107 (106 to 109) | 2.25 (2.24 to 2.35) |
-| 1.1.0 | compact-135m-fast | 83.1 | automatic | 25.1 | 10.0 | 104 (104 to 104) | 1.76 (1.75 to 1.77) |
-| 0.9.7 | INT8 360M | 366.2 | 4 | 114.2 | 114.2 | 314 (314 to 317) | 7.69 (7.59 to 7.76) |
-| 1.1.0 | exact-360m-fast | 275.1 | 4 | 58.6 | 40.5 | 327 (322 to 330) | 5.82 (5.79 to 5.86) |
-| 1.1.0 | exact-360m-fast | 275.1 | automatic | 62.9 | 41.2 | 242 (241 to 244) | 4.68 (4.67 to 4.70) |
-| 1.1.0 | compact-360m-fast | 234.9 | automatic | 40.8 | 16.9 | 240 (239 to 244) | 3.92 (3.89 to 4.01) |
+| 8 GB | 45.4 (26.2 to 52.0) | 0.6 (0.2 to 1.3) | 7.9 GB | 7.98 GB | 1.03 | 2.7 | 31 |
+| 6 GB | 20.4 (10.1 to 38.4) | 1.2 (0.9 to 1.5) | 5.9 GB | 5.98 GB | 1.03 | 9.4 | 112 |
+| 4 GB | 7.2 (5.0 to 13.4) | 1.8 (1.4 to 2.0) | 3.9 GB | 3.98 GB | 1.02 | 27.1 | 334 |
 
-## A model with 1.7 billion parameters
+With 4 GB a token misses 27 experts, and they have 12.3 MB on average: nearly all of them are those with the weights of OpenAI. So the lighter file helps most where nearly all of it fits.
 
-`bench/shape.py` makes a file with the shape of SmolLM2-1.7B out of weights that mean nothing (861 MB). It shows how memory and
-time grow, not whether the model would work.
+30 small tasks in Python, 5 in JavaScript and 5 in SQL, where every program is run, and 40 calculations with one result. At once, without thoughts, at a temperature of 0.6:
 
-| file | limit | threads | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| shape-1.7b (v1.1.0) | smallest | 4 | 24.1 | 13.2 | 3296 (3290 to 3337) | 381.99 (380.15 to 387.76) | 407.16 (405.98 to 411.31) |
-| shape-1.7b (v1.1.0) | 500 MB | 4 | 491.3 | 473.3 | 1392 (1391 to 1406) | 201.49 (200.33 to 202.33) | 222.03 (220.73 to 223.83) |
+| | programs, three rounds | calculations, one round |
+| --- | --- | --- |
+| `gpt-oss-20b.zdram` | 120 of 120 | 36 of 40 |
+| `gpt-oss-20b-fast.zdram` | 118 of 120 | 38 of 40 |
+
+How far it is from the exact file, in 3,850 words that the exact file has written. In brackets the first version of the file, with 8.46 GB, which wrote wrong programs:
+
+| | divergence | same best token |
+| --- | --- | --- |
+| code | 0.008 (0.215) | 98.2% (86.5%) |
+| mathematics | 0.007 (0.086) | 97.8% (93.1%) |
+| data and tables | 0.007 (0.018) | 96.5% |
+| Italian | 0.012 (0.019) | 96.7% |
+| other languages | 0.012 (0.026) | 94.5% |
+| talk | 0.020 (0.030) | 94.2% |
+| science | 0.021 (0.047) | 93.9% |
+| all | 0.013 (0.075) | 96.1% |
+
+Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt). Those of the first version: [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ## Large models
 
@@ -412,6 +613,62 @@ For comparison: the whole file has a divergence of 0.05 from the original. Even 
 the model is far from itself: the experts that are rarely asked matter very much when they are. Therefore a file is used from three
 quarters on, and `--local` is for emergencies. Raw results: [large-part-v3.0.0.txt](../results/raw/large-part-v3.0.0.txt).
 
+## DeepSeek V4 Flash
+
+DeepSeek-V4-Flash-0731 has 284 billion parameters in 43 layers with 256 experts each, of which a token asks 6. The original file has 167 GB,
+with 4 bits for most weights. Raw results: [large-v4-v2.2.0.txt](../results/raw/large-v4-v2.2.0.txt).
+
+The original and the compressed model read the same texts, 1,024 tokens each, which no decision has used:
+
+| texts | divergence | loss | same best token |
+| --- | --- | --- | --- |
+| chats | 0.012 | 1.671 → 1.672 | 94.4% |
+| many languages | 0.181 | 1.770 → 1.842 | 87.4% |
+| programs | 0.014 | 0.824 → 0.822 | 96.7% |
+| mathematics | 0.017 | 0.966 → 0.963 | 96.7% |
+| web | 0.051 | 2.013 → 2.030 | 89.4% |
+| encyclopedia | 0.185 | 1.503 → 1.564 | 87.3% |
+| thoughts | 0.017 | 0.978 → 0.981 | 96.0% |
+| exam | 0.103 | 1.731 → 1.767 | 90.3% |
+| all | 0.064 | 1.386 → 1.405 | 92.6% |
+
+* Exam: 83.1% of 498 questions of MMLU are answered right, 84.9% by the original. The standard error is 1.7 points.
+* These numbers come from the simulation on the GPU, which the compressor works with. The engine itself read the first 8 texts of five
+  kinds: divergence 0.043, loss 1.366 → 1.374, the same best token in 93.8% of the cases.
+* The model loses more in languages other than English than elsewhere.
+* The file has 114 GB, 3.2 bits for a weight. We have not measured other files of this size, so there is no comparison here.
+* **With little memory it is slow.** 3.3 GB always have to be in memory, and a token needs 258 experts of 10 MB; those that are not in
+  memory come from the disk. On the virtual machine 434 tokens, prompts and single ones, took 124 seconds with the whole file in memory (8
+  threads) and 325 seconds with a limit of 24 GB (5 threads), with the same bits.
+
+Another virtual machine, 8 threads of an AMD EPYC 7B12, had a slow disk: 230 to 250 MB per second for one reader. A server answered two questions
+with 32 tokens each ([large-v4-v3.0.0.jsonl](../results/raw/large-v4-v3.0.0.jsonl), `bench/open.py`):
+
+| limit | seconds per token | first token, s | experts read per token | read per token | reported for the process | with the cache of the system |
+| --- | --- | --- | --- | --- | --- | --- |
+| 24 GB | 3.9 | 69 | 146 | 1.6 GB | 24.0 GB | 25.7 GB |
+| 16 GB | 3.2 | 55 | 176 | 1.9 GB | 16.0 GB | 17.9 GB |
+| 8 GB | 3.6 | 53 | 229 | 2.6 GB | 8.0 GB | 10.5 GB |
+| 4 GB | 4.2 | 46 | 313 | 3.8 GB | 4.0 GB | 6.6 GB |
+
+With two short answers and a rented disk that is not always equally fast, the differences between the limits say little. All of them are slow,
+and all work. The last column also counts parts of the file that Linux keeps copies of after it has read them. It gives them up as soon as a
+program needs the memory.
+
+**On a MacBook Air** (M4, 16 GB, no fan, the whole file on its own SSD) it is three times as fast, because this SSD delivers more than 2 GB per second
+([large-v4-mac-v3.2.0.jsonl](../results/raw/large-v4-mac-v3.2.0.jsonl)). A text goes on after a prompt that begins with an empty memory:
+
+| limit | text | prompt | milliseconds per token | experts read per token | read per token |
+| --- | --- | --- | --- | --- | --- |
+| 8 GB | an Italian README | 64 tokens in 17.6 s | 713 | 163 | 1.6 GB |
+| 11 GB | the same | 64 tokens in 21.8 s | 638 | 143 | 1.4 GB |
+| 8 GB | an answer that V4 has written | 27 tokens in 12.7 s | 790 | 165 | 1.8 GB |
+
+**With an NVIDIA GPU beside the computer** (L4 with 24 GB, 12 threads of a Xeon with 2.2 GHz,
+[large-card-v3.2.0.txt](../results/raw/large-card-v3.2.0.txt)): when everything that a token needs is in one of the two memories, it takes 197
+milliseconds without the GPU, 144 with 12 GB of it for experts and 136 with 21 GB. The states are the same, bit for bit. The rest of these times is
+work that the processor does alone. While experts still have to come from a disk, the room on the card counts like more memory.
+
 ## Models with 8 billion parameters that think
 
 DeepSeek-R1-0528-Qwen3-8B and Nemotron-Cascade-8B by NVIDIA write down their thoughts before they answer. They have no experts, so every
@@ -474,184 +731,6 @@ Speed with a prompt of 984 tokens and for the tokens after it (`zerodram bench`)
 Without `--gpu-memory` the GPU also reserves room for the longest conversation, 32,768 tokens in 2.5 GB. These two files were not measured
 on a Mac yet.
 
-## DeepSeek V4 Flash
-
-DeepSeek-V4-Flash-0731 has 284 billion parameters in 43 layers with 256 experts each, of which a token asks 6. The original file has 167 GB,
-with 4 bits for most weights. Raw results: [large-v4-v2.2.0.txt](../results/raw/large-v4-v2.2.0.txt).
-
-The original and the compressed model read the same texts, 1,024 tokens each, which no decision has used:
-
-| texts | divergence | loss | same best token |
-| --- | --- | --- | --- |
-| chats | 0.012 | 1.671 → 1.672 | 94.4% |
-| many languages | 0.181 | 1.770 → 1.842 | 87.4% |
-| programs | 0.014 | 0.824 → 0.822 | 96.7% |
-| mathematics | 0.017 | 0.966 → 0.963 | 96.7% |
-| web | 0.051 | 2.013 → 2.030 | 89.4% |
-| encyclopedia | 0.185 | 1.503 → 1.564 | 87.3% |
-| thoughts | 0.017 | 0.978 → 0.981 | 96.0% |
-| exam | 0.103 | 1.731 → 1.767 | 90.3% |
-| all | 0.064 | 1.386 → 1.405 | 92.6% |
-
-* Exam: 83.1% of 498 questions of MMLU are answered right, 84.9% by the original. The standard error is 1.7 points.
-* These numbers come from the simulation on the GPU, which the compressor works with. The engine itself read the first 8 texts of five
-  kinds: divergence 0.043, loss 1.366 → 1.374, the same best token in 93.8% of the cases.
-* The model loses more in languages other than English than elsewhere.
-* The file has 114 GB, 3.2 bits for a weight. We have not measured other files of this size, so there is no comparison here.
-* **With little memory it is slow.** 3.3 GB always have to be in memory, and a token needs 258 experts of 10 MB; those that are not in
-  memory come from the disk. On the virtual machine 434 tokens, prompts and single ones, took 124 seconds with the whole file in memory (8
-  threads) and 325 seconds with a limit of 24 GB (5 threads), with the same bits.
-
-Another virtual machine, 8 threads of an AMD EPYC 7B12, had a slow disk: 230 to 250 MB per second for one reader. A server answered two questions
-with 32 tokens each ([large-v4-v3.0.0.jsonl](../results/raw/large-v4-v3.0.0.jsonl), `bench/open.py`):
-
-| limit | seconds per token | first token, s | experts read per token | read per token | reported for the process | with the cache of the system |
-| --- | --- | --- | --- | --- | --- | --- |
-| 24 GB | 3.9 | 69 | 146 | 1.6 GB | 24.0 GB | 25.7 GB |
-| 16 GB | 3.2 | 55 | 176 | 1.9 GB | 16.0 GB | 17.9 GB |
-| 8 GB | 3.6 | 53 | 229 | 2.6 GB | 8.0 GB | 10.5 GB |
-| 4 GB | 4.2 | 46 | 313 | 3.8 GB | 4.0 GB | 6.6 GB |
-
-With two short answers and a rented disk that is not always equally fast, the differences between the limits say little. All of them are slow,
-and all work. The last column also counts parts of the file that Linux keeps copies of after it has read them. It gives them up as soon as a
-program needs the memory.
-
-**On a MacBook Air** (M4, 16 GB, no fan, the whole file on its own SSD) it is three times as fast, because this SSD delivers more than 2 GB per second
-([large-v4-mac-v3.2.0.jsonl](../results/raw/large-v4-mac-v3.2.0.jsonl)). A text goes on after a prompt that begins with an empty memory:
-
-| limit | text | prompt | milliseconds per token | experts read per token | read per token |
-| --- | --- | --- | --- | --- | --- |
-| 8 GB | an Italian README | 64 tokens in 17.6 s | 713 | 163 | 1.6 GB |
-| 11 GB | the same | 64 tokens in 21.8 s | 638 | 143 | 1.4 GB |
-| 8 GB | an answer that V4 has written | 27 tokens in 12.7 s | 790 | 165 | 1.8 GB |
-
-**With an NVIDIA GPU beside the computer** (L4 with 24 GB, 12 threads of a Xeon with 2.2 GHz,
-[large-card-v3.2.0.txt](../results/raw/large-card-v3.2.0.txt)): when everything that a token needs is in one of the two memories, it takes 197
-milliseconds without the GPU, 144 with 12 GB of it for experts and 136 with 21 GB. The states are the same, bit for bit. The rest of these times is
-work that the processor does alone. While experts still have to come from a disk, the room on the card counts like more memory.
-
-## Qwen4 35B
-
-Qwen4-35B-A3B has 40 layers with 256 experts each, of which a token asks 8. Three layers of four have a recurrence instead of an attention,
-and 20.5 billion of its 35.1 billion weights are a table for the last two and three tokens. Raw results:
-[large-qwen4-v3.0.0.txt](../results/raw/large-qwen4-v3.0.0.txt).
-
-The original (114 GB, without the parts for pictures and for guesses) and the engine with the compressed file (17.8 GB, 4.05 bits for a weight)
-read the same texts, which no decision has used:
-
-| texts | divergence | loss | same best token |
-| --- | --- | --- | --- |
-| chats | 0.087 | 1.681 → 1.677 | 90.2% |
-| many languages | 0.397 | 3.133 → 3.144 | 76.0% |
-| programs | 0.203 | 1.364 → 1.369 | 90.7% |
-| mathematics | 0.124 | 1.029 → 1.047 | 91.1% |
-| web | 0.136 | 2.349 → 2.386 | 83.5% |
-| encyclopedia | 0.334 | 2.822 → 2.876 | 75.7% |
-| exam | 0.205 | 1.703 → 1.786 | 85.0% |
-| all | 0.213 | 2.063 → 2.083 | 84.5% |
-
-* Exam: 76.9% of 489 questions of MMLU are answered right, 77.7% by the original. The standard error is 1.9 points.
-* The divergence is about four times that of Qwen3 30B, although the file has more bits for a weight. The original itself is less sure of
-  these texts, and small errors move more of its probabilities. The loss says how much worse it predicts the texts: 1% on average.
-
-On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each, with automatic power and 8 seconds between them
-([mac-qwen4-v3.8.1.jsonl](../results/raw/mac-qwen4-v3.8.1.jsonl)), in this order:
-
-| version | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 3.8.1 | 8 GB | 41.2 (39.5 to 46.4) | 0.9 (0.5 to 1.0) | 8.0 GB | 8.02 GB | 2.05 | 26 | 31 |
-| 3.8.0 | 8 GB | 37.5 (35.0 to 40.2) | 0.8 (0.5 to 1.0) | 8.0 GB | 8.01 GB | 1.86 | 24 | 29 |
-| 3.8.1 | 8 GB | 42.2 (39.8 to 45.3) | 0.9 (0.5 to 1.0) | 7.9 GB | 8.02 GB | 2.08 | 26 | 31 |
-| 3.8.1 | 6 GB | 31.9 (28.9 to 34.3) | 1.3 (1.0 to 1.4) | 5.9 GB | 6.02 GB | 2.02 | 47 | 59 |
-| 3.8.1 | 4 GB | 18.0 (15.4 to 21.8) | 1.6 (1.4 to 1.7) | 4.0 GB | 4.02 GB | 1.90 | 97 | 126 |
-| 3.8.1 | 3 GB | 11.8 (11.0 to 14.3) | 1.7 (1.5 to 1.8) | 3.0 GB | 3.02 GB | 1.94 | 146 | 192 |
-
-That is 11% more than version 3.8.0. Eight other questions, with up to 300 tokens each, both versions in turn ([mac-app-v3.8.1.txt](../results/raw/mac-app-v3.8.1.txt)). Both write the same texts:
-
-| version | tokens per second | median | hottest sensor, before the first answer and after the last ones |
-| --- | --- | --- | --- |
-| 3.8.0 | 27 to 43 | 35.7 | 41 °C, 70 °C |
-| 3.8.1 | 31 to 54 | 42.7 | 47 °C, 71 °C |
-| 3.8.1 | 31 to 55 | 41.8 | 46 °C, 73 °C |
-| 3.8.0 | 25 to 40 | 32.5 | 46 °C, 72 °C |
-
-That is 24% more. With one word in a pass whose experts are all in memory, a pass takes 22 milliseconds, with two 27. The matrices that every word needs have 1.17 GB, its experts 0.42, and the memory of
-this computer gives about 100 GB per second. So most of what is left is reading memory, and only smaller matrices would change that.
-
-**Swift Qwen4**, the add-on, against Qwen4: twelve questions that need some thoughts and have one right answer, in the deep mode of the app (same file). Both have 12 of 12 right. Swift Qwen4 took 5,568 tokens in place of
-6,055, its thoughts were 21% shorter, and it was done in 160 instead of 194 seconds. This is a small test. UkisAI [says more](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B) about the model in 16 bits.
-
-Version 3.6.1, at full power, with the small file that
-[guesses the next tokens](architecture.md#5-many-tokens-one-pass) and without it. The rows with 8 GB ran in the order with, without, before its training, with, without
-([mac-qwen4-v3.6.1.jsonl](../results/raw/mac-qwen4-v3.6.1.jsonl), rows from 19:09 on. Those before are from the afternoon, with the file before its training and on battery):
-
-|   | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-|  | 8 GB | 35.8 (33.6 to 37.8) | 0.8 (0.4 to 1.0) | 8.0 GB | 8.01 GB | 1.80 | 24 | 29 |
-|  | 8 GB | 36.0 (33.8 to 37.2) | 0.8 (0.4 to 1.0) | 8.0 GB | 8.01 GB | 1.86 | 24 | 28 |
-| the file before its training | 8 GB | 34.1 (32.0 to 35.7) | 0.8 (0.5 to 1.0) | 8.0 GB | 8.01 GB | 1.74 | 24 | 29 |
-| `--no-scout` | 8 GB | 29.3 (25.4 to 31.7) | 0.7 (0.4 to 0.9) | 8.2 GB | 8.00 GB | 1.03 | 22 | 26 |
-| `--no-scout` | 8 GB | 28.8 (22.7 to 31.5) | 0.7 (0.4 to 0.9) | 8.2 GB | 8.00 GB | 1.03 | 22 | 26 |
-|  | 6 GB | 29.2 (25.8 to 31.2) | 1.2 (1.0 to 1.4) | 6.0 GB | 6.01 GB | 1.72 | 43 | 54 |
-| `--no-scout` | 6 GB | 25.1 (21.1 to 27.5) | 1.2 (1.0 to 1.4) | 6.2 GB | 6.00 GB | 1.02 | 40 | 50 |
-|  | 4 GB | 17.2 (15.5 to 21.4) | 1.6 (1.4 to 1.7) | 4.0 GB | 4.01 GB | 1.60 | 88 | 114 |
-| `--no-scout` | 4 GB | 16.6 (13.5 to 20.6) | 1.5 (1.3 to 1.7) | 3.0 GB | 4.00 GB | 1.02 | 81 | 106 |
-|  | 3 GB | 11.9 (10.8 to 14.2) | 1.7 (1.5 to 1.8) | 3.0 GB | 3.01 GB | 1.66 | 136 | 180 |
-| `--no-scout` | 3 GB | 12.0 (10.3 to 14.9) | 1.6 (1.5 to 1.8) | 3.2 GB | 3.00 GB | 1.02 | 124 | 162 |
-
-* With 8 GB the guesses make answers 23% faster, before the file was [trained further](large.md) 17%. The answers are the same with and without it, letter by letter: `bench/open.py` compares them.
-* Two tokens in a pass want more experts than one. So a guess helps where the experts are in memory: with 6 GB answers are 16% faster, and with 4 GB or less, where the disk decides, about as fast as before.
-* The small file takes 240 MB of the limit, and the first token comes a tenth of a second later, because there is less room for experts.
-
-Five other questions, with answers of 150 tokens, one after the other without a pause, at full power
-([mac-scout-v3.6.1.txt](../results/raw/mac-scout-v3.6.1.txt), the second run). The energy is that of the processor cores:
-
-| answer | tokens per second | with guesses | guesses that were right | energy per token |
-| --- | --- | --- | --- | --- |
-| about photography, Italian | 29.5 | 39.7 | 68 of 92 | 0.47 → 0.35 J |
-| a program | 28.3 | 36.1 | 66 of 74 | 0.44 → 0.36 J |
-| a table, Italian | 27.7 | 39.0 | 79 of 99 | 0.45 → 0.34 J |
-| a story | 30.1 | 31.3 | 51 of 82 | 0.40 → 0.40 J |
-| a summary, Italian | 30.4 | 35.3 | 45 of 58 | 0.39 → 0.34 J |
-| all | 29.2 | 36.0 | 309 of 405 | 0.43 → 0.36 J |
-
-Version 3.2 wrote 28.7 tokens per second with 8 GB, see [power and heat](#power-and-heat), and version 3.0
-([mac-qwen4-v3.0.0.jsonl](../results/raw/mac-qwen4-v3.0.0.jsonl)):
-
-|   | limit | tokens per second | first token, s | memory | reported for the process | experts used per token | read per token | read per token, MB |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-|  | 8 GB | 25.3 (24.1 to 28.4) | 0.7 | 8.1 GB | 8.0 GB | 368 | 27 | 33 |
-|  | 8 GB | 20.9 (15.6 to 23.3) | 1.2 | 8.1 GB | 8.0 GB | 366 | 49 | 61 |
-|  | 6 GB | 20.9 (18.3 to 22.8) | 1.2 | 6.3 GB | 6.0 GB | 368 | 48 | 59 |
-|  | 4 GB | 15.2 (12.7 to 18.1) | 1.5 | 4.1 GB | 4.0 GB | 366 | 90 | 116 |
-|  | 4 GB | 15.3 (12.4 to 17.9) | 1.5 | 4.1 GB | 4.0 GB | 367 | 90 | 116 |
-|  | 3 GB | 10.9 (9.2 to 13.3) | 1.6 | 3.3 GB | 3.0 GB | 369 | 132 | 173 |
-| `--prefer 1` | 4 GB | 21.3 (18.1 to 23.2) | 1.5 | 4.3 GB | 4.0 GB | 360 | 75 | 98 |
-| `--prefer 1` | 3 GB | 18.7 (16.7 to 20.6) | 1.6 | 3.3 GB | 3.0 GB | 357 | 94 | 125 |
-| later run | 3 GB | 10.5 (7.4 to 13.1) | 1.6 | 3.1 GB | 3.0 GB | 387 | 164 | 215 |
-| later run | 2 GB | 5.5 (4.6 to 5.9) | 1.7 | 2.1 GB | 2.0 GB | 388 | 247 | 401 |
-| later run | 1 GB | 1.5 (1.3 to 1.8) | 2.3 | 1.2 GB | 1.0 GB | 386 | 289 | 1405 |
-
-* The last three rows come from a later run on battery, with answers of up to 60 tokens instead of 150, and while the system synchronised files
-  with one of the cores. The row with 3 GB shows how much that matters.
-* While another program read a large file at about 2 GB per second, it wrote 6.6 to 6.8 tokens per second with a limit of 8 GB.
-* A text of 4,131 tokens and a question about it: the first token came after 22.0 s, and after 0.7 s if the model had read the text before.
-
-Version 3.1 reads long texts faster. The same text on one night, 3.0.1 and 3.1 with the same file
-([large-document-v3.1.0.jsonl](../results/raw/large-document-v3.1.0.jsonl), `bench/document.py`):
-
-| version | limit | first token, text and question at once | the text alone | first token, text read before | tokens per second then |
-| --- | --- | --- | --- | --- | --- |
-| 3.1 | 8 GB | 15.8 s | 15.9 s | 0.6 s | 24.2 |
-| 3.0.1 | 8 GB | 21.1 s | 20.6 s | 0.5 s | 24.6 |
-| 3.1 | 4 GB | 20.6 s | 20.6 s | 1.4 s | 11.7 |
-| 3.0.1 | 4 GB | 23.2 s | 23.2 s | 1.4 s | 12.5 |
-| 3.1 | 2 GB | 24.4 s | 24.3 s | 2.1 s | 5.1 |
-| 3.0.1 | 2 GB | 24.7 s | 24.0 s | 2.1 s | 5.1 |
-
-The speed of writing is the same: with the eight questions of `bench/open.py` 26.8 tokens per second with 8 GB and 15.1 with 4 GB, and 27.0 and
-14.9 with 3.0.1 ([large-open-v3.1.0.jsonl](../results/raw/large-open-v3.1.0.jsonl)).
-
 ## Pictures
 
 The part of Qwen4 that sees pictures has 893 MB. For ZeroDRAM it is a file of 287 MB ([how it was made](large.md)). All measurements are in
@@ -706,159 +785,6 @@ So a page with letters of 12 pixels or more can be read. The engine takes as man
 What it says about pictures is not always right. In our tests it called a violin that was photographed from close by a cello, and it read a receipt as something else in 8% of the attempts when chance had a say (temperature 0.6). That is why
 the page takes 0.3 at most for pictures if the model does not think first.
 
-## gpt-oss-20b
-
-gpt-oss-20b by OpenAI has 20.9 billion weights: 24 layers with 32 experts each, of which a token asks four. Its experts have 4 bits in the original, and
-the same numbers are in the file ([large.md](large.md#gpt-oss)). So only the attention, the routers and the token tables can make a difference. The original
-(13.8 GB) in FP32 and the engine with the file (11.45 GB) read the same texts. Raw results: [gptoss-v3.3.0.txt](../results/raw/gptoss-v3.3.0.txt).
-
-| texts | tokens | divergence | loss | same best token |
-| --- | --- | --- | --- | --- |
-| answers in 16 conversations | 2,435 | 0.007 | 1.306 → 1.306 | 97.2% |
-| the questions and marks before them | 1,133 | 0.055 | 5.180 → 5.219 | 88.3% |
-| six texts without a conversation: Italian, English, Russian, Chinese, Python, C++ | 1,146 | 0.017 | | 92.5% |
-
-* The conversations are questions and answers in many languages, about mathematics and with programs, two of each of eight kinds. Qwen4 35B has written the
-  answers. None of them was used to measure the inputs of the matrices.
-* What a model expects in the question of somebody else is hardly trained, and nobody sees it. In answers the file is as good as the original.
-* This is a small test. There was no exam as for the other models.
-* The reference is `large/gptoss.py`, which computes what the published code computes ([test](../tests/test_gptoss.py)).
-
-On the MacBook Air a server that stays open answers the eight questions of `bench/open.py` at full power, with 8 seconds between them as in a chat, so that the
-computer does not get hot ([mac-gptoss-v3.3.0.jsonl](../results/raw/mac-gptoss-v3.3.0.jsonl)):
-
-| limit | tokens per second | first token, s | memory | experts used per token | read per token | read per token, MB |
-| --- | --- | --- | --- | --- | --- | --- |
-| 8 GB | 17.2 to 36.2, median 30.8 | 0.5 to 1.2 | 8.0 GB | 99.7 | 2.9 | 38 |
-| 8 GB, `--power auto` | 17.0 to 33.7, median 26.5 | 0.5 to 1.2 | 7.5 GB | 99.8 | 2.9 | 38 |
-| 6 GB | 7.7 to 23.1, median 13.5 | 1.1 to 1.8 | 5.9 GB | 99.5 | 10.4 | 134 |
-| 8 GB, forecasts of 3.2 | 15.2 to 35.6, median 29.1 | 0.5 to 1.1 | 7.9 GB | 99.8 | 5.5 | 70 |
-| 6 GB, forecasts of 3.2 | 7.1 to 21.3, median 13.5 | 1.1 to 1.6 | 6.0 GB | 99.5 | 15.2 | 196 |
-| 4 GB, forecasts of 3.2 | 4.1 to 9.0, median 5.8 | 1.5 to 2.1 | 4.0 GB | 99.3 | 35.6 | 458 |
-| 3 GB, forecasts of 3.2 | 3.0 to 5.5, median 3.9 | 1.7 to 2.4 | 2.9 GB | 99.6 | 51.8 | 666 |
-
-* An expert has 12.9 MB, eleven times as many as one of Qwen4. So a token that misses ten of them waits for 60 ms, and little memory costs more speed than with the
-  other models.
-* Before version 3.3 the forecasts of this kind of model did not learn. Now it reads 46% less with 8 GB and 31% less with 6 GB. Question by question the
-  answers came 6% and 4% faster, although the SSD gave 1.9 instead of 2.2 GB per second in the later measurement.
-* With a fixed text, one token after the other, the same change brought more: 33 instead of 39 ms per token with 8 GB, 68 instead of 84 with 6 GB, 151
-  instead of 173 with 4 GB. So this is not what an answer gains.
-
-### Version 3.8.1
-
-The eight questions of `bench/open.py`, with automatic power and 8 seconds between them ([mac-gptoss-v3.8.1.jsonl](../results/raw/mac-gptoss-v3.8.1.jsonl)). Its guesses come from the text itself, without a [network](scout.md#what-it-costs-and-what-it-brings):
-
-| gpt-oss-20b.zdram | limit | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 3.8.1 | 8 GB | 33.6 (18.5 to 43.9) | 1.0 (0.5 to 1.6) | 7.9 GB | 7.98 GB | 1.02 | 3.8 | 48 |
-| 3.8.0 | 8 GB | 28.0 (15.2 to 38.8) | 0.9 (0.6 to 1.3) | 7.6 GB | 7.59 GB | 1.02 | 4.0 | 52 |
-
-* The gain comes from the choice of a word, which takes 0.4 milliseconds in place of 4 ([how](selection.md#likely-words-without-the-whole-table)), and from less waiting between the steps of a pass.
-* An expert has 12.9 MB, and with this limit a token misses four of them. The SSD needs about 15 milliseconds for that, half of the time of a token. That is why the answers differ so much: a subject whose experts are there is quick.
-* Without a limit the app begins with half of the memory and takes some more while nobody else needs it ([how much](large.md)).
-
-### A lighter file
-
-`gpt-oss-20b-fast.zdram` has 10.54 GB, and 87 of its 768 experts are lighter than those of OpenAI ([which ones](large.md#a-lighter-file-and-why-its-first-version-could-not-program)). Eight questions in an open server without a limit for the memory, answers of 300 tokens,
-8 seconds between them, automatic power, each with its [quick choice of words](selection.md#likely-words-without-the-whole-table), one file after the other:
-
-| | tokens per second | first token, s |
-| --- | --- | --- |
-| `gpt-oss-20b-fast.zdram`, 10.54 GB | 49 (two rounds, 20 to 64) | 0.45 |
-| `gpt-oss-20b.zdram`, 11.45 GB | 40 (one round, 20 to 47) | 0.8 |
-
-The eight questions of `bench/open.py` with limits, as in the table above ([mac-gptoss-v3.8.2.jsonl](../results/raw/mac-gptoss-v3.8.2.jsonl)):
-
-| gpt-oss-20b-fast.zdram | tokens per second | first token, s | memory | reported for the process | tokens per pass | experts read per token | read per token, MB |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 GB | 45.4 (26.2 to 52.0) | 0.6 (0.2 to 1.3) | 7.9 GB | 7.98 GB | 1.03 | 2.7 | 31 |
-| 6 GB | 20.4 (10.1 to 38.4) | 1.2 (0.9 to 1.5) | 5.9 GB | 5.98 GB | 1.03 | 9.4 | 112 |
-| 4 GB | 7.2 (5.0 to 13.4) | 1.8 (1.4 to 2.0) | 3.9 GB | 3.98 GB | 1.02 | 27.1 | 334 |
-
-With 4 GB a token misses 27 experts, and they have 12.3 MB on average: nearly all of them are those with the weights of OpenAI. So the lighter file helps most where nearly all of it fits.
-
-30 small tasks in Python, 5 in JavaScript and 5 in SQL, where every program is run, and 40 calculations with one result. At once, without thoughts, at a temperature of 0.6:
-
-| | programs, three rounds | calculations, one round |
-| --- | --- | --- |
-| `gpt-oss-20b.zdram` | 120 of 120 | 36 of 40 |
-| `gpt-oss-20b-fast.zdram` | 118 of 120 | 38 of 40 |
-
-How far it is from the exact file, in 3,850 words that the exact file has written. In brackets the first version of the file, with 8.46 GB, which wrote wrong programs:
-
-| | divergence | same best token |
-| --- | --- | --- |
-| code | 0.008 (0.215) | 98.2% (86.5%) |
-| mathematics | 0.007 (0.086) | 97.8% (93.1%) |
-| data and tables | 0.007 (0.018) | 96.5% |
-| Italian | 0.012 (0.019) | 96.7% |
-| other languages | 0.012 (0.026) | 94.5% |
-| talk | 0.020 (0.030) | 94.2% |
-| science | 0.021 (0.047) | 93.9% |
-| all | 0.013 (0.075) | 96.1% |
-
-Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt). Those of the first version: [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
-
-## Power and heat
-
-A MacBook Air has no fan, so what the processor draws makes it warm. With `--power auto` or `cool` the engine asks the 24 sensors of the chip once per
-second, reads from macOS how much energy its own threads have used, and chooses how many fast and slow cores the next passes get. It wants the hottest
-sensor at 58 °C (`auto`, after the first seconds of an answer) or 52 °C (`cool`). It does not wait between the passes. A slow core needs about a third of the energy for the same work.
-
-One answer of 1,500 tokens by Qwen4 35B, a story, with a limit of 8.59 GB, version 3.6.1 ([mac-long-v3.6.1.jsonl](../results/raw/mac-long-v3.6.1.jsonl), `bench/long.py`).
-Every row began after a minute of rest. For the first ten seconds of an answer `auto` allows all of the power, as long as no sensor has more than 75 °C:
-
-| `--power` | tokens per second, first 10 s | later | on average | processor cores, later | energy per token | hottest sensor, later | hottest of all |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `auto` | 32.5 | 19 to 23 | 22.7 | 6.1 W | 0.34 J | 58 to 60 °C | 70 °C |
-| `auto`, again | 34.5 | 17 to 21 | 21.1 | 6.7 W | 0.38 J | 56 to 59 °C | 70 °C |
-| `auto --no-scout` | 30.9 | 19 to 21 | 21.7 | 6.2 W | 0.36 J | 58 to 60 °C | 72 °C |
-| `auto`, version 3.6.0 | 26.9 | 15 to 19 | 18.2 | 6.8 W | 0.42 J | 55 to 59 °C | 62 °C |
-| `cool` | 19.1 | 13 to 16 | 14.8 | 4.1 W | 0.30 J | 50 to 54 °C | 60 °C |
-| `full` | 33.1 | 37 to 39 | 37.0 | 15.5 W | 0.42 J | 73 to 77 °C | 78 °C |
-
-A story is the hardest text for the file that [guesses the next tokens](#qwen4-35b): in the five answers above it wins 4% there, and 16 to 41% in the four others.
-
-Version 3.2 read a text for two minutes, one token after the other as in an answer, on battery ([mac-power-v3.2.0.jsonl](../results/raw/mac-power-v3.2.0.jsonl), `bench/power.py`):
-`auto` had 26.2 tokens per second in the first 10 seconds, 15 to 18 after a minute and 17.6 on average, `cool` 14.4, and `full` 30.3.
-
-The eight questions of `bench/open.py`, one right after the other, with 1,120 tokens in all
-([mac-qwen4-v3.2.0.jsonl](../results/raw/mac-qwen4-v3.2.0.jsonl)). The modes ran in this order, so `cool` began on a hot chip:
-
-| `--power` | tokens per second | the first answer | first token, s |
-| --- | --- | --- | --- |
-| `auto` | 16.2 (13.3 to 26.5) | 26.5 | 0.8 |
-| `full` | 28.7 (25.4 to 30.7) | 27.9 | 0.7 |
-| `cool` | 11.0 (9.9 to 12.0) | 10.6 | 1.0 |
-
-* The answers are the same in all modes, bit for bit.
-* A chat answer mostly takes less than half a minute and is followed by a pause, so it is nearer to the first ten seconds. When the computer is warm already, or another program
-  works at the same time, less is left for the engine: with a second program computing all the time it was 9 tokens per second.
-* The watts are those of the processor cores in this process. Memory, disk and display are not in them.
-* On other computers, and where the sensors do not answer, `auto` goes by its own energy instead. Macs with a fan have not been measured.
-* The threads now let their cores sleep while they wait for each other. That alone saves 9% of the energy, at the same speed.
-
-## Other programs
-
-A model with 9 GB in memory is felt by everything else that is open, and by the next model. `bench/others.py` measures that on a MacBook Air M4 with 16 GB, on battery and with a browser open: fresh copies of the models,
-`--power auto`, both versions in turn, three rounds (two for the last case) ([mac-others-v3.8.2.jsonl](../results/raw/mac-others-v3.8.2.jsonl)). *Packed* is what macOS compressed in the whole computer in that time. The numbers are medians, with the range of all rounds:
-
-| | version | packed, GB | first token, s | tokens per second | answer of 150 tokens, s |
-| --- | --- | --- | --- | --- | --- |
-| **Qwen4 35B has answered, gpt-oss 20B fast is opened**, 4 seconds later comes a question | 3.8.1 | 1.5 (1.5 to 1.6) | 2.2 (2.2 to 2.8) | 7 (5 to 22) | 23.7 (9.1 to 33.2) |
-| | 3.8.2 | 0.4 (0.1 to 0.6) | 0.4 | 56 (56 to 57) | **3.0** |
-| **gpt-oss 20B fast has answered, Qwen4 35B is opened**, 4 seconds later comes a question | 3.8.1 | 2.0 (1.0 to 2.9) | 1.7 (1.7 to 1.9) | 22 (7 to 24) | 8.6 (7.9 to 23.4) |
-| | 3.8.2 | 1.7 (0.8 to 1.8) | 1.1 (1.0 to 1.4) | 34 (33 to 35) | **5.4** (5.3 to 5.9) |
-| **gpt-oss 20B fast is closed**, another program takes 4 GB at once | 3.8.1 | 0.7 (0.4 to 4.0) | | | |
-| | 3.8.2 | **0** | | | |
-| **gpt-oss 20B fast waits**, after 10 seconds another program takes 3 GB, then comes a question | 3.8.1 | 5.2 (4.3 to 5.4) | 0.7 (0.7 to 1.0) | 51 (49 to 53) | 3.8 (3.5 to 3.9) |
-| | 3.8.2 | **0.9** (0.8 to 1.0) | 1.4 (1.3 to 1.4) | 42 (40 to 44) | 5.0 (4.6 to 5.1) |
-| **gpt-oss 20B fast is closed and opened again**, 2 seconds later comes a question | 3.8.1 | 0 | 0.5 (0.4 to 0.5) | 56 (55 to 58) | 3.1 (3.0 to 3.3) |
-| | 3.8.2 | 0.7 (0.2 to 1.1) | 1.3 | 50 (46 to 54) | 4.3 (4.1 to 4.5) |
-
-* Two things are new in 3.8.2: a model that was closed leaves the memory at once, and one that waits for the next question gives memory back at the first sign that others need it ([how](large.md#experts-on-demand)).
-* The last two cases show what this costs. Whoever needs a lot of memory for something else, or closes the app and opens it again, waits about a second longer for the next answer, as part of the experts has to be read again.
-
 ## Long texts
 
 How long a model takes to read a text that is new to it, before its answer begins. Version 3.6 on the MacBook Air with a limit of 8.59 GB. The text consists of the documents and
@@ -879,7 +805,7 @@ and Qwen4 read 16,384 tokens in 23 seconds from 42 °C and in 33 from 48 °C. Ra
 
 * For 26,600 tokens, about 50 pages, the whole computer needs 785 J more than at rest with Qwen4 and the neural engine, and 2,181 J with the processor alone.
 * The time of Qwen4 grows nearly in proportion to the length. In the other models every token looks at all earlier ones, so very long texts take longer per token.
-* This is about reading. An answer is written on the processor as before, as fast as the tables above say.
+* This is about reading. An answer is written on the processor, as fast as the tables of the models say.
 
 **How exact it is.** Neither way computes with full precision: the processor rounds the numbers that go into a large product to 8 bits, the neural engine rounds results to half
 precision. The reference is the same engine with exact products. For every eighth one of the first 2,560 tokens of `README.md` and `README.it.md` in version 3.3.0, Qwen4 35B:
@@ -946,26 +872,300 @@ the chat page lets it keep the words that it was read with (`"reread": false`, [
 
 So nothing is lost, but the thoughts are a quarter longer. Below 4,000 tokens the page has the chat read again instead, which takes a few seconds.
 
-## Linux
+## Power and heat
 
-The workflow `.github/workflows/weights.yml` makes the exact 135M files on new virtual machines of GitHub
-([run](https://github.com/zerodram/zerodram/actions/runs/51323319128), Ubuntu 24.04 with four cores of a Neoverse V3).
-The files are the same as on the M4, byte for byte, and so are the results, bit for bit, with Clang and with GCC. `bench`, one run
-each:
+A MacBook Air has no fan, so what the processor draws makes it warm. With `--power auto` or `cool` the engine asks the 24 sensors of the chip once per
+second, reads from macOS how much energy its own threads have used, and chooses how many fast and slow cores the next passes get. It wants the hottest
+sensor at 58 °C (`auto`, after the first seconds of an answer) or 52 °C (`cool`). It does not wait between the passes. A slow core needs about a third of the energy for the same work.
 
-| file | compiler | limit | threads | peak, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
+One answer of 1,500 tokens by Qwen4 35B, a story, with a limit of 8.59 GB, version 3.6.1 ([mac-long-v3.6.1.jsonl](../results/raw/mac-long-v3.6.1.jsonl), `bench/long.py`).
+Every row began after a minute of rest. For the first ten seconds of an answer `auto` allows all of the power, as long as no sensor has more than 75 °C:
+
+| `--power` | tokens per second, first 10 s | later | on average | processor cores, later | energy per token | hottest sensor, later | hottest of all |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| exact-135m | Clang | smallest | 4 | 13 | 964 | 97.22 | 152.65 |
-| exact-135m | GCC | smallest | 4 | 13 | 1023 | 94.69 | 142.23 |
-| exact-135m-fast | Clang | none | 4 | unknown | 714 | 3.07 | 5.46 |
-| exact-135m-fast | GCC | none | 4 | unknown | 730 | 3.18 | 5.70 |
-| exact-135m-fast | Clang | none | 1 | unknown | 2767 | 8.62 | 13.97 |
-| exact-135m-fast | GCC | none | 1 | unknown | 2823 | 10.63 | 16.57 |
+| `auto` | 32.5 | 19 to 23 | 22.7 | 6.1 W | 0.34 J | 58 to 60 °C | 70 °C |
+| `auto`, again | 34.5 | 17 to 21 | 21.1 | 6.7 W | 0.38 J | 56 to 59 °C | 70 °C |
+| `auto --no-scout` | 30.9 | 19 to 21 | 21.7 | 6.2 W | 0.36 J | 58 to 60 °C | 72 °C |
+| `auto`, version 3.6.0 | 26.9 | 15 to 19 | 18.2 | 6.8 W | 0.42 J | 55 to 59 °C | 62 °C |
+| `cool` | 19.1 | 13 to 16 | 14.8 | 4.1 W | 0.30 J | 50 to 54 °C | 60 °C |
+| `full` | 33.1 | 37 to 39 | 37.0 | 15.5 W | 0.42 J | 73 to 77 °C | 78 °C |
 
-* The peak includes the pages of the program and of its libraries. Linux does not give this number without the pages of a mapped
-  weight file.
-* With the smallest limit the disk of the machine decides the speed: every token reads 91 MB.
-* These processors have no SME2. The program uses their dot product instructions.
+A story is the hardest text for the file that [guesses the next tokens](#qwen4-35b): in the five answers above it wins 4% there, and 16 to 41% in the four others.
+
+Version 3.2 read a text for two minutes, one token after the other as in an answer, on battery ([mac-power-v3.2.0.jsonl](../results/raw/mac-power-v3.2.0.jsonl), `bench/power.py`):
+`auto` had 26.2 tokens per second in the first 10 seconds, 15 to 18 after a minute and 17.6 on average, `cool` 14.4, and `full` 30.3.
+
+The eight questions of `bench/open.py`, one right after the other, with 1,120 tokens in all
+([mac-qwen4-v3.2.0.jsonl](../results/raw/mac-qwen4-v3.2.0.jsonl)). The modes ran in this order, so `cool` began on a hot chip:
+
+| `--power` | tokens per second | the first answer | first token, s |
+| --- | --- | --- | --- |
+| `auto` | 16.2 (13.3 to 26.5) | 26.5 | 0.8 |
+| `full` | 28.7 (25.4 to 30.7) | 27.9 | 0.7 |
+| `cool` | 11.0 (9.9 to 12.0) | 10.6 | 1.0 |
+
+* The answers are the same in all modes, bit for bit.
+* A chat answer mostly takes less than half a minute and is followed by a pause, so it is nearer to the first ten seconds. When the computer is warm already, or another program
+  works at the same time, less is left for the engine: with a second program computing all the time it was 9 tokens per second.
+* The watts are those of the processor cores in this process. Memory, disk and display are not in them.
+* On other computers, and where the sensors do not answer, `auto` goes by its own energy instead. Macs with a fan have not been measured.
+* The threads now let their cores sleep while they wait for each other. That alone saves 9% of the energy, at the same speed.
+
+## Other programs
+
+A model with 9 GB in memory is felt by everything else that is open, and by the next model. `bench/others.py` measures that on a MacBook Air M4 with 16 GB, on battery and with a browser open: fresh copies of the models,
+`--power auto`, both versions in turn, three rounds (two for the last case) ([mac-others-v3.8.2.jsonl](../results/raw/mac-others-v3.8.2.jsonl)). *Packed* is what macOS compressed in the whole computer in that time. The numbers are medians, with the range of all rounds:
+
+| | version | packed, GB | first token, s | tokens per second | answer of 150 tokens, s |
+| --- | --- | --- | --- | --- | --- |
+| **Qwen4 35B has answered, gpt-oss 20B fast is opened**, 4 seconds later comes a question | 3.8.1 | 1.5 (1.5 to 1.6) | 2.2 (2.2 to 2.8) | 7 (5 to 22) | 23.7 (9.1 to 33.2) |
+| | 3.8.2 | 0.4 (0.1 to 0.6) | 0.4 | 56 (56 to 57) | **3.0** |
+| **gpt-oss 20B fast has answered, Qwen4 35B is opened**, 4 seconds later comes a question | 3.8.1 | 2.0 (1.0 to 2.9) | 1.7 (1.7 to 1.9) | 22 (7 to 24) | 8.6 (7.9 to 23.4) |
+| | 3.8.2 | 1.7 (0.8 to 1.8) | 1.1 (1.0 to 1.4) | 34 (33 to 35) | **5.4** (5.3 to 5.9) |
+| **gpt-oss 20B fast is closed**, another program takes 4 GB at once | 3.8.1 | 0.7 (0.4 to 4.0) | | | |
+| | 3.8.2 | **0** | | | |
+| **gpt-oss 20B fast waits**, after 10 seconds another program takes 3 GB, then comes a question | 3.8.1 | 5.2 (4.3 to 5.4) | 0.7 (0.7 to 1.0) | 51 (49 to 53) | 3.8 (3.5 to 3.9) |
+| | 3.8.2 | **0.9** (0.8 to 1.0) | 1.4 (1.3 to 1.4) | 42 (40 to 44) | 5.0 (4.6 to 5.1) |
+| **gpt-oss 20B fast is closed and opened again**, 2 seconds later comes a question | 3.8.1 | 0 | 0.5 (0.4 to 0.5) | 56 (55 to 58) | 3.1 (3.0 to 3.3) |
+| | 3.8.2 | 0.7 (0.2 to 1.1) | 1.3 | 50 (46 to 54) | 4.3 (4.1 to 4.5) |
+
+* Two things are new in 3.8.2: a model that was closed leaves the memory at once, and one that waits for the next question gives memory back at the first sign that others need it ([how](large.md#experts-on-demand)).
+* The last two cases show what this costs. Whoever needs a lot of memory for something else, or closes the app and opens it again, waits about a second longer for the next answer, as part of the experts has to be read again.
+
+## Beside a busy program
+
+How fast is an answer while you use the computer? `bench/beside.py` asks five questions through the page of the open app, 160 tokens for each answer. Beside it works a program that behaves like a browser: it has twelve tabs of 100 MB, goes to
+another one every two seconds, mostly one of three, and draws 60 times a second. MacBook Air M4 with 16 GB, on battery, a real browser was open, too. The versions took turns,
+three rounds with gpt-oss and two with Qwen4 ([mac-beside-v3.8.3.jsonl](../results/raw/mac-beside-v3.8.3.jsonl), which is what version 4.0 was called then). Medians of all answers, with their range:
+
+| | version | tokens per second | first token, s | read per token, MB | an answer of 160 tokens, s |
+| --- | --- | --- | --- | --- | --- |
+| **gpt-oss 20B fast** | 3.8.2 | 18 (6 to 30) | 1.6 | 96 | 10.1 |
+| | 4.0 | **26** (13 to 40) | 1.2 | 54 | 7.5 |
+| **Qwen4 35B** | 3.8.2 | 20 (14 to 26) | 1.8 | 100 | 9.8 |
+| | 4.0 | **33** (24 to 45) | 1.5 | 43 | 6.3 |
+
+* Version 3.8.2 gave back an eighth of its memory, 1.2 GB, as soon as 0.3 GB of the other programs had been unpacked, and took it again after ten seconds to ten minutes. Now it gives back only what is
+  missing, and takes free memory at once ([how](large.md#experts-on-demand)).
+* The other program feels a bit more of the model than before. A tab that macOS had packed took 26 ms at most, and with 3.8.2 20 ms. Of 17,300 pictures drawn beside 4.0 six came more than 8 ms late,
+  the worst one 33 ms. Beside 3.8.2 it was one of 17,200, 72 ms late.
+* If the computer does nothing else, both models are faster ([gpt-oss](#a-lighter-file), [Qwen4](#qwen4-35b)).
+
+## Small models
+
+Measured on December 23, 2026 with nothing else running. The weight files are those of `tools/make.sh`, and `bench/tables.py` turns the raw results into these tables.
+
+### Whole answers
+
+Eight questions, answers of up to 150 tokens with the usual sampling (temperature 0.2), a new process for each answer
+(`bench/answers.py`). All variants of a table wrote the same texts. *Peak* is the largest memory of the process as macOS counts it,
+including the code, the tokenizer and all buffers, for the worst of the eight answers.
+
+|  | limit | tokens per pass | tokens per second | peak, MB | read per 1,000 tokens, GB | processor cores per token, mJ |
+| --- | --- | --- | --- | --- | --- | --- |
+| compact-135m | smallest | 1.81 | 54.0 (23.9 to 71.0) | 6.6 | 38.6 | 95.1 |
+| compact-135m without the table | smallest | 1.18 | 34.6 (30.1 to 48.9) | 6.5 | 58.7 | 108.3 |
+| compact-135m | 20 MB | 1.83 | 59.9 (52.3 to 90.4) | 12.8 | 35.7 | 92.9 |
+| compact-135m | 30 MB | 1.82 | 77.3 (55.7 to 99.4) | 22.7 | 30.5 | 91.3 |
+| compact-135m | 50 MB | 1.83 | 115 (92 to 158) | 42.7 | 19.4 | 87.9 |
+| compact-135m-fast | none | 1.39 | 770 (701 to 827) | 6.9 | 0.0 | 27.7 |
+| exact-135m | smallest | 1.66 | 38.0 (27.6 to 43.2) | 9.0 | 59.0 | 101.5 |
+| exact-135m-fast | none | 1.39 | 703 (606 to 845) | 10.6 | 0.0 | 26.7 |
+| compact-360m | smallest | 1.87 | 21.6 (13.8 to 40.7) | 7.9 | 106.9 | 228.8 |
+| compact-360m without the table | smallest | 1.28 | 12.2 (9.9 to 37.8) | 7.9 | 155.6 | 253.6 |
+| compact-360m with the draft model compact-135m | smallest | 2.16 | 18.2 (12.7 to 36.9) | 12.9 | 115.4 | 236.0 |
+| compact-360m-fast | none | 1.50 | 351 (288 to 684) | 9.7 | 0.0 | 60.8 |
+| exact-360m | smallest | 1.60 | 14.1 (12.0 to 23.0) | 10.8 | 150.9 | 248.1 |
+| exact-360m-fast | none | 1.38 | 338 (294 to 399) | 14.4 | 0.0 | 58.5 |
+
+* "Smallest" is `--memory 1`: the program takes as much as it needs and not more. The weights then come from the disk in every pass, at
+  2.3 GB per second. The files were not in the cache of the system, which the measurement checks before every run.
+* The disk decides the speed with a limit, and it varies: it read copies of the same files at 3.3 GB per second when they had just
+  been written. A pass then takes about a quarter less time.
+* Without a limit the file is mapped. Its pages belong to the cache of the system and are not in these numbers: add the size of the file
+  to see what the computer has in memory. The system takes them back when another program needs memory.
+* The energy is what macOS counts for the processor cores of the process. The disk, the memory chips and other units are not in it.
+* The draft model saves passes of the large model, but it is not faster here: both share the limit, and the draft model reads its own
+  weights for every token that it writes. It is meant for models that are much larger than their draft.
+
+### One prompt, one token
+
+Every run is a new process (`bench/program.py`, five rounds, all configurations in turns, the number of threads that the program
+chooses): it opens the file, reads a prompt of 1,024 tokens and then writes single tokens, without guessing. *Afterwards* is the
+memory that it still holds at the end, with the conversation.
+
+| file | limit | threads | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| compact-135m (v1.1.0) | smallest | 4 | 9.1 | 5.5 | 289 (285 to 309) | 30.21 (30.09 to 31.22) | 34.30 (33.90 to 86.76) |
+| compact-135m-fast (v1.1.0) | none | 8 | 26.9 | 11.8 | 101 (101 to 102) | 1.38 (1.34 to 1.40) | 1.78 (1.73 to 1.90) |
+| exact-135m (v1.1.0) | smallest | 4 | 11.5 | 7.5 | 443 (428 to 460) | 41.17 (40.90 to 41.80) | 50.55 (50.23 to 57.24) |
+| exact-135m-fast (v1.1.0) | none | 8 | 42.3 | 27.0 | 100 (98 to 101) | 1.57 (1.54 to 1.58) | 2.27 (2.23 to 2.49) |
+| compact-360m (v1.1.0) | smallest | 4 | 11.6 | 6.4 | 768 (745 to 800) | 83.65 (83.09 to 90.11) | 93.08 (92.26 to 98.90) |
+| compact-360m-fast (v1.1.0) | none | 8 | 42.6 | 18.7 | 234 (232 to 234) | 3.26 (3.24 to 3.35) | 3.84 (3.80 to 3.94) |
+| exact-360m (v1.1.0) | smallest | 4 | 14.6 | 9.3 | 1002 (973 to 1088) | 103.87 (102.40 to 189.23) | 118.47 (117.57 to 125.86) |
+| exact-360m-fast (v1.1.0) | none | 8 | 67.0 | 44.9 | 226 (225 to 233) | 3.38 (3.33 to 3.47) | 4.71 (4.68 to 4.81) |
+
+Version 2.2 against 2.1 in turns, three rounds, the next token after 32 in ms ([small-v2.2.0.jsonl](../results/raw/small-v2.2.0.jsonl)):
+
+| file | 1 thread | 4 threads | 8 threads |
+| --- | --- | --- | --- |
+| compact-135m-fast | 4.87 to 3.85 | 1.87 to 1.77 | 1.34 to 1.28 |
+| compact-360m-fast | 12.78 to 10.00 | 4.28 to 3.93 | 3.25 to 2.91 |
+| exact-135m-fast | 2.41 to 2.41 | 1.75 to 1.74 | 1.47 to 1.47 |
+
+Fewer threads need less memory, and more memory for weights gives more speed. With the small compact 135M file:
+
+| file | limit | threads | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| compact-135m (v1.1.0) | smallest | 1 | 6.8 | 5.0 | 600 (597 to 600) | 32.15 (32.01 to 32.92) | 35.90 (35.28 to 38.96) |
+| compact-135m (v1.1.0) | smallest | 2 | 7.6 | 5.2 | 357 (352 to 361) | 30.30 (30.27 to 84.70) | 34.36 (34.10 to 34.41) |
+| compact-135m (v1.1.0) | 20 MB | 4 | 16.9 | 11.7 | 193 (189 to 199) | 27.58 (27.46 to 27.75) | 30.76 (30.25 to 30.95) |
+| compact-135m (v1.1.0) | 30 MB | 4 | 26.9 | 21.7 | 185 (184 to 187) | 23.37 (23.24 to 23.43) | 26.39 (26.16 to 28.14) |
+| compact-135m (v1.1.0) | 50 MB | 4 | 46.9 | 41.7 | 173 (172 to 175) | 15.73 (15.65 to 16.33) | 18.87 (18.62 to 20.07) |
+
+And without a limit, by the number of threads:
+
+| file | limit | threads | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| compact-135m-fast (v1.1.0) | none | 1 | 21.1 | 10.8 | 340 (338 to 341) | 4.86 (4.78 to 4.86) | 5.63 (5.51 to 5.65) |
+| compact-135m-fast (v1.1.0) | none | 2 | 22.1 | 11.0 | 177 (177 to 180) | 2.74 (2.73 to 2.75) | 3.29 (3.28 to 3.29) |
+| compact-135m-fast (v1.1.0) | none | 4 | 23.7 | 11.3 | 132 (122 to 142) | 2.09 (2.07 to 2.13) | 2.61 (2.25 to 2.66) |
+| compact-135m-fast (v1.1.0) | none | 6 | 25.3 | 11.5 | 107 (106 to 110) | 1.47 (1.45 to 1.49) | 1.88 (1.83 to 1.98) |
+| compact-135m-fast (v1.1.0) | none | 8 | 26.9 | 11.8 | 99 (99 to 100) | 1.34 (1.31 to 1.35) | 1.70 (1.69 to 1.77) |
+| compact-135m-fast (v1.1.0) | none | 10 | 28.4 | 12.0 | 99 (98 to 99) | 1.17 (1.16 to 1.17) | 1.53 (1.53 to 1.54) |
+
+Without a limit the program takes eight threads on this computer and leaves two cores to other programs. With a limit it takes four,
+because then the disk decides. The single tokens of these tables follow directly after the prompt. For about 0.2 s macOS then still
+spreads the threads that have used the matrix unit over fast and slow cores, which makes a few threads slower than they are later.
+
+### Several conversations
+
+One pass over the weights with one token for each conversation (`bench/engine.py`), 128 tokens in each:
+
+| file | limit | threads |  | ms |
+| --- | --- | --- | --- | --- |
+| compact-135m-fast | none | automatic | one token for each of 2 sessions | 1.55 (1.46 to 1.99) |
+| compact-135m-fast | none | automatic | one token for each of 4 sessions | 2.04 (1.90 to 2.33) |
+| compact-135m-fast | none | automatic | one token for each of 8 sessions | 3.00 (2.83 to 3.29) |
+| compact-135m-fast | none | automatic | one token for each of 16 sessions | 4.84 (4.64 to 5.22) |
+| compact-135m-fast | none | automatic | one token for each of 32 sessions | 7.00 (6.68 to 7.71) |
+| exact-135m-fast | none | automatic | one token for each of 2 sessions | 2.15 (1.92 to 2.33) |
+| exact-135m-fast | none | automatic | one token for each of 4 sessions | 2.15 (2.04 to 2.40) |
+| exact-135m-fast | none | automatic | one token for each of 8 sessions | 3.35 (3.24 to 3.67) |
+| exact-135m-fast | none | automatic | one token for each of 16 sessions | 5.30 (5.04 to 5.62) |
+| exact-135m-fast | none | automatic | one token for each of 32 sessions | 9.44 (9.13 to 9.81) |
+
+### Compared with llama.cpp
+
+The same tokens in `llama-server` of llama.cpp (`bench/llama.py`), build 10434 from Ollama 0.32.14: a prompt of 1,024 tokens and
+single tokens after it, with a new process for every run. The models are the public Q8_0 file and files that llama.cpp made from
+it.
+
+| file | limit | options | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Q8_0 | none | -ngl 0 -t 4 -c 2048 -np 1 | 284.4 | 248.9 | 1334 (1307 to 1337) | 2.48 (2.46 to 2.48) | 4.09 (4.05 to 4.23) |
+| Q4_K_M | none | -ngl 0 -t 4 -c 2048 -np 1 | 197.4 | 161.5 | 1229 (1208 to 1283) | 2.25 (2.24 to 2.27) | 3.81 (3.81 to 3.83) |
+| Q4_0 | none | -ngl 0 -t 4 -c 2048 -np 1 | 231.2 | 195.7 | 1113 (1110 to 1127) | 1.76 (1.75 to 1.77) | 3.31 (3.29 to 3.34) |
+| Q4_0 small buffers | none | -ngl 0 -t 4 -c 2048 -np 1 --cache-ram 0 -ub 64 -b 64 -ctk q8_0 -ctv q8_0 --no-warmup | 194.2 | 158.4 | 964 (962 to 970) | 1.80 (1.79 to 1.86) | 3.75 (3.74 to 3.77) |
+| Q8_0 GPU | none | -ngl 99 -c 2048 -np 1 | 135.3 | 135.3 | 151 (149 to 164) | 4.86 (4.68 to 6.21) | 3.64 (3.61 to 3.65) |
+| Q8_0 8 threads | none | -ngl 0 -t 8 -c 2048 -np 1 | 284.6 | 265.6 | 981 (981 to 981) | 2.38 (2.32 to 2.40) | 4.71 (4.56 to 4.71) |
+| Q4_0 8 threads | none | -ngl 0 -t 8 -c 2048 -np 1 | 232.0 | 212.9 | 871 (868 to 880) | 1.89 (1.75 to 1.94) | 4.23 (4.21 to 4.40) |
+| Q4_K_M 8 threads | none | -ngl 0 -t 8 -c 2048 -np 1 | 197.5 | 178.1 | 1268 (1252 to 1274) | 2.31 (2.29 to 2.36) | 4.50 (4.46 to 4.53) |
+
+* The pages of the mapped weight file are not in these numbers, the same as for ZeroDRAM without a limit. On the processor llama.cpp
+  also makes its own copy of the weights in another order, which is.
+* Eight threads instead of four make llama.cpp faster for the prompt with two of the three files, and slower for single tokens in a
+  long conversation with all of them. ZeroDRAM takes eight, and its times with four are in the table above.
+* Prompts depend on the build. An older one (b5046) that uses Apple's Accelerate library for them, measured with its own `llama-bench`
+  and four threads: 469 ms for the prompt and 2.5 ms for a token with Q8_0 and 508 ms for the prompt and 1.9 ms for a token with Q4_0.
+* llama.cpp runs far more models on far more computers. This says how the two do with one small model on one computer.
+
+### Quality of the compact files
+
+How far the predictions are from those of the original model (`bench/quality.py`). *Divergence* is the Kullback–Leibler divergence
+per token, in nats. *Loss* is how much worse the real next token is predicted, in nats. *Same best token* counts how often both prefer
+the same token. ± is the standard error over the texts.
+
+| text | file | MB | divergence from the original | loss above the original | same best token |
+| --- | --- | --- | --- | --- | --- |
+| books | exact-135m | 94.6 | 0.0663 ± 0.0008 | +0.0575 ± 0.0019 | 83.1% |
+| books | compact-135m | 66.8 | 0.0485 ± 0.0012 | +0.0408 ± 0.0023 | 87.2% |
+| books | llama.cpp Q8_0 | 144.8 | 0.0000 ± 0.0000 | +0.0000 ± 0.0000 | 99.9% |
+| books | llama.cpp Q6_K | 138.4 | 0.0039 ± 0.0001 | +0.0038 ± 0.0006 | 95.9% |
+| books | llama.cpp Q5_K_M | 112.1 | 0.0312 ± 0.0004 | +0.0283 ± 0.0012 | 88.6% |
+| books | llama.cpp Q4_K_M | 105.5 | 0.0541 ± 0.0009 | +0.0406 ± 0.0018 | 85.6% |
+| books | llama.cpp IQ4_XS | 91.3 | 0.1527 ± 0.0019 | +0.1269 ± 0.0029 | 76.4% |
+| books | llama.cpp Q4_0 | 91.7 | 0.2293 ± 0.0029 | +0.2033 ± 0.0046 | 72.3% |
+| books | llama.cpp Q3_K_M | 93.5 | 0.1439 ± 0.0015 | +0.1245 ± 0.0027 | 77.0% |
+| books | llama.cpp Q2_K | 88.2 | 0.2828 ± 0.0046 | +0.2473 ± 0.0054 | 68.4% |
+| books | exact-360m | 230.7 | 0.0191 ± 0.0003 | +0.0152 ± 0.0011 | 93.8% |
+| books | compact-360m | 190.9 | 0.0301 ± 0.0009 | +0.0287 ± 0.0016 | 90.1% |
+| languages | exact-135m | 94.6 | 0.1033 ± 0.0028 | +0.0847 ± 0.0042 | 79.8% |
+| languages | compact-135m | 66.8 | 0.0930 ± 0.0052 | +0.0686 ± 0.0049 | 82.5% |
+| languages | llama.cpp Q8_0 | 144.8 | 0.0000 ± 0.0000 | +0.0000 ± 0.0000 | 99.9% |
+| languages | llama.cpp Q6_K | 138.4 | 0.0079 ± 0.0003 | +0.0064 ± 0.0010 | 93.9% |
+| languages | llama.cpp Q5_K_M | 112.1 | 0.0497 ± 0.0016 | +0.0419 ± 0.0030 | 86.1% |
+| languages | llama.cpp Q4_K_M | 105.5 | 0.0746 ± 0.0021 | +0.0547 ± 0.0036 | 82.8% |
+| languages | llama.cpp IQ4_XS | 91.3 | 0.2407 ± 0.0080 | +0.1972 ± 0.0081 | 71.1% |
+| languages | llama.cpp Q4_0 | 91.7 | 0.3559 ± 0.0096 | +0.3107 ± 0.0088 | 65.1% |
+| languages | llama.cpp Q3_K_M | 93.5 | 0.2307 ± 0.0075 | +0.1993 ± 0.0068 | 71.0% |
+| languages | llama.cpp Q2_K | 88.2 | 0.4626 ± 0.0145 | +0.3723 ± 0.0126 | 60.5% |
+| languages | exact-360m | 230.7 | 0.0269 ± 0.0009 | +0.0179 ± 0.0017 | 91.9% |
+| languages | compact-360m | 190.9 | 0.0610 ± 0.0035 | +0.0459 ± 0.0030 | 86.2% |
+| chats | exact-135m | 94.6 | 0.0555 ± 0.0018 | +0.0662 ± 0.0025 | 88.6% |
+| chats | compact-135m | 66.8 | 0.0525 ± 0.0019 | +0.0568 ± 0.0026 | 89.5% |
+| chats | llama.cpp Q8_0 | 144.8 | 0.0000 ± 0.0000 | +0.0000 ± 0.0000 | 100.0% |
+| chats | llama.cpp Q6_K | 138.4 | 0.0039 ± 0.0001 | +0.0044 ± 0.0006 | 96.9% |
+| chats | llama.cpp Q5_K_M | 112.1 | 0.0308 ± 0.0008 | +0.0309 ± 0.0017 | 91.6% |
+| chats | llama.cpp Q4_K_M | 105.5 | 0.0508 ± 0.0014 | +0.0630 ± 0.0028 | 89.3% |
+| chats | llama.cpp IQ4_XS | 91.3 | 0.1486 ± 0.0040 | +0.1530 ± 0.0053 | 82.5% |
+| chats | llama.cpp Q4_0 | 91.7 | 0.2093 ± 0.0065 | +0.2249 ± 0.0072 | 79.3% |
+| chats | llama.cpp Q3_K_M | 93.5 | 0.1354 ± 0.0034 | +0.1394 ± 0.0054 | 83.0% |
+| chats | llama.cpp Q2_K | 88.2 | 0.2664 ± 0.0079 | +0.3105 ± 0.0102 | 76.7% |
+| chats | exact-360m | 230.7 | 0.0083 ± 0.0004 | +0.0084 ± 0.0008 | 95.8% |
+| chats | compact-360m | 190.9 | 0.0304 ± 0.0012 | +0.0361 ± 0.0020 | 92.4% |
+
+The texts were not used for the calibration: 48 parts of four books (Austen, Melville, Carroll, Chesterton), the Universal Declaration of
+Human Rights in 13 languages, and 64 chats that the original model wrote.
+
+* The reference for 135M is its public 8-bit GGUF file with floating point activations. It is the closest to the original that we had
+  here. llama.cpp gives the same predictions for this file: its row Q8_0 is a check of the whole measurement.
+* The other GGUF types were made by llama.cpp from that file, with its usual settings and without an importance matrix, and
+  evaluated by llama.cpp itself (`bench/gguf.py`). Its K types need rows of 256 numbers, which this small model does not have, so
+  llama.cpp takes a larger type for most of its matrices. For larger models its files are smaller in proportion.
+* The reference for 360M is the INT8 export with floating point activations, so the numbers for 360M say what our compressor adds
+  to the errors of that export.
+* The compact 135M file is closer to the original than the INT8 export on all three kinds of text and by all three measures. The
+  differences in divergence are 0.018 ± 0.001 on books, 0.010 ± 0.004 on languages and 0.003 ± 0.001 on chats.
+* All chats start with the same system text. A beginning that several texts share counts only once. Otherwise the way the numbers
+  happen to round in its 24 tokens would move the average of all chats, by up to 0.006 for the loss.
+* This says nothing about whether the answers are true. A model of this size is often wrong, in every format.
+
+### Compared with earlier versions
+
+The same Python process with either library: memory beyond the interpreter, a prompt of 1,024 tokens, and the median time for a
+token with its selection. Version 0.9.7 mapped nothing and had no limit. Exact files choose the same tokens in both.
+
+| version | file | size, MB | threads | peak, MB | afterwards, MB | prompt, ms | token, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.9.7 | INT8 135M | 138.3 | 4 | 66.1 | 66.1 | 134 (127 to 141) | 3.70 (3.64 to 3.73) |
+| 1.1.0 | exact-135m-fast | 111.7 | 4 | 35.5 | 23.7 | 134 (125 to 139) | 2.93 (2.77 to 3.00) |
+| 1.1.0 | exact-135m-fast | 111.7 | automatic | 39.3 | 24.2 | 107 (106 to 109) | 2.25 (2.24 to 2.35) |
+| 1.1.0 | compact-135m-fast | 83.1 | automatic | 25.1 | 10.0 | 104 (104 to 104) | 1.76 (1.75 to 1.77) |
+| 0.9.7 | INT8 360M | 366.2 | 4 | 114.2 | 114.2 | 314 (314 to 317) | 7.69 (7.59 to 7.76) |
+| 1.1.0 | exact-360m-fast | 275.1 | 4 | 58.6 | 40.5 | 327 (322 to 330) | 5.82 (5.79 to 5.86) |
+| 1.1.0 | exact-360m-fast | 275.1 | automatic | 62.9 | 41.2 | 242 (241 to 244) | 4.68 (4.67 to 4.70) |
+| 1.1.0 | compact-360m-fast | 234.9 | automatic | 40.8 | 16.9 | 240 (239 to 244) | 3.92 (3.89 to 4.01) |
+
+### A model with 1.7 billion parameters
+
+`bench/shape.py` makes a file with the shape of SmolLM2-1.7B out of weights that mean nothing (861 MB). It shows how memory and
+time grow, not whether the model would work.
+
+| file | limit | threads | peak, MB | afterwards, MB | prompt of 1,024 tokens, ms | next token after 32, ms | after 1,024, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| shape-1.7b (v1.1.0) | smallest | 4 | 24.1 | 13.2 | 3296 (3290 to 3337) | 381.99 (380.15 to 387.76) | 407.16 (405.98 to 411.31) |
+| shape-1.7b (v1.1.0) | 500 MB | 4 | 491.3 | 473.3 | 1392 (1391 to 1406) | 201.49 (200.33 to 202.33) | 222.03 (220.73 to 223.83) |
 
 ## Exactness
 
@@ -981,6 +1181,10 @@ What was checked for this version, beyond the tests of the repository:
 * All tests of the repository with a build that uses only the portable code paths, on macOS, and all of them on Linux with Clang
   and with GCC. Those of the program and the server ran on Linux with the checks of the compiler, too.
 
+* **An error that came and went.** While the version for Windows was made, a test failed there now and then, and passed when it was repeated. The engine took each page of memory at its first use, in the middle of a calculation, through a handler for such faults. On
+  processors of Intel on which Windows had switched on the matrix unit (AMX) a result then sometimes had other bits. Now the engine asks for its memory before it uses it. On the same two machines, in turn, 32 of 45 runs of the test were wrong before, and none of
+  90 after the change. On processors of AMD none of 97 was wrong before, either. No version with this error was ever published.
+
 `bench/bits.py` prints a digest of the results of a file for a prompt of 600 tokens and 40 more. It is the same for both storages,
 for every option and on every computer:
 
@@ -993,7 +1197,6 @@ for every option and on every computer:
 
 ## What is missing
 
-* Other computers. The speed on Linux is that of a virtual machine that shares its processor with others, and no comparison with
-  llama.cpp was made there.
+* Other computers. The numbers for Windows and Linux are those of virtual machines that share their processor with others.
 * The traffic of the memory and the energy of the disk. macOS gives no counters for them to normal programs.
 * The compact 360M file from the original weights, and a real 1.7B model.

@@ -81,6 +81,7 @@ enum Ways : uint16_t {
     // MuseFile::scale. A number for every expert is added to its sigmoid before the best ones are taken; these follow the widths of the
     // layer, in FP32. And one more expert, the last one of a layer, is used by every token with a share of 1.
     SIGMOIDS = 128,
+    FOREIGN = 256, // never in a file: the weights are those of another program, see guest.hpp
 };
 constexpr float STEEP = 1.702f, BOUND = 7;
 
@@ -202,6 +203,18 @@ struct ExpertFile {
     float usual() const { return often() ? std::exp2(float(often() - 16383) / 1024) : 0; }
 };
 
+// The experts of files that have the parts of each in different places, see guest.hpp. In memory they follow each other.
+struct Slices {
+    static constexpr size_t EACH = 3;
+    struct One { // whole pages
+        int file;
+        uint32_t bytes;
+        int64_t from;
+    };
+    std::vector<One> part; // [experts][EACH]
+    std::vector<int> file;
+};
+
 // An expert starts with this. The means of its hidden units follow (float16), then the places of the panels of its two
 // matrices (uint32, in units of 16 bytes from the start of the expert), and the panels.
 struct ExpertHead {
@@ -237,8 +250,12 @@ struct Part {
     int first, last, piece;
 };
 
+struct Strips;
+struct Guest;
+
 struct Matrix {
     Tree t;
+    const Strips* strips = nullptr; // of a guest: these are the weights, and t has only the shape
     std::vector<Part> part;
     int64_t end = 0; // of its last panel
     int lead = 0;    // bytes of the numbers before every panel
@@ -362,8 +379,11 @@ struct Expert {
 };
 
 constexpr int CHUNKS = 8 * R; // most rows that are multiplied with a panel in one go
+// Most rows of a prompt in one pass, fewer with a memory limit. This bounds the workspace and cannot change a result.
+constexpr int SEGMENT = 1024;
+int crew(); // threads for a pass, if the caller has no wish
 
-// Scratch of one thread. Pages are touched only as far as a call needs them.
+// Scratch of one thread, for conversations of up to so many positions. Pages are touched only as far as a call needs them.
 struct Arena {
     Map raw;
     uint8_t *codes, *packed, *pick;
@@ -377,7 +397,8 @@ struct Arena {
     alignas(16) int32_t sum[R];
     uint16_t* list;
     int two = 0;
-    explicit Arena(const Header&);
+    alignas(16) float unit[R]; // of these columns, if they are weights of another program, see Crowd
+    Arena(const Header&, int64_t positions);
 
     void unfold(const Tree& t, int p) { two = tree_unfold(t, p, panel, sum, list, second); }
 
@@ -405,12 +426,18 @@ struct Scratch {
     size_t lent = 0;  // so much of it comes from the experts
     std::unique_ptr<Errands> errands; // rows of the table of n-grams that are on their way
     Scratch(const Header&, int threads);
+    void reach(int64_t positions); // before a pass: so long is the longest conversation
+
+private:
+    const Header& h;
+    int64_t positions = 0; // that the arenas have room for
 };
 } // namespace zd
 
 namespace zd {
 class Bridge;
 class Eye;
+class Apprentice;
 class Sieve;
 struct Narrow;
 class Flare;
@@ -464,6 +491,8 @@ struct zd_model {
     zd::Matrix first{}; // large models: the token table of the input, if it is another one. It stays in the file
     zd::Index seat;
     int hd = zd::HD;                  // dimensions of a head
+    std::unique_ptr<zd::Guest> guest; // the file is one of another program
+    float sharp = 1;                  // the scores of the attention are larger by this factor
     std::unique_ptr<zd::Aide> aide;   // some of the experts, on a GPU
     std::unique_ptr<zd::Store> store; // the experts
     zd::Purse purse;                  // with a memory limit: what conversations and long texts can use
@@ -471,6 +500,14 @@ struct zd_model {
     zd::Gallery gallery;              // what somebody has shown to it
     std::shared_ptr<const zd::Eye> eye; // null: it is blind
     std::shared_ptr<const zd::Sieve> sieve; // finds likely words quickly, or null
+    std::unique_ptr<zd::Apprentice> apprentice; // makes one while the model writes, see sift.hpp, or null
+    // Uses this one from now on. lend: its memory comes from the experts. False: they do not have so much. Called under the lease of a pass.
+    bool adopt(std::shared_ptr<const zd::Sieve>, bool lend);
+    bool quick() { // has it one?
+        std::lock_guard<std::mutex> g(lock);
+        return sieve != nullptr;
+    }
+    void look(bool all); // a guest: see there
     std::shared_ptr<const zd::Sieve> broad; // a scout: that of its model, and the part of it for its own words
     std::shared_ptr<const zd::Narrow> narrow;
     std::shared_ptr<const zd::Flare> flare; // guesses several words at once, or null
@@ -512,6 +549,7 @@ struct zd_model {
     std::vector<size_t> place, widths;
     size_t most = 0, usual = 0;
 
+    void arrange(); // from the widths
     size_t width(int layer) const { return widths[size_t(layer)]; }
     // So many bytes does a conversation of so many tokens have in memory, if it is not in a file.
     size_t kept(size_t tokens) const;
@@ -585,6 +623,7 @@ struct zd_model {
     void stretch(int64_t positions);
     // graphics: a GPU will compute. If it has all weights, files of kind 2, only experts stay in memory.
     void open(const char* path, int64_t memory, bool graphics = false);
+    void visit(const char* path, int64_t memory); // the same for the files of other programs, see guest.hpp
     // Compares the memory of the whole program, as the system counts it, with the limit. The experts give what is too much, for
     // example for the heap of the system's libraries. Not during a pass.
     void level();

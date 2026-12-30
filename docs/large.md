@@ -53,7 +53,7 @@ What is left is a buffer for experts.
   experts that are used least. Only when these have the least that they can work with, the rest of a conversation goes to the
   encrypted temporary file, as always with small models. DeepSeek V4 and Qwen4 change their states with every token, so they keep them
   in memory. There is always room for one conversation of 8,192 tokens, and longer ones or more of them take it from the experts. So a small
-  limit also decides how long a conversation can be: with Qwen4 12,384 tokens with 2 GB, 52,576 with 2.5, and all 65,536 with 3. The
+  limit also decides how long a conversation can be: with Qwen4 28,640 tokens with 2 GB, 483,296 with 3, and a million from 4 GB on. The
   server keeps the states of conversations that wait for the next question, too, but in no more than an eighth of this memory.
 * **Long prompts borrow.** A pass with thousands of tokens needs up to 180 MB for their numbers, a pass with a single one nearly
   nothing. So this part of the limit holds experts, too. A long prompt gets it at once, and gives it back with the first new token.
@@ -66,11 +66,18 @@ What is left is a buffer for experts.
 * **A program that reads large files does not push the experts out.** macOS makes room for a backup or a download with pages that nobody
   has used for a second or two, and most experts are used less often. So the engine asks the system to hold them while it works. Next to
   a program that read 2 GB per second, Qwen3-30B-A3B with a limit of 8 GB wrote 16 to 31 tokens per second, and version 2.1 wrote 2.2 to 2.4.
-* **A program that needs memory gets it.** If macOS says that memory is short, the engine first holds only half as many experts, so
-  that the system can take the others, and then gives back an eighth of the buffer per second until that is enough. It takes the memory
-  again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs come back. Half a minute after the last
-  answer it does not hold any. On Linux the sign is that memory of the program was moved to the disk: then the buffer gives back four
-  times as much.
+* **A program that needs memory gets it, and no more than that.** On a Mac the engine looks ten times a second how much memory is free, how much the other
+  programs had to unpack, and how much its own passes had to read. What is free it takes at once, up to its limit. If nothing is free, it weighs: a byte that another
+  program has to unpack counts as much as four that a pass reads. When the passes need more, the buffer grows a bit, and macOS packs what the other programs have
+  not used for long. When the others need more, they get what is missing. And it holds only so many experts that macOS has no reason to warn all programs, which
+  it does as soon as what is packed takes more memory than all that it could still take. Half a minute after the last answer it holds none.
+  [What that brings](results.md#beside-a-busy-program).
+* **On Linux and Windows the limit follows what is free,** if nobody gives one. Half of the memory of the computer belongs to the engine. What is beyond that, up to seven eighths, it takes only while nobody else needs it. Ten times a second
+  it looks how much the system could give to a new program without writing to the disk, leaves a reserve of 0.4 to 2 GB, and lets go of what is missing. On Linux the limits of a container count as well. Before version 4 it kept
+  seven eighths for itself. With 8 GB that was too much: the system took its pages away, and it brought them back. gpt-oss 20B fast then wrote 1.2 tokens per second, and now 9 to 10 ([measured](results.md#windows-and-linux)).
+* **If macOS warns all the same**, the engine first holds only half as many experts, so that the system can take the others, and then gives back an eighth of
+  the buffer per second until that is enough. It takes the memory again when nobody uses it, or in small steps after ten quiet seconds, and later if the signs
+  come back. On Linux the sign is that memory of the program was moved to the disk: then the buffer gives back four times as much.
 * **Between two answers the others come first.** When a program needs memory, macOS does not simply take the old pages of files. It also packs memory of
   other programs, which they have to unpack later: for a program that took 3 GB while the engine was waiting, it packed 5 GB. So three seconds after an answer the engine
   begins to look four times a second whether the system packs something, and if so, gives back four times as much, at most half of the buffer. Now it is 1 GB. The next answer takes the memory again.
@@ -109,10 +116,8 @@ time, even with a temperature of 0. That is why the option is off unless somebod
 Without `--memory`, a file that is larger than half of the memory of the computer gets a limit of that half. (A model without experts needs all of its
 weights for every token, so it gets one only if it has more than seven tenths.) `--memory 0` maps the file
 and leaves everything to the system. On a Mac a file with experts that has at most 70 percent of the size of the memory, such as gpt-oss-20b with
-16 GB, also uses memory that is free: up to another quarter, always less than half of what is free at the moment, and nothing if less than a sixteenth of the
-memory is free. These are pages of the weight file that the system can take at any time, and at the first sign that another program needs memory the
-engine gives all of them back. With 0.4 GB more a word of gpt-oss-20b had to read 2.3 experts from the disk instead of 3.1. When the engine took more than that,
-the system began to pack the memory of the other programs, which makes a computer slow. So it does not.
+16 GB, may take up to another quarter, by the rule above: at once if it is free, and otherwise only while the passes need it more than the other programs do. With
+0.4 GB more a word of gpt-oss-20b had to read 2.3 experts from the disk instead of 3.1.
 
 ## Lighter copies
 
@@ -250,7 +255,7 @@ rounded here was rounded before.
   for each group finds. A conversation takes 11 KB per token, a quarter of what Qwen3-30B-A3B needs, and only 0.5 of them have to be in memory:
   [the rest can lie in a file](architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page). It can have 1,048,576 tokens, as many as the
   original. The files say 65,536, because that was the longest when they were made; the program computes the missing positions from the ones that they have.
-* **A table knows about the last two and three tokens.** It has 160 million rows and more than half of all weights, but a token needs only 16
+* **A table knows about the last two and three tokens.** It has 160 million rows, 20 billion numbers besides the 35 billion weights, but a token needs only 16
   rows. They are read from the disk as soon as the token is known, while the first layers work.
 * **The layer that guesses** the next token is a file of its own with 240 MB. The original has 1.7 GB for it and uses the table of the model with all 248,320 tokens. The file has
   65,536 of them. The model's own answers chose them: every token counts that was among its best 64 anywhere. Of what it writes about other subjects they cover 98% in programs, 96% in English and

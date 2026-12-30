@@ -1,8 +1,11 @@
 // The forward pass, opening of weight files, sessions, and the C interface.
+#include "cache.hpp"
 #include "eye.hpp"
+#include "guest.hpp"
 #include "deep.hpp"
 #include "dive.hpp"
 #include "sieve.hpp"
+#include "sift.hpp"
 #include "sweep.hpp"
 #include "whole.hpp"
 #include "sha.hpp"
@@ -20,15 +23,6 @@ using namespace zd;
 
 namespace {
 thread_local std::string message;
-// Most rows of a prompt in one pass, fewer with a memory limit. This bounds the workspace and cannot change a result.
-constexpr int SEGMENT = 1024;
-
-// Threads for a pass, if the caller has no wish. Two cores stay free for other programs.
-int crew() {
-    // Two more where they cannot be in the way of other programs, see power.hpp.
-    return Power::works() ? std::clamp(int(std::thread::hardware_concurrency()), Power::front, Power::front + 2) : Power::front;
-}
-
 template <class Fn> int guard(Fn&& f) noexcept {
     try {
         f();
@@ -42,18 +36,24 @@ template <class Fn> int guard(Fn&& f) noexcept {
 }
 } // namespace
 
+// Two cores stay free for other programs.
+int zd::crew() {
+    // Two more where they cannot be in the way of other programs, see power.hpp.
+    return Power::works() ? std::clamp(int(std::thread::hardware_concurrency()), Power::front, Power::front + 2) : Power::front;
+}
+
 void zd::report(const char* s) noexcept {
     try {
         message = s;
     } catch (...) {}
 }
 
-Arena::Arena(const Header& h) {
+Arena::Arena(const Header& h, int64_t positions) {
     // The attention of kinds 3 and 4 needs nothing from here.
     const bool deep = h.kind >= 3;
     const size_t wide = deep ? 0 : size_t(h.head ? h.head : HD), D = size_t(h.dim),
                  K = deep ? size_t(GROUPS * 4) : std::max({D, size_t(h.hidden), size_t(h.heads) * wide}),
-                 P = deep ? size_t(R) : size_t(h.positions + 63) / 32 * 32, Q = h.kind ? 1 : size_t(h.heads / h.kv);
+                 P = deep ? size_t(R) : size_t(positions + 63) / 32 * 32, Q = h.kind ? 1 : size_t(h.heads / h.kv);
     size_t n = 0;
     auto take = [&](size_t b) {
         const size_t at = n;
@@ -61,7 +61,7 @@ Arena::Arena(const Header& h) {
         return at;
     };
     const size_t o[] = {take(R * std::max(K, P)), take(R * (std::max(D, P) + 64)), take(CHUNKS * K), take(R * K),
-                        take(R * K), take(h.kind ? 2 * P * (wide + 4) : size_t((CHUNK + R) * HD * 4)), take(FEW * K),
+                        take(R * K), take(h.kind ? 2 * P * (wide + (h.ways & FOREIGN ? 8 : 4)) : size_t((CHUNK + R) * HD * 4)), take(FEW * K),
                         take(std::max(2 * CHUNKS * R, 8 * R * R) * 4), take(FEW * K),
                         take(R * std::max(size_t(CHUNKS), D) * 4), take(Q * HD * R * 4), take(Q * R * P * 4),
                         take(Q * R * HD * 4), take(16 * (P + 32) * 4), take(K / 2),
@@ -69,7 +69,7 @@ Arena::Arena(const Header& h) {
                         // See prepare(): up to four rows with all heads, and in compact files, with up to two rows, the sums.
                         take(4 * size_t(h.kv) * (P * (4 * size_t(h.heads / h.kv) + 4) + 256) +
                              size_t(2 * h.kv * PARTS * 2 * ((h.heads / h.kv + 7) & ~7)) * wide * 4),
-                        take(h.experts ? CHUNKS * K : 0), take(h.experts ? CHUNKS * size_t(h.hidden) * 4 : 0),
+                        take(h.experts ? CHUNKS * (h.ways & FOREIGN ? Fed::bytes(K) : K) : 0), take(h.experts ? CHUNKS * size_t(h.hidden) * 4 : 0),
                         take(h.experts ? CHUNKS * D * 4 : 0)};
     raw = Map(n);
     uint8_t* p = raw.p;
@@ -98,12 +98,35 @@ Arena::Arena(const Header& h) {
     sent = f(19);
 }
 
-Scratch::Scratch(const Header& h, int threads) : pool(threads) {
-    for (int i = 0; i < threads; i++) arena.emplace_back(h);
+Scratch::Scratch(const Header& header, int threads) : pool(threads), h(header) { reach(1); }
+
+void Scratch::reach(int64_t to) {
+    if (to <= positions) return;
+    const int64_t all = std::max(to, std::min(h.positions, int64_t(std::bit_ceil(uint64_t(std::max<int64_t>(to, 2048))))));
+    positions = 0;
+    arena.clear(); // there are never both
+    for (int i = 0; i < pool.size(); i++) arena.emplace_back(h, all);
+    positions = all;
 }
 
 zd_model::zd_model() = default;
-zd_model::~zd_model() { shape = nullptr; } // the store has lent it memory
+zd_model::~zd_model() {
+    apprentice = nullptr; // it still uses this one
+    shape = nullptr;      // the store has lent it memory
+}
+bool zd_model::adopt(std::shared_ptr<const zd::Sieve> made, bool lend) {
+    if (guest) { // from now on the table of the results is needed only for exact choices
+        guest->loan.asked = -1e9;
+        look(false);
+    }
+    const int64_t more = made->bytes();
+    if (lend && purse.limited() && !purse.lend(size_t(more))) return false;
+    std::lock_guard<std::mutex> g(lock);
+    beside += more - (sieve ? sieve->bytes() : 0);
+    sieve = std::move(made);
+    return true;
+}
+
 zd_model::Claim::~Claim() {
     if (f >= 0) ::close(f);
 }
@@ -120,11 +143,10 @@ zd_session::zd_session(zd_model* model, int c) : m(model), limit(c), cap((c + R 
         m->refs.fetch_add(1, std::memory_order_relaxed);
         return;
     }
-    kv = Map(m->spill ? open_size() : m->compact ? size_t(cap / R) * m->segment : size_t(region(int(m->h.layers))));
+    kv = Map(m->spill ? open_size() : m->compact ? size_t(cap / R) * m->segment : size_t(region(int(m->h.layers))), !m->spill);
     if (!m->compact) start.resize(size_t(m->h.layers) * size_t(cap / R + 1));
     if (m->spill) {
-        const char* d = std::getenv("TMPDIR");
-        std::string path = std::string(d && *d ? d : "/tmp") + "/zerodram-XXXXXX";
+        std::string path = Cache::passing() + "/zerodram-XXXXXX";
         file = mkstemp(path.data());
         need(file >= 0, NO_FILE);
         unlink(path.c_str());
@@ -255,12 +277,21 @@ void zd_session::rewind(int k) {
     }
 }
 
+void zd_session::widen(int positions) {
+    if (file >= 0 || positions <= given * R) return;
+    const int to = std::min(cap / R, (positions + R - 1) / R + 7);
+    const size_t each = m->compact ? m->segment : m->most;
+    for (int l = 0; l < (m->compact ? 1 : int(m->h.layers)); l++)
+        if (!Map::ready(kv.p + region(l) + size_t(given) * each, size_t(to - given) * each)) throw std::bad_alloc();
+    given = to;
+}
+
 int zd_session::claim(int panels) {
     if (file < 0 || !m->compact) return 0;
     panels = std::max(held, std::min(panels, int((lent + m->purse.spare()) / m->segment)));
     const size_t all = pages(panels);
     if (all <= lent) return panels;
-    if (!ram.p) ram = Map(pages(cap / R)); // the same unit as for `lent`
+    if (!ram.p) ram = Map(pages(cap / R), true); // the same unit as for `lent`
     if (!m->purse.lend(all - lent)) return held;
     Map::reuse(ram.p + lent, all - lent);
     lent = all;
@@ -284,6 +315,7 @@ void zd_session::begin(int tokens) {
 
 void zd_session::accept(int panel, const uint8_t* records) {
     std::vector<uint8_t> room;
+    widen((panel + 1) * R);
     for (int l = 0; l < int(m->h.layers); l++) {
         if (m->sight(l) && !gone.empty() && gone[size_t(panel)]) continue; // these records are not there
         const uint8_t* const p = records;
@@ -423,7 +455,7 @@ int zd_model::likely(const int64_t* end, int count, Likely* out, int room, float
 
 void zd_model::enter(int i) {
     const Layer& y = l[size_t(i)];
-    if (feed) std::memcpy(front.p, feed->take(y.m[0].part[0].piece) + y.front, vectors);
+    if (feed && !guest) std::memcpy(front.p, feed->take(y.m[0].part[0].piece) + y.front, vectors);
 }
 
 void zd_model::reach(int positions) {
@@ -454,6 +486,18 @@ void zd_model::stretch(int64_t positions) {
     h.positions = positions;
 }
 
+void zd_model::arrange() {
+    place.resize(widths.size());
+    for (const bool all : {true, false}) {
+        for (size_t i = 0; i < widths.size(); i++)
+            if (!sight(int(i)) == all) place[i] = std::exchange(segment, segment + widths[i]);
+        if (all) lasting = segment;
+    }
+    most = 0;
+    for (const size_t n : widths) most = std::max(most, n);
+    usual = most;
+}
+
 // memory: limit for weights and working space in bytes, 0 for none. Without a limit the file is mapped, so its pages
 // belong to the system and all processes share them. Otherwise some weights stay in memory and the others are read in
 // every pass.
@@ -477,6 +521,11 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     alignas(64) uint8_t top[HEAD];
     need(!fstat(f.n, &s) && S_ISREG(s.st_mode) && s.st_size >= HEAD && pread(f.n, top, HEAD, 0) == HEAD,
          "cannot read the weight file");
+    if (Guest::known(top)) {
+        need(!guide && !graphics, "a GPU cannot run this model yet");
+        visit(path, memory);
+        return;
+    }
     std::memcpy(&h, top, sizeof h);
     const bool deep4 = h.kind == 3, mixed = h.kind == 4, large = h.kind >= 2, late = h.kind == 2 && h.version == 12;
     need(guide || !mixed || h.version != 11 || std::memcmp(h.magic, "ZDARBOR", 8), "this file only guesses for another model");
@@ -601,8 +650,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
     }
     // Packed experts cannot be used where they lie in the file, and those that go to a GPU leave the memory.
     if (((h.storage && large) || (graphics && other)) && !memory) {
-        const int64_t all = int64_t(sysconf(_SC_PHYS_PAGES)) * sysconf(_SC_PAGESIZE);
-        memory = std::min(2 * h.bytes, all / 4 * 3) + 2 * least;
+        memory = std::min(2 * h.bytes, installed() / 4 * 3) + 2 * least;
     }
     const bool whole = !memory || (memory >= 2 * (h.bytes + least) && !large);
     if (whole) batch = SEGMENT;
@@ -931,17 +979,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
         }
         l.push_back(std::move(o));
     }
-    if (compact) {
-        place.resize(widths.size());
-        for (const bool all : {true, false}) {
-            for (size_t i = 0; i < widths.size(); i++)
-                if (!sight(int(i)) == all) place[i] = std::exchange(segment, segment + widths[i]);
-            if (all) lasting = segment;
-        }
-        most = 0;
-        for (const size_t n : widths) most = std::max(most, n);
-        usual = most;
-    }
+    if (compact) arrange();
     if (deep4) shape.reset(new PastShape(*this));
     if (mixed) shape.reset(new FlowShape(*this, threads));
     if (shape) segment = lasting = shape->bytes;
@@ -1337,7 +1375,7 @@ int zd_skip(zd_model* m, float least) {
 int zd_ease(zd_model* m, int64_t bytes) {
     return guard([&] {
         need(m && bytes >= 0, "invalid arguments");
-        need(m->purse.ease(size_t(bytes)), "the experts of this model are not pages of a file");
+        need(m->purse.ease(size_t(bytes)), "the experts of this model are not pages of a file, or the system does not tell how much memory is free");
     });
 }
 
@@ -1454,17 +1492,29 @@ int zd_eye(zd_model* m, const char* file) {
 int zd_sieve(zd_model* m, const char* file) {
     return guard([&] {
         need(m && file && !m->guide && !m->card, "invalid arguments");
-        std::shared_ptr<const zd::Sieve> sieve;
-        {
-            Lease z(m);
-            sieve = std::make_shared<const zd::Sieve>(file, *m, z->pool);
-        }
-        m->beside += sieve->bytes();
-        std::lock_guard<std::mutex> g(m->lock);
-        if (m->sieve) m->beside -= m->sieve->bytes();
-        m->sieve = std::move(sieve);
+        Lease z(m);
+        m->adopt(std::make_shared<const zd::Sieve>(file, *m, z->pool), false);
     });
 }
+
+int zd_study(zd_model* m, const char* file) {
+    return guard([&] {
+        need(m && file && *file && !m->guide && !m->card && m->compact, "invalid arguments");
+        Lease z(m);
+        if (!access(file, F_OK)) {
+            std::shared_ptr<const zd::Sieve> made;
+            try {
+                made = std::make_shared<const zd::Sieve>(file, *m, z->pool);
+            } catch (const std::exception&) {
+                // It is damaged, and another one will take its place.
+            }
+            if (made) return need(m->adopt(std::move(made), true), "no memory for the rough copy of the token table");
+        }
+        m->apprentice = std::make_unique<zd::Apprentice>(*m, file);
+    });
+}
+
+int zd_quick(zd_model* m) { return m && m->quick(); }
 
 int zd_flare(zd_model* m, const char* file) {
     return guard([&] {
@@ -1754,6 +1804,7 @@ zd_session* zd_fork(const zd_session* s) {
              "cannot share the cache");
 #else
         const int panels = (s->n + R - 1) / R;
+        o->widen(s->n);
         if (s->m->compact)
             for (int p = 0; p < panels; p++)
                 std::memcpy(o->kv.p + size_t(p) * s->m->segment, s->kv.p + size_t(p) * s->m->segment,
@@ -1799,11 +1850,13 @@ int zd_export_kv(const zd_session* s, int l, int value, float* o) {
                         cache_read(y, from, b + i * R * HD, {8 * 4 * R, 4 * R, 16});
                         from += y.bytes;
                     }
+                    const Scale* const own = m.guest && !value ? &m.guest->scale[size_t(l * G + g)] : nullptr;
                     for (int t = 0; t < k; t++, o += m.hd) {
                         const float x = float(reinterpret_cast<const float16_t*>(raw.data())[value * R + t]);
-                        for (int d = 0; d < m.hd; d++)
-                            o[d] = x *
-                                   float(b[d / 4 * 128 + t / 4 * 16 + (value ? d % 4 * 4 + t % 4 : t % 4 * 4 + d % 4)]);
+                        for (int d = 0; d < m.hd; d++) {
+                            const int8_t y = b[d / 4 * 128 + t / 4 * 16 + (value ? d % 4 * 4 + t % 4 : t % 4 * 4 + d % 4)];
+                            o[d] = x * (own ? own->number(d, y, reinterpret_cast<const int8_t*>(from) + t * Scale::MORE) : float(y));
+                        }
                     }
                     continue;
                 }
@@ -1835,13 +1888,14 @@ int zd_names(const zd_model* m, uint32_t* token, float* scale) {
 }
 
 zd::Bridge* zd_model::bridge() {
+    if (guest) return nullptr; // it knows only our own blocks
     if (!std::exchange(asked, true) && flags & ZD_NEURAL && (way = Bridge::make()) && store) store->debtor = [b = way.get()] { return b->leaves(); };
     return way.get();
 }
 
 int zd_unfold(zd_model* m, int l, int i, int16_t* o) {
     return guard([&] {
-        need(m, "no model");
+        need(m && !m->guest, "no model of our own");
         const int kind = int(m->h.kind), E = int(m->h.experts) + m->shared,
                   first = kind == 4 ? HybridLayerFile::COUNT : kind == 3 ? DeepLayerFile::COUNT : 4; // then the experts
         need(l >= -1 && l < m->h.layers && i >= 0 &&
@@ -1990,6 +2044,7 @@ int zd_stats(zd_model* m, int64_t* o) {
     o[3] = m->selections;
     o[4] = m->exact;
     o[5] = m->feed ? int64_t(m->resident + m->feed->bytes() + (m->store ? m->store->bytes() : 0)) : 0;
+    if (m->guest && !m->guest->loan.taken) o[5] -= int64_t(m->guest->loan.bytes);
     o[6] = m->spill ? int64_t(m->spill->bytes()) : 0;
     o[7] = m->feed ? m->least : 0;
     return 0;

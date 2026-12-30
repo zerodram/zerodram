@@ -13,6 +13,7 @@ import tempfile
 import unittest
 import zipfile
 import zlib
+from xml.etree import ElementTree
 
 import test_reader
 import test_web
@@ -260,8 +261,313 @@ for (const all of [false, true]) {
 return JSON.stringify(out);"""
 
 
+# Files that the page makes of an answer. It reads them itself, too.
+PAPER = r"""# The cost of *the* tower & its lamp
+
+It stands on **sand**, see [the plan](https://example.org/?a=1&b=2). Its height is $h = \frac{a^2}{\sqrt{b}}$ and `x < 3`.
+
+$$\sum_{k=1}^{n} k = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}$$
+
+- one
+  - deeper
+- two
+
+3. three
+4. four
+
+> A quote.
+
+## Costs
+
+| Part | Price | Share |
+|---|---:|---:|
+| Iron & stone | 1,234.50 | 25% |
+| Lamp | -3 | 5% |
+| Sum | =SUM(B2:B3) | |
+
+```py
+print("a\tb")
+```
+
+## More costs
+
+| Day | Seats |
+|---|---|
+| 2026-12-30 | 007 |
+"""
+MAKE = """const text = %s, b64 = async b => btoa([...new Uint8Array(await b.arrayBuffer())].map(c => String.fromCharCode(c)).join('')), out = {}, kinds = ['docx', 'xlsx', 'pptx'], blobs = [];
+for (const k of kinds) (blobs.push(await produce(k, text)), out[k] = await b64(blobs.at(-1)));
+out.csv = await b64(await produce('csv', text));
+out.txt = await (await produce('txt', text)).text();
+out.rows = await b64(await produce('xlsx', {'A/b [1]': [['n', 'when'], [0.1, new Date(0)]], 'a/B [1]': [['=1+1', true]], '': []}));
+out.odd = [];
+for (const s of ['', '# Only a title', '```\\ncode', '| a |\\n|---|', '$$']) for (const k of kinds) out.odd.push(await b64(await produce(k, s)));
+take(blobs.map((b, i) => new File([b], 'a.' + kinds[i])));
+while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
+out.read = files.map(f => f.error || entire(f));
+return JSON.stringify(out);"""
+
+# Programs that a model writes: what they can do, and what they cannot.
+SUMS = [round(i * 123.41, 2) for i in range(300)]
+SPENT = 'Day;Kind;Sum\n' + ''.join(f'{i % 28 + 1:02}/12/2026;{"food rent fun".split()[i % 3]};{x:,.2f}\n'.translate({44: 46, 46: 44}) for i, x in enumerate(SUMS))
+PROGRAMS = {
+    'rows': "const [head, ...all] = readRows('spent'); print(head, all.length, all[299]); print(all.reduce((n, r) => n + r[2], 0));",
+    'text': "print(fileNames, readText('spent.csv').length)",
+    'value': "6 * 7",
+    'later': "const x = await new Promise(f => setTimeout(() => f(6), 20)); console.log(x * 7);",
+    'error': "print('before');\nnothing(1);",
+    'other': "def f(x):\n    return x",
+    'missing': "readRows('a.xlsx')\n",
+    'files': "saveFile('a.xlsx', {One: [{a: 1, b: 'x'}, {a: 2, c: null}]}); saveFile('../../b.command', 'x'); saveFile('c.bin.txt', new Uint8Array([1, 2]));",
+    'chart': "showChart({type: 'pie', labels: ['a', 'b'], series: [{name: 's', values: ['1', 2]}]}); showChart({type: 'bar'});",
+    'out': "try { await fetch('/engine'); print('fetched') } catch (e) { print(e.name) } try { importScripts('/engine'); print('loaded') } catch (e) { print(e.name) } "
+           "try { indexedDB.open('zerodram'); print('opened') } catch (e) { print(e.name) } print(typeof document, typeof localStorage, origin)",
+    'much': "for (let i = 0; i < 1e5; i++) print('line ' + i)",
+}
+# Many texts: every page of all of them, also of those in an archive, and the tables that a program shows to the user.
+BILL = 'Bill No. {}\nCustomer: {}\nTotal to pay {} EUR\n'
+MANY = {
+    'names': "print(fileNames); print(fileNames.map(n => readPages(n).length));",
+    'sums': r"""const rows = [['File', 'Total']];
+        for (const name of fileNames) { const m = /to pay ([\d.,]+)/.exec(readText(name)); if (m) rows.push([name, toNumber(m[1])]); }
+        showTable(rows, 'Bills'); print(rows.length - 1, rows.slice(1).reduce((n, r) => n + r[1], 0));""",
+    'cells': "print(readRows('list.csv').length, readRows('list.csv')[1]);",
+    'numbers': "print(['1.129,48', '1,129.48', '27,50', '-3.5', '1 200', '\u20ac 12,00', 'none', 7, null].map(toNumber));",
+    'tables': "showTable('First', [{a: 1, b: new Date(Date.UTC(2026, 4, 13))}, {a: 2, b: 'x'}]); showTable([['only a head']]); showTable(5); ",
+    'crowd': "for (let i = 0; i < 20; i++) showTable([['n'], ...Array.from({length: 3000}, (_, k) => [k])], 'T' + i);",
+}
+GO = """const out = {}, zip = Uint8Array.from(atob(%s), c => c.charCodeAt(0));
+take([new File([%s], 'one.txt'), new File([zip], 'more.zip')]);
+while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
+for (const [name, code] of Object.entries(%s)) out[name] = await execute(code, [...files]);
+out.crowd = [out.crowd.error ?? null, out.crowd.tables.map(t => t.rows.length)];
+const shown = outcome({...out.sums, tables: [{title: 'Bills', rows: [['File', 'Total'], ...Array.from({length: 100}, (_, i) => ['f' + i, i + .5])]}]});
+document.body.append(shown);
+const lines = () => shown.querySelectorAll('tbody tr').length, before = lines();
+[...shown.querySelectorAll('button')].at(-1).click();
+out.shown = [before, lines(), shown.querySelector('figcaption, .cap')?.textContent ?? shown.textContent.slice(0, 40)];
+out.fixed = [...outcome({...out.sums, tables: [{title: 'T', rows: [['Client', 'Sum', 'Version', 'Mixed'], ['A', '53560.00', '1.10', '1.5'], ['B', '7.50', '1.90', 'x']]}]}).querySelectorAll('td')].map(e => e.textContent);
+return JSON.stringify(out);"""
+RUN = """const own = new File([%s], 'spent.csv'), out = {}, real = call, asked = [], said = ['Let me count.\\n\\n```run\\nconst [, ...all] = readRows("spent.csv");\\nprint(all.length);\\nshowChart({type: "bar", title: "T", labels: ["a"], series: [{values: [1]}]});\\n```\\nIt prints 5.', 'There are **300** lines.', 'print(1);\\n```', 'saveFile("t", 5); saveFile("t.xlsx", [["a"], [1]]);\\n```', 'Here it is.'];
+take([own]);
+while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
+const given = [...files];
+for (const [name, code] of Object.entries(%s)) out[name] = await execute(code, given);
+out.much.output = out.much.output.length;
+for (const f of out.files.files) if (f.content instanceof Uint8Array) f.content = [...f.content];
+const stop = new AbortController(), begin = performance.now();
+setTimeout(() => stop.abort(), 300);
+out.endless = await execute('for (;;);', [], stop.signal).catch(e => e.name);
+out.took = performance.now() - begin;
+out.frames = document.querySelectorAll('iframe').length;
+await poll();
+clearTimeout(poll.timer);
+poll = async () => {};
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  asked.push(body.messages.map(m => m.content));
+  return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
+};
+engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
+$('text').value = 'What is in this file?';
+send();
+const silence = async n => { for (let quiet = 0; quiet < 10; await new Promise(r => setTimeout(r, 30))) quiet = asked.length >= n && !live.size ? quiet + 1 : 0; };
+await silence(2);
+const all = path(talk, talk.at), box = document.querySelectorAll('.m.assistant');
+out.talk = {asked: [...asked], path: all.map(n => [n.role, n.text, !!n.hidden, n.ran?.output ?? null]), shown: [...box].map(b => b.querySelector('.text').textContent), charts: document.querySelectorAll('.chart img').length, copied: wording(talk, all.at(-1))};
+$('text').value = 'Make an Excel file with the sum of every kind.';
+send();
+await silence(5);
+out.file = {asked: asked.slice(2).map(m => m.slice(all.length)), files: path(talk, talk.at).filter(n => n.ran).map(n => n.ran.files.map(f => f.name)), cards: [...document.querySelectorAll('.file.made b')].map(b => b.textContent), last: talk.nodes[talk.at].text};
+return JSON.stringify(out);"""
+
+# A model that gives the answers of this list, one after the other.
+LINES = """const asked = [], real = call, said = %s;
+await poll();
+clearTimeout(poll.timer);
+poll = async () => {};
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  asked.push(body.messages.map(m => m.content));
+  return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
+};
+engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
+take(%s.map(([name, text]) => new File([text], name)));
+while (files.some(f => !f.ready)) await new Promise(r => setTimeout(r, 20));
+$('text').value = %s;
+send();
+for (let quiet = 0; quiet < 10; await new Promise(r => setTimeout(r, 30))) quiet = asked.length >= said.length && !live.size ? quiet + 1 : 0;
+const all = path(talk, talk.at);
+return JSON.stringify({asked: asked.map(m => m.at(m.at(-1).startsWith('```') ? -2 : -1)), path: all.map(n => [n.role, n.text, n.ran ?? null]), tables: [...document.querySelectorAll('.grid')].map(g => [...g.querySelectorAll('tbody tr')].map(r => r.textContent))});"""
+MISS = r"""const rows = [['Kunde', 'Summe']];
+for (const name of fileNames) {
+  const text = readText(name), who = %s.exec(text), sum = /to pay ([\d.,]+)/.exec(text);
+  if (who && sum) rows.push([who[1], toNumber(sum[1])]); else notFound(name);
+}
+showTable(rows, 'Bills');
+print(rows.length - 1);
+```"""
+
+
 @unittest.skipUnless(APP and sys.platform == 'darwin', 'needs ZERODRAM_APP, on a Mac')
 class App(unittest.TestCase):
+    def script(self, text, *more):
+        """What a script in the page of the app gives."""
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', text, '-AppleLanguages', '(en)', '-AppleLocale', 'en_GB'], capture_output=True, text=True, timeout=90,
+                               env={**os.environ, 'ZERODRAM_FOLDER': d + '/models'})
+            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        return json.loads(r.stdout)
+
+    def test_making_files(self):
+        """Word, Excel and PowerPoint files are made of an answer. They are archives of XML that says what the answer says."""
+        got = self.script(MAKE % json.dumps(PAPER))
+
+        def parts(data):
+            with zipfile.ZipFile(io.BytesIO(base64.b64decode(data))) as z:
+                self.assertIsNone(z.testzip())
+                out = {n: ElementTree.fromstring(z.read(n)) for n in z.namelist()}
+            types = {x.get('PartName') for x in out['[Content_Types].xml'] if x.get('PartName')}
+            self.assertEqual(types, {'/' + n for n in out if not n.endswith('.rels') and n != '[Content_Types].xml'})
+            for name, tree in out.items():  # everything that is named is there
+                if name.endswith('.rels'):
+                    here = pathlib.PurePosixPath(name).parent.parent
+                    for x in tree:
+                        if x.get('TargetMode') != 'External':
+                            self.assertIn(os.path.normpath(here / x.get('Target')), out)
+            return out
+        w, m = f'{{{OFFICE}wordprocessingml/2006/main}}', f'{{{OFFICE}officeDocument/2006/math}}'
+        document = parts(got['docx'])['word/document.xml']
+        self.assertEqual([p.find(f'{w}pPr/{w}pStyle').get(w + 'val') for p in document.iter(w + 'p') if p.find(f'{w}pPr/{w}pStyle') is not None][:1], ['Title'])
+        self.assertEqual([len(list(document.iter(m + n))) for n in ('oMath', 'f', 'rad', 'nary', 'm')], [2, 1, 1, 1, 1])
+        x = f'{{{OFFICE}spreadsheetml/2006/main}}'
+        book = parts(got['xlsx'])
+        self.assertEqual([s.get('name') for s in book['xl/workbook.xml'].iter(x + 'sheet')], ['Costs', 'More costs'])
+        cells = {c.get('r'): c for c in book['xl/worksheets/sheet1.xml'].iter(x + 'c')}
+        self.assertEqual([cells[k].findtext(x + 'v') for k in ('B2', 'C2', 'B3')] + [cells['B4'].findtext(x + 'f')], ['1234.5', '0.25', '-3', 'SUM(B2:B3)'])
+        self.assertIn('007', ''.join(book['xl/worksheets/sheet2.xml'].itertext()))  # not a number
+        self.assertEqual(len([n for n in parts(got['pptx']) if n.startswith('ppt/slides/slide')]), 3)
+        self.assertEqual([len({s.get('name').lower() for s in parts(got['rows'])['xl/workbook.xml'].iter(x + 'sheet')}), len(got['odd'])], [3, 15])
+        for data in got['odd']:
+            parts(data)
+        word, table, talk = got['read']
+        for text in 'The cost of the tower & its lamp', 'It stands on sand, see the plan. Its height is', '- one', 'A quote.', 'Iron & stone | 1,234.50 | 25%', 'print("a\\tb")':
+            self.assertIn(text, word)
+        self.assertIn('[sheet Costs]\nPart\tPrice\tShare\nIron & stone\t1234.5\t0.25\nLamp\t-3\t0.05', table)
+        self.assertIn('[sheet More costs]\nDay\tSeats\n2026-12-30\t007', table)
+        self.assertTrue(talk.startswith('[page 1]\nThe cost of the tower & its lamp\n') and '[page 3]\nMore costs' in talk, talk)
+        self.assertEqual(base64.b64decode(got['csv']).decode(), '\ufeffPart,Price,Share\r\nIron & stone,"1,234.50",25%\r\nLamp,-3,5%\r\nSum,=SUM(B2:B3),\r\n')
+        self.assertIn('Part\tPrice\tShare\nIron & stone', got['txt'])
+
+    def test_programs(self):
+        """What a model writes in a block of its own runs apart from everything, and the model goes on with what it prints."""
+        got = self.script(RUN % (json.dumps(SPENT), json.dumps(PROGRAMS)))
+        output = lambda name: got[name]['output']
+        self.assertEqual(output('rows').split('\n')[0], f'["Day","Kind","Sum"] 300 ["20/12/2026","fun",{SUMS[299]}]')
+        self.assertAlmostEqual(float(output('rows').split('\n')[1]), sum(SUMS), 2)
+        self.assertEqual([output(n) for n in ('text', 'value', 'later')], [f'["spent.csv"] {len(SPENT.rstrip())}', '42', '42'])
+        self.assertEqual((output('error'), 'nothing' in got['error']['error'], '(line 2)' in got['error']['error']), ('before', True, True))
+        self.assertTrue(got['other']['error'].startswith('SyntaxError'))
+        self.assertIn('there is no sheet' if 'sheet' in got['missing'].get('error', '') else '', got['missing'].get('error', ''))
+        self.assertEqual(got['files']['files'], [{'name': 'a.xlsx', 'content': {'One': [['a', 'b', 'c'], [1, 'x', ''], [2, '', '']]}}, {'name': 'b.command.txt', 'content': 'x'}, {'name': 'c.bin.txt', 'content': [1, 2]}])
+        self.assertEqual(([c['type'] for c in got['chart']['charts']], got['chart']['charts'][0]['series'][0]['values'], got['chart']['error'][:10]), (['pie'], [1, 2], 'showChart:'))
+        self.assertNotRegex(output('out'), 'fetched|loaded|opened')  # no network, nothing that this page keeps
+        self.assertTrue(output('out').endswith('undefined undefined null'), output('out'))
+        self.assertLess(output('much'), 300000)
+        self.assertEqual((got['endless'], got['frames']), ('AbortError', 0))
+        self.assertLess(got['took'], 5000)
+        talk = got['talk']
+        self.assertEqual([p[0] for p in talk['path']], ['user', 'assistant', 'user', 'assistant'])
+        first, hidden = talk['path'][1], talk['path'][2]
+        self.assertTrue(first[1].endswith('```') and 'It prints 5' not in first[1])  # what it says about it before it can know is gone
+        self.assertEqual((first[3], hidden[2]), ('300', True))
+        self.assertIn('It printed:\n\n```\n300\n```', hidden[1])
+        self.assertIn('```run', talk['asked'][0][-1])  # how to do it is told with the question, and once
+        self.assertEqual([len(m) for m in talk['asked']], [len(talk['asked'][0]), len(talk['asked'][0]) + 2])
+        self.assertEqual(talk['asked'][1][:len(talk['asked'][0])], talk['asked'][0])  # nothing has to be read again
+        self.assertEqual((talk['copied'], talk['charts']), ('Let me count.\n\nThere are **300** lines.', 1))
+        file = got['file']  # a table that somebody wants is made by a program, and the answer begins with it
+        question, begin = file['asked'][0]
+        self.assertEqual((begin, 'an Excel file' in question, '```run' in question), ('```run\n', True, False))  # how it is done was said before
+        self.assertIn('The user still waits for an Excel file', file['asked'][1][2])
+        self.assertNotIn('waits', file['asked'][2][4])
+        self.assertEqual((file['files'], file['cards'], file['last']), ([[], [], ['t.txt', 't.xlsx']], ['t.txt', 't.xlsx'], 'Here it is.'))
+
+    def test_programs_for_many_texts(self):
+        """A program goes through every file as a whole, also through those of an archive. The tables that it shows are for the user."""
+        box = io.BytesIO()
+        with zipfile.ZipFile(box, 'w') as z:
+            z.writestr('bills/two.txt', BILL.format(2, 'Miller', '27.50'))
+            z.writestr('bills/three.txt', BILL.format(3, 'Benz', '1,000.00') + 'Nothing else.')
+            z.writestr('list.csv', 'Day,Sum\n1,5\n2,7\n')
+        got = self.script(GO % (json.dumps(base64.b64encode(box.getvalue()).decode()), json.dumps(BILL.format(1, 'Rossi', '1,129.48')), json.dumps(MANY)))
+        for name in MANY:
+            if name not in ('crowd', 'tables'):
+                self.assertFalse(got[name].get('error'), (name, got[name]))
+        names, pages = got['names']['output'].split('\n')
+        self.assertEqual((sorted(json.loads(names)), json.loads(pages)), (['bills/three.txt', 'bills/two.txt', 'list.csv', 'one.txt'], [1] * 4))
+        self.assertEqual(got['sums']['output'], '3 2156.98')
+        self.assertEqual([(t['title'], sorted(t['rows'][1:])) for t in got['sums']['tables']], [('Bills', [['bills/three.txt', 1000], ['bills/two.txt', 27.5], ['one.txt', 1129.48]])])
+        self.assertEqual(got['cells']['output'], '3 [1,5]')
+        self.assertEqual(json.loads(got['numbers']['output'])[:6], [1129.48, 1129.48, 27.5, -3.5, 1200, 12])
+        self.assertIsNone(json.loads(got['numbers']['output'])[6])
+        first = got['tables']['tables'][0]
+        self.assertEqual((first['title'], first['rows'][0], len(first['rows']), 'showTable' in got['tables']['error']), ('First', ['a', 'b'], 3, True))
+        self.assertLessEqual(len(got['crowd'][1]), 8)
+        self.assertEqual(got['shown'][:2], [60, 100])
+        self.assertIn('Bills', got['shown'][2])
+        self.assertEqual(got['fixed'], ['A', '53,560.00', '1.10', '1.5', 'B', '7.50', '1.90', 'x'])
+
+    def test_program_that_misses_files(self):
+        """If a program has found nothing in many of the files, the model is told how it is written there, and corrects it."""
+        bills = [[f'{i}.txt', BILL.format(i, f'Client {i}', f'{i}.50') if i % 2 else BILL.format(i, f'Client {i}', f'{i}.50').replace('Customer: ', 'Customer\n')] for i in range(1, 9)]
+        told = lambda *answers, files=bills: self.script(LINES % (json.dumps(answers), json.dumps(files), json.dumps('Make a table with the customer and the total of all these bills')))
+        got = told(MISS % r'/Customer: (.+)/', MISS % r'/Customer:?\s+(.+)/', 'There are 8.')
+        first, second = [n[2] for n in got['path'] if n[2]]
+        self.assertEqual((first['output'], first['lost'], first['tables'], second['output'], second['lost']), ('4', ['2.txt', '4.txt', '6.txt', '8.txt'], [], '8', []))
+        self.assertEqual([len(t) for t in got['tables']], [8])  # only the one that has all
+        self.assertRegex(got['asked'][1], r'(?s)nothing in 4 of the files.*readText\("2.txt"\) begins with "Bill No. 2\\nCustomer\\nClient 2.*\n/Customer: \(\.\+\)/ finds nothing there, because it says "Customer\\nClient 2\\n')
+        self.assertNotIn('/to pay', got['asked'][1])
+        self.assertIn('all rows, so do not write it once more: "Bills", 8 rows', got['asked'][2])
+        # A few may be something else. Then what has been found is shown, and the answer says it.
+        got = told(MISS % r'/Customer: (.+)/', 'There are 7, and a letter.', files=[b for b in bills if int(b[0][0]) % 2] + [['x.txt', 'Dear Ann, thank you.\n']] + [[f'{i}.txt', BILL.format(i, f'Client {i}', '1.00')] for i in range(10, 14)])
+        self.assertEqual([len(t) for t in got['tables']], [8])
+        self.assertRegex(got['asked'][1], '(?s)Tell the user in a few words that nothing was found in x.txt\\.\n\nIf all that is needed for "Make a table')
+        # Nor is it asked for more than two corrections.
+        again = MISS % r'/Customer: (.+)/'
+        got = told(again, again, again, 'There are 4.')
+        self.assertEqual([('Now write the program again' in a, 'If it is there, write the program again' in a) for a in got['asked'][1:4]], [(True, False), (True, False), (False, True)])
+
+    def test_program_that_goes_on(self):
+        """A program can use the names of the earlier ones for the same question, which run again before it, silently. And who wants a chart gets one."""
+        first = "const sums = {A: 3, B: 4}, rows = [['Kind', 'Sum'], ['A', 3], ['B', 4]];\nprint('ready');\nshowTable(rows, 'Sums');\n```"
+        second = "const rows = Object.entries(sums);\nshowChart({type: 'bar', title: 'Sums', labels: rows.map(r => r[0]), series: [{values: rows.map(r => r[1])}]});\nprint(rows.length);\n```"
+        got = self.script(LINES % (json.dumps([first, second, 'That is all.']), json.dumps([['spent.csv', 'Kind,Sum\nA,3\nB,4\n']]), json.dumps('Draw a chart with the sum of every kind')))
+        one, two = [n[2] for n in got['path'] if n[2]]
+        self.assertEqual((one['output'], len(one['tables']), len(one['charts'])), ('ready', 1, 0))
+        self.assertEqual((two['output'], two.get('error'), len(two['tables']), len(two['charts'])), ('2', None, 0, 1))
+        self.assertIn('The user still waits for the chart', got['asked'][1])
+        self.assertNotIn('chart: make it', got['asked'][2])
+        got = self.script("""const known = ["const sums = {A: 3};\\nfunction twice(x) { return 2 * x; }\\nprint('no');\\nsaveFile('no.txt', 'no');\\nnotFound('no');", 'let more = twice(sums.A); // no end of line'];
+return JSON.stringify([await resume('print(sums.A);\\nprint(twice(more));\\nnull.x;', [], undefined, known), await resume('print(1);\\nprint(other);', [], undefined, known), await resume('const sums = 5;\\nsums;', [], undefined, known), await resume('await 0;\\nprint(more);', [], undefined, known)]);""")
+        self.assertEqual([(r['output'], len(r['files']), r['lost']) for r in got], [('3\n12', 0, []), ('1', 0, []), ('5', 0, []), ('6', 0, [])])
+        self.assertRegex(got[0]['error'], r'^TypeError: .*\(line 3\)$')
+        self.assertRegex(got[1]['error'], r'^ReferenceError: .*other.* \(line 2\)$')
+        self.assertEqual([r.get('error') for r in got[2:]], [None, None])
+        # A tall chart below does not keep the page from following the answer. Who goes up stays there.
+        got = self.script("""$('main').className = '';
+log.replaceChildren(h('p', {}, 'x'), pictured({type: 'bar', title: 'T', labels: ['a', 'b'], series: [{values: [53560, 2]}]}));
+const size = log.querySelector('img').clientHeight, tall = () => { const box = h('div', {}); box.style.height = '900px'; log.append(box); };
+tall(), tall(), follow(), tall(), log.onscroll();
+const still = down;
+follow();
+const end = log.scrollHeight - log.scrollTop - log.clientHeight;
+log.scrollTop -= 300, log.onscroll();
+const gone = !down;
+tall(), log.onscroll();
+return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
+        self.assertEqual(got, [True] * 5)
+
     def test_internet(self):
         with tempfile.TemporaryDirectory() as d:
             r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', ASK, '-AppleLanguages', '(en)'], capture_output=True, text=True, timeout=90,

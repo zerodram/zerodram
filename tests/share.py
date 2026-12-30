@@ -10,7 +10,7 @@ import sys
 # seconds on the slowest machine, a Mac with an Intel processor. A file that is missing here counts as a minute
 PLAIN = dict(test_source=263, test_engine=257, test_gpu=238, test_light=234, test_deep=122, test_hybrid=105, test_library=64,
              test_packed=53, test_server=45, test_files=27, test_text=22, test_reader=21, test_program=19, test_tools=18,
-             test_page=12, test_app=9, test_shelf=20, test_web=9, test_neural=60, test_eye=25, test_muse=20, test_glimmer=2, test_flash=20, test_window=30)
+             test_page=12, test_app=9, test_shelf=20, test_web=9, test_neural=60, test_eye=25, test_muse=20, test_glimmer=2, test_flash=20, test_window=30, test_install=5)
 PACKED = dict(test_engine=259, test_source=256, test_light=209, test_deep=90, test_hybrid=55)
 # A test that waits for ever shows where, and does not keep the others waiting
 RUN = """import faulthandler, sys, unittest
@@ -33,6 +33,8 @@ if __name__ == '__main__':
     for _, name, packed in shares(parts)[share - 1]:
         print(f'\n== {name}' + ' with packed experts' * packed, flush=True)
         env = {k: v for k, v in os.environ.items() if k != 'ZERODRAM_STORAGE'} | ({'ZERODRAM_STORAGE': '1'} if packed else {})
+        if sys.platform == 'win32':
+            env['PYTHONPATH'] = os.pathsep.join([os.path.join(os.path.dirname(os.path.abspath(__file__)), 'windows'), env.get('PYTHONPATH', '')])
         if subprocess.run([sys.executable, '-c', RUN, name], env=env).returncode:
             failed.append(name + ' (packed)' * packed)
     sys.exit('failed: ' + ', '.join(failed) if failed else 0)

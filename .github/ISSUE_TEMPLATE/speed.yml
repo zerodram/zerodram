@@ -1,0 +1,21 @@
+name: How fast it is on your computer
+description: We have a MacBook Air and GitHub's virtual computers. Numbers from all others are welcome, bad ones too
+body:
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      description: Model or processor, memory, disk, system
+      placeholder: Ryzen 7 5700U, 16 GB, NVMe SSD, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Numbers
+      description: The page shows the speed below every answer. `bench/rivals.py` compares several programs, and its lines of JSON have everything
+      placeholder: |
+        Qwen4 35B, limit 8 GB: 21 tokens per second
+        gpt-oss 20B fast, limit 8 GB: 18 tokens per second
+    validations:
+      required: true

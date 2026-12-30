@@ -50,7 +50,7 @@ public:
         const Head h = head();
         const size_t n = uses.size() * sizeof(float);
         const bool good = write(f, &h, sizeof h) == ssize_t(sizeof h) && write(f, before.uses.data(), n) == ssize_t(n);
-        if (close(f) || !good || std::rename(other.c_str(), path.c_str())) unlink(other.c_str());
+        if (close(f) || !good || rename(other.c_str(), path.c_str())) unlink(other.c_str());
     }
 
 private:
