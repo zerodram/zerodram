@@ -3,6 +3,15 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.1
+
+* **On Windows a program like any other.** `ZeroDRAM.exe` opens the chat in a window of its own, at once and without a black window with text, and ends when that window is closed. It has an icon now. The program for the terminal is
+  `terminal\zerodram.exe`. Chats from 4.0.0 on Windows have stayed in the browser Edge: a double click on `terminal\zerodram.exe` shows them.
+* **Installed with one line on Windows, too**, in PowerShell: `irm https://raw.githubusercontent.com/zerodram/zerodram/main/install.ps1 | iex`. It checks what it loads, makes an entry in the start menu, and Windows does not warn.
+* Every package for Windows is checked with Microsoft Defender before it is published.
+* On Windows with a processor without AVX2 the program says so. Until now it ended without a word.
+* Repaired: before the first download the page did not say how much room is free on the disk.
+
 ## 4.0.0
 
 * **Runs on Windows**, with a program to double-click: the same engine, and the same chat in the browser. PDF files, scanned pages and pictures are read with what Windows 10 and 11 have inside. On GitHub's computers with 16 GB of memory and 4 threads

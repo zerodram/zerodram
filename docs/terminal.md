@@ -1,8 +1,9 @@
 # In the terminal, and from other programs
 
-The program is one file. The app for the Mac has it inside, as `ZeroDRAM.app/Contents/Helpers/zerodram`, and the [downloads](https://github.com/zerodram/zerodram/releases/latest) for Windows and Linux are a folder with it. After
+The program is one file. The app for the Mac has it inside, as `ZeroDRAM.app/Contents/Helpers/zerodram`, and the [downloads](https://github.com/zerodram/zerodram/releases/latest) for Windows and Linux are a folder with it, on Windows as `terminal\zerodram.exe`. After
 `./build.sh` it is `python/zerodram/zerodram`. On a Mac and on Linux `curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh`
-[installs it, or renews it](../install.sh): on Linux as `~/.local/bin/zerodram`.
+[installs it, or renews it](../install.sh): on Linux as `~/.local/bin/zerodram`. On Windows [install.ps1](../install.ps1) does, and `zerodram` is a command in every new terminal then:
+`irm https://raw.githubusercontent.com/zerodram/zerodram/main/install.ps1 | iex` in PowerShell.
 
 ```bash
 zerodram get                                              # the list of models
@@ -22,7 +23,7 @@ A download that was interrupted goes on where it stopped, and every file is chec
 | Linux | `~/.local/share/zerodram/models`, or below `$XDG_DATA_HOME` |
 | another one | the environment variable `ZERODRAM_FOLDER` |
 
-On Windows a double click on `zerodram.exe` is the same as `zerodram serve --open`.
+On Windows `ZeroDRAM.exe`, one folder above, opens the chat in a window of its own.
 
 ## All options
 
@@ -148,6 +149,7 @@ There is nothing to install but a compiler for C++20. `./build.sh` takes about a
   ./made/zerodram.exe serve --open
   ```
 
-  The program that comes out needs no MSYS2. It runs on Windows 10 and 11 with 64 bits.
+  The program that comes out needs no MSYS2. It runs on Windows 10 and 11 with 64 bits, on computers with an ARM processor by emulation. `made/window/ZeroDRAM.exe` is
+  the one that opens the chat in a window of its own.
 
 A processor from the last ten years is needed: on x86-64 one with AVX2.
