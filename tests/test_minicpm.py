@@ -178,10 +178,10 @@ class Compressor(unittest.TestCase):
             model.flare(folder / 'n.scout')
             s.append(new[text[:80]])
             word, score = model.select(s.ahead(new[text[80]], 7), 16)
-        far = score - np.take_along_axis(want, np.argsort(new)[word], 1)
-        print(f'scores of the guesses: {np.abs(far).max():.4f} away, they spread by {want.std():.4f}')
-        self.assertLess(np.abs(far).max(), .1 * want.std())
-        self.assertGreater((word[:, 0] == new[want.argmax(1)]).mean(), .8)
+        true = np.take_along_axis(want, np.argsort(new)[word], 1)
+        print(f'scores of the guesses: {np.abs(score - true).max():.4f} away, they spread by {want.std():.4f}. The first ones are {(want.max(1) - true[:, 0]).max():.4f} below the best')
+        self.assertLess(np.abs(score - true).max(), .1 * want.std())
+        self.assertLess((want.max(1) - true[:, 0]).max(), .1 * want.std())  # not always the best word itself: six of the seven rows are the same, and two words can be nearly as good
 
 
 @unittest.skipUnless(importlib.util.find_spec('torch') and importlib.util.find_spec('transformers') and
