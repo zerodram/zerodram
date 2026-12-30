@@ -2,6 +2,7 @@
 // Windows draws, and when that one has been closed, the program ends. This file is compiled for every processor of 64 bits.
 #include "inside.hpp"
 #include <algorithm>
+#include <atomic>
 #include <memory>
 #include <objbase.h>
 #include <shellapi.h>
@@ -140,10 +141,30 @@ struct Icon {
 };
 
 static void (*closed)() = nullptr;
+static std::wstring next; // the program that comes after this one
+static std::atomic<bool> leaves{false};
 
 void when_closed(void (*f)()) { closed = f; }
 
+void hand_over(const std::string& program) {
+    next = windows::place(program);
+    leaves = true; // see show()
+    EnumWindows([](HWND w, LPARAM) -> BOOL { // or the chat is in a browser, and a message tells so
+        DWORD of = 0;
+        wchar_t kind[16];
+        GetWindowThreadProcessId(w, &of);
+        if (of == GetCurrentProcessId() && GetClassNameW(w, kind, 16) && std::wstring_view(kind) == L"#32770") PostMessageW(w, WM_CLOSE, 0, 0);
+        return TRUE;
+    }, 0);
+}
+
 static void finish() {
+    if (!next.empty()) { // it waits until this one has ended, see alone()
+        STARTUPINFOW how{};
+        how.cb = sizeof how;
+        PROCESS_INFORMATION p{};
+        if (CreateProcessW(next.c_str(), nullptr, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &how, &p)) CloseHandle(p.hThread), CloseHandle(p.hProcess);
+    }
     closed();
     Sleep(5000); // usually the program has ended long before. Without a window nobody could end it, so it must not take longer
     TerminateProcess(GetCurrentProcess(), 0);
@@ -161,6 +182,8 @@ void show(const std::string& page) {
                 if (w.process && WaitForSingleObject(browser, 0) == WAIT_OBJECT_0) w.process = 0;
                 w.look();
                 if (!w.all.empty()) seen = true, icon.hide();
+                if (leaves)
+                    for (const HWND one : w.all) PostMessageW(one, WM_CLOSE, 0, 0);
                 gone = w.all.empty() ? gone + 1 : 0;
                 if (seen && gone > 4) return finish();
             }

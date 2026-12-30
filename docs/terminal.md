@@ -40,6 +40,7 @@ zerodram light MODEL COPY --size MB [--for KINDS]
                                         need get coarser weights
 zerodram bench MODEL [options]          speed and memory
 zerodram info  MODEL                    what the file holds
+zerodram update [--check]               the newest version takes the place of this program. --check: only tells if there is one
 zerodram version
 
 MODEL             a weight file, or the name of a model that was downloaded with get. GGUF files can be opened as they
@@ -103,7 +104,23 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --open            serve: opens the page in the browser
 --tied            serve: ends when its standard input ends, for programs that start it
 --json            run, bench, info: for programs
+
+ZERODRAM_FROM: another address for newer versions of this program. Empty: nobody is asked for them
 ```
+
+## Newer versions
+
+`zerodram update` loads the newest version and puts it in the place of the old one. With `--check` it only tells if there is one. The page does the same with a click on *Update*, and starts the program again.
+
+The address of the newest files on GitHub leads to those of a certain version, so its number is known before anything is loaded. If it is higher than ours, everything comes from that version: the checksums, and the package for this system, which has to
+fit to them. It is unpacked beside the program. On a Mac its signature has to be whole and that of the same app, and everywhere the new program has to start and to tell its version. Only then the two are exchanged. An app is exchanged as a whole. In a folder
+it is only the files of the package, so others stay there. If anything fails, the old version stays as it was. Its files go away at the next start.
+
+The checksums protect against damaged files, and the connection to GitHub is encrypted. They do not protect against somebody who can change the files of this project on GitHub, since the checksums lie beside them. That a package was made from this source by
+GitHub's computers can be checked with `gh attestation verify FILE --repo zerodram/zerodram`.
+
+A program that you have compiled yourself, or one in a folder where only the administrator may write, is not exchanged, and the page has a link to the files in place of the button. `ZERODRAM_FROM` is another address for the files. If it is empty,
+nobody is ever asked.
 
 ## For programs
 

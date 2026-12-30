@@ -15,6 +15,7 @@ import zipfile
 import zlib
 from xml.etree import ElementTree
 
+import newer
 import test_reader
 import test_web
 
@@ -763,6 +764,38 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
                     self.assertEqual((f.get('error'), f.get('pages'), f['text'].strip()), (None, pages, text.strip()))
         left = subprocess.run(['pgrep', '-f', f'{APP}/Contents/Helpers/zerodram serve'], capture_output=True, text=True).stdout
         self.assertEqual(left, '')  # the engine has ended with the app
+
+    def test_newer_version(self):
+        """It shows itself beside the chats, and arrives with a click. What happens after the next one: update_app.py."""
+        site, address = newer.start()
+        self.addCleanup(site.server_close)
+        self.addCleanup(site.shutdown)
+        with tempfile.TemporaryDirectory() as d:
+            app = pathlib.Path(d).resolve() / 'ZeroDRAM.app'
+            sign = lambda path: subprocess.run(['codesign', '--force', '--sign', '-', path], check=True, capture_output=True)
+            subprocess.run(['ditto', APP, app], check=True)
+            newer.number(app / 'Contents' / 'Helpers' / 'zerodram', '9.9.9')
+            sign(app / 'Contents' / 'Helpers' / 'zerodram')
+            sign(app)
+            newer.offer(app, '9.9.9')
+            script = """const card = () => $('release').hidden ? '' : $('release').innerText, out = [card()];
+                await lookup();
+                out.push(card(), settings.behind);
+                files.push({}); // somebody has just added a file, so it does not start again by itself
+                await upgrade();
+                out.push(card(), release.state, release.done === release.bytes, release.error);
+                renewal();
+                out.push($('renewal').innerText, $('box').open);
+                return JSON.stringify(out);"""
+            r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', script], capture_output=True, text=True, timeout=90,
+                               env={**os.environ, 'ZERODRAM_FOLDER': d + '/models', 'ZERODRAM_FROM': address})
+            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        before, first, behind, then, state, whole, error, window, opened = json.loads(r.stdout)
+        self.assertEqual((before, behind, state, whole, error, opened), ('', True, 'ready', True, '', True), r.stdout)
+        self.assertIn('9.9.9', first)
+        self.assertRegex(then, r'9\.9\.9.*\n(Start again|Riavvia)')
+        self.assertEqual(window.strip(), then.strip())
+        self.assertFalse(os.path.exists(f'{APP}/../.zerodram-update'), 'nobody wanted it, so nothing is left')
 
     def test_archives(self):
         """What is in an archive, whichever kind it is. Files that nobody can read are named, and what the system adds is left out."""

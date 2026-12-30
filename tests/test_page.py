@@ -355,7 +355,7 @@ class Page(unittest.TestCase):
                 names += [m[1]] if m[1] and not depth else []
             self.assertGreater(len(names), 250)
             self.assertEqual([x for x, n in collections.Counter(names).items() if n > 1], [])
-        link = "id: 'version', title: t('news'), target: '_blank', rel: 'noopener', href: 'https://github.com/"  # opens in the browser
+        link = "h('a', {href: 'https://github.com/zerodram/zerodram/releases', target: '_blank', rel: 'noopener'}, t('history'))"  # opens in the browser
         self.assertEqual(text.count(link), 1)
         a, b = text.index('- the internet\n'), text.index('const history = ')  # only when somebody turns it on, and only by way of the server
         self.assertEqual(set(re.findall(r'https?://[\w.]+', text[a:b])), {'https://html.duckduckgo.com', 'https://duckduckgo.com'})

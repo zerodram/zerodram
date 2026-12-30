@@ -343,8 +343,8 @@ const std::string VIEW_POLICY =
 // The model of the server. It can be exchanged while the server runs.
 class House {
 public:
-    House(std::unique_ptr<Host> h, const Settings& s, const Site& w, Library& l, bool f)
-        : site(w), library(l), fixed(f), host(std::move(h)), settings(host ? host->settings : s) {
+    House(std::unique_ptr<Host> h, const Settings& s, const Site& w, Library& l, Update& u, bool f)
+        : site(w), library(l), update(u), fixed(f), host(std::move(h)), settings(host ? host->settings : s) {
         if (host) settings.memory = host->chosen ? 0 : s.memory;
         zd_power(settings.power);
     }
@@ -424,6 +424,7 @@ public:
 
     const Site& site;
     Library& library;
+    Update& update;
     const std::string reader = reader_program(); // reads documents
     std::mutex sight; // one picture after the other
     // Three documents at the same time, and a large one counts twice. Who came first is first.
@@ -549,6 +550,12 @@ private:
         if (at == "/read/first" && post) return first(body(r)), json("{}");
         if (at == "/read/page" && post) return sheet(r, keep);
         if (at == "/web" && post) return web(body(r), keep);
+        if (at == "/update" && (get || post)) {
+            if (post) renew(body(r));
+            const bool done = json(renewal());
+            if (post && house.site.renewed && house.update.now().state == Update::PLACED) house.site.renewed();
+            return done;
+        }
 #if defined(_WIN32)
         if (at == "/visit" && post && windowed()) { // the window of the chat has no place for other sites
             const Json j = body(r), *link = j.get("link");
@@ -557,7 +564,7 @@ private:
         }
 #endif
         const bool tokens = at == "/engine/tokens", see = at == "/see";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" ||
+        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" || at == "/update" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && !see && at != "/health" && at != "/v1/models" && at != "/engine/experts")
@@ -737,6 +744,30 @@ private:
         for (auto& f : weight_files(house.library.folder))
             o += (o.empty() ? "" : ",") + ("{\"file\":" + quote(f.file)) + ",\"bytes\":" + std::to_string(f.bytes) + (f.link ? ",\"link\":true}" : "}");
         return "{\"models\":[" + o + "]}";
+    }
+
+    // Is there a newer version of this program? See update.hpp.
+    std::string renewal() {
+        const Update::Now n = house.update.now();
+        const auto yes = [](bool x) { return x ? "true" : "false"; };
+        return "{\"version\":\"" ZD_VERSION "\",\"newest\":" + quote(n.newest) + ",\"newer\":" + yes(n.newer) + ",\"state\":" +
+               quote(n.state == Update::LOADING ? "loading" : n.state == Update::READY ? "ready" : n.state == Update::PLACED ? "placed" : "") +
+               ",\"done\":" + std::to_string(n.done) + ",\"bytes\":" + std::to_string(n.bytes) + ",\"page\":" + quote(n.page) + ",\"obstacle\":" +
+               quote(n.obstacle) + ",\"error\":" + quote(n.error) + ",\"asks\":" + yes(!house.fixed && !house.update.from.empty()) + ",\"again\":" +
+               yes(bool(house.site.renewed)) + "}";
+    }
+
+    void renew(const Json& j) {
+        if (house.fixed) throw Refusal{403, "other computers can reach this server, so its settings are fixed"};
+        const Json* const p = j.get("do");
+        const std::string what = p && p->type == Json::TEXT ? p->text : "";
+        try {
+            if (what == "look") house.update.look([&] { return !line.gone(); });
+            else if (what == "load") house.update.load();
+            else if (what == "stop") house.update.stop();
+            else if (what == "place") house.update.place();
+            else throw Refusal{400, "do: look, load, stop or place"};
+        } catch (const std::exception& e) { throw Refusal{409, e.what()}; }
     }
 
     void change(const Json& j) {
@@ -1109,7 +1140,7 @@ private:
 };
 } // namespace
 
-void serve(std::unique_ptr<Host> host, const Settings& settings, const Site& site, Library& library,
+void serve(std::unique_ptr<Host> host, const Settings& settings, const Site& site, Library& library, Update& update,
            const std::atomic<bool>& stop) {
     signal(SIGPIPE, SIG_IGN);
     addrinfo hint{}, *list = nullptr;
@@ -1153,7 +1184,7 @@ void serve(std::unique_ptr<Host> host, const Settings& settings, const Site& sit
         launch({"xdg-open", site.page});
 #endif
     }
-    House house(std::move(host), settings, site, library, !loop);
+    House house(std::move(host), settings, site, library, update, !loop);
 #if defined(__APPLE__)
     if (!house.reader.empty()) launch({house.reader, "--ready"}); // so that nobody waits for its preparation, see reader.mm
 #endif
