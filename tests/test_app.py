@@ -378,7 +378,7 @@ out.talk = {asked: [...asked], path: all.map(n => [n.role, n.text, !!n.hidden, n
 $('text').value = 'Make an Excel file with the sum of every kind.';
 send();
 await silence(5);
-out.file = {asked: asked.slice(2).map(m => m.slice(all.length)), files: path(talk, talk.at).filter(n => n.ran).map(n => n.ran.files.map(f => f.name)), cards: [...document.querySelectorAll('.file.made b')].map(b => b.textContent), last: talk.nodes[talk.at].text};
+out.file = {asked: asked.slice(2).map(m => m.slice(all.length)), files: path(talk, talk.at).filter(n => n.ran).map(n => n.ran.files.map(f => f.name)), cards: [...document.querySelectorAll('.exhibit figcaption b, .file.made b')].map(b => b.textContent), last: talk.nodes[talk.at].text};
 return JSON.stringify(out);"""
 
 # A model that gives the answers of this list, one after the other.
