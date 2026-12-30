@@ -628,8 +628,9 @@ def join(source, o):
                 f.write(source.read(name))
         text = from_json(folder, source.config)
     kinds = m.pop('kinds')
-    dense = dict(keys=m.pop('keys'), twins=m.pop('twins'), asks=m.pop('asks'), looks=[k == 'full_attention' for k in kinds])
-    n = write_large(o.out, m | dict(layers=layers, dense=dense), (), o.positions, text, note, os.cpu_count())
+    # Its attentions see the whole text, so their index reaches as far as the conversation. There are no experts.
+    dense = dict(keys=m.pop('keys'), twins=m.pop('twins'), asks=m.pop('asks'), reach=o.positions, looks=[k == 'full_attention' for k in kinds])
+    n = write_large(o.out, m | dict(layers=layers, dense=dense, top=0), (), o.positions, text, note, os.cpu_count())
     log(f'{o.out}: {n / 1e9:.3f} GB, {time.time() - start:.0f} s')
 
 
