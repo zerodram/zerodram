@@ -8,7 +8,7 @@ begin() {  # TEST FILTER
   [ -e /dev/nvidia0 ] || export NVCC=none  # a machine without a card
   command -v nvcc > /dev/null || [ ! -e /dev/nvidia0 ] || { step "no compiler for the card, so one is installed"; (apt-get update && apt-get install -y nvidia-cuda-toolkit) > $W/nvcc.log 2>&1 || tail -3 $W/nvcc.log; }
   nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2> /dev/null || echo "no graphics card"; free -g | sed -n 2p; df -h $ROOT | tail -1
-  (set -e; exec 7> $B/build.lock; flock 7; [ -f $B/ready ] || { cd $Z; nice ./build.sh $B > $W/build.log 2>&1; touch $B/ready; step "the library is ready"; }; exec 7>&-
+  (set -e; exec 7> $B/build.lock; flock 7; v=$B/ready-$(git -C $Z rev-parse --short HEAD:src); [ -f $v ] || { cd $Z; nice ./build.sh $B > $W/build.log 2>&1; touch $v; step "the library is ready"; }; exec 7>&-
    t=$B/tested-$SMALL-$(git -C $Z rev-parse --short HEAD:large)  # every state of the programs once
    [ -f $t ] || { cd $Z/tests; nice python3 -W ignore -m unittest $SMALL > $W/test.log 2>&1; touch $t; step "the test has passed"; }) & made=$!
 }
