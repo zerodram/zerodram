@@ -155,7 +155,7 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .text tr:last-child > td { border-bottom: 0; } .text .long { min-width: 9.5em; }
 .text th { font-weight: 600; } .text .right { text-align: right; } .text .center { text-align: center; }
 .code { background: var(--box); border: 1px solid var(--line); border-radius: 12px; margin: .9em 0; overflow: hidden; }
-.code > div { display: flex; align-items: center; padding: 2px 4px 0 14px; font: 12.5px var(--sans); color: var(--dim); }
+.code > div:first-child { display: flex; align-items: center; padding: 2px 4px 0 14px; font: 12.5px var(--sans); color: var(--dim); }
 .code iframe { display: block; width: 100%; height: 420px; min-height: 120px; border: 0; border-top: 1px solid var(--line); background: #fff; resize: vertical; }
 .view { padding: 3px 9px; border-radius: 8px; font-size: 12.5px; color: var(--accent); font-weight: 500; }
 .view:hover { background: var(--chip); }
@@ -216,7 +216,7 @@ main.empty #hint { position: absolute; inset: auto 0 0; }
 .pill svg.i { width: 16px; height: 16px; }
 #model span { overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
 #model svg.i { width: 13px; height: 13px; }
-#room .ring { width: 17px; height: 17px; transform: rotate(-90deg); }
+#room .ring { flex: none; width: 17px; height: 17px; transform: rotate(-90deg); }
 #room circle { fill: none; stroke: var(--cell); stroke-width: 3.2; } #room circle + circle { stroke: var(--accent); transition: stroke-dasharray .4s; }
 #room.works .ring { animation: turn 1.6s linear infinite; }
 @keyframes turn { to { transform: rotate(270deg); } }
@@ -248,6 +248,7 @@ details.brief .text { font: 14.5px/1.6 var(--sans); padding: 8px 0 4px; }
 
 .menu { position: fixed; z-index: 6; background: var(--box); border: 1px solid var(--line); border-radius: 14px; padding: 6px;
   box-shadow: var(--shade); width: min(330px, calc(100vw - 24px)); max-height: 60dvh; overflow-y: auto; }
+.menu:has(> .short) { width: 180px; }
 .menu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; }
 .menu button:hover:not(:disabled) { background: var(--chip); }
 .menu b { display: block; font-weight: 500; overflow-wrap: anywhere; }
@@ -3207,7 +3208,7 @@ const saver = (x, n) => {
   const button = tool('save', t('saveas'), () => {
     const text = manuscript(wording(x, n)), name = headed(text, x), list = elements(text);
     const has = {xlsx: list.some(e => e.querySelector('table')), pptx: list.filter(e => /^h[12]$/.test(e.localName)).length > 1};
-    menu(button, h('p', {class: 'small'}, t('saveas')), ['docx', 'pdf', 'xlsx', 'pptx', 'md'].filter(k => has[k] ?? true).map(k => h('button', {type: 'button', role: 'menuitem', onclick: () => give(`${name}.${k}`, text)}, h('span', {class: 'grow'}, KINDS[k]))));
+    menu(button, h('p', {class: 'small short'}, t('saveas')), ['docx', 'pdf', 'xlsx', 'pptx', 'md'].filter(k => has[k] ?? true).map(k => h('button', {type: 'button', role: 'menuitem', onclick: () => give(`${name}.${k}`, text)}, h('span', {class: 'grow'}, KINDS[k]))));
   });
   return button;
 };
@@ -3589,7 +3590,7 @@ function menu(from, ...inner) { // above or below the button that opens it
     else if (from.contains(e.target)) e.stopPropagation(); // the same button closes it
   };
   document.body.append(box);
-  box.style.left = Math.max(12, Math.min(at.right - box.offsetWidth, innerWidth - box.offsetWidth - 12)) + 'px';
+  box.style.left = Math.max(12, Math.min(at.left + at.right < innerWidth ? at.left : at.right - box.offsetWidth, innerWidth - box.offsetWidth - 12)) + 'px';
   if (at.top > innerHeight - at.bottom) box.style.bottom = innerHeight - at.top + 6 + 'px';
   else box.style.top = at.bottom + 6 + 'px';
   addEventListener('click', away, true);
@@ -3869,7 +3870,7 @@ async function change(what, where = '/engine') { // other settings: the engine o
 function size() {
   const x = $('text');
   x.style.height = 'auto';
-  x.style.height = x.scrollHeight + 'px';
+  if (x.scrollHeight) x.style.height = x.scrollHeight + 'px'; // it has none while it is not to be seen
 }
 const pages = f => [f.files > 1 ? t('entries', number(f.files)) : f.pages > 1 && t('pages', number(f.pages)), usable(f) && t('about', number(+sized(f).toPrecision(3)))].filter(Boolean).join(' · ');
 const face = f => f.thumb ? h('img', {src: f.thumb, alt: ''}) : icon(f.picture ? 'image' : 'file');
