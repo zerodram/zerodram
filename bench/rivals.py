@@ -16,10 +16,12 @@ questions. rate: words (tokens) per second after the first one. The questions ar
 another one in the same chat. The thoughts count as words, for all of them.
 
 taken: how much more memory the computer has when the program has ended and the copies of the files are gone, so it does not matter in which way a program holds
-them. process: what the system counts for the program at most, without its files. packed: so much memory of other programs the system had to compress or to
-swap meanwhile. read, written: bytes from and to the disk, by the program. Windows does not count what is read by touching a mapped file. disk: how many bytes
-per second come from random places of the first FILE, before all programs. A program is stopped, and the line says why, if it makes the system swap more than
---swap GB, or if an answer has no first word after --most seconds. An answer that is not ready by then is cut off."""
+them. most: the same for the moment in which it was the most, of two looks a second. process: what the system counts for the program at most, without its
+files. uncounted: so many answers came from a server that does not say how many words they have, and their pieces were counted instead. packed: so much
+memory of other programs the system had to compress or to swap meanwhile. read, written: bytes from and to the disk, by the program. Windows does not count
+what is read by touching a mapped file. disk: how many bytes per second come from random places of the first FILE, before all programs. A program is stopped,
+and the line says why, if it makes the system swap more than --swap GB, or if an answer has no first word after --most seconds. An answer that is not ready
+by then is cut off."""
 import argparse
 import http.client
 import json
@@ -58,7 +60,7 @@ class Rival:
         self.start, self.why, self.log = time.perf_counter(), None, open(log, 'ab') if log else subprocess.DEVNULL
         first, how = (['/bin/sh', '-c', guard, 'sh'], dict(start_new_session=True)) if not system.WINDOWS else ([], dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP))
         self.shell = subprocess.Popen([*first, *words], stdin=subprocess.PIPE, stdout=self.log, stderr=self.log, env={**os.environ, **more}, **how)
-        self.ended, self.known, self.peak = threading.Event(), [], 0
+        self.ended, self.known, self.peak, self.taken, self.uncounted = threading.Event(), [], 0, 0, 0
 
     def watch(self, most):
         """Stops the program before the system swaps much."""
@@ -66,7 +68,9 @@ class Rival:
         while not self.ended.wait(.5):
             if sys.platform == 'linux':  # only there the system does not remember it
                 self.peak = max(self.peak, sum(system.counted(p)['process'] for p in self.known))
-            if memory()['swap'] > first + most * 1e9:
+            now = memory()
+            self.taken = max(self.taken, now['taken'])
+            if now['swap'] > first + most * 1e9:
                 self.why = f'the system had to swap more than {most:g} GB'
                 return self.kill()
 
@@ -131,6 +135,7 @@ class Rival:
             c.close()
         if not first:
             raise RuntimeError(self.why or 'an answer without words')
+        self.uncounted += not counted
         return text, counted or pieces, first - start, last - first
 
     def kill(self):
@@ -208,12 +213,14 @@ def measure(name, command, o, first):
     if chat:
         line.update(text_first_s=[round(x[2], 2) for x in chat], text_rates=[round((x[1] - 1) / x[3], 2) for x in chat if x[3] > 0])
     if used:
-        line.update(used, taken=full['taken'] - after['taken'])
+        line.update(used, taken=full['taken'] - after['taken'], most=max(r.taken, full['taken']) - after['taken'])
+    if r.uncounted:
+        line['uncounted'] = r.uncounted
     line.update(packed=after['stored'] - before['stored'], swapped=after['swap'] - before['swap'], after=after, **{'stopped': stopped} if stopped else {})
     if o.heat:
         line['heat_after'] = float(output(o.heat).split()[0])
     append(o.out, [line])
-    shown = ('name', 'start_s', 'first_s', 'rate', 'text_first_s', 'taken', 'process', 'packed', 'swapped', 'read', 'written', 'stopped')
+    shown = ('name', 'start_s', 'first_s', 'rate', 'text_first_s', 'taken', 'most', 'uncounted', 'process', 'packed', 'swapped', 'read', 'written', 'stopped')
     print({k: line[k] for k in shown if line.get(k) is not None}, flush=True)
 
 
