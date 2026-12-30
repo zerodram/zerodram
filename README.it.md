@@ -65,7 +65,7 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 
 ## Che cosa ci puoi fare
 
-![L'app: una risposta di Qwen4 35B, e una mappa che mostra quali dei suoi esperti sono in memoria](docs/app.jpg)
+![L'app: da 300 fatture Qwen4 35B ha fatto un grafico e un file Excel. A destra una mappa mostra quali dei suoi esperti sono in memoria](docs/app.jpg)
 
 * **Fare domande sui tuoi file.** Trascina sulla pagina PDF, scansioni, foto, file ZIP o intere cartelle. Il modello legge mentre scrivi la domanda. Un PDF di 2.000 pagine è pronto dopo 5 secondi, e ciò che il modello ha capito di un file resta sul disco, così lo legge una volta sola.
 * **Avere numeri esatti.** «Qual è il totale di queste 300 fatture?» Il modello scrive un piccolo programma che le esamina tutte, lo esegue in un riquadro chiuso e risponde con quello che stampa. Nella nostra prova il totale era giusto al centesimo.

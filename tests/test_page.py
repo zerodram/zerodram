@@ -552,6 +552,11 @@ class Page(unittest.TestCase):
                 self.assertNotRegex(svg, r'NaN|undefined|Infinity|<script')
         for x, r in zip(bad, out[len(good):]):
             with self.subTest(x): self.assertGreater(len(r['error']), 10)
+        values = [53560, 47630.47, 1200, 100, 20.5, 2.25, .5, -30]
+        svg, = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(x => figure(plot(x)))));", [dict(type='bar', labels=[f'the name of number {i}' for i in range(8)], series=[dict(values=values)])], True)
+        said = [e.text for e in ElementTree.fromstring(svg).iter() if e.text]
+        for text in ('53,560', '47,630', '1,200', '100', '20.5', '2.25', '0.5', '-30'):
+            with self.subTest(text): self.assertIn(text, said)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_pictures(self):

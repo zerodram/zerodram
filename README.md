@@ -65,7 +65,7 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 
 ## What you can do with it
 
-![The app: an answer of Qwen4 35B, and a map that shows which of its experts are in memory](docs/app.jpg)
+![The app: Qwen4 35B has made a chart and an Excel file from 300 invoices. On the right, a map shows which of its experts are in memory](docs/app.jpg)
 
 * **Ask about your files.** Drop PDFs, scans, photos, ZIP files or whole folders on the page. The model reads while you write the question. A PDF with 2,000 pages is ready after 5 seconds, and what the model has understood of a file stays on the disk, so it reads it only once.
 * **Get exact numbers.** "What is the total of these 300 invoices?" The model writes a small program that goes through all of them, runs it in a closed frame, and answers with what it prints. In our test the total was right to the cent.

@@ -282,8 +282,12 @@ A ZIP file with these 300 files, made for the test, with invoices of two program
 answer took 34 seconds on a MacBook Air, with gpt-oss 20B fast 17. For 24 invoices as PDF files it was 17 and 15 seconds, all 24 rows and the sum right. A program can still
 be wrong, when files write something in a way that the model has not seen. So look at the number of rows, and open the program if much depends on it.
 
+Here it is with 300 other files, Qwen4 35B on a MacBook Air M4 in real speed. The first program misses one of the two ways of writing, the second one has them all:
+
+![A ZIP file with 300 invoices comes in, and a table, a chart and an Excel file come out](invoices.webp)
+
 You see each program as a folded line. Open it to read the code and what it printed. Its charts can be saved as pictures, and its files
-with a click.
+with a click. A program can go on with the variables of the earlier ones for the same question.
 
 The programs are JavaScript. Each one runs apart from everything, in a frame that has no origin and there in a thread of its own: it has no
 network, no access to the engine, to your chats or to other files, and it gets only the files that are attached to this chat. After 10

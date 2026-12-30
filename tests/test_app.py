@@ -346,6 +346,7 @@ document.body.append(shown);
 const lines = () => shown.querySelectorAll('tbody tr').length, before = lines();
 [...shown.querySelectorAll('button')].at(-1).click();
 out.shown = [before, lines(), shown.querySelector('figcaption, .cap')?.textContent ?? shown.textContent.slice(0, 40)];
+out.fixed = [...outcome({...out.sums, tables: [{title: 'T', rows: [['Client', 'Sum', 'Version', 'Mixed'], ['A', '53560.00', '1.10', '1.5'], ['B', '7.50', '1.90', 'x']]}]}).querySelectorAll('td')].map(e => e.textContent);
 return JSON.stringify(out);"""
 RUN = """const own = new File([%s], 'spent.csv'), out = {}, real = call, asked = [], said = ['Let me count.\\n\\n```run\\nconst [, ...all] = readRows("spent.csv");\\nprint(all.length);\\nshowChart({type: "bar", title: "T", labels: ["a"], series: [{values: [1]}]});\\n```\\nIt prints 5.', 'There are **300** lines.', 'print(1);\\n```', 'saveFile("t", 5); saveFile("t.xlsx", [["a"], [1]]);\\n```', 'Here it is.'];
 take([own]);
@@ -515,6 +516,7 @@ class App(unittest.TestCase):
         self.assertLessEqual(len(got['crowd'][1]), 8)
         self.assertEqual(got['shown'][:2], [60, 100])
         self.assertIn('Bills', got['shown'][2])
+        self.assertEqual(got['fixed'], ['A', '53,560.00', '1.10', '1.5', 'B', '7.50', '1.90', 'x'])
 
     def test_program_that_misses_files(self):
         """If a program has found nothing in many of the files, the model is told how it is written there, and corrects it."""
@@ -535,6 +537,36 @@ class App(unittest.TestCase):
         again = MISS % r'/Customer: (.+)/'
         got = told(again, again, again, 'There are 4.')
         self.assertEqual([('Now write the program again' in a, 'If it is there, write the program again' in a) for a in got['asked'][1:4]], [(True, False), (True, False), (False, True)])
+
+    def test_program_that_goes_on(self):
+        """A program can use the names of the earlier ones for the same question, which run again before it, silently. And who wants a chart gets one."""
+        first = "const sums = {A: 3, B: 4}, rows = [['Kind', 'Sum'], ['A', 3], ['B', 4]];\nprint('ready');\nshowTable(rows, 'Sums');\n```"
+        second = "const rows = Object.entries(sums);\nshowChart({type: 'bar', title: 'Sums', labels: rows.map(r => r[0]), series: [{values: rows.map(r => r[1])}]});\nprint(rows.length);\n```"
+        got = self.script(LINES % (json.dumps([first, second, 'That is all.']), json.dumps([['spent.csv', 'Kind,Sum\nA,3\nB,4\n']]), json.dumps('Draw a chart with the sum of every kind')))
+        one, two = [n[2] for n in got['path'] if n[2]]
+        self.assertEqual((one['output'], len(one['tables']), len(one['charts'])), ('ready', 1, 0))
+        self.assertEqual((two['output'], two.get('error'), len(two['tables']), len(two['charts'])), ('2', None, 0, 1))
+        self.assertIn('The user still waits for the chart', got['asked'][1])
+        self.assertNotIn('chart: make it', got['asked'][2])
+        got = self.script("""const known = ["const sums = {A: 3};\\nfunction twice(x) { return 2 * x; }\\nprint('no');\\nsaveFile('no.txt', 'no');\\nnotFound('no');", 'let more = twice(sums.A); // no end of line'];
+return JSON.stringify([await resume('print(sums.A);\\nprint(twice(more));\\nnull.x;', [], undefined, known), await resume('print(1);\\nprint(other);', [], undefined, known), await resume('const sums = 5;\\nsums;', [], undefined, known), await resume('await 0;\\nprint(more);', [], undefined, known)]);""")
+        self.assertEqual([(r['output'], len(r['files']), r['lost']) for r in got], [('3\n12', 0, []), ('1', 0, []), ('5', 0, []), ('6', 0, [])])
+        self.assertRegex(got[0]['error'], r'^TypeError: .*\(line 3\)$')
+        self.assertRegex(got[1]['error'], r'^ReferenceError: .*other.* \(line 2\)$')
+        self.assertEqual([r.get('error') for r in got[2:]], [None, None])
+        # A tall chart below does not keep the page from following the answer. Who goes up stays there.
+        got = self.script("""$('main').className = '';
+log.replaceChildren(h('p', {}, 'x'), pictured({type: 'bar', title: 'T', labels: ['a', 'b'], series: [{values: [53560, 2]}]}));
+const size = log.querySelector('img').clientHeight, tall = () => { const box = h('div', {}); box.style.height = '900px'; log.append(box); };
+tall(), tall(), follow(), tall(), log.onscroll();
+const still = down;
+follow();
+const end = log.scrollHeight - log.scrollTop - log.clientHeight;
+log.scrollTop -= 300, log.onscroll();
+const gone = !down;
+tall(), log.onscroll();
+return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
+        self.assertEqual(got, [True] * 5)
 
     def test_internet(self):
         with tempfile.TemporaryDirectory() as d:
