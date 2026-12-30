@@ -722,6 +722,7 @@ bool ask_line(std::string& line) {
 }
 
 void browse(const std::string& page) {
+    if (windowed()) return show(page);
     const auto open = [](const std::wstring& what, const std::wstring& with) {
         return INT_PTR(ShellExecuteW(nullptr, L"open", what.c_str(), with.empty() ? nullptr : with.c_str(), nullptr, SW_SHOWNORMAL)) > 32;
     };

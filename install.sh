@@ -84,5 +84,5 @@ linux() {
 case $(uname -s) in
     Darwin) mac ;;
     Linux) linux ;;
-    *) stop "For Windows: https://github.com/zerodram/zerodram/releases/latest" ;;
+    *) stop "On Windows, in PowerShell: irm https://raw.githubusercontent.com/zerodram/zerodram/main/install.ps1 | iex" ;;
 esac

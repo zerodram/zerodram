@@ -40,17 +40,23 @@ Le stesse domande sullo stesso computer, un programma dopo l'altro, sempre parte
 
 **Mac.** Apri lo zip, sposta l'app nelle Applicazioni e aprila. La prima volta macOS la blocca, perché l'app [non ha un certificato a pagamento](#domande): vai in Impostazioni di Sistema → Privacy e sicurezza e fai clic su *Apri comunque*.
 
-**Windows.** Estrai la cartella e fai doppio clic su `zerodram.exe`. Si apre una finestra di testo e la chat compare nel browser. Chiudendo la finestra il programma termina. Se la prima volta Windows ti avvisa, fai clic su *Ulteriori informazioni* → *Esegui comunque*.
+**Windows.** Estrai la cartella e apri `ZeroDRAM.exe`. La chat ha una finestra tutta sua, e chiudendola il programma termina. La prima volta Windows ti avvisa, perché il programma [non ha un certificato a pagamento](#domande): fai clic su *Ulteriori informazioni* → *Esegui comunque*.
 
 **Linux.** `tar xzf ZeroDRAM-linux-*.tar.gz && ZeroDRAM/zerodram serve --open`
 
-**Mac o Linux, con una riga nel terminale:**
+**Con una riga nel terminale**, su un Mac o su Linux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh
 ```
 
-Scarica l'ultima versione, la controlla e la mette al suo posto ([che cosa fa](install.sh)). Così il Mac non ti avvisa, perché solo i browser segnano i loro file come scaricati. Più avanti la stessa riga la aggiorna.
+Su Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/zerodram/zerodram/main/install.ps1 | iex
+```
+
+Scarica l'ultima versione, la controlla e la mette al suo posto (che cosa fa: [install.sh](install.sh), [install.ps1](install.ps1)). Così il computer non ti avvisa, perché solo i browser segnano i loro file come scaricati. Più avanti la stessa riga la aggiorna.
 
 Scegli un modello, aspetta il download, scrivi. Con un file grande puoi cominciare prima che sia completo. Se il computer ha 8 GB di memoria, Qwen3 30B è un buon primo modello, con 16 GB Qwen4 35B o gpt-oss 20B veloce.
 
@@ -136,7 +142,7 @@ ciò che aveva capito del documento, così nessuno aspetta due volte per lo stes
 [Confronto con altri file della stessa grandezza](docs/results.md#how-close-to-the-originals).
 
 **Perché il computer mi avvisa di stare attento?** Perché non paghiamo ad Apple e Microsoft i certificati. Da dove viene un file lo puoi controllare in un altro modo: i file da scaricare li creano i computer di GitHub dal codice pubblico, e lo certificano.
-`gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` lo mostra. Oppure costruisci il programma da te: ci vuole un minuto.
+`gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` lo mostra. Ogni pacchetto per Windows viene controllato con Microsoft Defender prima di essere pubblicato. Oppure costruisci il programma da te: ci vuole un minuto.
 
 **Che cosa invia?** Niente, tranne ciò che chiedi tu: il download di un modello e, se accendi il mappamondo sotto il testo, la ricerca su internet. Il motore di ricerca e le pagine che apre vedono allora quello che mostra loro ogni browser. Le chat restano sul computer.
 

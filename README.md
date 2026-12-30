@@ -40,17 +40,23 @@ The same questions on the same computer, one program after the other, each from 
 
 **Mac.** Unzip the app, move it to the applications and open it. The first time macOS refuses, because the app has [no paid certificate](#questions): go to System Settings → Privacy & Security and click *Open Anyway*.
 
-**Windows.** Unzip the folder and double-click `zerodram.exe`. A window with text opens, and the chat appears in your browser. Closing the window ends the program. If Windows warns you the first time, click *More info* → *Run anyway*.
+**Windows.** Unzip the folder and open `ZeroDRAM.exe`. The chat has a window of its own, and closing it ends the program. The first time Windows warns you, because the program has [no paid certificate](#questions): click *More info* → *Run anyway*.
 
 **Linux.** `tar xzf ZeroDRAM-linux-*.tar.gz && ZeroDRAM/zerodram serve --open`
 
-**Mac or Linux, with one line in the terminal:**
+**With one line in the terminal**, on a Mac or on Linux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh
 ```
 
-This loads the newest version, checks it and puts it into its place ([what it does](install.sh)). A Mac does not warn you then, as only browsers mark their files as downloaded. Later the same line renews it.
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/zerodram/zerodram/main/install.ps1 | iex
+```
+
+This loads the newest version, checks it and puts it into its place (what it does: [install.sh](install.sh), [install.ps1](install.ps1)). Your computer does not warn you then, as only browsers mark their files as downloaded. Later the same line renews it.
 
 Choose a model, wait for the download, write. You can begin before a large file is complete. If your computer has 8 GB of memory, Qwen3 30B is a good first model, with 16 GB Qwen4 35B or gpt-oss 20B fast.
 
@@ -136,7 +142,7 @@ what it had understood of the document, so that nobody waits for the same docume
 [Compared with other files of the same size](docs/results.md#how-close-to-the-originals).
 
 **Why does my computer warn me about the program?** Because we do not pay Apple and Microsoft for certificates. You can check where a file comes from in another way: GitHub's computers make the files for download from the public source, and certify that.
-`gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` shows it. Or build the program yourself, which takes a minute.
+`gh attestation verify ZeroDRAM-mac.zip --repo zerodram/zerodram` shows it. Every package for Windows has been checked with Microsoft Defender before it is published. Or build the program yourself, which takes a minute.
 
 **What does it send?** Nothing, except what you ask for: the download of a model, and, if you switch on the globe below the text, the search on the internet. The search engine and the pages that it opens then see what every browser shows them. Chats stay on your computer.
 

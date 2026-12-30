@@ -86,7 +86,7 @@ class Install(unittest.TestCase):
                 r = self.run_script('Linux')
                 self.assertEqual((r.returncode, words in r.stderr, self.left()), (1, True, []), r.stderr)
                 self.assertEqual(subprocess.run([link], capture_output=True, text=True).stdout, 'zerodram 9.9.9\n')
-        for system, machine, words in ('Linux', 'riscv64', 'no finished program for riscv64'), ('MINGW64_NT', 'x86_64', 'For Windows'):
+        for system, machine, words in ('Linux', 'riscv64', 'no finished program for riscv64'), ('MINGW64_NT', 'x86_64', 'install.ps1'):
             r = self.run_script(system, machine)
             self.assertEqual((r.returncode, words in r.stderr), (1, True), r.stderr)
 

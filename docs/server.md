@@ -1,8 +1,9 @@
 # The app, the chat page and the server
 
 They are one thing: `zerodram serve` starts a server for this computer only, its page is the chat, and ZeroDRAM.app for the Mac is a
-window with that page and the program inside. On Windows a double click on `zerodram.exe` does the same as `zerodram serve --open`: a window with text
-opens for the server, and the page opens in your browser. Whoever closes the window ends the server.
+window with that page and the program inside. `ZeroDRAM.exe` for Windows is the same: the page has a window of its own, and whoever closes it ends the program.
+Microsoft Edge draws that window, or Chrome, with a folder only for it, `%LOCALAPPDATA%\ZeroDRAM\window`. So the chats stay when somebody cleans the browser, and
+extensions do not see them. Without both of them the page opens in the usual browser, and a small window ends the program.
 
 ```bash
 zerodram serve --open                                    # the folder of the downloads
@@ -300,10 +301,10 @@ All this is the work of the page. Programs that use the interface below get the 
 
 | | Mac | Windows | Linux |
 | --- | --- | --- | --- |
-| the program | `/Applications/ZeroDRAM.app` | the folder that you unzipped | the folder that you unpacked, or `~/.local/share/zerodram/program` and `~/.local/bin/zerodram` from the script |
+| the program | `/Applications/ZeroDRAM.app` | the folder that you unzipped, or `%LOCALAPPDATA%\Programs\ZeroDRAM` and an entry in the start menu from the script | the folder that you unpacked, or `~/.local/share/zerodram/program` and `~/.local/bin/zerodram` from the script |
 | models | `~/Library/Application Support/ZeroDRAM` | `%LOCALAPPDATA%\ZeroDRAM\models` | `~/.local/share/zerodram/models` |
 | [what has been read](#read-once), 12 GB at most | `~/Library/Caches/ZeroDRAM` | `%LOCALAPPDATA%\ZeroDRAM\readings` | `~/.cache/zerodram` |
-| chats, their pictures, settings | `~/Library/WebKit/io.github.zerodram` | in the browser, as the data of the page | in the browser, as the data of the page |
+| chats, their pictures, settings | `~/Library/WebKit/io.github.zerodram` | `%LOCALAPPDATA%\ZeroDRAM\window` | in the browser, as the data of the page |
 
 To remove ZeroDRAM, delete these. A Mac keeps some small files for every app besides, here with the names `io.github.zerodram` and `zerodram-reader`, in `~/Library/Caches`, `~/Library/HTTPStorages` and `~/Library/Preferences`. Nothing starts together with the computer, and there is no installer that changes anything else.
 
