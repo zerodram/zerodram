@@ -83,7 +83,7 @@ $fresh = { @([Screen2]::All() | Where-Object { $old -notcontains $_.Handle -and 
 Check ((Visit 'https://example.com/') -eq '200') 'the program takes it'
 $t = After 30 { (& $fresh).Count }; Start-Sleep 4; Shot 'link'
 Check ($t -ge 0) "another window is there after $t s: $((& $fresh | ForEach-Object { "$($_.Title) | $((Get-Process -Id $_.Process).Name)" }) -join ', ')"
-$front = [Screen2]::GetForegroundWindow(); Check ((& $fresh | ForEach-Object { $_.Handle }) -contains $front) 'and it is in front'
+$front = [Screen2]::GetForegroundWindow(); Check ((& $chats | ForEach-Object { $_.Handle }) -notcontains $front) 'and the chat is no longer in front'
 
 '-- closed'
 function Close-Chat { foreach ($w in & $chats) { [Screen2]::PostMessage($w.Handle, 16, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } }

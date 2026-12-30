@@ -79,7 +79,7 @@ static HANDLE start(const std::string& page) {
     std::replace(folder.begin(), folder.end(), L'/', L'\\');
     const std::wstring with = L"--app=" + wide(page) + L" --user-data-dir=\"" + folder +
                               L"\" --no-first-run --no-default-browser-check --disable-search-engine-choice-screen --edge-skip-compat-layer-relaunch"
-                              L" --disable-background-mode --disable-component-update --disable-sync --disable-extensions";
+                              L" --disable-background-mode --disable-component-update --disable-sync --disable-extensions --disable-features=Translate";
     for (const wchar_t* const browser : {L"msedge.exe", L"chrome.exe"}) {
         SHELLEXECUTEINFOW s{};
         s.cbSize = sizeof s;
