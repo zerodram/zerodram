@@ -30,6 +30,21 @@ __attribute__((constructor(101))) static void instructions() {
     ExitProcess(2);
 }
 
+bool visit(const std::string& link) {
+    const auto begins = [&](const char* with) { return !link.rfind(with, 0); };
+    const bool plain = std::all_of(link.begin(), link.end(), [](char c) { return c > ' ' && c < 127 && c != '"' && c != '<' && c != '>' && c != '\\'; });
+    if (!plain || link.size() > 8000 || !(begins("https://") || begins("http://") || begins("mailto:"))) return false;
+    std::thread([link] {
+        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        INPUT nothing{}; // a mouse that has not moved: only the program of the last input may bring a window to the front
+        nothing.type = INPUT_MOUSE;
+        SendInput(1, &nothing, sizeof nothing);
+        AllowSetForegroundWindow(ASFW_ANY);
+        ShellExecuteW(nullptr, L"open", wide(link).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }).detach();
+    return true;
+}
+
 bool windowed() {
     const char* const p = reinterpret_cast<const char*>(GetModuleHandleW(nullptr));
     return reinterpret_cast<const IMAGE_NT_HEADERS*>(p + reinterpret_cast<const IMAGE_DOS_HEADER*>(p)->e_lfanew)->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_GUI;

@@ -548,6 +548,13 @@ private:
         if (at == "/read/first" && post) return first(body(r)), json("{}");
         if (at == "/read/page" && post) return sheet(r, keep);
         if (at == "/web" && post) return web(body(r), keep);
+#if defined(_WIN32)
+        if (at == "/visit" && post && windowed()) { // the window of the chat has no place for other sites
+            const Json j = body(r), *link = j.get("link");
+            if (!link || link->type != Json::TEXT || !visit(link->text)) throw Refusal{400, "that is no link"};
+            return json("{}");
+        }
+#endif
         const bool tokens = at == "/engine/tokens", see = at == "/see";
         if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see) && !post))
@@ -705,7 +712,12 @@ private:
         const std::string& file = s.model;
         Source::Now part;
         const bool some = !file.empty() && access(file.c_str(), F_OK) && Source::look(file, part) && !part.whole;
-        return "{\"version\":\"" ZD_VERSION "\",\"opening\":" + std::string(yes(opening)) + ",\"fixed\":" +
+#if defined(_WIN32)
+        const bool window = windowed();
+#else
+        const bool window = false; // the app for the Mac opens links by itself
+#endif
+        return "{\"version\":\"" ZD_VERSION "\",\"opening\":" + std::string(yes(opening)) + ",\"window\":" + yes(window) + ",\"fixed\":" +
                yes(house.fixed) + ",\"reader\":" + yes(!house.reader.empty()) + ",\"computer\":{" + n("memory", installed()) + "},\"settings\":{" +
                n("memory", s.memory) + "," + n("least", h ? h->least : 0) + ",\"automatic\":" +
                yes(h ? h->chosen : !s.memory) + trade + ",\"local\":" + yes(s.local) + "," + n("threads", h ? h->model->threads : s.threads) +
