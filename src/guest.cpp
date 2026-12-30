@@ -1202,9 +1202,14 @@ void zd_model::visit(const char* path, int64_t memory) {
 #else
     o.region = Map(size_t(area));
 #endif
+    // The last piece can end after the file. If the pages of the system are smaller than ours, whoever touches one that has nothing of the file is
+    // ended: such pages stay what they are, empty memory.
+    const auto page = int64_t(sysconf(_SC_PAGESIZE));
     for (size_t i = 0, at = 0; o.region.p && i < o.slices.part.size(); i++) {
         const Slices::One& p = o.slices.part[i];
-        need(mmap(o.region.p + at, p.bytes, PROT_READ, MAP_SHARED | MAP_FIXED, o.volume[size_t(p.file)].fd, off_t(p.from)) != MAP_FAILED, "cannot map the weight file");
+        const Guest::Volume& u = o.volume[size_t(p.file)];
+        const auto n = size_t(std::min<int64_t>(p.bytes, (u.bytes - p.from + page - 1) / page * page));
+        need(mmap(o.region.p + at, n, PROT_READ, MAP_SHARED | MAP_FIXED, u.fd, off_t(p.from)) != MAP_FAILED, "cannot map the weight file");
         at += p.bytes;
     }
     for (const Guest::Volume& u : o.volume) o.slices.file.push_back(u.fd);

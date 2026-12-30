@@ -6,16 +6,14 @@
 #include <cstdint>
 
 namespace zd {
-struct Distance {
-    size_t own, foreign; // so many bytes, for the blocks of our files and for those of GGUF files. 0: not at all
-};
-extern const Distance DISTANCE;
+extern const size_t DISTANCE; // so many bytes ahead. 0: not at all
 
 namespace {
-template <size_t N> inline __attribute__((always_inline)) void ahead(const uint8_t* p, size_t far) { // of the next N bytes
-    if (!far) return;
-    UNROLL
-    for (size_t i = 0; i < N; i += 64) __builtin_prefetch(p + far + i);
+template <size_t N> inline __attribute__((always_inline)) void ahead(const uint8_t* p) { // of the next N bytes
+    if (const size_t far = DISTANCE) {
+        UNROLL
+        for (size_t i = 0; i < N; i += 64) __builtin_prefetch(p + far + i);
+    }
 }
 } // namespace
 } // namespace zd

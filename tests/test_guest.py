@@ -233,6 +233,21 @@ class Models(unittest.TestCase):
             with zd.Model(path, memory=64 << 20, threads=1) as m, m.session(8) as s:
                 np.testing.assert_array_equal(zd.run([(s, self.ids[:4])])[0], want)
 
+    def test_end_of_the_file(self):
+        """The last expert ends with the file, somewhere in one of our pages. A system with smaller ones, as on a Mac with an Intel processor, has no page for the rest."""
+        make = lambda n: guests.small(self.at / 'end.gguf', 'qwen3moe', 3, layers=2, more={'general.description': ' ' * n})
+        size = make(0).stat().st_size
+        for rest in 2048, 6144, 10240, 14336:
+            path = make((rest - size) % 16384)
+            with self.subTest(rest=rest):
+                self.assertEqual(path.stat().st_size % 16384, rest)
+                got = []
+                for memory in 0, 64 << 20, 1:
+                    with zd.Model(path, memory=memory) as m, m.session(80) as s:
+                        got.append(zd.run([(s, self.ids)])[0])
+                np.testing.assert_array_equal(got[1], got[0])
+                np.testing.assert_array_equal(got[2], got[0])
+
     def test_scores(self):
         for path, h in zip(self.paths, self.got):
             with self.subTest(file=path.name), zd.Model(path) as m:

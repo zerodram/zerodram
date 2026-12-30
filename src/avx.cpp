@@ -247,7 +247,7 @@ template <class Way> void one(const Tree& t, int panel, const Row& x, int32_t* a
         for (int i = 0; i < n;) {
             V part[8] = {};
             const auto step = [&](int c) { // c blocks. The others get zeros.
-                ahead<W * S>(p + size_t(i) * S, DISTANCE.own);
+                ahead<W * S>(p + size_t(i) * S);
                 const uint8_t* q[W];
                 const int8_t *u[W], *r[W];
                 uint32_t some = 0;
@@ -340,7 +340,7 @@ template <class Way> void several(const Tree& t, int panel, int rows, const Row*
             alignas(64) uint8_t w[2][(SOME + W) * 128];
             const int c = least(SOME, n - b);
             for (int i = 0; i < c; i += W) {
-                ahead<W * S>(p + size_t(b + i) * S, DISTANCE.own);
+                ahead<W * S>(p + size_t(b + i) * S);
                 const uint8_t* q[W];
                 for (int j = 0; j < W; j++) q[j] = p + size_t(b + (i + j < c ? i + j : i)) * S;
                 V o[8], h[8];
@@ -503,7 +503,7 @@ void fours(const Tree& t, int panel, int rows, const Row* x, int32_t* acc) {
     const uint8_t* p = t.base + size_t(t.grid[panel]) * 16;
     V all[FEW][M] = {};
     for (int from = 0; from < t.k; from += Fours::INPUTS, p += Fours::BYTES) {
-        ahead<size_t(Fours::BYTES)>(p, DISTANCE.own);
+        ahead<size_t(Fours::BYTES)>(p);
         V w[G][M], s[M];
         for (int g = 0; g < G; g++)
             for (int i = 0; i < H; i++) {
@@ -571,15 +571,14 @@ void cache(const int8_t* x, int rows, size_t k, size_t next, const int8_t* w, si
 const Kernels LEVEL = {TEXT(LEVEL), dot, fours, cache, tiles, scores<false>, scores<true>, foreign::All::DOTS};
 
 #if !defined(__AVX512VNNI__) && !defined(__AVXVNNI__)
-// Measured with whole answers: with 2 KB the processors of Intel write 8 to 20 % more words a second, and AMD's from family 26 on 11 %. The ones before
-// them get a little slower.
-const Distance DISTANCE = [] {
+// Measured with whole answers: with 2 KB the processors of Intel write 8 to 20 % more words a second, and those of AMD from family 26 on 10 to 12 %. The
+// older ones of AMD gain nothing or lose a little.
+const size_t DISTANCE = []() -> size_t {
     uint32_t a = 0, b = 0, c = 0, d = 0;
-    if (!__get_cpuid(0, &a, &b, &c, &d)) return Distance{0, 0};
+    if (!__get_cpuid(0, &a, &b, &c, &d)) return 0;
     const bool intel = b == signature_INTEL_ebx, amd = b == signature_AMD_ebx;
     __get_cpuid(1, &a, &b, &c, &d);
-    const uint32_t family = (a >> 8 & 15) + (a >> 20 & 255);
-    return Distance{intel || (amd && family > 25) ? size_t(2048) : 0, intel ? size_t(2048) : 0};
+    return intel || (amd && (a >> 8 & 15) + (a >> 20 & 255) > 25) ? 2048 : 0;
 }();
 
 namespace {

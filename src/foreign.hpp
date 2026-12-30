@@ -451,7 +451,7 @@ template <class T, int N> void dots(const uint8_t* p, size_t k, const Fed* in, f
         alignas(16) float by[8 * P], add[8 * P];
         if (n < 8) std::memset(by, 0, sizeof by), std::memset(add, 0, sizeof add);
 #if !defined(__aarch64__)
-        ahead<GROUP / size_t(T::COUNT) * size_t(T::BYTES)>(p, DISTANCE.foreign);
+        ahead<GROUP / size_t(T::COUNT) * size_t(T::BYTES)>(p);
 #endif
         T::open(p, n, by, add);
         F factor[N][2 * P];
