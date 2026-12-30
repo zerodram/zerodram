@@ -56,9 +56,9 @@ def tokenizer(rng, vocab=1024, missing=5, modern=False, frames=()):
     return section(texts, merges, set(range(first)), 1, 2, template), texts, merges
 
 
-def harmonic(path, rng, vocab=1024, more=()):
+def harmonic(path, rng, vocab=1024, more=(), round=None):
     """A model with the chat of gpt-oss. After every message it writes `xy` and the tokens `more`, no token twice, first as
-    thoughts and then as the answer."""
+    thoughts and then as the answer. round: 'thoughts' that begin again and again, or a 'text' that does."""
     code = {b: c for c, b in characters().items()}
     more = [''.join(code[b] for b in w.encode()) for w in more]
     single = sorted(characters(), key=characters().get)
@@ -68,8 +68,9 @@ def harmonic(path, rng, vocab=1024, more=()):
     names = [(len(texts) + i, x, True) for i, x in enumerate(names)]
     number = {x: i for i, x in enumerate(texts)} | {x: i for i, x, _ in names}
     after, way = np.arange(vocab), [number[x] for x in ('<|message|>', *'xy', *more, '<|end|>', '<|start|>', 'assistant', '<|channel|>', 'final')]
-    after[way] = np.roll(way, -1)
-    large(path, seed=int(rng.integers(99)), layers=1, experts=0, calm=True, after=after, vocab=vocab,
+    for part in {None: (way,), 'thoughts': (way[:-5], way[-5:]), 'text': (way[1:-5], way[:1] + way[-5:])}[round]:
+        after[part] = np.roll(part, -1)
+    large(path, seed=int(rng.integers(99)), layers=1, experts=0, calm=True, after=after, vocab=vocab, **(dict(positions=8192) if round else {}),
           text=named(texts, merges, names, frames=harmony(), rules=4))
     return number
 

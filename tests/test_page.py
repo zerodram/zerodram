@@ -346,6 +346,9 @@ class Page(unittest.TestCase):
         self.assertEqual(re.findall(r'.{9}\beval\b', script[:script.index('function apart()')] + script[script.index('const shuttle = '):]), [])  # nothing but the closed frame runs programs
         self.assertNotRegex(script, r'(inner|outer)HTML|insertAdjacent|document\.write|\beval\(|new Function|set\w*\(.style')
         self.assertNotRegex(script, r'\(\?<[=!]')  # macOS 12 does not know these, and then nothing of the page would run
+        names = collections.Counter(re.findall(r'^(?:(?:async )?function\*? |const |let |class )(\w+)', script, re.M))
+        self.assertGreater(len(names), 400)
+        self.assertEqual([x for x, n in names.items() if n > 1], [])  # the last function of a name would take the place of the others, without a word
         for language in 'en', 'it':  # a word that has the name of another would take its place
             rest, names, depth = script[script.index(f'\n  {language}: {{') + 8:], [], 0
             for m in re.finditer(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|(\w+)(?=: )|([{}])""", rest):
@@ -355,7 +358,7 @@ class Page(unittest.TestCase):
                 names += [m[1]] if m[1] and not depth else []
             self.assertGreater(len(names), 250)
             self.assertEqual([x for x, n in collections.Counter(names).items() if n > 1], [])
-        link = "h('a', {href: 'https://github.com/zerodram/zerodram/releases', target: '_blank', rel: 'noopener'}, t('history'))"  # opens in the browser
+        link = "h('a', {href: 'https://github.com/zerodram/zerodram' + where, target: '_blank', rel: 'noopener'}, t(word))"  # opens in the browser
         self.assertEqual(text.count(link), 1)
         a, b = text.index('- the internet\n'), text.index('const history = ')  # only when somebody turns it on, and only by way of the server
         self.assertEqual(set(re.findall(r'https?://[\w.]+', text[a:b])), {'https://html.duckduckgo.com', 'https://duckduckgo.com'})
@@ -535,6 +538,160 @@ class Page(unittest.TestCase):
         self.assertEqual([own, slides], ['docx', 'pptx'])
         self.assertEqual(after, [['docx', True]] * len(changes) + [[None, False]] * len(others))
         self.assertEqual(plain, [None] * len(changes + others))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_sites(self):
+        """Somebody who wants a site gets a page in one piece, without programs and a search beside it. Somebody who asks about sites, or wants a text for one, does not."""
+        sites = '''crea un sito web curato moderno minimal e carino per una pasticceria|Crea un sito web|fammi una landing page per la mia palestra|mi fai un sito per il mio bar?|sviluppa un sito internet per un dietista
+            vorrei una pagina web con il menu del ristorante|Mi serve un sito vetrina per uno studio legale|sito web per un fotografo|una landing page|scrivi il codice html di una pagina di contatti|dammi il codice di un sito per un hotel
+            Build me a modern website for a coffee shop|create a landing page for a yoga studio|make a web page about whales|I want a personal website with a dark look|design a homepage for a bank|website for a florist
+            write an HTML page with a clock|make a browser game with a snake|crea un gioco html|crea una web app per la lista della spesa|progetta il design di un sito per una libreria
+            Erstelle eine Website für eine Bäckerei|Crée un site web pour une boulangerie|Crea un sitio web para una panadería|Cria um site para uma padaria'''
+        others = '''come si crea un sito web?|how do I build a website?|che cos'è una landing page?|scrivi un articolo per il sito della scuola|scrivi una descrizione per il mio sito web|write a text about our website|riassumi questo sito: www.example.com
+            quanto costa un sito web?|what is the best website for recipes?|qual è il sito della Ferrari?|cerca sul sito del comune gli orari|fammi un riassunto della pagina web|crea una lista di siti web di cucina|make a list of websites
+            create a python script that downloads a web page|scrivi una email per vendere un sito web|write a review of this site|dimmi di che cosa parla questa pagina web|mi piace il tuo sito|il sito non funziona, perché?|the site is down
+            spiegami come funziona l'html|crea una tabella con i siti più visitati|grazie|scrivi una poesia sul mare|Qual è il sito archeologico più grande?|crea una presentazione sui siti web'''
+        sites, others = ([s.strip() for line in v.split('\n') for s in line.split('|')] for v in (sites, others))
+        changes = ['cambia i colori in blu', 'aggiungi una sezione con le recensioni', 'make the header smaller', 'Rendilo più elegante']
+        script = """
+          engine = {settings: {context: 32768}, model: {file: 'a'}};
+          Object.assign(settings, {code: true, web: true, deep: true});
+          {
+          const data = JSON.parse(require('fs').readFileSync(0)), x = fresh(), seen = q => [!!q.site, !!q.web, !!q.code, [PAGE, TOOL, REPAGE].map(o => +(q.order || '').includes(o)).join('')];
+          put(x, 0, 'user', question(x, 0, 'crea un sito web per un bar', []));
+          const n = put(x, 1, 'assistant', {text: 'Ecco.\\n\\n```html\\n<!DOCTYPE html>\\n<html><head><link rel="stylesheet" href="kit.css"></head><body>Bar</body></html>\\n```\\n'});
+          const game = fresh();
+          put(game, 0, 'user', question(game, 0, 'crea un gioco html con un serpente', []));
+          const g = put(game, 1, 'assistant', {text: '```html\\n<!DOCTYPE html>\\n<html><body><canvas></canvas></body></html>\\n```\\n'});
+          console.log(JSON.stringify([data.sites.map(builds), data.others.map(builds), seen(x.nodes[1]), data.changes.map(s => seen(question(x, n.id, s, []))), seen(question(x, n.id, 'Grazie!', [])),
+            seen(question(fresh(), 0, 'crea un sito web con le ultime notizie, cercale su internet', [])), seen(question(fresh(), 0, 'crea un sito internet per un bar', [])), seen(game.nodes[1]), seen(question(game, g.id, 'rendilo più veloce', [])),
+            data.tools.map(toolish), data.looks.map(toolish)]));
+          }"""
+        tools = ['crea un gioco html con un serpente', 'crea una web app per la lista della spesa', 'una pagina html con un timer per la cucina', 'write an HTML page with a clock', "sviluppa un'app web di note", 'pagina web per calcolare la rata del mutuo']
+        looks = ["crea una landing page per un'app di meditazione", "sito web per la mia app", 'fammi un sito per il nostro nuovo gioco da tavolo', 'a website for my new game', "la home page dell'app", 'crea un sito web per una pasticceria', 'site web pour un jeu']
+        *out, tools, looks = self.run_script(script, dict(sites=sites, others=others, changes=changes, tools=tools, looks=looks), True)
+        self.assertEqual((tools, looks), ([True] * len(tools), [False] * len(looks)))
+        for said, found, wanted in (sites, out[0], True), (others, out[1], False):
+            for s, one in zip(said, found):
+                with self.subTest(s): self.assertEqual(one, wanted)
+        self.assertEqual(out[2], [True, False, False, '100'])
+        self.assertEqual(out[3], [[True, False, False, '101']] * len(changes))
+        self.assertEqual(out[4][0], False)
+        self.assertEqual([out[5][:2], out[6][:2]], [[True, True], [True, False]])
+        self.assertEqual(out[7:], [[True, False, False, '010'], [True, False, False, '011']])  # a game looks as it wants
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_pages_without_the_internet(self):
+        """Nothing in a shown page goes to the internet by itself: drawings and letters of this computer stand in for what it wants from there."""
+        text = """<!DOCTYPE html><html><head><title>Bar</title><link rel="preconnect" href="https://fonts.gstatic.com"><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter&display=swap" rel="stylesheet">
+<style>@import url('https://fonts.googleapis.com/css2?family=Dancing+Script&display=swap'); :root { --a: #c98a6b; --b: #e7b3a1 } body { background: url("https://images.example.com/a b(1).jpg") } .x { background: url(#grad) }</style></head>
+<body><img src="https://images.example.com/it's.jpg" alt="Bar" srcset="https://images.example.com/2x.jpg 2x"><img src='foto/uno.jpg'><img src="data:image/gif;base64,R0"><svg><image href="https://images.example.com/x.svg"/><use href="#i"/></svg>
+<iframe src="https://maps.example.com/embed?q=Lucca" width="300"></iframe><a href="https://www.example.com">Link</a><script>const all = items.map(i => `<img src="${i.photo}">`); el.innerHTML = '<img src="' + url + '">';</script></body></html>"""
+        out, fonts, wanted, again = self.run_script("""
+          {
+          const text = JSON.parse(require('fs').readFileSync(0)), colours = tinge(text), one = dressed(text, colours);
+          console.log(JSON.stringify([one, colours, hosts(text), dressed(one, colours) === one]));
+          }""", text)
+        self.assertEqual(sorted(wanted), ['fonts.googleapis.com', 'images.example.com', 'maps.example.com'])
+        self.assertEqual(fonts, ['#c98a6b', '#e7b3a1'])
+        self.assertEqual(set(re.findall(r'(?:src|srcset|href)="?(https?://[^">]+)', out)), {'https://fonts.gstatic.com', 'https://www.example.com'})  # the first only gets ready for the letters, and the policy of the frame forbids it
+        self.assertNotIn('@import', out)
+        for name in 'Playfair Display', 'Inter', 'Dancing Script':
+            self.assertIn(f'font-family:"{name}"', out)
+        for kept in 'src="data:image/gif;base64,R0"', 'url(#grad)', '<use href="#i"/>', '`<img src="${i.photo}">`', """'<img src="' + url + '">'""", '<a href="https://www.example.com">':
+            self.assertIn(kept, out)
+        self.assertEqual(out.count('data:image/svg+xml,'), 5)
+        self.assertTrue(again)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_the_kit(self):
+        """A page that was written with the kit is a complete file: with its style, and with a drawing for every picture that has no address."""
+        text = """<!DOCTYPE html>
+<html lang="it" data-theme="cream"><head><title>Bar</title><link rel="stylesheet" href="kit.css"></head><body><section class="hero"><img alt="tazza di caffè"></section>
+<img src="croissant.jpg" alt='una "vera" torta' class="wide"><img src="https://images.example.com/a.jpg" alt="mare > monti"><img alt="xyz" src="data:image/gif;base64,R0"><img alt=""></body></html>"""
+        whole, closed, plain, motifs, parts, names = self.run_script("""
+          {
+          const text = JSON.parse(require('fs').readFileSync(0)), at = text.indexOf('<img src="croissant');
+          console.log(JSON.stringify([furnished(text), furnished(text, {closed: true}), furnished('<img alt="a">'), ['tazza di caffè', 'foto di una torta al limone', 'A photo of a dog on the beach', 'la nostra famiglia nel laboratorio', 'qwerty', 'cane al mare'].map(s => MOTIFS.findIndex(([d]) => d === motif(s))),
+            furnished(text.slice(0, at), {kitted: true, closed: true}) + furnished(text.slice(at), {kitted: true, closed: true, at: 1}),
+            ['<header>\\n <a href="#">Farina &amp; <b>Miele</b></a><nav></nav></header><h1>Pane</h1>', '<header><nav></nav></header><h1>Pane\\n caldo</h1>', '<title>Bar</title><h1>Pane</h1>', '<p>Pane</p>'].map(entitling)]));
+          }""", text)
+        self.assertEqual(names, ['Farina &amp; Miele', 'Pane caldo', '', ''])
+        self.assertNotIn('kit.css', whole)
+        self.assertEqual([whole.count(w) for w in ('<meta charset="utf-8">', 'name="viewport"', '<title>')], [1, 1, 1])
+        self.assertIn('data-theme=cream', whole)
+        self.assertEqual([t.count('<span class="art') for t in (whole, closed)], [3, 4])
+        self.assertIn('<span class="art wide" role="img" aria-label="una &quot;vera&quot; torta">', whole)
+        self.assertIn('<img src="https://images.example.com/a.jpg" alt="mare > monti">', whole)
+        self.assertNotIn('images.example.com', closed)
+        self.assertIn('<img alt="xyz" src="data:image/gif;base64,R0">', closed)
+        self.assertEqual(plain, '<img alt="a">')  # another page keeps what it has
+        self.assertEqual(closed, parts)
+        coffee, cake, dog, family, nothing, dog_again = motifs
+        self.assertEqual((nothing, dog == dog_again, len({coffee, cake, dog, family})), (-1, True, 4))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_personal(self):
+        """The profile: what every conversation begins with. Nothing if somebody has written nothing, or wants to be nobody for a while."""
+        own = dict(personal=True, name='', job='', about='', traits=[], system='')
+        cases = [own, {**own, 'system': ' Rispondi in italiano.\n'}, {**own, 'name': ' Marta ', 'about': 'Vivo a Bologna'}, {**own, 'traits': ['simple', 'unknown', 'prose']},
+                 {**own, 'job': 'Cuoca', 'traits': ['short'], 'system': 'Niente aglio.'}, {**own, 'personal': False, 'name': 'Marta', 'system': 'Niente aglio.'}, {**own, 'name': '  ', 'system': ' \n'}]
+        told = self.run_script("""
+          {
+          const all = JSON.parse(require('fs').readFileSync(0));
+          console.log(JSON.stringify(all.map(x => (Object.assign(settings, x), personal()))));
+          }""", cases, True)
+        nothing, only, name, traits, every, off, blank = told
+        self.assertEqual((nothing, only.strip(), off, blank), ('', 'Rispondi in italiano.', '', ''))
+        self.assertIn('\n- Name: Marta\n- What else to know: Vivo a Bologna', name)
+        self.assertNotIn('What they do', name)
+        self.assertEqual((traits.count('\n- '), traits.startswith('How the user wants your answers:')), (2, True))
+        self.assertLess(every.index('Cuoca'), every.index('How the user wants'))
+        self.assertTrue(every.endswith('\n\nNiente aglio.'))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_a_page_that_grows(self):
+        """A page is shown while it is written: its frame gets every part of it once, cut where a line ends, and in the end all of it."""
+        head = '<!DOCTYPE html>\n<html lang="it">\n<head>\n<title>Bar &amp; Co</title>\n<style>\n:root { --a: #c98a6b; --b: #e7b3a1; }\nh1 {\n  color: var(--a);\n}\n</style>\n</head>\n'
+        body = '<body>\n' + '\n'.join(f'<section id="s{i}">\n  <h2>Titolo {i}</h2>\n  <img\n    src="https://images.example.com/{i}.jpg"\n    alt="Foto {i}">\n</section>' for i in range(40)) + '\n<script>\nconst a = 1;\n</script>\n</body>\n</html>'
+        script = """
+          Object.assign(Node.prototype, {
+            append(...x) { for (const e of x) (e instanceof Node && (e.box = this), this.children.push(e)); }, remove() { this.box.children.splice(this.box.children.indexOf(this), 1); },
+            replaceWith(e) { this.box.children[this.box.children.indexOf(this)] = e; e.box = this.box; }, replaceChildren(...x) { this.children = []; this.append(...x); }, clientWidth: 740, clientHeight: 470});
+          Object.defineProperty(Node.prototype, 'lastChild', {get() { return this.children.at(-1); }});
+          for (const k of ['style', 'dataset']) Object.defineProperty(Node.prototype, k, {get() { return this['its ' + k] ||= {}; }});
+          Object.defineProperty(Node.prototype, 'textContent', {get() { return this.children.map(x => x.textContent ?? String(x)).join(''); }, set(x) { this.children = [x]; }});
+          {
+          const {text, step} = JSON.parse(require('fs').readFileSync(0)), sent = [], states = [], box = new Node('div');
+          let clock = 0, element = null;
+          performance.now = () => clock;
+          globalThis.settings = {screen: 'desk'};
+          globalThis.ResizeObserver = globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+          globalThis.DOMParser = class { parseFromString(s) { return {body: {textContent: s.replace('&amp;', '&')}}; } };
+          const frames = b => (b.tag === 'iframe' ? [b] : []).concat((b.children || []).flatMap(c => c instanceof Node ? frames(c) : []));
+          for (let k = 0; k < text.length; k += step) {
+            clock += 400;
+            render(box, 'Ecco.\\n\\n```html\\n' + text.slice(0, k), true);
+            for (const f of frames(box)) if (!f.contentWindow) {
+              f.contentWindow = {postMessage: m => sent.push(m)};
+              f.onload();
+              f.onload();
+            }
+            if (box.children[1]?.site) element ||= box.children[1];
+            states.push(!element || element === box.children[1], sent.length);
+          }
+          render(box, 'Ecco.\\n\\n```html\\n' + text + '\\n```\\n\\nFine.');
+          console.log(JSON.stringify({sent, same: states.filter((_, i) => i % 2 === 0).every(Boolean), stays: element === box.children[1], frames: frames(box).length, parts: states.filter((_, i) => i % 2), whole: dressed(text, tinge(text)), title: show(box).includes('Bar & Co')}));
+          }"""
+        out = self.run_script(script, dict(text=head + body, step=97))
+        self.assertEqual((out['same'], out['stays'], out['frames'], out['title']), (True, True, 1, True))
+        self.assertEqual(''.join(m['text'] for m in out['sent']), out['whole'])
+        self.assertEqual([m['first'] for m in out['sent']], [True] + [False] * (len(out['sent']) - 1))
+        self.assertEqual([m['last'] for m in out['sent']], [False] * (len(out['sent']) - 1) + [True])
+        self.assertGreater(len(out['sent']), 20)
+        for m in out['sent'][:-1]:
+            self.assertRegex(m['text'], r'[>};]\n$')
+        self.assertNotIn('images.example.com', out['whole'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_formulas_of_a_table(self):
@@ -777,7 +934,7 @@ class Page(unittest.TestCase):
         parts = [lambda: '## ' + said(3), lambda: said(40), lambda: '- ' + said(5) + '\n- ' + said(4) + '\n  - ' + said(3) + '\n\n  ' + said(5) + '\n- ' + said(2), lambda: '1. ' + said(4) + '\n2. ' + said(3),
                  lambda: '| a | b |\n|---|---:|\n' + '\n'.join(f'| {said(2)} | {rng.random():.2f} |' for _ in range(5)), lambda: '```python\n' + '\n'.join(f'def f{i}(x):  # {i}\n    return "a" * {i}' for i in range(rng.choice([2, 150]))) + '\n```',
                  lambda: '> ' + said(9) + '\n> - ' + said(3), lambda: '$$\n\\frac{a}{b}\n$$', lambda: '---', lambda: '```run\nprint(1)\n```', lambda: 'a:\n```\nplain\n```\nb', lambda: '- x\n  ```js\n  let a = 1;\n  ```\n- y']
-        texts = ['\n\n'.join(rng.choice(parts)() for _ in range(14)) for _ in range(12)] + ['```html\n<html><body>a</body></html>', 'a\n\n```js\nconst a = `b', '| a | b |\n|---|---|\n| 1 |', '- a\n\n\n\n- b']
+        texts = ['\n\n'.join(rng.choice(parts)() for _ in range(14)) for _ in range(12)] + ['```html\n<p>a</p>', 'a\n\n```js\nconst a = `b', '| a | b |\n|---|---|\n| 1 |', '- a\n\n\n\n- b']
         script = """
           Object.assign(Node.prototype, {
             append(...x) { for (const e of x) (e instanceof Node && (e.box = this), this.children.push(e)); }, remove() { this.box.children.splice(this.box.children.indexOf(this), 1); },

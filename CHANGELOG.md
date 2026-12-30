@@ -3,6 +3,18 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.4
+
+* **Thoughts that go round in circles come to an end.** With *in depth*, *programs* and the *internet* all switched on, Qwen4 could think about a site without ever writing it: "Let me write the code now. I'll write the full file.", over and
+  over, for up to 8,000 tokens. Now the engine sees when thoughts bring nothing new, ends them, and the model writes its answer. An answer that repeats itself without an end is stopped, too, and says so.
+* **"Answer now"**: while a model thinks, a click ends its thoughts, and the answer begins with what it has thought so far. For pages and games it does not write the whole code in its thoughts first any more.
+* **Sites that look well made.** Whoever asks for a site gets one page in one piece. The model writes the contents, and ZeroDRAM brings the style: eight sets of colours, four kinds of letters, a layout for computers and telephones, and small
+  drawings that fit the subject. The saved file is complete. The model gets a short instruction for exactly that, and neither the one for programs nor pages from the internet, unless somebody asks for a search.
+* **A new preview for them**, like a small browser: the page as wide as on a computer, on a tablet or on a telephone, and large with one click. It grows while the model writes. What a page would load from the internet is replaced by
+  drawings in its colours and by fonts of your computer, until you allow it. Until now it was squeezed into the width of the chat, with broken pictures. [More](docs/server.md#the-chat)
+* **A profile with your own instructions.** A click on your name below the chats opens it: what the model shall know about you, how you want the answers, and instructions in your own words, for all chats. You can read there what the model gets.
+  Six colours, larger letters, another typeface and wider text are there, too, and all chats can be saved into one file and read again on another computer. [More](docs/server.md#your-profile)
+
 ## 4.0.3
 
 * **ZeroDRAM updates itself.** When there is a newer version, a card beside the chats says so. One click loads it, compares it with its checksum, tries it, puts it in the place of the old one and starts it, on Macs, Windows and Linux. The chats, the

@@ -16,7 +16,11 @@ R"page(<!doctype html>
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --serif: ui-serif, "New York", "Iowan Old Style", Charter, "Source Serif 4", "Noto Serif", Georgia, serif;
+  --size: 16.5px; --face: var(--serif); --column: 740px; --chosen: var(--box);
 }
+:root[data-face=sans] { --face: var(--sans); } :root[data-column=wide] { --column: 1000px; }
+:root[data-size=small] { --size: 15px; } :root[data-size=large] { --size: 18.5px; } :root[data-size=huge] { --size: 21px; }
+:root[data-hue=blue] { --accent: #2456b8; } :root[data-hue=violet] { --accent: #6a45a8; } :root[data-hue=rose] { --accent: #a63a62; } :root[data-hue=amber] { --accent: #a04a0c; } :root[data-hue=graphite] { --accent: #3b3a37; }
 :root[data-look=dark] {
   color-scheme: dark;
   --board: #262523; --panel: #1f1e1c; --box: #31302d; --chip: #3a3834; --line: #45423c; --ink: #edeae3; --dim: #aaa498;
@@ -24,6 +28,9 @@ R"page(<!doctype html>
   --shade: 0 1px 2px #0003, 0 8px 28px #0005;
   --rules: #a39c8c; --brief: #d9a441; --papers: #6f9fdc; --yours: #8bcbb0; --theirs: #4f8a72; --thoughts: #c58bca;
 }
+:root[data-look=dark] { --chosen: #514d46; }
+:root[data-look=dark][data-hue=blue] { --accent: #93b7f6; --on: #0d1f3d; } :root[data-look=dark][data-hue=violet] { --accent: #c1a8f2; --on: #241540; } :root[data-look=dark][data-hue=rose] { --accent: #f1a7c0; --on: #3c1021; }
+:root[data-look=dark][data-hue=amber] { --accent: #f0b47d; --on: #3a1d06; } :root[data-look=dark][data-hue=graphite] { --accent: #d3d0c8; --on: #1f1e1b; }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--board); color: var(--ink); font: 15px/1.5 var(--sans); overflow: hidden; }
@@ -67,6 +74,8 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: r
 .talk svg.i { width: 15px; height: 15px; }
 #side > footer { display: flex; align-items: center; gap: 2px; padding: 8px 10px; border-top: 1px solid var(--line); }
 #side > footer .small { padding-right: 6px; }
+.face { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--on); font: 600 13px/1 var(--sans); flex: none; text-transform: uppercase; } .face svg.i { width: 15px; height: 15px; }
+#me { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; padding: 5px 7px; text-align: left; font-size: 14px; } #me:hover { background: var(--chip); } #me > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 #bar { display: flex; align-items: center; gap: 4px; padding: 9px 12px; min-height: 52px; }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--dim); padding: 0 6px; }
@@ -74,9 +83,9 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: r
 #used:hover, #used[aria-pressed=true] { background: var(--chip); color: var(--ink); }
 
 #log { flex: 1; overflow-y: auto; padding: 8px 22px 28px; scroll-behavior: auto; overflow-anchor: none; }
-.m, .shop { max-width: 740px; margin: 0 auto; }
+.m, .shop { max-width: 740px; margin: 0 auto; } .m { max-width: var(--column); }
 .m.user { display: flex; flex-direction: column; align-items: flex-end; padding: 20px 0 4px; }
-.m.user .said { background: var(--chip); padding: 10px 16px; border-radius: 18px; max-width: 86%; white-space: pre-wrap;
+.m.user .said { background: var(--chip); padding: 10px 16px; border-radius: 18px; max-width: 86%; white-space: pre-wrap; font-size: calc(var(--size) - 1.5px);
   overflow-wrap: anywhere; }
 .m.user textarea.said { width: 100%; max-width: 100%; border: 1px solid var(--accent); background: var(--box); resize: vertical; outline: 0; }
 .m.assistant { padding: 12px 0 6px; }
@@ -140,7 +149,7 @@ details.thoughts { border-left: 2px solid var(--line); padding: 1px 0 1px 14px; 
 details.thoughts .text { font: 14.5px/1.6 var(--sans); }
 details.thoughts summary { cursor: pointer; font-size: 14px; }
 
-.text { overflow-wrap: anywhere; font: 16.5px/1.65 var(--serif); }
+.text { overflow-wrap: anywhere; font: 16.5px/1.65 var(--serif); } .m > .text { font-family: var(--face); font-size: var(--size); }
 .text > :first-child { margin-top: 0; } .text > :last-child { margin-bottom: 0; }
 .text p, .text li { white-space: pre-line; } .text p { margin: .75em 0; }
 .text h1, .text h2, .text h3, .text h4 { line-height: 1.3; margin: 1.3em 0 .5em; font-weight: 650; }
@@ -180,6 +189,13 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .exhibit .leaf { padding: 26px 38px 30px; } .clipped { max-height: 400px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 330px, #0000 400px); mask-image: linear-gradient(#000 330px, #0000 400px); } .clipped.all { max-height: none; -webkit-mask-image: none; mask-image: none; }
 .exhibit .raw { margin: 0; border: 0; border-radius: 0; padding-top: 6px; }
 .frame { height: 440px; min-height: 120px; resize: vertical; overflow: hidden; background: #fff; border-radius: 0 0 12px 12px; } .frame iframe { display: block; width: 100%; height: 100%; border: 0; } .code .frame { border-top: 1px solid var(--line); }
+.site { margin: .9em 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--box); box-shadow: 0 1px 2px #0000000a, 0 10px 28px #0000000d; } .site figcaption { display: flex; align-items: center; gap: 3px; padding: 5px 6px 5px 15px; border-bottom: 1px solid var(--line); font: 13.5px var(--sans); }
+.site figcaption b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .site .pick { margin-right: 6px; padding: 2px; } .site .pick button { display: grid; place-items: center; padding: 3px 9px; } .site .pick svg.i { width: 16px; height: 16px; }
+.stage { overflow: hidden; background: var(--chip); } .stage[hidden] { display: none; } .glass { position: relative; overflow: hidden; background: #fff; } .stage iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; }
+.site[data-screen=pad] .glass, .site[data-screen=phone] .glass { border-radius: 20px; box-shadow: 0 0 0 6px #1d1c1a, 0 12px 30px #0000002e; } .site > pre { margin: 0; padding: 10px 16px 14px; height: 420px; overflow: auto; } .site > pre code { display: block; font: 12.5px/1.6 var(--mono); } .site > p { margin: 0; font: 13px/1.5 var(--sans); padding: 7px 15px 8px; border-top: 1px solid var(--line); }
+.site .k { color: var(--accent); font-weight: 600; } .site .s { color: var(--good); } .site .n { color: var(--lit); } .site .c { color: var(--dim); font-style: italic; }
+dialog.theatre { width: calc(100vw - 36px); max-width: none; height: calc(100dvh - 36px); max-height: none; overflow: hidden; } dialog.theatre[open] { display: flex; flex-direction: column; } dialog.theatre > .site { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+dialog.theatre .stage, dialog.theatre .site > pre { flex: 1; min-height: 0; height: auto; } dialog.theatre figcaption { padding: 9px 10px 9px 20px; } dialog.theatre figcaption b { font-size: 15px; }
 .sheet { overflow: auto; max-height: 440px; } .sheet:last-child { border-radius: 0 0 11px 11px; } .sheet table { border-collapse: separate; border-spacing: 0; font: 13px/1.45 var(--sans); font-variant-numeric: tabular-nums; } .sheet td, .sheet th { border: 0 solid var(--line); border-width: 0 1px 1px 0; padding: 4px 10px; text-align: left; white-space: pre-wrap; overflow-wrap: break-word; max-width: 320px; vertical-align: top; }
 .sheet .num { text-align: right; white-space: nowrap; } .sheet th { font-weight: 400; font-size: 11.5px; text-align: center; color: var(--dim); background: var(--panel); position: sticky; top: 0; z-index: 1; } .sheet tbody th { left: 0; z-index: 0; min-width: 34px; } .sheet .names td { font-weight: 600; }
 .tabs { display: flex; flex-wrap: wrap; gap: 3px; padding: 6px 10px; border-top: 1px solid var(--line); } .tabs button { padding: 3px 11px; font-size: 13px; color: var(--dim); } .tabs button[aria-pressed=true] { background: var(--chip); color: var(--ink); font-weight: 550; }
@@ -218,7 +234,7 @@ main.empty #hint { position: absolute; inset: auto 0 0; }
 #ideas button { border: 1px solid var(--line); padding: 6px 13px; font-size: 14px; color: var(--dim); }
 #ideas button:hover { background: var(--chip); color: var(--ink); }
 
-#ask { max-width: 768px; width: calc(100% - 32px); margin: 0 auto; background: var(--box); border: 1px solid var(--line);
+#ask { max-width: calc(var(--column) + 28px); width: calc(100% - 32px); margin: 0 auto; background: var(--box); border: 1px solid var(--line);
   border-radius: 20px; padding: 10px; box-shadow: var(--shade); }
 #ask { position: relative; } #end { position: absolute; left: 50%; bottom: calc(100% + 12px); margin-left: -17px; border-radius: 50%; background: var(--box); border: 1px solid var(--line); box-shadow: var(--shade); color: var(--ink); } #end:hover { background: var(--chip); }
 #ask:focus-within { border-color: color-mix(in srgb, var(--dim) 55%, var(--line)); }
@@ -318,7 +334,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 .facts dt { color: var(--dim); } .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .pick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 10px; background: var(--chip); }
 .pick button { padding: 5px 6px; border-radius: 8px; font-size: 13px; color: var(--dim); }
-.pick button[aria-checked=true] { background: var(--box); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px #0002; }
+.pick button[aria-checked=true] { background: var(--chosen); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px #0002; }
 .link { justify-self: start; color: var(--dim); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
 .link:hover { color: var(--ink); }
 
@@ -345,6 +361,22 @@ dialog pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13
 dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
 dialog form > .main { justify-self: end; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+/* the profile and all settings */
+dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(100dvh - 40px)); max-height: none; overflow: hidden; }
+.sides { display: grid; grid-template-columns: 206px minmax(0, 1fr); height: 100%; } .sides > nav { display: flex; flex-direction: column; gap: 2px; padding: 16px 10px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; }
+.sides > nav button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 14.5px; text-align: left; white-space: nowrap; color: var(--dim); } .sides > nav button:hover { background: var(--chip); }
+.sides > nav button[aria-current=true] { background: var(--chip); color: var(--ink); font-weight: 500; } .sides > nav .small { margin-top: auto; padding: 14px 10px 0; font-size: 12.5px; }
+.sides > section { overflow-y: auto; padding: 20px 26px 28px; display: grid; gap: 20px; align-content: start; } .sides h2 { display: flex; align-items: center; min-height: 34px; margin: 0 40px 0 0; font: 400 25px/1.2 var(--serif); letter-spacing: -.01em; }
+.sides h3 { margin: 6px 0 -8px; font: 500 14.5px/1.4 var(--sans); } .sides p { margin: 0; } .sides hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; } dialog.centre > .icon { position: absolute; top: 18px; right: 16px; }
+.set { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px 22px; } .set > :first-child { display: block; flex: 1 1 200px; min-width: 0; font-size: 14.5px; } .set .small { display: block; margin-top: 2px; } .set .pick { flex: 0 1 auto; grid-auto-columns: auto; } .set .pick button { padding: 5px 13px; white-space: nowrap; }
+.set input:not([type=checkbox]) { width: 130px; } .sides label.set { display: flex; } .sides label.set > :first-child { display: block; }
+.sides input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 99px; background: var(--cell); cursor: pointer; transition: background .15s; }
+.sides input[type=checkbox]::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; } .sides input[type=checkbox]:checked { background: var(--accent); } .sides input[type=checkbox]:checked::before { transform: translateX(16px); }
+.hues { display: flex; gap: 9px; } .hues button { width: 26px; height: 26px; border-radius: 50%; background: var(--dot); border: 3px solid var(--box); box-shadow: 0 0 0 1px var(--line); } .hues button[aria-checked=true] { box-shadow: 0 0 0 2px var(--dot); }
+.who { display: flex; align-items: center; gap: 16px; } .who .face { width: 58px; height: 58px; font-size: 25px; } .who .face svg.i { width: 30px; height: 30px; } .who > label { flex: 1; }
+.sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .sums > div { padding: 12px 14px; border-radius: 12px; background: var(--board); border: 1px solid var(--line); } .sums b { display: block; font: 400 24px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+.sides summary { cursor: pointer; font-size: 14.5px; font-weight: 500; } .sides details > * + * { margin-top: 12px; } .sides .pair { margin-top: 14px; }
+@media (max-width: 700px) { .sides { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .sides > nav { flex-direction: row; padding: 10px 52px 10px 10px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; } .sides > nav .small { display: none; } dialog.centre > .icon { top: 10px; right: 10px; background: var(--panel); box-shadow: 0 0 0 10px var(--panel); } .sides > section { padding: 16px 18px 24px; } }
 #veil { display: none; position: fixed; inset: 0; background: #15120966; z-index: 4; }
 
 /* in the app for the Mac the page reaches up to the three buttons of the window */
@@ -404,10 +436,20 @@ const WORDS = {
     chats: 'Chats', new: 'New chat', find: 'Search chats', today: 'Today', week: 'Last 7 days', older: 'Older', rename: 'Rename',
     remove: 'Delete', export: 'Save as Markdown', look: 'Light or dark', wipe: 'Delete all chats', shelf: 'Texts that have been read, on the disk', shelve: 'Long texts that have been read stay on the disk, so they open at once', empty: 'Empty', side: 'Chat list', motor: 'Engine',
     temporary: 'Temporary chat: it is not kept', write: 'Write a message', send: 'Send', stop: 'Stop', broken: 'This document cannot be opened.', locked: 'A password is needed to open this file.', attach: 'Add files',
+    profile: 'Your profile', partme: 'Profile', partwish: 'Instructions', partface: 'Look', partreply: 'Answers', partdata: 'Data', partinfo: 'About ZeroDRAM', saved: 'Every change counts at once.',
+    myname: 'How shall the model call you?', myjob: 'What do you do?', myjobhint: 'For example: I study chemistry', myself: 'What else shall it know about you?', myselfhint: 'What you are interested in or working on, what you know well and what you do not',
+    useme: 'Use the profile in the answers', usemehint: 'The model gets it at the beginning of every conversation, with the instructions.', staying: 'Your profile, your chats and your files stay on this computer. There is no account.',
+    chatted: 'chats', inquired: 'questions', wrote: 'words written for you', manners: 'How shall the answers be?', orders: 'Your own instructions', ordershint: 'For example: always answer in English. In calculations give the units.', wishing: 'They count in all chats, from the next question on.',
+    receives: 'What the model gets', receivesnot: 'Nothing so far.', traits: {short: 'Short', deep: 'In depth', simple: 'Simple words', steps: 'Step by step', prose: 'No lists', formal: 'Formal', warm: 'Friendly', frank: 'Frank'},
+    emojihint: 'Off: only if you write some yourself.', brightness: 'Brightness', bysystem: 'Like the system', bright: 'Light', dark: 'Dark', hue: 'Colour', hues: {green: 'Green', blue: 'Blue', violet: 'Violet', rose: 'Rose', amber: 'Orange', graphite: 'Graphite'},
+    lettersize: 'Size of the letters', small: 'Small', normal: 'Normal', large: 'Large', huge: 'Very large', typeface: 'Letters of the answers', serif: 'With serifs', sans: 'Without', column: 'Width of the text', wide: 'Wide',
+    pondering: 'Thinking before the answer', thinkinghint: 'Better for difficult questions, but the answer begins later.', thinkoff: 'Off', thinkbrief: 'Briefly', thinkdeep: 'In depth', variantshint: 'Several answers to choose from. Each one needs more time.', lengthhint: 'Empty: as long as the answer needs.',
+    skilled: 'For experts', diskroom: 'Chats and files on the disk', readings: 'Texts that have been read', export_all: 'Save all chats', export_hint: 'One file with all chats, pictures and your profile, for a backup or another computer.', import_all: 'Read a saved file', choosefile: 'Choose', import_hint: 'Adds the chats of that file. Those that are here stay.',
+    imported: '{0} chats added.', notours: 'This is not a file with chats from ZeroDRAM.', wipehint: 'Cannot be undone. Your profile and the models stay.', outside: 'Only this goes to the internet: searches while the globe is on, models that you download, and the look for newer versions.', project: 'Page of the project', freely: 'Free software under the Apache licence 2.0',
     settings: 'Settings of the answers', think: 'Think first', briefly: 'Think: briefly', deeply: 'Think: in depth', variants: 'Answers at once', hint: 'Everything stays on this computer. Answers can be wrong.',
     web: 'Search the internet', online: 'Searches go to DuckDuckGo or Wikipedia, and pages are opened. The rest stays on this computer. Answers can be wrong.', wonder: 'Thinking about what to search for', surf: 'Searching: {0}', visit: 'Reading {0} pages', searched: 'Searched: {0}', looked: '{0} sources', lookedone: '1 source', vain: 'nothing found', foundhint: 'These passages of the internet went with the question. Only the searches and the addresses of the pages have left this computer.', sources: 'Sources',
     waits: 'Waits for the end of the answer', line: 'Send after this answer', copy: 'Copy', copied: 'Copied', again: 'Another answer', aloud: 'Read aloud', edit: 'Edit', before: 'Previous version', next: 'Next version',
-    thoughts: 'Thoughts', thinking: 'Thinking', reading: 'Reading the text: {0} of {1} tokens', cut: 'The answer reached its longest length.', halted: 'You stopped this answer.', goon: 'Go on',
+    thoughts: 'Thoughts', thinking: 'Thinking', answernow: 'Answer now', reading: 'Reading the text: {0} of {1} tokens', cut: 'The answer reached its longest length.', round: 'The answer kept repeating itself, so it was stopped.', halted: 'You stopped this answer.', goon: 'Go on',
     ahead: 'the model reads it: {0}%', known: 'read already', advised: 'Recommended for this computer', rated: 'here about {0} tokens per second', news: 'What is new',
     full: 'The conversation is full. Start a new one, or allow longer ones in the panel of the engine.', cached: '{0} of it are the weights in the cache of the system, which takes them back when it needs room.', tokens: '{0} tokens', speed: '{0} per second', first: 'the first after {0}', found: '{0}% of the experts were in memory',
     model: 'Model', models: 'Models', none: 'No model is open', opening: 'Opening the model', opens: 'Opening {0}', inside: '{0} weights in a file of {1}', lazy: 'Only what is needed comes into memory, the rest waits on the disk', slow: 'The first answer is the slowest one', seek: 'Looking for the right experts', asked: 'Reading the question', search: 'Looking for the right passages', memory: 'Memory of the program',
@@ -490,6 +532,7 @@ const WORDS = {
     autohint: 'Fast for short answers. Before the computer gets warm it goes on more slowly, with less energy.',
     coolhint: 'The computer stays cool and quiet. The answers are the same and take longer.',
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
+    desk: 'As on a computer', pad: 'As on a tablet', phone: 'As on a telephone', screens: 'Size of the page', source: 'Its text', enlarge: 'Large', webpage: 'Web page', building: 'Writing the page · {0} letters', unfetched: 'Drawings stand in for what comes from {0}.', fetchall: 'Load it from the internet', fetched: 'With what comes from {0}.', nofetch: 'Without it',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
     code: 'Run programs: the model calculates instead of guessing. By itself only for tables and charts', programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
     saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
@@ -498,10 +541,20 @@ const WORDS = {
     chats: 'Conversazioni', new: 'Nuova chat', find: 'Cerca nelle chat', today: 'Oggi', week: 'Ultimi 7 giorni', older: 'Prima', rename: 'Rinomina',
     remove: 'Elimina', export: 'Salva in Markdown', look: 'Chiaro o scuro', wipe: 'Elimina tutte le chat', shelf: 'Testi già letti, sul disco', shelve: 'I testi lunghi già letti restano sul disco, così si riaprono subito', empty: 'Svuota', side: 'Elenco delle chat', motor: 'Motore',
     temporary: 'Chat temporanea: non viene conservata', write: 'Scrivi un messaggio', send: 'Invia', stop: 'Ferma', broken: 'Non riesco ad aprire questo documento.', locked: 'Per aprire questo file serve una password.', attach: 'Aggiungi file',
+    profile: 'Il tuo profilo', partme: 'Profilo', partwish: 'Istruzioni', partface: 'Aspetto', partreply: 'Risposte', partdata: 'Dati', partinfo: 'Informazioni', saved: 'Ogni modifica vale subito.',
+    myname: 'Come deve chiamarti il modello?', myjob: 'Di che cosa ti occupi?', myjobhint: 'Per esempio: studio chimica', myself: 'Che cos\'altro deve sapere di te?', myselfhint: 'I tuoi interessi, a che cosa lavori, che cosa conosci bene e che cosa no',
+    useme: 'Usa il profilo nelle risposte', usemehint: 'Il modello lo riceve all\'inizio di ogni chat, insieme alle istruzioni.', staying: 'Profilo, chat e file restano su questo computer. Non c\'è nessun account.',
+    chatted: 'chat', inquired: 'domande', wrote: 'parole scritte per te', manners: 'Come vuoi le risposte?', orders: 'Le tue istruzioni', ordershint: 'Per esempio: rispondi sempre in italiano. Nei calcoli scrivi le unità di misura.', wishing: 'Valgono in tutte le chat, dalla prossima domanda.',
+    receives: 'Che cosa riceve il modello', receivesnot: 'Per ora niente.', traits: {short: 'Brevi', deep: 'Approfondite', simple: 'Parole semplici', steps: 'Passo per passo', prose: 'Senza elenchi', formal: 'Formali', warm: 'Amichevoli', frank: 'Schiette'},
+    emojihint: 'Spente: solo se ne scrivi tu.', brightness: 'Luminosità', bysystem: 'Come il sistema', bright: 'Chiaro', dark: 'Scuro', hue: 'Colore', hues: {green: 'Verde', blue: 'Blu', violet: 'Viola', rose: 'Rosa', amber: 'Arancione', graphite: 'Grafite'},
+    lettersize: 'Grandezza del testo', small: 'Piccolo', normal: 'Normale', large: 'Grande', huge: 'Molto grande', typeface: 'Carattere delle risposte', serif: 'Con grazie', sans: 'Senza grazie', column: 'Larghezza del testo', wide: 'Ampia',
+    pondering: 'Ragionamento prima della risposta', thinkinghint: 'Aiuta nelle domande difficili, ma la risposta comincia più tardi.', thinkoff: 'Spento', thinkbrief: 'Breve', thinkdeep: 'A fondo', variantshint: 'Più risposte tra cui scegliere. Ognuna richiede altro tempo.', lengthhint: 'Vuoto: lunga quanto serve.',
+    skilled: 'Per esperti', diskroom: 'Chat e file sul disco', readings: 'Testi già letti', export_all: 'Salva tutte le chat', export_hint: 'Un file con chat, immagini e profilo, come copia di sicurezza o per un altro computer.', import_all: 'Leggi un file salvato', choosefile: 'Scegli', import_hint: 'Aggiunge le chat di quel file. Quelle che ci sono restano.',
+    imported: '{0} chat aggiunte.', notours: 'Questo non è un file con le chat di ZeroDRAM.', wipehint: 'Non si può annullare. Il profilo e i modelli restano.', outside: 'Su Internet vanno solo le ricerche quando il mappamondo è acceso, i modelli che scarichi e la ricerca di versioni nuove.', project: 'Pagina del progetto', freely: 'Programma libero con licenza Apache 2.0',
     settings: 'Impostazioni delle risposte', think: 'Ragiona prima', briefly: 'Ragiona: breve', deeply: 'Ragiona: a fondo', variants: 'Risposte insieme', hint: 'Tutto resta su questo computer. Le risposte possono essere sbagliate.',
     web: 'Cerca su internet', online: 'Le ricerche vanno a DuckDuckGo o Wikipedia, e si aprono le pagine trovate. Il resto resta su questo computer. Le risposte possono essere sbagliate.', wonder: 'Penso a cosa cercare', surf: 'Cerco: {0}', visit: 'Leggo {0} pagine', searched: 'Cercato: {0}', looked: '{0} fonti', lookedone: '1 fonte', vain: 'non ho trovato nulla', foundhint: 'Questi passi di internet sono andati al modello con la domanda. Da questo computer sono uscite solo le ricerche e gli indirizzi delle pagine.', sources: 'Fonti',
     waits: 'Aspetta la fine della risposta', line: 'Invia dopo questa risposta', copy: 'Copia', copied: 'Copiato', again: 'Un\'altra risposta', aloud: 'Leggi ad alta voce', edit: 'Modifica', before: 'Versione precedente', next: 'Versione successiva',
-    thoughts: 'Ragionamento', thinking: 'Sta ragionando', reading: 'Leggo il testo: {0} di {1} token', cut: 'La risposta ha raggiunto la lunghezza massima.', halted: 'Hai fermato questa risposta.', goon: 'Continua',
+    thoughts: 'Ragionamento', thinking: 'Sta ragionando', answernow: 'Rispondi subito', reading: 'Leggo il testo: {0} di {1} token', cut: 'La risposta ha raggiunto la lunghezza massima.', round: 'La risposta continuava a ripetersi, quindi è stata fermata.', halted: 'Hai fermato questa risposta.', goon: 'Continua',
     ahead: 'il modello lo legge: {0}%', known: 'già letto', advised: 'Consigliato per questo computer', rated: 'qui circa {0} token al secondo', news: 'Novità',
     full: 'La conversazione è piena. Iniziane una nuova, o permetti chat più lunghe nel pannello del motore.', cached: 'Di questi, {0} sono i pesi nella cache del sistema, che se li riprende quando gli serve spazio.', tokens: '{0} token', speed: '{0} al secondo', first: 'il primo dopo {0}', found: '{0}% degli esperti era già in memoria',
     model: 'Modello', models: 'Modelli', none: 'Nessun modello aperto', opening: 'Apro il modello', opens: 'Apro {0}', inside: '{0} di pesi in un file di {1}', lazy: 'In memoria entra solo quello che serve, il resto aspetta sul disco', slow: 'La prima risposta è la più lenta', seek: 'Cerco gli esperti giusti', asked: 'Leggo la domanda', search: 'Cerco i passi giusti nel file', memory: 'Memoria del programma',
@@ -584,6 +637,7 @@ const WORDS = {
     autohint: 'Veloce nelle risposte brevi. Prima che il computer si scaldi continua più piano, con meno energia.',
     coolhint: 'Il computer resta fresco e silenzioso. Le risposte sono le stesse, ma arrivano più lente.',
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
+    desk: 'Come su un computer', pad: 'Come su un tablet', phone: 'Come su un telefono', screens: 'Misura della pagina', source: 'Il codice', enlarge: 'In grande', webpage: 'Pagina web', building: 'Scrive la pagina · {0} caratteri', unfetched: 'Quello che arriva da {0} è sostituito da disegni.', fetchall: 'Caricalo da Internet', fetched: 'Con le parti prese da {0}.', nofetch: 'Senza',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
     code: 'Esegue programmi: il modello calcola invece di tirare a indovinare. Da solo soltanto per tabelle e grafici', programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
     saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
@@ -618,6 +672,8 @@ const SHAPES = {
   shelf: 'M4 5h16v5H4zM4 14h16v5H4zM8 7.500v.01M8 16.500v.01', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 8.500v.01', pause: 'M9 6v12M15 6v12', folder: 'M4 6h6l2 2h8v11H4z',
   globe: 'M3.500 12a8.500 8.500 0 1 0 17 0 8.500 8.500 0 1 0-17 0M3.500 12h17M12 3.500c-5 5-5 12 0 17M12 3.500c5 5 5 12 0 17',
   code: 'M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5M13.500 4.500l-3 15',
+  desk: 'M3.500 5h17v11.500h-17zM9 20h6M12 16.500V20', pad: 'M6 3h12v18H6zM11 18h2', phone: 'M8 3h8v18H8zM11.500 18h1', wider: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
+  person: 'M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500M4.500 20.500c.8-3.700 3.700-5.500 7.500-5.500s6.700 1.800 7.500 5.500', info: 'M3.500 12a8.500 8.500 0 1 0 17 0 8.500 8.500 0 1 0-17 0M12 11v5.500M12 7.700v.01',
   many: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', ghost: 'M5 20V11a7 7 0 0 1 14 0v9l-2.500-2-2.250 2L12 18l-2.250 2-2.250-2zM9.500 11v.01M14.500 11v.01',
 };
 const icon = name => {
@@ -1004,6 +1060,264 @@ function runner(text, box) {
   return button;
 }
 
+// ------------------------------------------------------------------------------------------------- pages for the web
+// A whole page that a model has written looks as in a browser: as wide as a computer, a tablet or a telephone, only smaller where there is no room for that.
+// It grows while it is written. What it wants from the internet stays away until somebody allows it. Drawings in its colours stand in for its pictures then,
+// and letters that this computer has for its fonts.
+const SCREENS = {desk: 1280, pad: 820, phone: 390};
+const WEBPAGE = /^\s*(?:<!--[\s\S]{0,400}?-->\s*)?<(?:!doctype\s+html|html)\b/i, CONTENT = /<body\b[^>]*>\s*(?:<(?!script|style)[^>]*>\s*)*[^<\s]|<\/(?:style|head)>\s*<(?!body|\/|script|style|link|meta)\w/i;
+const LOADS = /<(?:img|script|source|video|audio|iframe|embed|image)\b[^>]*?\s(?:src|srcset|poster|href)\s*=\s*["']?(?:https?:)?\/\/([\w.-]+)|<link\b[^>]*?\shref\s*=\s*["']?(?:https?:)?\/\/([\w.-]+)|url\(\s*["']?(?:https?:)?\/\/([\w.-]+)|@import\s+["'](?:https?:)?\/\/([\w.-]+)/gi;
+const hosts = text => [...new Set([...text.matchAll(LOADS)].map(m => m[1] || m[2] || m[3] || m[4]).filter(x => x !== 'www.w3.org' && x !== 'fonts.gstatic.com'))];
+const FACES = [ // [names on the internet, from light to bold: [weights, names on computers]]
+  [/\bmono|\bcode\b|courier|inconsolata/i, [[1, 599, 'Menlo-Regular', 'Consolas', 'DejaVu Sans Mono'], [600, 1000, 'Menlo-Bold', 'Consolas Bold', 'DejaVu Sans Mono Bold']]],
+  [/pacifico|dancing|vibes|satisfy|sacramento|parisienne|allura|caveat|kaushan|lobster|cookie|amatic|script|handw|calligraf|tangerine|yellowtail|courgette|alex brush/i, [[1, 599, 'SnellRoundhand', 'Segoe Script', 'Z003'], [600, 1000, 'SnellRoundhand-Bold', 'Segoe Script Bold', 'Z003']]],
+  [/playfair|didot|bodoni|abril|cormorant|cinzel|prata|gilda|italiana|marcellus|forum|yeseva|(?:dm|instrument) serif|fraunces|gloock|bellefair|rozha/i, [[1, 599, 'Didot', 'Georgia', 'Noto Serif', 'DejaVu Serif'], [600, 1000, 'Didot-Bold', 'Georgia-Bold', 'Georgia Bold', 'Noto Serif Bold', 'DejaVu Serif Bold']]],
+  [/^(?!.*sans).*(?:serif|slab|garamond|baskerville|merriweather|\blora\b|crimson|spectral|bitter|caslon|alegreya|cardo|vollkorn|arvo|domine|literata|newsreader|gelasio|palatino|times)/i, [[1, 599, 'Baskerville', 'Georgia', 'Noto Serif', 'DejaVu Serif'], [600, 1000, 'Baskerville-SemiBold', 'Georgia-Bold', 'Georgia Bold', 'Noto Serif Bold', 'DejaVu Serif Bold']]],
+  [/./, [[1, 349, 'AvenirNext-Regular', 'Segoe UI Light', 'Noto Sans Light', 'DejaVu Sans'], [350, 499, 'AvenirNext-Regular', 'Segoe UI', 'Noto Sans', 'DejaVu Sans'], [500, 599, 'AvenirNext-Medium', 'Segoe UI', 'Noto Sans Medium', 'DejaVu Sans'],
+    [600, 699, 'AvenirNext-DemiBold', 'Segoe UI Semibold', 'Noto Sans SemiBold', 'DejaVu Sans Bold'], [700, 1000, 'AvenirNext-Bold', 'Segoe UI Bold', 'Noto Sans Bold', 'DejaVu Sans Bold']]],
+];
+const lettering = address => [...address.matchAll(/family=([^&"')\s]+)/g)].flatMap(m => m[1].split('|')).map(x => x.split(':')[0].replace(/\+|%20/g, ' ').replace(/[^\w .-]/g, '')).filter(Boolean)
+  .flatMap(name => FACES.find(([test]) => test.test(name))[1].map(([from, to, ...own]) => `@font-face{font-family:"${name}";font-weight:${from} ${to};src:${own.map(x => `local("${x}")`).join(',')}}`)).join('');
+const tinge = text => { // the colours of a page that are good for a drawing
+  const all = new Set((text.match(/#(?:[\da-f]{6}|[\da-f]{3})\b/gi) || []).map(c => c.length > 4 ? c.toLowerCase() : c.toLowerCase().replace(/[\da-f]/g, '$&$&')));
+  const good = [...all].filter(c => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), most = Math.max(r, g, b), least = Math.min(r, g, b);
+    return most > 110 && least < 232 && most - least > 14 && most + least < 460;
+  }).slice(0, 5);
+  return good.length > 1 ? good : ['#d9c3b0', '#c4a48c', '#e6d5c5', '#b8bfae'];
+};
+// Pictures of a page that nobody has: a quiet scene in its colours, with a drawing of what the text beside it speaks about.
+const MOTIFS = [
+  ['M3 16c0-5 4-10 9-10s9 5 9 10c-2 .8-3.500 0-4.300-1.600C15.800 13 14 12 12 12s-3.800 1-4.700 2.400C6.500 16 5 16.800 3 16zM9 6.800l-.6 5.600M15 6.800l.6 5.600M5.300 10.200l2.200 3.800M18.700 10.200l-2.200 3.800', 'croissant|cornett|brioche|sfogliat'],
+  ['M4 11a3.500 3.500 0 0 1 2-6h12a3.500 3.500 0 0 1 2 6v7.500a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 9.500l2 2M13 9.500l2 2', 'bread|pane\\b|pagnott|focacc|forno|baker|bakery|toast|brot|pain\\b'],
+  ['M8 3h8l-.6 6a3.500 3.500 0 0 1-6.900 0zM12 12.500V20M8.500 20.500h7M8.300 7h7.400', 'wine|vin[oi]\\b|cantin|cocktail|aperitiv|calic|spritz|drink'],
+  ['M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8.500 6.500c-.8-1 .8-1.800 0-3M12.500 6.500c-.8-1 .8-1.800 0-3', 'coffee|caff|espresso|cappuccin|latte|tea\\b|t[eè]\\b|tisan|tazz|cup\\b|kaffee|café'],
+  ['M7.500 11h9L12 21zM7.500 11a4.500 4.500 0 1 1 9 0', 'ice ?cream|gelat|sorbett|cono\\b'],
+  ['M3.500 7.500c5.500-3.300 11.500-3.300 17 0L12 21zM5 10c4.700-2.400 9.300-2.400 14 0M10.500 13h.01M13.500 12h.01M12 16.200h.01', 'pizz'],
+  ['M5 20v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7zM3.500 20h17M5 15.500c1.200 1.300 2.300 1.300 3.500 0s2.300-1.300 3.500 0 2.300 1.300 3.500 0 2.300-1.300 3.500 0M12 11V7.500M12 5.500c.9-.8.9-1.700 0-2.500-.9.800-.9 1.700 0 2.500z', 'cake|bab[aà]\b|tort[ae]|crostat|dolc[ei]|pasticc|dessert|cioccolat|chocolat|biscott|cookie|muffin|tiramis|pastry|kuchen|gâteau|cannol|macaron|crema|bignè'],
+  ['M12 8c-1.600-1.400-6.500-1.300-6.500 4 0 4 2.700 8.500 4.900 8.500.8 0 1-.5 1.600-.5s.8.500 1.600.5c2.200 0 4.900-4.500 4.900-8.500 0-5.300-4.900-5.400-6.500-4zM12 8c0-2 .8-3.600 2.800-4.500', 'fruit|frutt|apple|mel[ae]\\b|limon|lemon|aranc|orange|fragol|berr|nutriz|nutrit|dieta|dietist|diet\\b|healthy food|cibo sano'],
+  ['M3 12c3-4.500 9-6 13-1.500L20.500 7v10L16 13.500C12 18 6 16.500 3 12zM8 11h.01', 'fish|pesce|pesci|sushi|seafood|mare e'],
+  ['M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 21v-7h-2.500V7c0-2.500 1-4 2.500-4z', 'food|cib[oi]|piatt|restaurant|ristorant|trattor|cucin|kitchen|chef|cuoc|dish|meal|pranzo|cena|dinner|lunch|pasta|menu|insalat|salad|osteria|tavol[aio]'],
+  ['M12 14v7.500M12 20c1.500-2.500 3-3 5-3M9.4 5.4a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0 -5.2 0M13.2 8.2a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0 -5.2 0M11.8 12.6a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0 -5.2 0M7 12.6a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0 -5.2 0M5.6 8.2a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0 -5.2 0M9.9 9.4a2.1 2.1 0 1 0 4.2 0 2.1 2.1 0 1 0 -4.2 0', 'flower|fior[ei]|bouquet|rose\\b|floral|garden|giardin|blume|fleur'],
+  ['M5 19c0-9 5-14 15-14 0 10-5 15-13 14M5 20.500C7 15.500 10.500 12 15 9.500', 'leaf|fogli[ae]|plant|piant|natur|green|bio\\b|organic|ecolog|sosteni|sustainab|herb|erb[ae]\\b|olio|oliv'],
+  ['M12 21v-7M12 3l5.500 7h-3L19 15H5l4.500-5h-3z', 'tree|alber|forest|bosc|wood|legn'],
+  ['M2.500 19.500L9 7l4 7 2.500-4 6 9.500zM7.200 10.600L9 12l1.800-1.600', 'mountain|montagn|hik|trek|escurs|collin|hill|paesagg|landscape|berg|sci\\b|ski'],
+  ['M3 9c3-3 6-3 9 0s6 3 9 0M3 14c3-3 6-3 9 0s6 3 9 0M3 19c3-3 6-3 9 0s6 3 9 0', 'sea\\b|mare\\b|beach|spiagg|wave|ond[ae]\\b|water|acqua|pool|piscin|surf|lake|lago|ocean|boat|barc[ah]|vela'],
+  ['M21 4c-1.500-1-3-.5-4 .5L13.500 8 5 5.500 3.500 7l7 4-3.500 3.500H4L3 16l4 1 1 4 1.500-1v-3L13 13.500l4 7 1.500-1.500L16 10.500 19.500 7c1-1 1.500-2 1.500-3z', 'plane|aere[oi]|flight|vol[oi]\\b|travel|viagg|trip|vacan|holiday|tour|reise|voyage|airport'],
+  ['M4 17v-4.500l2-5.500a1.500 1.500 0 0 1 1.400-1h9.200A1.500 1.500 0 0 1 18 7l2 5.500V17zM4 12.500h16M6 17v2M18 17v2M7.500 14.800h.01M16.500 14.800h.01', 'car\\b|cars\\b|auto\\b|automob|vehicle|veicol|taxi|garage|officin|meccanic|noleggi'],
+  ['M6 18a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM18 18a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM6 14.500L9.500 8H15l3 6.500M9.500 8l3.500 6.500H6M14 5.500h2L15 8', 'bike|bici|cycl|cicl'],
+  ['M3 6h11v11H3zM14 10h4l3 3.500V17h-7M7 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17.500 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', 'truck|deliver|consegn|shipping|spediz|trasport|domicilio|lieferung'],
+  ['M3 19v-6h18v6M3 16.500h18M5 13V7a1.500 1.500 0 0 1 1.500-1.500h11A1.500 1.500 0 0 1 19 7v6M8 13v-2.500h8V13', 'bed\\b|bedroom|camer[ae]\\b|hotel|room\\b|suite|b&b|letto|sleep|alberg|zimmer|agritur'],
+  ['M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', 'gym|palestr|fitness|workout|allenam|weights|pesi\\b|training|crossfit|muscol|personal trainer'],
+  ['M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 8.500c-2 0-2.500 2-2.500 5L5 15.500M12 8.500c2 0 2.500 2 2.500 5l4.500 2M5 19.500c3 0 5-1.500 7-3.500 2 2 4 3.500 7 3.500', 'yoga|medita|pilates|wellness|benesser|relax|mindful|spa\\b|massag'],
+  ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 8.500l3.500 2.500-1.300 4h-4.400l-1.300-4zM12 3.500v5M20 10l-4.500 1M17 19l-2.800-4M7 19l2.800-4M4 10l4.500 1', 'football|calcio|soccer|ball\\b|pallon|sport|tennis|basket|stadium|stadio'],
+  ['M12 13c-2.800 0-5 2.500-5 4.800 0 1.700 1.400 2.400 2.800 2 1.500-.4 2.900-.4 4.400 0 1.400.4 2.800-.3 2.800-2 0-2.300-2.200-4.800-5-4.800zM4 12.500a1.500 2 0 1 0 3 0 1.500 2 0 1 0-3 0M8 8a1.500 2 0 1 0 3 0 1.500 2 0 1 0-3 0M13 8a1.500 2 0 1 0 3 0 1.500 2 0 1 0-3 0M17 12.500a1.500 2 0 1 0 3 0 1.500 2 0 1 0-3 0', 'dog|can[ei]\\b|cat\\b|gatt[oi]|pet\\b|pets|animal|veterinar|toelett|cucciol|hund|katze'],
+  ['M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-2.500-2.500H9M19 16a2.500 2.500 0 1 1-2.500-2.500H19', 'music|concert|band\\b|song|canzon|festival|dj\\b|disco|musik|guitar|chitarr|piano'],
+  ['M12 14.500a3 3 0 0 0 3-3v-5a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 11.500a6 6 0 0 0 12 0M12 17.500V21M9 21h6', 'podcast|microphone|microfon|singer|cantant|radio|voice|voce'],
+  ['M4 8h3.500L9 5.500h6L16.500 8H20v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z', 'photo|foto|camera\\b|video|film|cinema|portrait|ritratt|regist'],
+  ['M12 21a9 9 0 1 1 9-9c0 2.500-2 3.500-4 3.500h-2a2 2 0 0 0-1.500 3.300c.6.800.1 2.200-1.500 2.200zM8 12h.01M10 8h.01M15 8.500h.01', 'paint|pittur|art\\b|arte\\b|artist|palette|color|galler|museum|museo|design|illustr|quadr'],
+  ['M12 6.500C10 5 7 4.500 4 5v14c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v14', 'book|libr[oie]|librer|read|lettur|story|storia|stori[ae]|novel|poe[st]|buch|livre|bibliot'],
+  ['M2.500 9.500L12 5l9.500 4.500L12 14zM6.500 11.500V16c3.300 2.500 7.700 2.500 11 0v-4.500M21.500 9.500V15', 'school|scuol|universit|course|cors[oi]|student|learn|lezion|teach|insegn|education|formazion|laure|schule|école'],
+  ['M4 20l1-4.500L16.500 4 20 7.500 8.500 19zM14 6.500l3.500 3.500', 'writ|scritt|blog|article|articol|pen\\b|penna|journal|editor|copy'],
+  ['M5 5h14v10H5zM3 18.500h18l-1.500-3.500h-15z', 'laptop|computer|comput|software|website|sito|desktop|workspace|remote|digital|online|dashboard|screen'],
+  ['M9 8l-4 4 4 4M15 8l4 4-4 4M13 6l-2 12', 'code\\b|coding|developer|svilupp|program|api\\b|tech|tecnolog|hacker'],
+  ['M8 3h8a1.500 1.500 0 0 1 1.500 1.500v15A1.500 1.500 0 0 1 16 21H8a1.500 1.500 0 0 1-1.500-1.500v-15A1.500 1.500 0 0 1 8 3zM11 18h2', 'phone|telefon|mobile|app\\b|smartphone|handy'],
+  ['M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6', 'chart|grafic[oi]|data\\b|dati|analy|analis|growth|crescit|finan|business|market|vendit|sales|invest|consulen|consult'],
+  ['M12 4v16M8 20h8M5 7l7-1.500L19 7M5 7l-2.500 6.500a2.700 2.700 0 0 0 5 0zM19 7l-2.500 6.500a2.700 2.700 0 0 0 5 0z', 'law|legal|avvocat|justice|giustiz|notai|tribunal|court|contratt|dirit'],
+  ['M12 3l7.500 2.500V11c0 5-3 8-7.500 10-4.500-2-7.500-5-7.500-10V5.500zM8.500 11.800l2.500 2.500 4.500-4.800', 'secur|sicurez|insur|assicur|protect|protez|privacy|guarant|garanz|trust|affidab'],
+  ['M9.500 3.500h5v6h6v5h-6v6h-5v-6h-6v-5h6z', 'health|salute|medic|doctor|dottor|clinic|hospital|ospedal|dent|pharm|farmac|nurse|infermier|terap|therap|arzt|visita'],
+  ['M6.500 9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6.500 20a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.500 8L20 18.500M8.500 16L20 5.500', 'hair|capell|parrucch|barb[eai]|scissor|forbic|salon\\b|tagli|sart|friseur|coiff'],
+  ['M7 4h10l4 5.500L12 20.500 3 9.500zM3 9.500h18M12 20.500L8.500 9.500 12 4l3.500 5.500z', 'jewel|gioiell|diamond|diamant|ring\\b|anell|gold|oro\\b|luxur|luss|watch|orolog|schmuck|bijou'],
+  ['M8.500 4L3.500 7l1.800 4L7.500 10v10h9V10l2.200 1 1.800-4-5-3c-.8 1.700-1.900 2.500-3.500 2.500S9.300 5.700 8.500 4z', 'shirt|fashion|moda\\b|dress|abit[oi]|clothes|vestit|cloth|boutique|magli|collection|collezion|mode\\b|tessut'],
+  ['M4 11h16v9.500H4zM3 7.500h18V11H3zM12 7.500v13M12 7.500C9 7.500 7.500 6.500 7.500 5S10 2.500 12 7.500c2-5 4.500-4 4.500-2.500S15 7.500 12 7.500z', 'gift|regal|present\\b|christmas|natal|birthday|complean|party|fest[ae]\\b|event|geschenk|cadeau'],
+  ['M12 20C5.500 15.500 3.500 12 3.500 8.800A4.500 4.500 0 0 1 12 6.700a4.500 4.500 0 0 1 8.500 2.100c0 3.200-2 6.700-8.500 11.200z', 'love|amore|heart|cuor|wedding|matrimon|spos[aio]|passion|couple|coppia|hochzeit|mariage|volontar|donat|charit'],
+  ['M5.500 8h13l1 12.500h-15zM9 10.500V7a3 3 0 0 1 6 0v3.500', 'shop|negozi|bag\\b|bors[ae]|store|product|prodott|cart\\b|basket|cestin|spesa|purchase|acquist|laden|boutik'],
+  ['M14.500 6.500a4.500 4.500 0 0 1 5.500-2.300L17.200 7l.3 2 2 .3 2.500-2.600a4.500 4.500 0 0 1-6 5.600L8.500 20a2.100 2.100 0 0 1-3-3l7.700-7.500a4.500 4.500 0 0 1 1.300-3z', 'tool|attrezz|repair|ripar|plumb|idraul|electric|elettric|build|edil|craft|artigian|handmade|a mano|workshop|laborator|restaur'],
+  ['M9.500 17c0-2-3.500-3.500-3.500-7.500a6 6 0 0 1 12 0c0 4-3.500 5.500-3.500 7.500zM9.500 20h5', 'idea|ide[ae]\\b|innovat|innovaz|light|luce|lamp|energy|energi|creativ|strateg'],
+  ['M12 3c3.500 2.500 4.500 6 4 11H8c-.5-5 .5-8.500 4-11zM8 11l-3 3.500V18l3-2M16 11l3 3.500V18l-3-2M12 9.500h.01M10.500 17.500L12 21l1.500-3.500', 'rocket|razzo|startup|launch|lancio|space|spazio|fast|veloc'],
+  ['M5 21V5l8-2v18M13 8l6 2v11M3 21h18M8 8h2M8 12h2M8 16h2M16 13h.01M16 17h.01', 'building|edific|palazz|office|uffici|city|citt|architect|architett|skyline|urban|studio\\b|compan|aziend|agency|agenzia'],
+  ['M4 11l8-7 8 7v8.500a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9.500 20.500v-6h5v6', 'house|home|cas[ae]\\b|villa|apartment|appartam|interior|immobil|real estate|facciat|front|locale|entrance|ingress|haus|maison'],
+  ['M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-4 2.500-6 6.500-6s6.500 2 6.500 6M16 11a3 3 0 1 0-1.500-5.600M18 14.300c2.200.6 3.500 2.500 3.500 5.700', 'team|people|person[ei]|group|grupp|family|famigli|customer|client|staff|communit|friends|amici|kids|bambin|children|gente'],
+  ['M12 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c0-4.500 3-6.500 7.500-6.500s7.500 2 7.500 6.500', 'man\\b|woman|uomo|donna|founder|fondat|owner|titolar|profil|smiling|sorrid|person\\b|persona|mr\\b|mrs\\b|dott'],
+  ['M12 21c-4.500-4.600-6.500-7.800-6.500-11a6.500 6.500 0 0 1 13 0c0 3.200-2 6.400-6.500 11zM12 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z', 'map\\b|mapp|location|dove siamo|address|indirizz|place|luog|maps'],
+  ['M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.500V5M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300L7 7M17 17l1.700 1.700M18.700 5.300L17 7M7 17l-1.700 1.700', 'sun\\b|sole\\b|summer|estat|sunset|tramont|sunrise|alba\\b|morning|mattin'],
+].map(([d, words]) => [d, new RegExp(`(?:^|[^\\p{L}])(?:${words})`, 'iu')]);
+const motif = about => { // what is named first is the subject
+  const text = about.replace(/^\W*(?:an?|un[ao]?|the|il|la)?\s*(?:nice |close-up |bella )?(?:photo(?:graph)?|picture|image|illustration|drawing|foto(?:grafia)?|immagine|illustrazione|disegno|bild|dessin)s?\s+(?:of|di|del\w*|von|de)\b/i, '');
+  return MOTIFS.map(([d, r]) => [r.exec(text)?.index ?? 1e9, d]).reduce((a, b) => b[0] < a[0] ? b : a, [1e9, ''])[1];
+};
+const grain = s => [...s].reduce((n, c) => 31 * n + c.codePointAt(0) >>> 0, 7);
+const scene = (about, at, shape, line, paper) => { // 400 x 300. The middle is what counts, as a tall picture loses its sides
+  const form = o => `fill="${shape}" opacity="${o}"`, d = motif(about), up = grain(about) % 50;
+  return [
+    `<circle cx="200" cy="150" r="104" ${form(.17)}/><path d="M-60 262c90-60 170-46 260-16s170 26 260-22v90H-60z" ${form(.13)}/><path d="M-60 284c110-40 210-24 290-8s150 8 230-18v60H-60z" ${form(.15)}/><circle cx="${310 - up}" cy="${40 + up / 2}" r="15" ${form(.3)}/>`,
+    `<path d="M104 340V148a96 96 0 0 1 192 0v192z" ${form(.16)}/><path d="M128 340V152a72 72 0 0 1 144 0v188z" ${form(.13)}/>${Array.from({length: 20}, (_, i) => `<circle cx="${28 + i % 4 * 17}" cy="${52 + up + (i >> 2) * 17}" r="2.200" ${form(.4)}/>`).join('')}`,
+    `<g fill="none" stroke="${shape}" stroke-width="1.500">${[78, 112, 150, 192, 238].map((r, i) => `<circle cx="200" cy="150" r="${r}" opacity="${.5 - i * .08}"/>`).join('')}</g><circle cx="200" cy="150" r="78" ${form(.16)}/><circle cx="${200 + 112 * Math.cos(up)}" cy="${150 + 112 * Math.sin(up)}" r="7" ${form(.7)}/>`,
+    `<path d="M128 60c52-30 136-20 158 34s-8 128-66 144-128-10-142-70 6-82 50-108z" ${form(.17)}/><path d="M250 40c40 4 72 40 66 84s-46 60-78 40-52-40-46-76 26-50 58-48z" ${form(.13)}/><circle cx="96" cy="${226 - up / 2}" r="20" ${form(.22)}/>`,
+  ][at % 4] + (d ? `<g transform="translate(200 150) scale(4.700) translate(-12 -12)" fill="${paper}" stroke="${line}" stroke-width="1.050" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></g>` : `<path d="M200 96c5 34 20 49 54 54-34 5-49 20-54 54-5-34-20-49-54-54 34-5 49-20 54-54z" fill="${paper}" stroke="${line}" stroke-width="4" stroke-linejoin="round"/>`);
+};
+const escaped = s => encodeURIComponent(s).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16));
+const drawing = (about, colours, at = grain(about) % 4) => { // the same as a file, for a page with a style of its own
+  const n = grain(about), [a, b, c] = [0, 1, 2].map(i => colours[(n + i) % colours.length]);
+  return 'data:image/svg+xml,' + escaped(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 400 300"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><rect width="400" height="300" fill="#fff" opacity=".35"/>${scene(about.replace(/%20|[-_+/.?=&]/g, ' '), at, c, '#000000a6', '#fff')}</svg>`);
+};
+const abroadly = u => u && !/^\s*(?:data:|blob:|#|about:)|\$\{|\{\{|<%|['"] *\+|\.(?:woff2?|ttf|otf|eot)\b/i.test(u);
+const IMGS = /<img\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+const stated = (tag, name) => (m => m ? m[1] ?? m[2] : '')(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag));
+const dressed = (text, colours) => text.replace(/<link\b[^>]*fonts\.googleapis\.com\/css[^>]*>/gi, m => `<${'style'}>${lettering(m)}</${'style'}>`).replace(/@import\s+(?:url\()?\s*["']?https?:\/\/fonts\.googleapis\.com\/css[^)"'\n]*["']?\)?[^;\n]*;/gi, lettering)
+  .replace(IMGS, (m, tag) => abroadly(stated(tag, 'src')) ? m.replace(/\ssrcset\s*=\s*(?:"[^"]*"|'[^']*')/i, '').replace(/(\ssrc\s*=\s*)(?:"[^"]*"|'[^']*')/i, (_, head) => `${head}"${drawing(stated(tag, 'alt') || stated(tag, 'src'), colours)}"`) : m)
+  .replace(/(<image\b[^>]*?\s(?:xlink:)?href\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (m, head, a, b) => abroadly(a ?? b) ? `${head}"${drawing(a ?? b, colours)}"` : m).replace(/(<source\b[^>]*?)\ssrcset\s*=\s*(?:"[^"]*"|'[^']*')/gi, '$1')
+  .replace(/url\(\s*(?:"([^"\n]*)"|'([^'\n]*)'|([^"')\s]+))\s*\)/gi, (m, a, b, c) => abroadly(a ?? b ?? c) ? `url(${drawing(a ?? b ?? c, colours)})` : m)
+  .replace(/(<iframe\b[^>]*?\s)src\s*=\s*(?:"[^"]*"|'[^']*')/gi, (_, head) => `${head}srcdoc="<body style='margin:0;background:url(${drawing('map', colours)}) center/cover'>"`);
+// A model that writes a site gets a style for it, so it has only the contents to write. <link href="kit.css"> becomes that style, and a picture without an address a drawing in the colours of the page.
+const KIT = `/* the style of this page: change the colours in the first lines */
+:root { --bg: #ffffff; --soft: #f3f5f9; --ink: #12161d; --dim: #5a6372; --accent: #2f5bea; --on: #ffffff; --card: #ffffff; --line: #12161d1a; --head: system-ui, "Avenir Next", "Segoe UI", sans-serif; --text: system-ui, "Avenir Next", "Segoe UI", "Noto Sans", sans-serif; --round: 22px; --tight: -.028em; --heavy: 700 }
+[data-theme=cream] { --bg: #fbf6ef; --soft: #f3e8da; --ink: #2c2019; --dim: #6d5b4f; --accent: #a95631; --card: #fffdfa; --line: #2c201917 }
+[data-theme=sage] { --bg: #f7f9f4; --soft: #e6eee2; --ink: #1c2a22; --dim: #526459; --accent: #336c4c; --line: #1c2a2217 }
+[data-theme=rose] { --bg: #fdf7f6; --soft: #f7e5e6; --ink: #35212a; --dim: #725c65; --accent: #a83e61; --line: #35212a17 }
+[data-theme=sea] { --bg: #f4fafb; --soft: #dfeff1; --ink: #10303a; --dim: #4c6771; --accent: #0d6b7e; --line: #10303a17 }
+[data-theme=sun] { --bg: #fffbf2; --soft: #ffefd0; --ink: #2d2416; --dim: #736349; --accent: #a95208; --line: #2d241617 }
+[data-theme=stone] { --bg: #f5f3ee; --soft: #e9e5dc; --ink: #1c1b18; --dim: #615d55; --accent: #1c1b18; --line: #1c1b1821 }
+[data-theme=night] { --bg: #0d1015; --soft: #161b23; --ink: #eef1f6; --dim: #9aa4b4; --accent: #8fb4ff; --on: #0d1015; --card: #171c25; --line: #ffffff1c }
+[data-letters=serif] { --head: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif; --tight: -.02em; --heavy: 600 }
+[data-letters=classic] { --head: Didot, "Bodoni 72", "Playfair Display", "Palatino Linotype", Georgia, serif; --tight: -.01em; --heavy: 500 }
+[data-letters=round] { --head: ui-rounded, "SF Pro Rounded", Nunito, "Trebuchet MS", system-ui, sans-serif; --round: 30px }
+* { box-sizing: border-box } html { scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 var(--text); -webkit-font-smoothing: antialiased; overflow-x: hidden }
+h1, h2, h3, h4 { font-family: var(--head); font-weight: var(--heavy); letter-spacing: var(--tight); line-height: 1.1; margin: 0 0 .5em; text-wrap: balance }
+h1 { font-size: clamp(42px, 6.2vw, 82px); line-height: 1.02 } h2 { font-size: clamp(30px, 4vw, 50px) } h3 { font-size: 21px; letter-spacing: -.01em; line-height: 1.25 }
+p { margin: 0 0 1em; text-wrap: pretty } p:last-child { margin-bottom: 0 } a { color: inherit; text-underline-offset: 3px } img, svg { max-width: 100% } ul, ol { padding-left: 1.2em } strong { font-weight: 650 } hr { border: 0; border-top: 1px solid var(--line); margin: 0 }
+body > header { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: 12px 34px; padding: 16px max(24px, calc(50vw - 580px)); background: var(--bg) } body > header::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--line) }
+body > header > :first-child { margin: 0 auto 0 0; font: var(--heavy) 23px/1.2 var(--head); letter-spacing: -.015em; text-decoration: none; white-space: nowrap } header nav, header nav ul { display: flex; gap: 28px; margin: 0; padding: 0; list-style: none } header nav a { font-size: 15.5px; text-decoration: none; color: var(--dim); white-space: nowrap } header nav a:hover { color: var(--ink) } header .button { padding: 9px 18px; font-size: 15px }
+section, footer { padding: clamp(60px, 8.5vw, 116px) max(24px, calc(50vw - 580px)) } section + section:not(.tint):not(.band) { padding-top: clamp(20px, 3vw, 40px) } .tint + section, .band + section { padding-top: clamp(60px, 8.5vw, 116px) !important }
+section > h2 { max-width: 18em } section > h2 + p, .lead { font-size: 1.16em; color: var(--dim); max-width: 38em; margin-bottom: 2.2em } .eyebrow { font-size: 13.5px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.1em }
+.tint { background: var(--soft) } .center { text-align: center } .center > h2, .center > p { margin-left: auto; margin-right: auto } small, .small { font-size: 14.5px; color: var(--dim) }
+.button, button, [type=submit] { display: inline-block; padding: 14px 26px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on); font: 600 16.5px/1.3 var(--text); text-decoration: none; cursor: pointer; transition: transform .2s, box-shadow .2s, background .2s } .button:hover, button:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -10px var(--accent) } .button + .button { margin-left: 8px } .button.quiet { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line) } .button.quiet:hover { background: var(--soft) }
+.hero { display: grid; grid-template-columns: 1.08fr .92fr; gap: clamp(32px, 6vw, 84px); align-items: center; padding-top: clamp(44px, 6vw, 84px) } .hero .lead { font-size: 1.24em; margin-bottom: 1.7em } .hero > .art, .hero > img { aspect-ratio: 4 / 4.6; width: 100%; height: auto; border-radius: 50% 50% var(--round) var(--round) / 43.5% 43.5% var(--round) var(--round) } .hero.center, .hero:not(:has(> .art, > img)) { display: block; padding-block: clamp(80px, 12vw, 160px) }
+.cards { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 24px } .cards:has(> article:nth-of-type(4):last-of-type, > div:nth-of-type(4):last-of-type, > article:nth-of-type(8):last-of-type) { --n: 4 } .cards:has(> article:nth-of-type(2):last-of-type, > div:nth-of-type(2):last-of-type, > blockquote:nth-of-type(2):last-of-type) { --n: 2 } .cards > h2, .cards > h2 + p, .cards > .eyebrow, .cards > .wide { grid-column: 1 / -1; margin-bottom: 0 } .cards > h2, .cards > h2 + p { margin-bottom: 16px } .cards > h2:has(+ p) { margin-bottom: 0 } .list + p, .stats + p, .steps + p, form + p, table + p, details + p { margin-top: 1.8em } section > h2 + :is(.list, .stats, .steps, form, table, details) { margin-top: 1.2em }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 26px; overflow: hidden; transition: transform .3s, box-shadow .3s } .card:hover { transform: translateY(-5px); box-shadow: 0 24px 44px -26px #00000059 } .card p { color: var(--dim); font-size: 16px } .card > .art:first-child, .card > img:first-child { display: block; width: calc(100% + 52px); max-width: none; margin: -26px -26px 22px; aspect-ratio: 4 / 3; border-radius: 0; object-fit: cover } .price { font: var(--heavy) 21px/1.3 var(--head) !important; color: var(--accent) !important }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 84px); align-items: center } .split.flip > :first-child { order: 2 } .split > .art, .split > img { width: 100%; aspect-ratio: 5 / 4.4; border-radius: var(--round) }
+.list { list-style: none; margin: 0; padding: 0; columns: 2 420px; column-gap: 72px } .list li { display: grid; grid-template-columns: 1fr auto; gap: 0 20px; padding: 17px 0; border-bottom: 1px solid var(--line); break-inside: avoid } .list b { font: var(--heavy) 19px/1.35 var(--head) } .list span { grid-column: 1; color: var(--dim); font-size: 15.5px } .list em { grid-row: 1; grid-column: 2; font-style: normal; font-weight: 650; color: var(--accent) }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 32px } .stats b { display: block; font: var(--heavy) clamp(38px, 5vw, 62px)/1.05 var(--head); letter-spacing: var(--tight); color: var(--accent) } .stats span { color: var(--dim) }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 34px; margin: 0; padding: 0; list-style: none; counter-reset: n } .steps > li { counter-increment: n; padding-top: 18px; border-top: 2px solid var(--ink) } .steps > li::before { content: counter(n, decimal-leading-zero); display: block; font: 600 14px/1 var(--text); color: var(--accent); margin-bottom: 16px } .steps p { color: var(--dim); font-size: 16px }
+blockquote { margin: 0; font: 500 21px/1.5 var(--head) } blockquote.card { padding: 32px } blockquote cite { display: block; margin-top: 16px; font: 600 15px/1.4 var(--text); color: var(--dim) }
+.gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px } .gallery > h2, .gallery > h2 + p { grid-column: 1 / -1 } .gallery > .art, .gallery > img { width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--round) } .gallery > .art:nth-of-type(5n + 1), .gallery > img:nth-of-type(5n + 1) { grid-column: span 2; grid-row: span 2 }
+.band { background: var(--accent); color: var(--on); text-align: center; margin: clamp(24px, 4vw, 48px) max(16px, calc(50vw - 604px)); padding: clamp(56px, 7vw, 96px) 24px; border-radius: calc(var(--round) * 1.6) } .band h2 { margin-left: auto; margin-right: auto } .band p { color: inherit; opacity: .85; max-width: 34em; margin-left: auto; margin-right: auto } .band .button { background: var(--on); color: var(--accent) }
+details { border-bottom: 1px solid var(--line); padding: 20px 0 } summary { font: var(--heavy) 19px/1.4 var(--head); cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 20px } summary::-webkit-details-marker { display: none } summary::after { content: "+"; font: 400 26px/1 var(--text); color: var(--accent) } details[open] summary::after { content: "–" } details p { color: var(--dim); margin-top: 12px; max-width: 44em }
+form { display: grid; gap: 16px } label { display: grid; gap: 6px; font-size: 15px; font-weight: 600 } input, textarea, select { width: 100%; padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; font: 16.5px/1.4 var(--text) } input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px } form .button, form button { justify-self: start } table { width: 100%; border-collapse: collapse } td, th { padding: 14px 0; text-align: left; border-bottom: 1px solid var(--line) } td:last-child { text-align: right }
+footer { background: var(--soft); display: flex; flex-wrap: wrap; gap: 28px 64px; font-size: 15.5px; color: var(--dim); padding-top: 56px; padding-bottom: 56px } footer b, footer h3, footer h4 { display: block; color: var(--ink); font: var(--heavy) 18px/1.4 var(--head); margin: 0 0 8px } footer > :first-child { margin-right: auto; max-width: 26em } footer > small { flex-basis: 100% } footer ul { list-style: none; padding: 0; margin: 0 } footer a { text-decoration: none } footer a:hover { color: var(--ink) }
+.art { display: block; position: relative; overflow: hidden; background: var(--soft); color: var(--accent) } .art > svg { position: absolute; inset: 0; width: 100%; height: 100% } .tint .art { background: var(--card) }
+@media (max-width: 1020px) { .cards { --n: 2 !important } header nav { gap: 20px } }
+@media (max-width: 760px) { .cards { --n: 1 !important } body { font-size: 16.5px } .hero, .split { grid-template-columns: 1fr } .split.flip > :first-child { order: 0 } .hero > .art, .hero > img { aspect-ratio: 1 } body > header { flex-wrap: wrap; position: static } header nav { order: 3; width: 100%; overflow-x: auto; gap: 22px; scrollbar-width: none } .gallery { grid-template-columns: 1fr 1fr } .button + .button { margin-left: 0 } .hero .button { margin-bottom: 8px } }
+@media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) { .card, .split > *, .steps > li, .stats > *, .gallery > .art { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55% } @keyframes rise { from { translate: 0 34px } } } }
+`;
+const KITTED = /<link\b[^>]*\bkit\.css\b[^>]*>/i;
+const plainly = s => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+const entitling = text => /<title\b/i.test(text) ? '' : plainly(/<header\b[^>]*>\s*<(\w+)\b[^>]*>([\s\S]*?)<\/\1>/i.exec(text)?.[2] || /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(text)?.[1] || '').slice(0, 80);
+const furnished = (text, {kitted = KITTED.test(text), closed = false, at = 0} = {}) => !kitted ? text : text.replace(KITTED, () => { // a page that lacks the first lines gets them, too
+  const name = entitling(text);
+  return `${/<meta\b[^>]*charset/i.test(text) ? '' : '<meta charset="utf-8">\n'}${/<meta\b[^>]*viewport/i.test(text) ? '' : '<meta name="viewport" content="width=device-width, initial-scale=1">\n'}${name && `<title>${name}</title>\n`}<${'style'}>\n${KIT}</${'style'}>`;
+}).replace(IMGS, (m, tag) => {
+  const from = stated(tag, 'src'), about = stated(tag, 'alt');
+  if (from && (!abroadly(from) || !closed && /^(?:https?:)?\/\//.test(from))) return m;
+  return `<span class="${['art', stated(tag, 'class')].filter(Boolean).join(' ')}" role="img" aria-label="${about.replace(/"/g, '&quot;')}"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${scene([stated(tag, 'data-photo'), about].join(' '), at++, 'currentColor', 'currentColor', 'var(--card)')}</svg></span>`;
+});
+
+function webpage(text, {growing = false, tall = false, web = false, screen = settings.screen, made} = {}) { // made: the name of its file
+  let frame = null, ready = false, sent = 0, late = 0;
+  const name = h('b', {class: 'grow'}), glass = h('div', {class: 'glass'}), stage = h('div', {class: 'stage'}, glass), code = h('code'), source = h('pre', {hidden: true}, code), note = h('p', {class: 'small', hidden: true});
+  const entitled = () => (s => s && new DOMParser().parseFromString(s, 'text/html').body.textContent.trim())(/<title\b[^>]*>([^<]{1,200})/i.exec(text)?.[1] || !made && entitling(text)) || made || t('webpage');
+  const sizes = h('div', {class: 'pick', role: 'radiogroup', 'aria-label': t('screens')}, Object.keys(SCREENS).map(s => Object.assign(h('button', {type: 'button', role: 'radio', title: t(s), 'aria-label': t(s), onclick: () => {
+    screen = settings.screen = s;
+    keep();
+    turn(false);
+  }}, icon(s)), {screen: s})));
+  const look = tool('code', t('source'), () => turn(source.hidden)), copier = tool('copy', t('copy'), () => copy(furnished(text), copier));
+  const box = h('figure', {class: 'site'}, h('figcaption', {}, name, sizes, look, tool('save', t('savefile'), () => hand(furnished(text), made || entitled().slice(0, 60) + '.html')), copier,
+    tall ? tool('close', t('close'), () => $('box').close()) : tool('wider', t('enlarge'), () => show('', webpage(text, {tall: true, web, screen, made}), 'theatre'))), stage, source, note);
+  const fit = () => {
+    const wide = stage.clientWidth, edge = screen === 'desk' ? 0 : 22, width = screen === 'desk' && tall ? Math.max(SCREENS.desk, wide) : SCREENS[screen];
+    if (!wide || stage.hidden) return;
+    if (!tall) stage.style.height = Math.round(screen === 'desk' ? Math.min(620, Math.max(280, .64 * wide)) : 640) + 'px';
+    const k = Math.min(1, (wide - 2 * edge) / width), high = stage.clientHeight - 2 * edge;
+    Object.assign(glass.style, {width: width * k + 'px', height: high + 'px', margin: `${edge}px auto`});
+    if (frame) Object.assign(frame.style, {width: width + 'px', height: high / k + 'px', transform: k < 1 ? `scale(${k})` : ''});
+    box.dataset.screen = screen;
+    for (const b of sizes.children) b.setAttribute('aria-checked', b.screen === screen);
+  };
+  const turn = on => { // to its text, or back
+    [source.hidden, stage.hidden] = [!on, on];
+    look.setAttribute('aria-pressed', on);
+    if (on) tint(code, growing ? text : furnished(text), 'html');
+    else if (!frame && !growing) load();
+    fit();
+  };
+  const load = () => {
+    const own = frame = h('iframe', {src: web ? '/view/web' : '/view', sandbox: 'allow-scripts', title: entitled()});
+    [ready, sent] = [false, 0];
+    own.onload = () => { // once more at the end of what is written into it
+      if (ready || own !== frame) return;
+      ready = true;
+      step();
+    };
+    glass.replaceChildren(own);
+    fit();
+  };
+  const step = () => { // the page gets what is new, up to the end of a line outside of a tag
+    const end = growing ? Math.max(...['>\n', '}\n', ';\n'].map(x => text.lastIndexOf(x) + 2)) : text.length, colours = tinge(text);
+    if (!ready || growing && end <= Math.max(sent, 1)) return;
+    const part = furnished(text.slice(sent, end), {kitted: KITTED.test(text), closed: !web, at: (text.slice(0, sent).match(/<img\b/gi) || []).length});
+    frame.contentWindow.postMessage({first: !sent, last: !growing, back: !!sent, text: web ? part : dressed(part, colours), stands: sent ? null : [0, 1, 2, 3].map(i => drawing('x' + i, colours))}, '*');
+    sent = end;
+  };
+  const tell = () => {
+    const all = hosts(text);
+    name.textContent = entitled();
+    note.hidden = !growing && !all.length;
+    if (growing) note.textContent = t('building', number(text.length));
+    else if (all.length) note.replaceChildren(t(web ? 'fetched' : 'unfetched', all.slice(0, 4).join(', ') + (all.length > 4 ? '…' : '')), ' ', h('button', {type: 'button', class: 'link', onclick: () => {
+      web = !web;
+      load();
+      tell();
+    }}, t(web ? 'nofetch' : 'fetchall')));
+  };
+  Object.assign(box, {language: 'html', site: true, grow: s => {
+    text = s;
+    if (performance.now() - late < 300) return;
+    late = performance.now();
+    if (!frame && CONTENT.test(text)) {
+      load();
+      turn(false);
+    } else if (!source.hidden) {
+      tint(code, text, 'html');
+      source.scrollTop = source.scrollHeight;
+    }
+    step();
+    tell();
+  }, finish: s => {
+    [text, growing] = [s, false];
+    frame ? step() : turn(false);
+    if (!source.hidden) tint(code, furnished(text), 'html');
+    tell();
+  }});
+  new ResizeObserver(fit).observe(box);
+  if (growing) {
+    turn(true);
+    box.grow(text);
+  } else if (tall) load();
+  else {
+    const near = new IntersectionObserver(all => {
+      if (!all.some(e => e.isIntersecting)) return;
+      near.disconnect();
+      if (!frame) load();
+    }, {root: $('log'), rootMargin: '300px'});
+    near.observe(box);
+  }
+  tell();
+  fit();
+  return box;
+}
+
 const ITEM = /^( *)([-*+•]|\d{1,9}[.)])( +|$)(.*)$/, FENCE = /^( *)(`{3,}|~{3,}) *([^\s`]*).*$/, LINE = /^ *([-*_])( *\1){2,} *$/;
 const lead = s => s.match(/^ */)[0].length;
 const begins = s => ITEM.test(s) || FENCE.test(s) || LINE.test(s) || /^ {0,3}(#{1,6} |>)|^\s*(\\\[|\$\$)/.test(s);
@@ -1044,7 +1358,10 @@ function blocks(lines, more) {
       const open = i++ >= lines.length && more; // there is no end yet
       add(from, old => {
         let text = body.join('\n');
-        if (open && old?.grow && old.language === language) return old.grow(text), old;
+        const whole = /^x?html$/i.test(language) && WEBPAGE.test(text);
+        if (whole && old?.site && old.finish) return open ? old.grow(text) : old.finish(text), old;
+        if (whole) return webpage(text, {growing: open});
+        if (open && old?.grow && !old.site && old.language === language) return old.grow(text), old;
         const run = language === 'run', button = tool('copy', t('copy'), () => copy(text, button)), code = h('code'), shown = h('pre', {}, code), kind = run ? 'js' : language, tinted = () => open ? tint(code, text, kind) : code.childNodes.length || code.append(...colours(text, kind));
         const box = run ? h('details', {class: 'code ran', ontoggle: () => box.open && tinted()}, h('summary', {}, icon('code'), h('span', {class: 'grow'}, t(open ? 'writing' : 'ran')), button), shown) // nobody sees it before it is opened
           : h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, language || 'text'), !open && drawn(text, language) && viewer(text, () => box), !open && runs(text, language) && runner(text, () => box),
@@ -1369,10 +1686,20 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, count: 1, look: '', side: true, panel: false, // the two panels
+const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
+const TRAITS = { // how somebody wants the answers, said to the model
+  short: 'Keep the answers short: the result first, then only what is needed.', deep: 'Go into depth: give reasons and examples, and say what else matters.', simple: 'Use simple words, and explain every technical term that is needed.',
+  steps: 'Explain step by step, in order.', prose: 'Write flowing text without lists of points and without headings.', formal: 'Write formally and politely.', warm: 'Write in a warm, friendly tone.', frank: 'Be frank: say what is weak or wrong, and say so when you are not sure.',
+};
+const OPPOSED = {short: 'deep', deep: 'short', formal: 'warm', warm: 'formal'};
+const personal = () => { // what every conversation begins with: the profile and the instructions
+  if (!settings.personal) return '';
+  const line = (name, s) => s.trim() && `- ${name}: ${s.trim()}`, me = [line('Name', settings.name), line('What they do', settings.job), line('What else to know', settings.about)].filter(Boolean), how = settings.traits.map(k => TRAITS[k] && '- ' + TRAITS[k]).filter(Boolean);
+  return [me.length && `About the user, in their own words. Use it where it helps with the question, and do not mention it otherwise.\n${me.join('\n')}`, how.length && `How the user wants your answers:\n${how.join('\n')}`, settings.system.trim() && settings.system].filter(Boolean).join('\n\n');
+};
 const app = window.webkit?.messageHandlers?.app; // the app for the Mac does what a page cannot do itself
 
 async function call(path, body, signal, more) { // more: headers
@@ -1451,8 +1778,8 @@ const login = () => asking ||= new Promise(done => {
 
 function show(title, inner, wide) { // a dialog
   const box = $('box');
-  box.className = wide ? 'wide' : '';
-  box.replaceChildren(h('header', {}, h('span', {class: 'grow'}, title), tool('close', t('close'), () => box.close())), inner);
+  box.className = wide === true ? 'wide' : wide || '';
+  box.replaceChildren(...[title && h('header', {}, h('span', {class: 'grow'}, title), tool('close', t('close'), () => box.close())), inner].filter(Boolean));
   if (!box.open) box.showModal();
 }
 
@@ -1550,7 +1877,7 @@ const FRAME = 5; // the marks around a message
 const weight = o => tokens(filed(o)) + tokens(o.text) + (o.order ? tokens(o.order) : 0) + FRAME;
 const total = (x, up) => {
   const {brief, way} = rest(x, up);
-  return way.reduce((n, o) => n + weight(o), tokens(settings.system) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
+  return way.reduce((n, o) => n + weight(o), tokens(personal()) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
 };
 const PASSAGES = 2000; // so many tokens go with a question, of what has not been read of the files,
 const LITTLE = 2500; // or all of them if they have only so many
@@ -1598,6 +1925,11 @@ const stretch = (list, most) => { // the first ones, together at most so many to
 };
 const question = (x, up, text, own, parts) => {
   const last = text && path(x, up).findLast(o => o.role === 'user' && !o.hidden), again = !own.length && last && !wished(text) && changes(text) && (last.make || last.wants), kind = wished(text) || again || null; // again: a file that was made here shall be another one
+  const once = !kind && text, before = once && changes(text) && path(x, up).findLast(o => o.role === 'assistant')?.text || '', paged = PAGED.test(before);
+  if (once && (paged || builds(text))) { // nothing has to be looked up for it, unless somebody says so
+    const {web, ...rest} = asked(x, up, text, own, parts);
+    return {...rest, ...(web && /https?:\/\/|\b(?:cerca\w*|ricerc\w*|internet|online|informati|aggiornat\w*|search|look (?:it )?up|research|latest)\b/i.test(text.replace(/\bsit[oi] internet\b/gi, '')) && {web}), site: true, order: [(paged ? KITTED.test(before) : !toolish(text)) ? PAGE : TOOL, paged && REPAGE].filter(Boolean).join('\n\n')};
+  }
   const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en'), again); // wants: a table that the program itself makes
   return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
@@ -2353,7 +2685,7 @@ const exhibit = (name, content) => {
   try {
     inside = glimpse(ending(name), content);
   } catch {} // then there is only its name
-  return inside ? h('figure', {class: 'exhibit'}, heading(name, content), inside) : h('div', {class: 'files'}, parcel(name, content));
+  return /^html?$/.test(ending(name)) && WEBPAGE.test(content) ? webpage(content, {made: name}) : inside ? h('figure', {class: 'exhibit'}, heading(name, content), inside) : h('div', {class: 'files'}, parcel(name, content));
 };
 function glimpse(kind, content) { // see produce(). Nothing for what the page cannot draw
   if (PHOTOS[kind]) return h('img', {src: URL.createObjectURL(new Blob([content], {type: PHOTOS[kind]})), alt: ''});
@@ -2473,6 +2805,41 @@ const ORDERS = {
   csv: ['a CSV file', 'one table in Markdown, whose first row holds the names of the columns'],
   pptx: ['a PowerPoint presentation', 'the slides in Markdown: first a line with # and the title of the talk with one short line below it, then for every slide a line with ## and its title, and below it 3 to 6 short points or a small table'],
 };
+
+// Somebody who wants a site gets a page in one piece, see webpage(). A model that has programs and pages of the internet before it as well does not know
+// where to write it, and what it thinks about that can go round in circles.
+const SITES = /(?:^|[^\p{L}\d@./-])((?:sit[oi]|pagin[ae]|página|sitio|site|page) (?:web|internet|html)|(?:web|home|landing) ?(?:sites?|pages?|seiten?|auftritt)|landing|web ?app|app web|sit[oi] vetrina|sit[oie]|gioco (?:html|web|nel browser)|browser game|(?:file |codice )?html)(?![\p{L}\d]|\.\w)/iu;
+const DEVELOPS = /\b(?:svilupp\w*|progett\w*|disegn\w*|program\w*|codific\w*|vorrei|voglio|vogliamo|serve|bisogno|design\w*|develop\w*|code|want|need|like|give|dammi|entwick\w*|entwirf|cria\w*|développ\w*|desarroll\w*|desenvolv\w*|quiero|quero|veux|voudrais|brauche|möchte)\b/i;
+const THEREIN = /\b(?:per|for|su|sul|sull['’]|sull[ao]|sulle|sui|sugli|di|del|dell['’]|dell[ao]|delle|dei|degli|al|ai|all['’]|all[ao]|alle|agli|about|of|on|in|nel|nell[ao]|into|from|da|dai|dal|dall['’]|dall[ao]|dalle|con|with|to|für|über|von|pour|sur|de|para|sobre|che|that|which)\b/i;
+const builds = text => { // does somebody want one? Not: "un articolo per il sito"
+  const m = SITES.exec(text), at = m && m.index + m[0].length - m[1].length, start = m && Math.max(...['. ', '? ', '! ', '\n', ': ', '; '].map(s => text.lastIndexOf(s, at - 1) + 1)), clause = m && text.slice(start, at);
+  if (!m || HOW.test(text) || BEHIND.test(clause) && !/\b(?:rif\w*|crea\w*|fa\w*|make|build|create)\b/i.test(clause)) return false;
+  const verb = Math.max(...[ORDER, DEVELOPS].map(r => clause.search(r)));
+  return verb < 0 ? !clause.replace(/\b(?:un[ao]?|an?|ein\w*|une?|uma?)\b|\W/gi, '') && /^(?:[ ,]+[\p{L}-]+){0,6}?(?:\s*$|\s*[,:;.\n]|\s+(?:per|for|für|pour|para|di|con|with|about|su|of|de)(?![\p{L}]))/u.test(text.slice(at + m[1].length)) : !THEREIN.test(clause.slice(verb).replace(/\b(?:il codice|codice|the code|code|il design|design|la struttura|una bozza|bozza|prototipo|struttura|grafica|layout) (?:di|del|della|per|of|for)\b/gi, ''));
+};
+const PAGED = /```x?html *\n\s*(?:<!--[\s\S]{0,400}?-->\s*)?<(?:!doctype\s+html|html)\b/i;
+const PAGE = `The user sees your page at once, as a finished site in a window of its own. Write it as one HTML file in one block that starts with \`\`\`html. Before the block one short sentence in plain words, for somebody who does not know HTML: never name the kit, its themes or attributes. After the block nothing at all. Decide in a few lines what the page says, then write it once.
+
+<link rel="stylesheet" href="kit.css"> in the head gives it a complete modern design, also for telephones. So write no CSS, and use these parts:
+- <html lang="..." data-theme="..." data-letters="..."> and in the head also a <title>, theme: clean (white and blue), cream (warm), sage (green), rose, sea, sun, stone (black on beige) or night (dark), letters: sans, serif, classic or round. For another colour add style="--accent:#1d4ed8"
+- <header><a href="#">Name</a><nav><a href="#id">...</a></nav><a class="button" href="#id">...</a></header>
+- <section class="hero"><div><p class="eyebrow">...</p><h1>...</h1><p class="lead">...</p><a class="button" href="#id">...</a><a class="button quiet" href="#id">...</a></div><img alt="..."></section>
+- <section class="cards" id="..."><h2>...</h2><p>...</p><article class="card"><img alt="..."><h3>...</h3><p>...</p><p class="price">...</p></article></section> with 3, 4 or 6 cards
+- <section class="split"><img alt="..."><div><p class="eyebrow">...</p><h2>...</h2><p>...</p></div></section>
+- <section class="cards"><h2>...</h2><blockquote class="card">...<cite>...</cite></blockquote></section> for 3 opinions
+- in a <section> with its <h2>: <ul class="list"><li><b>...</b><span>...</span><em>price or time</em></li></ul>, <ol class="steps"><li><h3>...</h3><p>...</p></li></ol>, <div class="stats"><div><b>1985</b><span>...</span></div></div>, <details><summary>...</summary><p>...</p></details>, <form><label>...<input></label><button>...</button></form>
+- <section class="band"><h2>...</h2><p>...</p><a class="button" href="#id">...</a></section> once, near the end
+- <footer id="..."><div><b>...</b><p>...</p></div><small>...</small></footer>
+A section with the class tint has a coloured background. An img has no src, only an alt that says in two to five words what it shows, beginning with the thing itself: a picture of it is put there.
+
+Choose six to eight sections that fit the subject, each kind at most twice. Real texts in the language of the user, with names, prices, times and places, as a good copywriter would write them: concrete, no "welcome to our site". No emojis. Only if the user wants a look that the kit does not have, add a short style element after the link.`;
+const TOOL = `The user sees your page at once, in a window of its own. Write all of it as one HTML file in one block that starts with \`\`\`html, with its styles and programs inside. Before the block one or two short sentences in plain words, for somebody who does not know HTML: what it does and how to use it. After the block nothing at all. Decide in a few lines how it works, what every key and button does and how it ends, then write it once.
+
+It has no network: no links to fonts, libraries, icons or photos. Everything in it works: whatever you say about keys and buttons is in the program, and every name that the program uses is declared. A clean modern look: system-ui letters, a soft background, one accent colour as a CSS variable, free space, round corners, states for hover and focus. It can be used with the mouse, the keyboard and a finger. No emojis.`;
+const TOOLISH = /\b(?:gioc\w*|games?|web ?app|app|calcol\w*|calculator|orologi\w*|clock|timer|cronometr\w*|to-?do|lista della spesa|quiz|convertitor\w*|converter|simula\w*|anima[zt]\w*|canvas|snake|tetris|editor|dashboard|kanban|player|pomodoro|interattiv\w*|interactive|spiel|jeu|juego|jogo)\b/i;
+const SUBJECT = /(?:\b(?:per|for|su|about|di|of|del|dell[ao]|sul|sull[ao]|für|pour|para)\b|\b(?:dell|sull|all)(?=['’]))\s*(?:(?:un['’]|una?|la|il|lo|l['’]|['’]|the|an?|my|our|ein\w*|une?|uma?|mi[oa]|nostr[oa]|nuov[oa]|new)\s*)*(?:web ?app|app|gioco|game|quiz|player|editor|spiel|jeu|juego|jogo)\b/gi;
+const toolish = text => TOOLISH.test(text.replace(SUBJECT, ' ')); // not a site about an app
+const REPAGE = 'This is about the page that you have made. Write all of it anew, from <!DOCTYPE html> to </html>, with what the user wants to be different. Keep the rest as it is, and leave nothing out.';
 
 // ---------------------------------------------------------------------------------------------------------- programs
 // Instead of guessing, a model can write a program. It runs in a frame that belongs to nobody, see /view, and there in a thread of its own: it has neither the
@@ -2956,7 +3323,7 @@ const listed = f => h('button', {type: 'button', class: 'link small given', oncl
 
 const history = (x, up) => {
   const {brief, way} = rest(x, up), most = (engine?.settings?.context || Infinity) - 2048;
-  const system = [settings.system.trim() && settings.system, brief && `${BEFORE}\n\n<summary>\n${brief.text}\n</summary>`].filter(Boolean).join('\n\n');
+  const system = [personal(), brief && `${BEFORE}\n\n<summary>\n${brief.text}\n</summary>`].filter(Boolean).join('\n\n');
   let size = total(x, up);
   return [...(system ? [{role: 'system', content: system}] : []), ...way.map((o, i) => {
     const gone = size > most && (o.parts ? o.parts.every(p => p.best || p.earlier || p.keys) : o.found) && i < way.length - 1; // the oldest passages make room
@@ -2965,11 +3332,11 @@ const history = (x, up) => {
   })];
 };
 const effort = n => engine?.model?.thoughts && {reasoning_effort: engine.model.thoughts === 'choice' && (!settings.think || n?.task && !settings.deep) ? 'none' : settings.deep ? 'high' : 'low', reread: false};
-const THOUGHTS = {brief: 500, deep: 8000}; // after so many tokens of thoughts the answer begins
+const THOUGHTS = {brief: 500, page: 1000, deep: 8000}; // after so many tokens of thoughts the answer begins. For a page it would write all of the page there first
 const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|niente|togli|without|never|not|don.?t|remove)\b[^.!?\n]{0,30}(emoji|emoticon|faccin|smil)/i;
-const sober = (x, up) => !settings.emoji && ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
+const sober = (x, up) => !settings.emoji && ![personal(), ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
 const TONGUES = /alfabet|alphabet|cirillic|cyrillic|ideogra|kanji|hanzi|hiragana|katakana|hangul|cines|giappones|corean|mandarin|russ[oaie]\b|ucrain|bulgar|serb|arab|persian|ebraic|hindi|thailand|armen|georgian|tibet|chinese|japanese|korean|russian|ukrain|hebrew|thai\b|lingu[ae]|language|tradu[cz]|translat|etimolog|etymolog|unicode/i;
-const latin = (x, up) => ![settings.system, ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => TONGUES.test(s)); // nobody speaks of other scripts: then one of their letters is a slip, unless the model is sure of it
+const latin = (x, up) => ![personal(), ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => TONGUES.test(s)); // nobody speaks of other scripts: then one of their letters is a slip, unless the model is sure of it
 async function* replies(r) { // what comes line by line
   const from = r.body.pipeThrough(new TextDecoderStream()).getReader();
   for (let rest = ''; ;) {
@@ -3062,11 +3429,11 @@ const tend = x => settings.press && !live.size && !pressing && engine?.model && 
 
 // How many tokens the texts of a conversation have, and all of it. counted: the last result.
 let counted = {};
-const sign = (x, at = x.at) => [x.id, at, x.nodes[at]?.text.length, rest(x, at).brief?.time, settings.system.length, engine?.model?.file].join();
+const sign = (x, at = x.at) => [x.id, at, x.nodes[at]?.text.length, rest(x, at).brief?.time, personal(), engine?.model?.file].join();
 async function count(x, at = x.at) {
   if (count.file !== engine.model.file) (sizes.clear(), count.file = engine.model.file);
   const {brief, way} = rest(x, at), mark = sign(x, at), messages = history(x, at);
-  const texts = [...new Set([settings.system, BRIEF, BEFORE, brief?.text, ...way.flatMap(o => [filed(o), o.text])])].filter(s => s && !sizes.has(s));
+  const texts = [...new Set([personal(), BRIEF, BEFORE, brief?.text, ...way.flatMap(o => [filed(o), o.text])])].filter(s => s && !sizes.has(s));
   const r = messages.length ? await (await call('/engine/tokens', {messages, texts: texts.map(bare), ...effort()})).json() : {tokens: [], prompt_tokens: 0};
   if (count.file !== engine?.model?.file) return;
   texts.forEach((s, i) => sizes.set(s, r.tokens[i] + area(s)));
@@ -3076,7 +3443,7 @@ async function count(x, at = x.at) {
 // While somebody writes a question, the model reads what comes before it: the chat, then the files block by block, and the passages that
 // the words so far ask for. So the answer begins at once, whenever the question comes.
 let early = null; // {x, up, parts: what it has read of the files for the next message, run: what it is reading, rate: tokens per second}
-const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, settings.system]);
+const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, personal()]);
 const covers = (text, e) => text.startsWith(e.text.slice(0, -3)); // all but "}]
 const needed = (text, run, me) => run.parts.length === me.parts.length && text.startsWith(run.draft || ''); // it reads only the chat and the beginning of this question
 const hurried = text => { // the words of a question that is being written, if they say something already
@@ -3238,10 +3605,11 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
       messages: [...history(x, up.id), ...(n.text ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!n.text,
       stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: chance(x, up.id), top_p: settings.top_p,
-      top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), ...seed, ...effort(up),
+      top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), ...seed, ...effort(up),
     }, own.signal));
     for await (const j of events(r)) {
       const delta = j.choices?.[0]?.delta;
+      me.id = j.id;
       if (j.progress) me.progress = j.progress;
       if (delta?.reasoning_content) {
         n.thoughts = (n.thoughts || '') + delta.reasoning_content;
@@ -3514,6 +3882,10 @@ const chain = (x, n) => { // all of an answer that was written bit by bit
   for (let up; n.role !== 'user' && (up = x.nodes[out[0].up])?.hidden;) out.unshift(x.nodes[up.up]);
   return out;
 };
+const hasty = me => { // somebody does not want to wait for the end of the thoughts
+  const b = h('button', {type: 'button', class: 'link', onclick: () => (b.disabled = true, call('/engine/hasten', {id: me.id}).catch(() => b.disabled = false))}, t('answernow'));
+  return b;
+};
 function message(x, n) {
   const up = x.nodes[n.up], head = up?.hidden && !up.portion ? chain(x, n)[0] : n, all = versions(x, head), place = all.indexOf(head), go = i => () => { // head: where an answer with programs begins
     x.at = last(x, all[i]);
@@ -3605,7 +3977,7 @@ function message(x, n) {
         down = true;
         answer(x, x.nodes[head.up]);
       }), n.text && voices().length > 0 && speak, h('span', {class: 'small'}, facts.join(' · '))].filter(Boolean));
-      const full = u && engine?.settings && u.total_tokens >= engine.settings.context - 1, note = n.problem || (n.cut ? t(full ? 'full' : 'cut') : n.halt && t('halted')), room = full && n.id === x.at && pressable(x, x.nodes[n.up]?.up);
+      const full = u && engine?.settings && u.total_tokens >= engine.settings.context - 1, note = n.problem || (n.cut ? t(u?.round ? 'round' : full ? 'full' : 'cut') : n.halt && t('halted')), room = full && n.id === x.at && pressable(x, x.nodes[n.up]?.up);
       warning?.remove();
       const goon = word => h('button', {type: 'button', class: 'link', onclick: () => {
         if (word !== 'goon') (settings.max_tokens = 0, keep());
@@ -3618,7 +3990,8 @@ function message(x, n) {
         if (up?.short || more) (sheet || body).after(warning = h('p', {class: 'small'}, up.short && [t('some'), ' ', wholly(x), more && ' · '], more));
       }
     } else if (state !== now || now === 'wait') {
-      work.lastChild.textContent = now === 'runs' ? t('running') + '…' : now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
+      if (now === 'thoughts') work.lastChild.replaceChildren(hasty(me));
+      else work.lastChild.textContent = now === 'runs' ? t('running') + '…' : now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
       if (!work.parentNode) foot.replaceChildren(...[work, which].filter(Boolean));
     }
     state = now;
@@ -3725,7 +4098,7 @@ function welcome() {
     if (m?.weights > 2e10) say.push(t('lazy'), t('slow'));
     return h('div', {id: 'start', role: 'status'}, spin(), h('h1', {}, file ? t('opens', title(file)) + '…' : 'ZeroDRAM'), h('p', {class: 'say small num'}, say.map(x => h('span', {}, x))));
   }
-  const box = h('div', {id: 'start'}, h('h1', {}, logo(), WORDS[LANG].greet[hour < 5 || hour > 17 ? 2 : hour > 12 ? 1 : 0]), h('p', {class: 'small num', id: 'state'}));
+  const box = h('div', {id: 'start'}, h('h1', {}, logo(), WORDS[LANG].greet[hour < 5 || hour > 17 ? 2 : hour > 12 ? 1 : 0] + (settings.personal && settings.name.trim() ? ', ' + settings.name.trim() : '')), h('p', {class: 'small num', id: 'state'}));
   compare(box);
   return box;
 }
@@ -4009,7 +4382,7 @@ function layout(change) {
 function look(turn) {
   const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   if (turn) settings.look = (settings.look || system) === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.look = settings.look || system;
+  Object.assign(document.documentElement.dataset, {look: settings.look || system, hue: settings.hue, size: settings.size, face: settings.face, column: settings.column});
   app?.postMessage(settings.look || 'system');
   keep();
   chart();
@@ -4255,13 +4628,14 @@ async function relaunch() {
     tender(e);
   }
 }
-function renewal() { // the window about this version
-  const auto = h('input', {type: 'checkbox', checked: settings.lookups !== false, onchange: () => (settings.lookups = auto.checked, keep())}), box = h('div', {id: 'renewal'}, h('p', {class: 'wait'}, spin(), ' ', t('lookup') + '…'));
-  show('ZeroDRAM ' + (engine?.version || ''), h('div', {class: 'in'}, box, !engine?.fixed && [h('label', {class: 'check'}, auto, t('lookups')), h('p', {class: 'small'}, t('lookhint'))],
-    h('p', {class: 'small'}, h('a', {href: 'https://github.com/zerodram/zerodram/releases', target: '_blank', rel: 'noopener'}, t('history')))));
-  if (engine?.fixed) return box.remove();
-  if (release?.state) return tender();
-  lookup().catch(e => box.replaceChildren(h('p', {class: 'problem'}, t('unasked', reason(e)))));
+function renewal() { // what the profile says about this version
+  centre('info');
+}
+function edition() {
+  const auto = h('input', {type: 'checkbox', role: 'switch', checked: settings.lookups !== false, onchange: () => (settings.lookups = auto.checked, keep())}), box = h('div', {id: 'renewal'}, h('p', {class: 'busy'}, spin(), h('span', {}, t('lookup') + '…')));
+  const page = (word, where) => h('a', {href: 'https://github.com/zerodram/zerodram' + where, target: '_blank', rel: 'noopener'}, t(word));
+  Promise.resolve().then(() => engine?.fixed ? box.remove() : release?.state ? tender() : lookup().catch(e => box.replaceChildren(h('p', {class: 'problem'}, t('unasked', reason(e))))));
+  return [h('div', {class: 'who'}, logo(), h('p', {}, h('b', {}, 'ZeroDRAM ' + (engine?.version || '')), h('small', {class: 'small'}, h('br'), t('freely')))), box, !engine?.fixed && rowed(t('lookups'), t('lookhint'), auto, true), h('hr'), h('p', {class: 'small'}, page('project', ''), ' · ', page('history', '/releases'))];
 }
 function seek_newer(first) { // now and then, if somebody has not switched it off
   if (settings.lookups !== false && engine && !engine.fixed && !release?.state && (first && settings.behind || Date.now() - (settings.looked || 0) > 864e5)) lookup().catch(() => {});
@@ -4859,7 +5233,7 @@ const ring = () => {
 };
 function shares(x) { // what takes how much room: the tokens that the model has read when the next question comes
   const {brief, way} = rest(x, x.at), sum = f => way.reduce((n, o) => n + (f(o) || 0), 0), now = way.findLast(o => live.has(o));
-  const out = {rules: tokens(settings.system), brief: brief ? tokens(brief.text) : 0, papers: sum(o => tokens(filed(o))), yours: sum(o => o.role === 'user' && tokens(o.text)),
+  const out = {rules: tokens(personal()), brief: brief ? tokens(brief.text) : 0, papers: sum(o => tokens(filed(o))), yours: sum(o => o.role === 'user' && tokens(o.text)),
     theirs: sum(o => o.role !== 'user' && tokens(o.text)), thoughts: now ? tokens(now.thoughts || '') : 0};
   const known = Object.values(out).reduce((a, b) => a + b), marks = way.length * FRAME + (brief ? tokens(BEFORE) + 3 * FRAME : 0);
   out.rules += counted.mark === sign(x) ? Math.max(0, counted.total - known) : marks; // the marks between the messages, too
@@ -4906,31 +5280,167 @@ function space() { // the panel behind the ring
       follow();
     }}, pressing ? t('pressing') + '…' : t('press')), !pressing && !pressable(talk) && h('p', {class: 'small'}, t('shortly')));
 }
-function options() {
+
+// --------------------------------------------------------------------------------------------------------- the profile
+// Who somebody is, how the answers shall be, how all of it looks, and what is kept on this computer. A change counts at once.
+const PARTS = {me: ['person', myself], wish: ['edit', wishes], face: ['sun', appearance], reply: ['tune', answered], data: ['shelf', belongings], info: ['info', edition]};
+function centre(name = 'me') {
+  const box = h('section'), nav = h('nav', {'aria-label': t('profile')}, Object.keys(PARTS).map(k => h('button', {type: 'button', name: k, onclick: () => fill(k)}, icon(PARTS[k][0]), t('part' + k))), h('p', {class: 'small'}, t('saved')));
+  const fill = k => {
+    for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-current', String(b.name === k));
+    box.replaceChildren(...[h('h2', {}, t('part' + k)), PARTS[k][1]()].flat(9).filter(x => x && x !== true));
+    box.scrollTop = 0;
+  };
+  show('', h('div', {class: 'sides'}, nav, box), 'centre');
+  $('box').append(tool('close', t('close'), () => $('box').close()));
+  $('box').onclose = () => {
+    $('box').onclose = null;
+    identity();
+    buttons();
+    foresee();
+  };
+  fill(name);
+}
+const rowed = (title, hint, control, label) => h(label ? 'label' : 'div', {class: 'set'}, h('span', {}, title, hint && h('small', {class: 'small'}, hint)), control);
+const switched = (name, after) => {
+  const x = h('input', {type: 'checkbox', role: 'switch', checked: settings[name], onchange: () => (settings[name] = x.checked, keep(), after?.())});
+  return x;
+};
+const picked = (label, all, now, f) => { // one of several, all of them in sight
+  const box = h('div', {class: 'pick', role: 'radiogroup', 'aria-label': label}, all.map(([value, name]) => h('button', {type: 'button', role: 'radio', 'aria-checked': String(value === now), onclick: e => {
+    for (const b of box.children) b.setAttribute('aria-checked', String(b === e.currentTarget));
+    f(value);
+  }}, name)));
+  return box;
+};
+const penned = (name, tag, more, after) => {
+  const x = h(tag, {...(tag === 'input' && {type: 'text'}), ...more, oninput: () => (settings[name] = x.value, keep(), after?.())});
+  x.value = settings[name];
+  return x;
+};
+const portrait = () => h('span', {class: 'face', 'aria-hidden': 'true'}, [...settings.name.trim()][0] || icon('person'));
+function identity() { // the button in the side panel
+  $('me').replaceChildren(portrait(), h('span', {}, settings.name.trim() || t('profile')));
+}
+function myself() {
+  const sign = h('span'), draw = () => (sign.replaceChildren(portrait()), identity()), all = [...talks.values()].flatMap(x => Object.values(x.nodes)), sums = h('div', {class: 'sums'});
+  const count = f => all.reduce((n, o) => n + f(o), 0);
+  for (const [n, word] of [[talks.size, 'chatted'], [count(o => o.role === 'user' && !o.hidden), 'inquired'], [count(o => o.role === 'assistant' && o.text.split(/\s+/).length), 'wrote']]) sums.append(h('div', {}, h('b', {}, number(n)), h('span', {class: 'small'}, t(word))));
+  draw();
+  return [h('div', {class: 'who'}, sign, h('label', {}, t('myname'), penned('name', 'input', {maxlength: 60, autocomplete: 'off'}, draw))), h('label', {}, t('myjob'), penned('job', 'input', {maxlength: 200, placeholder: t('myjobhint'), autocomplete: 'off'})),
+    h('label', {}, t('myself'), penned('about', 'textarea', {rows: 4, maxlength: 4000, placeholder: t('myselfhint')})), rowed(t('useme'), t('usemehint'), switched('personal'), true), talks.size > 0 && sums, h('p', {class: 'small'}, t('staying'))];
+}
+function wishes() {
+  const text = h('pre'), tell = () => text.textContent = personal() || t('receivesnot'), chips = h('div', {class: 'kinds', role: 'group', 'aria-label': t('manners')}), draw = () => {
+    chips.replaceChildren(...Object.keys(TRAITS).map(k => h('button', {type: 'button', 'aria-pressed': String(settings.traits.includes(k)), onclick: () => {
+      settings.traits = settings.traits.includes(k) ? settings.traits.filter(x => x !== k) : [...settings.traits.filter(x => x !== OPPOSED[k]), k];
+      keep();
+      draw();
+    }}, WORDS[LANG].traits[k])));
+    tell();
+  };
+  draw();
+  return [h('p', {class: 'small'}, t('wishing')), h('h3', {}, t('manners')), chips, h('label', {}, t('orders'), penned('system', 'textarea', {rows: 6, placeholder: t('ordershint')}, tell)), rowed(t('emoji'), t('emojihint'), switched('emoji'), true), h('details', {}, h('summary', {}, t('receives')), text)];
+}
+function appearance() {
+  const set = (name, value) => (settings[name] = value, look()), dots = h('div', {class: 'hues', role: 'radiogroup', 'aria-label': t('hue')}), draw = () => dots.replaceChildren(...Object.entries({green: '#2f7d61', blue: '#3a6fd8', violet: '#8259c4', rose: '#c4507c', amber: '#c9671d', graphite: '#6b6860'}).map(([k, colour]) => {
+    const b = h('button', {type: 'button', role: 'radio', title: WORDS[LANG].hues[k], 'aria-label': WORDS[LANG].hues[k], 'aria-checked': String(settings.hue === k), onclick: () => (set('hue', k), draw())});
+    b.style.setProperty('--dot', colour);
+    return b;
+  }));
+  draw();
+  return [rowed(t('brightness'), '', picked(t('brightness'), [['', t('bysystem')], ['light', t('bright')], ['dark', t('dark')]], settings.look, v => set('look', v))), rowed(t('hue'), '', dots), h('hr'),
+    rowed(t('lettersize'), '', picked(t('lettersize'), ['small', 'normal', 'large', 'huge'].map(k => [k, t(k)]), settings.size, v => set('size', v))), rowed(t('typeface'), '', picked(t('typeface'), [['serif', t('serif')], ['sans', t('sans')]], settings.face, v => set('face', v))),
+    rowed(t('column'), '', picked(t('column'), [['normal', t('normal')], ['wide', t('wide')]], settings.column, v => set('column', v)))];
+}
+function answered() {
   const range = (name, label, min, max, step) => {
-    const out = h('span', {class: 'num'}, number(settings[name], 2)), field = h('input', {type: 'range', min, max, step, name});
+    const out = h('span', {class: 'num'}, number(settings[name], 2)), field = h('input', {type: 'range', min, max, step, name, oninput: () => (settings[name] = +field.value, out.textContent = number(+field.value, 2), keep())});
     field.value = settings[name];
-    field.oninput = () => out.textContent = number(+field.value, 2);
     return h('label', {}, h('span', {}, label, out), field);
   };
-  const field = (name, label, more) => {
-    const x = h('input', {type: 'number', name, ...more});
-    x.value = settings[name] || (name === 'max_tokens' ? '' : settings[name]);
-    return h('label', {}, h('span', {}, label), x);
+  const field = (name, min, max, empty, more) => { // empty: what counts without a number
+    const x = h('input', {type: 'number', name, min, max, ...more, oninput: () => x.checkValidity() && (settings[name] = x.value === '' ? empty : Math.round(+x.value), keep())});
+    x.value = settings[name] === empty ? '' : settings[name];
+    return x;
   };
-  const system = h('textarea', {name: 'system'});
-  system.value = settings.system;
-  show(t('settings'), h('form', {class: 'in', onsubmit: e => {
-    e.preventDefault();
-    const f = e.target.elements;
-    Object.assign(settings, {system: f.system.value, temperature: +f.temperature.value, top_p: +f.top_p.value, top_k: Math.max(1, +f.top_k.value || 40), max_tokens: Math.max(0, +f.max_tokens.value || 0), emoji: f.emoji.checked, shelf: f.shelf.checked, seed: f.seed.value === '' ? '' : +f.seed.value, count: Math.min(4, Math.max(1, +f.count.value || 1))});
-    if (!settings.shelf) forget({all: true});
-    keep();
+  const thoughts = engine?.model?.thoughts, now = settings.deep ? 'deep' : settings.think || thoughts !== 'choice' ? 'brief' : 'off';
+  return [thoughts && rowed(t('pondering'), t('thinkinghint'), picked(t('pondering'), [thoughts === 'choice' && ['off', t('thinkoff')], ['brief', t('thinkbrief')], ['deep', t('thinkdeep')]].filter(Boolean), now, v => ([settings.think, settings.deep] = [v !== 'off', v === 'deep'], keep(), buttons()))),
+    rowed(t('variants'), t('variantshint'), picked(t('variants'), [1, 2, 3, 4].map(n => [n, String(n)]), settings.count, n => (settings.count = n, keep(), buttons()))), rowed(t('length'), t('lengthhint'), field('max_tokens', 1, 1048576, 0, {placeholder: t('endless')}), true),
+    h('details', {}, h('summary', {}, t('skilled')), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05), h('label', {}, t('candidates'), field('top_k', 1, 1000, 40)), h('label', {}, t('seed'), field('seed', 0, 4294967295, ''))))];
+}
+const BYTES = '\0bytes:';
+async function rescued() { // all chats as one text: bytes and pictures become letters
+  const lettering64 = async x => (await new Promise((done, fail) => Object.assign(new FileReader(), {onload: e => done(e.target.result), onerror: fail}).readAsDataURL(x))).replace(/^[^,]*,/, ''), all = [...talks.values()].filter(x => !x.temporary && Object.keys(x.nodes).length), images = {}, bytes = new Map();
+  for (const id of new Set(all.flatMap(pictures).map(f => f.photo))) {
+    const p = await photo(id);
+    if (p) images[id] = {type: p.type, text: await lettering64(p)};
+  }
+  const seek = (x, seen = new Set()) => { // bytes that programs have made
+    if (!x || typeof x !== 'object' || seen.has(x) || bytes.has(x)) return;
+    if (ArrayBuffer.isView(x) || x instanceof ArrayBuffer) return void bytes.set(x, '');
+    seen.add(x);
+    for (const v of Object.values(x)) seek(v, seen);
+  };
+  all.forEach(x => seek(x));
+  for (const x of bytes.keys()) bytes.set(x, BYTES + await lettering64(new Blob([x])));
+  const {name, job, about, traits, system, personal} = settings;
+  return JSON.stringify({zerodram: 1, saved: new Date().toISOString(), profile: {name, job, about, traits, system, personal}, talks: all, images}, (_, v) => bytes.get(v) ?? v);
+}
+async function recovered(text) { // adds the chats of such a text. Returns how many
+  const decoded = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  let all;
+  try {
+    all = JSON.parse(text);
+  } catch {}
+  if (all?.zerodram !== 1 || !Array.isArray(all.talks)) throw new Error(t('notours'));
+  const seek = x => { // the bytes again
+    for (const [k, v] of Object.entries(x)) if (typeof v === 'string' && v.startsWith(BYTES)) x[k] = decoded(v.slice(BYTES.length)); else if (v && typeof v === 'object') seek(v);
+  };
+  const whole = x => typeof x?.id === 'string' && typeof x.title === 'string' && Number.isFinite(x.time) && x.nodes && typeof x.nodes === 'object' && (!x.at || !!x.nodes[x.at]) &&
+    Object.entries(x.nodes).every(([k, n]) => k <= x.count && n?.id == k && typeof n.text === 'string' && (n.role === 'user' || n.role === 'assistant') && (!n.up || !!x.nodes[n.up])); // a broken one would come back with every start
+  const come = all.talks.filter(x => whole(x) && !(talks.get(x.id)?.time >= x.time));
+  come.forEach(seek);
+  for (const [id, p] of Object.entries(all.images || {})) if (!await photo(id)) await frame(id, {type: String(p.type), bytes: decoded(p.text).buffer});
+  for (const x of come) {
+    talks.set(x.id, Object.assign(fresh(), x, {temporary: false}));
+    write(talks.get(x.id));
+  }
+  for (const [k, v] of Object.entries(all.profile || {})) if (Array.isArray(settings[k]) ? !settings[k].length && Array.isArray(v) && v.every(s => typeof s === 'string') : settings[k] === '' ? typeof v === 'string' : typeof settings[k] === 'boolean' && typeof v === 'boolean') settings[k] = v; // what somebody has written here stays
+  keep();
+  identity();
+  list();
+  return come.length;
+}
+function belongings() {
+  const much = h('span', {class: 'num'}, '…'), word = h('p', {class: 'small', role: 'status'}), chooser = h('input', {type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+    const file = chooser.files[0];
+    chooser.value = '';
+    try {
+      if (file) word.textContent = t('imported', number(await recovered(await file.text())));
+    } catch (e) {
+      word.textContent = reason(e);
+    }
+  }}), sure = plain(t('remove') + '…', () => sure.replaceWith(h('span', {class: 'acts'}, plain(t('close'), () => centre('data')), h('button', {type: 'button', class: 'main', onclick: () => {
+    if (store) shelf().clear();
+    frame();
+    forget({all: true});
+    talks.forEach(x => x.temporary = true);
+    talks.clear();
     $('box').close();
-    buttons();
-  }}, h('label', {}, h('span', {}, t('system')), system), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05),
-    field('top_k', t('candidates'), {min: 1, max: 1000}), field('max_tokens', t('length'), {min: 1, max: 1048576, placeholder: t('endless')}), field('count', t('variants'), {min: 1, max: 4}), field('seed', t('seed'), {min: 0, max: 4294967295})), h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'emoji', checked: settings.emoji}), t('emoji')),
-    h('label', {class: 'check'}, h('input', {type: 'checkbox', name: 'shelf', checked: settings.shelf}), t('shelve')), h('button', {class: 'main'}, t('save'))));
+    select(fresh());
+  }}, t('remove')))));
+  navigator.storage?.estimate?.().then(x => much.textContent = bytes(x.usage || 0), () => much.textContent = '');
+  return [h('p', {class: 'small'}, t('staying') + ' ' + t('outside')), rowed(t('diskroom'), '', much), engine?.readings >= 0 && !engine.fixed && rowed(t('readings'), t('shelve') + '.', h('span', {class: 'who'}, engine.readings > 0 && h('button', {type: 'button', class: 'link num', title: t('empty'), onclick: e => (forget({all: true}), e.currentTarget.remove())}, bytes(engine.readings)), switched('shelf', () => settings.shelf || forget({all: true})))), h('hr'),
+    rowed(t('export_all'), t('export_hint'), plain(t('save'), async e => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try {
+        hand(new Blob([await rescued()], {type: 'application/json'}), `ZeroDRAM ${new Date().toISOString().slice(0, 10)}.json`);
+      } finally {
+        b.disabled = false;
+      }
+    })), rowed(t('import_all'), t('import_hint'), [chooser, plain(t('choosefile') + '…', () => chooser.click())]), word, h('hr'), rowed(t('wipe'), t('wipehint'), sure)];
 }
 
 // --------------------------------------------------------------------------------------------------------------- start
@@ -4957,15 +5467,7 @@ const flip = name => () => layout({[name]: !open[name]});
 $('side').setAttribute('aria-label', t('chats'));
 $('side').append(h('header', {}, logo(), h('b', {class: 'grow'}, 'ZeroDRAM'), tool('menu', t('side'), flip('side'))),
   h('button', {id: 'new', type: 'button', class: 'entry', onclick: () => select(fresh())}, icon('add'), t('new')), h('button', {id: 'shop', type: 'button', class: 'entry', onclick: () => go('models')}, icon('shelf'), t('models'), h('span', {id: 'loading', class: 'num'})), h('input', {id: 'find', type: 'search', placeholder: t('find'), 'aria-label': t('find'), oninput: list}), h('div', {id: 'talks'}),
-  h('div', {id: 'release', hidden: true}), h('footer', {}, tool('sun', t('look'), () => look(true)), tool('bin', t('wipe'), () => show(t('wipe'), h('div', {class: 'in'}, h('p', {}, t('sure')), h('button', {type: 'button', class: 'main', onclick: () => {
-    if (store) shelf().clear();
-    frame();
-    forget({all: true});
-    talks.forEach(x => x.temporary = true);
-    talks.clear();
-    $('box').close();
-    select(fresh());
-  }}, t('wipe'))))), h('span', {class: 'grow'}), h('button', {type: 'button', class: 'small num', id: 'version', title: t('lookup'), onclick: renewal})));
+  h('div', {id: 'release', hidden: true}), h('footer', {}, h('button', {type: 'button', id: 'me', title: t('profile'), onclick: () => centre()}), tool('sun', t('look'), () => look(true)), h('button', {type: 'button', class: 'small num', id: 'version', title: t('lookup'), onclick: renewal})));
 $('bar').append(tool('menu', t('side'), flip('side'), {id: 'sider'}), h('span', {id: 'title', class: 'grow'}), tool('ghost', t('temporary'), () => select(fresh(!talk.temporary)), {id: 'ghost'}),
   h('button', {id: 'used', type: 'button', class: 'num', title: t('motor'), onclick: flip('engine')}, icon('chip'), h('span')));
 $('ideas').append(...WORDS[LANG].ideas.map(([name, s]) => h('button', {type: 'button', title: s, onclick: () => {
@@ -4978,7 +5480,7 @@ const picker = h('input', {type: 'file', multiple: true, hidden: true, onchange:
   take(picker.files);
   picker.value = '';
 }});
-$('ask').append(tool('end', t('toend'), toend, {id: 'end', hidden: true}), h('div', {id: 'chosen', class: 'files'}), h('textarea', {id: 'text', rows: 1, placeholder: t('write'), 'aria-label': t('write')}), picker, h('div', {class: 'row'}, tool('clip', t('attach'), () => picker.click()), tool('tune', t('settings'), options),
+$('ask').append(tool('end', t('toend'), toend, {id: 'end', hidden: true}), h('div', {id: 'chosen', class: 'files'}), h('textarea', {id: 'text', rows: 1, placeholder: t('write'), 'aria-label': t('write')}), picker, h('div', {class: 'row'}, tool('clip', t('attach'), () => picker.click()), tool('tune', t('settings'), () => centre('reply')),
   h('button', {type: 'button', id: 'think', class: 'pill words', title: t('think'), hidden: true, onclick: () => {
     const off = engine?.model?.thoughts === 'choice'; // off, briefly, in depth
     [settings.think, settings.deep] = !settings.think && off ? [true, false] : !settings.deep ? [settings.think, true] : [off ? false : settings.think, false];
@@ -5060,6 +5562,7 @@ const resumed = JSON.parse(localStorage.getItem('again') || 'null'); // the prog
 localStorage.removeItem('again');
 talk = fresh();
 look();
+identity();
 layout({side: innerWidth > WIDE.side && settings.side, engine: innerWidth > WIDE.engine && settings.panel});
 draw();
 poll();

@@ -159,7 +159,7 @@ Reading a long text is the slow part of a chat about it. So the state of the mod
 the next day begins with it: 26,600 tokens are there again after 0.6 seconds. With `--tied`, as the app starts it, the server keeps up to 12 GB of these
 readings, and the oldest ones go first. What is new takes at most a fifth of the free disk, and 2 GB always stay free. They are in `~/Library/Caches/ZeroDRAM/readings`, on Windows in
 `%LOCALAPPDATA%\ZeroDRAM\readings`, on Linux in `~/.cache/zerodram/readings`, or where `ZERODRAM_CACHE` says. Only your user can read them, but they are not encrypted, just like the chats in the browser. A
-reading belongs to its chat and goes with it. A switch in the settings turns this off, and the panel of the engine shows how much there is; a click on it
+reading belongs to its chat and goes with it. A switch in [your profile](#your-profile), under *Data*, turns this off, and shows how much there is; a click on it
 deletes all. Temporary chats leave none. Without `--tied` it is `--readings MB`, and nothing is kept unless you ask for it.
 
 A very long conversation with Qwen4 has files with the end `.past` in the same folder while it is open: [its old part](architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page).
@@ -195,20 +195,36 @@ can reach the server (`--host`), it opens none.
   (automatic) or 52 °C (cool). Automatic gives the first ten seconds of an answer all of the power, as long as no place in the chip has more than 75 °C.
   So a short answer is fast, a long one does not heat the computer, and there are no pauses. The answers are the same.
   [What it changes](results.md#power-and-heat).
-* **Preview.** A page in HTML or a picture in SVG is shown as soon as it is complete, and a button leads back to its code. It runs in a frame without a network, without
-  the conversations and without access to the rest of the page. [Files](#documents) have a preview, too.
+* **Sites.** "Make a site for my bakery" gives a whole page, and you watch it grow while the model writes. It looks as in a browser on a computer, only smaller; buttons show it as on a tablet or a telephone, large, as
+  code, or save it. Say what you want to be different, and the whole page is written anew. The model gets an instruction of its own for this, in place of the one for programs and of a search on the internet, unless you ask for one.
+  It writes the contents. The style comes with ZeroDRAM: eight sets of colours, four kinds of letters, a layout for computers and telephones, and small drawings that fit what a picture is said to show. Models of this size are
+  not good at that. The file that you save or copy has all of it inside and needs nothing else. Games and tools get a style by the model.
+* **Preview.** Such a page, other HTML and pictures in SVG run in a frame without a network, without the conversations and without access to the rest of the page. If a page wants pictures or fonts from the internet, drawings
+  in its colours and fonts of your computer stand in for them. A line below names where they would come from, and loads them if you click on it. [Files](#documents) have a preview, too.
 * **Several answers at once.** ×2 to ×4 answers to the same question share every pass over the weights and the memory of the question, so
   they take much less time than one after another. The arrows below an answer show them.
 * **Branches.** Another answer or an edited question starts a new branch, and the old one stays. The engine keeps what both have in common.
 * **Reading ahead.** As soon as a file is there, or somebody begins to write, the model reads the file and the chat. So the answer to a document
   of 4,116 tokens began after 0.3 seconds instead of 13.6 (Qwen3-30B-A3B, MacBook Air M4), because writing the question took longer than reading.
-* An answer can be as long as the conversation has room. In the settings you can set a longest length. An answer that has reached it, or that was stopped, can go on.
+* An answer can be as long as the conversation has room. In your profile, under *Answers*, you can set a longest length. An answer that has reached it, or that was stopped, can go on.
 * **Messages wait in line.** What is sent while an answer is being written waits below it and goes to the model afterwards.
-* Thoughts of models that think are folded above the answer. While a long text is read, a bar shows how far the model is.
+* Thoughts of models that think are folded above the answer. *Answer now* ends them, and the model writes with what it has thought so far. While a long text is read, a bar shows how far the model is.
 * Tables, lists, code with colours, and formulas, also reactions with `\ce{...}`. All of it is built as text and plain elements: whatever a model writes, it cannot run
   anything on the page, and it cannot load pictures.
 * Conversations can be renamed, searched, saved as Markdown and deleted, or not be kept at all.
 * Light and dark, on the telephone too.
+
+### Your profile
+
+Your name below the chats opens it. Every change counts at once.
+
+* **Profile and instructions.** How the model shall call you, what you do, what else it shall know. How you want the answers: short or in depth, in simple words, step by step, without lists, formal or friendly, frank. And instructions in your own
+  words. The model gets all of it at the beginning of every chat, from the next question on, in those that are there already, too. *What the model gets* shows it word for word. A switch turns the profile off without deleting it.
+* **Appearance.** Light or dark, six colours, the size of the letters, with or without serifs, and the width of the text.
+* **Answers.** Several at once, a longest length, and for experts temperature, top p, top k and the seed.
+* **Data.** How much the chats and the texts that have been read take on the disk. All chats go into one file, with their pictures and your profile, as a backup or for another computer, and come back from there. What is in the file is not encrypted.
+
+There is no account. The profile is kept where the chats are, on this computer.
 
 ### Long chats
 
@@ -321,13 +337,13 @@ To remove ZeroDRAM, delete these. A Mac keeps some small files for every app bes
 | `max_tokens: 0` | the prompt is only read. The next request that begins like it finds this in the cache, or waits until it is there, and the page uses that to read ahead |
 | `continue_final_message` | `true`: the last message, by the assistant, is the beginning of the answer, and it goes on from there. With `max_tokens: 0` it can also be a message of the user that is still being written |
 | `reasoning_effort` | for models that leave the choice: `none`, or nothing, answers at once, every other value begins with thoughts. With `low` thoughts are shorter: gpt-oss is told so, and the thoughts of the others begin with the intention to write every step only once. Thoughts come as `reasoning_content`, apart from `content` |
-| `thinking_budget` | after so many tokens of thoughts the engine ends them, at the end of a line if one comes soon, and the model writes its answer. 0: no limit |
+| `thinking_budget` | after so many tokens of thoughts the engine ends them, at the end of a line if one comes soon, and the model writes its answer. 0: no limit. Thoughts that go round in circles, so that at most a third of the last 200 tokens or more is new, end in the same way |
 | `emoji` | `false`: the engine leaves out tokens with emojis, except for those that the messages of the user have |
 | `reread` | `false`: a chat that goes on with another `reasoning_effort` is not read again. The first tokens tell some models whether they shall think, so without this field all of the chat is new to them. With it they keep the first tokens that the chat was read with, if at least 4,000 tokens more are known then. The chat page sends it |
 | `foreign` | `false`: letters of a script that the messages do not have, for example a Chinese word in an English sentence, come only where the model is sure of them: if such letters have more than half of all chances together |
 | `content` of a message | a text, or a list of `{"type": "text", "text": "…"}` and `{"type": "image_url", "image_url": {"url": "data:image/png;base64,…"}}`, for a model that sees. With `"detail": "low"` in `image_url` the picture has at most 256 tokens. Instead of the data the address can be a name from `POST /see`. Addresses in the internet are refused |
 | `stream_options.include_progress` | while a prompt is read: pieces with `"progress": {"done": 512, "total": 2048}` in tokens |
-| `stream_options.include_usage` | the last piece has `usage`, and `zerodram` with the time to the first token and in total, passes, experts used and read, and bytes read |
+| `stream_options.include_usage` | the last piece has `usage`, and `zerodram` with the time to the first token and in total, passes, experts used and read, and bytes read. `round: true`: the answer kept repeating itself and was ended for that, with `finish_reason` `length` |
 | `user` | only requests with the same value use each other's cache |
 | `store` | `false`: what is read for this request does not stay on the disk |
 
@@ -341,7 +357,7 @@ And there is the engine itself:
 | `GET /engine/models` | the weight files in the folder |
 | `GET /library` | the models that can be downloaded, the folder, its free space, and how far the downloads are. `copy`: this is a lighter copy with so many bytes, and `kinds` is what it is for |
 | `POST /library` | `{"get": "qwen3-30b"}` begins a download or goes on with it, with `"disk"` at most so many bytes stay on the disk. `{"light": "deepseek-v4-flash", "bytes": 104000000000}` makes a [packed or lighter copy](large.md#lighter-copies), with `"kinds": ["it", "code"]` for these texts. `{"stop": …}` stops both, `{"remove": "qwen3-30b.zdram"}` deletes the file. `scout` in the list is the small file that belongs to a model, with its own `state` |
-| `GET /view` | the empty frame for previews |
+| `GET /view`, `GET /view/web` | the empty frame for previews: without the network, and with pictures, fonts and styles from it for a page that somebody has allowed to load them |
 | `POST /read` | the text of the document or picture in the body. The header `X-Name` has the name of the file, encoded as in an address. The answer is a line of JSON for each page, as soon as it is read: `{"page": 1, "pages": 3, "text": "…", "seen": true}`, with `seen` if the text was recognised in a picture. Pages whose text is in the file come first, so the numbers may not be in order. For an archive there is a line for each file inside: `{"name": "…", "size": 1874, "bytes": "…"}`, in base64, without `bytes` if the file is too large. `X-Read` gives the reading a name, for the next row. A text that had to be recognised is kept for the next time together with the conversation in `X-User`; `X-Keep: no` forbids that |
 | `POST /read/page` | a page of the PDF in the body, as a picture (JPEG). Its number is in the header `X-Page` |
 | `POST /see` | shows the picture in the body to the model, and keeps what it has seen: `{"name": "zerodram:18x24-…", "rows": 18, "columns": 24, "tokens": 434, "fine": false}`. The name can stand for the picture in messages. If it is not known any more, the answer to such a message is an error 409 with the code `unknown_picture`. `fine`: it has details that are lost. The header `X-Most` allows fewer tokens, 64 to 1,024 |
@@ -349,6 +365,7 @@ And there is the engine itself:
 | `GET /update` | is there a newer version of the program, as far as is known? `version`, `newest`, `newer`, `state` (empty, `loading`, `ready` or `placed`), `done` of `bytes`, `error`, and `obstacle` if it cannot be exchanged from here. This asks nobody |
 | `POST /update` | `{"do": "look"}` asks GitHub for the newest version, `load` downloads, checks and tries it, `stop` ends that, and `place` puts it in the place of this one. Then the program starts again by itself, unless another one has started it (`again`). [More](terminal.md#newer-versions) |
 | `POST /read/first` | `{"read": "…", "pages": [12, 13]}`: these pages are needed before the others |
+| `POST /engine/hasten` | `{"id": "chatcmpl-…"}`: the answer with this id, which is being written, ends its thoughts with the next line or sentence, and its text begins |
 | `POST /engine/readings` | deletes the readings of a chat and what was recognised in its files, `{"user": "…"}`, or all, `{"all": true}` |
 | `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it, and with `"known": true` how many of these it has read already |
 | `GET /engine/experts` | one byte for each expert, layer by layer. The highest bit: in memory. The others: how many passes used it, modulo 128 |

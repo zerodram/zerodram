@@ -5,6 +5,7 @@
 //                         Only for servers that other computers cannot reach
 //   GET  /engine/models   the weight files of the folder
 //   GET  /engine/experts  a byte for every expert, see Store::map
+//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text
 //   GET  /library         the models that can be downloaded, and how far the downloads are
 //   POST /read            the text of the document or picture in the body, whose name is in the header X-Name (encoded as in
 //                         an address). The answer has a line of JSON for every page as soon as it is read, see reader.mm
@@ -327,18 +328,69 @@ const std::string& policy() {
 }
 
 // What a model has written as a page runs in a frame with this one. It belongs to nobody: it cannot see the chat page or its data,
-// and it reaches neither this server nor the network.
-constexpr std::string_view VIEW_HTML = "<!doctype html><meta charset=\"utf-8\"><script>onmessage = e => {\n"
-                                       "  if (e.source !== parent) return;\n"
-                                       "  onmessage = null;\n"
-                                       "  document.open();\n"
-                                       "  document.write(String(e.data));\n"
-                                       "  document.close();\n"
-                                       "};</script>";
-const std::string VIEW_POLICY =
-    "Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src "
-    "'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'; "
-    "frame-ancestors 'self'\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\n";
+// and it reaches neither this server nor the network. Only /view/web lets pictures, letters, styles and programs of other sites in,
+// once somebody has said so. The frame gets a text, or pieces of one that is still being written.
+constexpr std::string_view VIEW_HTML = R"(<!doctype html><meta charset="utf-8"><script>{
+  const own = parent, seen = new WeakSet(), shown = [];
+  let follows = true, stands = [];
+  for (const name of ['localStorage', 'sessionStorage']) {
+    try {
+      window[name].length;
+    } catch { // a page that belongs to nobody has none, and many a program would end there
+      const all = new Map(), text = k => all.has(String(k)) ? all.get(String(k)) : null;
+      Object.defineProperty(window, name, {configurable: true, value: {getItem: text, setItem: (k, v) => void all.set(String(k), String(v)), removeItem: k => void all.delete(String(k)), clear: () => all.clear(), key: i => [...all.keys()][i] ?? null, get length() { return all.size; }}});
+    }
+  }
+  const press = e => { // links lead to places on the page and nowhere else
+    const a = e.target.closest?.('a[href], area[href]'), to = a?.getAttribute('href');
+    if (!a) return;
+    e.preventDefault();
+    if (to[0] === '#') (document.getElementById(decodeURIComponent(to.slice(1))) || document.documentElement).scrollIntoView({behavior: 'smooth'});
+  };
+  const miss = e => { // a picture that is not there
+    const x = e.target;
+    if (x.localName !== 'img' || !stands.length || x.src.startsWith('data:')) return;
+    x.removeAttribute('srcset');
+    x.src = stands[(x.alt || x.src).length % stands.length];
+  };
+  const grown = () => { // what a program of the page would show later is to be seen at once
+    for (const x of document.body?.querySelectorAll('*') || []) {
+      if (seen.has(x)) continue;
+      seen.add(x);
+      if (getComputedStyle(x).opacity === '0') (shown.push([x, x.style.opacity]), x.style.opacity = 1);
+    }
+    if (follows) scrollTo({top: 1e9, behavior: 'smooth'});
+  };
+  const hear = e => {
+    const m = e.data;
+    if (e.source !== own) return;
+    if (m.first || typeof m === 'string') document.open(); // this forgets who listens
+    if (typeof m === 'string') {
+      document.write(m);
+      return document.close();
+    }
+    if (m.first) {
+      stands = m.stands;
+      addEventListener('message', hear);
+      addEventListener('click', press, true);
+      addEventListener('error', miss, true);
+      for (const x of ['wheel', 'pointerdown', 'keydown']) addEventListener(x, () => follows = false, {passive: true});
+    }
+    document.write(m.text);
+    if (!m.last) return grown();
+    document.close();
+    for (const [x, old] of shown) x.style.opacity = old;
+    if (m.back && follows) scrollTo({top: 0, behavior: 'smooth'});
+  };
+  addEventListener('message', hear);
+}</script>)";
+std::string viewing(const std::string& from) {
+    return "Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'" + from +
+           "; style-src 'unsafe-inline'" + from + "; img-src data: blob:" + from + "; font-src data:" + from + "; media-src data: blob:" +
+           from + "; worker-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'\r\n" +
+           "Referrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\n";
+}
+const std::string VIEW_POLICY = viewing(""), WEB_POLICY = viewing(" https:");
 
 // The model of the server. It can be exchanged while the server runs.
 class House {
@@ -364,6 +416,22 @@ public:
     bool opening() {
         std::lock_guard<std::mutex> g(lock);
         return busy;
+    }
+
+    // The answers that are being written, by the ids that nobody else can guess. Without an answer: this one is over.
+    void known(const std::string& id, std::shared_ptr<Answer> a) {
+        std::lock_guard<std::mutex> g(lock);
+        if (a)
+            answers[id] = std::move(a);
+        else
+            answers.erase(id);
+    }
+
+    bool hasten(const std::string& id) {
+        std::lock_guard<std::mutex> g(lock);
+        const auto it = answers.find(id);
+        if (it != answers.end()) it->second->hasten();
+        return it != answers.end();
     }
 
     Settings wanted() {
@@ -466,6 +534,7 @@ private:
     int users = 0; // of host
     std::unique_ptr<Host> host;
     Settings settings; // as asked for
+    std::map<std::string, std::shared_ptr<Answer>> answers;
 };
 
 // Answers the requests of one connection.
@@ -479,7 +548,7 @@ public:
             try {
                 if (!line.request(r, [&](const Request& head) {
                         guard(head);
-                        if ((head.path != "/" && head.path != "/view") || head.method != "GET") login(head);
+                        if ((head.path != "/" && head.path != "/view" && head.path != "/view/web") || head.method != "GET") login(head);
                     }))
                     return;
                 keep = lower(std::string(r.get("connection"))) != "close";
@@ -534,12 +603,19 @@ private:
         const std::string& at = r.path;
         const auto json = [&](const std::string& s) { return line.reply(200, "application/json", s, keep); };
         if (at == "/" && get) return line.reply(200, "text/html; charset=utf-8", PAGE_HTML, keep, policy());
-        if (at == "/view" && get) return line.reply(200, "text/html; charset=utf-8", VIEW_HTML, keep, VIEW_POLICY);
+        const bool view = at == "/view" || at == "/view/web";
+        if (view && get) return line.reply(200, "text/html; charset=utf-8", VIEW_HTML, keep, at == "/view" ? VIEW_POLICY : WEB_POLICY);
         const bool chat = at == "/v1/chat/completions", text = at == "/v1/completions";
         if (at == "/engine" && post) change(body(r));
         if (at == "/engine" && (get || post)) return json(engine());
         if (at == "/engine/models" && get) return json(models());
         if (at == "/engine/readings" && post) return forget(body(r)), json(engine());
+        if (at == "/engine/hasten" && post) {
+            const Json j = body(r), *id = j.get("id");
+            if (!id || id->type != Json::TEXT) throw Refusal{400, "id must be text"};
+            if (!house.hasten(id->text)) throw Refusal{404, "no such answer is being written"};
+            return json("{}");
+        }
         if (at == "/library" && (get || post)) {
             const std::string added = post ? fetch(body(r)) : "";
             std::string all = house.library.describe();
@@ -564,7 +640,7 @@ private:
         }
 #endif
         const bool tokens = at == "/engine/tokens", see = at == "/see";
-        if (at == "/" || at == "/view" || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" || at == "/update" ||
+        if (at == "/" || view || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/engine/hasten" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" || at == "/update" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see) && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && !see && at != "/health" && at != "/v1/models" && at != "/engine/experts")
@@ -1041,14 +1117,21 @@ private:
         const int64_t moved = zd_moved(m);
         const auto a = scheduler.ask(std::move(prompt), o, user && user->type == Json::TEXT ? user->text : "");
 
-        struct Cancel {
+        const std::string id = (chat ? "chatcmpl-" : "cmpl-") + identity();
+
+        struct Running {
+            House& house;
+            const std::string& id;
             Answer& x;
 
-            ~Cancel() { x.cancel(); }
-        } cancel{*a};
+            ~Running() {
+                x.cancel();
+                house.known(id, nullptr);
+            }
+        } running{house, id, *a};
 
-        const std::string id = (chat ? "chatcmpl-" : "cmpl-") + identity(),
-                          kind = chat ? "chat.completion" : "text_completion",
+        house.known(id, a);
+        const std::string kind = chat ? "chat.completion" : "text_completion",
                           top = "{\"id\":\"" + id + "\",\"object\":\"" + kind + (stream && chat ? ".chunk" : "") +
                                 "\",\"created\":" + std::to_string(time(nullptr)) + ",\"model\":" + quote(host.name);
         const auto choice = [&](const std::string& body, const char* why) {
@@ -1061,9 +1144,9 @@ private:
             char own[256];
             std::snprintf(own, sizeof own,
                           ",\"zerodram\":{\"first_ms\":%.1f,\"total_ms\":%.1f,\"passes\":%d,\"experts\":%lld,"
-                          "\"experts_read\":%lld,\"bytes_read\":%lld}",
+                          "\"experts_read\":%lld,\"bytes_read\":%lld%s}",
                           n.first * 1e3, n.total * 1e3, n.passes, (long long)(after[8] - before[8]),
-                          (long long)(after[9] - before[9]), (long long)(zd_moved(m) - moved));
+                          (long long)(after[9] - before[9]), (long long)(zd_moved(m) - moved), n.round ? ",\"round\":true" : "");
             return "\"usage\":{\"prompt_tokens\":" + std::to_string(n.prompt) +
                    ",\"completion_tokens\":" + std::to_string(n.written) +
                    ",\"total_tokens\":" + std::to_string(n.prompt + n.written) +

@@ -2,6 +2,7 @@
 ZERODRAM_MODEL: a real weight file instead of a small random one. ZERODRAM_PROGRAM: another build."""
 import ctypes as C
 import http.client
+import itertools
 import json
 import mmap
 import os
@@ -268,14 +269,17 @@ class Server(unittest.TestCase):
         """Pages that a model has written run in a frame that cannot reach anything."""
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=20)
         self.addCleanup(c.close)
-        c.request('GET', '/view')
-        r = c.getresponse()
-        self.assertEqual((r.status, b'document.write' in r.read()), (200, True))
-        policy = r.getheader('Content-Security-Policy')
-        for rule in ('sandbox allow-scripts;', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"):
-            self.assertIn(rule, policy)
-        self.assertNotIn('connect-src', policy)
-        self.assertEqual(self.call({}, '/view')[0], 405)
+        for path, web in ('/view', False), ('/view/web', True):  # the second one lets pictures, letters and styles in, for a page that somebody has allowed to
+            c.request('GET', path)
+            r = c.getresponse()
+            self.assertEqual((r.status, b'document.write' in r.read()), (200, True))
+            policy = r.getheader('Content-Security-Policy')
+            for rule in ('sandbox allow-scripts;', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"):
+                self.assertIn(rule, policy)
+            self.assertNotIn('connect-src', policy)
+            self.assertNotIn('http:', policy)
+            self.assertEqual(policy.count('https:'), 5 * web)
+            self.assertEqual((r.getheader('Referrer-Policy'), self.call({}, path)[0]), ('no-referrer', 405))
 
     def test_refused_requests(self):
         body = lambda **k: dict(body=self.ask('a', **k))
@@ -614,6 +618,78 @@ class Exchange(unittest.TestCase):
                     self.assertEqual(got['choices'][0]['finish_reason'], 'stop')
                     parts = [json.loads(e[6:]) for e in Server.call(body | dict(stream=True))[1].decode().split('\n\n')[:-2]]
                     self.assertEqual(''.join(p['choices'][0]['delta'].get('content', '') for p in parts), text['content'])
+
+    def test_circles(self):
+        """A model that says the same again and again. Its thoughts end soon, as if they had taken long enough, and a text ends a little later, but
+        a program may have much more of the same."""
+        def circles(t, least, share):
+            return any(len({tuple(t[i:i + 12]) for i in range(len(t) - w, len(t) - 11)}) * share <= w
+                       for w in ((least * 181 // 128 if k % 2 else least) << k // 2 for k in range(9)) if w <= len(t) and len(t) % (w // 8) == 0)
+
+        some, talk = [*'abcdefghijklmnopqrstuvwABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'], [dict(role='user', content='hi')]
+        ends = set()
+        for more in [*some[:20], '!\n'], [*some[:20], '.'], some[:30], some[:57]:
+            synthetic.harmonic(self.dir / 'd.zdram', np.random.default_rng(1), more=more, round='thoughts')
+            self.change(model='a.zdram')
+            self.change(model='d.zdram', context=8192)
+            for budget in 0, 30, 5000:
+                t, most = [], budget
+                for x in itertools.cycle(['x', 'y', *more, '\n\n']):  # the last one begins a message, a part of the thoughts
+                    t.append(x)
+                    if (not most or len(t) < most) and circles(t, 200, 3):
+                        most = len(t)
+                    late, text = len(t) - most, ''.join(t)
+                    full = text[-1:] == '.' and not text[-2:-1].isdigit()
+                    if most and late >= 0 and (text[-1:] == '\n' or full and late >= most // 16 + 16 or late >= most // 8 + 32):
+                        break
+                got = json.loads(Server.call(dict(messages=talk, temperature=0, reasoning_effort='high', thinking_budget=budget, max_tokens=7000))[1])
+                with self.subTest(more=len(more), budget=budget):
+                    self.assertEqual(got['choices'][0]['message']['reasoning_content'].rstrip('\n'), text.rstrip('\n'))
+                    ends.add(len(t))
+        self.assertGreater(len(ends), 6)
+        for more in some[:20], some[:57], ['```', *some[:13]], ['```', *some[:40]]:
+            synthetic.harmonic(self.dir / 'd.zdram', np.random.default_rng(1), more=more, round='text')
+            self.change(model='a.zdram')
+            self.change(model='d.zdram', context=8192)
+            t = []
+            for x in itertools.cycle(['y', *more, 'x']):
+                t.append(x)
+                if circles(t, 400, 8) and (t.count('```') % 2 == 0 or circles(t, 4096, 16)):
+                    break
+            got = json.loads(Server.call(dict(prompt='x', temperature=0, max_tokens=7000), '/v1/completions')[1])
+            with self.subTest(more=len(more)):
+                self.assertEqual((got['choices'][0]['text'], got['choices'][0]['finish_reason'], got['usage']['completion_tokens']), (''.join(t), 'length', len(t)))
+                self.assertIs(got['zerodram']['round'], True)
+        got = json.loads(Server.call(dict(prompt='x', temperature=0, max_tokens=300), '/v1/completions')[1])
+        self.assertNotIn('round', got['zerodram'])
+
+    def test_hasten(self):
+        """Somebody does not want to wait for the end of the thoughts: they end at once, and the answer follows."""
+        synthetic.harmonic(self.dir / 'd.zdram', np.random.default_rng(1), more=[f'w{i}' for i in range(600)], round='thoughts')
+        self.change(model='a.zdram')
+        self.change(model='d.zdram', context=8192)
+        body = dict(messages=[dict(role='user', content='hi')], temperature=0, reasoning_effort='high', max_tokens=7000, stream=True, stream_options=dict(include_usage=True))
+
+        def thoughts(hasten):
+            c, got, name = http.client.HTTPConnection('127.0.0.1', Server.port, timeout=60), [], None
+            c.request('POST', '/v1/chat/completions', json.dumps(body), {'Content-Type': 'application/json'})
+            for line in c.getresponse():
+                if line.startswith(b'data: {'):
+                    got.append(json.loads(line[6:]))
+                    if hasten and not name and got[-1]['choices'][0]['delta'].get('reasoning_content'):
+                        name = got[-1]['id']
+                        self.assertEqual(Server.call(dict(id=name), '/engine/hasten'), (200, b'{}'))
+            c.close()
+            text = ''.join(p['choices'][0]['delta'].get('reasoning_content', '') for p in got if p['choices'])
+            said = ''.join(p['choices'][0]['delta'].get('content', '') for p in got if p['choices'])
+            self.assertTrue(said.startswith('xy') and text.startswith('xy'), (text[:40], said[:40]))
+            return text.count('w'), name
+        long, short = thoughts(False)[0], [thoughts(True) for _ in range(5)]
+        self.assertGreater(long, 2000)  # until it is noticed that they go round
+        self.assertLess(min(n for n, _ in short), long / 4)
+        for b, want in (dict(id=short[0][1]), 404), (dict(id='x'), 404), (dict(id=5), 400), ({}, 400):  # it is over, or was never there
+            self.assertEqual(Server.call(b, '/engine/hasten')[0], want)
+        self.assertEqual(Server.call(None, '/engine/hasten', 'GET')[0], 405)
 
     def test_emojis(self):
         """A model that wants to write one: the best other token follows, unless the user has written this emoji."""

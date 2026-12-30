@@ -433,14 +433,14 @@ out.tables = box(ran).querySelectorAll('.grid').length;
 out.image = [...box(ran).querySelectorAll('.exhibit > img')].map(e => e.naturalWidth);
 const long = box(ran).querySelector('.clipped:has(h1)'), button = long.nextSibling, before = long.textContent.length;
 button.click();
-out.lines = [...box(ran).querySelectorAll('pre')].map(e => Math.round(e.firstChild.offsetHeight / parseFloat(getComputedStyle(e.firstChild).lineHeight)));
+out.lines = [...box(ran).querySelectorAll('pre')].filter(e => !e.closest('.site')).map(e => Math.round(e.firstChild.offsetHeight / parseFloat(getComputedStyle(e.firstChild).lineHeight)));
 out.long = [before < 9100, long.textContent.length > 35000, long.offsetHeight > 2000];
 button.click();
 out.short = long.offsetHeight;
 out.word = [texts(box(word), 'figcaption b'), texts(box(word), '.leaf h1, .leaf h2, .leaf li'), box(word).querySelectorAll('.take').length];
 out.slides = [texts(box(slides), 'figcaption b'), texts(box(slides), '.slide h2'), box(slides).querySelectorAll('.slide td').length, box(slides).querySelector('.leaf').hidden];
 out.sheet = texts(box(sheet), '.sheet td');
-out.site = [box(site).querySelector('.code pre').hidden, box(site).querySelectorAll('.frame').length];
+out.site = [box(site).querySelector('.site > pre').hidden, box(site).querySelectorAll('.site .glass').length];
 site.text = site.text.replace('Hi', 'Hello'); // written while somebody looks: the same in the end
 out.fenced = (n => [texts(box(n), '.leaf h1, .leaf p'), box(n).querySelectorAll('.code').length])((say('docx', 'Here it is:\\n\\n```markdown\\n# Bees\\n\\nThey fly.\\n```'), draw(), talk.nodes[talk.at]));
 const exact = await execute(`const n = [.1 + .2, 2 ** 53 - 1]; print(...n, n); for (const kind of ['csv', 'json', 'xlsx']) saveFile('n.' + kind, [['n'], ...n.map(x => [x]), ['=A2/3']]); saveFile('n.txt', n);`, []);
@@ -785,6 +785,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
                 await upgrade();
                 out.push(card(), release.state, release.done === release.bytes, release.error);
                 renewal();
+                await null; await null;
                 out.push($('renewal').innerText, $('box').open);
                 return JSON.stringify(out);"""
             r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', script], capture_output=True, text=True, timeout=90,
@@ -796,6 +797,56 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertRegex(then, r'9\.9\.9.*\n(Start again|Riavvia)')
         self.assertEqual(window.strip(), then.strip())
         self.assertFalse(os.path.exists(f'{APP}/../.zerodram-update'), 'nobody wanted it, so nothing is left')
+
+    def test_the_profile(self):
+        """What somebody says about themselves is part of every conversation, and all chats can be saved and read again, bytes and pictures included."""
+        with tempfile.TemporaryDirectory() as d:
+            script = """const out = [], end = () => new Promise(f => setTimeout(f, 0));
+                out.push(personal(), history(fresh(), 0).length);
+                centre();
+                const write = (name, s) => { const x = [...$('box').querySelectorAll('input[type=text], textarea')][name]; x.value = s; x.oninput(); };
+                write(0, 'Marta'); write(1, 'Studio chimica');
+                const part = k => $('box').querySelector(`nav button[name=${k}]`).click(), chip = s => [...$('box').querySelectorAll('.kinds button')][s].click();
+                part('wish'); chip(0); chip(1); chip(2); write(0, 'Con le unità.');
+                out.push(personal(), $('box').querySelector('pre').textContent === personal(), $('me').lastChild.innerText);
+                for (const k of ['face', 'reply', 'data', 'info']) (part(k), out.push($('box').querySelector('h2').innerText));
+                part('face'); [...$('box').querySelectorAll('.hues button')][1].click();
+                $('box').close(); await end(); await end();
+                out.push(JSON.parse(localStorage.getItem('settings')).hue, document.documentElement.dataset.hue, $('me').lastChild.innerText);
+                const x = fresh(), bytes = new Uint8Array([0, 200, 255, 7]), picture = new Blob([new Uint8Array(3000).map((_, i) => i * 7)], {type: 'image/png'});
+                photos.set('p1', picture);
+                put(x, 0, 'user', {text: 'Che cos\\'è? \\u0000è', files: [{name: 'a.png', photo: 'p1', picture: true}]});
+                put(x, 1, 'assistant', {text: 'Un gatto.', ran: [{files: [{name: 'b.bin', bytes}]}]});
+                x.title = 'Gatto'; talks.set(x.id, x);
+                out.push(history(x, 2)[0].role, history(x, 2)[0].content === personal());
+                const text = await rescued();
+                talks.clear(); photos.clear(); frame(); settings.name = settings.job = '';
+                out.push(await recovered(text), await recovered(text));
+                const y = talks.get(x.id), p = await photo('p1');
+                out.push(y !== x && y.nodes[1].text === x.nodes[1].text, [...y.nodes[2].ran[0].files[0].bytes].join(), p.type, new Uint8Array(await p.arrayBuffer()).every((b, i) => b === i * 7 % 256), settings.name);
+                out.push(await recovered('{"a": 1}').then(() => '', e => e.message), await recovered('no').then(() => '', e => e.message));
+                const broken = JSON.parse(text), [node] = Object.values(broken.talks[0].nodes);
+                broken.talks.push(null, {id: 'a'}, {...broken.talks[0], id: 'b', nodes: {...broken.talks[0].nodes, 7: {role: 'user'}}}, {...broken.talks[0], id: 'c', at: 99});
+                broken.profile = {traits: null, name: 5, look: 'x', max_tokens: 'many'};
+                Object.assign(settings, {traits: [], name: ''});
+                out.push([await recovered(JSON.stringify(broken)), settings.traits, settings.name, settings.max_tokens, talks.size]);
+                settings.personal = false;
+                out.push(personal(), history(y, 2)[0].role);
+                return JSON.stringify(out);"""
+            r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', script], capture_output=True, text=True, timeout=60, env={**os.environ, 'ZERODRAM_FOLDER': d + '/models', 'ZERODRAM_FROM': ''})
+            self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        nothing, none, own, shown, me, face, reply, data, info, kept, hue, name, role, first, come, again, same, bytes_, kind, whole, back, wrong, broken, foreign, off, begins = json.loads(r.stdout)
+        self.assertEqual((nothing, none), ('', 0))
+        for part in ('- Name: Marta', '- What they do: Studio chimica', 'Go into depth', 'Use simple words'):
+            self.assertIn(part, own)
+        self.assertNotIn('Keep the answers short', own)  # the opposite was wanted afterwards
+        self.assertTrue(own.endswith('Con le unità.') and shown)
+        self.assertEqual((me, kept, hue, name, role, first), ('Marta', 'blue', 'blue', 'Marta', 'system', True))
+        self.assertTrue(len({face, reply, data, info}) == 4 and all((face, reply, data, info)))
+        self.assertEqual((come, again, same, bytes_, kind, whole, back), (1, 0, True, '0,200,255,7', 'image/png', True, 'Marta'))
+        self.assertTrue(wrong and wrong == broken)
+        self.assertEqual(foreign, [0, [], '', 0, 1])  # nothing that would stop the page
+        self.assertEqual((off, begins), ('', 'user'))
 
     def test_archives(self):
         """What is in an archive, whichever kind it is. Files that nobody can read are named, and what the system adds is left out."""
