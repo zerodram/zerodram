@@ -8,7 +8,7 @@ format with a message.
 * **Runs on Windows**, with a program to double-click: the same engine, and the same chat in the browser. PDF files, scanned pages and pictures are read with what Windows 10 and 11 have inside. On GitHub's computers with 16 GB of memory and 4 threads
   gpt-oss 20B fast writes 18 to 23 tokens per second there, and Qwen4 35B 10. [All measurements](docs/results.md#windows-and-linux)
 * **Opens GGUF files as they are.** Whoever has gpt-oss, Qwen3 30B or Coder, or a Qwen3 without experts for llama.cpp, Ollama or LM Studio can use the same file here: `zerodram chat MODEL.gguf`, or *Open a GGUF file* in the
-  app. Nothing is converted or copied, and the memory limit works as with our own files. [Which files, how fast, and how it works](docs/gguf.md).
+  app. Nothing is converted or copied, and the memory limit works as with our own files. A file of Qwen3 30B with 18.6 GB writes 26 tokens per second on a MacBook Air with 16 GB. [Which files, how fast, and how it works](docs/gguf.md).
 * **Makes documents.** Ask for a Word document, an Excel table, a presentation or a PDF, and there is a file below the answer. Every other answer can be saved like this, too. Formulas stay formulas. [More](docs/server.md#documents)
 * **Calculates instead of guessing.** For tables, charts and exact numbers the model writes a small program, reads what it prints and goes on. The programs run apart from everything, without the network and without your files. [More](docs/server.md#programs-and-charts)
 * **Exact answers about hundreds of files.** For a sum, a list or a count the program of the model goes through all of them, from the first line to the last. A ZIP file with 298 invoices of two different layouts and two letters: the total was right to the cent, after 17 to 34 seconds. If some files
@@ -24,6 +24,7 @@ format with a message.
 * **Installed with one line** on a Mac and on Linux: `curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh`. It checks what it loads, and the same line renews it.
 * The packages are built in public, by GitHub, from the source that you see, and each has a certificate: `gh attestation verify FILE --repo zerodram/zerodram`.
 * The project has moved to [github.com/zerodram/zerodram](https://github.com/zerodram/zerodram), and the models to [huggingface.co/zerodram](https://huggingface.co/zerodram). The app for the Mac has a new identifier. Your chats and settings move with it when you open it for the first time.
+* `zerodram info` tells the bits per weight and the size of the table of n-grams apart: with Qwen4 35B 3.17 bits, and 3.9 GB for the table.
 * Repaired: `--disk N` did not free the room that it promised on a Mac if the file had just been loaded. A request that is too large got no answer at all from time to time, now it gets the reason.
 
 ## 3.8.2

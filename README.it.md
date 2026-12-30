@@ -28,6 +28,7 @@
 Le stesse domande sullo stesso computer, un programma dopo l'altro, sempre partendo da freddo. *Memory taken* è di quanto è scesa la memoria libera del computer. Qui llama.cpp, MLX e Ollama calcolano sulla scheda grafica, ZeroDRAM sul processore.
 
 * **I nostri file** scrivono 54 token al secondo con gpt-oss 20B e 56 con Qwen4 35B. llama.cpp arriva a 34 e 22, e ha bisogno di 2–3 GB in più.
+* **Lo stesso file GGUF, più grande della memoria:** Qwen3 30B, 18,6 GB su questo computer che ne ha 16. ZeroDRAM scrive 26 token al secondo. llama.cpp arriva a 13 con la migliore di cinque impostazioni, e con quelle normali macOS doveva spostare sul disco così tanta memoria che l'abbiamo fermato.
 * **Lo stesso file GGUF** di gpt-oss è ugualmente veloce nei due programmi, nelle risposte brevi. ZeroDRAM occupa 2 GB in meno, e la sua prima risposta comincia 6 secondi dopo l'avvio invece di 20.
 * **Un testo lungo** di 6.200 token viene letto in 8–9 secondi dai nostri file. llama.cpp ha bisogno di 21 secondi con gpt-oss e 37 con Qwen4.
 * **Con un limite piccolo** di 4 GB Qwen4 35B scrive ancora 17 token al secondo. Dal 28 dicembre anche llama.cpp può lasciare gli esperti sull'SSD: 12 token al secondo con 7,6 GB.
@@ -43,13 +44,19 @@ Le stesse domande sullo stesso computer, un programma dopo l'altro, sempre parte
 
 **Linux.** `tar xzf ZeroDRAM-linux-*.tar.gz && ZeroDRAM/zerodram serve --open`
 
-**Mac o Linux, con una riga nel terminale.** `curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh` scarica l'ultima versione, la controlla e la mette al suo posto ([che cosa fa](install.sh)). Così il Mac non ti avvisa, perché solo i browser segnano i loro file come scaricati. Più avanti la stessa riga la aggiorna.
+**Mac o Linux, con una riga nel terminale:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh
+```
+
+Scarica l'ultima versione, la controlla e la mette al suo posto ([che cosa fa](install.sh)). Così il Mac non ti avvisa, perché solo i browser segnano i loro file come scaricati. Più avanti la stessa riga la aggiorna.
 
 Scegli un modello, aspetta il download, scrivi. Con un file grande puoi cominciare prima che sia completo. Se il computer ha 8 GB di memoria, Qwen3 30B è un buon primo modello, con 16 GB Qwen4 35B o gpt-oss 20B veloce.
 
 **Hai già un file GGUF?** *Apri un file GGUF* nella pagina dei modelli, oppure `zerodram chat MODELLO.gguf`. [Quali file funzionano, e come usare quelli di Ollama](docs/gguf.md#which-files) (in inglese).
 
-**Nel terminale:**
+**Nel terminale** (su un Mac prima `alias zerodram=/Applications/ZeroDRAM.app/Contents/Helpers/zerodram`):
 
 ```bash
 zerodram get qwen4-35b                     # scarica un modello. Senza nome: l'elenco

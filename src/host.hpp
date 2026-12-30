@@ -56,6 +56,11 @@ extern const char* const POWER_NAME[3];
 int power_named(const std::string&); // throws if there is no such name
 // Number of the weights of a model.
 double weights(const zd_model&);
+// Its table of n-grams is no part of them: how many numbers it has, and its bytes in the file. 0: there is none.
+struct Lexicon {
+    double numbers = 0, bytes = 0;
+};
+Lexicon lexicon(const zd_model&);
 // Bytes of weights that were read from the disk since the model was opened.
 extern const char* const KIND_NAME[5];
 

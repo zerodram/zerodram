@@ -217,6 +217,14 @@ double weights(const zd_model& m) {
            double(h.layers) * double(h.dim) * (2 * heads + 3 * double(h.hidden) * (E > 0 ? E : 1) + E);
 }
 
+Lexicon lexicon(const zd_model& m) {
+    const HybridFile& f = m.hy;
+    if (m.hybrid.empty() || !f.grams) return {};
+    const int64_t *last = m.at<int64_t>(f.prime) + 2 * (f.grams - 1), rows = last[0] + last[1], sheet = 4096,
+                  each = (sheet - 4) / (f.size / f.count * f.step / 8);
+    return {double(rows) * f.size, double((rows + each - 1) / each * sheet)};
+}
+
 int64_t footprint(const zd_model* m) { return footprint() + (m->store ? int64_t(m->store->outside()) : 0) + m->beside; }
 
 int64_t footprint_peak(const zd_model* m) {

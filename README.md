@@ -28,7 +28,8 @@
 The same questions on the same computer, one program after the other, each from a cool start. *Memory taken* is by how much the free memory of the computer fell. llama.cpp, MLX and Ollama calculate on the graphics unit here, ZeroDRAM on the processor.
 
 * **Our own files** write 54 tokens per second with gpt-oss 20B and 56 with Qwen4 35B. llama.cpp comes to 34 and 22, and needs 2 to 3 GB more.
-* **The same GGUF file** of gpt-oss is equally fast in both programs, in short answers. ZeroDRAM takes 2 GB less, and its first answer begins 6 seconds after the start instead of 20.
+* **The same GGUF file, larger than the memory:** Qwen3 30B with 18.6 GB on this computer with 16. ZeroDRAM writes 26 tokens per second. llama.cpp comes to 13 with the best of five settings, and with its usual ones macOS had to swap so much that we stopped it.
+* **The same GGUF file** of gpt-oss, which fits, is equally fast in both programs, in short answers. ZeroDRAM takes 2 GB less, and its first answer begins 6 seconds after the start instead of 20.
 * **A long text** of 6,200 tokens is read in 8 to 9 seconds from our own files. llama.cpp needs 21 seconds with gpt-oss and 37 with Qwen4.
 * **With a small limit** of 4 GB Qwen4 35B still writes 17 tokens per second. Since December 28 llama.cpp can leave experts on the SSD, too: 12 tokens per second with 7.6 GB.
 * **Where the others are better:** they know many more models. And in an answer of 1,500 tokens from the GGUF file llama.cpp writes 33 tokens per second on this computer and ZeroDRAM 16, because it keeps the chip below 60 °C. With our own files it is 32 against 33 with gpt-oss, and 35 against 24 with Qwen4.
@@ -43,13 +44,19 @@ The same questions on the same computer, one program after the other, each from 
 
 **Linux.** `tar xzf ZeroDRAM-linux-*.tar.gz && ZeroDRAM/zerodram serve --open`
 
-**Mac or Linux, with one line in the terminal.** `curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh` loads the newest version, checks it and puts it into its place ([what it does](install.sh)). A Mac does not warn you then, as only browsers mark their files as downloaded. Later the same line renews it.
+**Mac or Linux, with one line in the terminal:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zerodram/zerodram/main/install.sh | sh
+```
+
+This loads the newest version, checks it and puts it into its place ([what it does](install.sh)). A Mac does not warn you then, as only browsers mark their files as downloaded. Later the same line renews it.
 
 Choose a model, wait for the download, write. You can begin before a large file is complete. If your computer has 8 GB of memory, Qwen3 30B is a good first model, with 16 GB Qwen4 35B or gpt-oss 20B fast.
 
 **You have a GGUF file already?** *Open a GGUF file* on the page with the models, or `zerodram chat MODEL.gguf`. [Which files work, and how to use those of Ollama](docs/gguf.md#which-files).
 
-**In the terminal:**
+**In the terminal** (on a Mac first `alias zerodram=/Applications/ZeroDRAM.app/Contents/Helpers/zerodram`):
 
 ```bash
 zerodram get qwen4-35b                     # downloads a model. Without a name: the list

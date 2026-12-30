@@ -40,6 +40,15 @@ them, and `--memory` says how much there may be of it all. The answer does not d
 | `--memory 4000` | 5.0 | 2.2 | 4.1 |
 | llama.cpp, the same file | 34 | 0.5 | 12.1 |
 
+**A file that is larger than the memory:** `Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf`, 18.6 GB, on the same computer:
+
+| | tokens per second | first word, s | memory taken, GB |
+| --- | --- | --- | --- |
+| the program chooses the limit | 26 | 1.9 | 10.4 |
+| `--memory 8000` | 21 | 2.4 | 8.0 |
+| `--memory 4000` | 6.3 | 3.1 | 4.0 |
+| llama.cpp, the same file, its best of five settings | 13 | 5.2 | 10.9 |
+
 Six questions, 150 tokens for each answer, the median ([how it was measured](results.md#compared-with-other-programs)). In answers of more than about 500 tokens the program becomes slower on this computer, because it keeps the chip below 60 °C.
 
 **Our own files are smaller and faster**, so use them if there is one for your model: gpt-oss 20B has 11.5 instead of 12.1 GB with the same experts, and Qwen3 30B 10.7 instead of 18.6 GB as `Q4_K_M`. Their token tables and the

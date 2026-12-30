@@ -44,6 +44,19 @@ until the hottest place of the chip has 42 °C or less. Up to 150 tokens for an 
 | **ZeroDRAM, our file, limit of 4 GB** | **17 (16 to 19)** | 2.1 | 4.0 | 4.2 | 1.8 | 142 |
 | llama.cpp, UD-IQ2_XXS, cache of 3 GB for experts | 12 (9.4 to 15) | 1.0 | 5.4 | 7.6 | 5.7 | 41 |
 
+| **Qwen3 30B, a GGUF file with 18.6 GB** | tokens per second | first word, s | of the first answer, s | memory taken, GB | of the program, GB | read for a token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| **ZeroDRAM** | **26 (14 to 29)** | 1.9 | 4.1 | 10.4 | 0.1 | 70 |
+| llama.cpp, on the processor | 13 (7.1 to 17) | 5.2 | 25.8 | 10.9 | 1.0 | 67 |
+| llama.cpp, only the experts on the processor | 7.3 (4.9 to 8.4) | 6.4 | 13.7 | 10.9 | 1.1 | 62 |
+| llama.cpp, cache of 6 GB for experts | 5.8 (3.8 to 8.2) | 2.0 | 8.7 | 8.7 | 10.9 | 126 |
+| llama.cpp, cache of 3 GB for experts | 3.4 (2.8 to 3.8) | 2.7 | 7.6 | 5.5 | 5.9 | 317 |
+| llama.cpp, with its own settings | stopped: macOS had to swap more than 4 GB | | | | | |
+| **ZeroDRAM, limit of 8 GB** | **21 (13 to 25)** | 2.4 | 4.0 | 8.0 | 0.1 | 103 |
+| **ZeroDRAM, limit of 4 GB** | **6.3 (4.7 to 7.7)** | 3.1 | 4.0 | 4.0 | 0.1 | 351 |
+
+The last table has **the same file for both programs**: `Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf` by Unsloth, larger than the memory of this computer. One round in the morning of the same day ([raw results](../results/raw/mac-rivals-larger-v4.0.0.jsonl)). *On the processor* is `-ngl 0 --no-repack`, where the system reads the pages of the file that it does not have in memory, and *only the experts on the processor* is `--cpu-moe --no-repack`.
+
 * *Tokens per second*: in the middle of an answer, the median of all answers. *First word*: from the question to the first word. *Of the first answer*: from the start of the program, with everything that it reads for that.
 * *Memory taken*: how much more memory the computer has when the program has ended and the system has dropped its copies of the files. So it does not matter in which way a program holds its weights. *Of the program* is the number that the Activity Monitor shows. Some programs leave their weights
   out there, because they are pages of a file, and others do not. *Read* is everything that came from the SSD, also at the start, divided by the tokens of all answers.
@@ -51,7 +64,7 @@ until the hottest place of the chip has 42 °C or less. Up to 150 tokens for an 
 * llama.cpp b13797 of December 29, the program for macOS that the project publishes, with its own settings and a context of 8,192 tokens, on the graphics unit. The file is the one of the project, `gpt-oss-20b-MXFP4.gguf`. Ollama 0.40.26 with the same file and context. MLX 0.33.0 with mlx-lm 0.32.2 and
   the file `gpt-oss-20b-MXFP4-Q8`.
 * *Cache for experts* is new in llama.cpp since December 28: `--cpu-moe --moe-cache-mib 3072 --no-repack` keeps 3 GB of the experts in memory and reads the others from the SSD, as ZeroDRAM does. There is also `--moe-cache-fit`, which is meant to find the right size by itself. With it macOS had to swap more than 4 GB, so we stopped the program. The project still works on this part for the Mac ([pull request 36132](https://github.com/ggml-org/llama.cpp/pull/36132)).
-* For Qwen4 llama.cpp has no file that is as large as ours and made in the same way. It got the one that has about as many bits for each weight, `UD-IQ2_XXS` by Unsloth.
+* For Qwen4 llama.cpp has no file that is as large as ours and made in the same way. It got `UD-IQ2_XXS` by Unsloth, which has about as many bits for each weight and a finer table of n-grams: 23.9 GB in all, ours has 17.8. It also [answers a little better](#qwen4-35b).
 
 **Long texts and long answers.** One question about [a guide of this project](architecture.md), 4,700 words long, then a second one, and one answer of 1,500 tokens:
 
@@ -182,11 +195,11 @@ ZeroDRAM opens the first two of them as well ([GGUF files](gguf.md)).
 
 ## Qwen4 35B
 
-Qwen4-35B-A3B has 40 layers with 256 experts each, of which a token asks 8. Three layers of four have a recurrence instead of an attention,
-and 20.5 billion of its 35.1 billion weights are a table for the last two and three tokens. Raw results:
+Qwen4-35B-A3B has 40 layers with 256 experts each, of which a token asks 8. Three layers of four have a recurrence instead of an attention.
+With its 35.1 billion weights comes a table for the last two and three tokens, another 20.5 billion numbers. Raw results:
 [large-qwen4-v3.0.0.txt](../results/raw/large-qwen4-v3.0.0.txt).
 
-The original (114 GB, without the parts for pictures and for guesses) and the engine with the compressed file (17.8 GB, 4.05 bits for a weight)
+The original (114 GB, without the parts for pictures and for guesses) and the engine with the compressed file (17.8 GB: 3.17 bits for a weight, 1.5 for a number of the table)
 read the same texts, which no decision has used:
 
 | texts | divergence | loss | same best token |
@@ -203,6 +216,16 @@ read the same texts, which no decision has used:
 * Exam: 76.9% of 489 questions of MMLU are answered right, 77.7% by the original. The standard error is 1.9 points.
 * The divergence is about four times that of Qwen3 30B, although the file has more bits for a weight. The original itself is less sure of
   these texts, and small errors move more of its probabilities. The loss says how much worse it predicts the texts: 1% on average.
+
+30 small tasks in Python, 5 in JavaScript and 5 in SQL, where every program is run, and 40 calculations with one result. At once, without thoughts, at a temperature of 0.6 ([qwen4-exam-v4.0.0.txt](../results/raw/qwen4-exam-v4.0.0.txt)):
+
+| | the weights | the table | programs, three rounds | calculations, one round |
+| --- | --- | --- | --- | --- |
+| ZeroDRAM, `qwen4-35b.zdram` | 13.9 GB | 3.9 GB | 112 of 120 | 38 of 40 |
+| llama.cpp, `UD-IQ2_XXS`, a GGUF file | 12.4 GB | 11.5 GB | 118 of 120 | 40 of 40 |
+
+So the larger GGUF file answers a little better. 3 of our 8 mistakes are one task of SQL: for the month of a date our file writes `%M`, and that is the minutes. The table is one cause. With the rows of the GGUF file in ours, `%M` has a probability of 18% there, in place of 67%.
+A finer table needs more room on the disk, but no memory. It is planned. At a temperature of 0.3 our file has 114 right, and with the choice of words that the maker of the model recommends for answers without thoughts (`top_p` 0.8) 114: differences that 120 programs cannot tell from chance. llama.cpp added its usual `min_p` of 0.05.
 
 On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each, with automatic power and 8 seconds between them
 ([mac-qwen4-v3.8.1.jsonl](../results/raw/mac-qwen4-v3.8.1.jsonl)), in this order:

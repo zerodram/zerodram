@@ -254,7 +254,7 @@ rounded here was rounded before.
   for each group finds. A conversation takes 11 KB per token, a quarter of what Qwen3-30B-A3B needs, and only 0.5 of them have to be in memory:
   [the rest can lie in a file](architecture.md#9-a-million-tokens-the-old-part-in-a-file-page-by-page). It can have 1,048,576 tokens, as many as the
   original. The files say 65,536, because that was the longest when they were made; the program computes the missing positions from the ones that they have.
-* **A table knows about the last two and three tokens.** It has 160 million rows and more than half of all weights, but a token needs only 16
+* **A table knows about the last two and three tokens.** It has 160 million rows, 20 billion numbers besides the 35 billion weights, but a token needs only 16
   rows. They are read from the disk as soon as the token is known, while the first layers work.
 * **The layer that guesses** the next token is a file of its own with 240 MB. The original has 1.7 GB for it and uses the table of the model with all 248,320 tokens. The file has
   65,536 of them. The model's own answers chose them: every token counts that was among its best 64 anywhere. Of what it writes about other subjects they cover 98% in programs, 96% in English and

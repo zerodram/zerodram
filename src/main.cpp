@@ -523,12 +523,16 @@ int info(Host& host, const Arguments& a) {
     }
     int64_t v[13];
     zd_info(m, v);
+    const Lexicon table = lexicon(*m);
+    char beside[100] = "";
+    if (table.numbers > 0)
+        std::snprintf(beside, sizeof beside, ", and %s for a table with %.1f million numbers", size(int64_t(table.bytes)).c_str(), table.numbers / 1e6);
     std::printf(
-        "%s\n%s weights, %s storage: %s, %.2f bits per weight (%.1f million weights)\n%lld layers of %lld dimensions, "
+        "%s\n%s weights, %s storage: %s, %.2f bits per weight (%.1f million weights)%s\n%lld layers of %lld dimensions, "
         "%lld tokens, up to %lld positions\none conversation: %s%.0f bytes per token\nkernels: %s. %s\n",
         a.settings.model.c_str(), h.kind ? KIND_NAME[h.kind] : "exact INT8", h.storage ? "coded" : "plain",
-        size(h.bytes).c_str(), double(h.bytes) * 8 / weights(*m), weights(*m) / 1e6, (long long)h.layers,
-        (long long)h.dim, (long long)h.vocab, (long long)h.positions, h.kind ? "" : "about ", double(v[9]) / 32,
+        size(h.bytes).c_str(), (double(h.bytes) - table.bytes) * 8 / weights(*m), weights(*m) / 1e6, beside,
+        (long long)h.layers, (long long)h.dim, (long long)h.vocab, (long long)h.positions, h.kind ? "" : "about ", double(v[9]) / 32,
         m->isa->name, m->guest ? "a GGUF file has no checksum" : "checksum verified");
     if (h.experts)
         std::printf("%lld experts in every layer, a token uses %s%lld of them%s\n", (long long)h.experts,
