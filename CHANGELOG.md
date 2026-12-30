@@ -3,6 +3,17 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.7
+
+* **No more programs without an end.** When a program of the model failed, for example a calculator that waits for `input()`, the model wrote it again and again, up to eight times. Now it stops at the second time that the same
+  error or the same program comes back, and a program that waits for somebody to type counts as a program for you: the model writes it in an ordinary block of code, for you to run.
+* **The model tries its own programs.** When you ask for a program, such as a calculator, a game or a tool, the model writes it for you and then runs its functions once with a few examples in its closed place, so it sees whether
+  they work before it finishes the answer. The program that tries knows what the blocks of the answer define.
+* **Files from programs.** A program in Python can write files with `open()`: they come to you with one click, and a folder of them as a `.zip`. `saveFile('project.zip', {'main.py': …, 'README.md': …})` makes the archive of a whole
+  project, and any other kind of file can be given as text or bytes, so the model can pack, convert and compress files with the standard library of Python.
+* **No thinking before the answer, for now.** Models went round in circles in their thoughts. Until they can do better, nobody turns thoughts on, and the button and the setting are gone. Models that always think, such as
+  gpt-oss, think briefly, and the engine ends their thoughts as soon as they repeat themselves.
+
 ## 4.0.6
 
 * **Your picture in the profile.** A click on the round face in your profile chooses a picture, or drop one on it. It is cut to a square and stays on this computer with the rest of the profile, below the chats too. *Remove the picture* brings

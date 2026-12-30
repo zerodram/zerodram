@@ -209,7 +209,8 @@ can reach the server (`--host`), it opens none.
   of 4,116 tokens began after 0.3 seconds instead of 13.6 (Qwen3-30B-A3B, MacBook Air M4), because writing the question took longer than reading.
 * An answer can be as long as the conversation has room. In your profile, under *Answers*, you can set a longest length. An answer that has reached it, or that was stopped, can go on.
 * **Messages wait in line.** What is sent while an answer is being written waits below it and goes to the model afterwards.
-* Thoughts of models that think are folded above the answer. *Answer now* ends them, and the model writes with what it has thought so far. While a long text is read, a bar shows how far the model is.
+* Thoughts of models that always think, such as gpt-oss, are folded above the answer, and they are brief. *Answer now* ends them, and the model writes with what it has thought so far. Since 4.0.7 nobody turns thoughts on for
+  the other models: they went round in circles in them. While a long text is read, a bar shows how far the model is.
 * Tables, lists, code with colours, and formulas, also reactions with `\ce{...}`. All of it is built as text and plain elements: whatever a model writes, it cannot run
   anything on the page, and it cannot load pictures.
 * Conversations can be renamed, searched, saved as Markdown and deleted, or not be kept at all.
@@ -299,6 +300,14 @@ the attached text and CSV files with `open()`. Its five files, 13.5 MB, come the
 [jsDelivr](https://cdn.jsdelivr.net/npm/pyodide@314.0.8/), where its makers put them. The server takes them only with the sizes and
 checksums that it knows, keeps them in a folder `.python-314.0.8` beside the models, and needs no network for them afterwards. A program in
 Python begins about a second later than one in JavaScript. Code blocks in Python in an answer get the button *Run* as well.
+
+**Programs for you.** When you ask for a program of your own, a calculator, a game or a tool, the model writes it in an ordinary block of code, for you to run. Then it tries its functions once with a few examples, in a
+program of its own that knows what the blocks of the answer define, and it finishes the answer after it has seen the result. A program in that closed place cannot wait for somebody to type, so `input()` gets nothing
+there, and the model is told that such a program is for you. If the same error or the same program comes back, no more programs run for that question: the model finishes with what it knows.
+
+**Files from programs.** `saveFile(name, content)` gives you a file: rows or `{sheet: rows}` for `.xlsx` and `.csv`, Markdown for `.docx`, `.pptx` and `.pdf`, `{path: text}` for the `.zip` of a project, and text or bytes
+for any other kind. A program in Python can also just write files with `open()`: those in its folder come to you one by one, and a folder below it as a `.zip`. So with the standard library of Python a model can pack and
+compress (`zipfile`, `tarfile`, `gzip`, `bz2`, `lzma`) and convert (`csv`, `json`, `xml`, `sqlite3`) whatever you attach.
 
 **Many files, or very long ones.** "What is the total of all invoices, and who are the three largest customers?" No model adds up 300 numbers in its head without a mistake, and the passages that a search has found are not
 enough for a sum. So the answer to such a question also begins with a program. It goes through the whole text of every file, and the model sees only the beginning of a few of them, to know what to look for. It works

@@ -185,6 +185,7 @@ SIGHT = r'''
   const n = put(x, x.at, 'user', question(x, x.at, 'What is the total?', [picture, note])), ask = () => remembered(x, n.id, none, () => call('/v1/chat/completions', {messages: history(x, n.id)}));
   await seek(x, n, none);
   await ask();
+  settings.think = true; // nobody can turn it on now, but chance() still knows it
   const size = weigh([picture]), chances = [chance(x, n.id)];
   engine.settings.eyes = false;
   bundles = new WeakMap();
@@ -769,6 +770,19 @@ class Page(unittest.TestCase):
         out = self.run_script("const {texts, asked: all} = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(all.map(([kind, s]) => throughout(texts[kind], s))));", dict(texts=files, asked=[a[1:] for a in asked]), True)
         for (right, kind, s), got in zip(asked, out):
             with self.subTest(f'{kind}: {s}'): self.assertEqual(got, right)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_programs_for_the_user(self):
+        """A program that tries what the model has written for the user gets the code blocks of the answer in its language, and none that ran."""
+        got = self.run_script(r'''
+const parts = [{text: 'Ecco:\n\n```python\ndef add(a, b):\n    return a + b\n```\n\nE in JavaScript:\n\n```js\nconst add = (a, b) => a + b;\n```\n\n```run python\nprint(add(2, 3))\n```'},
+  {text: 'Corretto:\n\n~~~py\ndef add(a, b):\n    return b + a\n~~~\n\n```text\nnot a program\n```'}];
+console.log(JSON.stringify([theirs(parts, true), theirs(parts, false), theirs([{text: 'nothing'}], true),
+  ['progetto.zip', 'dati.tar.gz', 'run.sh', 'setup.exe', 'Tool.app', 'calc.py', 'a.command'].map(filename), ["x = input('> ')", '# input()', 'print(1)'].map(s => ASKING.test(s))]));
+''', None, True)
+        self.assertEqual(got[:3], [['def add(a, b):\n    return a + b\n', 'def add(a, b):\n    return b + a\n'], ['const add = (a, b) => a + b;\n'], []])
+        self.assertEqual(got[3], ['progetto.zip', 'dati.tar.gz', 'run.sh.txt', 'setup.exe.txt', 'Tool.app.txt', 'calc.py', 'a.command.txt'])  # archives keep their names, programs do not
+        self.assertEqual(got[4], [True, False, False])  # a program that waits for somebody to type
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_python(self):

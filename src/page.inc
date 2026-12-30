@@ -1741,9 +1741,10 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', photo: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
+const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: false, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', photo: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
+Object.assign(settings, {think: false, deep: false}); // nobody turns thoughts on: models went round in them. Those that always think do so briefly
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
 const TRAITS = { // how somebody wants the answers, said to the model
   short: 'Keep the answers short: the result first, then only what is needed.', deep: 'Go into depth: give reasons and examples, and say what else matters.', simple: 'Use simple words, and explain every technical term that is needed.',
@@ -2681,7 +2682,7 @@ function plot(x) { // what a model or a program has written, as it is needed, or
 
 // What an answer looks like in which file. Those that a program could be are not among them: they get another ending.
 const KINDS = {docx: 'Word', xlsx: 'Excel', pptx: 'PowerPoint', pdf: 'PDF', csv: 'CSV', md: 'Markdown', txt: 'TXT'};
-const HARMLESS = /\.(docx|xlsx|pptx|pdf|csv|tsv|txt|md|json|xml|svg|png|jpe?g|gif|webp|html?|css|js|ts|py|java|c|h|cpp|hpp|cs|go|rs|rb|php|swift|kt|sql|r|m|lua|tex|bib|srt|vtt|ics|vcf|ya?ml|toml|ini|log|geojson|gpx|kml|ipynb)$/i;
+const HARMLESS = /\.(docx|xlsx|pptx|pdf|csv|tsv|txt|md|json|xml|svg|png|jpe?g|gif|webp|bmp|ico|html?|css|js|ts|py|java|c|h|cpp|hpp|cs|go|rs|rb|php|swift|kt|sql|r|m|lua|tex|bib|srt|vtt|ics|vcf|ya?ml|toml|ini|log|geojson|gpx|kml|ipynb|zip|tar|gz|tgz|bz2|xz|lzma|sqlite|db|odt|ods|odp|rtf|epub)$/i; // archives too: what is in them runs only if somebody wants
 const filename = s => {
   s = String(s).replace(/[/\\:*?"<>|\0-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, '').slice(-90) || t('file');
   return HARMLESS.test(s) ? s : s + '.txt';
@@ -2702,6 +2703,7 @@ const separated = rows => { // CSV as the spreadsheets of this language expect i
 const marked = ([name, rows]) => (name ? `## ${name}\n\n` : '') + rows.map((r, i) => `| ${r.map(x => String(x ?? '').replace(/\|/g, '\\|').replace(/\n/g, '<br>')).join(' | ')} |${i ? '' : '\n|' + '---|'.repeat(r.length)}`).join('\n');
 async function produce(kind, content) { // content: Markdown, or what a program gives: rows, {name of a sheet: rows}, bytes
   if (content instanceof Uint8Array) return new Blob([content]);
+  if (kind === 'zip' && content && typeof content === 'object' && !Array.isArray(content)) return archive(content);
   const sheets = Array.isArray(content) ? [['', content]] : typeof content === 'object' ? Object.entries(content) : null, text = sheets ? sheets.map(marked).join('\n\n') : content;
   const found = () => sheets || (list => list.length ? list : [['', lined(text)]])(tables(text)), code = !sheets && /```(?:csv|tsv)\n([\s\S]*?)\n```/.exec(text)?.[1];
   if (kind === 'docx') return letter(text);
@@ -2916,6 +2918,10 @@ const REPAGE = 'This is about the page that you have made. Write all of it anew,
 // Instead of guessing, a model can write a program. It runs in a frame that belongs to nobody, see /view, and there in a thread of its own: it has neither the
 // network nor anything of this page, and it ends with its frame. The model gets what it prints, and goes on with its answer.
 const PATIENCE = 10, TURNS = 8; // seconds, and programs for one question
+// The programs of an answer that are for the user: one that runs gets what they define, see resume(). A loop that waits for input() ends there.
+const ASKING = /^(?![ \t]*#).*\binput\s*\(/m;
+const theirs = (parts, python) => parts.flatMap(o => [...o.text.replace(RUNS, '').matchAll(/^ *(`{3,}|~{3,}) *([\w+#.-]+)[^\n]*\n([\s\S]*?)^ *\1 *$/gm)])
+  .filter(m => python ? SNAKY.test(m[2]) : /^(?:js|javascript|mjs)$/i.test(m[2])).map(m => m[3]);
 const PROGRAM = /^```run\b[^\n]*\n([\s\S]*?)^``` *$/m, RUNS = /^```run\b[^\n]*\n[\s\S]*?^``` *$\n?/gm;
 const TOOLS = `You cannot calculate reliably, but you can run programs. If the answer needs exact numbers, dates, counting, a chart or the data of a table, begin it with a program in a block that starts with \`\`\`run, and stop after the block:
 
@@ -2925,7 +2931,8 @@ print(names, rows.length);
 \`\`\`
 
 The program is JavaScript, or Python 3 if the block starts with \`\`\`run python. It runs at once, you get what it prints, and then you write the answer with these numbers. Never write results that no program has printed. For other questions just answer.
-There are print(x); fileNames, the names of the attached files; readText(name); readPages(name), the texts of its pages; readRows(name, sheet), all rows of a table, in which numbers are numbers already; toNumber('1.234,50'); showTable(rows, title), which shows the user a table, so you need not write it; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf. Python has them with the same names. There is no network and no other library: Python has only its standard library, without numpy or pandas.`;
+If the user wants a program of their own, such as a calculator, a game or a tool, write all of it in a \`\`\`python block, or in the language that they want: it is for them, and they run it. Then try it once: a \`\`\`run python block that calls its functions with a few example values and prints what they give. It knows what your blocks define. Nobody can type here, so it uses no input(). If something is wrong, correct the program, and then finish the answer.
+There are print(x); fileNames, the names of the attached files; readText(name); readPages(name), the texts of its pages; readRows(name, sheet), all rows of a table, in which numbers are numbers already; toNumber('1.234,50'); showTable(rows, title), which shows the user a table, so you need not write it; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf, {path: text} for a .zip of a project, and text or bytes for any other file. Python has them with the same names, and the files that a Python program writes with open() reach the user as well, a folder of them as a .zip. There is no network and no other library: Python has only its standard library, without numpy or pandas.`;
 // Forms and long texts: a program reads all of them, the model only passages.
 const READS = `A program can read the attached files as a whole, also what you have not seen of them. For this question begin with one that goes through all of them and takes what is needed with regular expressions. They have to fit how it is written there, and small differences. Keep it short, without comments. For example, if date and total are wanted:
 
@@ -3084,7 +3091,7 @@ async def _go(code):
         if isinstance(e, ModuleNotFoundError):
             said = said.split(chr(10))[0] + '. Only the standard library of Python is here, without numpy, pandas or other packages'
         elif isinstance(e, EOFError):
-            said = 'input() gets nothing here: write the values into the program'
+            said = 'input() gets nothing here, since nobody can type into a program that runs here. A program that asks the user belongs into a \`\`\`python block for the user. Here try only its functions, with example values'
         elif name == 'JsException':
             name, said = 'Error', said.split(': ', 1)[-1]
         return [name + ': ' + said + (' (line ' + str(line) + ')' if line else ''), None]
@@ -3119,6 +3126,26 @@ async def _go(code):
     py.runPython(PRELUDE);
     return py;
   };
+  // The files that a Python program writes with open(): those in its folder one by one, those in a folder below it as a .zip for each folder.
+  const tree = (py, dir, out = new Map()) => {
+    for (const e of py.FS.readdir(dir)) {
+      if (e === '.' || e === '..' || out.size > 2000) continue;
+      const p = `${dir}/${e}`, s = py.FS.stat(p);
+      if (py.FS.isDir(s.mode)) tree(py, p, out);
+      else if (py.FS.isFile(s.mode)) out.set(p, `${+s.mtime} ${s.size}`);
+    }
+    return out;
+  };
+  const give = (py, home, was) => {
+    const folders = {};
+    for (const [p, v] of tree(py, home)) {
+      if (was.get(p) === v) continue;
+      const name = p.slice(home.length + 1), [top, ...rest] = name.split('/'), bytes = py.FS.readFile(p);
+      if (rest.length) (folders[top] ||= {})[rest.join('/')] = bytes;
+      else self.saveFile(name, bytes);
+    }
+    for (const [top, all] of Object.entries(folders)) self.saveFile(`${top}.zip`, all);
+  };
   const snake = async (given, code, before, files) => {
     let py;
     try {
@@ -3132,12 +3159,22 @@ async def _go(code):
       silent = true;
       (await go(s))?.destroy?.();
     }
+    if (before.length) try {
+      silent = true;
+      py.runPython('import sys\nfor s in sys.stdout, sys.stderr:\n    s.write("\\n")\n    s.flush()'); // what they have printed without an end of the line, such as the prompt of input()
+    } catch {}
     silent = false;
+    const home = py.FS.cwd(), was = tree(py, home);
     const r = await go(code), [error, value] = r.toJs();
     r.destroy();
     try {
       py.runPython('import sys\nsys.stdout.flush()\nsys.stderr.flush()');
     } catch {}
+    try {
+      give(py, home, was);
+    } catch (e) {
+      odd.add(String(e?.message || e));
+    }
     if (!out && !error && !made.length && !shows.length && !tables.length && value !== undefined) print(value);
     postMessage({output: out, error, files: made, charts: shows, tables, lost: [...lost], odd: [...odd], ms: Math.round(performance.now() - start)});
   };
@@ -3173,14 +3210,17 @@ async def _go(code):
         if (content instanceof Blob) content = new FileReaderSync().readAsArrayBuffer(content);
         if (content instanceof ArrayBuffer) content = new Uint8Array(content);
         if (ArrayBuffer.isView(content)) content = new Uint8Array(content.buffer, content.byteOffset, content.byteLength).slice();
-        const other = !/\.(xlsx?|csv|tsv|docx|pptx|pdf|md)$/i.test(name) && content && typeof content === 'object' && !(content instanceof Uint8Array); // no table, whatever it looks like
+        const packed = /\.zip$/i.test(name) && content && typeof content === 'object' && !Array.isArray(content) && !(content instanceof Uint8Array); // {path: text or bytes}
+        const other = !packed && !/\.(xlsx?|csv|tsv|docx|pptx|pdf|md)$/i.test(name) && content && typeof content === 'object' && !(content instanceof Uint8Array); // no table, whatever it looks like
         const written = () => JSON.stringify(content, (k, v) => typeof v === 'number' ? tidy(v) : v, 2);
-        if (other) content = Array.isArray(content) && !/json$/i.test(name) && content.every(x => typeof x !== 'object') ? content.map(say).join('\n') : written();
+        if (packed) content = Object.fromEntries(Object.entries(content).slice(0, 2000).map(([k, v]) => [String(k).replace(/^[\/.]+/, ''), v instanceof Uint8Array ? v : typeof v === 'string' ? v : JSON.stringify(v, null, 2)]));
+        else if (other) content = Array.isArray(content) && !/json$/i.test(name) && content.every(x => typeof x !== 'object') ? content.map(say).join('\n') : written();
         else if (Array.isArray(content)) content = rows(content, String(name));
         else if (content && typeof content === 'object' && !(content instanceof Uint8Array)) content = Object.values(content).every(Array.isArray) ? Object.fromEntries(Object.entries(content).map(([k, v]) => [k, rows(v, String(name))])) : written();
         else if (!(content instanceof Uint8Array)) content = String(content ?? '');
         if (silent) return;
-        if (made.length > 19 || (sizes.made -= content.length || flat(content).length) < 0) throw new Error('these files are too large, or there are too many of them');
+        const size = packed ? Object.values(content).reduce((n, v) => n + v.length, 0) : content.length || flat(content).length;
+        if (made.length > 19 || (sizes.made -= size) < 0) throw new Error('these files are too large, or there are too many of them');
         made.push({name: String(name), content});
       },
       showChart(x) {
@@ -3326,7 +3366,10 @@ const misses = failed => { // those that nearly fit say the most
   return near.length ? near.map(([pattern, text]) => `\n${pattern} finds nothing there, because it says ${JSON.stringify(text)}`).join('') : failed.length ? `\nThese find nothing there: ${failed.slice(0, 4).map(x => x[0]).join('  ')}` : '';
 };
 // What the model is told about it. lost: how one of the files is written in which the program has found nothing. lang: the language of the question.
-const report = (r, {last, wants, chart, papered, lost, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
+const THEIRS = 'This program waits for somebody to type, so it is a program for the user: it is in your answer as an ordinary ```python block, and nothing has run. If you want, try its functions once with a few example values in a ```run python block that uses no input(). Else finish the answer, and say in a few words how to run the program.';
+const report = (r, o = {}) => !r.theirs ? reported(r, o) : [o.last ? 'No more programs can run for this question. Finish the answer with what you know now, and say in a few words how to run the program.' : THEIRS,
+  `The user does not see this message. ${o.lang ? `Write in ${o.lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].join('\n\n');
+const reported = (r, {last, wants, chart, papered, lost, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
   r.odd && `Something is wrong. ${r.odd.join('. ')}. Maybe a name in the program is misspelled.`, r.files.length > 0 && `The user has got ${r.files.map(f => f.name).join(', ')}.`, r.charts.length > 0 && 'The user sees the chart.', !lost?.must && r.tables.map(x => `${papered ? 'This table comes at the end of the document' : 'The user sees this table with all rows'}, so do not write it once more: ${JSON.stringify(x.title || x.rows[0])}, ${x.rows.length - 1} rows.`).join('\n\n'),
   lost && `It has found nothing in ${r.lost.length} of the files, because it is written there in another way${lost.must ? ', so the result is not complete, and the user has not got it' : ', or because it is not there'}. ${lost.text}${misses(r.failed || [])}`,
   !lost && r.lost?.length > 0 && `Tell the user in a few words that nothing was found in ${r.lost.slice(0, 5).join(', ')}${r.lost.length > 5 ? ` and ${r.lost.length - 5} other files` : ''}.`,
@@ -3898,12 +3941,17 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
       if (program) { // nothing that comes after it can know what it prints
         n.text = n.text.slice(0, program.index + program[0].length);
         own.abort();
+        if (PYTHON.test(program[0]) && ASKING.test(program[1])) { // it waits for somebody to type, so it is a program for the user, see report()
+          n.text = n.text.slice(0, program.index) + n.text.slice(program.index).replace(/^```run[^\n]*/, '```python');
+          n.ran = {output: '', files: [], charts: [], tables: [], python: true, theirs: true};
+          break;
+        }
         me.runs = true;
         paint(n);
         const all = books(x, up.id);
         await Promise.race([Promise.all(all.map(f => arriving.get(f)?.end)), new Promise((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason)))]); // it reads all pages
         const snaky = PYTHON.test(program[0]);
-        n.ran = await resume(program[1], all, stop.signal, chain(x, n).filter(o => o.ran && !o.ran.error && PYTHON.test(PROGRAM.exec(o.text)[0]) === snaky).map(o => PROGRAM.exec(o.text)[1]), snaky);
+        n.ran = await resume(program[1], all, stop.signal, [...chain(x, n).filter(o => o.ran && !o.ran.error && !o.ran.theirs && PYTHON.test(PROGRAM.exec(o.text)[0]) === snaky).map(o => PROGRAM.exec(o.text)[1]), ...snaky ? theirs(chain(x, n), true) : []], snaky);
         me.runs = false;
         break;
       }
@@ -3934,7 +3982,10 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
 }
 
 function proceed(x, up, n) { // with what the program has printed
-  const at = x.at, r = n.ran, own = asker(x, n), all = unboxed(books(x, n.id)), count = chain(x, n).filter(o => o.ran).length, last = count >= TURNS;
+  const at = x.at, r = n.ran, own = asker(x, n), all = unboxed(books(x, n.id)), count = chain(x, n).filter(o => o.ran).length, code = o => PROGRAM.exec(o.text)?.[1].trim();
+  // Another try would end in the same way: the same error, or the same program. One that waits for somebody to type is for the user, see TOOLS.
+  const again = chain(x, n).some(o => o !== n && o.ran && (r.error && o.ran.error === r.error || code(o) === code(n))), most = own.reads || own.must || own.wants || all.length ? TURNS : 4;
+  const last = count >= most || again || (/^EOFError/.test(r.error) || r.theirs) && count > 1;
   // Files in which it has found nothing: those that are of the same kind as the others count, not a letter between bills.
   const absent = !last && own.reads && count < 4 ? all.filter(f => r.lost?.includes(f.name)) : [], kin = akin(all.filter(f => !absent.includes(f))), other = absent.find(kin);
   const must = other && count < 3 && (absent.length > 2 || absent.length > .2 * all.length), lost = other && {must, text: beginning(other)}, wants = !last && up.wants && (must || !r.files.some(f => ending(f.name) === up.wants)) && up.wants;
@@ -4230,7 +4281,7 @@ function message(x, n) {
       [warning, below].forEach(e => e?.remove());
       warning = null;
     }
-    if (n.ran && !result) {
+    if (n.ran && !n.ran.theirs && !result) {
       (sheet || body).after(result = outcome(n.ran));
       body.querySelector('details.ran:last-of-type')?.append(printout(n.ran));
       if (state) chain(x, n).forEach(o => o !== n && shown.get(o)?.update()); // they may have the same files
@@ -5489,7 +5540,7 @@ function buttons() {
   $('web').hidden = !engine?.model || engine.fixed;
   $('web').setAttribute('aria-pressed', settings.web);
   const choice = engine?.model?.thoughts === 'choice', thinks = settings.think || !choice; // some always do
-  $('think').hidden = !choice && engine?.model?.thoughts !== 'own';
+  $('think').hidden = true; // see settings
   $('think').setAttribute('aria-pressed', thinks);
   $('think').lastChild.textContent = t(!thinks ? 'think' : settings.deep ? 'deeply' : 'briefly');
   $('count').lastChild.textContent = '×' + settings.count;
@@ -5678,7 +5729,7 @@ function answered() {
     return x;
   };
   const thoughts = engine?.model?.thoughts, now = settings.deep ? 'deep' : settings.think || thoughts !== 'choice' ? 'brief' : 'off';
-  return [thoughts && rowed(t('pondering'), t('thinkinghint'), picked(t('pondering'), [thoughts === 'choice' && ['off', t('thinkoff')], ['brief', t('thinkbrief')], ['deep', t('thinkdeep')]].filter(Boolean), now, v => ([settings.think, settings.deep] = [v !== 'off', v === 'deep'], keep(), buttons()))),
+  return [false && thoughts && rowed(t('pondering'), t('thinkinghint'), picked(t('pondering'), [thoughts === 'choice' && ['off', t('thinkoff')], ['brief', t('thinkbrief')], ['deep', t('thinkdeep')]].filter(Boolean), now, v => ([settings.think, settings.deep] = [v !== 'off', v === 'deep'], keep(), buttons()))),
     rowed(t('variants'), t('variantshint'), picked(t('variants'), [1, 2, 3, 4].map(n => [n, String(n)]), settings.count, n => (settings.count = n, keep(), buttons()))), rowed(t('length'), t('lengthhint'), field('max_tokens', 1, 1048576, 0, {placeholder: t('endless')}), true),
     h('details', {}, h('summary', {}, t('skilled')), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05), h('label', {}, t('candidates'), field('top_k', 1, 1000, 40)), h('label', {}, t('seed'), field('seed', 0, 4294967295, ''))))];
 }
