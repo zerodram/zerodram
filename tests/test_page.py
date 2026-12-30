@@ -1,6 +1,7 @@
 """The chat page: what a model writes becomes text and a few harmless elements, never HTML. Needs node, else only the
 form of the file is checked."""
 import base64
+import collections
 import io
 import json
 import random
@@ -345,6 +346,15 @@ class Page(unittest.TestCase):
         self.assertEqual(re.findall(r'.{9}\beval\b', script[:script.index('function apart()')] + script[script.index('const shuttle = '):]), [])  # nothing but the closed frame runs programs
         self.assertNotRegex(script, r'(inner|outer)HTML|insertAdjacent|document\.write|\beval\(|new Function|set\w*\(.style')
         self.assertNotRegex(script, r'\(\?<[=!]')  # macOS 12 does not know these, and then nothing of the page would run
+        for language in 'en', 'it':  # a word that has the name of another would take its place
+            rest, names, depth = script[script.index(f'\n  {language}: {{') + 8:], [], 0
+            for m in re.finditer(r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|(\w+)(?=: )|([{}])""", rest):
+                depth += {'{': 1, '}': -1}.get(m[2], 0)
+                if depth < 0:
+                    break
+                names += [m[1]] if m[1] and not depth else []
+            self.assertGreater(len(names), 250)
+            self.assertEqual([x for x, n in collections.Counter(names).items() if n > 1], [])
         link = "id: 'version', title: t('news'), target: '_blank', rel: 'noopener', href: 'https://github.com/"  # opens in the browser
         self.assertEqual(text.count(link), 1)
         a, b = text.index('- the internet\n'), text.index('const history = ')  # only when somebody turns it on, and only by way of the server
@@ -478,7 +488,10 @@ class Page(unittest.TestCase):
             docx='''Fammi un documento Word sulla fotosintesi|scrivi una relazione in word sul riscaldamento globale|riassumi il pdf in word
                 trasforma questo pdf in un file word|convertilo in docx|Write a report about whales as a Word document|make me a word file with a letter to my landlord
                 esporta in word|in word per favore|mettilo in un documento word|Crea un .docx con il mio curriculum|Crée un document Word sur les abeilles
-                Erstelle ein Word-Dokument über Bienen|Haz un documento de Word sobre las abejas''',
+                Erstelle ein Word-Dokument über Bienen|Haz un documento de Word sobre las abejas
+                genera un documento sulla seconda guerra mondiale con tutti i dettagli|Scrivi un documento sulla storia di Roma|crea un bel documento, lungo e discorsivo, sulla pizza
+                write a document about whales|Write me a long, detailed document on the French Revolution|Vorrei un documento completo sulle balene|Mi puoi fare un documento sui vulcani?
+                Rédige un document sur les abeilles|Schreib mir ein Dokument über Bienen''',
             xlsx='''crea un file excel con le spese di casa|fammi un foglio di calcolo per il budget|make an Excel spreadsheet of my workouts|Mettimi questi dati in excel
                 genera una tabella excel con i verbi irregolari|create an xlsx with ten planets|voglio un excel con le calorie
                 puoi farmi un foglio Excel con le entrate?|can you put this into Excel?|fammi un programma di allenamento in excel''',
@@ -495,12 +508,55 @@ class Page(unittest.TestCase):
                 make questions from this pdf|what is a pdf?|Traduci il documento word|correggi gli errori nel documento word|scrivi una poesia sul mare
                 fammi 5 domande sulle slide|write a word problem about trains|read the csv and tell me the total|calcola la media dal csv|explain the slides
                 scrivi in poche parole|fai un riassunto delle slide della lezione|Create a story about a man who works with Excel files
-                Che differenza c'è tra word e pdf?''')
+                Che differenza c'è tra word e pdf?|traduci questo documento|cosa dice il documento?|scrivi un commento al documento|how do I write a document?|come si scrive un documento?
+                Mi serve un documento d'identità per viaggiare|Mi serve un documento per entrare in Francia?|fammi un riassunto del documento|fammi cinque domande su un documento storico''')
         kinds = {k: [s.strip() for line in v.split('\n') for s in line.split('|')] for k, v in kinds.items()}
         out = iter(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(wished)));", [s for v in kinds.values() for s in v], True))
         for kind, sentences in kinds.items():
             for s in sentences:
                 with self.subTest(s): self.assertEqual(next(out), None if kind == 'none' else kind)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_files_to_change(self):
+        """What somebody says about a file that was made here gives the whole file anew. A question about it does not."""
+        changes = ['e troppo a punti dev essere proprio discorsivo e completo come un vero e proprio libro di testo', 'Aggiungi un capitolo sulla Resistenza', 'Rendilo più lungo', 'too short, make it longer', 'Puoi togliere la tabella?',
+                   'add a section about whales', 'manca la conclusione', 'riscrivilo in inglese', 'The second chapter should be simpler']
+        others = ['Chi era Churchill?', 'Grazie!', 'Perché la guerra è finita nel 1945?', 'What does the second chapter say?', 'ok', 'Quanto fa 3 per 4?', 'Come si aggiunge una tabella in Word?']
+        script = """
+          engine = {settings: {context: 32768}, model: {file: 'a'}};
+          {
+          const data = JSON.parse(require('fs').readFileSync(0)), x = fresh();
+          put(x, 0, 'user', question(x, 0, 'Scrivi un documento sulla guerra', []));
+          const own = x.nodes[1].make, n = put(x, 1, 'assistant', {text: '# La guerra'}), plain = fresh();
+          put(plain, 0, 'user', {text: 'Ciao'}), put(plain, 1, 'assistant', {text: 'Ciao!'});
+          console.log(JSON.stringify([own, data.map(s => question(x, n.id, s, [])).map(q => [q.make || null, /Write all of it anew/.test(q.order || '')]), data.map(s => question(plain, 2, s, []).make || null), question(x, n.id, 'Ora fammi una presentazione', []).make]));
+          }"""
+        own, after, plain, slides = self.run_script(script, changes + others, True)
+        self.assertEqual([own, slides], ['docx', 'pptx'])
+        self.assertEqual(after, [['docx', True]] * len(changes) + [[None, False]] * len(others))
+        self.assertEqual(plain, [None] * len(changes + others))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_formulas_of_a_table(self):
+        """The preview of a table shows what its formulas give, and the file has it, too."""
+        rows = [['Voce', 'Numero', 'Prezzo', 'Totale'], ['Pane', 2, '1.50', '=B2*C2'], ['Latte', 3, '1.20', '=B3*C3'], ['Uova', 1, '€ 2.80', '=B4*C4'], ['Totale', '=SOMMA(B2:B4)', '20%', '=SUM(D2:D4)']]
+        given = {'=D5*C5': 1.88, '=SE(D5>5;"caro";"ok")': 'caro', '=IF(B2=0,0,C2/B2)': .75, '=B2*0,5': 1, '=MEDIA(B2:B4)': 2, '=MAX(C2:C4)-MIN(C2:C4)': 1.6, '=ROUND(D5/3,2)': 3.13, '=SUMIF(A2:A4,"pane",D2:D4)': 3, '=COUNTIF(B2:B4,">1")': 2, '=-2^2': 4,
+                 '=(1+2)*3-4/2&"x"': '7x', "=SUM('Altro foglio'!A1:A3)*2": 13, '=10%*50': 5, '=IFERROR(1/0,"no")': 'no', '=IF(AND(B2=2,C2>1),"yes","no")': 'yes', '=COUNTA(A1:A9)': 5, '=SUM(B2:B4,10,B2)': 18, '=1/0': None,
+                 '=LOOKUP(A1)': 'unknown', '=SUM(': 'unknown', '=F1': 'circle', '=SUM(E1:F40)': 'circle', '=B2 C2': 'unknown', '=Other!A1': 'unknown'}
+        sheets = [['Spesa', rows], ['Altro foglio', [[1], [2], [3.5]]]]
+        for i, formula in enumerate(given): sheets.append([f'S{i}', [[0, 0, 0, 0, 0, formula]]])
+        script = """
+          {
+          const sheets = JSON.parse(require('fs').readFileSync(0)), given = sheets.splice(2), out = [];
+          for (const [, [r]] of given) {
+            const all = [[sheets[0][0], sheets[0][1].map((x, i) => i ? x : [...x, '', r[5]])], sheets[1]], value = reckon(cleared(all));
+            try { out.push(value(0, 0, 5)); } catch (e) { out.push(e.message); }
+          }
+          console.log(JSON.stringify(out));
+          }"""
+        out = self.run_script(script, sheets, True)
+        for (formula, want), got in zip(given.items(), out):
+            with self.subTest(formula): self.assertAlmostEqual(got, want, 9) if isinstance(want, float) else self.assertEqual(got, want)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_archives(self):
@@ -712,6 +768,33 @@ class Page(unittest.TestCase):
                 self.assertTrue(whole.startswith(s.strip()), (source[:i], s))
             late = max(i - max(j for j in range(i + 1) if shown[j] != shown[j - 1] or not j) for i in range(len(shown)))
             self.assertLess(late, 32)  # letters that nobody sees yet
+
+    def test_a_text_that_grows(self):
+        """While an answer is written, only what changes is made again. In the end it is the same as if it had come at once."""
+        rng = random.Random(4)
+        word = lambda: rng.choice('guerra pace **storia** `x_1` *città* governo $x^2$ alleanza [a](https://b.c/d) 1945 ~~no~~'.split())
+        said = lambda n: ' '.join(word() for _ in range(n)) + '.'
+        parts = [lambda: '## ' + said(3), lambda: said(40), lambda: '- ' + said(5) + '\n- ' + said(4) + '\n  - ' + said(3) + '\n\n  ' + said(5) + '\n- ' + said(2), lambda: '1. ' + said(4) + '\n2. ' + said(3),
+                 lambda: '| a | b |\n|---|---:|\n' + '\n'.join(f'| {said(2)} | {rng.random():.2f} |' for _ in range(5)), lambda: '```python\n' + '\n'.join(f'def f{i}(x):  # {i}\n    return "a" * {i}' for i in range(rng.choice([2, 150]))) + '\n```',
+                 lambda: '> ' + said(9) + '\n> - ' + said(3), lambda: '$$\n\\frac{a}{b}\n$$', lambda: '---', lambda: '```run\nprint(1)\n```', lambda: 'a:\n```\nplain\n```\nb', lambda: '- x\n  ```js\n  let a = 1;\n  ```\n- y']
+        texts = ['\n\n'.join(rng.choice(parts)() for _ in range(14)) for _ in range(12)] + ['```html\n<html><body>a</body></html>', 'a\n\n```js\nconst a = `b', '| a | b |\n|---|---|\n| 1 |', '- a\n\n\n\n- b']
+        script = """
+          Object.assign(Node.prototype, {
+            append(...x) { for (const e of x) (e instanceof Node && (e.box = this), this.children.push(e)); }, remove() { this.box.children.splice(this.box.children.indexOf(this), 1); },
+            replaceWith(e) { this.box.children[this.box.children.indexOf(this)] = e; e.box = this.box; }, replaceChildren(...x) { this.children = []; this.append(...x); }});
+          Object.defineProperty(Node.prototype, 'lastChild', {get() { return this.children.at(-1); }});
+          let seed = 1;
+          const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, made = [];
+          for (const text of JSON.parse(require('fs').readFileSync(0))) for (const most of [9, 200]) {
+            const box = new Node('div'), whole = new Node('div'), first = new Node('div');
+            for (let k = 0; k < text.length;) render(box, text.slice(0, k += 1 + Math.floor(random() * most)), true);
+            const early = box.children[0];
+            render(box, text);
+            render(whole, text);
+            made.push([show(box) === show(whole), box.children.length === whole.children.length, text.length < 900 || early === box.children[0]]);
+          }
+          console.log(JSON.stringify(made));"""
+        self.assertEqual(self.run_script(script, texts), [[True, True, True]] * 2 * len(texts))
 
     def test_text(self):
         out = self.run_script(END, [c for c, _ in CASES])
