@@ -9,6 +9,7 @@ format with a message.
   that their makers have published, which guesses several tokens at once ([how it works](docs/scout.md)). Their weight files are still to be made. [How to make them](large/README.md).
 * **A window gives memory back.** Layers that see only the last tokens forget the others: half of the layers of gpt-oss, also in a GGUF file, three quarters of those of Muse Glimmer. It holds for conversations in memory, not yet for those in temporary files.
 * **The compressor harms no kind of text more than another**, if the sample texts say of which kind they are ([large/README.md](large/README.md)).
+* Repaired: before the first download the page did not say how much room is free on the disk.
 
 ## 4.0.0
 
