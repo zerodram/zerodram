@@ -112,6 +112,7 @@ button.file:hover { border-color: var(--dim); }
 .problem { color: var(--bad); font-size: 14px; margin: 6px 0; }
 .wait { display: grid; gap: 7px; max-width: 320px; padding: 10px 0; }
 .track { height: 4px; border-radius: 2px; background: var(--cell); overflow: hidden; }
+.chapters { display: flex; gap: 3px; } .chapters .track { flex: 1; } .wait.wide { max-width: none; }
 .track i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 .track.busy i { width: 34%; animation: slide 1.3s ease-in-out infinite alternate; }
 /* the logo at work: its cells shrink to dots, make a quarter turn and open again */
@@ -485,7 +486,7 @@ const WORDS = {
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
     code: 'Run programs: the model calculates instead of guessing. By itself only for tables and charts', programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
-    saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
+    saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', plan: 'Making a plan', chapter: 'Chapters done: {0} of {1}. Writing: {2}', together: 'Chapters done: {0} of {1}. Writing at the same time: {2}', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
   it: {
     chats: 'Conversazioni', new: 'Nuova chat', find: 'Cerca nelle chat', today: 'Oggi', week: 'Ultimi 7 giorni', older: 'Prima', rename: 'Rinomina',
@@ -575,7 +576,7 @@ const WORDS = {
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
     code: 'Esegue programmi: il modello calcola invece di tirare a indovinare. Da solo soltanto per tabelle e grafici', programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
-    saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
+    saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', plan: 'Preparo la scaletta', chapter: 'Capitoli pronti: {0} di {1}. Scrivo: {2}', together: 'Capitoli pronti: {0} di {1}. Scrivo insieme: {2}', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
 };
 const LANG = navigator.language.slice(0, 2) in WORDS ? navigator.language.slice(0, 2) : 'en';
@@ -1587,8 +1588,13 @@ const stretch = (list, most) => { // the first ones, together at most so many to
 };
 const question = (x, up, text, own, parts) => {
   const last = text && path(x, up).findLast(o => o.role === 'user' && !o.hidden), again = !own.length && last && !wished(text) && changes(text) && (last.make || last.wants), kind = wished(text) || again || null; // again: a file that was made here shall be another one
-  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en'), again); // wants: a table that the program itself makes
-  return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
+  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, long = engine?.model && !code && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en'), again); // wants: a table that the program itself makes
+  return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
+};
+const extended = (x, up, text, make, again) => { // see volume(). A long document that shall be different stays one
+  if (make ? !/docx|pdf|md/.test(make) : !WRITTEN.test(text) || HOW.test(text) || /\?\s*$/.test(text) && !BEGS.test(text)) return null;
+  const all = volume(text), had = again && path(x, up).findLast(o => o.role === 'assistant')?.text.split(/\s+/).length || 0;
+  return had > 1500 || all && again ? {words: Math.max(all?.words || 0, Math.round(had * (LONGER.test(text) ? 1.6 : TERSE.test(text) ? .6 : 1))), chapters: 0, ...all, again: true} : all;
 };
 const asked = (x, up, text, own, parts) => ({text, ...(own.length && {files: own}), ...(parts?.length && {parts}), ...((own.length || rest(x, up).brief || books(x, up).length) && {seek: true}), ...(settings.web && text && !engine?.fixed && {web: true})}); // a message of the user
 const old = (x, up) => { // the messages that the model does not see any more, and which passages of them it has got back
@@ -2450,14 +2456,31 @@ function wished(text) {
     if (ORDER.test(clause) && clause.length - clause.search(ORDER) < 90 && !(/\b(?:il|lo|la|l['’]|i|gli|le|the)\s*$/i.test(lead) && clause.length - clause.search(ORDER) > 28)) return kind;
     if (!clause.trim() && !after.trim() || noun && !clause.replace(/\W/g, '')) return kind; // nothing but its name
   }
-  return WRITING.test(text) && (!/\?\s*$/.test(text) || BEGS.test(text)) ? 'docx' : null; // a document of whatever kind
+  return (WRITING.test(text) || AUTHORS.test(text)) && (!/\?\s*$/.test(text) || BEGS.test(text)) ? 'docx' : null; // a document of whatever kind, a book
 }
+const COMPOSE = '(?:fa(?:i|mmi|cci|rmi|r|re)|cre\\w*|scriv\\w*|prepar\\w*|gener\\w*|produ[cr]\\w*|elabor\\w*|redig\\w*|compon\\w*|realizz\\w*|make|write|create|prepare|generate|produce|draft|compose|erstell\\w*|schreib\\w*|écri\\w*|rédig\\w*|escrib\\w*|escrev\\w*)';
 const WRITING = new RegExp(`(?:^|[^\\p{L}])(?:fa(?:i|mmi|cci|r|re|rmi|rci|temi)?|cre\\w*|scriv\\w*|prepar\\w*|gener\\w*|produ[cr]\\w*|elabor\\w*|redig\\w*|compon\\w*|realizz\\w*|stil[ai]\\w*|dammi|darmi|vog(?:lio|liamo)|vorrei|serve|bisogno di|make|write|create|prepare|generate|produce|draft|compose|give|need|want|erstell\\w*|schreib\\w*|mach\\w*|fais|faire|cré\\w*|écri\\w*|rédig\\w*|haz\\w*|escrib\\w*|escrev\\w*|faça|quero|quiero)(?:[ ,]+(?:me|mi|us|ci|please|per favore|anche|ora|adesso|subito|pure|now|also|just|bitte|mir|moi))*\\s+(?:un|uno|a|an|one|ein|une|um)\\s+(?:(?:bel(?:lo)?|nuovo|breve|corto|lungo|lunghissimo|completo|dettagliato|semplice|piccolo|grande|vero|unico|formale|professionale|approfondito|discorsivo|proprio|new|short|long|detailed|complete|simple|full|nice|good|proper|formal|professional|comprehensive|very|neues|kurzes|langes|nouveau|court|nuevo|largo|corto|novo|e|ed|and|und|et|y)[ ,]+){0,5}(?:documento|document|dokument)(?!\\p{L}|\\s+(?:d['’]? ?i(?:dentità|dentity)|di (?:identità|riconoscimento|viaggio|trasporto)|fiscale|valido))`, 'iu');
 const BEGS = /^\W*(?:(?:e|ma|ok\w*|and|but|so|ciao|hi|hello),? )?(?:(?:mi|ci|me l[oaie]|l[oaie]) )?(?:puoi|potresti|riesci|fai|faresti|scrivi|prepari|crei|aggiungi|togli|metti|can|could|would|will|please|per favore)/i; // a question that asks for something to be done
 const CHANGES = /(?:^|[^\p{L}])(?:tropp[oaie]|rend(?:i|ilo|ila|erlo|erla)|rif(?:ai|allo|alla|are|arlo|arla)|riscriv\w*|aggiung\w*|togli\w*|rimuov\w*|elimina\w*|cambia\w*|modific\w*|corregg\w*|sistemal[oa]|miglior\w*|allung\w*|accorci\w*|ampli[ao]\w*|approfondi\w*|espand\w*|svilupp\w*|sostituisc\w*|inserisc\w*|traduci\w*|manca(?:no)?|dev(?:e|ono|['’ ]?ess)\w*|dovrebbe\w*|(?:più|piu|meno) (?:lung|cort|brev|dettagliat|complet|discorsiv|formal|semplic|chiar|approfondit|schematic|sintetic|element|tecnic|ricc)\w*|too (?:long|short|many|much|few|formal|simple)|make (?:it|the)|rewrite|redo|add|remove|delete|change|replace|fix|improve|expand|extend|shorten|longer|shorter|translate|should (?:be|have)|must (?:be|have)|needs? (?:to|more|less)|missing|(?:more|less) (?:detail|formal|simple|complete)\w*)(?!\p{L})/iu;
 const changes = text => text.length < 1500 && CHANGES.test(text) && !HOW.test(text) && (!/\?\s*$/.test(text) || BEGS.test(text)); // to what has been written, no question about it
 const MADE = 'The program here makes {0} of your answer, and the user gets it with one click. So write nothing but {1}. No words to the user before or after it.', AS = 'the document itself, complete, in Markdown: its title with #, its sections with ##, and lists, tables or formulas where they help. It can be as long as it needs to be, nothing limits your answer';
 const AGAIN = 'This is about the file that you have made. Write all of it anew, from its title to its end, with what the user wants to be different, and leave nothing out.';
+// A long text gets chapters, see compiled(). About how many words shall it have, and how many of them? null: it is no long one.
+const TALLY = {tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, dodici: 12, quindici: 15, venti: 20, trenta: 30, quaranta: 40, cinquanta: 50, cento: 100, mille: 1000, duemila: 2000, tremila: 3000, cinquemila: 5000, diecimila: 10000,
+  three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, thousand: 1000};
+const tallied = (text, unit) => Math.max(0, ...[...text.matchAll(new RegExp(`(?:^|[^\\p{L}\\d.,])(\\d{1,3}(?:[.,' ]\\d{3})+|\\d{1,6}|\\p{L}+)\\s+(?:${unit})(?!\\p{L})`, 'giu'))].map(([, n]) => /\d/.test(n) ? +n.replace(/\D/g, '') : TALLY[n.toLowerCase()] || 0));
+const TOMES = /(?:^|[^\p{L}])(?:un['’ ]|uno |una |a |an |one |the whole |eine? |une? |uma? )\s*(?:(?:ver[oa]|propri[oa]|e|ed|bel|bell[oa]|nuov[oa]|piccol[oa]|lung[oa]|complet[oa]|inter[oa]|grande|real|proper|whole|long|complete|full|new|good|nice|small|little|and|kleines|petit|pequeño)\s+){0,4}(?:libro|manuale|dispensa|tesi|tesina|trattato|monografia|enciclopedia|guida completa|e-?book|(?:text|hand|guide)?book|manual|complete guide|thesis|dissertation|monograph|treatise|(?:lehr|hand)?buch|livre|manuel|thèse|livro|tese|tesis)(?!\p{L})/iu;
+const AUTHORS = new RegExp(`(?:^|[^\\p{L}])${COMPOSE}(?:[ ,]+(?:me|mi|us|ci|please|per favore|anche|ora|adesso|subito|pure|now|also|just|for me))*(?=${TOMES.source})(?![^.?!]*(?:da leggere|consigli|to read|recommend))`, 'iu');
+const VAST = /(?:^|[^\p{L}])(?:lunghissim[oaie]|molto lung[oaie]|(?:il|la) più lung[oa] possibile|(?:molto|estremamente|super) (?:dettagliat|complet|approfondit)[oaie]|dettagliatissim[oaie]|completissim[oaie]|esaustiv[oaie]|approfondit[oaie]|(?:complet|dettagliat)[oaie],? (?:e|ed) (?:complet|dettagliat|approfondit|discorsiv)[oaie]|very (?:long|detailed)|as long as possible|in[- ]depth|exhaustive|comprehensive|sehr (?:lang|ausführlich)\w*|très (?:long|détaillé|complet)|muy (?:largo|detallado|completo)|muito (?:longo|detalhado|completo))(?!\p{L})/iu;
+const TERSE = /(?:^|[^\p{L}])(?:brev[ei]|brevissim[oaie]|cort[oaie]|sintetic[oaie]|riassunt\p{L}*|riassum\p{L}*|schem[ai]|short|brief|concise|summar\p{L}*|outline)(?!\p{L})/iu;
+const TALE = /(?:^|[^\p{L}])(?:romanz[oi]|raccont[oi]|fiab[ae]|favol[ae]|novell[ae]|sceneggiatur[ae]|copione|(?:una|a) (?:storia|story) (?:d['’]amore|fantas\p{L}+|horror|giall\p{L}+|inventat\p{L}+|per bambini|about|for (?:children|kids))|novels?|short stor(?:y|ies)|fairy tales?|screenplay)(?!\p{L})/iu; // there every chapter has to know what has happened before
+const WRITTEN = new RegExp(`(?:^|[^\\p{L}])${COMPOSE}[^.?!\\n]{0,60}(?:articol[oi]|saggio|saggi|tem[ai]|relazion[ei]|romanz[oi]|raccont[oi]|guid[ae]|test[oi]|stori[ae]|ricerca|approfondiment[oi]|parole|essays?|articles?|reports?|novels?|story|stories|guides?|texts?|papers?|words|aufsatz|artikel|bericht|text|wörtern?|rapport|texte|mots|ensayo|artículo|informe|palabras|ensaio|artigo|relatório|palavras)(?!\\p{L})`, 'iu'); // a text for the chat
+const LONGER = /(?:^|[^\p{L}])(?:più (?:lung|estes|ampi|dettagliat|complet|approfondit)[oaie]|allung\p{L}*|ampli\p{L}*|espand\p{L}*|approfond\p{L}*|longer|expand|extend|more detail\p{L}*|länger|ausführlicher|plus long|más largo|mais longo)(?!\p{L})/iu;
+const volume = text => {
+  const chapters = tallied(text, 'capitol[oi]|chapters?|kapiteln?|chapitres?|cap[ií]tulos?'), words = tallied(text, 'parole|words|wörtern?|mots|palabras|palavras') || 400 * tallied(text, 'pagin[ae]|facciat[ae]|pages?|seiten?|p[áa]ginas?');
+  const all = words || 700 * chapters || (TERSE.test(text) || text.search(LENGTH) >= 0 ? 0 : TOMES.test(text) ? /tesina|dispensa|guid[ae]/i.test(TOMES.exec(text)[0]) ? 4500 : 8000 : VAST.test(text) ? 4500 : 0);
+  return all < 1500 ? null : {words: all, chapters: Math.max(3, Math.min(60, chapters || Math.round(all / 750))), fixed: chapters > 2, ...(TALE.test(text) && {tale: true})};
+};
 const ORDERS = {
   docx: ['a Word document', AS], pdf: ['a PDF', AS], md: ['a Markdown file', AS], txt: ['a text file', 'the text itself, without marks'],
   xlsx: ['an Excel file', 'its tables in Markdown, each below a heading with ## that names the sheet. The first row holds the names of the columns. Where something is calculated, write a formula like =SUM(B2:B9): the first row below the names is row 2'],
@@ -3216,6 +3239,133 @@ async function clear(x, up, me, n) { // before an answer
   me.clears = false;
 }
 
+// A long document is written in several places at once: first a plan, then its chapters, some of them at the same time. A pass of the engine gives the
+// next word of every one of them, for little more than it costs for a single one. All know the plan, so none tells what belongs to another, and none
+// gets too short because there is so much still to come. What can be read is the beginning up to the first chapter that is not finished.
+const ABREAST = 4; // so many
+const planned = (s, b) => { // title and chapters: {name, about}, and with its text if that stays as it is
+  const line = l => l.trim().replace(/^(?:[-*•]\s+|#{1,6}\s*|\d{1,2}[.)]\s+)+/, '').replace(/\*\*|__/g, '').trim(), cut = l => l.replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+  const all = s.replace(/^```.*$/gm, '').split('\n').map(line).filter(l => l && !/^[\s|:-]+$/.test(l)), from = all.findIndex(l => l.includes('|')), at = Math.max(from, 1);
+  const own = l => l.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), old = new Map((b.old || []).map(([name, text]) => [own(name), text]));
+  b.name = cut(all[at - 1] || '')[0].replace(/^(?:titolo|title|titel|titre|título)\s*:\s*/i, '') || b.name;
+  b.parts = all.slice(at).map(cut).filter(([name, about]) => name && about).slice(0, 60).map(([name, about]) => {
+    const text = /^["'“«]?same\b/i.test(about) && old.get(own(name));
+    return {name: name.replace(/^(?:capitolo|chapter|kapitel|chapitre|cap[ií]tulo)\s+(?:\d+|[ivxl]+)\s*[:.–—-]\s*/i, ''), about: text ? '' : about, text: text || '', ...(text && {done: true})};
+  });
+  return b.parts.length;
+};
+const chaptersof = text => { // [name, text] of all that a document has
+  const out = [];
+  let fence = false;
+  for (const l of text.split('\n')) {
+    if (/^ *(```|~~~)/.test(l)) fence = !fence;
+    const m = !fence && /^##? +(.*?) *#*$/.exec(l);
+    m ? out.push([m[1], '']) : out.length && (out.at(-1)[1] += l + '\n');
+  }
+  return out;
+};
+const chaptered = (p, open) => { // its text without its title, which is there already
+  const own = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), s = p.text.trimStart(), end = s.indexOf('\n'), first = end < 0 ? s : s.slice(0, end);
+  const title = /^#{1,6}(?:\s|$)/.test(first) || own(first) === own(p.name) || open && end < 0 && own(p.name).startsWith(own(first));
+  return (title ? end < 0 ? '' : s.slice(end) : s).trim().replace(/^#{1,2}(?= )/gm, '###');
+};
+const joined = b => { // the document as far as it can be read
+  const out = ['# ' + b.name];
+  for (const p of b.parts) {
+    const text = chaptered(p, !p.done);
+    if (text || p.done) out.push('## ' + p.name, text);
+    if (!p.done) break;
+  }
+  return out.filter(Boolean).join('\n\n');
+};
+const PLAN = 'This will be a long document{0}. First make only the plan for it, in the language of the user: in the first line its title, then {1} chapters in the order in which they follow, each on a line of its own:\n\ntitle of the chapter | what it tells, in 15 to 30 words, with the {2} that belong to it and to no other chapter\n\nNo numbers, no other words.';
+const REPLAN = 'The user wants the document above to be different. First make only the plan of the new one, in its language: in the first line its title, then all of its chapters in the order in which they follow, each on a line of its own:\n\ntitle of the chapter | what it tells, in 15 to 30 words, and what has to change in it\n\nIf nothing at all changes in a chapter, write only the word same behind its title. No numbers, no other words.';
+const CHAPTER = {
+  first: 'It becomes a long document, "{0}", in Markdown, and {1}. This is its plan:\n\n{2}\n\n',
+  task: 'Write only the chapter "{0}" now. Its title is there already, so begin with its text: {1} words in whole paragraphs, one behind the other, as in a good textbook, with reasons, examples and numbers. A list, a table, a formula or a program only where nothing else would do. {2} What belongs to another chapter is told there, so here it gets half a sentence at most. No words to the user, and no summary at the end.',
+  tale: 'Write only the chapter "{0}" now. Its title is there already, so begin with its text: {1} words, as in a good novel, with scenes, dialogues and details. It has to fit everything that has happened before. No words to the user, and no summary.',
+  opens: 'This is the first chapter: it opens the document.', goes: 'The readers come from the chapter before it, so begin in the middle of things, without an introduction to the whole subject.', closes: 'This is the last chapter: it closes the document.',
+};
+async function compiled(x, up, n, me, way, stop) { // false: no plan has come of it
+  const {long} = up, before = history(x, up.id), own = before.pop() && filed(up) + up.text, fill = (s, ...v) => s.replace(/\{(\d)\}/g, (_, i) => v[i]), start = performance.now(), use = {completion_tokens: 0, total_tokens: 0, first_ms: 0, total_ms: 0};
+  const b = n.book ||= {...long, name: x.title || t('file'), parts: [], ...(long.again && {old: chaptersof(path(x, up.up).findLast(o => o.role === 'assistant')?.text || '')})};
+  const task = engine.model.thoughts === 'choice' ? {reasoning_effort: 'none', reread: false} : {}, quit = new AbortController(), end = () => quit.abort(stop.reason);
+  stop.addEventListener('abort', end);
+  if (stop.aborted) end();
+  const write = async (messages, had, most, seed, more) => { // more: gets every piece. Returns why it has ended
+    let end;
+    const r = await call('/v1/chat/completions', {...way, ...task, ...(way.seed !== undefined && {seed: way.seed + seed}), messages: [...before, ...messages, ...(had ? [{role: 'assistant', content: had}] : [])], continue_final_message: !!had, max_tokens: most, stream: true, stream_options: {include_usage: true}}, quit.signal);
+    for await (const j of events(r)) {
+      if (j.choices?.[0]?.delta?.content) more(j.choices[0].delta.content);
+      end = j.choices?.[0]?.finish_reason || end;
+      if (!j.usage) continue;
+      use.completion_tokens += j.usage.completion_tokens;
+      use.total_tokens = Math.max(use.total_tokens, j.usage.total_tokens);
+      use.first_ms ||= j.zerodram?.first_ms || 1;
+    }
+    return end;
+  };
+  me.book = b;
+  try {
+    if (!b.parts.length) {
+      const k = long.chapters || Math.max(3, Math.round(long.words / 750)), many = long.fixed ? `${k}` : `${Math.max(3, Math.round(.8 * k))} to ${Math.round(1.2 * k)}`;
+      let text = '';
+      await write([{role: 'user', content: `${own}\n\n(${long.again ? REPLAN : fill(PLAN, ` of about ${long.words} words`, many, long.tale ? 'events, places and persons' : 'facts, names and questions')})`}], '', 200 + 90 * Math.max(k, b.old?.length || 0), 0, s => {
+        text += s;
+        me.plan = text.split('\n').length - 1; // so many chapters are there
+        paint(n);
+      });
+      if (planned(text, b) < 3) {
+        delete n.book;
+        delete me.book;
+        return false;
+      }
+    }
+    const all = b.parts, each = b.words / all.length, some = v => Math.max(50, Math.round(v / 50) * 50), size = `${some(.8 * each)} to ${some(1.2 * each)}`, list = all.map(p => `## ${p.name}${p.about && '\n' + p.about}`).join('\n');
+    const plan = `${own}\n\n(${long.again ? 'The document above shall be different. ' : ''}${fill(CHAPTER.first, b.name, b.tale ? 'you write one chapter after the other' : 'several authors write its chapters at the same time', list)}`;
+    const said = i => fill(b.tale ? CHAPTER.tale : CHAPTER.task, all[i].name, size, i ? i === all.length - 1 ? CHAPTER.closes : CHAPTER.goes : CHAPTER.opens);
+    const upto = i => { // what comes before a chapter
+      if (!b.tale) return [{role: 'user', content: `${plan}${said(i)})`}];
+      let room = .5 * engine.settings.context, from = i;
+      while (from && (room -= tokens(all[from - 1].text)) > 0) from--; // of a very long story only the last chapters. The plan has the rest
+      return [{role: 'user', content: `${plan}${said(from)})`}, ...all.slice(from, i).flatMap((p, k) => [{role: 'assistant', content: p.text}, {role: 'user', content: said(from + k + 1)}])];
+    };
+    const open = all.map((p, i) => i).filter(i => !all[i].done), grown = () => {
+      n.text = joined(b);
+      paint(n);
+    };
+    let begun;
+    const first = new Promise(done => begun = done), author = async () => {
+      for (let i; (i = open.shift()) !== undefined;) {
+        const p = all[i];
+        p.now = true;
+        const end = await write(upto(i), p.text, Math.round(4 * each + 300), i + 1, s => {
+          p.text += s;
+          begun();
+          grown();
+        });
+        if (end === 'length') p.text = p.text.replace(/(^|[.!?:»”"])[^.!?:»”"]*$/, '$1'); // not in the middle of a sentence
+        delete p.now;
+        p.done = true;
+        grown();
+      }
+    };
+    grown();
+    const one = author();
+    one.catch(() => {}).then(begun);
+    await first; // it has read the plan, so the others need not
+    await Promise.all([one, ...Array.from({length: b.tale ? 0 : Math.min(ABREAST, (engine.settings.sessions || 8) - 1) - 1}, author)]);
+    delete n.book;
+    return true;
+  } finally {
+    quit.abort(); // if one of them fails, the others end, too
+    stop.removeEventListener('abort', end);
+    b.parts.forEach(p => delete p.now);
+    use.total_ms = performance.now() - start;
+    if (use.completion_tokens) n.use = use;
+  }
+}
+
 async function answer(x, up, first, more) { // more: this answer goes on. up.must: it begins with a program
   const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file, ...(up.must && {text: '```run\n'})}), stop = new AbortController(), at = {begun: null};
   const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), from: extent(n), seen: extent(n), seeks: !up.seek ? '' : up.look || eyes() && depicts(up.text) && books(x, up.id).some(f => originals.has(f)) ? 'looking' : 'search'};
@@ -3242,10 +3392,14 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     await catchUp(JSON.stringify(history(x, up.id)), me, n);
     const own = new AbortController();
     stop.signal.addEventListener('abort', () => own.abort());
+    const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), ...seed, ...effort(up)};
+    if (n.book || up.long && !n.text) {
+      const done = compiled(x, up, n, me, way, stop.signal);
+      if (await done) return delete me.book;
+    }
     const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
       messages: [...history(x, up.id), ...(n.text ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!n.text,
-      stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: chance(x, up.id), top_p: settings.top_p,
-      top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: settings.deep ? THOUGHTS.deep : THOUGHTS.brief, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), ...seed, ...effort(up),
+      stream: true, stream_options: {include_usage: true, include_progress: true}, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), ...way,
     }, own.signal));
     for await (const j of events(r)) {
       const delta = j.choices?.[0]?.delta;
@@ -3520,6 +3674,16 @@ const chain = (x, n) => { // all of an answer that was written bit by bit
   for (let up; n.role !== 'user' && (up = x.nodes[out[0].up])?.hidden;) out.unshift(x.nodes[up.up]);
   return out;
 };
+const staff = me => { // a bar for every chapter: those that are written at the same time grow at the same time
+  const line = h('span'), bars = h('div', {class: 'chapters'}), box = h('div', {class: 'wait wide small', role: 'status'}, line, bars);
+  const update = () => {
+    const {parts, words} = me.book, now = parts.filter(p => p.now);
+    line.textContent = parts.length ? t(now.length > 1 ? 'together' : 'chapter', number(parts.filter(p => p.done).length), number(parts.length), now.map(p => p.name).join(' · ')) : t('plan') + '…';
+    if (bars.children.length !== parts.length) bars.replaceChildren(...parts.map(p => h('div', {class: 'track', title: p.name}, h('i'))));
+    parts.forEach((p, i) => bars.children[i].firstChild.style.width = (p.done ? 100 : Math.min(95, 100 * p.text.split(/\s+/).length * parts.length / words)) + '%');
+  };
+  return {box, update};
+};
 function message(x, n) {
   const up = x.nodes[n.up], head = up?.hidden && !up.portion ? chain(x, n)[0] : n, all = versions(x, head), place = all.indexOf(head), go = i => () => { // head: where an answer with programs begins
     x.at = last(x, all[i]);
@@ -3540,7 +3704,7 @@ function message(x, n) {
   const work = h('span', {class: 'busy small', role: 'status'}, spin(), h('span')), speak = tool('voice', t('aloud'), () => aloud(body, speak));
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
   const form = up && asker(x, n)?.make; // the kind of file that this answer is
-  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, sign = '';
+  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, crew = null, sign = '';
   const paged = (text, end) => {
     if (!sheet) {
       body.replaceWith(sheet = h('figure', {class: 'exhibit paged'}));
@@ -3582,6 +3746,11 @@ function message(x, n) {
     const text = unfenced(me ? n.text.slice(0, size) : n.text, form);
     render(body, text, !!me);
     if (form && me && now === 'text' && (sheet || /^(#{1,3} \S.*|\|.*\|.*)\n/m.test(text) && !text.includes('```run'))) paged(text, 0);
+    if (me?.book) {
+      crew ||= staff(me);
+      crew.update();
+      if (!crew.box.parentNode) (sheet || body).after(crew.box);
+    } else if (crew) crew = void crew.box.remove();
     if (me && state === 'done') { // it goes on
       [warning, below].forEach(e => e?.remove());
       warning = null;
@@ -3618,7 +3787,7 @@ function message(x, n) {
         down = true;
         answer(x, x.nodes[n.up], true, n);
       }}, t(word));
-      if (note) (sheet || body).after(warning = h('p', {class: n.problem || full ? 'problem' : 'small'}, note, n.text && !full && n.id === x.at && (n.cut || n.halt) && [' ', goon('goon'), n.cut && settings.max_tokens > 0 && [' · ', goon('unlimit')]], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
+      if (note) (sheet || body).after(warning = h('p', {class: n.problem || full ? 'problem' : 'small'}, note, n.text && !full && n.id === x.at && (n.cut || n.halt || n.book) && [' ', goon('goon'), n.cut && settings.max_tokens > 0 && [' · ', goon('unlimit')]], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
       else if (n.id === x.at && !up?.task) {
         const more = figures(x, up);
         if (up?.short || more) (sheet || body).after(warning = h('p', {class: 'small'}, up.short && [t('some'), ' ', wholly(x), more && ' · '], more));
