@@ -642,7 +642,7 @@ class App(unittest.TestCase):
         # A few may be something else. Then what has been found is shown, and the answer says it.
         got = told(MISS % r'/Customer: (.+)/', 'There are 7, and a letter.', files=[b for b in bills if int(b[0][0]) % 2] + [['x.txt', 'Dear Ann, thank you.\n']] + [[f'{i}.txt', BILL.format(i, f'Client {i}', '1.00')] for i in range(10, 14)])
         self.assertEqual([len(t) for t in got['tables']], [8])
-        self.assertRegex(got['asked'][1], '(?s)Tell the user in a few words that nothing was found in x.txt\\.\n\nIf all that is needed for "Make a table')
+        self.assertRegex(got['asked'][1], '(?s)Tell the user in a few words that nothing was found in x.txt, and what is in there instead: x.txt begins with "Dear Ann, thank you[^"]*"\\.\n\nIf all that is needed for "Make a table')
         # Nor is it asked for more than two corrections.
         again = MISS % r'/Customer: (.+)/'
         got = told(again, again, again, 'There are 4.')
