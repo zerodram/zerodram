@@ -10,17 +10,22 @@ permissions:
   id-token: write # for the certificate
   attestations: write
 jobs:
-  mac:
-    runs-on: macos-26
+  mac: # the same app twice: at times there is no free Mac with an Apple chip for hours. Each has the parts for both kinds of Mac
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && clang --version && xcrun --show-sdk-version
       - run: ./app.sh dist && ditto -c -k --norsrc --noextattr --keepParent dist/ZeroDRAM.app ZeroDRAM-mac.zip
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: ZeroDRAM-mac.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: mac
+          name: ${{ matrix.os }}
           path: ZeroDRAM-mac.zip
   linux: # for systems from 2022 on
     strategy:
