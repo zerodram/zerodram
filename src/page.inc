@@ -1403,7 +1403,8 @@ function blocks(lines, more) {
       i++;
     } else if ((m = FENCE.exec(l))) {
       const [, space, marks, language] = m, body = [], end = new RegExp('^ *' + marks[0] + '{' + marks.length + ',} *$');
-      for (i++; i < lines.length && !end.test(lines[i]); i++) body.push(lines[i].slice(Math.min(space.length, lead(lines[i]))));
+      const python = language === 'run' && PYTHON.test(l);
+      for (i++; i < lines.length && !(end.test(lines[i]) && !(python && tripled(body.join('\n') + '\n'))); i++) body.push(lines[i].slice(Math.min(space.length, lead(lines[i]))));
       const open = i++ >= lines.length && more; // there is no end yet
       add(from, old => {
         let text = body.join('\n');
@@ -1741,9 +1742,10 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', photo: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
+const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: false, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', photo: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
+Object.assign(settings, {think: false, deep: false}); // nobody turns thoughts on: models went round in them. Those that always think do so briefly
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
 const TRAITS = { // how somebody wants the answers, said to the model
   short: 'Keep the answers short: the result first, then only what is needed.', deep: 'Go into depth: give reasons and examples, and say what else matters.', simple: 'Use simple words, and explain every technical term that is needed.',
@@ -1985,7 +1987,7 @@ const question = (x, up, text, own, parts) => {
     const {web, ...rest} = asked(x, up, text, own, parts);
     return {...rest, ...(web && /https?:\/\/|\b(?:cerca\w*|ricerc\w*|internet|online|informati|aggiornat\w*|search|look (?:it )?up|research|latest)\b/i.test(text.replace(/\bsit[oi] internet\b/gi, '')) && {web}), site: true, order: [(paged ? KITTED.test(before) : !toolish(text)) ? PAGE : TOOL, paged && REPAGE].filter(Boolean).join('\n\n')};
   }
-  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en'), again); // wants: a table that the program itself makes
+  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en'), again); // wants: a table that the program itself makes
   return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
 const asked = (x, up, text, own, parts) => ({text, ...(own.length && {files: own}), ...(parts?.length && {parts}), ...((own.length || rest(x, up).brief || books(x, up).length) && {seek: true}), ...(settings.web && text && !engine?.fixed && {web: true})}); // a message of the user
@@ -2043,6 +2045,7 @@ const LOOK = /\b(immagin[ei]|foto(grafi[ae])?|figur[ae]s?(?! out)|fig\.|disegn\w
 const SAME = /\b(document\w*|file|testo|pdf|libro|dispens\w+|pagine|text|book|pages)\b/i, REPLY = /\b(rispost\w+|dett\w|scritt\w|sopra|answer|above|said)\b/i;
 // Pages of a PDF as pictures, for what is drawn there. The file itself is at hand until this window is closed.
 const originals = new WeakMap(); // f -> the file as it came
+const intact = new WeakMap(), INTACT = 5e7; // f -> its bytes, for the programs in Python, see execute()
 const SHEETS = 2; // so many pages for a question
 const depicts = text => LOOK.test(text) || !!text.match(PAGES); // does it ask for them? A page with a number is meant as it is
 const scant = f => originals.has(f) && f.pages <= SHEETS && sized(f) < 300 * f.pages; // there cannot be much but drawings
@@ -2681,7 +2684,7 @@ function plot(x) { // what a model or a program has written, as it is needed, or
 
 // What an answer looks like in which file. Those that a program could be are not among them: they get another ending.
 const KINDS = {docx: 'Word', xlsx: 'Excel', pptx: 'PowerPoint', pdf: 'PDF', csv: 'CSV', md: 'Markdown', txt: 'TXT'};
-const HARMLESS = /\.(docx|xlsx|pptx|pdf|csv|tsv|txt|md|json|xml|svg|png|jpe?g|gif|webp|html?|css|js|ts|py|java|c|h|cpp|hpp|cs|go|rs|rb|php|swift|kt|sql|r|m|lua|tex|bib|srt|vtt|ics|vcf|ya?ml|toml|ini|log|geojson|gpx|kml|ipynb)$/i;
+const HARMLESS = /\.(docx|xlsx|pptx|pdf|csv|tsv|txt|md|json|xml|svg|png|jpe?g|gif|webp|bmp|ico|html?|css|js|ts|py|java|c|h|cpp|hpp|cs|go|rs|rb|php|swift|kt|sql|r|m|lua|tex|bib|srt|vtt|ics|vcf|ya?ml|toml|ini|log|geojson|gpx|kml|ipynb|zip|tar|gz|tgz|bz2|xz|lzma|sqlite|db|odt|ods|odp|rtf|epub)$/i; // archives too: what is in them runs only if somebody wants
 const filename = s => {
   s = String(s).replace(/[/\\:*?"<>|\0-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, '').slice(-90) || t('file');
   return HARMLESS.test(s) ? s : s + '.txt';
@@ -2702,6 +2705,7 @@ const separated = rows => { // CSV as the spreadsheets of this language expect i
 const marked = ([name, rows]) => (name ? `## ${name}\n\n` : '') + rows.map((r, i) => `| ${r.map(x => String(x ?? '').replace(/\|/g, '\\|').replace(/\n/g, '<br>')).join(' | ')} |${i ? '' : '\n|' + '---|'.repeat(r.length)}`).join('\n');
 async function produce(kind, content) { // content: Markdown, or what a program gives: rows, {name of a sheet: rows}, bytes
   if (content instanceof Uint8Array) return new Blob([content]);
+  if (kind === 'zip' && content && typeof content === 'object' && !Array.isArray(content)) return archive(content);
   const sheets = Array.isArray(content) ? [['', content]] : typeof content === 'object' ? Object.entries(content) : null, text = sheets ? sheets.map(marked).join('\n\n') : content;
   const found = () => sheets || (list => list.length ? list : [['', lined(text)]])(tables(text)), code = !sheets && /```(?:csv|tsv)\n([\s\S]*?)\n```/.exec(text)?.[1];
   if (kind === 'docx') return letter(text);
@@ -2815,7 +2819,7 @@ const parcel = (name, content) => h('button', {type: 'button', class: 'file made
   h('span', {class: 'grow'}, h('b', {}, name), h('span', {class: 'small'}, KINDS[ending(name)] || ending(name).toUpperCase())), icon('save'));
 // What belongs into the file: nothing of the programs, and no words around it.
 const manuscript = s => {
-  s = s.replace(RUNS, '').trim();
+  s = unrun(s).trim();
   s = /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n([\s\S]*?)\n``` *(?:\n+[^\n]{0,300})?$/.exec(s)?.[1] || s;
   const at = s.search(/^# /m);
   return at > 0 && at < 400 && !/^#|\|/m.test(s.slice(0, at)) ? s.slice(at) : s;
@@ -2832,6 +2836,10 @@ const WANTED = {docx: '(?:microsoft )?word|docx?', xlsx: '(?:microsoft )?excel|x
 const ORDER = new RegExp(MAKE.replace(')\\b[^.?!\\n]{0,30}?\\b', '|esport\\w*|salv[ae]\\w*|convert\\w*|trasform\\w*|mett\\w*|costru\\w*|realizz\\w*|compil\\w*|stil[ai]|redig\\w*|scaric\\w*|export|save|turn|put|build|draft|download|draw|fais|faire|cré(?:e|er|ez)|écri[st]|génère\\w*|erstell\\w*|mach\\w*|schreib\\w*|haz\\w*|hac[ae]\\w*|escrib\\w*|faça|faz\\w*|cri[ae]\\w*|escrev\\w*|ger[ae]\\w*)\\b'), 'i');
 const BEHIND = /(?:\b(?:de|da|ne|su|a)(?:l(?:l[oae]|l['’])?|i|gli|lle)|\b(?:quest[oaei]|quest['’]|quel(?:l[oaei])?|quei|quegli|quell['’]|mi[oae]|miei|tu[oa]|suo|su[oa]|(?:of|from|in|on|with|about|within)(?: the| this| my| that| these)?|this|these|that|those|my|your|di|da|du|des|dans le|aus dem|im|vom|del|nel|sul|attached|uploaded))\s*$/i;
 const HOW = /^\W*(?:e |ma |and |but |so )?(?:come (?:si|faccio|posso|fai|creo|converto|esporto|salvo|apro)|how (?:do|can|to|does|would)|perch[eé]|why|what(?:'s| is| are| does)|cos['’]?(?:a |è)|che (?:cos|differenz)|qual)/i;
+// "dammelo come file zip", "comprimi questi file in un archivio": a program packs them. Not "cos'è un file zip?"
+const ZIPPED = /(?:^|[^\p{L}\d])(?:\.?zip|tar(?:\.gz)?|tgz)(?![\p{L}\d])|\barchivi[oa]\b|\barchives?\b|\bcompress\w*|\bcomprim\w*|\bzipp\w*/iu;
+const PACKED = /\.(?:zip|tar|gz|tgz|bz2|xz|lzma)$/i;
+const zipped = text => !HOW.test(text) && ZIPPED.test(text) && (ORDER.test(text) || /\b(?:dammel\w*|dammi|mandam\w*|voglio|vorrei|give me|send me|comprim\w*|compress\w*|zipp\w*)\b/i.test(text));
 function wished(text) {
   if (HOW.test(text) || /\b(script|codice|code|funzione|function|python|javascript|java|macro|vba|regex|librer[iy]a?|library|api|software)\b/i.test(text)) return null;
   const all = Object.entries(WANTED).flatMap(([kind, words]) => [...text.matchAll(new RegExp(`(^|[^\\p{L}\\d./])(\\.?(?:${words}))(?![\\p{L}\\d])`, 'giu'))].map(m => [m.index + m[1].length, m.index + m[0].length, kind, m[2]])).sort((a, b) => a[0] - b[0]);
@@ -2858,6 +2866,7 @@ const ORDERS = {
   docx: ['a Word document', AS], pdf: ['a PDF', AS], md: ['a Markdown file', AS], txt: ['a text file', 'the text itself, without marks'],
   xlsx: ['an Excel file', 'its tables in Markdown, each below a heading with ## that names the sheet. The first row holds the names of the columns. Where something is calculated, write a formula like =SUM(B2:B9): the first row below the names is row 2'],
   csv: ['a CSV file', 'one table in Markdown, whose first row holds the names of the columns'],
+  zip: ['the archive, a .zip or the kind that they named', ''], // only from a program, see ZIPPED
   pptx: ['a PowerPoint presentation', 'the slides in Markdown: first a line with # and the title of the talk with one short line below it, then for every slide a line with ## and its title, and below it 3 to 6 short points or a small table'],
 };
 
@@ -2881,7 +2890,8 @@ const aspage = text => {
   const m = WITHIN.exec(text), before = m && text.slice(0, m.index), verb = m && Math.max(...[ORDER, DEVELOPS].map(r => before.search(r)));
   return !!m && verb >= 0 && before.length - verb < 90 && !/[.?!\n]\s/.test(before.slice(verb)) && !HOW.test(text) && !ELSEWHERE.test(text) && !TURNED.test(before);
 };
-const builds = text => { // does somebody want one? Not: "un articolo per il sito"
+const builds = text => { // does somebody want one? Not: "un articolo per il sito", nor one in a zip, which a program packs
+  if (zipped(text)) return false;
   if (plays(text) || aspage(text)) return true;
   const m = SITES.exec(text), at = m && m.index + m[0].length - m[1].length, start = m && Math.max(...['. ', '? ', '! ', '\n', ': ', '; '].map(s => text.lastIndexOf(s, at - 1) + 1)), clause = m && text.slice(start, at);
   if (!m || HOW.test(text) || BEHIND.test(clause) && !/\b(?:rif\w*|crea\w*|fa\w*|make|build|create)\b/i.test(clause)) return false;
@@ -2916,7 +2926,45 @@ const REPAGE = 'This is about the page that you have made. Write all of it anew,
 // Instead of guessing, a model can write a program. It runs in a frame that belongs to nobody, see /view, and there in a thread of its own: it has neither the
 // network nor anything of this page, and it ends with its frame. The model gets what it prints, and goes on with its answer.
 const PATIENCE = 10, TURNS = 8; // seconds, and programs for one question
-const PROGRAM = /^```run\b[^\n]*\n([\s\S]*?)^``` *$/m, RUNS = /^```run\b[^\n]*\n[\s\S]*?^``` *$\n?/gm;
+// The programs of an answer that are for the user: one that runs gets what they define, see resume(). A loop that waits for input() ends there.
+const ASKING = /^(?![ \t]*#).*\binput\s*\(/m;
+const theirs = (parts, python) => parts.flatMap(o => [...unrun(o.text).matchAll(/^ *(`{3,}|~{3,}) *([\w+#.-]+)[^\n]*\n([\s\S]*?)^ *\1 *$/gm)])
+  .filter(m => python ? SNAKY.test(m[2]) : /^(?:js|javascript|mjs)$/i.test(m[2])).map(m => m[3]);
+// Does this Python end inside a string of three quotes? Then a line ``` in it, such as one of the README of a project, does not end the program.
+const tripled = code => {
+  let q = '';
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i];
+    if (q) {
+      if (c === '\\') i++;
+      else if (code.startsWith(q, i)) (i += q.length - 1, q = '');
+      else if (c === '\n' && q.length === 1) q = '';
+    } else if (c === '#') {
+      const e = code.indexOf('\n', i);
+      if (e < 0) break;
+      i = e;
+    } else if (c === '"' || c === "'") {
+      q = code.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
+      i += q.length - 1;
+    }
+  }
+  return q.length === 3;
+};
+const runblock = text => { // the first program of a text, as RegExp.exec gives it: [all of it, its code], and index
+  const m = /^```run\b[^\n]*\n/m.exec(text), end = /^``` *$/gm;
+  if (!m) return null;
+  const python = PYTHON.test(m[0]), from = end.lastIndex = m.index + m[0].length;
+  for (let e; (e = end.exec(text));) {
+    const code = text.slice(from, e.index);
+    if (python && tripled(code)) continue;
+    return Object.assign([text.slice(m.index, e.index + e[0].length), code], {index: m.index});
+  }
+  return null;
+};
+const unrun = text => { // without its programs
+  for (let p; (p = runblock(text));) text = text.slice(0, p.index) + text.slice(p.index + p[0].length).replace(/^\n/, '');
+  return text;
+};
 const TOOLS = `You cannot calculate reliably, but you can run programs. If the answer needs exact numbers, dates, counting, a chart or the data of a table, begin it with a program in a block that starts with \`\`\`run, and stop after the block:
 
 \`\`\`run
@@ -2925,7 +2973,8 @@ print(names, rows.length);
 \`\`\`
 
 The program is JavaScript, or Python 3 if the block starts with \`\`\`run python. It runs at once, you get what it prints, and then you write the answer with these numbers. Never write results that no program has printed. For other questions just answer.
-There are print(x); fileNames, the names of the attached files; readText(name); readPages(name), the texts of its pages; readRows(name, sheet), all rows of a table, in which numbers are numbers already; toNumber('1.234,50'); showTable(rows, title), which shows the user a table, so you need not write it; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf. Python has them with the same names. There is no network and no other library: Python has only its standard library, without numpy or pandas.`;
+If the user wants a program of their own, such as a calculator, a game or a tool, write all of it in a \`\`\`python block, or in the language that they want: it is for them, and they run it. Then try it once: a \`\`\`run python block that calls its functions with a few example values and prints what they give. It knows what your blocks define. Nobody can type here, so it uses no input(). If something is wrong, correct the program, and then finish the answer.
+There are print(x); fileNames, the names of the attached files; readText(name); readPages(name), the texts of its pages; readRows(name, sheet), all rows of a table, in which numbers are numbers already; toNumber('1.234,50'); showTable(rows, title), which shows the user a table, so you need not write it; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf, {'main.py': text, 'docs/README.md': text} for the .zip of a project, its files with their folders, and text or bytes for any other file. Python has them with the same names. In Python the attached files are also in the current folder as they came, so open(name, 'rb'), zipfile, tarfile, gzip, csv or sqlite3 can read, convert or compress them, and the files that a Python program writes reach the user as well, a folder of them as a .zip. There is no network and no other library: Python has only its standard library, without numpy or pandas.`;
 // Forms and long texts: a program reads all of them, the model only passages.
 const READS = `A program can read the attached files as a whole, also what you have not seen of them. For this question begin with one that goes through all of them and takes what is needed with regular expressions. They have to fit how it is written there, and small differences. Keep it short, without comments. For example, if date and total are wanted:
 
@@ -3084,12 +3133,12 @@ async def _go(code):
         if isinstance(e, ModuleNotFoundError):
             said = said.split(chr(10))[0] + '. Only the standard library of Python is here, without numpy, pandas or other packages'
         elif isinstance(e, EOFError):
-            said = 'input() gets nothing here: write the values into the program'
+            said = 'input() gets nothing here, since nobody can type into a program that runs here. A program that asks the user belongs into a \`\`\`python block for the user. Here try only its functions, with example values'
         elif name == 'JsException':
             name, said = 'Error', said.split(': ', 1)[-1]
         return [name + ': ' + said + (' (line ' + str(line) + ')' if line else ''), None]
 `;
-  const python = async ({loader, asm, wasm, stdlib, lock}, files) => {
+  const python = async ({loader, asm, wasm, stdlib, lock}, files, raw = []) => {
     for (const s of [loader, asm]) (0, eval)(s);
     const own = {'pyodide.asm.wasm': [wasm, 'application/wasm'], 'python_stdlib.zip': [stdlib, 'application/zip']};
     self.fetch = async url => { // it has no network, only these
@@ -3103,6 +3152,10 @@ async def _go(code):
         for (const f of files) {
           const name = f.name.replace(/^.*[\\/]/, '');
           if (WRITTEN.test(name) && !names.has(name)) (names.add(name), FS.writeFile(name, f.list.map(x => x[1]).join('\n\n')));
+        }
+        for (const r of raw) { // the others as they came: archives, documents, pictures
+          const name = String(r.name).replace(/^.*[\\/]/, '');
+          if (name && !names.has(name) && r.bytes instanceof ArrayBuffer) (names.add(name), FS.writeFile(name, new Uint8Array(r.bytes)));
         }
       }});
     py.registerJsModule('_zerodram', {
@@ -3119,10 +3172,30 @@ async def _go(code):
     py.runPython(PRELUDE);
     return py;
   };
-  const snake = async (given, code, before, files) => {
+  // The files that a Python program writes with open(): those in its folder one by one, those in a folder below it as a .zip for each folder.
+  const tree = (py, dir, out = new Map()) => {
+    for (const e of py.FS.readdir(dir)) {
+      if (e === '.' || e === '..' || out.size > 2000) continue;
+      const p = `${dir}/${e}`, s = py.FS.stat(p);
+      if (py.FS.isDir(s.mode)) tree(py, p, out);
+      else if (py.FS.isFile(s.mode)) out.set(p, `${+s.mtime} ${s.size}`);
+    }
+    return out;
+  };
+  const give = (py, home, was) => { // what saveFile gave has the same name wins, and empty files are nothing
+    const folders = {}, given = new Set(made.map(f => f.name.toLowerCase()));
+    for (const [p, v] of tree(py, home)) {
+      if (was.get(p) === v) continue;
+      const name = p.slice(home.length + 1), [top, ...rest] = name.split('/'), bytes = py.FS.readFile(p);
+      if (rest.length) (folders[top] ||= {})[rest.join('/')] = bytes;
+      else if (bytes.length && !given.has(name.toLowerCase())) self.saveFile(name, bytes);
+    }
+    for (const [top, all] of Object.entries(folders)) if (!given.has(`${top}.zip`.toLowerCase())) self.saveFile(`${top}.zip`, all);
+  };
+  const snake = async (given, code, before, files, raw) => {
     let py;
     try {
-      py = await python(given, files);
+      py = await python(given, files, raw);
     } catch (e) {
       return postMessage({output: out, error: `Python could not begin here: ${e?.message || e}. Write the program in JavaScript instead`});
     }
@@ -3132,16 +3205,26 @@ async def _go(code):
       silent = true;
       (await go(s))?.destroy?.();
     }
+    if (before.length) try {
+      silent = true;
+      py.runPython('import sys\nfor s in sys.stdout, sys.stderr:\n    s.write("\\n")\n    s.flush()'); // what they have printed without an end of the line, such as the prompt of input()
+    } catch {}
     silent = false;
+    const home = py.FS.cwd(), was = tree(py, home);
     const r = await go(code), [error, value] = r.toJs();
     r.destroy();
     try {
       py.runPython('import sys\nsys.stdout.flush()\nsys.stderr.flush()');
     } catch {}
+    try {
+      give(py, home, was);
+    } catch (e) {
+      odd.add(String(e?.message || e));
+    }
     if (!out && !error && !made.length && !shows.length && !tables.length && value !== undefined) print(value);
     postMessage({output: out, error, files: made, charts: shows, tables, lost: [...lost], odd: [...odd], ms: Math.round(performance.now() - start)});
   };
-  onmessage = async ({data: {code, before, files, comma, python: given}}) => {
+  onmessage = async ({data: {code, before, files, raw = [], comma, python: given}}) => {
     const known = before.map(s => s + '\n;{\n').join(''), all = known ? `__silent(true);\n${known}__silent(false);\n${code}\n${'}'.repeat(before.length)}` : code; // their names are there, and it can have the same ones
     const find = name => {
       const s = String(name ?? files[0]?.name ?? '').toLowerCase().trim(), f = files.find(f => f.name.toLowerCase() === s) || files.find(f => s && f.name.toLowerCase().includes(s)) || (files.length === 1 && files[0]);
@@ -3173,14 +3256,17 @@ async def _go(code):
         if (content instanceof Blob) content = new FileReaderSync().readAsArrayBuffer(content);
         if (content instanceof ArrayBuffer) content = new Uint8Array(content);
         if (ArrayBuffer.isView(content)) content = new Uint8Array(content.buffer, content.byteOffset, content.byteLength).slice();
-        const other = !/\.(xlsx?|csv|tsv|docx|pptx|pdf|md)$/i.test(name) && content && typeof content === 'object' && !(content instanceof Uint8Array); // no table, whatever it looks like
+        const packed = /\.zip$/i.test(name) && content && typeof content === 'object' && !Array.isArray(content) && !(content instanceof Uint8Array); // {path: text or bytes}
+        const other = !packed && !/\.(xlsx?|csv|tsv|docx|pptx|pdf|md)$/i.test(name) && content && typeof content === 'object' && !(content instanceof Uint8Array); // no table, whatever it looks like
         const written = () => JSON.stringify(content, (k, v) => typeof v === 'number' ? tidy(v) : v, 2);
-        if (other) content = Array.isArray(content) && !/json$/i.test(name) && content.every(x => typeof x !== 'object') ? content.map(say).join('\n') : written();
+        if (packed) content = Object.fromEntries(Object.entries(content).slice(0, 2000).map(([k, v]) => [String(k).replace(/^[\/.]+/, ''), v instanceof Uint8Array ? v : typeof v === 'string' ? v : JSON.stringify(v, null, 2)]));
+        else if (other) content = Array.isArray(content) && !/json$/i.test(name) && content.every(x => typeof x !== 'object') ? content.map(say).join('\n') : written();
         else if (Array.isArray(content)) content = rows(content, String(name));
         else if (content && typeof content === 'object' && !(content instanceof Uint8Array)) content = Object.values(content).every(Array.isArray) ? Object.fromEntries(Object.entries(content).map(([k, v]) => [k, rows(v, String(name))])) : written();
         else if (!(content instanceof Uint8Array)) content = String(content ?? '');
         if (silent) return;
-        if (made.length > 19 || (sizes.made -= content.length || flat(content).length) < 0) throw new Error('these files are too large, or there are too many of them');
+        const size = packed ? Object.values(content).reduce((n, v) => n + v.length, 0) : content.length || flat(content).length;
+        if (made.length > 19 || (sizes.made -= size) < 0) throw new Error('these files are too large, or there are too many of them');
         made.push({name: String(name), content});
       },
       showChart(x) {
@@ -3188,7 +3274,7 @@ async def _go(code):
       },
       notFound: (...names) => void (silent || names.flat().forEach(name => lost.add(String(name)))),
     });
-    if (given) return snake(given, code, before, files);
+    if (given) return snake(given, code, before, files, raw);
     for (const n of ['replace', 'replaceAll', 'trim', 'split', 'includes', 'startsWith', 'endsWith']) Number.prototype[n] ||= function (...x) { return String(this)[n](...x); }; // many programs expect texts
     const start = performance.now(), later = Object.getPrototypeOf(async () => {}).constructor;
     let error, value;
@@ -3263,13 +3349,15 @@ const serpent = () => snakes ||= Promise.all(SNAKES.map(name => call('/python/' 
 const execute = async (code, files = [], signal, before = [], python = false) => { // -> {output, error, files, charts, tables, lost, odd, failed, ms, python}
   if (!python) return launch(code, files, signal, before);
   try {
-    return launch(code, files, signal, before, await Promise.race([serpent(), new Promise((_, no) => signal?.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError'))))]));
+    let left = INTACT;
+    const raw = await Promise.all(files.filter(f => intact.has(f) && (left -= intact.get(f).size) >= 0).map(async f => ({name: f.name, bytes: await intact.get(f).arrayBuffer()})));
+    return launch(code, files, signal, before, await Promise.race([serpent(), new Promise((_, no) => signal?.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError'))))]), raw);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     return {output: '', error: `Python could not be loaded (${e.message}). Write the program in JavaScript instead`, files: [], charts: [], tables: [], lost: [], failed: [], ms: 0, python: true};
   }
 };
-const launch = (code, files, signal, before, python) => new Promise((done, stopped) => {
+const launch = (code, files, signal, before, python, raw = []) => new Promise((done, stopped) => {
   const box = h('iframe', {src: '/view', sandbox: 'allow-scripts', hidden: true, title: t('programs')});
   const end = (r, fail) => {
     removeEventListener('message', hear);
@@ -3298,7 +3386,7 @@ const launch = (code, files, signal, before, python) => new Promise((done, stopp
     clearTimeout(late);
     if (e.data !== 'ready') return (result = e.data, late = setTimeout(() => end(result), 1000));
     late = setTimeout(() => end({error: python ? `Python could not begin in ${BOOT} seconds` : `the program was stopped after ${PATIENCE} seconds`}), (python ? BOOT : PATIENCE) * 1000);
-    box.contentWindow.postMessage({code, before, files: unboxed(files), comma: LANG !== 'en' && !american(), python}, '*');
+    box.contentWindow.postMessage({code, before, files: unboxed(files), raw, comma: LANG !== 'en' && !american(), python}, '*');
   };
   const halt = () => end(null, new DOMException('stopped', 'AbortError'));
   let late = setTimeout(() => end({error: 'the program could not begin'}), 5000);
@@ -3326,7 +3414,10 @@ const misses = failed => { // those that nearly fit say the most
   return near.length ? near.map(([pattern, text]) => `\n${pattern} finds nothing there, because it says ${JSON.stringify(text)}`).join('') : failed.length ? `\nThese find nothing there: ${failed.slice(0, 4).map(x => x[0]).join('  ')}` : '';
 };
 // What the model is told about it. lost: how one of the files is written in which the program has found nothing. lang: the language of the question.
-const report = (r, {last, wants, chart, papered, lost, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
+const THEIRS = 'This program waits for somebody to type, so it is a program for the user: it is in your answer as an ordinary ```python block, and nothing has run. If you want, try its functions once with a few example values in a ```run python block that uses no input(). Else finish the answer, and say in a few words how to run the program.';
+const report = (r, o = {}) => !r.theirs ? reported(r, o) : [o.last ? 'No more programs can run for this question. Finish the answer with what you know now, and say in a few words how to run the program.' : THEIRS,
+  `The user does not see this message. ${o.lang ? `Write in ${o.lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].join('\n\n');
+const reported = (r, {last, wants, chart, papered, lost, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
   r.odd && `Something is wrong. ${r.odd.join('. ')}. Maybe a name in the program is misspelled.`, r.files.length > 0 && `The user has got ${r.files.map(f => f.name).join(', ')}.`, r.charts.length > 0 && 'The user sees the chart.', !lost?.must && r.tables.map(x => `${papered ? 'This table comes at the end of the document' : 'The user sees this table with all rows'}, so do not write it once more: ${JSON.stringify(x.title || x.rows[0])}, ${x.rows.length - 1} rows.`).join('\n\n'),
   lost && `It has found nothing in ${r.lost.length} of the files, because it is written there in another way${lost.must ? ', so the result is not complete, and the user has not got it' : ', or because it is not there'}. ${lost.text}${misses(r.failed || [])}`,
   !lost && r.lost?.length > 0 && `Tell the user in a few words that nothing was found in ${r.lost.slice(0, 5).join(', ')}${r.lost.length > 5 ? ` and ${r.lost.length - 5} other files` : ''}.`,
@@ -3850,7 +3941,7 @@ async function clear(x, up, me, n) { // before an answer
 }
 
 async function answer(x, up, first, more) { // more: this answer goes on. up.must: it begins with a program
-  const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file, ...(up.must && {text: '```run\n'})}), stop = new AbortController(), at = {begun: null};
+  const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file, ...(up.must && {text: up.wants === 'zip' || /\bpython\b/i.test(up.text || '') ? '```run python\n' : '```run\n'})}), stop = new AbortController(), at = {begun: null}; // archives are for Python
   const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), from: extent(n), seen: extent(n), seeks: !up.seek ? '' : up.look || eyes() && depicts(up.text) && books(x, up.id).some(f => originals.has(f)) ? 'looking' : 'search'};
   n.cut = n.halt = n.problem = undefined;
   live.set(n, me);
@@ -3894,16 +3985,21 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
         if (me.thinking && !n.spent) n.spent = Math.round((performance.now() - me.thinking) / 1000);
       }
       if (delta?.content || delta?.reasoning_content) at.begun();
-      const program = up.code && delta?.content?.includes('`') && PROGRAM.exec(n.text);
+      const program = up.code && delta?.content?.includes('`') && runblock(n.text);
       if (program) { // nothing that comes after it can know what it prints
         n.text = n.text.slice(0, program.index + program[0].length);
         own.abort();
-        me.runs = true;
+        if (PYTHON.test(program[0]) && ASKING.test(program[1])) { // it waits for somebody to type, so it is a program for the user, see report()
+          n.text = n.text.slice(0, program.index) + n.text.slice(program.index).replace(/^```run[^\n]*/, '```python');
+          n.ran = {output: '', files: [], charts: [], tables: [], python: true, theirs: true};
+          break;
+        }
+        me.runs = me.ran = true;
         paint(n);
         const all = books(x, up.id);
         await Promise.race([Promise.all(all.map(f => arriving.get(f)?.end)), new Promise((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason)))]); // it reads all pages
         const snaky = PYTHON.test(program[0]);
-        n.ran = await resume(program[1], all, stop.signal, chain(x, n).filter(o => o.ran && !o.ran.error && PYTHON.test(PROGRAM.exec(o.text)[0]) === snaky).map(o => PROGRAM.exec(o.text)[1]), snaky);
+        n.ran = await resume(program[1], all, stop.signal, [...chain(x, n).filter(o => o.ran && !o.ran.error && !o.ran.theirs && PYTHON.test(runblock(o.text)[0]) === snaky).map(o => runblock(o.text)[1]), ...snaky ? theirs(chain(x, n), true) : []], snaky);
         me.runs = false;
         break;
       }
@@ -3924,8 +4020,9 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     if (talk === x) draw();
     list();
     poll();
-    if (n.ran && !more && !n.problem && !n.halt) return proceed(x, up, n);
+    if (n.ran && (!more || me.ran) && !n.problem && !n.halt) return proceed(x, up, n); // also when its program has run in the part that went on
     if (n.problem || next(x) || n.halt) return;
+    if (!n.cut && up.code && /^```run\b/m.test(n.text) && !runblock(n.text) && (n.resumed = (n.resumed || 0) + 1) <= 2) return answer(x, up, true, n); // it ended in the middle of its program: it goes on from there
     const go = up.up && spilt(n) && settings.press;
     if (!go && !n.cut && onward(x, up, n)) return;
     count(x).catch(() => {}).then(() => live.size || pressing ? 0 : go ? further(x, up, n) : (tend(x), (books(x, x.at).length || $('text').value.trim()) && foresee()));
@@ -3934,10 +4031,13 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
 }
 
 function proceed(x, up, n) { // with what the program has printed
-  const at = x.at, r = n.ran, own = asker(x, n), all = unboxed(books(x, n.id)), count = chain(x, n).filter(o => o.ran).length, last = count >= TURNS;
+  const at = x.at, r = n.ran, own = asker(x, n), all = unboxed(books(x, n.id)), count = chain(x, n).filter(o => o.ran).length, code = o => runblock(o.text)?.[1].trim();
+  // Another try would end in the same way: the same error, or the same program. One that waits for somebody to type is for the user, see TOOLS.
+  const again = chain(x, n).some(o => o !== n && o.ran && (r.error && o.ran.error === r.error || code(o) === code(n))), most = own.reads || own.must || own.wants || all.length ? TURNS : 4;
+  const last = count >= most || again || (/^EOFError/.test(r.error) || r.theirs) && count > 1;
   // Files in which it has found nothing: those that are of the same kind as the others count, not a letter between bills.
   const absent = !last && own.reads && count < 4 ? all.filter(f => r.lost?.includes(f.name)) : [], kin = akin(all.filter(f => !absent.includes(f))), other = absent.find(kin);
-  const must = other && count < 3 && (absent.length > 2 || absent.length > .2 * all.length), lost = other && {must, text: beginning(other)}, wants = !last && up.wants && (must || !r.files.some(f => ending(f.name) === up.wants)) && up.wants;
+  const must = other && count < 3 && (absent.length > 2 || absent.length > .2 * all.length), lost = other && {must, text: beginning(other)}, wants = !last && up.wants && (must || !r.files.some(f => ending(f.name) === up.wants || up.wants === 'zip' && PACKED.test(f.name))) && up.wants;
   if (must) Object.assign(r, {files: [], charts: [], tables: []}); // the next program makes them again
   const chart = !last && !wants && plots(own.text) && !chain(x, n).some(o => o.ran?.charts.length);
   answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, wants, chart, lost, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || r.odd && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
@@ -3999,6 +4099,7 @@ function send() {
   if (run && !soon) run.stop.abort();
   for (const [f, copy] of same) {
     if (originals.has(f)) originals.set(copy, originals.get(f));
+    if (intact.has(f)) intact.set(copy, intact.get(f));
     if (!f.ready) arriving.set(copy, f);
     if (!f.ready || f.open) f.copy = copy;
   }
@@ -4139,7 +4240,7 @@ function aloud(body, button) {
 }
 
 const wording = (x, n) => { // an answer without its programs, but with the tables that they show
-  const parts = chain(x, n).map(o => [o.text.replace(RUNS, '').trim(), ...(o.ran?.tables || []).map(({title, rows}) => marked([title, rows]))]);
+  const parts = chain(x, n).map(o => [unrun(o.text).trim(), ...(o.ran?.tables || []).map(({title, rows}) => marked([title, rows]))]);
   return (asker(x, n).make ? [...parts.map(p => p[0]), ...parts.flatMap(p => p.slice(1))] : parts.flat()).filter(Boolean).join('\n\n');
 };
 const asker = (x, n) => x.nodes[chain(x, n)[0].up]; // the question
@@ -4230,7 +4331,7 @@ function message(x, n) {
       [warning, below].forEach(e => e?.remove());
       warning = null;
     }
-    if (n.ran && !result) {
+    if (n.ran && !n.ran.theirs && !result) {
       (sheet || body).after(result = outcome(n.ran));
       body.querySelector('details.ran:last-of-type')?.append(printout(n.ran));
       if (state) chain(x, n).forEach(o => o !== n && shown.get(o)?.update()); // they may have the same files
@@ -5454,6 +5555,7 @@ function take(from) {
   if (shopping()) view = 'talk', draw();
   for (const file of from) {
     const f = {name: file.name, list: [], picture: !file.holds && (/^image\/(?!svg)/.test(file.type) || PICTURE.test(file.name)), stop: new AbortController()};
+    if (file instanceof Blob && file.size <= INTACT) intact.set(f, file);
     files = [...files, f];
     f.end = read(file, f).catch(e => f.error = !f.picture && usable(f) ? '' : reason(e)).finally(() => {
       handed(f);
@@ -5489,7 +5591,7 @@ function buttons() {
   $('web').hidden = !engine?.model || engine.fixed;
   $('web').setAttribute('aria-pressed', settings.web);
   const choice = engine?.model?.thoughts === 'choice', thinks = settings.think || !choice; // some always do
-  $('think').hidden = !choice && engine?.model?.thoughts !== 'own';
+  $('think').hidden = true; // see settings
   $('think').setAttribute('aria-pressed', thinks);
   $('think').lastChild.textContent = t(!thinks ? 'think' : settings.deep ? 'deeply' : 'briefly');
   $('count').lastChild.textContent = '×' + settings.count;
@@ -5678,7 +5780,7 @@ function answered() {
     return x;
   };
   const thoughts = engine?.model?.thoughts, now = settings.deep ? 'deep' : settings.think || thoughts !== 'choice' ? 'brief' : 'off';
-  return [thoughts && rowed(t('pondering'), t('thinkinghint'), picked(t('pondering'), [thoughts === 'choice' && ['off', t('thinkoff')], ['brief', t('thinkbrief')], ['deep', t('thinkdeep')]].filter(Boolean), now, v => ([settings.think, settings.deep] = [v !== 'off', v === 'deep'], keep(), buttons()))),
+  return [false && thoughts && rowed(t('pondering'), t('thinkinghint'), picked(t('pondering'), [thoughts === 'choice' && ['off', t('thinkoff')], ['brief', t('thinkbrief')], ['deep', t('thinkdeep')]].filter(Boolean), now, v => ([settings.think, settings.deep] = [v !== 'off', v === 'deep'], keep(), buttons()))),
     rowed(t('variants'), t('variantshint'), picked(t('variants'), [1, 2, 3, 4].map(n => [n, String(n)]), settings.count, n => (settings.count = n, keep(), buttons()))), rowed(t('length'), t('lengthhint'), field('max_tokens', 1, 1048576, 0, {placeholder: t('endless')}), true),
     h('details', {}, h('summary', {}, t('skilled')), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05), h('label', {}, t('candidates'), field('top_k', 1, 1000, 40)), h('label', {}, t('seed'), field('seed', 0, 4294967295, ''))))];
 }

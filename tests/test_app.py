@@ -646,8 +646,11 @@ class App(unittest.TestCase):
         self.assertRegex(got['asked'][1], '(?s)Tell the user in a few words that nothing was found in x.txt\\.\n\nIf all that is needed for "Make a table')
         # Nor is it asked for more than two corrections.
         again = MISS % r'/Customer: (.+)/'
-        got = told(again, again, again, 'There are 4.')
+        got = told(again, '// once more\n' + again, '// and again\n' + again, 'There are 4.')
         self.assertEqual([('Now write the program again' in a, 'If it is there, write the program again' in a) for a in got['asked'][1:4]], [(True, False), (True, False), (False, True)])
+        # The same program once more would find the same: then no more programs run.
+        got = told(again, again, 'There are 4.')
+        self.assertIn('No more programs can run for this question', got['asked'][2])
 
     def test_program_that_goes_on(self):
         """A program can use the names of the earlier ones for the same question, which run again before it, silently. And who wants a chart gets one."""
