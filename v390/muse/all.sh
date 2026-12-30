@@ -15,6 +15,7 @@ P="--data $W/texts.npz --statistics $W/statistics.pt --size $SIZE --rows $ROWS"
 [ -f $W/better.pt ] || { step measure; python3 glimmer.py measure $M $P --out $W/better.tmp && mv $W/better.tmp $W/better.pt; keep better.pt; }
 made; P=${P/statistics.pt/better.pt}
 for stop in 9 18 27 36 45 0; do  # so another machine can go on from there
+  [ ! -f $W/muse.zdram ] || break
   at=$(ls $W/layers 2> /dev/null | sed -n 's/^state-\([0-9]*\)-X.npy$/\1/p')
   if [ -f $W/layers/whole.pickle ] || [ $stop != 0 -a ${at:-0} -ge $stop ]; then continue; fi
   step "run until ${stop/#0/the end}"; python3 glimmer.py run $M $P --parts $W/layers --after 1 13 25 37 49 --every 9 --stop $stop; keep layers
