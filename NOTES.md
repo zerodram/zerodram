@@ -1140,3 +1140,47 @@ first in the file, too: before this the packed file could not read its last word
   MiniCPM5, and compares the scores of the engine: .018 away from the original with the correction, 1.99 without it (their spread is 1.29).
 - `tests/test_glimmer.py` failed once with .531 where .5 was allowed. It looked at one place of one text. With eight texts the old version (daaa12b) gives .406 .310 .293 .298 .294 .311 .334 for the seven places and the new one .372 .333 .294 .309 .289 .301 .341 (medians): no fault, a bad test.
   The words of the small random model get vectors of one length for the network, like those of the real one: all 202,048 of Muse Glimmer have the length .0625 (`muse/length.py`).
+
+# 4.0: GGUF files, Windows, documents (Dec 29, 09:00 to Dec 30, 03:30; branches v383, v400, windows)
+
+**Memory of a Mac beside other programs.** The buffer grows and shrinks by what its last megabytes are worth: bytes that the passes read against bytes that other programs read back from what macOS has packed (`Store::balance`). gpt-oss fast 18.2 → 25.8 words a second beside a busy
+program, Qwen4 20.3 → 32.9. `host_statistics64` is rate-limited by the system, so ask sysctls for fresh numbers. A forgotten `llama-server` of mine held 3.5 GB for five hours and made all measurements of that afternoon worthless: look for own leftovers before every measurement.
+
+**GGUF files as they are.**
+- A row of a matrix is a strip of blocks. MXFP4 for gpt-oss, 192 words, against single precision: divergence .038 at first, .0089 (typical word .0013) with two digits for the large inputs of a product and a unit of its own for every number of a key, `(K³/Q)^¼`. That is closer than our own exact file (.0278).
+  The same two changes would do our own files good, but they need a new version of the format.
+- Which words go on after a rough look at the output table: compare with the best word that is *for sure* that good, not with the best estimate. Lost words of 3,354 states 10 → 2 (gpt-oss) and 0 → 0 (Qwen4), at the same speed.
+- The program makes the small file for the quick look itself, from the first 1,024 words that the model writes. None of six files made that way lost a word in 3,386 choices.
+- The exact choice for greedy answers: a rounded product with a bound for its error, then exact products for the few words that can still win. 34.4 → 6.1 ms, bit-identical.
+- A mapped file must not be touched beyond the last page of the system that has something of it. Pages of a Mac with an Intel processor have 4 KB, ours are 16: SIGBUS there, and only there (7d5fe65, seen before and gone after on GitHub's i7).
+- Threads that read must start after everything that they need is there: they began in the constructor, before the parts of the file were known. Only Linux showed it.
+
+**Windows.** A thin layer (`src/windows/`) has the functions of POSIX that are missing, and the engine stays as it is.
+- One `__declspec(dllexport)` in a DLL switches the automatic export of all others off. NTFS gives and frees 64 KB at a time. macOS fills holes below 16 MB in a sparse file with zeros, unless the end is written first and synced.
+- **Wrong results, now and then, on some Intel processors.** Memory was committed at the first touch, by an exception handler. Where Windows has switched the matrix unit AMX on (xcr0 600e7), a vector register could be lost in it. 32 of 45 runs wrong before, 0 of 90 after: memory is asked for before it is used.
+  It showed only because the same test ran many times on many machines. **Repeat a test of a new system on several machines before you believe it.**
+
+**x86.** Products of GGUF blocks with VNNI want one side without a sign: raise the weights until none is negative, and take away what that was too much. Reading 2 KB ahead in the packed weights: +8% (our files) and +12 to 20% (GGUF) on Intel, +10 to 12% on Zen 5, nothing on Zen 3 and 4, so it depends on the processor.
+Huge pages: +5 to 8% on AMD under Linux, left out because of small limits. Zen 3 to 5 and four Intels give the same bits as the M4.
+
+**The limit follows the free memory** on Linux and Windows: half of the memory belongs to the engine, and up to seven eighths while nobody else needs it. A computer with 8 GB: gpt-oss 1.2 → 8.7 to 10.5 words a second.
+
+**llama.cpp** can leave experts on the disk since December 28 (PR 33248), the version for the Mac is being written (36132, 36149). On the M4 with 16 GB: gpt-oss with a cache of 3 GB 4.2 words a second and 5.4 GB taken, 9.0 with 6 GB; Qwen4 12.6 with 3 GB. `--no-repack` keeps it from copying its experts.
+With the same GGUF both write 34 words a second, and in an answer of 1,500 words llama.cpp keeps 33 on the graphics unit while we fall to 16 at 58 °C. **Idea:** experts of a GGUF file could go into our own order when they are read (`Store::expand` does that for packed files). Then they would be as quick as in our exact file
+(48), and Windows, where every expert is a copy anyway, would gain most (13 → 23).
+
+**Programs written by the models** (chat page). A model that adds up numbers in its head gets them wrong: Qwen4 28,152.40 instead of 32,027.69 for 24 invoices. gpt-oss even invents sums. What works for both: the answer begins with "```run", so it cannot begin with a claim; the first rows of the files as the program will get them;
+the program says which files it could not read, and then the model gets the text at the place where its pattern begins to fit. A hint in words ("some files are missing") is not enough: it repeats the same pattern. 298 invoices of two programs in a ZIP file: right to the cent in 34 s (Qwen4) and 17 s (gpt-oss).
+
+**PDFKit** has wrong positions for the letters of PDFs that cups makes. Lines are joined by the text itself (`flowing`).
+
+**GitHub's computers** are free for public projects: 7 GB Mac (virtual M1), 16 GB Linux and Windows with many different processors, at most 20 jobs at once, 5 of them Macs. No tokens and no logs of foreign programs in public workflows.
+
+# Muse Glimmer 1.5 and MiniCPM5: the files (Dec 29, 10:00 to 23:30; Kaggle, two T4)
+
+- **Only words that the model writes itself count** in the statistics: before, texts of users and tools made half of them. Twice the step takes about 1.2 bits away.
+- **MiniCPM5**: 7,216,660,480 bytes, 3.82 bits a weight (the first try had 9.59 GB). Divergence .0406, agent .035, code .010, maths .007, talk .057, Italian .068, pages .085. 38 of 40 programs with the engine (Python 29 of 30, JavaScript 4 of 5, SQL 5 of 5), without thoughts.
+  Its predictor is weak on our texts: .320 .136 .071 .038 .023 .012 .007, so about 1.6 words in a pass (the card says 3.4 to 4.1).
+- **Muse**: 8,725,700,608 bytes, 2.56 bits. Same first word 84%, divergence .233, by kind: code .040, agent .053, own .22, world .42, pages .43. Predictor .455 .267 .173 .128 .093 .076 .060, about 2.25 words in a pass. Its quick table and its exam are missing.
+- A cloud machine's disk can become read-only, a private place has a limit of 100 GB and counts old versions, and a new machine has only what was kept: every step must ask for its result, not for its working files.
+- The scratch folder of the Mac loses files that nobody has touched for three days (every midnight). What must stay belongs into a branch.
