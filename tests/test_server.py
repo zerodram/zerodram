@@ -1,11 +1,14 @@
 """The server: answers do not depend on what else runs, streams, limits, wrong requests, hang-ups, separate owners.
 ZERODRAM_MODEL: a real weight file instead of a small random one. ZERODRAM_PROGRAM: another build."""
 import ctypes as C
+import functools
 import http.client
+import http.server
 import itertools
 import json
 import mmap
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -796,6 +799,47 @@ class Key(unittest.TestCase):
                     head = {'Authorization': 'Bearer ' + head} if head else {}
                     self.assertEqual(Server.call(body, head=head)[0], status)
                 self.assertEqual(Server.call(None, '/health', 'GET')[0], 401)
+            finally:
+                process.terminate()
+                process.communicate(timeout=20)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class Python(unittest.TestCase):
+    """Pyodide, for programs in Python: it comes from its place only as it is there, and stays. ZERODRAM_PYODIDE: a folder with its real
+    files, for the whole way."""
+
+    def test_python(self):
+        real = os.environ.get('ZERODRAM_PYODIDE')
+        with tempfile.TemporaryDirectory() as d:
+            source, kept = Path(d, 'from'), Path(d, '.python-314.0.8')
+            source.mkdir()
+            (source / 'pyodide.mjs').write_bytes(b'x' * 17758)  # as large as the real one, but another file
+            if real:
+                shutil.copy(Path(real, 'pyodide-lock.json'), source)
+            web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(source)))
+            threading.Thread(target=web.serve_forever, daemon=True).start()
+            self.addCleanup(web.server_close)
+            self.addCleanup(web.shutdown)
+            Server.model = write_model(d + '/m.zdram')
+            process = Server.start(env=dict(ZERODRAM_PYTHON=f'http://127.0.0.1:{web.server_port}/'))
+            try:
+                status, body = Server.call(None, '/python/pyodide.mjs', 'GET')
+                self.assertEqual(status, 503)
+                self.assertIn(b'has not arrived as it is', body)
+                self.assertFalse((kept / 'pyodide.mjs').exists())
+                self.assertEqual(Server.call(None, '/python/pyodide.asm.wasm', 'GET')[0], 503)  # it is not there at all
+                self.assertEqual(Server.call(None, '/python/other.js', 'GET')[0], 404)
+                if real:
+                    want = Path(real, 'pyodide-lock.json').read_bytes()
+                    self.assertEqual(Server.call(None, '/python/pyodide-lock.json', 'GET'), (200, want))
+                    self.assertEqual((kept / 'pyodide-lock.json').read_bytes(), want)
+                    (source / 'pyodide-lock.json').unlink()
+                    self.assertEqual(Server.call(None, '/python/pyodide-lock.json', 'GET'), (200, want))  # from the folder now
             finally:
                 process.terminate()
                 process.communicate(timeout=20)

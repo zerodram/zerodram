@@ -317,10 +317,17 @@ CASES = [
     ('$\\ce{2H2 + O^2- <=> H3C-H}$', 'p(math(mrow(mrow(mn(2)mspace.width=.17em()msub(mi.mathvariant=normal(H)mn(2))mo(+)msup(mi.mathvariant=normal(O)mrow(mn(2)mo.lspace=0.rspace=0(−)))mo(⇌)'
      'msub(mi.mathvariant=normal(H)mn(3))mi.mathvariant=normal(C)mo(−)mi.mathvariant=normal(H)))))'),
     # code, also while it is being written
-    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=icon(svg)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
+    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=view(Run)button.class=icon(svg)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
      'span.class=k(return) span.class=s("a"))))'),
     ('~~~\n```\n~~~\na', 'div.class=code(div(span.class=grow(text)button.class=icon(svg)button.class=icon(svg))pre(code(```)))p(a)'),
 ]
+
+
+TOLD = re.compile(r'\n\n\(You cannot calculate reliably.*\)\Z', re.S)  # how programs work, after the first question of every chat
+
+
+def untold(text):
+    return TOLD.sub('', text)
 
 
 def page():
@@ -547,12 +554,16 @@ class Page(unittest.TestCase):
             Build me a modern website for a coffee shop|create a landing page for a yoga studio|make a web page about whales|I want a personal website with a dark look|design a homepage for a bank|website for a florist
             write an HTML page with a clock|make a browser game with a snake|crea un gioco html|crea una web app per la lista della spesa|progetta il design di un sito per una libreria
             Crea il gioco del serpente per il browser, semplice e carino|Fai il gioco del serpente in una pagina html|crea il gioco del serpente|make a snake game|write a small tetris game|fammi un gioco di memory con le emoji|build a game for the browser
+            fammi una calcolatrice in una pagina web|crea un convertitore di unità in html|crea in html un gioco di memoria|build an interactive quiz in the browser|make a web page that tracks my steps|crea un volantino in html per la festa del paese
+            crea una pagina portfolio per una fotografa|sviluppa un'applicazione web per le note|crea il gioco del tris con html, css e javascript|mi crei un calendario in html?
             Erstelle eine Website für eine Bäckerei|Crée un site web pour une boulangerie|Crea un sitio web para una panadería|Cria um site para uma padaria'''
         others = '''come si crea un sito web?|how do I build a website?|che cos'è una landing page?|scrivi un articolo per il sito della scuola|scrivi una descrizione per il mio sito web|write a text about our website|riassumi questo sito: www.example.com
             quanto costa un sito web?|what is the best website for recipes?|qual è il sito della Ferrari?|cerca sul sito del comune gli orari|fammi un riassunto della pagina web|crea una lista di siti web di cucina|make a list of websites
             create a python script that downloads a web page|scrivi una email per vendere un sito web|write a review of this site|dimmi di che cosa parla questa pagina web|mi piace il tuo sito|il sito non funziona, perché?|the site is down
             spiegami come funziona l'html|crea una tabella con i siti più visitati|grazie|scrivi una poesia sul mare|Qual è il sito archeologico più grande?|crea una presentazione sui siti web
-            write a snake game in Python|crea un gioco di carte per la festa|inventa un gioco per bambini|come si crea il gioco del serpente?|scrivi un articolo sul gioco del Tetris|scrivi la storia dei giochi per browser|spiegami il gioco del memory'''
+            write a snake game in Python|crea un gioco di carte per la festa|inventa un gioco per bambini|come si crea il gioco del serpente?|scrivi un articolo sul gioco del Tetris|scrivi la storia dei giochi per browser|spiegami il gioco del memory
+            converti questo testo in html|traduci questa pagina html in italiano|come si fa una calcolatrice in html?|crea un quiz sull'html|scrivi un articolo sul browser web|crea una calcolatrice in python|crea un portfolio di investimenti
+            write a script that converts html to markdown|crea un quiz di dieci domande sulla cellula|scrivi un test per la mia app web'''
         sites, others = ([s.strip() for line in v.split('\n') for s in line.split('|')] for v in (sites, others))
         changes = ['cambia i colori in blu', 'aggiungi una sezione con le recensioni', 'make the header smaller', 'Rendilo più elegante']
         script = """
@@ -569,8 +580,9 @@ class Page(unittest.TestCase):
             seen(question(fresh(), 0, 'crea un sito web con le ultime notizie, cercale su internet', [])), seen(question(fresh(), 0, 'crea un sito internet per un bar', [])), seen(game.nodes[1]), seen(question(game, g.id, 'rendilo più veloce', [])),
             data.tools.map(toolish), data.looks.map(toolish)]));
           }"""
-        tools = ['crea un gioco html con un serpente', 'crea il gioco del serpente per il browser', 'crea una web app per la lista della spesa', 'una pagina html con un timer per la cucina', 'write an HTML page with a clock', "sviluppa un'app web di note", 'pagina web per calcolare la rata del mutuo']
-        looks = ["crea una landing page per un'app di meditazione", "sito web per la mia app", 'fammi un sito per il nostro nuovo gioco da tavolo', 'a website for my new game', "la home page dell'app", 'crea un sito web per una pasticceria', 'site web pour un jeu']
+        tools = ['crea un gioco html con un serpente', 'crea il gioco del serpente per il browser', 'crea una web app per la lista della spesa', 'una pagina html con un timer per la cucina', 'write an HTML page with a clock', "sviluppa un'app web di note", 'pagina web per calcolare la rata del mutuo', 'fammi una tastiera di pianoforte in html',
+                 'crea una pagina html per dividere le spese', 'crea un generatore di password in una pagina html', 'make a web page that tracks my water intake']
+        looks = ["crea una landing page per un'app di meditazione", "sito web per la mia app", 'fammi un sito per il nostro nuovo gioco da tavolo', 'a website for my new game', "la home page dell'app", 'crea un sito web per una pasticceria', 'site web pour un jeu', 'crea il mio curriculum in html', 'crea un menu del ristorante in html']
         *out, tools, looks = self.run_script(script, dict(sites=sites, others=others, changes=changes, tools=tools, looks=looks), True)
         self.assertEqual((tools, looks), ([True] * len(tools), [False] * len(looks)))
         for said, found, wanted in (sites, out[0], True), (others, out[1], False):
@@ -759,6 +771,29 @@ class Page(unittest.TestCase):
             with self.subTest(f'{kind}: {s}'): self.assertEqual(got, right)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_python(self):
+        """Programs in Python: which code blocks can run, which programs are in Python, and how the two modules of Pyodide become scripts."""
+        got = self.run_script(r'''
+const sourced = 'async function make(a) { return import.meta.url; }\nexport default make;\n//# sourceMappingURL=pyodide.asm.mjs.map\n';
+const loaded = 'function o(a) { return a; }var dt = async () => 1, U = "314.0.8";export{dt as loadPyodide,U as version};';
+const asmed = scripted(sourced, /\bexport\s+default\s+([\w$]+);?/g, 'self._createPyodideModule = $1;'), loadered = scripted(loaded, /\bexport\s*\{\s*([\w$]+)\s+as\s+loadPyodide\b[^}]*\};?/g, 'self.loadPyodide = $1;');
+let wrongly = false;
+try { scripted('var x = 1;', /\bexport\s+default\s+([\w$]+);?/g, ''); } catch { wrongly = true; }
+globalThis.self = globalThis;
+(0, eval)(asmed);
+(0, eval)(loadered);
+console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: typeof self._createPyodideModule, loads: typeof self.loadPyodide, kept: typeof make,
+  runs: [['print(sum([1, 2]))', 'python'], ['import numpy as np', 'py'], ['x = input()', 'python3'], ['print(1)', 'js'], ['console.log(1)', 'js'], ['print(1)', 'ruby']].map(([t, l]) => !!runs(t, l)),
+  programs: ['```run python', '```run', '~~~ run py', '```run python3 ', '```runner', '```python'].map(s => PYTHON.test(s))}));
+''', None, True)
+        self.assertNotIn('export', got['asm'] + got['load'])
+        self.assertNotIn('import.meta', got['asm'])
+        self.assertNotIn('sourceMappingURL', got['asm'])
+        self.assertEqual((got['wrong'], got['made'], got['loads'], got['kept']), (True, 'function', 'function', 'undefined'))  # strict: nothing else leaks out
+        self.assertEqual(got['runs'], [True, False, False, True, True, False])
+        self.assertEqual(got['programs'], [True, False, True, True, False, False])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_numbers(self):
         """Numbers of a table are recognised as a whole: a comma means one thing in all of it. Codes and telephone numbers stay as they are."""
         tables = [([['1.234,50', '7'], ['3,5', '-2']], [[1234.5, 7], [3.5, -2]]), ([['1,234.50', '1,000'], ['3.5', 'x']], [[1234.5, 1000], [3.5, 'x']]), ([['12%', '€ 3.20', '5 kg']], [[.12, 3.2, '5 kg']]),
@@ -801,7 +836,7 @@ class Page(unittest.TestCase):
             before, seen, after = messages[-1]['content']
             self.assertEqual(seen, dict(type='image_url', image_url=dict(url=name)))
             self.assertIn('bill.png', before['text'])
-            self.assertTrue('Pay it on Monday.' in after['text'] and after['text'].endswith('What is the total?'), after)
+            self.assertTrue('Pay it on Monday.' in after['text'] and untold(after['text']).endswith('What is the total?'), after)
             self.assertNotIn('Total 42', before['text'] + after['text'])
         blind = asked[2][-1]['content']
         self.assertTrue('Total 42 euro' in blind and 'cannot see' in blind and 'Pay it on Monday.' in blind and 'zerodram:' not in blind, blind)
@@ -867,7 +902,7 @@ class Page(unittest.TestCase):
         (passage,), message = out['back']
         self.assertIn('harbour of Leith', passage)
         self.assertLess(len(passage), 2500)
-        self.assertTrue(message.startswith('<earlier>') and message.endswith('leave from?'))
+        self.assertTrue(message.startswith('<earlier>') and untold(message).endswith('leave from?'))
         self.assertIn(talk[place].split()[-2], out['late'][0])  # from the last old answer, which nobody has replied to
         nothing, (said,) = out['others']
         self.assertIsNone(nothing)

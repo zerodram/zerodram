@@ -3,6 +3,16 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.5
+
+* **Programs in Python.** The model can now calculate with programs in Python as well as in JavaScript, and does so when you ask for Python. It is the real Python 3.14, with its whole standard library, in the same closed place as the
+  programs in JavaScript: without the network, without your files and chats, and for at most 10 seconds. It has the same functions for tables, charts and files, and opens the attached text and CSV files with `open()`. It comes the
+  first time that it is needed, 13.5 MB from where its makers put it, and only if its checksums are right. After that it needs no network, and a program begins in about a second. Code blocks in Python get the button *Run*, too.
+  [More](docs/server.md#programs-and-charts)
+* **No button for programs any more.** The model may write and run a program for every question, when it needs exact numbers, without the button `</>`.
+* The window *About* has the logo in the middle. While a new version is downloaded, a green bar at its bottom shows how far it is, and how many MB have come.
+* Whoever asks for a calculator or a leaflet "in html" gets a page to use, too.
+
 ## 4.0.4
 
 * **Thoughts that go round in circles come to an end.** With *in depth*, *programs* and the *internet* all switched on, Qwen4 could think about a site without ever writing it: "Let me write the code now. I'll write the full file.", over and
