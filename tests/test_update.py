@@ -3,6 +3,7 @@ package made of the program itself."""
 import json
 import os
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
@@ -144,14 +145,25 @@ class Update(unittest.TestCase):
             self.assertEqual(e.code, code, why)
             return why
 
+    def port(self):
+        """One that is free. Linux also gives those of a fixed range to connections, and keeps them for a minute after their end."""
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            return s.getsockname()[1]
+
     def serve(self, *more):
-        port = Site.port = getattr(Site, 'port', 47600) + 1
+        port, words = self.port(), self.at / 'words.txt'
         self.address = f'http://127.0.0.1:{port}'
-        p = subprocess.Popen([self.program, 'serve', '--port', str(port), *more], env=self.env, stderr=subprocess.DEVNULL, stdin=subprocess.PIPE)
+        with open(words, 'wb') as f:
+            p = subprocess.Popen([self.program, 'serve', '--port', str(port), *more], env=self.env, stderr=f, stdin=subprocess.PIPE)
         self.addCleanup(p.wait, 20)
         self.addCleanup(p.terminate)
         self.addCleanup(p.stdin.close)
-        self.until(lambda: self.ask(path='/engine')['version'] == OWN)
+
+        def runs():
+            self.assertIsNone(p.poll(), words.read_text(errors='replace'))
+            return self.ask(path='/engine')['version'] == OWN
+        self.until(runs)
         return p
 
     def until(self, f, seconds=60):
@@ -227,7 +239,7 @@ class Update(unittest.TestCase):
         """Whoever reaches a server for several computers does not change its program."""
         self.publish()
         self.env['ZERODRAM_KEY'] = 'k'
-        port = 47590
+        port = self.port()
         p = subprocess.Popen([self.program, 'serve', '--host', '0.0.0.0', '--port', str(port)], env=self.env, stderr=subprocess.DEVNULL)
         self.addCleanup(p.wait, 20)
         self.addCleanup(p.terminate)

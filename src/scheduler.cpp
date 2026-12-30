@@ -1131,6 +1131,30 @@ int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const
     return choose(good, best, n, a.o, s.tokens.size());
 }
 
+namespace {
+// Do the last tokens of a text go round in circles? A model that has got into that never leaves it. In a window of tokens, the smallest one with `least`
+// of them and every other one about 1.4 times as wide, only every share-th group of twelve in a row is new then. The sentences that come back may change
+// their order. count: so many tokens may belong to it. Is asked after every token, and looks only now and then.
+bool circles(const std::vector<int64_t>& t, int count, int least, int share) {
+    constexpr int GROUP = 12;
+    std::vector<uint64_t> group;
+    for (int k = 0; k < 9; k++) {
+        const int wide = (k & 1 ? least * 181 / 128 : least) << (k / 2);
+        if (wide > count) break;
+        if (count % (wide / 8)) continue;
+        group.clear();
+        for (const int64_t *p = t.data() + t.size() - wide, *const end = p + wide - GROUP; p <= end; p++) {
+            uint64_t h = 0;
+            for (int i = 0; i < GROUP; i++) h = (h ^ (h >> 29) ^ uint64_t(p[i])) * 0x9E3779B97F4A7C15ull;
+            group.push_back(h);
+        }
+        std::sort(group.begin(), group.end());
+        if ((std::unique(group.begin(), group.end()) - group.begin()) * share <= wide) return true;
+    }
+    return false;
+}
+} // namespace
+
 void Scheduler::add(Seat& s, int64_t t) {
     Answer& a = *s.answer;
     if (!a.numbers.written++) {
@@ -1154,8 +1178,22 @@ void Scheduler::add(Seat& s, int64_t t) {
             finish(s, Answer::STOP);
             return;
         }
+        const bool was = a.musing;
         a.musing = m->text.musing(a.musing, t, a.place);
-        a.mused += a.musing;
+        if (was && !a.musing) a.spoken = a.text.size();
+        (a.musing ? a.mused : a.told)++;
+        if (a.musing) {
+            if ((!a.o.thoughts || a.mused < a.o.thoughts) && (a.haste.load(std::memory_order_relaxed) || circles(s.tokens, a.mused, 200, 3))) a.o.thoughts = a.mused;
+        } else if (circles(s.tokens, a.told, 400, 8)) {
+            // A program may well have a table of zeros, so it needs much more of the same.
+            size_t marks = 0;
+            for (size_t i = a.spoken; (i = a.text.find("```", i)) != a.text.npos; i += 3) marks++;
+            if (marks % 2 == 0 || circles(s.tokens, a.told, 4096, 16)) {
+                a.numbers.round = true;
+                finish(s, Answer::LENGTH);
+                return;
+            }
+        }
     }
     // Its thoughts have taken long enough. Or it wants to stop inside of them, and the answer is still missing.
     if (const int most = a.o.thoughts; a.musing && (end || (most && a.mused >= most))) {
@@ -1163,8 +1201,9 @@ void Scheduler::add(Seat& s, int64_t t) {
         const std::string& x = a.text;
         const size_t n = x.size();
         const bool line = n && x[n - 1] == '\n', full = n > 1 && std::strchr(".!?", x[n - 1]) && !std::isdigit(uint8_t(x[n - 2]));
+        const bool haste = a.haste.load(std::memory_order_relaxed);
         const int late = a.mused - most;
-        if (end || line || (full && late >= most / 16 + 16) || late >= most / 8 + 32) {
+        if (end || line || (full && late >= (haste ? 0 : most / 16 + 16)) || late >= (haste ? 32 : most / 8 + 32)) {
             const auto write = [&](const std::vector<int64_t>& v) {
                 for (int64_t i : v) s.push(i);
                 a.numbers.written += int(v.size());
@@ -1178,6 +1217,7 @@ void Scheduler::add(Seat& s, int64_t t) {
             write(m->text.finish());
             for (int64_t i : m->text.finish()) m->text.next(i, a.place, a.text);
             a.musing = false;
+            a.spoken = a.text.size();
         }
     }
     if (a.numbers.written >= a.o.limit || s.tokens.size() >= size_t(limits.context)) {

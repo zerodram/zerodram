@@ -48,12 +48,16 @@ public:
 
     void cancel() { __atomic_store_n(&quit, 1, __ATOMIC_RELAXED); }
 
+    // Somebody does not want to wait for more of its thoughts: they end with this line or sentence.
+    void hasten() { haste.store(true, std::memory_order_relaxed); }
+
     // So many tokens of the prompt have been read.
     int done() const { return fed.load(std::memory_order_relaxed); }
 
     struct Numbers {
         int prompt = 0, reused = 0, written = 0, passes = 0;
         double wait = 0, first = 0, total = 0; // seconds: in the queue, to the first token, all
+        bool round = false; // the answer went round in circles and was ended for that
     };
 
     // Valid at the end.
@@ -70,7 +74,10 @@ private:
     int place = 0; // see Text::next
     bool musing = false; // it is inside of its thoughts
     int mused = 0;       // and these have so many tokens
+    int told = 0;        // tokens of what comes after them
+    size_t spoken = 0;   // where that begins in the text
     int32_t quit = 0;
+    std::atomic<bool> haste{false};
     std::atomic<int> fed{0};
     State state = OPEN;
     double start = 0;
