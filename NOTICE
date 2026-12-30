@@ -14,3 +14,6 @@ This repository contains no model weights and no source code of other projects.
 - Exact files with domain="prompt" reproduce the arithmetic of ONNX Runtime (MIT licence, Copyright Microsoft Corporation) for
   INT8 models: order of operations and rounding were reimplemented, not copied.
 - src/unicode.inc was generated from the Unicode Character Database (Unicode License v3), see tools/unicode.py.
+- Programs in Python run with Pyodide 314.0.8 (Mozilla Public License 2.0, https://github.com/pyodide/pyodide), which contains CPython
+  (Python Software Foundation License) and other software with their own licences. It is not part of ZeroDRAM: the program downloads its
+  unchanged files from https://cdn.jsdelivr.net/npm/pyodide@314.0.8/ the first time that they are needed, and checks their checksums.

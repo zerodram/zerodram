@@ -25,18 +25,23 @@
 #include "sha.hpp"
 #include "shelf.hpp"
 #include "web.hpp"
+#include <algorithm>
 #include <arpa/inet.h>
 #include <csignal>
 #include <fcntl.h>
 #include <functional>
+#include <iterator>
 #include <list>
 #include <map>
+#include <mutex>
 #include <netdb.h>
 #include <netinet/tcp.h>
 #include <poll.h>
 #include <random>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
+#include <unistd.h>
 #include <utility>
 
 namespace zd {
@@ -327,6 +332,23 @@ const std::string& policy() {
     return text;
 }
 
+// Programs in Python run in the page as well, with Pyodide: CPython made for pages (MPL-2.0, https://github.com/pyodide/pyodide). Its
+// files come from where its makers put them, the first time that a program needs them, and only as they are there: these are their
+// sizes and checksums. ZERODRAM_PYTHON can name another place, for tests.
+struct Snake {
+    const char *name, *type;
+    int64_t bytes;
+    const char* sum;
+};
+constexpr char SNAKES_FROM[] = "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/", SNAKES_HOME[] = ".python-314.0.8";
+constexpr Snake SNAKES[] = {
+    {"pyodide.mjs", "text/javascript", 17758, "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70"},
+    {"pyodide.asm.mjs", "text/javascript", 1250259, "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972"},
+    {"pyodide.asm.wasm", "application/wasm", 9597892, "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329"},
+    {"python_stdlib.zip", "application/zip", 2545550, "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28"},
+    {"pyodide-lock.json", "application/json", 119077, "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010"},
+};
+
 // What a model has written as a page runs in a frame with this one. It belongs to nobody: it cannot see the chat page or its data,
 // and it reaches neither this server nor the network. Only /view/web lets pictures, letters, styles and programs of other sites in,
 // once somebody has said so. The frame gets a text, or pieces of one that is still being written.
@@ -590,6 +612,65 @@ private:
             throw Refusal{401, "wrong or missing key"};
     }
 
+    // A file of Python for programs, see SNAKES. The first time it comes from the network, and the page waits for it.
+    bool snake(const std::string& name, bool keep) {
+        const Snake* const s = std::find_if(std::begin(SNAKES), std::end(SNAKES), [&](const Snake& x) { return name == x.name; });
+        if (s == std::end(SNAKES)) throw Refusal{404, "there is no such file"};
+        static std::mutex one;
+        static bool sound[std::size(SNAKES)] = {}; // its checksum has been seen
+        const std::lock_guard<std::mutex> g(one);
+        const std::string folder = house.library.folder + "/" + SNAKES_HOME, path = folder + "/" + s->name;
+        const auto sum = [](const std::string& b) {
+            Sha sha;
+            sha.add(reinterpret_cast<const uint8_t*>(b.data()), b.size());
+            uint8_t raw[32];
+            char hex[65];
+            sha.end(raw);
+            for (int i = 0; i < 32; i++) std::snprintf(hex + 2 * i, 3, "%02x", raw[i]);
+            return std::string(hex);
+        };
+        std::string body;
+        if (const int f = ::open(path.c_str(), O_RDONLY | O_CLOEXEC); f >= 0) {
+            body.resize(size_t(s->bytes) + 1);
+            size_t n = 0;
+            for (ssize_t k; n < body.size() && (k = ::read(f, &body[n], body.size() - n)) > 0;) n += size_t(k);
+            ::close(f);
+            body.resize(n);
+        }
+        bool& good = sound[s - std::begin(SNAKES)];
+        if (body.size() != size_t(s->bytes) || (!good && sum(body) != s->sum)) {
+            const char* const other = std::getenv("ZERODRAM_PYTHON");
+            const std::string url = (other && *other ? std::string(other) : std::string(SNAKES_FROM)) + s->name;
+            std::string why;
+            for (int tries = 0; tries < 3; tries++) { // whole, since that place does not send parts of every file
+                body.clear();
+                Child curl({"curl", "-q", "--fail", "--location", "--max-redirs", "8", "--silent", "--show-error", "--connect-timeout", "20",
+                            "--max-time", "600", "--speed-limit", "1", "--speed-time", "30", "--proto", url.compare(0, 6, "https:") ? "=http" : "=https",
+                            "--user-agent", "zerodram/" ZD_VERSION, "--output", "-", "--url", url});
+                char block[1 << 16];
+                for (ssize_t k; body.size() <= size_t(s->bytes) && (k = curl.read(block, sizeof block, 60));)
+                    if (k > 0) body.append(block, size_t(k));
+                const int result = curl.wait(10);
+                why = curl.words.substr(0, curl.words.find('\n'));
+                if (body.size() == size_t(s->bytes) || result == 22) break; // all of it, or a refusal
+            }
+            if (body.size() != size_t(s->bytes) && why.empty()) why = "the file there is another one";
+            if (body.size() != size_t(s->bytes)) throw Refusal{503, "Python could not be downloaded: " + (why.rfind("curl: ", 0) ? why : why.substr(6))};
+            if (sum(body) != s->sum) throw Refusal{503, "Python has not arrived as it is on the server, so it was thrown away"};
+            mkdir(folder.c_str(), 0700);
+            const std::string part = path + ".part";
+            unlink(part.c_str());
+            if (const int f = ::open(part.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600); f >= 0) {
+                size_t n = 0;
+                for (ssize_t k; n < body.size() && (k = ::write(f, body.data() + n, body.size() - n)) > 0;) n += size_t(k);
+                const bool whole = !::close(f) && n == body.size();
+                if (!whole || (unlink(path.c_str()), rename(part.c_str(), path.c_str()))) unlink(part.c_str()); // it is given anyway
+            }
+        }
+        good = true;
+        return line.reply(200, s->type, body, keep);
+    }
+
     static Json body(const Request& r) {
         if (lower(std::string(r.get("content-type"))).compare(0, 16, "application/json"))
             throw Refusal{415, "the body must be application/json"};
@@ -606,6 +687,7 @@ private:
         const bool view = at == "/view" || at == "/view/web";
         if (view && get) return line.reply(200, "text/html; charset=utf-8", VIEW_HTML, keep, at == "/view" ? VIEW_POLICY : WEB_POLICY);
         const bool chat = at == "/v1/chat/completions", text = at == "/v1/completions";
+        if (get && !at.compare(0, 8, "/python/")) return snake(at.substr(8), keep);
         if (at == "/engine" && post) change(body(r));
         if (at == "/engine" && (get || post)) return json(engine());
         if (at == "/engine/models" && get) return json(models());

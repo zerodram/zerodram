@@ -317,10 +317,17 @@ CASES = [
     ('$\\ce{2H2 + O^2- <=> H3C-H}$', 'p(math(mrow(mrow(mn(2)mspace.width=.17em()msub(mi.mathvariant=normal(H)mn(2))mo(+)msup(mi.mathvariant=normal(O)mrow(mn(2)mo.lspace=0.rspace=0(−)))mo(⇌)'
      'msub(mi.mathvariant=normal(H)mn(3))mi.mathvariant=normal(C)mo(−)mi.mathvariant=normal(H)))))'),
     # code, also while it is being written
-    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=icon(svg)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
+    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=view(Run)button.class=icon(svg)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
      'span.class=k(return) span.class=s("a"))))'),
     ('~~~\n```\n~~~\na', 'div.class=code(div(span.class=grow(text)button.class=icon(svg)button.class=icon(svg))pre(code(```)))p(a)'),
 ]
+
+
+TOLD = re.compile(r'\n\n\(You cannot calculate reliably.*\)\Z', re.S)  # how programs work, after the first question of every chat
+
+
+def untold(text):
+    return TOLD.sub('', text)
 
 
 def page():
@@ -764,6 +771,29 @@ class Page(unittest.TestCase):
             with self.subTest(f'{kind}: {s}'): self.assertEqual(got, right)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_python(self):
+        """Programs in Python: which code blocks can run, which programs are in Python, and how the two modules of Pyodide become scripts."""
+        got = self.run_script(r'''
+const sourced = 'async function make(a) { return import.meta.url; }\nexport default make;\n//# sourceMappingURL=pyodide.asm.mjs.map\n';
+const loaded = 'function o(a) { return a; }var dt = async () => 1, U = "314.0.8";export{dt as loadPyodide,U as version};';
+const asmed = scripted(sourced, /\bexport\s+default\s+([\w$]+);?/g, 'self._createPyodideModule = $1;'), loadered = scripted(loaded, /\bexport\s*\{\s*([\w$]+)\s+as\s+loadPyodide\b[^}]*\};?/g, 'self.loadPyodide = $1;');
+let wrongly = false;
+try { scripted('var x = 1;', /\bexport\s+default\s+([\w$]+);?/g, ''); } catch { wrongly = true; }
+globalThis.self = globalThis;
+(0, eval)(asmed);
+(0, eval)(loadered);
+console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: typeof self._createPyodideModule, loads: typeof self.loadPyodide, kept: typeof make,
+  runs: [['print(sum([1, 2]))', 'python'], ['import numpy as np', 'py'], ['x = input()', 'python3'], ['print(1)', 'js'], ['console.log(1)', 'js'], ['print(1)', 'ruby']].map(([t, l]) => !!runs(t, l)),
+  programs: ['```run python', '```run', '~~~ run py', '```run python3 ', '```runner', '```python'].map(s => PYTHON.test(s))}));
+''', None, True)
+        self.assertNotIn('export', got['asm'] + got['load'])
+        self.assertNotIn('import.meta', got['asm'])
+        self.assertNotIn('sourceMappingURL', got['asm'])
+        self.assertEqual((got['wrong'], got['made'], got['loads'], got['kept']), (True, 'function', 'function', 'undefined'))  # strict: nothing else leaks out
+        self.assertEqual(got['runs'], [True, False, False, True, True, False])
+        self.assertEqual(got['programs'], [True, False, True, True, False, False])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_numbers(self):
         """Numbers of a table are recognised as a whole: a comma means one thing in all of it. Codes and telephone numbers stay as they are."""
         tables = [([['1.234,50', '7'], ['3,5', '-2']], [[1234.5, 7], [3.5, -2]]), ([['1,234.50', '1,000'], ['3.5', 'x']], [[1234.5, 1000], [3.5, 'x']]), ([['12%', '€ 3.20', '5 kg']], [[.12, 3.2, '5 kg']]),
@@ -806,7 +836,7 @@ class Page(unittest.TestCase):
             before, seen, after = messages[-1]['content']
             self.assertEqual(seen, dict(type='image_url', image_url=dict(url=name)))
             self.assertIn('bill.png', before['text'])
-            self.assertTrue('Pay it on Monday.' in after['text'] and after['text'].endswith('What is the total?'), after)
+            self.assertTrue('Pay it on Monday.' in after['text'] and untold(after['text']).endswith('What is the total?'), after)
             self.assertNotIn('Total 42', before['text'] + after['text'])
         blind = asked[2][-1]['content']
         self.assertTrue('Total 42 euro' in blind and 'cannot see' in blind and 'Pay it on Monday.' in blind and 'zerodram:' not in blind, blind)
@@ -872,7 +902,7 @@ class Page(unittest.TestCase):
         (passage,), message = out['back']
         self.assertIn('harbour of Leith', passage)
         self.assertLess(len(passage), 2500)
-        self.assertTrue(message.startswith('<earlier>') and message.endswith('leave from?'))
+        self.assertTrue(message.startswith('<earlier>') and untold(message).endswith('leave from?'))
         self.assertIn(talk[place].split()[-2], out['late'][0])  # from the last old answer, which nobody has replied to
         nothing, (said,) = out['others']
         self.assertIsNone(nothing)

@@ -286,9 +286,18 @@ code saves the code.
 ### Programs and charts
 
 A model that calculates in its head makes mistakes, and some models rather invent a total than admit it. So here a model can write a small
-program, which runs at once; it reads what the program prints and goes on with its answer. That happens by itself if a table is attached
-(`.xlsx`, `.csv` and the like) or if somebody wants a chart. If a question about a table asks for numbers, the answer always begins with a
-program. The button `</>` below the message allows programs for every question.
+program, which runs at once; it reads what the program prints and goes on with its answer. It may do so for every question, without a
+button to switch it on, unless it writes a document. If a question about a table (`.xlsx`, `.csv` and the like) asks for numbers, or if
+somebody wants a chart, the answer always begins with a program.
+
+**JavaScript or Python.** A program is in JavaScript, or in Python 3.14 if the model begins it with ```` ```run python ````, for example because you
+ask for Python. It runs in the same closed place: without the network, without your files and chats, and for at most 10 seconds. Python is
+[Pyodide](https://github.com/pyodide/pyodide) 314.0.8 (MPL-2.0), the real CPython made to run in a page, with its whole standard library but
+without numpy or pandas. It has the same functions for tables, charts and files, also as `read_rows`, `show_table` and so on, and it opens
+the attached text and CSV files with `open()`. Its five files, 13.5 MB, come the first time that a program needs them, from
+[jsDelivr](https://cdn.jsdelivr.net/npm/pyodide@314.0.8/), where its makers put them. The server takes them only with the sizes and
+checksums that it knows, keeps them in a folder `.python-314.0.8` beside the models, and needs no network for them afterwards. A program in
+Python begins about a second later than one in JavaScript. Code blocks in Python in an answer get the button *Run* as well.
 
 **Many files, or very long ones.** "What is the total of all invoices, and who are the three largest customers?" No model adds up 300 numbers in its head without a mistake, and the passages that a search has found are not
 enough for a sum. So the answer to such a question also begins with a program. It goes through the whole text of every file, and the model sees only the beginning of a few of them, to know what to look for. It works

@@ -18,6 +18,7 @@ from xml.etree import ElementTree
 import newer
 import test_reader
 import test_web
+from test_page import untold
 
 APP = os.environ.get('ZERODRAM_APP')
 OFFICE = 'http://schemas.openxmlformats.org/'
@@ -476,7 +477,6 @@ call = async (path, body, ...more) => {
   return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\n\n`).join('') + 'data: [DONE]\n\n');
 };
 engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
-settings.code = true;
 $('text').value = 'Make an Excel file with the costs of two months';
 send();
 for (let quiet = 0, begin = performance.now(); quiet < 10 && performance.now() - begin < 20000; await new Promise(r => setTimeout(r, 30))) quiet = asked.length >= 3 && !live.size ? quiet + 1 : 0;
@@ -695,7 +695,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
             self.assertNotIn(word, first['text'])
         self.assertIn('16 feet of iron', plan['text'])
         self.assertEqual((film['text'], missing['text']), ('A film about the tower of Zed, two hours long', 'This page about the tower does not answer any more'))
-        sent = got['sent'][0]['content']
+        sent = untold(got['sent'][0]['content'])  # without how programs work
         self.assertEqual((sent.count('</internet>'), sent[-len('</internet>\n\nHow high is the tower of Zed?'):]), (1, '</internet>\n\nHow high is the tower of Zed?'))  # no page can end it
         here = [['1', first['link']]]
         self.assertEqual(got['refs'], here + [['the plan', plan['link']]] + here + [['2', film['link']]] + here)

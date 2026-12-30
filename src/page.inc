@@ -306,7 +306,7 @@ details.brief .text { font: 14.5px/1.6 var(--sans); padding: 8px 0 4px; }
 #version { text-decoration: none; }
 #release { position: relative; margin: 0 10px 10px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--box); font-size: 14px; }
 #release > .icon { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; } #release b { padding-right: 22px; }
-.tender b { display: block; font-weight: 600; } .tender > p:first-child { margin-top: 0; } .tender p { margin: 6px 0 0; } .tender .bar { margin: 11px 0 3px; } .tender .deeds { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
+.tender b { display: block; font-weight: 600; } .tender > p:first-child { margin-top: 0; } .tender p { margin: 6px 0 0; } .tender .bar { margin: 12px 0 2px; } .tender .bar i { background: var(--good); } .tender .deeds { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
 #version:hover { text-decoration: underline; }
 .advised { color: var(--accent); font-size: 13px; font-weight: 500; }
 .using { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 14px; padding: 7px 4px; }
@@ -373,7 +373,8 @@ dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(1
 .sides input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 99px; background: var(--cell); cursor: pointer; transition: background .15s; }
 .sides input[type=checkbox]::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; } .sides input[type=checkbox]:checked { background: var(--accent); } .sides input[type=checkbox]:checked::before { transform: translateX(16px); }
 .hues { display: flex; gap: 9px; } .hues button { width: 26px; height: 26px; border-radius: 50%; background: var(--dot); border: 3px solid var(--box); box-shadow: 0 0 0 1px var(--line); } .hues button[aria-checked=true] { box-shadow: 0 0 0 2px var(--dot); }
-.who { display: flex; align-items: center; gap: 16px; } .who .face { width: 58px; height: 58px; font-size: 25px; } .who .face svg.i { width: 30px; height: 30px; } .who > label { flex: 1; }
+.who { display: flex; align-items: center; gap: 16px; } .who.about { flex-direction: column; gap: 12px; padding: 6px 0 2px; text-align: center; } .about .logo { width: 60px; height: 60px; } .about b { font-size: 18px; }
+.sides > section:has(> #renewal) { display: flex; flex-direction: column; } #renewal { margin-top: auto; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; } #renewal .tender > :last-child { margin-bottom: 0; } .who .face { width: 58px; height: 58px; font-size: 25px; } .who .face svg.i { width: 30px; height: 30px; } .who > label { flex: 1; }
 .sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .sums > div { padding: 12px 14px; border-radius: 12px; background: var(--board); border: 1px solid var(--line); } .sums b { display: block; font: 400 24px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
 .sides summary { cursor: pointer; font-size: 14.5px; font-weight: 500; } .sides details > * + * { margin-top: 12px; } .sides .pair { margin-top: 14px; }
 @media (max-width: 700px) { .sides { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .sides > nav { flex-direction: row; padding: 10px 52px 10px 10px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; } .sides > nav .small { display: none; } dialog.centre > .icon { top: 10px; right: 10px; background: var(--panel); box-shadow: 0 0 0 10px var(--panel); } .sides > section { padding: 16px 18px 24px; } }
@@ -465,7 +466,7 @@ const WORDS = {
     pressed: 'Compressed from {0} to {1} tokens. The model goes on with this summary, you still see everything.', unpress: 'Undo the compression', selfpress: 'Compress by itself', at: 'at {0}%', never: 'never', shortly: 'This chat is still short, there is nothing to compress.',
     loose: 'Thoughts take room only while the model writes. It does not read them again.', failedpress: 'The compression did not work: {0}', andgo: 'Compress and go on',
     ideas: [['Explain', 'Explain in simple words how a neural network learns'], ['Write code', 'Write a Python function that finds the duplicates in a folder, with a short test'], ['Compare', 'Compare three ways to cool a small house in summer, in a table'], ['Plan', 'Plan a week of dinners for two with few ingredients']],
-    fresher: 'Version {0} is out', renew: 'Update', fetching: 'Downloading version {0}', prepared: 'Version {0} is ready', relaunch: 'Start again', relaunching: 'ZeroDRAM starts again with version {0}.', byhand: 'Version {0} is in its place. Close ZeroDRAM and start it again.', later: 'Not now',
+    fresher: 'Version {0} is out', renew: 'Update', fetching: 'Downloading version {0}', sofar: '{0} of {1}', prepared: 'Version {0} is ready', relaunch: 'Start again', relaunching: 'ZeroDRAM starts again with version {0}.', byhand: 'Version {0} is in its place. Close ZeroDRAM and start it again.', later: 'Not now',
     latest: 'This is the newest version.', lookup: 'Look for a newer version', lookups: 'Look for newer versions once a day', lookhint: 'GitHub is asked for the number of the newest version. It sees the address of this computer, as every site does, and the number of this version. Nothing else goes there.',
     unasked: 'Nobody could be asked: {0}', unrenewed: 'That did not work, and nothing has changed: {0}', files: 'Open the page with the files', history: 'All versions',
     built: 'This program does not come from a package of the project, so it cannot be exchanged from here.', moved: 'Move ZeroDRAM to the folder Applications and open it there: then it can be updated from here.', guarded: 'Only the administrator of this computer may change the folder of this program.',
@@ -534,7 +535,7 @@ const WORDS = {
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
     desk: 'As on a computer', pad: 'As on a tablet', phone: 'As on a telephone', screens: 'Size of the page', source: 'Its text', enlarge: 'Large', webpage: 'Web page', building: 'Writing the page · {0} letters', unfetched: 'Drawings stand in for what comes from {0}.', fetchall: 'Load it from the internet', fetched: 'With what comes from {0}.', nofetch: 'Without it',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
-    code: 'Run programs: the model calculates instead of guessing. By itself only for tables and charts', programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
+    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
     saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
   it: {
@@ -570,7 +571,7 @@ const WORDS = {
     pressed: 'Compressi da {0} a {1} token. Il modello continua con questo riassunto, tu vedi ancora tutto.', unpress: 'Annulla la compressione', selfpress: 'Comprimi da sola', at: 'al {0}%', never: 'mai', shortly: 'Questa chat è ancora corta: non c\'è niente da comprimere.',
     loose: 'I ragionamenti occupano spazio solo mentre il modello scrive. Poi non li rilegge.', failedpress: 'La compressione non è riuscita: {0}', andgo: 'Comprimi e continua',
     ideas: [['Spiega', 'Spiegami con parole semplici come impara una rete neurale'], ['Scrivi codice', 'Scrivi una funzione Python che trova i file doppi in una cartella, con un piccolo test'], ['Confronta', 'Confronta in una tabella tre modi di rinfrescare una casa piccola d\'estate'], ['Organizza', 'Organizza una settimana di cene per due con pochi ingredienti']],
-    fresher: 'È uscita la versione {0}', renew: 'Aggiorna', fetching: 'Scarico la versione {0}', prepared: 'La versione {0} è pronta', relaunch: 'Riavvia', relaunching: 'ZeroDRAM si riavvia con la versione {0}.', byhand: 'La versione {0} è al suo posto. Chiudi ZeroDRAM e riaprilo.', later: 'Non ora',
+    fresher: 'È uscita la versione {0}', renew: 'Aggiorna', fetching: 'Scarico la versione {0}', sofar: '{0} di {1}', prepared: 'La versione {0} è pronta', relaunch: 'Riavvia', relaunching: 'ZeroDRAM si riavvia con la versione {0}.', byhand: 'La versione {0} è al suo posto. Chiudi ZeroDRAM e riaprilo.', later: 'Non ora',
     latest: 'Questa è la versione più nuova.', lookup: 'Cerca una versione nuova', lookups: 'Cerca da solo le versioni nuove, una volta al giorno', lookhint: 'Si chiede a GitHub il numero dell\'ultima versione. GitHub vede l\'indirizzo di questo computer, come ogni sito, e il numero di questa versione. Nient\'altro.',
     unasked: 'Non è stato possibile chiedere: {0}', unrenewed: 'Non ha funzionato, e non è cambiato nulla: {0}', files: 'Apri la pagina con i file', history: 'Tutte le versioni',
     built: 'Questo programma non viene da un pacchetto del progetto, perciò da qui non si può sostituire.', moved: 'Sposta ZeroDRAM nella cartella Applicazioni e aprilo da lì: poi si potrà aggiornare da qui.', guarded: 'La cartella di questo programma può cambiarla solo chi amministra il computer.',
@@ -639,7 +640,7 @@ const WORDS = {
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
     desk: 'Come su un computer', pad: 'Come su un tablet', phone: 'Come su un telefono', screens: 'Misura della pagina', source: 'Il codice', enlarge: 'In grande', webpage: 'Pagina web', building: 'Scrive la pagina · {0} caratteri', unfetched: 'Quello che arriva da {0} è sostituito da disegni.', fetchall: 'Caricalo da Internet', fetched: 'Con le parti prese da {0}.', nofetch: 'Senza',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
-    code: 'Esegue programmi: il modello calcola invece di tirare a indovinare. Da solo soltanto per tabelle e grafici', programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
+    programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
     saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
 };
@@ -1046,13 +1047,15 @@ function framed(text) {
   return box;
 }
 
-// A program in JavaScript that needs nothing of a page can be tried out, see execute().
+// A program in JavaScript or Python that needs nothing of a page can be tried out, see execute().
 const ENDINGS = {javascript: 'js', typescript: 'ts', python: 'py', python3: 'py', markdown: 'md', bash: 'txt', sh: 'txt', shell: 'txt', text: 'txt', 'c++': 'cpp', 'c#': 'cs', csharp: 'cs', rust: 'rs', ruby: 'rb', kotlin: 'kt', latex: 'tex', yml: 'yaml', matlab: 'm', golang: 'go'};
-const runs = (text, language) => /^(js|javascript)$/i.test(language) && !/\b(document|window|require|import|export|process|module|navigator|localStorage)\b/.test(text);
-function runner(text, box) {
+const SNAKY = /^(?:py|python3?)$/i, PYTHON = /^ *(?:`{3,}|~{3,}) *run[ \t]+(?:python3?|py)\b/i; // a code block, and a program
+const runs = (text, language) => /^(js|javascript)$/i.test(language) ? !/\b(document|window|require|import|export|process|module|navigator|localStorage)\b/.test(text)
+  : SNAKY.test(language) && !/\binput\s*\(|\bopen\s*\(|^\s*(?:from|import)\s+(?:numpy|pandas|matplotlib|scipy|sklearn|torch|requests|socket|subprocess|tkinter|turtle|pygame|flask|django|threading|multiprocessing)\b/m.test(text);
+function runner(text, box, python) {
   const button = h('button', {type: 'button', class: 'view', title: t('runhint'), onclick: async () => {
     button.disabled = true;
-    const r = await execute(text);
+    const r = await execute(text, [], undefined, [], python);
     box().querySelector('.printed')?.remove();
     box().append(h('div', {class: 'printed'}, printout(r), outcome(r)));
     button.disabled = false;
@@ -1362,9 +1365,9 @@ function blocks(lines, more) {
         if (whole && old?.site && old.finish) return open ? old.grow(text) : old.finish(text), old;
         if (whole) return webpage(text, {growing: open});
         if (open && old?.grow && !old.site && old.language === language) return old.grow(text), old;
-        const run = language === 'run', button = tool('copy', t('copy'), () => copy(text, button)), code = h('code'), shown = h('pre', {}, code), kind = run ? 'js' : language, tinted = () => open ? tint(code, text, kind) : code.childNodes.length || code.append(...colours(text, kind));
+        const run = language === 'run', button = tool('copy', t('copy'), () => copy(text, button)), code = h('code'), shown = h('pre', {}, code), kind = run ? PYTHON.test(l) ? 'py' : 'js' : language, tinted = () => open ? tint(code, text, kind) : code.childNodes.length || code.append(...colours(text, kind));
         const box = run ? h('details', {class: 'code ran', ontoggle: () => box.open && tinted()}, h('summary', {}, icon('code'), h('span', {class: 'grow'}, t(open ? 'writing' : 'ran')), button), shown) // nobody sees it before it is opened
-          : h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, language || 'text'), !open && drawn(text, language) && viewer(text, () => box), !open && runs(text, language) && runner(text, () => box),
+          : h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, language || 'text'), !open && drawn(text, language) && viewer(text, () => box), !open && runs(text, language) && runner(text, () => box, SNAKY.test(language)),
             tool('save', t('savefile'), () => hand(text, `${headed('', talk)}.${ENDINGS[language.toLowerCase()] || (HARMLESS.test('.' + language) ? language.toLowerCase() : 'txt')}`)), button), shown);
         if (!run) tinted();
         return open ? Object.assign(box, {language, grow: s => {
@@ -1686,7 +1689,7 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, code: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
+const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -2869,8 +2872,8 @@ const [names, ...rows] = readRows('table.csv');
 print(names, rows.length);
 \`\`\`
 
-The program is JavaScript. It runs at once, you get what it prints, and then you write the answer with these numbers. Never write results that no program has printed. For other questions just answer.
-There are print(x); fileNames, the names of the attached files; readText(name); readPages(name), the texts of its pages; readRows(name, sheet), all rows of a table, in which numbers are numbers already; toNumber('1.234,50'); showTable(rows, title), which shows the user a table, so you need not write it; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf. There is no network, no other library and no Python.`;
+The program is JavaScript, or Python 3 if the block starts with \`\`\`run python. It runs at once, you get what it prints, and then you write the answer with these numbers. Never write results that no program has printed. For other questions just answer.
+There are print(x); fileNames, the names of the attached files; readText(name); readPages(name), the texts of its pages; readRows(name, sheet), all rows of a table, in which numbers are numbers already; toNumber('1.234,50'); showTable(rows, title), which shows the user a table, so you need not write it; showChart({type: 'bar', title, labels, series: [{name, values}]}), also 'line', 'pie' or 'points'; saveFile(name, content), which gives the user a file: rows or {sheet: rows} for .xlsx and .csv, Markdown for .docx, .pptx and .pdf. Python has them with the same names. There is no network and no other library: Python has only its standard library, without numpy or pandas.`;
 // Forms and long texts: a program reads all of them, the model only passages.
 const READS = `A program can read the attached files as a whole, also what you have not seen of them. For this question begin with one that goes through all of them and takes what is needed with regular expressions. They have to fit how it is written there, and small differences. Keep it short, without comments. For example, if date and total are wanted:
 
@@ -2928,7 +2931,165 @@ function apart() { // this is what runs there, together with NUMERAL, figured an
     }
     return all.map(r => r.map(cell));
   };
-  onmessage = async ({data: {code, before, files, comma}}) => {
+  // Python: Pyodide, from the files that the page has sent. It has the same functions, and the attached texts as files.
+  const WRITTEN = /\.(?:csv|tsv|txt|text|md|json|jsonl|xml|html?|ya?ml|toml|ini|cfg|log|py|js|sql|tex|srt)$/i;
+  const PRELUDE = `import builtins as _b, json as _json, math as _math, re as _re, traceback as _tb, warnings as _warnings
+import _zerodram as _z
+from pyodide.code import eval_code_async as _eval
+_warnings.simplefilter('ignore')
+
+def _plain(v):
+    if v is None or isinstance(v, (bool, str)):
+        return v
+    if isinstance(v, int):
+        return v if abs(v) < 2 ** 53 else str(v)
+    if isinstance(v, float):
+        return v if _math.isfinite(v) else 'NaN' if v != v else str(v)
+    if isinstance(v, dict):
+        return {str(k): _plain(x) for k, x in v.items()}
+    if isinstance(v, (bytes, bytearray)):
+        return v.decode('utf-8', 'replace')
+    if hasattr(v, 'isoformat'):
+        return v.isoformat()
+    if hasattr(v, 'tolist'):
+        return _plain(v.tolist())
+    if hasattr(v, '__float__') and not hasattr(v, '__iter__'):
+        return _plain(float(v))
+    if hasattr(v, '__iter__'):
+        return [_plain(x) for x in v]
+    return str(v)
+
+def _text(v):
+    return _json.dumps(_plain(v), ensure_ascii=False)
+
+def _tidy(v):
+    t = type(v)
+    if t is float:
+        return float(format(v, '.15g')) if _math.isfinite(v) else v
+    if t is list:
+        return [_tidy(x) for x in v]
+    if t is tuple:
+        return tuple(_tidy(x) for x in v)
+    if t is dict:
+        return {k: _tidy(x) for k, x in v.items()}
+    return v
+
+_print = _b.print
+
+def print(*values, **how):
+    _print(*map(_tidy, values), **how)
+
+fileNames = _json.loads(_z.names())
+
+def readText(name=None):
+    return _z.text(name)
+
+def readPages(name=None):
+    return _json.loads(_z.pages(name))
+
+def readRows(name=None, sheet=None):
+    return _json.loads(_z.rows(name, sheet))
+
+def toNumber(x):
+    return _z.number(x if isinstance(x, str) else _plain(x))
+
+def showTable(rows, title=None):
+    if isinstance(rows, str) and not isinstance(title, str):
+        rows, title = title, rows
+    _z.table(_text(rows), None if title is None else str(title))
+
+def showChart(chart):
+    _z.chart(_text(chart))
+
+def saveFile(name, content):
+    if isinstance(content, (bytes, bytearray, memoryview)):
+        import base64
+        _z.save(str(name), base64.b64encode(bytes(content)).decode(), 'bytes')
+    elif isinstance(content, str):
+        _z.save(str(name), content, 'text')
+    else:
+        _z.save(str(name), _text(content), 'json')
+
+def notFound(*names):
+    _z.lost(_text([n for x in names for n in (x if isinstance(x, (list, tuple, set)) else [x])]))
+
+for _n in ['print', 'fileNames', 'readText', 'readPages', 'readRows', 'toNumber', 'showTable', 'showChart', 'saveFile', 'notFound']:
+    setattr(_b, _n, globals()[_n])
+    setattr(_b, _re.sub('[A-Z]', lambda m: '_' + m.group().lower(), _n), globals()[_n])
+
+async def _go(code):
+    try:
+        value = await _eval(code, globals(), filename='<program>')
+        return [None, None if value is None else str(_tidy(value))]
+    except SystemExit as e:
+        return [None if e.code in (None, 0) else 'SystemExit: ' + str(e.code), None]
+    except BaseException as e:
+        line = e.lineno if isinstance(e, SyntaxError) and e.filename == '<program>' else None
+        for f in _tb.extract_tb(e.__traceback__):
+            if f.filename == '<program>':
+                line = f.lineno
+        name, said = type(e).__name__, e.msg if isinstance(e, SyntaxError) else str(e)
+        if isinstance(e, ModuleNotFoundError):
+            said = said.split(chr(10))[0] + '. Only the standard library of Python is here, without numpy, pandas or other packages'
+        elif isinstance(e, EOFError):
+            said = 'input() gets nothing here: write the values into the program'
+        elif name == 'JsException':
+            name, said = 'Error', said.split(': ', 1)[-1]
+        return [name + ': ' + said + (' (line ' + str(line) + ')' if line else ''), None]
+`;
+  const python = async ({loader, asm, wasm, stdlib, lock}, files) => {
+    for (const s of [loader, asm]) (0, eval)(s);
+    const own = {'pyodide.asm.wasm': [wasm, 'application/wasm'], 'python_stdlib.zip': [stdlib, 'application/zip']};
+    self.fetch = async url => { // it has no network, only these
+      const [body, type] = own[String(url).split('/').pop()] || [];
+      if (!body) throw new TypeError('there is no network here');
+      return new Response(body, {headers: {'Content-Type': type}});
+    };
+    WebAssembly.instantiateStreaming = async (r, imports) => WebAssembly.instantiate(await (await r).arrayBuffer(), imports);
+    const names = new Set(), py = await self.loadPyodide({indexURL: 'file:///python/', createPyodideModule: self._createPyodideModule, lockFileContents: JSON.parse(lock), stdin: () => null, stdout: s => print(s), stderr: s => print(s),
+      fsInit: FS => {
+        for (const f of files) {
+          const name = f.name.replace(/^.*[\\/]/, '');
+          if (WRITTEN.test(name) && !names.has(name)) (names.add(name), FS.writeFile(name, f.list.map(x => x[1]).join('\n\n')));
+        }
+      }});
+    py.registerJsModule('_zerodram', {
+      names: () => JSON.stringify(self.fileNames),
+      text: name => self.readText(name ?? undefined),
+      pages: name => JSON.stringify(self.readPages(name ?? undefined)),
+      rows: (name, sheet) => JSON.stringify(self.readRows(name ?? undefined, sheet ?? undefined)),
+      number: x => self.toNumber(x),
+      table: (rows, title) => self.showTable(JSON.parse(rows), title ?? undefined),
+      chart: chart => self.showChart(JSON.parse(chart)),
+      save: (name, content, kind) => self.saveFile(name, kind === 'json' ? JSON.parse(content) : kind === 'bytes' ? Uint8Array.from(atob(content), c => c.charCodeAt(0)) : content),
+      lost: names => self.notFound(...JSON.parse(names)),
+    });
+    py.runPython(PRELUDE);
+    return py;
+  };
+  const snake = async (given, code, before, files) => {
+    let py;
+    try {
+      py = await python(given, files);
+    } catch (e) {
+      return postMessage({output: out, error: `Python could not begin here: ${e?.message || e}. Write the program in JavaScript instead`});
+    }
+    postMessage({begun: true}); // from now on it has the time of a program
+    const start = performance.now(), go = py.globals.get('_go');
+    for (const s of before) {
+      silent = true;
+      (await go(s))?.destroy?.();
+    }
+    silent = false;
+    const r = await go(code), [error, value] = r.toJs();
+    r.destroy();
+    try {
+      py.runPython('import sys\nsys.stdout.flush()\nsys.stderr.flush()');
+    } catch {}
+    if (!out && !error && !made.length && !shows.length && !tables.length && value !== undefined) print(value);
+    postMessage({output: out, error, files: made, charts: shows, tables, lost: [...lost], odd: [...odd], ms: Math.round(performance.now() - start)});
+  };
+  onmessage = async ({data: {code, before, files, comma, python: given}}) => {
     const known = before.map(s => s + '\n;{\n').join(''), all = known ? `__silent(true);\n${known}__silent(false);\n${code}\n${'}'.repeat(before.length)}` : code; // their names are there, and it can have the same ones
     const find = name => {
       const s = String(name ?? files[0]?.name ?? '').toLowerCase().trim(), f = files.find(f => f.name.toLowerCase() === s) || files.find(f => s && f.name.toLowerCase().includes(s)) || (files.length === 1 && files[0]);
@@ -2975,6 +3136,7 @@ function apart() { // this is what runs there, together with NUMERAL, figured an
       },
       notFound: (...names) => void (silent || names.flat().forEach(name => lost.add(String(name)))),
     });
+    if (given) return snake(given, code, before, files);
     for (const n of ['replace', 'replaceAll', 'trim', 'split', 'includes', 'startsWith', 'endsWith']) Number.prototype[n] ||= function (...x) { return String(this)[n](...x); }; // many programs expect texts
     const start = performance.now(), later = Object.getPrototypeOf(async () => {}).constructor;
     let error, value;
@@ -3031,7 +3193,31 @@ const unmatched = (output, told, names) => {
   const said = (output.match(LOST) || []).join('\n');
   return names.filter(name => told.includes(name) || said.includes(name));
 };
-const execute = (code, files = [], signal, before = []) => new Promise((done, stopped) => { // -> {output, error, files, charts, tables, lost, odd, failed, ms}
+// Python: Pyodide, which the server brings once from where its makers put it, see /python. Its two modules become scripts that the thread of a
+// program can run. BOOT: seconds in which it has to begin.
+const SNAKES = ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json'], BOOT = 60;
+let snakes = null;
+const scripted = (s, ending, to) => { // the module, and what it exports
+  const all = [...s.matchAll(ending)];
+  if (all.length !== 1) throw new Error('these files of Python are not the expected ones');
+  return '"use strict";\n' + s.slice(0, all[0].index).replaceAll('import.meta.url', '"file:///python/"') + to.replace('$1', all[0][1]) + s.slice(all[0].index + all[0][0].length).replace(/\/\/# sourceMappingURL=\S*\s*$/, '');
+};
+const serpent = () => snakes ||= Promise.all(SNAKES.map(name => call('/python/' + name).then(r => /\.(?:wasm|zip)$/.test(name) ? r.arrayBuffer() : r.text()))).then(([loader, asm, wasm, stdlib, lock]) => ({
+  loader: scripted(loader, /\bexport\s*\{\s*([\w$]+)\s+as\s+loadPyodide\b[^}]*\};?/g, 'self.loadPyodide = $1;'), asm: scripted(asm, /\bexport\s+default\s+([\w$]+);?/g, 'self._createPyodideModule = $1;'), wasm, stdlib, lock,
+})).catch(e => {
+  snakes = null;
+  throw e;
+});
+const execute = async (code, files = [], signal, before = [], python = false) => { // -> {output, error, files, charts, tables, lost, odd, failed, ms, python}
+  if (!python) return launch(code, files, signal, before);
+  try {
+    return launch(code, files, signal, before, await Promise.race([serpent(), new Promise((_, no) => signal?.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError'))))]));
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    return {output: '', error: `Python could not be loaded (${e.message}). Write the program in JavaScript instead`, files: [], charts: [], tables: [], lost: [], failed: [], ms: 0, python: true};
+  }
+};
+const launch = (code, files, signal, before, python) => new Promise((done, stopped) => {
   const box = h('iframe', {src: '/view', sandbox: 'allow-scripts', hidden: true, title: t('programs')});
   const end = (r, fail) => {
     removeEventListener('message', hear);
@@ -3049,17 +3235,18 @@ const execute = (code, files = [], signal, before = []) => new Promise((done, st
         return [];
       }
     });
-    done({output: String(output).trimEnd(), ...(error && {error: String(error).slice(0, 1000)}), ...(Array.isArray(odd) && odd.length && {odd: odd.slice(0, 5).map(x => String(x).slice(0, 300))}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? ''})), charts, tables, lost: unmatched(String(output), Array.isArray(lost) ? lost : [], unboxed(files).map(f => f.name)), failed: (Array.isArray(failed) ? failed : []).slice(0, 12).map(x => [0, 1].map(i => String(x?.[i] ?? '').slice(0, 200))), ms: +ms || 0});
+    done({output: String(output).trimEnd(), ...(error && {error: String(error).slice(0, 1000)}), ...(Array.isArray(odd) && odd.length && {odd: odd.slice(0, 5).map(x => String(x).slice(0, 300))}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? ''})), charts, tables, lost: unmatched(String(output), Array.isArray(lost) ? lost : [], unboxed(files).map(f => f.name)), failed: (Array.isArray(failed) ? failed : []).slice(0, 12).map(x => [0, 1].map(i => String(x?.[i] ?? '').slice(0, 200))), ms: +ms || 0, python: !!python});
   };
   let hints = null, result = null;
   const hear = e => {
     if (e.source !== box.contentWindow) return;
     if (result) return (hints = {failed: e.data?.failed}, end(result));
+    if (e.data?.begun) return (clearTimeout(late), late = setTimeout(() => end({error: `the program was stopped after ${PATIENCE} seconds`}), PATIENCE * 1000));
     if (e.data !== 'ready' && !e.data?.more) return end(e.data);
     clearTimeout(late);
     if (e.data !== 'ready') return (result = e.data, late = setTimeout(() => end(result), 1000));
-    late = setTimeout(() => end({error: `the program was stopped after ${PATIENCE} seconds`}), PATIENCE * 1000);
-    box.contentWindow.postMessage({code, before, files: unboxed(files), comma: LANG !== 'en' && !american()}, '*');
+    late = setTimeout(() => end({error: python ? `Python could not begin in ${BOOT} seconds` : `the program was stopped after ${PATIENCE} seconds`}), (python ? BOOT : PATIENCE) * 1000);
+    box.contentWindow.postMessage({code, before, files: unboxed(files), comma: LANG !== 'en' && !american(), python}, '*');
   };
   const halt = () => end(null, new DOMException('stopped', 'AbortError'));
   let late = setTimeout(() => end({error: 'the program could not begin'}), 5000);
@@ -3072,12 +3259,14 @@ const execute = (code, files = [], signal, before = []) => new Promise((done, st
   document.body.append(box);
 });
 // Models know notebooks, in which a program has the variables of the earlier ones. If it asks for one of them, those run again before it, silently.
-const LACKS = /^ReferenceError: (?:Can't find variable: )?([\p{L}$_][\p{L}\p{N}$_]*)/u;
-const resume = async (code, files, signal, earlier) => { // earlier: those for the same question that have ended well
-  const r = await execute(code, files, signal), name = LACKS.exec(r.error)?.[1].replace(/\$/g, '\\$&');
-  if (!name || !earlier.some(s => new RegExp(`^(?:const|let|var|class|(?:async )?function)\\b.*[^\\p{L}\\p{N}$_\\n]${name}(?![\\p{L}\\p{N}$_])`, 'mu').test(s))) return r;
-  const again = await execute(code, files, signal, earlier);
-  return /^(?:Reference|Syntax)Error/.test(again.error) ? r : again;
+const LACKS = /^ReferenceError: (?:Can't find variable: )?([\p{L}$_][\p{L}\p{N}$_]*)/u, UNNAMED = /^NameError: name '([\p{L}_][\p{L}\p{N}_]*)' is not defined/u;
+const resume = async (code, files, signal, earlier, python) => { // earlier: those for the same question that have ended well, in the same language
+  const r = await execute(code, files, signal, [], python), name = (python ? UNNAMED : LACKS).exec(r.error)?.[1].replace(/\$/g, '\\$&');
+  const made = name && (python ? new RegExp(`^(?:(?:async\\s+)?def\\s+${name}\\b|class\\s+${name}\\b|(?:from\\s+\\S+\\s+)?import\\b.*\\b${name}\\b|[\\p{L}\\p{N}_, ()*]*\\b${name}\\b[\\p{L}\\p{N}_, ()*]*(?::[^=\\n]*)?=(?!=))`, 'mu')
+    : new RegExp(`^(?:const|let|var|class|(?:async )?function)\\b.*[^\\p{L}\\p{N}$_\\n]${name}(?![\\p{L}\\p{N}$_])`, 'mu'));
+  if (!made || !earlier.some(s => made.test(s))) return r;
+  const again = await execute(code, files, signal, earlier, python);
+  return /^(?:Reference|Syntax|Name|Indentation)Error/.test(again.error) ? r : again;
 };
 const middle = (s, most) => s.length <= most ? s : `${s.slice(0, most / 2)}\n… (${s.length - most} letters are left out here) …\n${s.slice(-most / 2)}`;
 const misses = failed => { // those that nearly fit say the most
@@ -3085,15 +3274,15 @@ const misses = failed => { // those that nearly fit say the most
   return near.length ? near.map(([pattern, text]) => `\n${pattern} finds nothing there, because it says ${JSON.stringify(text)}`).join('') : failed.length ? `\nThese find nothing there: ${failed.slice(0, 4).map(x => x[0]).join('  ')}` : '';
 };
 // What the model is told about it. lost: how one of the files is written in which the program has found nothing. lang: the language of the question.
-const report = (r, {last, wants, chart, papered, lost, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is JavaScript.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
+const report = (r, {last, wants, chart, papered, lost, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
   r.odd && `Something is wrong. ${r.odd.join('. ')}. Maybe a name in the program is misspelled.`, r.files.length > 0 && `The user has got ${r.files.map(f => f.name).join(', ')}.`, r.charts.length > 0 && 'The user sees the chart.', !lost?.must && r.tables.map(x => `${papered ? 'This table comes at the end of the document' : 'The user sees this table with all rows'}, so do not write it once more: ${JSON.stringify(x.title || x.rows[0])}, ${x.rows.length - 1} rows.`).join('\n\n'),
   lost && `It has found nothing in ${r.lost.length} of the files, because it is written there in another way${lost.must ? ', so the result is not complete, and the user has not got it' : ', or because it is not there'}. ${lost.text}${misses(r.failed || [])}`,
   !lost && r.lost?.length > 0 && `Tell the user in a few words that nothing was found in ${r.lost.slice(0, 5).join(', ')}${r.lost.length > 5 ? ` and ${r.lost.length - 5} other files` : ''}.`,
   last ? 'No more programs can run for this question. Finish the answer with what you know now.' : lost ? `${lost.must ? 'Now write' : 'If it is there, write'} the program again so that it goes through all files and finds both ways of writing.${lost.must ? '' : ' If not, go on with your answer.'}` : wants ? `The user still waits for ${ORDERS[wants][0]}: make it now with a \`\`\`run block that calls saveFile.` : chart ? 'The user still waits for the chart: make it now with a ```run block that calls showChart.' : r.odd ? 'Correct the program in another ```run block, which gives all of it once more.' : r.error ? 'Correct it with another ```run block, or answer without it.' : asked ? `If all that is needed for ${JSON.stringify(asked)} has been printed, write the answer now. If a number or a name is missing, do not guess: begin with another complete \`\`\`run block that prints it. It knows nothing of the earlier ones.` : 'Go on with your answer.',
-  `The user does not see this message. ${lang ? `Write in ${lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].filter(Boolean).join('\n\n');
+  `The user does not see this message. ${lang ? `Write in ${lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].filter(Boolean).join('\n\n').replaceAll('```run block', r.python ? '```run python block' : '```run block');
 const TABLE = /\.(xlsx?|xlsm|csv|tsv|ods|numbers)$/i, tabular = f => TABLE.test(f.name) || f.list?.some(p => p && (p[0].startsWith('sheet ') || f.files && TABLE.test(p[0])));
 const PLOT = /\b(grafic[oi](?: a (?:barre|linee|torta|dispersione))?|istogramm[ai]|diagramm[ai] a (?:barre|torta|linee)|charts?|plots?|histograms?|bar graph|line graph|scatter)\b/i;
-const EXECUTE = /\b(?:esegu\w*|fa(?:i|llo|lla) girare|run|execute)\b.{0,40}\b(?:codice|programma|script|code|program|it|lo|questo|this)\b|\b(?:us(?:a|ando|are)|con|tramite|using|with|use) (?:un |il |del |a |the |some )?(?:codice|programma|code|program|script)(?=\s*(?:$|[.,;:!?)]|(?:per|to|e|and) (?:calc|comp|cont|count)))/i;
+const EXECUTE = /\b(?:esegu\w*|fa(?:i|llo|lla) girare|run|execute)\b.{0,40}\b(?:codice|programma|script|code|program|it|lo|questo|this|python)\b|\b(?:us(?:a|ando|are)|con|tramite|using|with|use) (?:un |il |del |a |the |some )?(?:codice|programma|code|program|script|python)(?=\s*(?:$|[.,;:!?)]|(?:per|to|e|and) (?:calc|comp|cont|count)))/i;
 const NUMBERS = /(?:^|[^\p{L}])(?:quant[oaie]|total\p{L}*|somm\p{L}*|medi[ae]|median\p{L}*|massim\p{L}*|minim\p{L}*|max|min|percent\p{L}*|cont(?:a|ami|are|eggi\p{L}*)|calcol\p{L}*|confront\p{L}*|differenz\p{L}*|andament\p{L}*|variazion\p{L}*|deviazion\p{L}*|varianz\p{L}*|correl\p{L}*|più|meno|maggior\p{L}*|minor\p{L}*|classific\p{L}*|ordina\p{L}*|raggrupp\p{L}*|filtr\p{L}*|per (?:ogni|ciascun\p{L}*|mese|anno|settimana|giorno|categoria|regione)|how (?:much|many)|sum|average|mean|count|calculat\p{L}*|comput\p{L}*|compar\p{L}*|trend\p{L}*|deviation|varianc\p{L}*|most|least|highest|lowest|top \d+|sort\p{L}*|rank\p{L}*|group|filter|(?:per|by) (?:month|year|week|day|category|region))(?!\p{L})/iu;
 // The same for texts, however long and many they are. How often something is there, and on which pages:
 const COUNTS = /(?:^|[^\p{L}])(?:quante volte(?! (?:al|alla|a|all|per|devo|deve|bisogna|posso|va|vanno)\b)|quante (?:parole|righe|pagine)|(?:in|a|su) (?:quali|quale|che) pagin[ae]|cont(?:a|ami|are) (?:le|i|gli|l|quant\p{L}*|tutt\p{L}*|il numero)|how many (?:times(?! (?:a|per|should|do i|must)\b)|words|lines|pages)|(?:on )?(?:which|what) pages?|count (?:the|all|how))(?!\p{L})/iu;
@@ -3130,7 +3319,7 @@ const plots = text => PLOT.test(text) && (new RegExp(MAKE, 'i').test(text) || /\
 const codes = (x, up, text, own, kind) => { // kind: of the file that somebody wants. A text needs no program for it
   if (!engine?.model) return {};
   const all = [...new Set([...books(x, up), ...own])], table = all.some(tabular), reads = !!text && throughout(own.length ? own : all, text), must = plots(text) || EXECUTE.test(text) || table && NUMBERS.test(text) || reads;
-  return {code: must || table || settings.code && (!kind || /xlsx|csv/.test(kind)), must, reads};
+  return {code: must || table || !kind || /xlsx|csv/.test(kind), must, reads};
 };
 const shape = f => { // what a program gets
   const names = f.list.filter(p => p?.[0].startsWith('sheet ')).map(p => p[0].slice(6)), text = x => JSON.stringify(rowsof(f, x, 200).slice(0, 3)).slice(0, 700);
@@ -3644,7 +3833,8 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
         paint(n);
         const all = books(x, up.id);
         await Promise.race([Promise.all(all.map(f => arriving.get(f)?.end)), new Promise((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason)))]); // it reads all pages
-        n.ran = await resume(program[1], all, stop.signal, chain(x, n).filter(o => o.ran && !o.ran.error).map(o => PROGRAM.exec(o.text)[1]));
+        const snaky = PYTHON.test(program[0]);
+        n.ran = await resume(program[1], all, stop.signal, chain(x, n).filter(o => o.ran && !o.ran.error && PYTHON.test(PROGRAM.exec(o.text)[0]) === snaky).map(o => PROGRAM.exec(o.text)[1]), snaky);
         me.runs = false;
         break;
       }
@@ -4599,13 +4789,14 @@ const fallow = () => !live.size && !pressing && !files.length && !stock?.models.
 const tendered = where => { // what there is, and what somebody can do with it
   const v = release, act = (word, f, best) => h('button', {type: 'button', class: best ? 'main' : 'plain', onclick: f}, t(word)), page = word => v.page && h('a', {href: v.page, target: '_blank', rel: 'noopener'}, t(word));
   if (!v?.newer) return [];
-  if (v.state === 'placed') return [h('p', {}, t(app || v.again ? 'relaunching' : 'byhand', v.newest))];
-  if (v.state === 'loading') {
+  const bar = share => { // green, at the bottom
     const part = h('i');
-    part.style.width = (v.bytes ? v.done / v.bytes * 100 : 0) + '%';
-    return [h('b', {}, t('fetching', v.newest)), h('div', {class: 'bar'}, part)];
-  }
-  if (v.state === 'ready') return [h('b', {}, t('prepared', v.newest)), h('div', {class: 'deeds'}, act('relaunch', relaunch, true))];
+    part.style.width = Math.min(100, share * 100) + '%';
+    return h('div', {class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(Math.min(1, share) * 100)}, part);
+  };
+  if (v.state === 'placed') return [h('p', {}, t(app || v.again ? 'relaunching' : 'byhand', v.newest)), bar(1)];
+  if (v.state === 'loading') return [h('b', {}, t('fetching', v.newest)), v.bytes > 0 && h('p', {class: 'small'}, t('sofar', bytes(v.done || 0), bytes(v.bytes)) + ' · ' + number(Math.min(100, (v.done || 0) / v.bytes * 100)) + ' %'), bar(v.bytes ? (v.done || 0) / v.bytes : 0)];
+  if (v.state === 'ready') return [h('b', {}, t('prepared', v.newest)), h('div', {class: 'deeds'}, act('relaunch', relaunch, true)), bar(1)];
   if (v.obstacle) return [h('b', {}, t('fresher', v.newest)), h('p', {class: 'small'}, t(v.obstacle === 'locked' ? 'guarded' : v.obstacle === 'moved' ? 'moved' : 'built')), h('p', {}, page('files'))];
   return [h('b', {}, t('fresher', v.newest)), v.error && h('p', {class: 'problem'}, t('unrenewed', v.error)), h('div', {class: 'deeds'}, act('renew', upgrade, true), page('news'))];
 };
@@ -4651,7 +4842,7 @@ function edition() {
   const auto = h('input', {type: 'checkbox', role: 'switch', checked: settings.lookups !== false, onchange: () => (settings.lookups = auto.checked, keep())}), box = h('div', {id: 'renewal'}, h('p', {class: 'busy'}, spin(), h('span', {}, t('lookup') + '…')));
   const page = (word, where) => h('a', {href: 'https://github.com/zerodram/zerodram' + where, target: '_blank', rel: 'noopener'}, t(word));
   Promise.resolve().then(() => engine?.fixed ? box.remove() : release?.state ? tender() : lookup().catch(e => box.replaceChildren(h('p', {class: 'problem'}, t('unasked', reason(e))))));
-  return [h('div', {class: 'who'}, logo(), h('p', {}, h('b', {}, 'ZeroDRAM ' + (engine?.version || '')), h('small', {class: 'small'}, h('br'), t('freely')))), box, !engine?.fixed && rowed(t('lookups'), t('lookhint'), auto, true), h('hr'), h('p', {class: 'small'}, page('project', ''), ' · ', page('history', '/releases'))];
+  return [h('div', {class: 'who about'}, logo(), h('p', {}, h('b', {}, 'ZeroDRAM ' + (engine?.version || '')), h('small', {class: 'small'}, h('br'), t('freely')))), !engine?.fixed && rowed(t('lookups'), t('lookhint'), auto, true), h('hr'), h('p', {class: 'small'}, page('project', ''), ' · ', page('history', '/releases')), box];
 }
 function seek_newer(first) { // now and then, if somebody has not switched it off
   if (settings.lookups !== false && engine && !engine.fixed && !release?.state && (first && settings.behind || Date.now() - (settings.looked || 0) > 864e5)) lookup().catch(() => {});
@@ -5224,8 +5415,6 @@ function buttons() {
   if (eye && eye.state !== 'here') $('hint').replaceChildren(...moving(eye) ? [t('sightly', bytes(eye.done), bytes(eye.bytes))] : [t('sight', bytes(eye.bytes)), ' ', h('button', {type: 'button', class: 'link', onclick: () => order({get: known(engine.model.file).id})}, t('download'))]);
   $('web').hidden = !engine?.model || engine.fixed;
   $('web').setAttribute('aria-pressed', settings.web);
-  $('code').hidden = !engine?.model;
-  $('code').setAttribute('aria-pressed', settings.code);
   const choice = engine?.model?.thoughts === 'choice', thinks = settings.think || !choice; // some always do
   $('think').hidden = !choice && engine?.model?.thoughts !== 'own';
   $('think').setAttribute('aria-pressed', thinks);
@@ -5506,11 +5695,7 @@ $('ask').append(tool('end', t('toend'), toend, {id: 'end', hidden: true}), h('di
     settings.web = !settings.web;
     keep();
     buttons();
-  }}, icon('globe')), h('button', {type: 'button', id: 'code', class: 'pill', title: t('code'), 'aria-label': t('code'), hidden: true, onclick: () => {
-    settings.code = !settings.code;
-    keep();
-    buttons();
-  }}, icon('code')), h('button', {type: 'button', id: 'count', class: 'pill', title: t('variants'), 'aria-label': t('variants'), onclick: () => {
+  }}, icon('globe')), h('button', {type: 'button', id: 'count', class: 'pill', title: t('variants'), 'aria-label': t('variants'), onclick: () => {
     settings.count = settings.count % 4 + 1;
     keep();
     buttons();

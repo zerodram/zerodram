@@ -15,7 +15,7 @@
 * **Modelli grandi, poca memoria.** Su un MacBook Air, che non ha ventola, Qwen4 35B scrive 56 token al secondo se può usare 11 GB, 42 con un limite di 8 GB, 17 con 4 GB e 5,5 con 2 GB.
 * **Il limite lo decidi tu, e le risposte restano le stesse**, bit per bit. Con meno memoria ci vuole solo più tempo.
 * **I tuoi file GGUF si aprono così come sono**, se sono di gpt-oss o Qwen3, e il limite vale anche per loro. Non si converte niente.
-* **Una chat completa, non solo un motore.** Legge PDF, foto e cartelle con centinaia di file, crea documenti Word, Excel e PowerPoint, e fa i conti con piccoli programmi invece di tirare a indovinare. Una chat può avere un milione di token. Gli altri programmi lo usano come l'API di OpenAI.
+* **Una chat completa, non solo un motore.** Legge PDF, foto e cartelle con centinaia di file, crea documenti Word, Excel e PowerPoint, e fa i conti con piccoli programmi, in JavaScript o in Python, invece di tirare a indovinare. Una chat può avere un milione di token. Gli altri programmi lo usano come l'API di OpenAI.
 * **Piccolo e privato.** Pochi megabyte di C++ senza dipendenze, nessun account, e niente lascia il computer se non lo chiedi tu.
 
 ## Confronto con altri programmi
