@@ -391,7 +391,7 @@ void dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, int fro
 // twice as long.
 void tiles(const uint8_t* xp, int rows, size_t k, const int8_t* w, size_t panels, int32_t* acc) {
     const size_t groups = k / 4;
-    alignas(32) uint16_t list[2][GROUPS + 1];
+    alignas(32) uint16_t list[2][LONGEST / 4];
     for (size_t n = 0; n < panels; n++, w += groups * 128) {
         size_t count[2] = {};
         for (size_t g = 0; g < groups; g++) {

@@ -87,8 +87,8 @@ def ruled(x):
     return x & ~2 | (np.roll(odd, 1, -1) ^ np.roll(odd, -2, -1) ^ np.roll(odd, -3, -1)) << 1
 
 
-def trellis(rng, k, n, zeros=.1, wide=.02):
-    """Trellis integers in blocks of 4 inputs x 32 columns with widths 0 to 12. Some blocks have only -2 to 1."""
+def trellis(rng, k, n, zeros=.1, wide=.02, few=.1):
+    """Trellis integers in blocks of 4 inputs x 32 columns with widths 0 to 12. few: the share of blocks that have only -2 to 1."""
     width = rng.integers(2, 9, (k // 4, n // 32))
     width[rng.random(width.shape) < zeros] = 0
     hit = (rng.random((k // 4, 1)) < .1) & (rng.random(width.shape) < wide * 10)
@@ -97,7 +97,7 @@ def trellis(rng, k, n, zeros=.1, wide=.02):
     q = np.floor((rng.random((k, n)) + rng.random((k, n)) - 1) * 2.**(b - 1)).astype('i4')
     q[b == 0] = 0
     x = ruled(q.reshape(k, n // 32, 32)[:, :, PATH])
-    tiny = rng.random((k // 4, n // 32)) < .1
+    tiny = rng.random((k // 4, n // 32)) < few
     x = np.where(np.repeat(tiny, 4, 0)[:, :, None], ((x & 3) + 2) % 4 - 2, x)
     q = np.empty((k, n // 32, 32), 'i4')
     q[:, :, PATH] = x
@@ -156,9 +156,9 @@ def compact(path, seed=0, dim=192, hidden=256, layers=3, vocab=1024, positions=5
     return m
 
 
-def grid(rng, k, n, zeros=.1, wide=.02):
+def grid(rng, k, n, zeros=.1, wide=.02, few=.1):
     """Numbers t*(2y+1) in blocks with their own t (2 or 3) and width of y, and the kinds of the blocks."""
-    y = trellis(rng, k, n, 0, wide)
+    y = trellis(rng, k, n, 0, wide, few)
     most = np.maximum(y, -y - 1).reshape(k // 4, 4, n // 32, 32).max((1, 3))
     bits = np.maximum(2, np.ceil(np.log2(most + 1)).astype(int) + 1)
     three = (rng.random(bits.shape) < .4) & (bits < 8)
@@ -203,7 +203,7 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
     small = lambda n: (.1 * noise(n)).astype('f2').astype('f')
 
     def matrix(k, n, size):
-        w, kind = grid(rng, k, n, wide=0 if calm else .02)
+        w, kind = grid(rng, k, n, wide=0 if calm else .02, few=.95 if k > 16384 else .1)  # most weights of so large a model have few bits
         return w, kind, half(size * (.3 if calm else 1) * np.exp(.3 * noise(n)) / length(w)), half(.1 * noise(n))
 
     def exact(k, n, size):

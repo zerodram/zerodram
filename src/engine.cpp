@@ -501,7 +501,7 @@ void zd_model::open(const char* path, int64_t memory, bool graphics) {
          "the weight file is not complete");
     hd = large ? int(h.head) : HD;
     need(h.layers > 0 && h.layers <= 128 && h.dim > 0 && h.dim <= 8192 && h.dim % R == 0 && h.hidden > 0 &&
-             h.hidden <= (h.kind == 2 ? 1 << 15 : GROUPS * 4) && h.hidden % R == 0 && h.kv > 0 && h.kv <= h.heads && h.heads % h.kv == 0 &&
+             h.hidden <= (h.kind == 2 ? LONGEST : GROUPS * 4) && h.hidden % R == 0 && h.kv > 0 && h.kv <= h.heads && h.heads % h.kv == 0 &&
              h.heads <= 128 &&
              (deep4   ? hd == Past::WIDE && h.kv == 1
               : mixed ? hd >= HD && hd <= 512 && hd % HD == 0 && h.heads * hd <= GROUPS * 4

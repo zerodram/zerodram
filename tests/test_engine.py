@@ -405,7 +405,8 @@ class Engine(Tools):
     def test_newer_cpus(self):
         """The kernels for AVX-VNNI and AVX-512, if this CPU has the instructions."""
         paths = [self.model(seed=1), self.model('exact', seed=2),
-                 *(self.model('large', seed=3 + i, **synthetic.SHAPES[i]) for i in (0, 2, 5, 7))]
+                 *(self.model('large', seed=3 + i, **synthetic.SHAPES[i]) for i in (0, 2, 5, 7)),
+                 self.model('large', seed=12, experts=0, layers=1, hidden=32768)]  # small and large weights with so many inputs
         code = ('import hashlib, sys, test_engine as t\n'
                 'for path in sys.argv[1:]:\n'
                 '    with t.zd.Model(path, 3) as m:\n'
