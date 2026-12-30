@@ -192,8 +192,8 @@ Update::Update(bool t) : from([] {
 #else
     // Somebody may keep other files in the folder of a package, so only those of the package are exchanged.
 #if defined(_WIN32)
-    const std::string in = there(own + "/ZeroDRAM.exe") ? own : above(own);
-    if (have(in, {"ZeroDRAM.exe", "terminal/zerodram.exe", "LICENSE", "NOTICE"}) && !there(in + "/build.sh")) target = in;
+    for (const std::string& in : {own, above(own)}) // ZeroDRAM.exe, or the one for the terminal, a folder below. To Windows both names are the same
+        if (target.empty() && have(in, {"ZeroDRAM.exe", "terminal/zerodram.exe", "LICENSE", "NOTICE"}) && !there(in + "/build.sh")) target = in;
 #else
     if (have(own, {"zerodram", "zerodram-reader", "LICENSE", "NOTICE", "README.it.md"}) && !there(own + "/build.sh")) target = own;
 #endif
