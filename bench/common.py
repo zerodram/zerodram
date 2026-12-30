@@ -4,6 +4,7 @@ import json
 import mmap
 import os
 import platform
+import shutil
 import statistics
 import struct
 import subprocess
@@ -12,30 +13,23 @@ import tempfile
 import time
 from pathlib import Path
 
+import system
 import zerodram as zd
+from system import output
 
-PROGRAM = os.environ.get('ZERODRAM_PROGRAM') or str(Path(zd.__file__).with_name('zerodram'))
-
-
-def output(*args):
-    return subprocess.run(args, capture_output=True, text=True).stdout.strip()
+PROGRAM = os.environ.get('ZERODRAM_PROGRAM') or str(Path(zd.__file__).with_name('zerodram.exe' if system.WINDOWS else 'zerodram'))
 
 
 def machine():
     """A record of the computer, for the first line of a result."""
     out = dict(date=time.strftime('%Y-%m-%d %H:%M'), system=platform.platform(),
-               commit=output('git', '-C', str(Path(__file__).parent), 'rev-parse', '--short', 'HEAD'))
-    if sys.platform == 'darwin':
-        out.update(cpu=output('sysctl', '-n', 'machdep.cpu.brand_string'), model=output('sysctl', '-n', 'hw.model'),
-                   memory=int(output('sysctl', '-n', 'hw.memsize')),
-                   low_power=output('sh', '-c', "pmset -g | awk '/lowpowermode/{print $2}'"),
+               commit=output('git', '-C', str(Path(__file__).parent), 'rev-parse', '--short', 'HEAD'), cpu=system.processor(), threads=os.cpu_count(),
+               memory=system.installed())
+    if system.MAC:
+        out.update(model=output('sysctl', '-n', 'hw.model'), low_power=output('sh', '-c', "pmset -g | awk '/lowpowermode/{print $2}'"),
                    power=output('sh', '-c', 'pmset -g batt | head -1'))
-    else:
-        with open('/proc/cpuinfo') as f:
-            names = [x.split(':')[1].strip() for x in f if x.startswith('model name')]
-        out.update(cpu=names[0] if names else platform.machine(), threads=os.cpu_count(),
-                   memory=os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES'),
-                   gpu=output('sh', '-c', 'nvidia-smi --query-gpu=name --format=csv,noheader 2>&1'))
+    elif gpu := shutil.which('nvidia-smi'):
+        out.update(gpu=output(gpu, '--query-gpu=name', '--format=csv,noheader'))
     return out
 
 
@@ -51,15 +45,15 @@ def fields(text, *defaults):
 
 def usage(pid):
     """What macOS counted for a process that was not waited for: memory now, at most and with the pages of files, bytes
-    from the disk, and the energy of the processor cores in millijoule. The disk, the memory chips and the graphics
-    processor are not in the energy."""
+    from the disk and to it, and the energy of the processor cores in millijoule. The disk, the memory chips and the
+    graphics processor are not in the energy."""
     if sys.platform != 'darwin':
         return {}
     b = C.create_string_buffer(1024)
     if C.CDLL(None).proc_pid_rusage(pid, 6, b):
         raise SystemExit('cannot read the counters of the process')
     v = struct.unpack_from('<42Q', b, 16)  # rusage_info_v6 after its first 16 bytes
-    return dict(ended=v[9] > 0, memory=v[7], peak=v[28], resident=v[6], disk_read=v[16], energy_mj=round(v[40] / 1e6))
+    return dict(ended=v[9] > 0, memory=v[7], peak=v[28], resident=v[6], disk_read=v[16], disk_written=v[17], energy_mj=round(v[40] / 1e6))
 
 
 def call(program, *args):
@@ -105,10 +99,9 @@ def cached(path):
 
 def forget(path):
     """The system drops what it has of a file, so that nothing of an earlier measurement helps the next one."""
-    if sys.platform == 'darwin':
+    if system.MAC:
         return mapped(path, 'msync', 2)  # MS_INVALIDATE
-    with open(path, 'rb') as f:
-        os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+    system.forget(path)
 
 
 def known(texts):

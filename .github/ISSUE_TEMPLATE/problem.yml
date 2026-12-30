@@ -1,0 +1,37 @@
+name: Something does not work
+description: A crash, a wrong answer, a file that cannot be read
+body:
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      description: Model or processor, memory, system
+      placeholder: MacBook Air M2, 8 GB, macOS 15.2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of ZeroDRAM
+      description: "`zerodram version`, or in the app *ZeroDRAM* → *About ZeroDRAM*"
+      placeholder: 4.0.0
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and limit
+      placeholder: Qwen4 35B, 4 GB
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If you can, say how to repeat it. Please leave out everything that is private.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What the program printed
+      description: If you started it in a terminal
+      render: text

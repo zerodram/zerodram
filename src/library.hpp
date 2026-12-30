@@ -56,8 +56,11 @@ public:
     // have that part open. Throws std::invalid_argument if there is no such model.
     void light(const std::string& id, const Slim::Wish&);
     void stop(const std::string& id);
-    // Deletes a weight file, or the part of it that has arrived. file: without the folder
+    // Deletes a weight file, or the part of it that has arrived. Of a link only the link goes. file: without the folder
     void remove(const std::string& file);
+    // Takes a GGUF file into the folder that lies elsewhere on this computer, as a link: nothing is copied. Returns its name in the folder.
+    // Throws std::invalid_argument if the engine cannot open it.
+    std::string add(const std::string& path);
     Now now(const Offer&);
     // The work on a lighter copy. False: there is none now
     bool lighter(const Offer&, Slim::Now&);

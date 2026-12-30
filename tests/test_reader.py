@@ -19,8 +19,8 @@ import numpy as np
 import test_server
 from test_program import PROGRAM
 
-MAC = sys.platform == 'darwin'
-READER = Path(PROGRAM).with_name('zerodram-reader')
+MAC, WINDOWS = sys.platform == 'darwin', sys.platform == 'win32'
+READER = Path(PROGRAM).with_name('zerodram-reader' + '.exe' * WINDOWS)
 LINES = ['The bridge was opened in 1874', 'by the engineer Clara Benz.', 'It is 312 metres long.']
 
 
@@ -58,7 +58,17 @@ def docx(lines):
         return f.read()
 
 
-@unittest.skipUnless(READER.exists() and (MAC or all(map(shutil.which, ('pdftotext', 'pdftoppm', 'tesseract')))), 'there is no reader')
+def pixels(data, most):
+    with tempfile.TemporaryFile() as f:
+        f.write(data)
+        f.seek(0)
+        out = subprocess.run([READER, '--pixels', str(most)], stdin=f, capture_output=True, timeout=60).stdout
+    head, width, height, steps, rest = *out.split(maxsplit=4)[:4], out[out.index(b'255') + 4:]
+    assert (head, steps, len(rest)) == (b'P6', b'255', 3 * int(width) * int(height)), out[:200]
+    return np.frombuffer(rest, 'u1').reshape(int(height), int(width), 3)
+
+
+@unittest.skipUnless(READER.exists() and (MAC or WINDOWS or all(map(shutil.which, ('pdftotext', 'pdftoppm', 'tesseract')))), 'there is no reader')
 class Reader(unittest.TestCase):
     call, json, get = (classmethod(getattr(test_server.Server, k).__func__) for k in ('call', 'json', 'get'))
     raw = test_server.Server.raw
@@ -71,9 +81,14 @@ class Reader(unittest.TestCase):
         (folder / 'x.pdf').write_bytes(pdf([LINES]))
         if MAC:
             subprocess.run(['sips', '-s', 'format', 'jpeg', '-z', '1684', '1190', 'x.pdf', '--out', 'x.jpg'], cwd=folder, check=True, stdout=subprocess.DEVNULL)
+        elif WINDOWS:
+            with open(folder / 'x.pdf', 'rb') as f, open(folder / 'x.jpg', 'wb') as to:
+                subprocess.run([READER, '--page', '1'], stdin=f, stdout=to, check=True)
         else:
             subprocess.run(['pdftoppm', '-jpeg', '-scale-to-x', '1190', '-scale-to-y', '1684', '-singlefile', 'x.pdf', 'x'], cwd=folder, check=True)
         cls.picture = (folder / 'x.jpg').read_bytes()
+        cls.high, cls.wide, _ = pixels(cls.picture, 1e7).shape
+        cls.scan = cls.picture, cls.wide, cls.high
 
     @classmethod
     def start(cls, *options, **env):
@@ -120,7 +135,9 @@ class Reader(unittest.TestCase):
     def test_pdf(self):
         self.assertTrue(self.get('/engine')['reader'])
         pages = self.read('Übersicht (1).pdf', pdf([LINES, ['Second "page" \\\\ here, and it has enough words'], LINES]))
-        self.assertEqual([(p['page'], p['pages'], p['seen']) for p in pages], [(1, 3, False), (2, 3, False), (3, 3, False)])
+        self.assertEqual(sorted((p['page'], p['pages'], p['seen']) for p in pages), [(1, 3, WINDOWS), (2, 3, WINDOWS), (3, 3, WINDOWS)])
+        if WINDOWS:  # it recognises every page
+            return self.assertSeen(next(p for p in pages if p['page'] == 3))
         for line in LINES:
             self.assertIn(line, pages[0]['text'])
         self.assertIn('Second "page" \\ here', pages[1]['text'])
@@ -131,14 +148,14 @@ class Reader(unittest.TestCase):
             self.assertIn(line.replace(' ', ''), page['text'].replace(' ', ''))
 
     def test_scan(self):
-        pages = sorted(self.read('scan.pdf', pdf([[], []], (self.picture, 1190, 1684))), key=lambda p: p['page'])
+        pages = sorted(self.read('scan.pdf', pdf([[], []], self.scan)), key=lambda p: p['page'])
         self.assertEqual([(p['page'], p['pages'], p['seen']) for p in pages], [(1, 2, True), (2, 2, True)])
         self.assertSeen(pages[1])
 
     def test_scans_between_pages(self):
         """Pages with a text do not wait for those that must be recognised."""
-        pages = self.read('mixed.pdf', pdf([[], LINES, [], [], LINES, [], LINES, []], (self.picture, 1190, 1684)))
-        self.assertEqual(sorted((p['page'], p['seen']) for p in pages), [(i + 1, x == 's') for i, x in enumerate('stsststs')])
+        pages = self.read('mixed.pdf', pdf([[], LINES, [], [], LINES, [], LINES, []], self.scan))
+        self.assertEqual(sorted((p['page'], p['seen']) for p in pages), [(i + 1, WINDOWS or x == 's') for i, x in enumerate('stsststs')])
         if MAC:
             self.assertEqual([p['page'] for p in pages if not p['seen']], [2, 5, 7])
             self.assertFalse(any(p['seen'] for p in pages[:2]), pages)
@@ -148,7 +165,7 @@ class Reader(unittest.TestCase):
     @unittest.skipUnless(MAC, 'only Apple has a quick way to look')
     def test_quick_look(self):
         """Many scans: first some words of every page, then all of them, and those before the others that somebody waits for."""
-        content, lines = pdf([[]] * 40, (self.picture, 1190, 1684)), []
+        content, lines = pdf([[]] * 40, self.scan), []
         with socket.create_connection(('127.0.0.1', self.port), 60) as s:
             s.sendall(b'POST /read HTTP/1.1\r\nHost: localhost\r\nX-Name: x.pdf\r\nX-Read: this\r\nContent-Length: %d\r\n\r\n%b' % (len(content), content))
             with s.makefile('rb') as f:
@@ -174,7 +191,7 @@ class Reader(unittest.TestCase):
     @unittest.skipUnless(MAC, 'elsewhere a page takes less than a second or more, as it likes')
     def test_kept(self):
         """What was recognised once is there at once the next time, until its chat is deleted."""
-        content = pdf([[]] * 24, (self.picture, 1190, 1684))
+        content = pdf([[]] * 24, self.scan)
         with tempfile.TemporaryDirectory() as cache:
             kept = lambda: list(Path(cache).rglob('*.seen'))
             process, port = self.start('--readings', '100', ZERODRAM_CACHE=cache)
@@ -213,15 +230,6 @@ class Reader(unittest.TestCase):
         self.assertTrue(page['seen'])
         self.assertSeen(page)
 
-    def pixels(self, data, most):
-        with tempfile.TemporaryFile() as f:
-            f.write(data)
-            f.seek(0)
-            out = subprocess.run([READER, '--pixels', str(most)], stdin=f, capture_output=True, timeout=60).stdout
-        head, width, height, steps, rest = *out.split(maxsplit=4)[:4], out[out.index(b'255') + 4:]
-        self.assertEqual((head, steps, len(rest)), (b'P6', b'255', 3 * int(width) * int(height)))
-        return np.frombuffer(rest, 'u1').reshape(int(height), int(width), 3)
-
     def test_page(self):
         """A page of a PDF as a picture, for a model that sees."""
         def page(data, number):
@@ -232,9 +240,9 @@ class Reader(unittest.TestCase):
         file = pdf([LINES, [], ['The bridge was opened in 1874'] * 9])
         found = [page(file, k) for k in (1, 2, 3)]
         self.assertEqual([(r.returncode, r.stdout[:3]) for r in found], [(0, b'\xff\xd8\xff')] * 3)
-        dark = [(self.pixels(r.stdout, 1e7) < 128).mean() for r in found]
+        dark = [(pixels(r.stdout, 1e7) < 128).mean() for r in found]
         self.assertTrue(dark[1] == 0 < dark[0] < dark[2] < .1, dark)
-        height, width, _ = self.pixels(found[0].stdout, 1e7).shape
+        height, width, _ = pixels(found[0].stdout, 1e7).shape
         self.assertAlmostEqual(height / width, 842 / 595, 2)
         self.assertTrue(1.4e6 < height * width < 1.8e6, (height, width))
         for data, number in ((file, 4), (b'%PDF-1.4 but nothing else', 1), (self.picture, 1)):
@@ -244,24 +252,24 @@ class Reader(unittest.TestCase):
 
     def test_pixels(self):
         """What a model sees: upright, on white, and not larger than needed."""
-        page = self.pixels(self.picture, 1e7)
-        self.assertEqual(page.shape, (1684, 1190, 3))
+        page = pixels(self.picture, 1e7)
+        self.assertEqual(page.shape, (self.high, self.wide, 3) if WINDOWS else (1684, 1190, 3))
         self.assertGreater((page > 240).mean(), .9)
-        small = self.pixels(self.picture, 500000)
+        small = pixels(self.picture, 500000)
         self.assertLessEqual(small.shape[0] * small.shape[1], 500000)
         self.assertGreater(small.shape[0] * small.shape[1], 480000)
-        self.assertAlmostEqual(small.shape[0] / small.shape[1], 1684 / 1190, 2)
+        self.assertAlmostEqual(small.shape[0] / small.shape[1], self.high / self.wide, 2)
         # a camera that was turned says so in its files
         turned = b'Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0'
-        rotated = self.pixels(b'\xff\xd8\xff\xe1' + struct.pack('>H', len(turned) + 2) + turned + self.picture[2:], 1e7)
-        self.assertEqual(rotated.shape, (1190, 1684, 3))
+        rotated = pixels(b'\xff\xd8\xff\xe1' + struct.pack('>H', len(turned) + 2) + turned + self.picture[2:], 1e7)
+        self.assertEqual(rotated.shape, (self.wide, self.high, 3))
         self.assertLess(np.abs(rotated.astype('f') - np.rot90(page, -1)).mean(), 3)
         # red, green, blue, and nothing at all, which is as white as the page
         colours = np.array([[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [9, 9, 9, 0]], 'u1').reshape(2, 2, 4).repeat(40, 0).repeat(40, 1)
         lines = b''.join(b'\0' + row.tobytes() for row in colours)
         part = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
         png = b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', 80, 80, 8, 6, 0, 0, 0)) + part(b'IDAT', zlib.compress(lines)) + part(b'IEND', b'')
-        seen = self.pixels(png, 1e6)[20::40, 20::40].reshape(4, 3).astype(int)
+        seen = pixels(png, 1e6)[20::40, 20::40].reshape(4, 3).astype(int)
         self.assertLess(np.abs(seen - [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]]).max(), 12, seen)
         with tempfile.TemporaryFile() as f:
             f.write(b'this is no picture')
@@ -295,7 +303,7 @@ class Reader(unittest.TestCase):
         self.assertIn(b'413', self.raw(b'POST /read HTTP/1.1\r\nHost: localhost\r\nX-Name: x.pdf\r\nContent-Length: 300000000\r\n\r\n'))
 
     def test_hang_up(self):
-        content = pdf([[]] * 300, (self.picture, 1190, 1684))
+        content = pdf([[]] * 300, self.scan)
         with socket.create_connection(('127.0.0.1', self.port), 5) as s:
             s.sendall(b'POST /read HTTP/1.1\r\nHost: localhost\r\nX-Name: x.pdf\r\nContent-Length: %d\r\n\r\n%b' % (len(content), content))
             self.assertIn(b'200 OK', s.recv(999))

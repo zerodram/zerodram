@@ -209,7 +209,7 @@ class Scout(unittest.TestCase):
             return subprocess.run([PROGRAM, 'get', 'm'], capture_output=True, text=True, env=dict(env, ZERODRAM_FOLDER=str(folder / f'try{i}')), timeout=60)
 
         r = program('get', 'm', sha256='0' * 64)  # the model works without it
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, str(models / 'm.zdram')), r.stderr)
+        self.assertEqual((r.returncode, Path(r.stdout.strip())), (0, models / 'm.zdram'), r.stderr)
         self.assertIn('has not arrived', r.stderr)
         self.assertEqual(here(), {k: v for k, v in whole.items() if k != 'm.scout'})
         with ThreadPoolExecutor(6) as crew:  # what is damaged comes again. One in eight waited for ever

@@ -14,7 +14,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 for a in "${archs[@]}"; do
     ARCH=$a NVCC=none ./build.sh "$work/$a" "$oldest" >/dev/null
-    c++ -std=c++20 -fobjc-arc -O2 -Wall -Wextra -arch "$a" "$oldest" src/app.mm -framework Cocoa -framework IOKit -framework WebKit -o "$work/$a/app"
+    c++ -std=c++20 -fobjc-arc -O2 -Wall -Wextra -arch "$a" "$oldest" src/app.mm -framework Cocoa -framework IOKit -framework UniformTypeIdentifiers -framework WebKit -o "$work/$a/app"
 done
 rm -rf "$out/ZeroDRAM.app"
 mkdir -p "$out/ZeroDRAM.app/Contents"/{MacOS,Helpers,Resources} "$work/icon.iconset"
@@ -39,7 +39,7 @@ cat >Info.plist <<PLIST
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>ZeroDRAM</string>
 <key>CFBundleDisplayName</key><string>ZeroDRAM</string>
-<key>CFBundleIdentifier</key><string>io.github.zerodram.zerodram</string>
+<key>CFBundleIdentifier</key><string>io.github.zerodram</string>
 <key>CFBundleExecutable</key><string>ZeroDRAM</string>
 <key>CFBundleIconFile</key><string>icon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -50,6 +50,7 @@ cat >Info.plist <<PLIST
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>GGUF</string><key>CFBundleTypeExtensions</key><array><string>gguf</string></array><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string></dict></array>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST

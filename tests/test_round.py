@@ -119,6 +119,15 @@ class Rounding(unittest.TestCase):
             with self.assertRaises(Exception):
                 blocks(w, code, np.zeros((N // 32, 0), 'u1'), joint=joint)
 
+    def test_largest(self):
+        """Nothing is lost if all blocks have the most bits."""
+        for k, n in (2048, 160), (1028, 32), (4, 32):
+            data, at = blocks(np.full((k, n), 2, 'i2'), np.full((k // 4, n // 32), 13, 'u1'), np.zeros((n // 32, 128), 'u1'))
+            sections = [min(k - a, 1024) // 4 for a in range(0, k, 1024)]
+            size = 128 + sum(32 + (s + 15) // 16 * 16 + s * 192 for s in sections)
+            self.assertEqual(len(data), n // 32 * size)
+            np.testing.assert_array_equal(at, (np.arange(n // 32) * size + 128) // 16)
+
 
 if __name__ == '__main__':
     unittest.main()

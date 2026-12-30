@@ -1,7 +1,8 @@
 # The app, the chat page and the server
 
 They are one thing: `zerodram serve` starts a server for this computer only, its page is the chat, and ZeroDRAM.app for the Mac is a
-window with that page and the program inside.
+window with that page and the program inside. On Windows a double click on `zerodram.exe` does the same as `zerodram serve --open`: a window with text
+opens for the server, and the page opens in your browser. Whoever closes the window ends the server.
 
 ```bash
 zerodram serve --open                                    # the folder of the downloads
@@ -20,10 +21,14 @@ the checksum (SHA-256) of the whole file has to be the one in the program. If it
 help, the file is deleted. `zerodram get` does the same in a terminal, and both use the same folder:
 
 * on a Mac `~/Library/Application Support/ZeroDRAM/models`,
+* on Windows `%LOCALAPPDATA%\ZeroDRAM\models`,
 * on Linux `~/.local/share/zerodram/models`, or below `$XDG_DATA_HOME`,
 * another one with `ZERODRAM_FOLDER`.
 
 Weight files that you put there yourself appear as well. Deleting a model on the page deletes its file.
+
+**A GGUF file that you already have** can stay where it is: *Open a GGUF file…* on the page, or the menu and the window of the app, puts a link to it into the folder (`POST /library` with `{"add": "/path/to/MODEL.gguf"}`).
+Deleting it on the page deletes only the link. [Which files work](gguf.md#which-files).
 
 Qwen4 comes with a second, small file, `qwen4-35b.scout` with 240 MB, which guesses the next words and makes answers faster
 ([how](scout.md)). It is loaded together with the model and deleted with it. For a model that is there without it, the page
@@ -67,7 +72,7 @@ Without a network, `--local` (or the box on the page) uses only the experts that
 those that are missing. This is for emergencies. The answers get clearly worse, even if 90% of the file are there.
 
 Until it is complete the file has the name `NAME.zdram.part`. It ends with a map of what has arrived, in units of 16 KB, and the disk only holds
-those. The system must support files with holes: APFS on a Mac, ext4, XFS or Btrfs on Linux.
+those. The system must support files with holes: APFS on a Mac, NTFS on Windows, ext4, XFS or Btrfs on Linux. NTFS fills holes with 64 KB at a time, so there a part of a model takes a few percent more room.
 
 ## Files
 
@@ -78,24 +83,35 @@ Up to 256 MB each: click on the paper clip, drop them on the page, or paste a pi
 | text, code, CSV, Markdown, JSON | the page |
 | docx, xlsx, pptx, odt, ods, odp | the page: text, tables with their cells, slides |
 | zip, tar, tar.gz, a folder that you drop on the page | the page: every file inside, also PDF files, pictures and other archives, with a list of all names in front |
-| 7z, rar, xz, bz2, zst, cab | on a Mac `zerodram-reader`, with the system's own library for archives. The page then reads the files inside |
+| 7z, rar, xz, bz2, zst, cab | on a Mac and on Windows `zerodram-reader`, with the system's own library for archives. The page then reads the files inside |
 | epub, ipynb, eml, Pages, Numbers, Keynote | the page: chapters, notes with their code and results, letters. Of a file from Pages, Numbers or Keynote the PDF inside, if there is one, else its words (not the numbers in tables) |
-| PDF | `zerodram-reader`. Pages that are only pictures are recognised |
+| PDF | `zerodram-reader`. Pages that are only pictures are recognised, on Windows every page |
 | PNG, JPEG, TIFF, WebP, on a Mac also HEIC | the model itself, if it can see. For the others `zerodram-reader`: text recognition, and on a Mac also codes and a few words about what the picture shows |
 | doc, rtf | `zerodram-reader`, only on a Mac |
 
 Click on a file to see what the model gets of it.
 
-`zerodram-reader` is a program of its own beside `zerodram`. On a Mac it uses the text recognition of the system. macOS prepares it once for
-every computer, which can take half a minute. The server lets it do that when it starts, and a picture then takes a third of a second. On Linux it
-calls `pdftotext`, `pdftoppm` (package `poppler-utils`) and `tesseract` (`tesseract-ocr`, and a package for each language, such as
-`tesseract-ocr-ita`), if they are installed. Files may come from anywhere, so on a Mac this program runs without network and can write
-nothing but its cache. No file leaves the computer, and none is stored by the server.
+`zerodram-reader` is a program of its own beside `zerodram`.
+
+* **On a Mac** it uses the text recognition of the system. macOS prepares it once for every computer, which can take half a minute. The server lets
+  it do that when it starts, and a picture then takes a third of a second.
+* **On Windows** it uses what Windows 10 and 11 have inside to draw the pages of a PDF and to recognise text. A PDF with 24 pages takes 1.6 seconds. Windows
+  does not tell a program the text of a PDF, so every page is recognised like a scan: in small print a letter can be wrong now and then. It knows the languages
+  that are installed. More of them are in the settings: Time and language → Language → Optional features.
+* **On Linux** it calls `pdftotext`, `pdftoppm` (package `poppler-utils`) and `tesseract` (`tesseract-ocr`, and a package for each language, such as
+  `tesseract-ocr-ita`), if they are installed.
+
+Files may come from anywhere, so on a Mac this program runs without network and can write nothing but its cache, and on Windows it runs at a low integrity level,
+which lets it change none of your files. No file leaves the computer, and none is stored by the server.
 
 **Nobody waits for a whole file.** The pages of a PDF that have their text in the file come first, and at once. Those that are only pictures get a quick look
 if there are many. It finds about two thirds of the words, enough to know which pages a question is about, and these are recognised before the others. So the
 answer begins while the rest is still on its way. Up to three files are read at the same time, and the pictures of an archive together. What was recognised
 stays on the disk with the [readings](#read-once), up to 64 MB of text, so the same scan is there at once the next time.
+
+**Large ones and many of them.** An archive or a folder can have 3,000 files, and a PDF 2,000 pages. On a MacBook Air a text of 10 MB is there after 0.04 seconds, a ZIP file with
+757 texts after 0.3, and a PDF with 2,000 pages of text after 4.5. A question about one fact somewhere in them got its answer from the right place, and its first word after 1 to 2.3 seconds (Qwen4 35B). What
+concerns all of the files at once, such as a sum over 300 invoices, is the work of a [program](#programs-and-charts).
 
 The lines of a paragraph in a PDF become one paragraph again, and letters that fonts join (such as fi) are separated: about 3% fewer tokens to read.
 
@@ -140,8 +156,8 @@ The page keeps the pictures of a chat in the browser, next to the chat, and dele
 
 Reading a long text is the slow part of a chat about it. So the state of the model after a text of 2,048 tokens or more goes to the disk, and the next chat or
 the next day begins with it: 26,600 tokens are there again after 0.6 seconds. With `--tied`, as the app starts it, the server keeps up to 12 GB of these
-readings, and the oldest ones go first. What is new takes at most a fifth of the free disk, and 2 GB always stay free. They are in `~/Library/Caches/ZeroDRAM/readings`, on Linux in
-`~/.cache/zerodram/readings`, or where `ZERODRAM_CACHE` says. Only your user can read them, but they are not encrypted, just like the chats in the browser. A
+readings, and the oldest ones go first. What is new takes at most a fifth of the free disk, and 2 GB always stay free. They are in `~/Library/Caches/ZeroDRAM/readings`, on Windows in
+`%LOCALAPPDATA%\ZeroDRAM\readings`, on Linux in `~/.cache/zerodram/readings`, or where `ZERODRAM_CACHE` says. Only your user can read them, but they are not encrypted, just like the chats in the browser. A
 reading belongs to its chat and goes with it. A switch in the settings turns this off, and the panel of the engine shows how much there is; a click on it
 deletes all. Temporary chats leave none. Without `--tied` it is `--readings MB`, and nothing is kept unless you ask for it.
 
@@ -234,6 +250,62 @@ Keys: Enter sends, Shift+Enter starts a line, Escape stops the answer, ↑ in an
 
 **Where the conversations are.** The page stores them in the browser (IndexedDB), and the server stores nothing. The browser does not encrypt
 them. A temporary chat is forgotten when the page is closed. What the model has read of a long chat may be on the disk as well: see [Read once](#read-once).
+
+### Documents
+
+Ask for a file and you get one: a Word document, an Excel table, a PowerPoint presentation, a PDF, a CSV file. The model writes its answer
+as usual, and the page makes the file of it, on your computer and in a few milliseconds. Word gets headings, lists, tables, code, links
+and formulas that can be edited there. Excel gets a sheet for every table, with numbers that are numbers and with formulas like
+`=SUM(B2:B9)`. PowerPoint gets a title, and a slide with points or a table for every heading. A PDF is printed by the browser: the app for
+the Mac asks only where to put it, elsewhere choose "Save as PDF" in the window that opens.
+
+The arrow below an answer saves any answer in one of these formats, whether somebody asked for a file or not. The arrow above a block of
+code saves the code.
+
+### Programs and charts
+
+A model that calculates in its head makes mistakes, and some models rather invent a total than admit it. So here a model can write a small
+program, which runs at once; it reads what the program prints and goes on with its answer. That happens by itself if a table is attached
+(`.xlsx`, `.csv` and the like) or if somebody wants a chart. If a question about a table asks for numbers, the answer always begins with a
+program. The button `</>` below the message allows programs for every question.
+
+**Many files, or very long ones.** "What is the total of all invoices, and who are the three largest customers?" No model adds up 300 numbers in its head without a mistake, and the passages that a search has found are not
+enough for a sum. So the answer to such a question also begins with a program. It goes through the whole text of every file, and the model sees only the beginning of a few of them, to know what to look for. It works
+for sums and counts, for "which files" or "on which pages", and for a table with a row for each file:
+
+* A table that the program makes appears as it is. The model does not copy the numbers, so it cannot change any.
+* The program says in which files it found nothing. If there are more than two of them, or many, its results are not used. The model gets the text of such a file at the place where its pattern almost fits, and
+  corrects the program, twice at most. What is still missing after that is in the answer.
+* Files of another kind are no mistake: two letters between 298 invoices are named and left out.
+
+A ZIP file with these 300 files, made for the test, with invoices of two programs that write them differently: the total was right to the cent with both models, and so were the three largest customers. With Qwen4 35B the whole
+answer took 34 seconds on a MacBook Air, with gpt-oss 20B fast 17. For 24 invoices as PDF files it was 17 and 15 seconds, all 24 rows and the sum right. A program can still
+be wrong, when files write something in a way that the model has not seen. So look at the number of rows, and open the program if much depends on it.
+
+Here it is with 300 other files, Qwen4 35B on a MacBook Air M4 in real speed. The first program misses one of the two ways of writing, the second one has them all:
+
+![A ZIP file with 300 invoices comes in, and a table, a chart and an Excel file come out](invoices.webp)
+
+You see each program as a folded line. Open it to read the code and what it printed. Its charts can be saved as pictures, and its files
+with a click. A program can go on with the variables of the earlier ones for the same question.
+
+The programs are JavaScript. Each one runs apart from everything, in a frame that has no origin and there in a thread of its own: it has no
+network, no access to the engine, to your chats or to other files, and it gets only the files that are attached to this chat. After 10
+seconds it is stopped. There are at most 8 programs for one question. A program in JavaScript that you find in an answer can be tried out in
+the same way, with the button above it.
+
+All this is the work of the page. Programs that use the interface below get the plain text of the model.
+
+## Where everything is
+
+| | Mac | Windows | Linux |
+| --- | --- | --- | --- |
+| the program | `/Applications/ZeroDRAM.app` | the folder that you unzipped | the folder that you unpacked, or `~/.local/share/zerodram/program` and `~/.local/bin/zerodram` from the script |
+| models | `~/Library/Application Support/ZeroDRAM` | `%LOCALAPPDATA%\ZeroDRAM\models` | `~/.local/share/zerodram/models` |
+| [what has been read](#read-once), 12 GB at most | `~/Library/Caches/ZeroDRAM` | `%LOCALAPPDATA%\ZeroDRAM\readings` | `~/.cache/zerodram` |
+| chats, their pictures, settings | `~/Library/WebKit/io.github.zerodram` | in the browser, as the data of the page | in the browser, as the data of the page |
+
+To remove ZeroDRAM, delete these. A Mac keeps some small files for every app besides, here with the names `io.github.zerodram` and `zerodram-reader`, in `~/Library/Caches`, `~/Library/HTTPStorages` and `~/Library/Preferences`. Nothing starts together with the computer, and there is no installer that changes anything else.
 
 ## The interface for programs
 

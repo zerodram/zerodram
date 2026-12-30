@@ -1,6 +1,7 @@
 // The kernels that take most of the time, for x86-64 CPUs. This file is compiled three times: for AVX2, for AVX-VNNI and
 // for AVX-512 with VNNI. All give the same numbers. The other kernels are those for 64-bit ARM, see x86.hpp.
 #if defined(__x86_64__)
+#include "foreign.hpp"
 #include "fours.hpp"
 #include "joint.hpp"
 #include "lanes.hpp"
@@ -24,6 +25,7 @@ struct Kernels {
     decltype(&fours_dot) fours;
     decltype(&neon_scores) cache;
     decltype(Isa::tiles) tiles, scores, pairs;
+    const Product* foreign; // for the blocks of GGUF files
 };
 extern const Kernels avx2, avxvnni, avx512;
 
@@ -245,6 +247,7 @@ template <class Way> void one(const Tree& t, int panel, const Row& x, int32_t* a
         for (int i = 0; i < n;) {
             V part[8] = {};
             const auto step = [&](int c) { // c blocks. The others get zeros.
+                ahead<W * S>(p + size_t(i) * S);
                 const uint8_t* q[W];
                 const int8_t *u[W], *r[W];
                 uint32_t some = 0;
@@ -337,6 +340,7 @@ template <class Way> void several(const Tree& t, int panel, int rows, const Row*
             alignas(64) uint8_t w[2][(SOME + W) * 128];
             const int c = least(SOME, n - b);
             for (int i = 0; i < c; i += W) {
+                ahead<W * S>(p + size_t(b + i) * S);
                 const uint8_t* q[W];
                 for (int j = 0; j < W; j++) q[j] = p + size_t(b + (i + j < c ? i + j : i)) * S;
                 V o[8], h[8];
@@ -499,6 +503,7 @@ void fours(const Tree& t, int panel, int rows, const Row* x, int32_t* acc) {
     const uint8_t* p = t.base + size_t(t.grid[panel]) * 16;
     V all[FEW][M] = {};
     for (int from = 0; from < t.k; from += Fours::INPUTS, p += Fours::BYTES) {
+        ahead<size_t(Fours::BYTES)>(p);
         V w[G][M], s[M];
         for (int g = 0; g < G; g++)
             for (int i = 0; i < H; i++) {
@@ -563,9 +568,19 @@ void cache(const int8_t* x, int rows, size_t k, size_t next, const int8_t* w, si
 #define TEXT(x) NAME(x)
 } // namespace
 
-const Kernels LEVEL = {TEXT(LEVEL), dot, fours, cache, tiles, scores<false>, scores<true>};
+const Kernels LEVEL = {TEXT(LEVEL), dot, fours, cache, tiles, scores<false>, scores<true>, foreign::All::DOTS};
 
 #if !defined(__AVX512VNNI__) && !defined(__AVXVNNI__)
+// Measured with whole answers: with 2 KB the processors of Intel write 8 to 20 % more words a second, and those of AMD from family 26 on 10 to 12 %. The
+// older ones of AMD gain nothing or lose a little.
+const size_t DISTANCE = []() -> size_t {
+    uint32_t a = 0, b = 0, c = 0, d = 0;
+    if (!__get_cpuid(0, &a, &b, &c, &d)) return 0;
+    const bool intel = b == signature_INTEL_ebx, amd = b == signature_AMD_ebx;
+    __get_cpuid(1, &a, &b, &c, &d);
+    return intel || (amd && (a >> 8 & 15) + (a >> 20 & 255) > 25) ? 2048 : 0;
+}();
+
 namespace {
 const Kernels& best() {
     static const Kernels& chosen = []() -> const Kernels& {
@@ -587,6 +602,8 @@ void grid_dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc, in
 }
 
 void fours_dot(const Tree& t, int panel, int rows, const Row* x, int32_t* acc) { best().fours(t, panel, rows, x, acc); }
+
+const Product* products() { return best().foreign; }
 
 void neon_scores(const int8_t* x, int rows, size_t k, size_t next, const int8_t* w, size_t step, size_t panels,
                  int32_t* acc, size_t stride) {
