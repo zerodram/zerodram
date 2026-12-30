@@ -19,41 +19,42 @@ It is strong in reasoning, mathematics and code. There are two files:
 
 | file | size | experts | programs that work | tokens per second |
 | --- | --- | --- | --- | --- |
-| `gpt-oss-20b.zdram` | 11.5 GB | all 768 kept bit by bit | 120 of 120 | 20 to 47, median 40 |
-| `gpt-oss-20b-fast.zdram` | 10.5 GB | 681 kept bit by bit, 87 that are rarely asked with 1.6 bits per weight | 118 of 120 | 20 to 64, median 49 |
+| `gpt-oss-20b.zdram` | 11.5 GB | all 768 kept bit by bit | 120 of 120 | 48 |
+| `gpt-oss-20b-fast.zdram` | 10.5 GB | 681 kept bit by bit, 87 that are rarely asked with 1.6 bits per weight | 118 of 120 | 54 |
 
-Speed on a MacBook Air (M4, 16 GB, no fan) with version 3.8.1, eight questions one after the other, the limit of the memory chosen by ZeroDRAM. **The fast file needs ZeroDRAM 3.8.1 or newer.** Nearly all of it fits into the memory of a computer with 16 GB, so
-little has to be read from the SSD while it answers. The app offers both files from version 3.8.2 on.
+Speed on a MacBook Air (M4, 16 GB, no fan) with ZeroDRAM 4.0, the median of all answers, the memory chosen by the program. On the same computer llama.cpp writes 34 tokens per second and takes 12.1 GB instead of 9.5 ([how it was measured](https://github.com/zerodram/zerodram/blob/main/docs/results.md#compared-with-other-programs)). **The fast file needs ZeroDRAM 3.8.1 or newer.** Nearly all of it fits into the memory of a computer with 16 GB, so little has to be read from the SSD while it answers.
+
+You have `gpt-oss-20b-MXFP4.gguf` already? ZeroDRAM [opens it as it is](https://github.com/zerodram/zerodram/blob/main/docs/gguf.md).
 
 A token needs only 4 of the 32 experts in each of the 24 layers. If they do not fit into the memory, ZeroDRAM reads them from the SSD when they are needed, foresees the next ones, and keeps those in memory that are used most.
 
 ## Use it
 
-**With the app for the Mac:** [download it](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), open it, choose *gpt-oss 20B* or *gpt-oss 20B fast*. It downloads the file by itself.
+**Mac:** [download the app](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), open it and choose *gpt-oss 20B* or *gpt-oss 20B fast*. **Windows 10 and 11:** [download the program](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-windows.zip), unzip it and open `zerodram.exe`. **Linux:** the program for [x86-64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-x86_64.tar.gz) or [arm64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-aarch64.tar.gz). On all of them a page opens where you choose the model, and it is downloaded for you.
 
-**In a terminal, on a Mac or Linux:**
+**In a terminal**, with one of these programs or [built from the source](https://github.com/zerodram/zerodram#start):
 
 ```bash
-git clone https://github.com/zerodram/zerodram && cd ZeroDRAM && ./build.sh
-python/zerodram/zerodram get gpt-oss-20b
-python/zerodram/zerodram chat gpt-oss-20b --memory 8000
+zerodram get gpt-oss-20b
+zerodram chat gpt-oss-20b --memory 8000
 ```
 
-`serve gpt-oss-20b --open` instead of `chat` opens a chat page in the browser, with an OpenAI-style interface for other programs. `--memory` is the limit for the whole program in MB. It changes the speed and never the answer.
+`serve gpt-oss-20b` instead of `chat` gives other programs an interface like that of OpenAI. `--memory` is the limit for the whole program in MB. It changes the speed and never the answer.
 
 It answers at once unless you ask for thoughts, with `--think`, or with the button in the chat page.
 
 ## Memory and speed
 
-On a MacBook Air (M4, 16 GB, no fan), a server that stays open answers eight questions, with 8 seconds between them. The first file, version 3.3:
+On a MacBook Air (M4, 16 GB, no fan), ZeroDRAM 4.0, tokens per second, the median of six to eight answers:
 
-| limit | tokens per second | first token after |
-| --- | --- | --- |
-| 8 GB | 17 to 36, median 31 | 0.8 s |
-| 6 GB | 8 to 23, median 13 | 1.5 s |
-| 4 GB | about 6 | 1.8 s |
+| limit | the fast file | the exact file | first token after |
+| --- | --- | --- | --- |
+| none, the program takes 9.5 to 9.9 GB while nobody else needs them | 54 | 48 | 0.3 s |
+| 8 GB | 45 | 35 | 0.6 to 0.8 s |
+| 6 GB | 20 | 14 | 1.2 to 1.5 s |
+| 4 GB | 7 | 6 | 1.8 s |
 
-An expert has 13 MB, so this model is quick with 8 GB and slow with less. With little memory [Qwen3 30B](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) and [Qwen4 35B](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM) are quicker. The limit changes the speed and never the answer. The file has to lie on a fast SSD inside of the computer.
+An expert has 13 MB, so this model is quick with 8 GB and slow with less. With little memory [Qwen3 30B](https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) and [Qwen4 35B](https://huggingface.co/zerodram/Qwen4-35B-A3B-ZeroDRAM) are quicker. The limit changes the speed and never the answer. The file has to lie on a fast SSD inside of the computer.
 
 ## How close to the original
 

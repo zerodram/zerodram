@@ -24,6 +24,6 @@ done
 [ -f $W/muse.scout ] || { step predictor; PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python3 flash.py $W/muse.zdram $M-assistant $W/layers $W/scout.tmp $M && mv $W/scout.tmp $W/muse.scout; keep muse.scout; }
 only
 [ -f $W/muse.sieve ] || { step sieve; python3 $L/words.py $W/texts.npz $W/muse.i32; python3 sieve.py $W/muse.zdram $W/new.sieve $W/muse.i32 --states 20000 && mv $W/new.sieve $W/muse.sieve; keep muse.sieve; }
-[ -f $W/exam.jsonl ] || { step "does it work?"; python3 $L/muse/where.py $W; python3 $L/muse/why.py $W/muse.zdram $W/texts.npz; }
+[ -f $W/exam.jsonl ] || { step "does it work?"; python3 $L/muse/where.py $W $M; python3 $L/muse/why.py $W/muse.zdram $W/texts.npz; }
 [ -f $W/exam.jsonl ] || { step exam; bash $L/exam.sh $W/muse.zdram $W/exam.tmp && mv $W/exam.tmp $W/exam.jsonl; keep exam.jsonl; }  # one or two words per second with two cores: some hours
 wait; step done; ls -l $W/muse.{zdram,scout,sieve}; sha256sum $W/muse.{zdram,scout,sieve}

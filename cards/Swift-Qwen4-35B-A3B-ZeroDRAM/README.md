@@ -10,17 +10,18 @@ tags: [zerodram, low-memory, moe, ssd-offload, reasoning, chat]
 
 # Swift Qwen4 35B A3B for ZeroDRAM: an add-on of 51 MB
 
-[Swift Qwen4-35B-A3B](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B) is a fine-tuned version of [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) by UkisAI that is made to need fewer words for its thoughts. The two differ only in the matrices of the attention. So this is not another file of 17.8 GB, but **an add-on of 51 MB** for [our file of Qwen4 35B](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM), for [ZeroDRAM](https://github.com/zerodram/zerodram).
+[Swift Qwen4-35B-A3B](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B) is a fine-tuned version of [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) by UkisAI that is made to need fewer words for its thoughts. The two differ only in the matrices of the attention. So this is not another file of 17.8 GB, but **an add-on of 51 MB** for [our file of Qwen4 35B](https://huggingface.co/zerodram/Qwen4-35B-A3B-ZeroDRAM), for [ZeroDRAM](https://github.com/zerodram/zerodram).
 
 ## Use it
 
 It needs **ZeroDRAM 3.8.1 or newer**, and `qwen4-35b.zdram` in the same folder:
 
 ```bash
-git clone https://github.com/zerodram/zerodram && cd ZeroDRAM && ./build.sh
-python/zerodram/zerodram get qwen4-35b
-python/zerodram/zerodram chat swift-qwen4-35b.zdram --memory 8000 --think
+zerodram get swift-qwen4-35b
+zerodram chat swift-qwen4-35b --memory 8000 --think
 ```
+
+Programs for macOS, Windows and Linux: [ZeroDRAM](https://github.com/zerodram/zerodram#start). There you can also choose the model on a page, without a terminal.
 
 Memory is as for Qwen4 35B, since all the rest is shared.
 
@@ -36,7 +37,7 @@ The difference between the fine-tuned model and Qwen4 is kept as the 32 directio
 
 In this test the add-on brings back about half of the difference. A part of the rest is not a loss: the published weights are rounded to 16 bits, and that alone changes the last digits of every weight.
 
-On top of this comes the rounding of our file of Qwen4, which is larger than the whole difference, see [its page](https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM#how-close-to-the-original). **We have not repeated the benchmarks** that the authors of Swift report for their model, so do not expect the same numbers here.
+On top of this comes the rounding of our file of Qwen4, which is larger than the whole difference, see [its page](https://huggingface.co/zerodram/Qwen4-35B-A3B-ZeroDRAM#how-close-to-the-original). **We have not repeated the benchmarks** that the authors of Swift report for their model, so do not expect the same numbers here.
 
 ## What this is
 

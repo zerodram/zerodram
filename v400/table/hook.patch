@@ -1,0 +1,92 @@
+--- a/src/hybrid.hpp
++++ b/src/hybrid.hpp
+@@ -6,6 +6,13 @@
+ // only the groups of four tokens that an index finds. One layer adds what a table knows about the last two and three
+ // tokens.
+ #pragma once
++#include "strips.hpp"
++#include <atomic>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fcntl.h>
++#include <unistd.h>
+ #include "branched.hpp"
+ #include "flow.hpp"
+ #include "quads.hpp"
+@@ -442,6 +449,55 @@
+         const uint8_t* p = known ? m.distant.p + at : m.sheet(at, room);
+         need(whole(p), "the table of the weight file is damaged");
+         std::memcpy(to, p + row % each * bytes, size_t(bytes));
++    }
++
++    // EXPERIMENT: the rows of the table from a GGUF file (IQ4_NL, 72 bytes each), in the units of this file.
++    // ZD_TABLE: that file. ZD_MIX: so much of the difference to our own rows stays.
++    struct Truth {
++        int fd = -1;
++        float unit[64];
++        const zd::Blocks* kind = zd::blocks(20);
++        Truth(const int64_t* prime, int many) {
++            const char* p = std::getenv("ZD_TABLE");
++            if (!p || !*p) return;
++            fd = ::open(p, O_RDONLY);
++            need(fd >= 0, "no table");
++            std::vector<uint8_t> b(size_t(4096 * 72));
++            std::vector<float> x(size_t(4096 * 128));
++            for (int g = 0; g < many; g++) {
++                need(pread(fd, b.data(), b.size(), off_t(192 + prime[2 * g + 1] * 72)) == ssize_t(b.size()), "no rows");
++                double sum = 0;
++                for (int r = 0; r < 4096; r++) kind->read(b.data() + r * 72, 128, x.data() + r * 128);
++                for (float v : x) sum += double(v) * double(v);
++                unit[g] = float(1 / std::sqrt(sum / double(x.size())));
++            }
++        }
++        void row(int64_t at, int g, float* o, int job) const {
++            uint8_t b[72];
++            float x[128];
++            need(pread(fd, b, 72, off_t(192 + at * 72)) == 72, "no row");
++            kind->read(b, 128, x);
++            const char* v = std::getenv("ZD_MIX"); // one number for every session of a pass
++            for (int i = 0; v && i < job; i++) v = std::strchr(v, ',') ? std::strchr(v, ',') + 1 : v;
++            const float mix = v ? float(std::atof(v)) : 0;
++            double e = 0, w = 0;
++            for (int i = 0; i < 128; i++) {
++                const float y = x[i] * unit[g];
++                e += double((o[i] - y) * (o[i] - y)), w += double(y * y);
++                o[i] = y + mix * (o[i] - y);
++            }
++            static std::atomic<int> count{0};
++            static std::atomic<double> error{0}, size{0};
++            error = error + e, size = size + w;
++            if (const int c = ++count; c == 512 || c == 65536) std::fprintf(stderr, "table: %d rows, error of ours %.4f\n", c, error / size);
++        }
++    };
++    void better(int64_t at, int g, float* o, int r) const {
++        static const Truth truth(m.at<int64_t>(m.hy.prime), m.hy.grams);
++        int job = 0;
++        for (size_t p = 0; p < part.size(); p++)
++            if (r >= int(part[p].first)) job = int(p);
++        if (truth.fd >= 0) truth.row(at, g, o, job);
+     }
+ 
+     // The numbers of a row, a ring of bits. After it its beginning once more.
+@@ -469,7 +525,10 @@
+             });
+             need(z.errands->wait(), "the weight file is damaged or cannot be read");
+             single([&](int r, Arena&) {
+-                for (int i = 0; i < many; i++) read(z.errands->at(size_t((std::max(from, 0) + r) * many + i)), second(r) + i * m.hy.size);
++                for (int i = 0; i < many; i++) {
++                    read(z.errands->at(size_t((std::max(from, 0) + r) * many + i)), second(r) + i * m.hy.size);
++                    better(entry[size_t((std::max(from, 0) + r) * many + i)], i, second(r) + i * m.hy.size, 0);
++                }
+             });
+             // Those of the next pass can come during this one.
+             const Part& p = part[0];
+@@ -488,6 +547,7 @@
+                 try {
+                     copy(m, entry[size_t(i)], bytes, each, row, early);
+                     read(row, second(i / many) + i % many * m.hy.size);
++                    better(entry[size_t(i)], i % many, second(i / many) + i % many * m.hy.size, i / many);
+                 } catch (...) { broken = true; }
+             });
+             need(!broken, "the weight file is damaged or cannot be read");

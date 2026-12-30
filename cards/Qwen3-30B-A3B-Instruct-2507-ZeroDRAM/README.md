@@ -16,17 +16,16 @@ It answers well in many languages and writes code. Of the models for ZeroDRAM th
 
 ## Use it
 
-**With the app for the Mac:** [download it](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), open it, choose *Qwen3 30B*. It downloads this file by itself.
+**Mac:** [download the app](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), open it and choose *Qwen3 30B*. **Windows 10 and 11:** [download the program](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-windows.zip), unzip it and open `zerodram.exe`. **Linux:** the program for [x86-64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-x86_64.tar.gz) or [arm64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-aarch64.tar.gz). On all of them a page opens where you choose the model, and it is downloaded for you.
 
-**In a terminal, on a Mac or Linux:**
+**In a terminal**, with one of these programs or [built from the source](https://github.com/zerodram/zerodram#start):
 
 ```bash
-git clone https://github.com/zerodram/zerodram && cd ZeroDRAM && ./build.sh
-python/zerodram/zerodram get qwen3-30b
-python/zerodram/zerodram chat qwen3-30b --memory 4000
+zerodram get qwen3-30b
+zerodram chat qwen3-30b --memory 4000
 ```
 
-`serve qwen3-30b --open` instead of `chat` opens a chat page in the browser, with an OpenAI-style interface for other programs. `--memory` is the limit for the whole program in MB. It changes the speed and never the answer.
+`serve qwen3-30b` instead of `chat` gives other programs an interface like that of OpenAI. `--memory` is the limit for the whole program in MB. It changes the speed and never the answer.
 
 ## Memory and speed
 

@@ -12,21 +12,20 @@ tags: [zerodram, low-memory, moe, ssd-offload, reasoning, chat]
 
 A model with **284 billion weights that runs in 4 GB of memory**, slowly, without a graphics card. One file of 114 GB instead of 167, for [ZeroDRAM](https://github.com/zerodram/zerodram).
 
-A token needs only 3% of the model, 258 of its 11,008 experts and what all tokens share. The rest stays on the disk. So the speed depends on the disk and on the memory you give it, and with little memory it takes patience. If you want quick answers on a small computer, take [Qwen3 30B](https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM).
+A token needs only 3% of the model, 258 of its 11,008 experts and what all tokens share. The rest stays on the disk. So the speed depends on the disk and on the memory you give it, and with little memory it takes patience. If you want quick answers on a small computer, take [Qwen3 30B](https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM).
 
 ## Use it
 
-**With the app for the Mac:** [download it](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), open it, choose *DeepSeek V4 Flash*. It downloads this file by itself.
+**Mac:** [download the app](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), open it and choose *DeepSeek V4 Flash*. **Windows 10 and 11:** [download the program](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-windows.zip), unzip it and open `zerodram.exe`. **Linux:** the program for [x86-64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-x86_64.tar.gz) or [arm64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-aarch64.tar.gz). On all of them a page opens where you choose the model, and it is downloaded for you.
 
-**In a terminal, on a Mac or Linux:**
+**In a terminal**, with one of these programs or [built from the source](https://github.com/zerodram/zerodram#start):
 
 ```bash
-git clone https://github.com/zerodram/zerodram && cd ZeroDRAM && ./build.sh
-python/zerodram/zerodram get deepseek-v4-flash
-python/zerodram/zerodram chat deepseek-v4-flash --memory 24000
+zerodram get deepseek-v4-flash
+zerodram chat deepseek-v4-flash --memory 24000
 ```
 
-`serve deepseek-v4-flash --open` instead of `chat` opens a chat page in the browser, with an OpenAI-style interface for other programs. `--memory` is the limit for the whole program in MB. It changes the speed and never the answer.
+`serve deepseek-v4-flash` instead of `chat` gives other programs an interface like that of OpenAI. `--memory` is the limit for the whole program in MB. It changes the speed and never the answer.
 
 It answers at once unless you ask for thoughts, with `--think`, or with the button in the chat page. The file has to lie on a fast SSD inside of the computer.
 
