@@ -317,9 +317,9 @@ CASES = [
     ('$\\ce{2H2 + O^2- <=> H3C-H}$', 'p(math(mrow(mrow(mn(2)mspace.width=.17em()msub(mi.mathvariant=normal(H)mn(2))mo(+)msup(mi.mathvariant=normal(O)mrow(mn(2)mo.lspace=0.rspace=0(−)))mo(⇌)'
      'msub(mi.mathvariant=normal(H)mn(3))mi.mathvariant=normal(C)mo(−)mi.mathvariant=normal(H)))))'),
     # code, also while it is being written
-    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(py)button.class=view(Run)button.class=icon(svg)button.class=icon(svg))pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
-     'span.class=k(return) span.class=s("a"))))'),
-    ('~~~\n```\n~~~\na', 'div.class=code(div(span.class=grow(text)button.class=icon(svg)button.class=icon(svg))pre(code(```)))p(a)'),
+    ('```py\nif x:  # why\n    return "a"', 'div.class=code(div(span.class=grow(Python)button.class=view(Run)button.class=icon(svg)button.class=icon(svg))div.class=body(div.class=nums()pre(code(span.class=k(if) x:  span.class=c(# why)\n    '
+     'span.class=k(return) span.class=s("a")))))'),
+    ('~~~\n```\n~~~\na', 'div.class=code(div(span.class=grow(Text)button.class=icon(svg)button.class=icon(svg))div.class=body(div.class=nums()pre(code(```))))p(a)'),
 ]
 
 

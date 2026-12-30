@@ -145,6 +145,14 @@ button.file:hover { border-color: var(--dim); }
 @keyframes slide { from { transform: translateX(-20%); } to { transform: translateX(215%); } }
 @media (prefers-reduced-motion: reduce) { *, .spin i, .track.busy i, .busy > span:last-child, #go.soon { animation: none; transition: none !important; } }
 
+details.surf { margin: 2px 0 12px; font: 13.500px/1.5 var(--sans); color: var(--dim); }
+details.surf summary { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 10px 4px 9px; border-radius: 999px; background: var(--chip); cursor: pointer; list-style: none; }
+details.surf summary::-webkit-details-marker { display: none; } details.surf summary:hover { color: var(--ink); } details.surf summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.surf summary svg.i { flex: none; width: 15px; height: 15px; } details.surf summary > svg.i:last-child { transition: transform .15s; } details.surf[open] summary > svg.i:last-child { transform: rotate(180deg); } details.surf .spin { --s: 15px; flex: none; }
+details.surf ol { margin: 8px 0 0 12px; padding: 2px 0 2px 12px; list-style: none; border-left: 2px solid var(--line); } details.surf li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 0; }
+details.surf li > span, details.surf li > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } details.surf li > a { color: var(--ink); text-decoration: none; } details.surf li > a:hover { text-decoration: underline; }
+details.surf li small { flex: none; margin-left: auto; padding-left: 8px; color: var(--dim); } details.surf li svg.i { flex: none; width: 14px; height: 14px; } details.surf li .spin { --s: 13px; }
+details.surf li.word { color: var(--ink); } details.surf li.read svg.i { color: var(--good); } details.surf li.none { opacity: .6; } details.surf li .num { flex: none; min-width: 1.300em; font-variant-numeric: tabular-nums; } details.surf li.more { padding-top: 6px; }
 details.thoughts { border-left: 2px solid var(--line); padding: 1px 0 1px 14px; margin: 4px 0 12px; color: var(--dim); }
 details.thoughts .text { font: 14.5px/1.6 var(--sans); }
 details.thoughts summary { cursor: pointer; font-size: 14px; }
@@ -165,14 +173,19 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .text tr:last-child > td { border-bottom: 0; } .text .long { min-width: 9.5em; }
 .text th { font-weight: 600; } .text .right { text-align: right; } .text .center { text-align: center; }
 .code { background: var(--box); border: 1px solid var(--line); border-radius: 12px; margin: .9em 0; overflow: hidden; }
-.code > div:first-child { display: flex; align-items: center; padding: 2px 4px 0 14px; font: 12.5px var(--sans); color: var(--dim); }
+.code > div:first-child { display: flex; align-items: center; min-height: 38px; padding: 0 4px 0 14px; border-bottom: 1px solid var(--line); background: var(--chip); font: 500 12.5px var(--sans); color: var(--dim); }
+.code .body { display: flex; align-items: flex-start; } .code .body > pre { flex: 1; min-width: 0; } .code .icon[aria-pressed=true] { color: var(--ink); background: var(--box); }
+.code .nums { flex: none; margin: 0; padding: 10px 0 14px 14px; min-width: 1.6em; text-align: right; white-space: pre; font: 13px/1.6 var(--mono); color: var(--dim); opacity: .55; user-select: none; -webkit-user-select: none; }
+.code .nums:not([hidden]) + pre { padding-left: 14px; } .code.wrap pre { white-space: pre-wrap; overflow-wrap: anywhere; } .code.wrap .nums { display: none; }
+.code pre::-webkit-scrollbar { height: 8px; } .code pre::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; } .code pre::-webkit-scrollbar-track { background: none; }
 .view { padding: 3px 9px; border-radius: 8px; font-size: 12.5px; color: var(--accent); font-weight: 500; }
 .view:hover { background: var(--chip); }
-.code pre, pre.raw { margin: 0; padding: 6px 14px 13px; overflow-x: auto; }
+.code pre, pre.raw { margin: 0; padding: 10px 16px 14px; overflow-x: auto; scrollbar-width: thin; tab-size: 4; }
 .code code { background: none; padding: 0; font: 13px/1.6 var(--mono); } .code pre code, .code .lines { display: block; }
 .code .k { color: var(--accent); font-weight: 600; } .code .s { color: var(--good); } .code .n { color: var(--lit); }
 .code .c { color: var(--dim); font-style: italic; }
 :root[data-look=light] .code .s { color: #8a4b12; } :root[data-look=light] .code .n { color: #2f4f86; }
+.code .f, .site .f { color: #c4a5f0; } :root[data-look=light] .code .f, :root[data-look=light] .site .f { color: #7340b0; }
 .code.ran { background: none; } .code.ran summary { display: flex; align-items: center; gap: 9px; padding: 3px 4px 3px 13px; cursor: pointer; font: 13px var(--sans); color: var(--dim); list-style: none; }
 .code.ran summary::-webkit-details-marker { display: none; } .code.ran summary svg.i { width: 16px; height: 16px; } .code.ran[open] { background: var(--box); }
 .print { border-top: 1px solid var(--line); padding: 8px 14px 12px; font: 13px/1.6 var(--mono); } .print p { margin: 0 0 4px; font-family: var(--sans); } .print pre { padding: 0; white-space: pre-wrap; max-height: 320px; overflow-y: auto; }
@@ -191,8 +204,16 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .frame { height: 440px; min-height: 120px; resize: vertical; overflow: hidden; background: #fff; border-radius: 0 0 12px 12px; } .frame iframe { display: block; width: 100%; height: 100%; border: 0; } .code .frame { border-top: 1px solid var(--line); }
 .site { margin: .9em 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--box); box-shadow: 0 1px 2px #0000000a, 0 10px 28px #0000000d; } .site figcaption { display: flex; align-items: center; gap: 3px; padding: 5px 6px 5px 15px; border-bottom: 1px solid var(--line); font: 13.5px var(--sans); }
 .site figcaption b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .site .pick { margin-right: 6px; padding: 2px; } .site .pick button { display: grid; place-items: center; padding: 3px 9px; } .site .pick svg.i { width: 16px; height: 16px; }
-.stage { overflow: hidden; background: var(--chip); } .stage[hidden] { display: none; } .glass { position: relative; overflow: hidden; background: #fff; } .stage iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; }
-.site[data-screen=pad] .glass, .site[data-screen=phone] .glass { border-radius: 20px; box-shadow: 0 0 0 6px #1d1c1a, 0 12px 30px #0000002e; } .site > pre { margin: 0; padding: 10px 16px 14px; height: 420px; overflow: auto; } .site > pre code { display: block; font: 12.5px/1.6 var(--mono); } .site > p { margin: 0; font: 13px/1.5 var(--sans); padding: 7px 15px 8px; border-top: 1px solid var(--line); }
+.stage { display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: var(--chip); } .stage[hidden] { display: none; } .glass { position: relative; overflow: hidden; background: #fff; }
+.device { position: relative; flex: none; } .device:not(.bare) { box-shadow: 0 14px 34px #00000030; } .site[data-screen=pad] .device:not(.bare), .site[data-screen=phone] .device:not(.bare) { background: #1d1c1a; box-shadow: 0 0 0 1px #ffffff1c, 0 14px 34px #00000038; }
+.site[data-screen=phone] .device:not(.bare)::before { content: ''; position: absolute; left: 50%; top: 3px; width: 46px; height: 4px; margin-left: -23px; border-radius: 4px; background: #3b3a37; }
+.site[data-screen=phone] .device:not(.bare)::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 72px; height: 4px; margin-left: -36px; border-radius: 4px; background: #57554f; }
+.site[data-screen=pad] .device:not(.bare)::before { content: ''; position: absolute; left: 50%; top: 4px; width: 5px; height: 5px; margin-left: -2.500px; border-radius: 50%; background: #3b3a37; }
+.site[data-screen=desk] .device { overflow: hidden; border-radius: 10px; background: var(--box); box-shadow: 0 0 0 1px var(--line), 0 14px 34px #00000024; }
+.lid { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; background: var(--box); border-bottom: 1px solid var(--line); } .lid[hidden] { display: none; } .lid i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; } .lid i + i { background: #febc2e; } .lid i + i + i { background: #28c840; }
+.lid .where { flex: 0 1 50%; min-width: 0; margin: 0 auto; padding: 2px 10px; border-radius: 6px; background: var(--chip); font: 11.500px var(--sans); color: var(--dim); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lid::after { content: ''; flex: none; width: 44px; }
+.measure { flex: none; margin-top: 8px; font: 11.500px var(--sans); color: var(--dim); font-variant-numeric: tabular-nums; } .measure[hidden] { display: none; } .stage iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; }
+.site > pre { margin: 0; padding: 10px 16px 14px; height: 420px; overflow: auto; } .site > pre code { display: block; font: 12.5px/1.6 var(--mono); } .site > p { margin: 0; font: 13px/1.5 var(--sans); padding: 7px 15px 8px; border-top: 1px solid var(--line); }
 .site .k { color: var(--accent); font-weight: 600; } .site .s { color: var(--good); } .site .n { color: var(--lit); } .site .c { color: var(--dim); font-style: italic; }
 dialog.theatre { width: calc(100vw - 36px); max-width: none; height: calc(100dvh - 36px); max-height: none; overflow: hidden; } dialog.theatre[open] { display: flex; flex-direction: column; } dialog.theatre > .site { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 dialog.theatre .stage, dialog.theatre .site > pre { flex: 1; min-height: 0; height: auto; } dialog.theatre figcaption { padding: 9px 10px 9px 20px; } dialog.theatre figcaption b { font-size: 15px; }
@@ -373,7 +394,9 @@ dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(1
 .sides input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 99px; background: var(--cell); cursor: pointer; transition: background .15s; }
 .sides input[type=checkbox]::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; } .sides input[type=checkbox]:checked { background: var(--accent); } .sides input[type=checkbox]:checked::before { transform: translateX(16px); }
 .hues { display: flex; gap: 9px; } .hues button { width: 26px; height: 26px; border-radius: 50%; background: var(--dot); border: 3px solid var(--box); box-shadow: 0 0 0 1px var(--line); } .hues button[aria-checked=true] { box-shadow: 0 0 0 2px var(--dot); }
-.who { display: flex; align-items: center; gap: 16px; } .who.about { flex-direction: column; gap: 12px; padding: 6px 0 2px; text-align: center; } .about .logo { width: 60px; height: 60px; } .about b { font-size: 18px; }
+.who { display: flex; align-items: center; gap: 16px; } .face img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; } .face.photo { background: var(--chip); overflow: hidden; }
+.faced { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; } .faced .link { font-size: 12px; } .who label .problem { display: block; margin-top: 6px; }
+.pick { position: relative; padding: 0; border-radius: 50%; } .pick:hover .face { filter: brightness(.94); } .pick > i { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--box); border: 1px solid var(--line); color: var(--ink); } .pick > i svg.i { width: 14px; height: 14px; } .who.about { flex-direction: column; gap: 12px; padding: 6px 0 2px; text-align: center; } .about .logo { width: 60px; height: 60px; } .about b { font-size: 18px; }
 .sides > section:has(> #renewal) { display: flex; flex-direction: column; } #renewal { margin-top: auto; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; } #renewal .tender > :last-child { margin-bottom: 0; } .who .face { width: 58px; height: 58px; font-size: 25px; } .who .face svg.i { width: 30px; height: 30px; } .who > label { flex: 1; }
 .sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .sums > div { padding: 12px 14px; border-radius: 12px; background: var(--board); border: 1px solid var(--line); } .sums b { display: block; font: 400 24px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
 .sides summary { cursor: pointer; font-size: 14.5px; font-weight: 500; } .sides details > * + * { margin-top: 12px; } .sides .pair { margin-top: 14px; }
@@ -391,9 +414,17 @@ dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(1
   #engine { position: fixed; inset: 0 0 0 auto; z-index: 5; max-width: 92vw; box-shadow: var(--shade); }
   #app:not(.noengine) ~ #veil { display: block; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1000px) { /* a tablet upright, or a narrow window: the chats cover the page when they are opened */
   #side { position: fixed; inset: 0 auto 0 0; z-index: 5; max-width: 86vw; box-shadow: var(--shade); }
   #app:not(.noside) ~ #veil { display: block; }
+}
+@media (hover: none) { .m .tools { opacity: 1; } } /* nothing to point at with a finger */
+@media (max-width: 560px) { /* a telephone */
+  dialog.centre, dialog.wide, dialog.theatre { width: 100vw; max-width: 100vw; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  dialog.centre { padding-top: env(safe-area-inset-top); }
+  .code code, .code .nums { font-size: 12px; } .code pre { padding: 8px 12px 12px; } .code .nums { padding: 8px 0 12px 10px; } .code .nums:not([hidden]) + pre { padding-left: 10px; }
+}
+@media (max-width: 760px) {
   #log { padding: 4px 16px 20px; } #ask { width: calc(100% - 16px); margin-bottom: max(8px, env(safe-area-inset-bottom)); }
   #hint { display: none; }
   .m .tools { opacity: 1; } .talk .icon { display: inline-grid; }
@@ -466,7 +497,7 @@ const WORDS = {
     pressed: 'Compressed from {0} to {1} tokens. The model goes on with this summary, you still see everything.', unpress: 'Undo the compression', selfpress: 'Compress by itself', at: 'at {0}%', never: 'never', shortly: 'This chat is still short, there is nothing to compress.',
     loose: 'Thoughts take room only while the model writes. It does not read them again.', failedpress: 'The compression did not work: {0}', andgo: 'Compress and go on',
     ideas: [['Explain', 'Explain in simple words how a neural network learns'], ['Write code', 'Write a Python function that finds the duplicates in a folder, with a short test'], ['Compare', 'Compare three ways to cool a small house in summer, in a table'], ['Plan', 'Plan a week of dinners for two with few ingredients']],
-    fresher: 'Version {0} is out', renew: 'Update', fetching: 'Downloading version {0}', sofar: '{0} of {1}', prepared: 'Version {0} is ready', relaunch: 'Start again', relaunching: 'ZeroDRAM starts again with version {0}.', byhand: 'Version {0} is in its place. Close ZeroDRAM and start it again.', later: 'Not now',
+    fresher: 'Version {0} is out', renew: 'Update', fetching: 'Downloading version {0}', readtexts: 'The texts it has read', facepick: 'Choose a picture', faceoff: 'Remove the picture', facebad: 'This picture cannot be read.', wrapping: 'Long lines wrap', codetext: 'Text', sofar: '{0} of {1}', prepared: 'Version {0} is ready', relaunch: 'Start again', relaunching: 'ZeroDRAM starts again with version {0}.', byhand: 'Version {0} is in its place. Close ZeroDRAM and start it again.', later: 'Not now',
     latest: 'This is the newest version.', lookup: 'Look for a newer version', lookups: 'Look for newer versions once a day', lookhint: 'GitHub is asked for the number of the newest version. It sees the address of this computer, as every site does, and the number of this version. Nothing else goes there.',
     unasked: 'Nobody could be asked: {0}', unrenewed: 'That did not work, and nothing has changed: {0}', files: 'Open the page with the files', history: 'All versions',
     built: 'This program does not come from a package of the project, so it cannot be exchanged from here.', moved: 'Move ZeroDRAM to the folder Applications and open it there: then it can be updated from here.', guarded: 'Only the administrator of this computer may change the folder of this program.',
@@ -571,7 +602,7 @@ const WORDS = {
     pressed: 'Compressi da {0} a {1} token. Il modello continua con questo riassunto, tu vedi ancora tutto.', unpress: 'Annulla la compressione', selfpress: 'Comprimi da sola', at: 'al {0}%', never: 'mai', shortly: 'Questa chat è ancora corta: non c\'è niente da comprimere.',
     loose: 'I ragionamenti occupano spazio solo mentre il modello scrive. Poi non li rilegge.', failedpress: 'La compressione non è riuscita: {0}', andgo: 'Comprimi e continua',
     ideas: [['Spiega', 'Spiegami con parole semplici come impara una rete neurale'], ['Scrivi codice', 'Scrivi una funzione Python che trova i file doppi in una cartella, con un piccolo test'], ['Confronta', 'Confronta in una tabella tre modi di rinfrescare una casa piccola d\'estate'], ['Organizza', 'Organizza una settimana di cene per due con pochi ingredienti']],
-    fresher: 'È uscita la versione {0}', renew: 'Aggiorna', fetching: 'Scarico la versione {0}', sofar: '{0} di {1}', prepared: 'La versione {0} è pronta', relaunch: 'Riavvia', relaunching: 'ZeroDRAM si riavvia con la versione {0}.', byhand: 'La versione {0} è al suo posto. Chiudi ZeroDRAM e riaprilo.', later: 'Non ora',
+    fresher: 'È uscita la versione {0}', renew: 'Aggiorna', fetching: 'Scarico la versione {0}', readtexts: 'I testi letti', facepick: "Scegli un'immagine", faceoff: "Togli l'immagine", facebad: 'Questa immagine non si può leggere.', wrapping: 'Righe lunghe a capo', codetext: 'Testo', sofar: '{0} di {1}', prepared: 'La versione {0} è pronta', relaunch: 'Riavvia', relaunching: 'ZeroDRAM si riavvia con la versione {0}.', byhand: 'La versione {0} è al suo posto. Chiudi ZeroDRAM e riaprilo.', later: 'Non ora',
     latest: 'Questa è la versione più nuova.', lookup: 'Cerca una versione nuova', lookups: 'Cerca da solo le versioni nuove, una volta al giorno', lookhint: 'Si chiede a GitHub il numero dell\'ultima versione. GitHub vede l\'indirizzo di questo computer, come ogni sito, e il numero di questa versione. Nient\'altro.',
     unasked: 'Non è stato possibile chiedere: {0}', unrenewed: 'Non ha funzionato, e non è cambiato nulla: {0}', files: 'Apri la pagina con i file', history: 'Tutte le versioni',
     built: 'Questo programma non viene da un pacchetto del progetto, perciò da qui non si può sostituire.', moved: 'Sposta ZeroDRAM nella cartella Applicazioni e aprilo da lì: poi si potrà aggiornare da qui.', guarded: 'La cartella di questo programma può cambiarla solo chi amministra il computer.',
@@ -672,7 +703,7 @@ const SHAPES = {
   voice: 'M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11', close: 'M6 6l12 12M18 6L6 18', file: 'M6 3h8l4 4v14H6zM14 3v4h4', mind: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3',
   shelf: 'M4 5h16v5H4zM4 14h16v5H4zM8 7.500v.01M8 16.500v.01', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 8.500v.01', pause: 'M9 6v12M15 6v12', folder: 'M4 6h6l2 2h8v11H4z',
   globe: 'M3.500 12a8.500 8.500 0 1 0 17 0 8.500 8.500 0 1 0-17 0M3.500 12h17M12 3.500c-5 5-5 12 0 17M12 3.500c5 5 5 12 0 17',
-  code: 'M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5M13.500 4.500l-3 15',
+  code: 'M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5M13.500 4.500l-3 15', wrap: 'M4 6h16M4 12h12.500a3.500 3.500 0 0 1 0 7H13M15 17l-2 2 2 2M4 18h5',
   desk: 'M3.500 5h17v11.500h-17zM9 20h6M12 16.500V20', pad: 'M6 3h12v18H6zM11 18h2', phone: 'M8 3h8v18H8zM11.500 18h1', wider: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   person: 'M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500M4.500 20.500c.8-3.700 3.700-5.500 7.500-5.500s6.700 1.800 7.500 5.500', info: 'M3.500 12a8.500 8.500 0 1 0 17 0 8.500 8.500 0 1 0-17 0M12 11v5.500M12 7.700v.01',
   many: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', ghost: 'M5 20V11a7 7 0 0 1 14 0v9l-2.500-2-2.250 2L12 18l-2.250 2-2.250-2zM9.500 11v.01M14.500 11v.01',
@@ -977,12 +1008,18 @@ const coloured = language => { // what gets a colour: remarks, texts, numbers, w
   return new RegExp((hash ? '(#[^\\n]*' : '(//[^\\n]*|/\\*[\\s\\S]*?\\*/|<!--[\\s\\S]*?-->' + (/sql|lua|haskell/i.test(language) ? '|--[^\\n]*' : '')) +
     ')|("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`)|\\b(\\d[\\w.]*)|([A-Za-z_$][\\w$]*)', 'g');
 };
+const CODENAMES = {py: 'Python', python: 'Python', python3: 'Python', js: 'JavaScript', javascript: 'JavaScript', mjs: 'JavaScript', jsx: 'JSX', ts: 'TypeScript', typescript: 'TypeScript', tsx: 'TSX',
+  sh: 'Shell', shell: 'Shell', bash: 'Bash', zsh: 'Zsh', console: 'Terminal', powershell: 'PowerShell', ps1: 'PowerShell', bat: 'Batch', cmd: 'Batch', json: 'JSON', html: 'HTML', xml: 'XML', svg: 'SVG',
+  css: 'CSS', scss: 'SCSS', sql: 'SQL', c: 'C', h: 'C', cpp: 'C++', 'c++': 'C++', hpp: 'C++', cs: 'C#', csharp: 'C#', java: 'Java', kotlin: 'Kotlin', kt: 'Kotlin', swift: 'Swift', go: 'Go', rust: 'Rust',
+  rs: 'Rust', rb: 'Ruby', ruby: 'Ruby', php: 'PHP', r: 'R', matlab: 'MATLAB', lua: 'Lua', dart: 'Dart', scala: 'Scala', yaml: 'YAML', yml: 'YAML', toml: 'TOML', ini: 'INI', md: 'Markdown',
+  markdown: 'Markdown', tex: 'LaTeX', latex: 'LaTeX', dockerfile: 'Dockerfile', makefile: 'Makefile', diff: 'Diff', csv: 'CSV'};
+const codename = language => /^(?:|text|txt|plain|plaintext)$/i.test(language || '') ? t('codetext') : CODENAMES[language.toLowerCase()] || language; // above a block of code
 function colours(code, language) {
   if (PLAIN.test(language)) return [code];
   const out = [], sql = /sql/i.test(language);
   let at = 0;
   for (const m of code.matchAll(coloured(language))) {
-    const kind = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : KEYS.has(sql ? m[4].toLowerCase() : m[4]) ? 'k' : '';
+    const kind = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : KEYS.has(sql ? m[4].toLowerCase() : m[4]) ? 'k' : m[4] && code[m.index + m[0].length] === '(' ? 'f' : ''; // f: a function
     if (!kind) continue;
     if (m.index > at) out.push(code.slice(at, m.index));
     out.push(h('span', {class: kind}, m[0]));
@@ -1067,7 +1104,7 @@ function runner(text, box, python) {
 // A whole page that a model has written looks as in a browser: as wide as a computer, a tablet or a telephone, only smaller where there is no room for that.
 // It grows while it is written. What it wants from the internet stays away until somebody allows it. Drawings in its colours stand in for its pictures then,
 // and letters that this computer has for its fonts.
-const SCREENS = {desk: 1280, pad: 820, phone: 390};
+const SCREENS = {desk: [1280, 800], pad: [820, 1180], phone: [390, 844]}; // as wide and as high as the screen of each, in the pixels of pages
 const WEBPAGE = /^\s*(?:<!--[\s\S]{0,400}?-->\s*)?<(?:!doctype\s+html|html)\b/i, CONTENT = /<body\b[^>]*>\s*(?:<(?!script|style)[^>]*>\s*)*[^<\s]|<\/(?:style|head)>\s*<(?!body|\/|script|style|link|meta)\w/i;
 const LOADS = /<(?:img|script|source|video|audio|iframe|embed|image)\b[^>]*?\s(?:src|srcset|poster|href)\s*=\s*["']?(?:https?:)?\/\/([\w.-]+)|<link\b[^>]*?\shref\s*=\s*["']?(?:https?:)?\/\/([\w.-]+)|url\(\s*["']?(?:https?:)?\/\/([\w.-]+)|@import\s+["'](?:https?:)?\/\/([\w.-]+)/gi;
 const hosts = text => [...new Set([...text.matchAll(LOADS)].map(m => m[1] || m[2] || m[3] || m[4]).filter(x => x !== 'www.w3.org' && x !== 'fonts.gstatic.com'))];
@@ -1226,9 +1263,10 @@ const furnished = (text, {kitted = KITTED.test(text), closed = false, at = 0} = 
   return `<span class="${['art', stated(tag, 'class')].filter(Boolean).join(' ')}" role="img" aria-label="${about.replace(/"/g, '&quot;')}"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${scene([stated(tag, 'data-photo'), about].join(' '), at++, 'currentColor', 'currentColor', 'var(--card)')}</svg></span>`;
 });
 
-function webpage(text, {growing = false, tall = false, web = false, screen = settings.screen, made} = {}) { // made: the name of its file
+function webpage(text, {growing = false, tall = false, web = false, screen = globalThis.innerWidth < 600 ? 'phone' : settings.screen, made} = {}) { // made: the name of its file. In a telephone it begins as in a telephone
   let frame = null, ready = false, sent = 0, late = 0;
-  const name = h('b', {class: 'grow'}), glass = h('div', {class: 'glass'}), stage = h('div', {class: 'stage'}, glass), code = h('code'), source = h('pre', {hidden: true}, code), note = h('p', {class: 'small', hidden: true});
+  const name = h('b', {class: 'grow'}), glass = h('div', {class: 'glass'}), where = h('span', {class: 'where'}), lid = h('div', {class: 'lid', 'aria-hidden': 'true'}, h('i'), h('i'), h('i'), where);
+  const device = h('div', {class: 'device'}, lid, glass), measure = h('div', {class: 'measure'}), stage = h('div', {class: 'stage'}, device, measure), code = h('code'), source = h('pre', {hidden: true}, code), note = h('p', {class: 'small', hidden: true});
   const entitled = () => (s => s && new DOMParser().parseFromString(s, 'text/html').body.textContent.trim())(/<title\b[^>]*>([^<]{1,200})/i.exec(text)?.[1] || !made && entitling(text)) || made || t('webpage');
   const sizes = h('div', {class: 'pick', role: 'radiogroup', 'aria-label': t('screens')}, Object.keys(SCREENS).map(s => Object.assign(h('button', {type: 'button', role: 'radio', title: t(s), 'aria-label': t(s), onclick: () => {
     screen = settings.screen = s;
@@ -1238,12 +1276,20 @@ function webpage(text, {growing = false, tall = false, web = false, screen = set
   const look = tool('code', t('source'), () => turn(source.hidden)), copier = tool('copy', t('copy'), () => copy(furnished(text), copier));
   const box = h('figure', {class: 'site'}, h('figcaption', {}, name, sizes, look, tool('save', t('savefile'), () => hand(furnished(text), made || entitled().slice(0, 60) + '.html')), copier,
     tall ? tool('close', t('close'), () => $('box').close()) : tool('wider', t('enlarge'), () => show('', webpage(text, {tall: true, web, screen, made}), 'theatre'))), stage, source, note);
-  const fit = () => {
-    const wide = stage.clientWidth, edge = screen === 'desk' ? 0 : 22, width = screen === 'desk' && tall ? Math.max(SCREENS.desk, wide) : SCREENS[screen];
+  const fit = () => { // a telephone and a tablet whole, as they are made, and a computer in a window of a browser; in a telephone the page fills the width
+    const wide = stage.clientWidth;
     if (!wide || stage.hidden) return;
-    if (!tall) stage.style.height = Math.round(screen === 'desk' ? Math.min(620, Math.max(280, .64 * wide)) : 640) + 'px';
-    const k = Math.min(1, (wide - 2 * edge) / width), high = stage.clientHeight - 2 * edge;
-    Object.assign(glass.style, {width: width * k + 'px', height: high + 'px', margin: `${edge}px auto`});
+    const [w, h] = SCREENS[screen], desk = screen === 'desk', bare = !desk && globalThis.innerWidth < 600, rim = desk || bare ? 0 : screen === 'phone' ? 10 : 12, bar = desk ? 30 : 0, gap = bare ? 0 : 14, under = bare ? 0 : 24;
+    const room = tall ? stage.clientHeight : Math.round(Math.min(900, Math.max(400, (globalThis.innerHeight || 900) * .74))), width = desk && tall ? Math.max(w, wide - 2 * gap) : w;
+    const k = Math.min(1, (wide - 2 * (gap + rim)) / width, desk || bare ? 1 : (room - 2 * (gap + rim) - under) / h), corner = rim && (screen === 'phone' ? 46 : 20) * k;
+    const high = desk ? Math.max(80, tall ? room - 2 * gap - bar - under : Math.min(h * k, room - 2 * gap - bar - under)) : bare ? room : h * k; // the screen, as it is drawn
+    if (!tall) stage.style.height = Math.ceil(bare ? room : high + bar + 2 * (gap + rim) + under) + 'px';
+    device.className = bare ? 'device bare' : 'device';
+    Object.assign(device.style, {padding: rim ? rim + 'px' : '', borderRadius: rim ? corner + rim + 'px' : ''});
+    Object.assign(glass.style, {width: width * k + 'px', height: high + 'px', borderRadius: rim ? corner + 'px' : ''});
+    lid.hidden = !desk;
+    measure.hidden = bare;
+    measure.textContent = `${Math.round(width)} × ${Math.round(high / k)} · ${Math.round(k * 100)} %`;
     if (frame) Object.assign(frame.style, {width: width + 'px', height: high / k + 'px', transform: k < 1 ? `scale(${k})` : ''});
     box.dataset.screen = screen;
     for (const b of sizes.children) b.setAttribute('aria-checked', b.screen === screen);
@@ -1275,7 +1321,7 @@ function webpage(text, {growing = false, tall = false, web = false, screen = set
   };
   const tell = () => {
     const all = hosts(text);
-    name.textContent = entitled();
+    where.textContent = name.textContent = entitled();
     note.hidden = !growing && !all.length;
     if (growing) note.textContent = t('building', number(text.length));
     else if (all.length) note.replaceChildren(t(web ? 'fetched' : 'unfetched', all.slice(0, 4).join(', ') + (all.length > 4 ? '…' : '')), ' ', h('button', {type: 'button', class: 'link', onclick: () => {
@@ -1365,10 +1411,16 @@ function blocks(lines, more) {
         if (whole && old?.site && old.finish) return open ? old.grow(text) : old.finish(text), old;
         if (whole) return webpage(text, {growing: open});
         if (open && old?.grow && !old.site && old.language === language) return old.grow(text), old;
-        const run = language === 'run', button = tool('copy', t('copy'), () => copy(text, button)), code = h('code'), shown = h('pre', {}, code), kind = run ? PYTHON.test(l) ? 'py' : 'js' : language, tinted = () => open ? tint(code, text, kind) : code.childNodes.length || code.append(...colours(text, kind));
-        const box = run ? h('details', {class: 'code ran', ontoggle: () => box.open && tinted()}, h('summary', {}, icon('code'), h('span', {class: 'grow'}, t(open ? 'writing' : 'ran')), button), shown) // nobody sees it before it is opened
-          : h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, language || 'text'), !open && drawn(text, language) && viewer(text, () => box), !open && runs(text, language) && runner(text, () => box, SNAKY.test(language)),
-            tool('save', t('savefile'), () => hand(text, `${headed('', talk)}.${ENDINGS[language.toLowerCase()] || (HARMLESS.test('.' + language) ? language.toLowerCase() : 'txt')}`)), button), shown);
+        const run = language === 'run', button = tool('copy', t('copy'), () => copy(text, button)), code = h('code'), shown = h('pre', {}, code), kind = run ? PYTHON.test(l) ? 'py' : 'js' : language;
+        const nums = h('div', {class: 'nums', 'aria-hidden': 'true'}), counted = () => { // the numbers of the lines, which errors of programs name
+          const n = text.split('\n').length;
+          nums.hidden = n < 4;
+          if (!nums.hidden && nums.lines !== n) nums.textContent = Array.from({length: nums.lines = n}, (_, i) => i + 1).join('\n');
+        }, tinted = () => (counted(), open ? tint(code, text, kind) : code.childNodes.length || code.append(...colours(text, kind))), codepane = h('div', {class: 'body'}, nums, shown);
+        const wrap = !open && text.split('\n').some(s => s.length > 56) && tool('wrap', t('wrapping'), () => wrap.setAttribute('aria-pressed', box.classList.toggle('wrap')), {'aria-pressed': 'false'});
+        const box = run ? h('details', {class: 'code ran', ontoggle: () => box.open && tinted()}, h('summary', {}, icon('code'), h('span', {class: 'grow'}, t(open ? 'writing' : 'ran')), button), codepane) // nobody sees it before it is opened
+          : h('div', {class: 'code'}, h('div', {}, h('span', {class: 'grow'}, codename(language)), !open && drawn(text, language) && viewer(text, () => box), !open && runs(text, language) && runner(text, () => box, SNAKY.test(language)), wrap,
+            tool('save', t('savefile'), () => hand(text, `${headed('', talk)}.${ENDINGS[language.toLowerCase()] || (HARMLESS.test('.' + language) ? language.toLowerCase() : 'txt')}`)), button), codepane);
         if (!run) tinted();
         return open ? Object.assign(box, {language, grow: s => {
           text = s;
@@ -1689,7 +1741,7 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
+const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: true, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', photo: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
 const keep = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -3456,11 +3508,13 @@ async function wanted(x, n, signal) { // what to look for. Nothing: there is no 
   const lines = (await r.json()).choices[0].message.content.split('\n').map(s => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*|["“”«»`]/g, '').trim()).filter(Boolean);
   return /^no\W*$/i.test(lines[0] || '') ? [] : lines.length ? [...new Set(lines)].slice(0, 3).map(s => s.slice(0, 200)) : [own];
 }
-async function browse(x, n, say, signal) { // what the internet has to say to a question
+async function browse(x, n, say, signal, track = () => {}) { // what the internet has to say to a question. track: what is searched and read, while it happens
   const links = [...new Set(n.text.match(/https?:\/\/[^\s<>"'«»]+[^\s<>"'«»)\].,;:!?]/g) || [])].slice(0, 4), about = links.length ? links : (say(t('wonder')), await wanted(x, n, signal));
   delete n.web;
   if (!about.length) return;
   say(t('surf', about.map(s => links.length ? home(s) : s).join(' · ')));
+  const trail = {words: links.length ? [] : about, pages: []};
+  track(trail);
   const stop = new AbortController(), left = () => stop.abort(), found = [], seen = new Set(), often = new Map();
   signal.addEventListener('abort', left);
   const lists = links.length ? [links.map(link => ({title: link, link, text: ''}))] : await Promise.all(about.map(s => results(s, signal).catch(() => [])));
@@ -3475,6 +3529,8 @@ async function browse(x, n, say, signal) { // what the internet has to say to a 
   found.splice(10);
   const go = found.filter(s => links.length || !DEAF.test(home(s.link))).slice(0, 7), enough = links.length ? go.length : 5;
   if (go.length) say(t('visit', number(go.length)));
+  trail.pages = go.map(s => s.track = {title: s.title, link: s.link, state: 'open'});
+  track(trail);
   let got = 0;
   await new Promise(done => {
     let open = go.length;
@@ -3492,8 +3548,13 @@ async function browse(x, n, say, signal) { // what the internet has to say to a 
         if (named && title) s.title = title;
       } else if (/text|json|xml/.test(p.type)) s.whole = decoded(p).slice(0, 4e5);
       if (s.whole?.length > 400 && ++got >= enough) done();
-    })().catch(() => {}).finally(() => --open || done());
+    })().catch(() => {}).finally(() => {
+      Object.assign(s.track, {title: s.title, link: s.link, state: s.whole?.length > 400 ? 'read' : 'none'});
+      if (!trail.over) track(trail);
+      --open || done();
+    });
   });
+  trail.over = true;
   left();
   signal.removeEventListener('abort', left);
   signal.throwIfAborted();
@@ -3522,9 +3583,16 @@ function cite(body, all, own, used) { // makes links of the numbers, and notes w
     }
   }
 }
-const listed = f => h('button', {type: 'button', class: 'link small given', onclick: () => show(t('sources'), h('div', {class: 'in'}, h('p', {class: 'small'}, t('foundhint')),
-  f.sources.map((s, i) => [h('h3', {}, `${i + 1}. ${s.title}`), h('p', {class: 'small'}, abroad(s.link, s.link)), h('pre', {}, s.text)])), true)},
-  [t('searched', f.words.join(' · ')), !f.sources.length ? t('vain') : f.sources.length === 1 ? t('lookedone') : t('looked', number(f.sources.length))].join(' — '));
+const listed = f => h('button', {type: 'button', class: 'link small', onclick: () => show(t('sources'), h('div', {class: 'in'}, h('p', {class: 'small'}, t('foundhint')),
+  f.sources.map((s, i) => [h('h3', {}, `${i + 1}. ${s.title}`), h('p', {class: 'small'}, abroad(s.link, s.link)), h('pre', {}, s.text)])), true)}, t('readtexts'));
+function surfing(box, trail, f, me) { // a small dropdown above an answer: what the model searches on the internet and which pages it reads, while it happens; then what it has found
+  const [top, list] = box.children, named = p => p.title && p.title !== p.link ? p.title : home(p.link);
+  top.replaceChildren(trail ? spin() : icon('globe'), h('span', {}, trail ? (me.surfs || t('wonder')) + '…'
+    : [t('searched', f.words.join(' · ')), !f.sources.length ? t('vain') : f.sources.length === 1 ? t('lookedone') : t('looked', number(f.sources.length))].join(' — ')), icon('down'));
+  list.replaceChildren(...trail ? [...trail.words.map(w => h('li', {class: 'word'}, icon('globe'), h('span', {}, w))),
+    ...trail.pages.map(p => h('li', {class: p.state}, p.state === 'read' ? icon('done') : p.state === 'none' ? icon('close') : spin(), h('span', {}, named(p)), h('small', {}, home(p.link))))]
+    : [...f.sources.map((p, i) => h('li', {}, h('span', {class: 'num'}, i + 1), abroad(p.link, named(p)), h('small', {}, home(p.link)))), ...f.sources.length ? [h('li', {class: 'more'}, listed(f))] : []]);
+}
 
 const history = (x, up) => {
   const {brief, way} = rest(x, up), most = (engine?.settings?.context || Infinity) - 2048;
@@ -3790,8 +3858,9 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
   if (talk === x) draw();
   (async () => {
     if (up.web) {
-      await browse(x, up, words => (me.surfs = words, paint(n)), stop.signal);
+      await browse(x, up, words => (me.surfs = words, paint(n)), stop.signal, trail => (me.trail = trail, paint(n)));
       me.surfs = '';
+      me.trail = null;
       if (talk === x) draw();
     }
     if (total(x, up.id) > .4 * engine?.settings?.context) await count(x, up.id).catch(() => {}); // near the end an estimate is not enough
@@ -4103,16 +4172,16 @@ function message(x, n) {
   const copier = tool('copy', t('copy'), () => copy(wording(x, n), copier));
   if (n.role === 'user') {
     const some = n.task ? [] : (n.parts || []).filter(p => p.keys || p.partial || p.best), text = h('div', {class: 'said'}, n.text), box = h('article', {class: 'm user'},
-      n.files && h('div', {class: 'files'}, n.files.map(chip)), n.text && text, some.length > 0 && given(some), n.found && listed(n.found),
+      n.files && h('div', {class: 'files'}, n.files.map(chip)), n.text && text, some.length > 0 && given(some),
       h('div', {class: 'tools' + (which ? ' many' : '')}, which, copier, tool('edit', t('edit'), () => edit(x, n, box))));
     return {box, update() {}};
   }
   const goes = Object.values(x.nodes).some(o => o.up === n.id && o.hidden), mark = up?.portion && spans(up.portion.flatMap(titles)); // a part of an answer that is written bit by bit
-  const body = h('div', {class: 'text'}), before = h('div'), foot = h('div', {class: 'tools'}), box = h('article', {class: 'm assistant' + (up?.hidden ? ' onward' : '')}, up?.portion && h('p', {class: 'part small num'}, mark ? t('onpages', mark) : '·'), before, body, foot);
+  const body = h('div', {class: 'text'}), before = h('div'), surfed = h('div'), foot = h('div', {class: 'tools'}), box = h('article', {class: 'm assistant' + (up?.hidden ? ' onward' : '')}, up?.portion && h('p', {class: 'part small num'}, mark ? t('onpages', mark) : '·'), surfed, before, body, foot);
   const work = h('span', {class: 'busy small', role: 'status'}, spin(), h('span')), speak = tool('voice', t('aloud'), () => aloud(body, speak));
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
   const form = up && asker(x, n)?.make; // the kind of file that this answer is
-  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, sign = '';
+  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, sign = '', surf = null;
   const paged = (text, end) => {
     if (!sheet) {
       body.replaceWith(sheet = h('figure', {class: 'exhibit paged'}));
@@ -4137,6 +4206,9 @@ function message(x, n) {
   const update = () => {
     const me = live.get(n), size = me ? Math.max(0, me.seen - (n.thoughts || '').length) : n.text.length; // so many letters are to be seen
     const now = me ? me.runs ? 'runs' : size ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
+    const trail = me?.trail, found = !trail && !up?.hidden && up?.found; // what was searched on the internet for this answer
+    if ((trail || found) && !surf) surfed.replaceChildren(surf = h('details', {class: 'surf'}, h('summary'), h('ol')));
+    if (surf) surfing(surf, trail, found, me);
     if (n.thoughts) {
       if (!details) {
         details = h('details', {class: 'thoughts', open: !!me && !n.text, ontoggle: () => details.open && !live.has(n) && render(details.lastChild, n.thoughts.trim())}, h('summary', {onclick: () => touched = true}), h('div', {class: 'text'}));
@@ -4198,6 +4270,7 @@ function message(x, n) {
     } else if (state !== now || now === 'wait') {
       if (now === 'thoughts') work.lastChild.replaceChildren(hasty(me));
       else work.lastChild.textContent = now === 'runs' ? t('running') + '…' : now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
+      work.hidden = now === 'wait' && !!me?.trail; // the dropdown above says it
       if (!work.parentNode) foot.replaceChildren(...[work, which].filter(Boolean));
     }
     state = now;
@@ -4575,7 +4648,7 @@ function save(x) {
   const text = '# ' + x.title + '\n\n' + path(x).filter(n => !n.hidden).map(n => (n.role === 'user' ? '## ' : '') + (n.role === 'user' ? bare(said(n)) : n.text)).join('\n\n') + '\n';
   hand(new Blob([text], {type: 'text/markdown'}), x.title.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 40).trim() + '.md');
 }
-const WIDE = {side: 760, engine: 1120}, open = {}; // with less room a panel covers the page, and is closed at the start
+const WIDE = {side: 1000, engine: 1120}, open = {}; // with less room a panel covers the page, and is closed at the start
 function layout(change) {
   Object.assign(open, change);
   for (const k in change) if (innerWidth > WIDE[k]) settings[k === 'engine' ? 'panel' : k] = open[k];
@@ -5523,16 +5596,51 @@ const penned = (name, tag, more, after) => {
   x.value = settings[name];
   return x;
 };
-const portrait = () => h('span', {class: 'face', 'aria-hidden': 'true'}, [...settings.name.trim()][0] || icon('person'));
+const portrait = () => settings.photo ? h('span', {class: 'face photo', 'aria-hidden': 'true'}, h('img', {src: settings.photo, alt: ''})) : h('span', {class: 'face', 'aria-hidden': 'true'}, [...settings.name.trim()][0] || icon('person'));
+const squared = async file => { // a picture for the profile: its middle, 192 pixels wide
+  let b;
+  try {
+    b = await createImageBitmap(file);
+  } catch { // what only an <img> can read, as HEIC in Safari
+    b = new Image();
+    b.src = URL.createObjectURL(file);
+    await b.decode().finally(() => URL.revokeObjectURL(b.src));
+  }
+  const side = Math.min(b.width, b.height), c = h('canvas', {width: 192, height: 192}), x = c.getContext('2d');
+  if (!side) throw new Error('empty');
+  x.fillStyle = '#fff';
+  x.fillRect(0, 0, 192, 192);
+  x.drawImage(b, (b.width - side) / 2, (b.height - side) / 2, side, side, 0, 0, 192, 192);
+  const small = c.toDataURL('image/webp', .86);
+  return small.startsWith('data:image/webp') ? small : c.toDataURL('image/jpeg', .88);
+};
 function identity() { // the button in the side panel
   $('me').replaceChildren(portrait(), h('span', {}, settings.name.trim() || t('profile')));
 }
 function myself() {
-  const sign = h('span'), draw = () => (sign.replaceChildren(portrait()), identity()), all = [...talks.values()].flatMap(x => Object.values(x.nodes)), sums = h('div', {class: 'sums'});
+  const picker = h('input', {type: 'file', accept: 'image/*', hidden: true, onchange: () => picker.files[0] && facepicked(picker.files[0])}), wrong = h('small', {class: 'problem', hidden: true}, t('facebad'));
+  const facepicked = async f => {
+    picker.value = '';
+    try {
+      if (f.size > 60e6) throw new Error('large');
+      settings.photo = await squared(f);
+      wrong.hidden = true;
+      keep();
+      draw();
+    } catch {
+      wrong.hidden = false;
+    }
+  };
+  const sign = h('button', {type: 'button', class: 'pick', title: t('facepick'), 'aria-label': t('facepick'), onclick: () => picker.click(), ondragover: e => e.preventDefault(), ondrop: e => {
+    e.preventDefault();
+    const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+    if (f) facepicked(f);
+  }}), off = h('button', {type: 'button', class: 'link small', onclick: () => (settings.photo = '', keep(), draw())}, t('faceoff'));
+  const draw = () => (sign.replaceChildren(portrait(), h('i', {}, icon('image'))), off.hidden = !settings.photo, identity()), all = [...talks.values()].flatMap(x => Object.values(x.nodes)), sums = h('div', {class: 'sums'});
   const count = f => all.reduce((n, o) => n + f(o), 0);
   for (const [n, word] of [[talks.size, 'chatted'], [count(o => o.role === 'user' && !o.hidden), 'inquired'], [count(o => o.role === 'assistant' && o.text.split(/\s+/).length), 'wrote']]) sums.append(h('div', {}, h('b', {}, number(n)), h('span', {class: 'small'}, t(word))));
   draw();
-  return [h('div', {class: 'who'}, sign, h('label', {}, t('myname'), penned('name', 'input', {maxlength: 60, autocomplete: 'off'}, draw))), h('label', {}, t('myjob'), penned('job', 'input', {maxlength: 200, placeholder: t('myjobhint'), autocomplete: 'off'})),
+  return [h('div', {class: 'who'}, h('div', {class: 'faced'}, sign, off, picker), h('label', {}, t('myname'), penned('name', 'input', {maxlength: 60, autocomplete: 'off'}, draw), wrong)), h('label', {}, t('myjob'), penned('job', 'input', {maxlength: 200, placeholder: t('myjobhint'), autocomplete: 'off'})),
     h('label', {}, t('myself'), penned('about', 'textarea', {rows: 4, maxlength: 4000, placeholder: t('myselfhint')})), rowed(t('useme'), t('usemehint'), switched('personal'), true), talks.size > 0 && sums, h('p', {class: 'small'}, t('staying'))];
 }
 function wishes() {
