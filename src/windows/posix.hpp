@@ -59,6 +59,7 @@ int64_t zd_lseek(int file, int64_t to, int from);
 int zd_mkdir(const char* path, int mode);
 int zd_mkstemp(char* name);
 int zd_rename(const char* from, const char* to);
+int zd_rmdir(const char* path);
 int zd_unlink(const char* path);
 #undef access
 #undef dup
@@ -68,6 +69,7 @@ int zd_unlink(const char* path);
 #undef mkdir
 #undef mkstemp
 #undef rename
+#undef rmdir
 #undef unlink
 #define access zd_access
 #define dup zd_dup
@@ -77,6 +79,7 @@ int zd_unlink(const char* path);
 #define mkdir zd_mkdir
 #define mkstemp zd_mkstemp
 #define rename zd_rename
+#define rmdir zd_rmdir
 #define unlink zd_unlink
 
 ssize_t zd_pread(int file, void* to, size_t n, int64_t at);
@@ -132,6 +135,7 @@ bool windowed();                               // is this ZeroDRAM.exe, the prog
 bool alone(int port, const std::string& page); // is it the only one? If not, the window of the other one comes to the front
 void show(const std::string& page);            // the chat, in a window of its own
 void when_closed(void (*f)());                 // f runs when that window has been closed
+void hand_over(const std::string& program);    // closes the window, and then this program starts
 void alert(const std::string& why);            // tells why the program ends
 bool visit(const std::string& link);           // another site, in the browser that somebody has chosen. False: that is no link
 } // namespace zd

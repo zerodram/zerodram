@@ -415,6 +415,8 @@ int zd_mkdir(const char* path, int) {
     return bad(e);
 }
 
+int zd_rmdir(const char* path) { return RemoveDirectoryW(place(path).c_str()) ? 0 : bad(); }
+
 int zd_mkstemp(char* name) {
     char* const end = name + std::strlen(name) - 6;
     std::random_device r;

@@ -28,6 +28,7 @@ zerodram light MODEL COPY --size MB [--for KINDS]
                                         need get coarser weights
 zerodram bench MODEL [options]          speed and memory
 zerodram info  MODEL                    what the file holds
+zerodram update [--check]               the newest version takes the place of this program. --check: only tells if there is one
 zerodram version
 
 MODEL             a weight file, or the name of a model that was downloaded with get. GGUF files can be opened as they
@@ -91,6 +92,8 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --open            serve: opens the page in the browser
 --tied            serve: ends when its standard input ends, for programs that start it
 --json            run, bench, info: for programs
+
+ZERODRAM_FROM: another address for newer versions of this program. Empty: nobody is asked for them
 )";
 std::atomic<bool> stopped{false};
 bool clicked = false; // opened with a double click, on Windows
@@ -107,6 +110,7 @@ struct Usage {
 
 struct Arguments {
     std::string command, system, text, folder;
+    std::vector<std::string> words; // all of them
     std::vector<std::string> images; // files
     Settings settings;
     Options o;
@@ -114,9 +118,9 @@ struct Arguments {
     int64_t disk = 0;
     Slim::Wish wish;
     int most = 0; // see --max-tokens
-    bool raw = false, json = false, seeded = false, think = false, brief = false, open = false, tied = false;
+    bool raw = false, json = false, seeded = false, think = false, brief = false, open = false, tied = false, check = false;
 
-    Arguments(int n, char** v) {
+    Arguments(int n, char** v) : words(v, v + n) {
         std::vector<std::string> free;
         bool options = true;
         const auto number = [](const std::string& k, const std::string& s, double low, double high) {
@@ -177,6 +181,10 @@ struct Arguments {
             }
             if (k == "--tied") {
                 tied = true;
+                continue;
+            }
+            if (k == "--check") {
+                check = true;
                 continue;
             }
             if (k == "--ram-only") {
@@ -283,7 +291,8 @@ struct Arguments {
             return;
         }
         command = free[0];
-        if (free.size() < 2 && command != "get" && command != "serve") throw Usage{"which weight file?"};
+        if (free.size() < 2 && command != "get" && command != "serve" && command != "update") throw Usage{"which weight file?"};
+        if (free.size() > 1 && command == "update") throw Usage{"unexpected " + free[1]};
         if (free.size() > 1) settings.model = free[1];
         if ((command == "get" || command == "light") && free.size() == 3) {
             folder = free[2];
@@ -756,6 +765,39 @@ int light(const Arguments& a) {
     return 0;
 }
 
+const char* why_not(const std::string& obstacle) {
+    if (obstacle == "moved") return "move ZeroDRAM out of the folder of the downloads and open it there, then it can be exchanged";
+    if (obstacle == "locked") return "nobody but the administrator may change the folder of this program";
+    if (obstacle == "open") return "ZeroDRAM is open: close it first, or use the button in its window";
+    return "this program does not come from a package of the project, so it is not exchanged";
+}
+
+// The newest version takes the place of this one.
+int renew(const Arguments& a) {
+    Update u(false);
+    u.look([] { return !stopped; });
+    Update::Now n = u.now();
+    if (!n.newer) {
+        std::printf("zerodram " ZD_VERSION " is the newest version\n");
+        return 0;
+    }
+    std::printf("zerodram " ZD_VERSION ", and there is %s: %s\n", n.newest.c_str(), n.page.c_str());
+    std::fflush(stdout);
+    if (a.check) return 0;
+    if (!n.obstacle.empty()) throw std::runtime_error(why_not(n.obstacle));
+    const bool shows = isatty(2);
+    for (u.load(); (n = u.now()).state == Update::LOADING; usleep(100000)) {
+        if (stopped) return 130;
+        if (shows && n.bytes) std::fprintf(stderr, "\r%3.0f%% ", 100. * double(n.done) / double(n.bytes));
+    }
+    if (shows) std::fputs("\r     \r", stderr);
+    if (!n.error.empty()) throw std::runtime_error(n.error);
+    u.place();
+    u.tidy();
+    std::printf("%s is in its place. What runs already goes on with the old version until its next start\n", n.newest.c_str());
+    return 0;
+}
+
 int server(Arguments& a) {
     if (Scheduler::Limits& l = a.settings.limits; true) {
         l.alone = a.tied;
@@ -797,8 +839,27 @@ int server(Arguments& a) {
             for (ssize_t got; (got = read(0, c, sizeof c)) > 0 || (got < 0 && errno == EINTR);) {}
             stopped = true;
         }).detach();
-    serve(std::move(h), a.settings, a.site, library, stopped);
+    Update update(a.tied);
+    update.tidy();
+#if defined(_WIN32)
+    if (windowed() && !update.program.empty())
+        a.site.renewed = [program = own_folder() + "/ZeroDRAM.exe"] { hand_over(program); };
+#else
+    if (!a.tied && !update.program.empty()) a.site.renewed = [] { stopped = true; };
+#endif
+    serve(std::move(h), a.settings, a.site, library, update, stopped);
     leave(folder);
+#if !defined(_WIN32)
+    if (a.site.renewed && update.now().state == Update::PLACED) { // the new version goes on here, and the page is open already
+        std::vector<char*> w;
+        for (std::string& s : a.words)
+            if (s != "--open") w.push_back(s.data());
+        w.push_back(nullptr);
+        std::fprintf(stderr, "zerodram: version %s goes on\n", update.now().newest.c_str());
+        execv(update.program.c_str(), w.data());
+        throw std::runtime_error("the new version does not start: " + update.program);
+    }
+#endif
     return 0;
 }
 } // namespace
@@ -824,13 +885,14 @@ int main(int n, char** v) {
             return 0;
         }
         const bool serves = a.command == "serve", talks = a.command == "chat" || a.command == "run";
-        if (!serves && !talks && a.command != "info" && a.command != "bench" && a.command != "get" && a.command != "light")
+        if (!serves && !talks && a.command != "info" && a.command != "bench" && a.command != "get" && a.command != "light" && a.command != "update")
             throw Usage{"unknown command " + a.command};
         struct sigaction act{};
         act.sa_handler = on_signal;
         sigaction(SIGINT, &act, nullptr);
         sigaction(SIGTERM, &act, nullptr);
         if (a.command == "get") return get(a);
+        if (a.command == "update") return renew(a);
         find(a.settings.model, a.settings.local);
         if (a.command == "light") return light(a);
         find(a.settings.draft, false);

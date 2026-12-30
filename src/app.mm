@@ -188,6 +188,7 @@ int icon(NSString* folder) {
     task.arguments = @[@"serve", @"--tied", @"--port", @(port).stringValue, @"--power", portable() ? @"auto" : @"full"];
     NSMutableDictionary* const all = [NSProcessInfo.processInfo.environment mutableCopy];
     all[@"ZERODRAM_KEY"] = key;
+    if (self.picture && !all[@"ZERODRAM_FROM"]) all[@"ZERODRAM_FROM"] = @""; // a test asks nobody for newer versions
     task.environment = all;
     task.currentDirectoryURL = [NSURL fileURLWithPath:@"/"];
     life = [NSPipe pipe];
@@ -331,6 +332,7 @@ int icon(NSString* folder) {
     NSString* const what = m.body;
     if ([what isEqual:@"folder"]) return [self folder:nil];
     if ([what isEqual:@"gguf"]) return [self gguf:nil];
+    if ([what isEqual:@"again"]) return [self again];
     if ([what hasPrefix:@"pdf "]) return [self print:[what substringFromIndex:4]];
     if ([what isEqual:@"drag"] && NSApp.currentEvent) return [window performWindowDragWithEvent:NSApp.currentEvent];
     if ([what isEqual:@"zoom"]) {
@@ -360,6 +362,14 @@ int icon(NSString* folder) {
     [NSFileManager.defaultManager createDirectoryAtURL:u withIntermediateDirectories:YES attributes:nil error:nil];
     [NSWorkspace.sharedWorkspace openURL:u];
 }
+// A newer version lies in the place of this one. It starts when this one has ended.
+- (void)again {
+    NSTask* const t = [NSTask new];
+    t.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
+    t.arguments = @[@"-c", @"while kill -0 $0 2>/dev/null; do sleep .1; done; exec /usr/bin/open \"$1\"", @(getpid()).stringValue, NSBundle.mainBundle.bundlePath];
+    if ([t launchAndReturnError:nil]) [NSApp terminate:nil];
+}
+- (void)renew:(id)__unused from { [self run:@"renewal(true)"]; }
 - (void)chat:(id)__unused from { [self run:@"select(fresh())"]; }
 - (void)models:(id)__unused from { [self run:@"go('models')"]; }
 - (void)larger:(id)__unused from { view.pageZoom = MIN(view.pageZoom + .1, 2); }
@@ -488,6 +498,7 @@ void menus(App* app) {
     const auto own = [&](NSMenu* m, NSString* title, SEL what, NSString* k) { [m addItemWithTitle:title action:what keyEquivalent:k].target = app; };
     NSMenu* m = menu(@"ZeroDRAM");
     [m addItemWithTitle:words(@"About ZeroDRAM", @"Informazioni su ZeroDRAM") action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    own(m, words(@"Look for a newer version…", @"Cerca una versione nuova…"), @selector(renew:), @"");
     [m addItem:NSMenuItem.separatorItem];
     [m addItemWithTitle:words(@"Hide ZeroDRAM", @"Nascondi ZeroDRAM") action:@selector(hide:) keyEquivalent:@"h"];
     [m addItemWithTitle:words(@"Hide others", @"Nascondi altre") action:@selector(hideOtherApplications:) keyEquivalent:@"h"].keyEquivalentModifierMask =
