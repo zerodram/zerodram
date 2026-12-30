@@ -13,6 +13,7 @@ format with a message.
 * **Go up while the model writes.** Slow scrolling was pulled back to the end again and again, up to 20 times a second. Now the page stays where you are, and a button leads back to the end.
 * A long program that is being written costs the page a third of the time or less, and about a twentieth if it is folded. The end of an answer with 60,000 letters is drawn in 1 ms instead of 8.
 * Excel files have the results of the usual formulas inside. So previews on the telephone and in the Finder show them, too.
+* A name that a program misspells does not stop it, but leaves a column empty or without numbers. Now the model is told so, and corrects it. A file that it has made once more is shown once.
 * Repaired: a search on the internet that had found nothing said that a file has no text. Lists that a program saved as `.json` or `.txt` became tables. A decimal comma in a formula, such as `=B2*0,22`, got into the Excel file, where it has to be a point.
 
 ## 4.0.1

@@ -411,9 +411,9 @@ print(rows.length - 1);
 
 # What files look like in the chat before somebody saves them, and answers that are files.
 SHOWN = """const code = `saveFile('Money.xlsx', {In: [['Month', 'Euro'], ['May', 1200], ['June', 1350.5], ['All', '=SUM(B2:B3)']], Out: [['Month', 'Euro'], ['May', 800]]});
-saveFile('list.csv', [['Country', 'Capital'], ['Italy', 'Rome']]); saveFile('data.json', [{a: 1}, {a: 2}]); saveFile('things.txt', ['bread', 'milk']);
+saveFile('list.csv', [['Country', 'Euro'], ['Italy', '7.50']]); saveFile('data.json', [{a: 1}, {a: 2}]); saveFile('things.txt', ['bread', 'milk']);
 saveFile('drawing.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="12"><rect width="30" height="12"/></svg>'); saveFile('page.html', '<!doctype html><p>Hello</p>');
-saveFile('long.md', '# Long\\\\n\\\\n' + 'Many words. '.repeat(3000)); saveFile('raw.bin', new Uint8Array([1, 2, 3])); showTable([['Country', 'Capital'], ['Italy', 'Rome']], 'Twice');`;
+saveFile('long.md', '# Long\\\\n\\\\n' + 'Many words. '.repeat(3000)); saveFile('raw.bin', new Uint8Array([1, 2, 3])); showTable([['Country', 'Euro'], ['Italy', '7.50']], 'Twice');`;
 const out = {}, texts = (e, q) => [...e.querySelectorAll(q)].map(x => x.textContent), later = ms => new Promise(f => setTimeout(f, ms)), r = await execute(code, []);
 talk = fresh(true);
 const say = (make, text, more) => { const up = put(talk, talk.at, 'user', {text: 'Please', ...(make && {make})}); return put(talk, up.id, 'assistant', {text, ...more}); };
@@ -452,6 +452,39 @@ n.text = full;
 live.delete(n);
 draw();
 out.grown = [first === box(n).querySelector('.slide'), box(n).querySelector('.slides').outerHTML.replace(/ style="[^"]*"/g, '') === box(slides).querySelector('.slides').outerHTML.replace(/ style="[^"]*"/g, ''), box(n).querySelectorAll('.take').length];
+return JSON.stringify(out);"""
+# A program with a misspelled name runs without an error. The model writes it once more, and the user sees only the right file.
+WRONG = r"""const out = {}, real = call, asked = [], program = (name, more = '') => `const all = [{month: 'May', rent: 500, food: 300}, {month: 'June', rent: 500, food: 320.5}];
+const rows = [['Month', 'Rent', 'All'], ...all.map(x => [x.month, x.${name}, x.${name} + x.food])];
+saveFile('costs.xlsx', {Costs: rows}); showTable(rows, 'Costs'); showChart({type: 'bar', title: 'Costs', labels: ['May', 'June'], series: [{values: all.map(x => x.food)}]});${more}\n\`\`\`\n`;
+const said = [program('rrent'), program('rent'), 'Here it is.'];
+for (const [name, code] of Object.entries({
+  few: "showTable([['a', 'b'], [1, NaN], [2, 3], [3, 4]]); saveFile('t.csv', [{a: 1}, {b: 2}, {a: 3}])",
+  empty: "saveFile('t.xlsx', [['Name', 'Signature', 'Date'], ['Ada', '', null], ['Bob', '', null]])",
+  texts: "showTable([['a', 'b'], ['x', (0 / 0).toFixed(2)], ['y', '3.00']], 'T')", keys: "saveFile('t.csv', [{a: 1, b: undefined}, {a: 2, b: undefined}])"})) out[name] = (await execute(code)).odd ?? null;
+await poll();
+clearTimeout(poll.timer);
+poll = async () => {};
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  asked.push(body.messages.map(m => m.content));
+  return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\n\n`).join('') + 'data: [DONE]\n\n');
+};
+engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
+settings.code = true;
+$('text').value = 'Make an Excel file with the costs of two months';
+send();
+for (let quiet = 0, begin = performance.now(); quiet < 10 && performance.now() - begin < 20000; await new Promise(r => setTimeout(r, 30))) quiet = asked.length >= 3 && !live.size ? quiet + 1 : 0;
+const seen = () => [...document.querySelectorAll('.outcome > *')].map(e => [e.making, e.hidden]), cells = () => [...document.querySelectorAll('.outcome > :not([hidden]) .sheet td')].map(e => e.textContent);
+out.told = asked[1].at(-2);
+out.forced = asked[1].at(-1);
+out.seen = seen();
+out.cells = cells();
+shown.clear();
+log.replaceChildren();
+draw(); // as after a new start
+out.again = [seen(), cells()];
+out.last = talk.nodes[talk.at].text;
 return JSON.stringify(out);"""
 # Somebody goes up while an answer is written.
 UP = """const out = [], full = Array.from({length: 900}, (_, i) => (i % 9 ? '' : '## Part ' + i + '\\n\\n') + 'Some words that nobody needs to read, number ' + i + '.\\n\\n').join('');
@@ -670,7 +703,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertIsNone(got['error'])
         self.assertEqual(got['files'][2:4], ['[\n  {\n    "a": 1\n  },\n  {\n    "a": 2\n  }\n]', 'bread\nmilk'])
         self.assertEqual(got['names'], ['Money.xlsx', 'list.csv', 'data.json', 'things.txt', 'drawing.svg', 'page.html', 'long.md', 'raw.bin.txt'])
-        self.assertEqual([x.replace(',', '.') for x in got['cells']], ['Month', 'Euro', 'May', '1200', 'June', '1350.5', 'All', '2550.5', 'Country', 'Capital', 'Italy', 'Rome'])
+        self.assertEqual([x.replace(',', '.') for x in got['cells']], ['Month', 'Euro', 'May', '1200', 'June', '1350.5', 'All', '2550.5', 'Country', 'Euro', 'Italy', '7.50'])
         self.assertEqual(got['second'], ['Month', 'Euro', 'May', '800'])
         self.assertEqual([got['tables'], got['image'], got['long']], [0, [30], [True] * 3])
         self.assertEqual(got['lines'], [8, 2])
@@ -680,6 +713,18 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got['sheet'], ['n', 'twice', '4', '8'])
         self.assertEqual(got['fenced'], [['Bees', 'They fly.'], 0])
         self.assertEqual([got['site'], got['early'], got['grown']], [[True, 1], 0, [True, True, 1]])
+
+    def test_program_with_a_wrong_name(self):
+        """Nothing stops at a name that is not there. A column without a value says that something is wrong, single gaps do not."""
+        got = self.script(WRONG)
+        self.assertEqual([got['few'], got['empty'], got['texts'], got['keys']], [None, None, ['T: the column "b" is NaN in 1 of 2 rows'], ['t.csv: the column "b" is undefined in 2 of 2 rows']])
+        self.assertIn('Something is wrong. costs.xlsx: the column "Rent" is undefined in 2 of 2 rows. costs.xlsx: the column "All" is NaN in 2 of 2 rows. ', got['told'])
+        self.assertIn('Correct the program', got['told'])
+        self.assertEqual(got['forced'], '```run\n')
+        both = [['charts: Costs', False], ['files: costs.xlsx', False]]
+        self.assertEqual(got['seen'], [[x, True] for x, _ in both] + both)
+        self.assertEqual(got['cells'], ['Month', 'Rent', 'All', 'May', '500', '800', 'June', '500', '820.5'])
+        self.assertEqual([got['again'], got['last']], [[got['seen'], got['cells']], 'Here it is.'])
 
     def test_going_up(self):
         """Whoever goes up while an answer is written stays there, however slowly, until the button or the end."""
