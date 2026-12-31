@@ -455,7 +455,7 @@ std::vector<float> Slim::worth() const {
         some.emplace_back(std::move(s), wish.kind[k]);
     }
     // What this computer has done with the model counts like one more kind.
-    const Habits habits(path, pull.bytes, old.size());
+    const Habits habits(path, pull.bytes, old.size(), true);
     if (!some.empty() && habits.known() > 0) {
         std::vector<float> s(old.size());
         for (size_t i = 0; i < s.size(); i++) s[i] = habits.own(int(i));

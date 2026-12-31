@@ -77,7 +77,10 @@ def mac(app, at, address):
     check(t >= 0, 'nothing of the old one is left')
     check(subprocess.run(['codesign', '--verify', '--deep', '--strict', app]).returncode == 0, 'its signature is whole')
     for x in runs():
-        os.kill(int(x.split()[0]), 15)
+        try:
+            os.kill(int(x.split()[0]), 15)
+        except ProcessLookupError:  # a helper that has ended meanwhile, as the app ends its own
+            pass
     check(after(20, lambda: not runs()) >= 0, 'it ends')
     out('defaults', 'delete', name)
 

@@ -951,6 +951,40 @@ three rounds with gpt-oss and two with Qwen4 ([mac-beside-v3.8.3.jsonl](../resul
   the worst one 33 ms. Beside 3.8.2 it was one of 17,200, 72 ms late.
 * If the computer does nothing else, both models are faster ([gpt-oss](#a-lighter-file), [Qwen4](#qwen4-35b)).
 
+## ZeroDRAM Code
+
+Does it help to keep the experts of code in memory? `bench/code.py` asks the same question about code twice, in a normal chat and in
+ZeroDRAM Code, each time after a question of a chat has filled the memory, and 20 seconds later, as if somebody wrote the question meanwhile.
+Before that, three questions of each kind showed the engine what they take. Qwen4 35B, 160 tokens for each answer, MacBook Air M4 with 16 GB,
+the app with the same model open beside it ([mac-code-v4.0.8.jsonl](../results/raw/mac-code-v4.0.8.jsonl)):
+
+| memory | question | experts read, chat | in Code | tokens per second, chat | in Code | the same answer |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6 GB | mean of a column of a CSV file | 8,254 | 7,553 (−8.5 %) | 24.1 | 24.6 | yes |
+| 6 GB | primes with the sieve of Eratosthenes | 8,990 | 8,750 (−2.7 %) | 23.1 | 23.2 | yes |
+| 4 GB | mean of a column of a CSV file | 15,072 | 14,841 (−1.5 %) | 16.1 | 16.2 | yes |
+| 4 GB | primes with the sieve of Eratosthenes | 14,801 | 14,363 (−3.0 %) | 16.5 | 17.0 | yes |
+
+* The answers were the same, word for word: which experts are in memory does not change what the model takes.
+* It reads a little less, and the speed stays about the same. An answer of 160 tokens takes about 58,000 experts, and the memory holds a small
+  part of those that code uses, so after a few dozen tokens it has changed anyway. What is there at the beginning helps only the beginning.
+
+Could Code go faster if the model took the experts that are in memory when others are only a bit better (`--prefer 1`)? The 120 programs
+of [the exam](#qwen4-35b), in Code with 6 GB, the same seeds ([mac-code-exam-v4.0.8.jsonl](../results/raw/mac-code-exam-v4.0.8.jsonl)):
+
+| | programs right | Python | JavaScript | SQL | time for all |
+| --- | --- | --- | --- | --- | --- |
+| Code | **112 of 120** | 86 of 90 | 14 of 15 | 12 of 15 | 849 s |
+| Code with `--prefer 1` | 106 of 120 | 81 of 90 | 13 of 15 | 12 of 15 | 614 s |
+
+It is 1.4 times as fast, but makes six more mistakes, among them three programs that Python cannot even read. So Code does not do that.
+Code has the same 112 as the exam in a chat, as it should.
+
+Code chats also give the model a short instruction of their own. The first one asked for a few words on how a program works, and the model
+wrote them even where the question wanted only the code: in 116 of 120 answers, with 29 % more tokens and 108 programs right. Now it says that
+somebody who wants only the code gets only the code: 112 right (Python 85, JavaScript 12, SQL 15), 18 answers with words after the code,
+and 12,690 tokens in place of 12,884.
+
 ## Small models
 
 Measured on December 23, 2026 with nothing else running. The weight files are those of `tools/make.sh`, and `bench/tables.py` turns the raw results into these tables.

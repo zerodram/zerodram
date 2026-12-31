@@ -2,6 +2,7 @@
 // tokens when they come one by one, later when a pass has many, since such a pass uses most experts. A longer memory helps a
 // little as long as a text stays the same, and costs much more when the subject changes, see docs/large.md.
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -20,6 +21,12 @@ public:
             for (float& x : v) x /= unit;
             unit = 1;
         }
+    }
+
+    // As at the beginning: nothing has been used.
+    void reset() {
+        std::fill(v.begin(), v.end(), 0.f);
+        unit = 1;
     }
 
     // Only for comparing them.

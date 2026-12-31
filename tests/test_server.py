@@ -487,8 +487,8 @@ class Exchange(unittest.TestCase):
         self.assertEqual(got, status, content)
         return json.loads(content)
 
-    def answer(self):
-        return Server.call(Server.ask(TEXT[0], temperature=0))
+    def answer(self, **k):
+        return Server.call(Server.ask(TEXT[0], temperature=0, **k))
 
     def test_change(self):
         about = Server.get('/engine')
@@ -751,6 +751,14 @@ class Exchange(unittest.TestCase):
         self.assertEqual(json.loads(self.answer()[1])['choices'][0]['message']['content'], self.want['c'])
         seen = Server.call(None, '/engine/experts', 'GET')[1]
         self.assertTrue(0 < sum(x >> 7 for x in seen) < len(seen))
+        # A conversation about code has other experts in memory, and the same answers.
+        self.assertEqual(Server.call(dict(mode='code'), '/engine/mode'), (200, b'{}'))
+        self.assertEqual(Server.call(None, '/engine/mode', 'GET')[0], 405)
+        for bad in dict(mode='fast'), dict(mode=1), {}:
+            self.assertEqual(Server.call(bad, '/engine/mode')[0], 400)
+        self.assertEqual(Server.call(Server.ask(TEXT[0], mode='fast'))[0], 400)
+        self.assertEqual(json.loads(self.answer(mode='code')[1])['choices'][0]['message']['content'], self.want['c'])
+        self.assertEqual(json.loads(self.answer(mode='chat')[1])['choices'][0]['message']['content'], self.want['c'])
 
     def test_during_answers(self):
         """An exchange ends the answers of the old model, and nobody gets a mixture."""
