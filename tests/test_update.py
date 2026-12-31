@@ -206,6 +206,7 @@ class Update(unittest.TestCase):
         self.assertEqual((placed['state'], placed['again'], self.version()), ('placed', not WINDOWS, 'zerodram 9.9.9'))
         if not WINDOWS:  # the same process goes on with the new program
             self.until(lambda: self.ask(path='/engine')['version'] == '9.9.9')
+            self.assertFalse(self.ask(path='/engine')['settings']['alone'])
             self.assertIsNone(p.poll())
             self.until(lambda: not self.left())
             self.assertFalse(self.ask({'do': 'look'})['newer'])
@@ -214,6 +215,7 @@ class Update(unittest.TestCase):
         """Whoever has started the program starts it again."""
         self.publish()
         p = self.serve('--tied')
+        self.assertTrue(self.ask(path='/engine')['settings']['alone'])  # it works for one person
         self.ask({'do': 'look'})
         self.ask({'do': 'load'})
         self.until(lambda: self.ask()['state'] == 'ready')
