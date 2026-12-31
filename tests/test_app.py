@@ -1080,6 +1080,18 @@ return JSON.stringify(out);""")
             document = z.read('word/document.xml').decode()
         self.assertEqual([len(re.findall(p, document)) for p in ('<w:pageBreakBefore/>', '☐</w:t></w:r><w:r><w:tab/>', '☑</w:t></w:r><w:r><w:tab/>', '<w:numPr>', 'Verdi')], [1, 1, 1, 0, 1])
 
+    def test_a_heading_stays_with_its_text(self):
+        """On paper a heading and the beginning of what follows are one piece: of a list the first point, and the list goes on counting. Nothing gets lost."""
+        text = '# One\n\n## Two\n\nA.\n\n## Three\n\n1. a\n2. b\n3. c\n\n### Four\n\n- x\n- y\n- z\n\n## Five\n\n| a |\n|---|\n' + '| 1 |\n' * 12 + '\n# Six\n\nEnd.'
+        got = self.script("""const box = h('div', {class: 'text'}), text = %s;
+render(box, text);
+const before = box.textContent;
+annex([...box.children])?.classList.add('annex');
+coupled(box);
+return JSON.stringify({same: box.textContent === before, all: [...box.children].map(e => [e.className, e.localName, [...e.children].map(c => c.localName).join(' '), e.start])});""" % json.dumps(text))
+        self.assertTrue(got['same'])
+        self.assertEqual(got['all'], [['coupled', 'div', 'h1 h2 p', None], ['coupled', 'div', 'h2 ol', None], ['', 'ol', 'li li', 2], ['coupled', 'div', 'h3 ul', None], ['', 'ul', 'li li', None], ['', 'h2', '', None], ['scroll', 'div', 'table', None], ['coupled annex', 'div', 'h1 p', None]])
+
     def test_whole_file(self):
         with tempfile.TemporaryDirectory() as d:
             r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', CLICK, '-AppleLanguages', '(en)'], capture_output=True, text=True, timeout=90,

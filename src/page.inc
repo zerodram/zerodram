@@ -456,7 +456,7 @@ dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(1
   #paper h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 9pt; padding-bottom: 7pt; border-bottom: 1.6pt solid var(--accent); } #paper h2 { font-size: 14pt; color: var(--accent); margin: 17pt 0 5pt; } #paper h3 { font-size: 11.8pt; margin: 11pt 0 3pt; }
   #paper table { font-size: 10pt; width: 100%; } #paper .scroll { overflow: visible; } #paper th { background: #eef3f0; border-bottom: 1pt solid var(--accent); } #paper th, #paper td { padding: 5pt 7pt; } #paper td { border-bottom: .5pt solid var(--line); }
   #paper .beside td { border: 0; padding: 0 16pt 0 0; } #paper .sum td { border-top: 1pt solid var(--accent); border-bottom: 1pt solid var(--accent); font-weight: 650; } #paper hr { border: 0; border-top: .5pt solid var(--line); }
-  #paper h1, #paper h2, #paper h3, #paper h4 { break-after: avoid; } #paper .annex { break-before: page; } #paper tr, #paper .code, #paper blockquote, #paper math { break-inside: avoid; } #paper thead { display: table-header-group; }
+  #paper h1, #paper h2, #paper h3, #paper h4 { break-after: avoid; } #paper .coupled { break-inside: avoid; } #paper .coupled:first-child > :first-child { margin-top: 0; } #paper .goeson { margin-bottom: 0; } #paper .coupled:has(> .goeson) + * { margin-top: 0; } #paper .annex { break-before: page; } #paper tr, #paper .code, #paper blockquote, #paper math { break-inside: avoid; } #paper thead { display: table-header-group; }
   #paper .code > div { display: none; } #paper .code pre { white-space: pre-wrap; padding: 9px 12px; font-size: 9pt; } #paper p, #paper li { orphans: 2; widows: 2; }
 }
 </style>
@@ -3292,11 +3292,31 @@ async function produce(kind, content) { // content: Markdown, or what a program 
 }
 // PDF: printed, because nobody sets a page as well as the browser does. In the app for the Mac there is a file at once, in a browser its window asks.
 let onpaper = null;
+const coupled = box => { // a heading and the beginning of what follows it stay on one page. WebKit does not know break-after: avoid
+  for (const first of [...box.children].filter(e => /^h\d$/.test(e.localName))) {
+    if (first.parentNode !== box) continue;
+    const group = [first];
+    while (/^h\d$/.test(group.at(-1).nextElementSibling?.localName)) group.push(group.at(-1).nextElementSibling);
+    let next = group.at(-1).nextElementSibling;
+    if (!next || next.querySelectorAll('tr').length > 9) continue;
+    if (/^[ou]l$/.test(next.localName) && next.children.length > 2) { // of a list the first point
+      const rest = next;
+      next = rest.cloneNode(false);
+      if (rest.localName === 'ol') rest.start += 1;
+      rest.before(next);
+      next.append(rest.firstElementChild);
+      next.classList.add('goeson');
+    }
+    first.before(h('div', {class: first.classList.contains('annex') ? 'coupled annex' : 'coupled'}));
+    first.previousElementSibling.append(...group, next);
+  }
+};
 function paper(text, name) {
   unprint();
   onpaper = [h('div', {id: 'paper', class: 'text'}), document.title];
   render(onpaper[0], text);
   annex([...onpaper[0].children])?.classList.add('annex');
+  coupled(onpaper[0]);
   document.body.append(onpaper[0]);
   document.documentElement.classList.add('paper');
   document.title = name.replace(/\.pdf$/i, '');
@@ -5408,7 +5428,113 @@ game.play({
       g.text(n, x + 2.3, y + .6, "white", 1.1);
     });
   },
-});`, /(?:^|[^\p{L}\d])(?:matematic\w*|math\w*|mathe\w*|arithmetic|aritmetica|calcoli?|conti|addizion\w*|somme|sottrazion\w*|moltiplicazion\w*|division\w*|sums?|addition\w*|multiplication\w*|imparare|learn\w*|capitali|capitals|bandiere|flags)(?![\p{L}\d])/iu]];
+});`, /(?:^|[^\p{L}\d])(?:matematic\w*|math\w*|mathe\w*|arithmetic|aritmetica|calcoli?|conti|addizion\w*|somme|sottrazion\w*|moltiplicazion\w*|division\w*|sums?|addition\w*|multiplication\w*|imparare|learn\w*|capitali|capitals|bandiere|flags)(?![\p{L}\d])/iu],
+  [/(?:^|[^\p{L}\d])(?:bowling|birill[io]|kegel\w*|bolos|boliche|quilles)(?![\p{L}\d])/iu, `let pins, ball, rolls, frame, turn, stood, swing, wait;
+const standing = () => pins.filter(pin => !pin.down).length;
+function rack() { // ten pins in a triangle
+  pins = [];
+  for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) pins.push({x: 5 + (i - row / 2) * 1.5, y: 5 - row * 1.15, vx: 0, vy: 0, r: .38, mass: 1, down: false});
+}
+function ready() { // the ball waits for its throw
+  ball = {x: 5, y: 17, vx: 0, vy: 0, r: .6, mass: 5};
+  swing = wait = 0;
+  stood = standing();
+}
+function total() { // a strike also counts the next two throws, a spare the next one
+  let sum = 0;
+  for (let f = 0, i = 0; f < 10; f++) {
+    const [a = 0, b = 0, c = 0] = rolls.slice(i);
+    sum += a + b === 10 || a === 10 ? a + b + c : a + b;
+    i += a === 10 ? 1 : 2;
+  }
+  return sum;
+}
+function bump(a, b) { // two round things that touch push each other away
+  const far = Math.hypot(b.x - a.x, b.y - a.y) || .01, near = a.r + b.r;
+  if (far >= near) return;
+  const nx = (b.x - a.x) / far, ny = (b.y - a.y) / far, speed = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+  b.x += nx * (near - far);
+  b.y += ny * (near - far);
+  if (speed <= 0) return;
+  const push = 1.7 * speed / (1 / a.mass + 1 / b.mass);
+  a.vx -= push * nx / a.mass;
+  a.vy -= push * ny / a.mass;
+  b.vx += push * nx / b.mass;
+  b.vy += push * ny / b.mass;
+  a.down = b.down = true;
+}
+function next() { // after a throw: the same pins again, a new rack, or the end
+  rolls.push(stood - standing());
+  game.score = total();
+  const clear = !standing(), more = frame === 10 && turn < 3 && (clear || rolls[rolls.length - 2] === 10 && turn === 2);
+  if (!more && (turn > 1 || clear)) {
+    if (frame === 10) return game.win("Ten frames: " + game.score + " points");
+    frame++;
+    turn = 1;
+    rack();
+  } else {
+    turn++;
+    pins = pins.filter(pin => !pin.down);
+    if (clear) rack();
+  }
+  ready();
+}
+game.play({
+  title: "Bowling",
+  help: "Move the ball with the mouse or the arrows. Click or press space to throw it where the red line points. Ten frames of two throws.",
+  cols: 15, rows: 18, speed: 60, grid: false,
+  start() {
+    rolls = [];
+    frame = turn = 1;
+    rack();
+    ready();
+  },
+  move(x) {
+    if (!ball.vy) ball.x = Math.max(1.6, Math.min(8.4, x));
+  },
+  tap() {
+    if (ball.vy) return;
+    ball.vx = Math.sin(this.angle()) * .28;
+    ball.vy = -Math.cos(this.angle()) * .28;
+  },
+  press(key) {
+    if (key === "space" || key === "up") this.tap();
+  },
+  angle() {
+    return Math.sin(swing) * .16;
+  },
+  step() {
+    if (!ball.vy) { // the line swings to and fro
+      swing += .035;
+      return this.move(ball.x + (game.keys.right ? .08 : 0) - (game.keys.left ? .08 : 0));
+    }
+    const all = [ball, ...pins];
+    for (const thing of all) {
+      thing.x += thing.vx;
+      thing.y += thing.vy;
+      if (thing === ball) continue;
+      thing.vx *= .95;
+      thing.vy *= .95;
+    }
+    for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) bump(all[i], all[k]);
+    if (ball.x < .5 || ball.x > 9.5) Object.assign(ball, {x: ball.x < 5 ? .45 : 9.55, vx: 0, r: .1}); // in the gutter it passes the pins
+    if (ball.vy > -.05) ball.vy = -.05;
+    if (ball.y < -1 && ++wait > 50) next();
+  },
+  draw(g) {
+    g.box(0, 0, 10, 18, "gray");
+    g.box(.9, 0, 8.2, 18, "#e2c08d");
+    if (!ball.vy) g.line(ball.x, ball.y, ball.x + Math.sin(this.angle()) * 6, ball.y - Math.cos(this.angle()) * 6, "red", .08);
+    for (const pin of pins) {
+      g.ball(pin.x - .42, pin.y - .42, pin.down ? "#c9a878" : "white", .84);
+      if (!pin.down) g.ball(pin.x - .18, pin.y - .18, "red", .36);
+    }
+    g.ball(ball.x - .6, ball.y - .6, "navy", 1.2);
+    g.text("Frame " + frame + " of 10", 12, .5);
+    g.text("Throw " + turn, 12, 1.5, "gray");
+    rolls.slice(-10).forEach((n, i) => g.text(n === 10 ? "Strike!" : n + (n === 1 ? " pin" : " pins"), 12, 3.5 + i, n === 10 ? "orange" : undefined));
+  },
+});`]];
 const PLAY = (text, lang, change) => { // change: it is about a game that is there already
   const known = !change && KNOWN.find(([r]) => r.test(text))?.[1], near = KNOWN.find(([, , r]) => r?.test(text))?.[1], name = LANGUAGES[lang]; // near: a game that has the same things
   return `The user plays your game at once, in a window of its own. Write it as one HTML file in one block that starts with \`\`\`html. Before the block one or two short sentences in the user's language and in plain words: what to do and with which keys. After the block nothing at all.
@@ -5727,7 +5853,7 @@ This is a program of this kind that works. Take it over, with what the user want
 ${known}
 \`\`\`` : ' If it is only a function, call it at the end with two or three examples and print what they give.'}
 
-Before the block one sentence ${name ? `in ${name}` : "in the user's language"}: what it does. After it at most three short sentences: ${moves ? 'that the button above it saves it, how to start it in the terminal with python3 and its name, and that you can also make the game without Python, to be played right here' : folders ? 'that the button above it saves it, how to start it in the terminal with python3 and its name, and what it asks before it changes anything' : 'what one can type, and what is easy to change'}. ${name ? `Every text that the program prints or asks is in ${name}.` : 'Every text that the program prints or asks is in the language of the user.'}`;
+Before the block one sentence ${name ? `in ${name}` : "in the user's language"}: what it does. After it at most three short sentences: ${moves ? 'that the button above it saves it, how to start it in the terminal with python3 and its name, and that for a game to be played at once, here in the chat, they only have to ask for it again without the word Python' : folders ? 'that the button above it saves it, how to start it in the terminal with python3 and its name, and what it asks before it changes anything' : 'what one can type, and what is easy to change'}. Every text that somebody sees, ${moves ? 'in the window' : 'what the program prints and asks'}, is in ${name || 'the language of the user'}${known ? ', so translate those of the program above' : ''}.`;
 };
 const REPROGRAM = 'This is about the program that you have written. If the user says that something goes wrong, find the cause first. Then write all of the program anew, with what the user wants to be different. Keep the rest as it is, and leave nothing out.';
 // A small model that writes a whole program, a tool or a document from nothing makes small mistakes, and they add up. So it begins with one of the same kind
@@ -9422,7 +9548,125 @@ This authorisation is valid [only for this errand, or until which date].
 | **The person who authorises**<br><br>Signature: ........................................ | **The person who is authorised**<br><br>Signature: ........................................ |
 
 **Enclosed:** copies of both identity documents`],
-    ['invitation', /(?:^|[^\p{L}\d])(?:invit[oi]|partecipazion[ei] (?:(?:di|per il|al|del) )?(?:nozze|matrimonio)|locandin[ae]|volantin[oi](?: \S+){0,3}? (?:\p{L}+['’])?(?:fest[ae]|event[oi]|concert[oi]|sagr[ae]|torne[oi]|serat[ae]|inaugurazion[ei]|spettacol[oi])|invitations?|(?:party|birthday|wedding|event) invites?|save[- ]the[- ]dates?|invitaci[oó]n(?:es)?|faire-part|cartons? d['’]invitation|Einladung(?:en|skarten?|stext)?|convites?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae] (?:di|d['’]) ?invito|(?:la|vi|ti|li|le|io|tu) invit[oi]|invito (?:tutt[ie]|chiunque|i|gli|le|a \p{L}+(?:ar|er|ir)(?:e|si|mi|ci|l[aoie]))|visto|visa|ambasciata|consolato|letters? of invitation|invitation (?:letters?|to tender)|cartas? de invitaci[oó]n|visado|lettres? d['’]invitation|Visum|Einladungsschreiben|cartas?[- ]convite|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# You are invited: [occasion]
+    ['brochure', /(?:^|[^\p{L}\d])(?:brochures?|d[eé]pliants?|opuscol[oi]|pieghevol[ei]|folletos?|Brosch(?:ü|ue)ren?|Prospekte?|plaquettes?|prospectus|panfletos?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:tradu\w+|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# [Name of the business]
+
+**[What you do and for whom, in one sentence]**
+
+## Who we are
+
+[Two or three sentences: since when you exist, who is behind it, and what matters to you.]
+
+## What we offer
+
+- **[First service or product]:** [what the customer has from it, in one line]
+- **[Second service or product]:** [what the customer has from it, in one line]
+- **[Third service or product]:** [what the customer has from it, in one line]
+
+## How it works
+
+1. **You get in touch.** By telephone, by email or in person.
+2. **We advise you.** You hear what it costs and how long it takes before you decide.
+3. **We do the work.** One person is there for you from the beginning to the end.
+
+## Prices
+
+| Service | Price |
+|---|---:|
+| [first service] | [price] € |
+| [second service] | [price] € |
+| [third service] | [price] € |
+
+## Where to find us
+
+[Street and number, town]
+Open: [days and hours]
+Telephone: [telephone]
+Email: [email]`],
+    ['flyer', /(?:^|[^\p{L}\d])(?:volantin[oi]|locandin[ae]|manifest[oi] (?:per|del(?:la|lo)?|dell['’]\p{L}+|da (?:appendere|stampare))|cartell[oi](?:ne|ni)? (?:per|con|da (?:appendere|stampare|attaccare)|vendesi|affittasi|pubblicitari[oi])|flyers?|leaflets?|posters?|handbills?|affiches?|Flugbl(?:att|ätter)|Plakate?|Aush(?:ang|änge)|octavillas?|cartazes|cartaz)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:posters? (?:di|con|of|with)|poster (?:scientific[oi]|per (?:il|un) (?:congresso|convegno))|(?:scientific|conference|academic) posters?|movie posters?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# [Name of the event or offer]
+
+**[One short sentence that says what people get and why it is worth coming]**
+
+## [Day and date], from [time]
+
+**[Name of the place], [street and number, town]**
+
+- **[Time]:** [first highlight]
+- **[Time]:** [second highlight]
+- **All day:** [what is always there, such as food, music or games for children]
+
+**Entry:** [free, or the price]
+
+[What happens if it rains, or up to when the offer holds]
+
+*Information and booking: [telephone], [website or page]*`],
+    ['notice', /(?:^|[^\p{L}\d])(?:avvis[oi] (?:per|di|ai|agli|alle|al|alla|a|in|da)|(?:scriv\w+|cre\w+|fa(?:mmi|i)?|prepar\w+) (?:un |l['’])avviso|circolar[ei] (?:per|ai|agli|alle|sul|sulla|intern[ae]|scolastic[ae])|(?:a |public |written )?notices? (?:to|for|about|of) (?:all |the |our )?(?:residents?|tenants?|customers?|parents?|staff|employees?|neighbou?rs?|members?|closure|works?|maintenance)|avisos? (?:a|para|de) (?:los |las )?(?:vecinos|clientes|padres|cierre|empleados)|avis (?:aux|de) \p{L}+|Aush(?:ang|änge) (?:für|an)|Mitteilung an|avisos? (?:aos|às|para) \p{L}+)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:avvis[oi] (?:di garanzia|bonari[oi]|di accertamento|di pagamento)|avviso (?:quando|se|che)|(?:legal|patent|copyright|privacy|eviction) notices?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Notice: [what it is about]
+
+**To:** [who shall read it, such as all residents or all customers]
+**From:** [name or office]
+**Date:** [date]
+
+On **[day and date], from [time] to [time]**, [what happens and where].
+
+## What changes for you
+
+- [first change]
+- [second change]
+
+## What we ask of you
+
+- [what to do or to avoid, and by when]
+
+If you have questions, please call [name] at [telephone] or write to [email].
+
+Thank you for your understanding.
+
+[Name and function]`],
+    ['rules', /(?:^|[^\p{L}\d])(?:regolament[oi]|house rules|(?:rules|regulations|code of conduct) (?:of|for) (?:the |our |my |a )?(?:gym|house|building|condominium|club|association|library|pool|school|hostel|office|coworking|playground|team|community|class(?:room)?)|(?:gym|pool|library|club|building|classroom|hostel) rules|codice di (?:condotta|comportamento)|reglamentos?|r[eè]glements? (?:int[eé]rieurs?|de)|Hausordnung(?:en)?|Benutzungsordnung(?:en)?|regulamentos?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:veder\w*|mostr\w+|legg\w+|see|show|read) (?:mi |me )?(?:il|the|i)|regolament[oi] (?:ue|europe[oi]|generale sulla protezione|\(ue\)|n[.°]|di conti)|(?:il|del|nel|dal|sul|al) regolamento (?:di|del|della) (?:calcio|tennis|basket|pallavolo|gioco)|spieg\w+|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Rules of [name of the place or organisation]
+
+*Approved by [who has decided] on [date], in force from [date].*
+
+## 1. Whom these rules concern
+
+1. They hold for everybody who uses [the place]: [members, residents, guests or staff].
+2. Whoever comes in accepts them. They hang at [place where they can be read].
+
+## 2. Access and opening hours
+
+1. [The place] is open [days and hours].
+2. Minors under [age] come only with an adult.
+
+## 3. Use of rooms and equipment
+
+1. Rooms and equipment are used only for what they are made for, and left clean and in order.
+2. Whoever notices damage tells [person in charge] at once.
+3. Whoever causes damage pays for the repair.
+
+## 4. Living together
+
+1. Everybody is polite and considerate of others.
+2. From [time] to [time] it is quiet.
+3. Smoking is not allowed indoors.
+
+## 5. Safety
+
+1. Escape routes and fire extinguishers stay free.
+2. In an emergency everybody follows the instructions of [person in charge] and calls 112.
+
+## 6. If somebody does not keep to the rules
+
+1. The first time [person in charge] speaks to them, the second time there is a written warning.
+2. After that [who decides] may exclude them for up to [length of time]. Before that they are heard.
+
+## 7. Changes
+
+Changes are decided by [who decides] and made known at least [number] days before they hold.
+
+[Place], [date]
+
+| | |
+|---|---|
+| [name and function]: ........................................ | [name and function]: ........................................ |`],
+    ['invitation', /(?:^|[^\p{L}\d])(?:invit[oi]|partecipazion[ei] (?:(?:di|per il|al|del) )?(?:nozze|matrimonio)|invitations?|(?:party|birthday|wedding|event) invites?|save[- ]the[- ]dates?|invitaci[oó]n(?:es)?|faire-part|cartons? d['’]invitation|Einladung(?:en|skarten?|stext)?|convites?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae] (?:di|d['’]) ?invito|(?:la|vi|ti|li|le|io|tu) invit[oi]|invito (?:tutt[ie]|chiunque|i|gli|le|a \p{L}+(?:ar|er|ir)(?:e|si|mi|ci|l[aoie]))|visto|visa|ambasciata|consolato|letters? of invitation|invitation (?:letters?|to tender)|cartas? de invitaci[oó]n|visado|lettres? d['’]invitation|Visum|Einladungsschreiben|cartas?[- ]convite|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# You are invited: [occasion]
 
 Dear [name],
 
@@ -10614,7 +10858,7 @@ ${{paper: `Its subject and its contents are only an example. What you know about
     sheet: `Its rows are only an example. Put what the user has said in their place, and if that is nothing, five to ten plausible rows that show how it is meant. Whatever can be calculated is a formula, and it names the right columns and rows: the first row below the names is row 2. With more rows than above, the references to the total move, too. A word in quotes inside a formula is exactly the word in the cells. A plan has a row for every month or year that is asked for.`,
     deck: `Its subject is only an example. Every title says in a few words what its slide shows, every point has at most twelve words. As many slides as the user wants, else seven to nine. Only facts that you are sure of. A number that only the user can know, such as their sales, is a gap in square brackets with two words on what belongs there. Behind a number or a statement that somebody should look up before the talk stands [?]: the user gets the slides without these marks, and a list of what they stood behind.`}[kind]} Today is ${day()}.`;
 };
-const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
+const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form|flyer|brochure|notice|rules)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
 const formal = text => ORDER.test(text) && !HOW.test(text) && !/\?\s*$/.test(text.replace(BEGS, '')) && FORMAL.test(sampled('paper', text)?.[0] || '');
 const LEAF = `The user can save your answer as a Word document or a PDF with one click. So write the document itself, complete, in Markdown. Before it at most one short sentence, and after it at most one on what has to be filled in.`;
 const fenced = text => { // the blocks of code in it

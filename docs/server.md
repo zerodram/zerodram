@@ -202,7 +202,7 @@ can reach the server (`--host`), it opens none.
   not good at that. The file that you save or copy has all of it inside and needs nothing else.
 * **Games and tools.** "Create Tetris", "a game in which a hen crosses the road", "a timer for the kitchen". A model of this size knows the rules of a game, but a whole page from nothing has a few small mistakes, and one of them is
   enough for an empty field. So ZeroDRAM brings what all games have in common: the field, the clock, keys, swipes and buttons for a finger, points and record, start, pause and the end. The model writes only the rules, and it begins
-  with a game of the same kind that works, one of 31 from Snake to chess. For tools there are 18, from a calculator to a calendar, and one style for all.
+  with a game of the same kind that works, one of 34 from Snake to chess. For tools there are 18, from a calculator to a calendar, and one style for all.
   **The app tries every game and every tool before you have it.** In a closed frame that nobody sees it starts the page, presses keys and clicks. An error, a field that stays empty or a game that is over at once goes back to the
   model, up to twice, with the line where it happened. What is still wrong then stands below the answer, with a button for another attempt. For games, tools and programs the temperature is at most 0.2: one wrong sign in two thousand,
   and nothing starts.
