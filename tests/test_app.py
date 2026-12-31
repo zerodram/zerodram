@@ -459,7 +459,7 @@ saveFile('long.md', '# Long\\\\n\\\\n' + 'Many words. '.repeat(3000)); saveFile(
 const out = {}, texts = (e, q) => [...e.querySelectorAll(q)].map(x => x.textContent), later = ms => new Promise(f => setTimeout(f, ms)), r = await execute(code, []);
 talk = fresh(true);
 const say = (make, text, more) => { const up = put(talk, talk.at, 'user', {text: 'Please', ...(make && {make})}); return put(talk, up.id, 'assistant', {text, ...more}); };
-const ran = say(null, 'Done.', {ran: r}), doc = '# Whales\\n\\nThey are **large**.\\n\\n## Food\\n\\n- krill\\n- fish\\n', word = say('docx', doc), slides = say('pptx', doc + '\\n## Table\\n\\n| a | b |\\n|---|---|\\n| 1 | 2 |'), sheet = say('xlsx', '# Sums\\n\\n| n | twice |\\n|---|---|\\n| 4 | =A2*2 |');
+const ran = say(null, 'Done.', {ran: r}), doc = '# Whales\\n\\nThey are **large**.\\n\\n## Food\\n\\n- krill\\n- fish\\n', word = say('docx', doc), slides = say('pptx', doc.replace('krill', 'krill, up to **four** tons a day [?]').replace('fish', 'fish [source]') + '\\n## Table\\n\\n| a | b |\\n|---|---|\\n| 1 | 2 |'), sheet = say('xlsx', '# Sums\\n\\n| n | twice |\\n|---|---|\\n| 4 | =A2*2 |');
 const site = say(null, 'Here:\\n\\n```html\\n<!doctype html><p>Hi</p>\\n```');
 draw();
 await later(400);
@@ -479,7 +479,7 @@ out.long = [before < 9100, long.textContent.length > 35000, long.offsetHeight > 
 button.click();
 out.short = long.offsetHeight;
 out.word = [texts(box(word), 'figcaption b'), texts(box(word), '.leaf h1, .leaf h2, .leaf li'), box(word).querySelectorAll('.take').length];
-out.slides = [texts(box(slides), 'figcaption b'), texts(box(slides), '.slide h2'), box(slides).querySelectorAll('.slide td').length, box(slides).querySelector('.leaf').hidden];
+out.slides = [texts(box(slides), 'figcaption b'), texts(box(slides), '.slide h2'), box(slides).querySelectorAll('.slide td').length, box(slides).querySelector('.leaf').hidden, texts(box(slides), '.slide li'), texts(box(slides), '.doubts summary, .doubts li')];
 out.sheet = texts(box(sheet), '.sheet td');
 out.site = [box(site).querySelector('.site > pre').hidden, box(site).querySelectorAll('.site .glass').length];
 site.text = site.text.replace('Hi', 'Hello'); // written while somebody looks: the same in the end
@@ -951,7 +951,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got['lines'], [8, 2])
         self.assertLessEqual(got['short'], 400)
         self.assertEqual(got['word'], [['Whales.docx'], ['Whales', 'Food', 'krill', 'fish'], 1])
-        self.assertEqual(got['slides'], [['Whales.pptx'], ['Whales', 'Food', 'Table'], 2, True])
+        self.assertEqual(got['slides'], [['Whales.pptx'], ['Whales', 'Food', 'Table'], 2, True, ['krill, up to four tons a day', 'fish'], ['Look up before the talk: 2', 'krill, up to four tons a day', 'fish']])
         self.assertEqual(got['sheet'], ['n', 'twice', '4', '8'])
         self.assertEqual(got['fenced'], [['Bees', 'They fly.'], 0])
         self.assertEqual([got['site'], got['early'], got['grown']], [[True, 1], 0, [True, True, 1]])
