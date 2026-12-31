@@ -42,6 +42,7 @@ struct Coded {
 
 static_assert(sizeof(Coded) == 16);
 constexpr int CODE = 11, SHAPES = 4, GROUPS = 4095; // longest code, number of codes, most groups in a panel
+constexpr int LONGEST = 1 << 15; // most inputs of a product with the weights of a large model
 
 struct Codes {
     uint32_t table[SHAPES << CODE];

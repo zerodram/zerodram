@@ -12,6 +12,8 @@ namespace {
 struct Whole : Blocks {
     enum { IN = 120, RAW, MIXED, OUT, INPUT, SCORES, UNITS, SUMS, GATES }; // what a sheet is for. The last one: and those that follow
 
+    static constexpr int MOST = 20480; // hidden units
+
     // The keys and values of a head for all positions of a layer. half: from 32 dimensions of the values to the next ones.
     struct Past {
         int8_t *key, *val;
@@ -42,7 +44,7 @@ struct Whole : Blocks {
           text(net, m.feed ? &m.purse : nullptr, B::FULL, [&](int) { return fixed(d) + size_t(blocks * BLOCK) * line(d) + size_t(d.line[0].pos) * unpacked(d); }, stop) {}
 
     // Blocks on their way at the same time. Those of a large feed-forward network need much memory.
-    static int steps(const Decoder& d) { return d.m.h.experts ? 4 : 3; }
+    static int steps(const Decoder& d) { return d.m.h.experts ? 4 : d.M > WIDEST ? 1 : 3; }
 
     // Bytes for a row, for a token that it sees, and for all that does not depend on their number.
     static size_t line(const Decoder& d) { return size_t(d.D) * (d.m.h.experts ? 6 : 4) + size_t(d.slots) * 8 + unpacked(d) + 64; }
@@ -174,16 +176,17 @@ struct Whole : Blocks {
         const Sheet& to = net.sheet(MIXED, b % slots, out->parts * high(b), A / out->parts);
         each(b, [&](int r, int i) {
             float* const v = part.head(i, 0);
-            for (int d = 0; d < A; d += 4) vst1q_f32(v + d, vsubq_f32(vmulq_f32(vld1q_f32(v + d), load(f.ao + d)), load(f.zo + d)));
+            all.leave(f, v);
             mixed[size_t(r)] = send(v, A, to, out->parts, i);
         });
         return start(*out, to, sheet(OUT, b, *out));
     }
 
-    // Adds a result to the rows.
-    void add(const Table& t, const Sheet& y, int i, float by, float* to) const {
+    // Adds a result to the rows. own: see CLOSED, or null.
+    void add(const Table& t, const Sheet& y, int i, float by, const float16_t* own, float* to) const {
         float v[8192];
         fetch(t, y, i, by, v);
+        if (own) return arrive(v, own, to, D, m.muse.least);
         for (int d = 0; d < D; d += 4) vst1q_f32(to + d, vaddq_f32(vld1q_f32(to + d), vld1q_f32(v + d)));
     }
 
@@ -194,7 +197,7 @@ struct Whole : Blocks {
         each(b, [&](int r, int i) {
             float v[8192];
             Range none;
-            add(out, y, i, mixed[size_t(r)], row(r));
+            add(out, y, i, mixed[size_t(r)], f.c1, row(r));
             norm(row(r), f.h2, f.z2, v, 1, D, m.h.eps, &none);
             grow[size_t(r)] = send(v, D, to, parts, i);
         });
@@ -206,7 +209,7 @@ struct Whole : Blocks {
         const int K = all.slots;
         std::atomic<bool> bad{false};
         each(b, [&](int r, int i) {
-            float score[1024 + R];
+            float score[1024 + R], real[1024];
             fetch(router, y, i, grow[size_t(r)], score);
             F most = vdupq_n_f32(0);
             for (int e = 0; e < router.columns; e += 4) most = vmaxq_f32(most, vabsq_f32(vld1q_f32(score + e)));
@@ -214,7 +217,8 @@ struct Whole : Blocks {
                 bad = true;
                 return;
             }
-            all.choose(score, 1, m.without(l), &pick[size_t(r) * size_t(K)], &share[size_t(r) * size_t(K)]);
+            if (all.sigmoids) all.judge(m.l[size_t(l)], score, real);
+            all.choose(score, 1, m.without(l), &pick[size_t(r) * size_t(K)], &share[size_t(r) * size_t(K)], all.sigmoids ? real : nullptr);
         });
         if (bad) net.stop("the neural engine has returned what is not a number");
         return 0;
@@ -235,7 +239,7 @@ struct Whole : Blocks {
         std::vector<const Sheet*> y;
         for (size_t i = 0; i < t.size(); i++) y.push_back(&gates(b, t, i));
         each(b, [&](int r, int i) {
-            float v[WIDEST], h[16384];
+            float v[WIDEST], h[MOST];
             Decoder::Extent none{vdupq_n_f32(0), vdupq_n_f32(0)};
             for (size_t c = 0; c < t.size(); c++) {
                 fetch(t[c], *y[c], i, grow[size_t(r)], v);
@@ -284,7 +288,7 @@ struct Whole : Blocks {
             step.push_back({false, [&](int b) { return units(b, l, up, t[2]); }});
             step.push_back({false, [&](int b) {
                                 const Sheet& y = sheet(SUMS, b, t[2]);
-                                each(b, [&](int r, int i) { add(t[2], y, i, unit[size_t(r)], row(r)); });
+                                each(b, [&](int r, int i) { add(t[2], y, i, unit[size_t(r)], f.c2, row(r)); });
                                 return 0;
                             }});
         }
@@ -295,7 +299,7 @@ struct Whole : Blocks {
         net.x = input;
         net.grow = grow;
         all.net = &net;
-        all.mixture(l, E, pick.data(), share.data(), nullptr);
+        all.mixture(l, E + m.shared, pick.data(), share.data(), nullptr);
         all.net = nullptr;
         m.store->sure(!all.broken);
     }
@@ -338,7 +342,7 @@ void Decoder::sweep(Spill* spill, const int32_t* cancel) {
 
 int Decoder::most(zd_session& s, int from, int left) {
     static constexpr int LEAST = Bridge::BLOCK;
-    if (unaided || m.h.kind != 2 || left < LEAST || D > 8192 || D % 64 || M > 16384 || M % 64 || A % 64 || m.h.experts > 1024 || m.card || m.aide ||
+    if (unaided || m.h.kind != 2 || left < LEAST || D > 8192 || D % 64 || M > Whole::MOST || M % 64 || A % 64 || m.h.experts > 1024 || m.card || m.aide ||
         m.flags & ZD_SCALAR || !m.bridge() || !m.bridge()->good())
         return 0;
     if (!m.feed) return left;

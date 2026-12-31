@@ -29,6 +29,7 @@ struct Unseen : std::invalid_argument {
 struct Options {
     double temperature = .2, top_p = .9; // temperature 0: always the best token
     int top_k = 40;
+    double min_p = 0; // a token needs so much of the best one's chance, both as the model gives them, without the temperature
     int limit = 1024; // most tokens of the answer. 0: only read the prompt, for the next one that begins like it
     uint64_t seed = 0;
     std::vector<std::string> stop;
@@ -75,7 +76,7 @@ private:
     bool musing = false; // it is inside of its thoughts
     int mused = 0;       // and these have so many tokens
     int told = 0;        // tokens of what comes after them
-    size_t spoken = 0;   // where that begins in the text
+    size_t spoken = 0;   // where the answer begins in the text
     int32_t quit = 0;
     std::atomic<bool> haste{false};
     std::atomic<int> fed{0};
@@ -259,11 +260,11 @@ private:
     double flow() const { return passed > 0 ? flown / passed : 0; } // tokens per second, 0: not known yet
     void learn(int rows, double seconds);
 
-    int64_t bytes(size_t tokens) const { return int64_t((tokens + R - 1) / R) * unit; }
+    int64_t bytes(size_t tokens) const { return int64_t(m->kept(tokens)) + int64_t((tokens + R - 1) / R) * unit; }
 
     zd_model* m;
     Limits limits;
-    int64_t unit = 0;
+    int64_t unit = 0; // of the draft model, for 32 tokens
     int fits = 0; // tokens of the longest conversation
     std::vector<std::unique_ptr<Seat>> seat;
     bool less();

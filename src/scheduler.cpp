@@ -49,7 +49,8 @@ int64_t choose(const uint32_t* id, const float* score, int k, const Options& o, 
     double w[MOST], sum = 0, part = 0;
     int n = 0;
     for (int i = 0; i < k; i++) sum += w[i] = std::exp((double(score[i]) - double(score[0])) / temperature);
-    while (n < k && (!n || part < o.top_p * sum))
+    const double least = o.min_p > 0 ? std::log(o.min_p) : -HUGE_VAL;
+    while (n < k && (!n || (part < o.top_p * sum && double(score[n]) - double(score[0]) >= least)))
         part += w[n++]; // the fewest tokens with this share of the weight
     const uint64_t here = mix(o.seed, position);
     double best = -1;
@@ -139,7 +140,6 @@ double Scheduler::Seat::expected(int kind, double p) const { return 1 / (1 + std
 Scheduler::Scheduler(zd_model* model, Limits l, zd_model* small) : m(model), limits(l), draft(small) {
     int64_t v[13];
     zd_info(m, v);
-    unit = v[9];
     fits = int(v[6]);
     need(limits.sessions > 0 && limits.sessions <= ROWS / 2 && (!l.context || l.context >= 16) && limits.queue > 0,
          "invalid limits");
@@ -150,7 +150,7 @@ Scheduler::Scheduler(zd_model* model, Limits l, zd_model* small) : m(model), lim
     }
     if (draft) {
         zd_info(draft, v);
-        unit += v[9];
+        unit = v[9];
         need(draft->h.vocab == m->h.vocab && m->text.same(draft->text), "the draft model has other tokens");
         fits = int(std::min<int64_t>(fits, v[6]));
     }
@@ -184,7 +184,7 @@ std::shared_ptr<Answer> Scheduler::ask(std::vector<int64_t> prompt, Options o, s
         if (t >= m->h.vocab || t < (m->h.kind == 4 ? INT32_MIN : 0)) throw std::invalid_argument("invalid token");
         shown |= t < 0;
     }
-    if (!(o.temperature >= 0 && o.temperature <= 100 && o.top_p >= 0 && o.top_p <= 1) || o.limit < 0)
+    if (!(o.temperature >= 0 && o.temperature <= 100 && o.top_p >= 0 && o.top_p <= 1 && o.min_p >= 0 && o.min_p <= 1) || o.limit < 0)
         throw std::invalid_argument("invalid sampling options");
     o.top_k = o.top_k <= 0 ? MOST : std::min(o.top_k, MOST);
     o.top_k = int(std::min<int64_t>(o.top_k, m->h.vocab));
@@ -288,7 +288,7 @@ void Scheduler::admit() {
                                                   a->tokens.begin())
                                         .first -
                                     s->tokens.begin());
-            if (s->session && s->session->past) n = size_t(s->session->past->left(int(n)));
+            if (s->session) n = size_t(s->session->left(int(n)));
             if (n > same || (n == same && n && best->answer && !s->answer)) {
                 same = n;
                 best = s.get();
@@ -367,6 +367,7 @@ void Scheduler::admit() {
             s->session = copy ? copy : zd_session_open(m, limits.context);
         }
         const bool ok = s->session && !zd_truncate(s->session, int(same));
+        if (ok) s->session->mark = int(a->tokens.size());
         s->owner = a->owner;
         s->saved = saved;
         s->owes = owes;
@@ -743,8 +744,9 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
     size_t rows = 0, row = 0;
     for (const Plan& p : plan) {
         p.s->idea.clear();
-        const int count = std::min({p.most, p.deep, f.places - 1});
-        if (count < 1 || (p.s->rest && p.s->rest--)) continue;
+        const int count = std::min({p.most, p.deep, m->flare->words()});
+        // It thinks about one conversation after the other, and a guess needs a row as a word of another conversation does. But that one is right for sure.
+        if (count < 1 || plan.size() > 1 || (p.s->rest && p.s->rest--)) continue;
         on.push_back({p.s, count});
         rows += size_t(count);
     }
@@ -756,18 +758,21 @@ void Scheduler::look_far(const std::vector<Plan>& plan) {
         need(!zd_ahead(s->session, s->tokens.back(), count, &h[row * D]), zd_error());
         row += size_t(count);
     }
-    need(!zd_select(m, h.data(), int(rows), BEST, 0, id.data(), score.data()), zd_error());
+    need(!zd_select(m, h.data(), int(rows), BEST, ZD_AHEAD, id.data(), score.data()), zd_error());
     const double each = (now() - start) / double(on.size());
     step = step > 0 ? step + .1 * (each - step) : each;
     row = 0;
     for (const auto& [s, count] : on) {
+        int64_t last = s->tokens.back();
         for (int i = 0; i < count; i++) {
-            const uint32_t* const token = &id[(row + size_t(i)) * BEST];
-            const float* const v = &score[(row + size_t(i)) * BEST];
+            uint32_t* const token = &id[(row + size_t(i)) * BEST];
+            float* const v = &score[(row + size_t(i)) * BEST];
+            if (m->flare->chained()) m->flare->follow(&h[(row + size_t(i)) * D], last, BEST, m->muse.cap, token, v);
             const int64_t t = choose(token, v, std::min(BEST, s->answer->o.top_k), s->answer->o, s->tokens.size() + size_t(i), FREE);
             if (m->text.special(t)) break;
             const double x = f.sure[i][0] + f.sure[i][1] * odds(share(token, v, t));
             s->idea.push_back({t, s->chance(i ? 3 : 1, 1 / (1 + std::exp(-x)))});
+            last = t;
         }
         row += size_t(count);
     }
@@ -1093,23 +1098,41 @@ int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const
     const Answer& a = *s.answer;
     const int k = a.o.temperature <= 0 ? 1 : a.o.top_k;
     const Plain& plain = a.o.plain;
-    if (!plain.pictures && !plain.letters) return choose(id, score, k, a.o, s.tokens.size());
+    const bool words = !plain.words.empty() && !a.musing && k > 1, steady = plain.steady > 0 && k > 1;
+    if (!plain.pictures && !plain.letters && !words && !steady) return choose(id, score, k, a.o, s.tokens.size());
+    const std::string_view said = std::string_view(a.text).substr(std::min(a.spoken, a.text.size()));
     uint32_t good[MOST];
     float best[MOST];
     std::string text;
     int n = 0;
+    const Plain::Sort last = Plain::sort(a.text.empty() ? plain.past : a.text, true);
     const auto sift = [&](const uint32_t* v, const float* w, int count) {
-        std::bitset<MOST> odd;
-        if (plain.letters && k > 1) { // as sure as this: more than half of all chances
-            double all = 0, some = 0;
+        std::bitset<MOST> odd, strange, slip;
+        if (steady) {
+            Plain::Sort top = Plain::NONE;
             for (int i = 0; i < std::min(count, k); i++) {
-                const double p = std::exp(double(w[i]) - double(w[0]));
                 text.clear();
                 m->text.decode(v[i], text);
-                all += p;
-                if ((odd[size_t(i)] = plain.strange(text))) some += p;
+                const Plain::Sort x = Plain::sort(text, false);
+                if (!i) top = x;
+                odd[size_t(i)] = double(w[i]) - double(w[0]) < std::log(plain.steady) && Plain::within(last, top, x);
             }
-            if (some > .5 * all) odd.reset();
+        }
+        if ((plain.letters || words) && k > 1) {
+            double all = 0, some = 0;
+            const auto chance = [&](int i) { return std::exp(double(w[i]) - double(w[0])); };
+            for (int i = 0; i < std::min(count, k); i++) {
+                text.clear();
+                m->text.decode(v[i], text);
+                all += chance(i);
+                if ((strange[size_t(i)] = plain.letters && plain.strange(text)))
+                    some += chance(i);
+                else
+                    slip[size_t(i)] = words && plain.slips(said, text);
+            }
+            if (some <= .5 * all) odd |= strange; // else it is sure of them: more than half of all chances
+            for (int i = 0; i < std::min(count, k); i++)
+                if (slip[size_t(i)] && chance(i) < .8 * all) odd[size_t(i)] = true; // a word of another language needs nearly all of them
         }
         for (int i = n = 0; i < count && n < k; i++) {
             if (odd[size_t(i)]) continue;

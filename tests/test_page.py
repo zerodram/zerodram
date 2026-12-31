@@ -170,6 +170,65 @@ WRITTEN = r'''
   console.log(JSON.stringify(out));
 })();
 '''
+# A long document: the stand-in makes the plan it is given, and writes every chapter in ten pieces.
+CHAPTERS = r'''
+(async () => {
+  const {request, plans, change} = JSON.parse(require('fs').readFileSync(0)), out = {}, asked = [], pause = ms => new Promise(f => setTimeout(f, ms));
+  let running = 0, most = 0, plan = plans[0], broken = '', steps = [];
+  globalThis.paint = n => steps.push(n.text);
+  globalThis.fetch = async (path, o) => {
+    const b = JSON.parse(o.body), last = b.messages.at(-1), note = b.messages.findLast(m => m.role === 'user').content, name = /Write only the chapter "([^"]*)" now/.exec(note)?.[1];
+    asked.push({name, note, count: b.messages.length, had: last.role === 'assistant' ? last.content : '', most: b.max_tokens, effort: b.reasoning_effort, seed: b.seed, beside: running});
+    const text = name ? Array.from({length: 10}, (_, i) => i ? ` ${name} ${i}.` : `## ${name}\n\nIt begins.`).slice(last.role === 'assistant' ? 5 : 0) : [plan];
+    most = Math.max(most, ++running);
+    return new Response(new ReadableStream({async start(c) {
+      try {
+        for (const x of text) {
+          await pause(name ? 3 : 0);
+          o.signal.throwIfAborted();
+          if (broken && name === broken) throw new Error('the engine has ended');
+          c.enqueue(`data: ${JSON.stringify({choices: [{delta: {content: x}}]})}\n\n`);
+        }
+        c.enqueue(`data: ${JSON.stringify({choices: [{delta: {}, finish_reason: 'stop'}]})}\n\ndata: ${JSON.stringify({choices: [], usage: {completion_tokens: text.length, total_tokens: 100 + text.length}, zerodram: {first_ms: 7}})}\n\ndata: [DONE]\n\n`);
+        c.close();
+      } catch (e) {
+        c.error(e);
+      } finally {
+        running--;
+      }
+    }}).pipeThrough(new TextEncoderStream()));
+  };
+  await new Response('').text(); // node loads this part now
+  engine = {settings: {context: 65536, sessions: 8}, model: {file: 'a', thoughts: 'choice'}};
+  const go = async (x, up, n = put(x, up.id, 'assistant'), end) => {
+    const stop = new AbortController(), me = {};
+    await pause(20); // until those that were stopped have ended
+    asked.length = steps.length = most = 0;
+    if (end) setTimeout(() => stop.abort(), end);
+    const result = await compiled(x, up, n, me, {temperature: .6, seed: 5}, stop.signal).catch(e => e.name + ': ' + e.message);
+    return {result, text: n.text, book: n.book, use: n.use, most, asked: asked.map(a => ({...a})), grows: steps.every((s, i) => !i || s.startsWith(steps[i - 1])), steps: steps.length};
+  };
+  const x = fresh(), up = put(x, 0, 'user', question(x, 0, request, [])), n = put(x, up.id, 'assistant');
+  out.long = up.long;
+  out.whole = await go(x, up, n);
+  plan = plans[1];
+  const other = put(x, n.id, 'user', question(x, n.id, change, []));
+  out.again = [other.long, await go(x, other)];
+  plan = plans[0];
+  const y = fresh(), task = put(y, 0, 'user', question(y, 0, request, [])), half = put(y, task.id, 'assistant');
+  out.halted = await go(y, task, half, 25);
+  out.on = await go(y, task, half);
+  broken = 'Two';
+  out.broken = await go(y, task);
+  broken = '';
+  plan = 'I would rather not.';
+  out.none = await go(y, task);
+  const z = fresh(), tale = put(z, 0, 'user', question(z, 0, plans[2], []));
+  plan = plans[0];
+  out.tale = [tale.long, await go(z, tale)];
+  console.log(JSON.stringify(out));
+})();
+'''
 SIGHT = r'''
 (async () => {
   const {names, picture, note} = JSON.parse(require('fs').readFileSync(0)), calls = [], none = new AbortController().signal, x = fresh();
@@ -277,6 +336,15 @@ put(more, more.at, 'user', {text: 'go on'});
 const all = JSON.parse(require('fs').readFileSync(0));
 console.log(JSON.stringify([...all.map(s => plain(one(s))), plain(more), ...all.map(s => { const x = one(s); return latin(x, x.at); })]));
 '''
+AVOIDED = r'''
+const out = JSON.parse(require('fs').readFileSync(0)).map(([texts, more = {}]) => {
+  const x = fresh();
+  Object.assign(settings, {system: more.system || ''});
+  for (const s of texts) put(x, x.at, 'user', {text: s, ...(more.file && {files: [{name: 'a.txt', text: more.file}]}), ...(more.found && {found: {sources: []}})});
+  return avoided(x, x.at);
+});
+console.log(JSON.stringify(out));
+'''
 CASES = [
     # text
     ('Hi **you**, *me* and `a <b>`.', 'p(Hi strong(you), em(me) and code(a <b>).)'),
@@ -377,7 +445,9 @@ class Page(unittest.TestCase):
         """The functions of the page that need no browser, then end. talks: with those for conversations, and 'writing': with what happens while
         somebody writes."""
         script, around = re.search('<script>(.*)</script>', page(), re.S)[1], AROUND if talks else BEGIN
-        last = script.index('// While somebody writes') if talks else script.index('// ---', script.index('function extracts('))
+        last = script.index('async function answer(') if talks == 'chapters' else script.index('// While somebody writes') if talks else script.index('// ---', script.index('function extracts('))
+        if talks == 'chapters':
+            around = around.replace('[foresee, awake, folded] = Array(3)', '[awake, folded, tell] = Array(3)').replace('let early = null;', '')
         if talks == 'writing':
             around = around.replace('[foresee, awake, folded] = Array(3)', '[awake, folded, tell, size, buttons, send] = Array(6)').replace('let early = null;', 'const box = {value: ""}, shopping = () => false; document.getElementById = () => box;')
             key = script.index("$('text').oninput = ")
@@ -397,6 +467,21 @@ class Page(unittest.TestCase):
         wanted = ['Write five emojis for a birthday', 'Aggiungi qualche faccina', 'Non ti capisco. Usa le emoji!', 'What does this emoji mean?']
         self.assertEqual(self.run_script(SOBER, without + wanted, True), [True] * len(without) + [False] * len(wanted) + [True] * (1 + len(without + wanted)))
         self.assertEqual(self.run_script(SOBER, ['How do I say hello in Japanese?', 'Come si scrive ciao in cinese?', 'Traduci questo'], True)[-3:], [False] * 3)  # letters of other scripts
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_words_of_another_language(self):
+        """English words are held back where somebody has written another language, and nobody speaks of English or has written some."""
+        italian, others = 'Racconta la storia di Roma per una scuola', ['Erzähle mir die Geschichte der Stadt', 'Cuéntame la historia de España para una clase', 'Raconte la vie des abeilles et les fleurs', 'Conte a história do Brasil para uma escola']
+        free = [['Tell me the story of Rome'], ['Write a poem'], ['ok'], [italian + ' in inglese'], ['Traduci questa frase per me'], [italian, 'Who was the king of Rome?'], [italian + ': The fall of Rome']]
+        held = [[italian], [italian, 'ora più lungo'], [italian + ' con many esempi']]
+        more = [[[italian], dict(system='Answer in English')], [[italian], dict(file='The whale is the largest of all animals, and it lives with others.')], [[italian], dict(found=True)], [[italian], dict(file='La balena è il più grande animale.')]]
+        out = self.run_script(AVOIDED, [[x] for x in free + held + [[s] for s in others]] + more, True)
+        self.assertEqual(out[:len(free)], [[]] * len(free))
+        first, again, less, de, es, fr, pt, *rest = out[len(free):]
+        self.assertGreater(len(first), 150)
+        self.assertEqual([again, sorted(set(first) - set(less)), rest], [first, ['many'], [[], [], [], first]])
+        self.assertEqual([sorted(set(first) - set(x)) for x in (de, es, fr, pt)], [['after', 'her', 'most', 'not', 'such', 'these'], [], [], []])
+        self.assertFalse({'come', 'me', 'so', 'no', 'in', 'a', 'i', 'e', 'per', 'on', 'son', 'as', 'or', 'die', 'also', 'war', 'for', 'he', 'can', 'must', 'the', 'and', 'of', 'like', 'one', 'under', 'made', 'was', 'will', 'has', 'some'} & set(first))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_long_files(self):
@@ -726,6 +811,88 @@ class Page(unittest.TestCase):
         for m in out['sent'][:-1]:
             self.assertRegex(m['text'], r'[>};]\n$')
         self.assertNotIn('images.example.com', out['whole'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_manner(self):
+        """What a model is told about its writing, in the language of the first message, and before it what the user wants."""
+        first = {'Perch\u00e9 il cielo \u00e8 blu?': 'it', 'Why is the sky blue?': 'en', 'Warum ist der Himmel blau?': 'de', 'Pourquoi le ciel est bleu ?': 'fr', '\u00bfPor qu\u00e9 el cielo es azul?': 'es', 'Por que o c\u00e9u n\u00e3o \u00e9 verde?': 'pt', 'ok': 'en', 'Come stai?': 'it', 'Wie geht es dir?': 'de',
+                 'Comment vas-tu ?': 'fr', '\u00bfC\u00f3mo est\u00e1s?': 'es', 'Tell me a story': 'en', 'Quanto fa 12 per 8?': 'it', 'Spiegami i buchi neri': 'it', 'fammi una tabella': 'it', 'Fais une liste de villes': 'fr', 'Escreva um poema': 'pt'}
+        script = """
+          engine = {settings: {context: 32768}, model: {file: 'a', weights: 3.5e10}};
+          const out = {}, system = (x, up, draft) => history(x, up, draft).filter(m => m.role === 'system').map(m => m.content);
+          out.first = JSON.parse(require('fs').readFileSync(0)).map(s => { const x = fresh(), up = put(x, 0, 'user', {text: s}); return [system(x, up.id), system(fresh(), 0, s), MANNER]; });
+          const x = fresh(), one = put(x, 0, 'user', {text: 'Come stai?'}), two = put(x, one.id, 'assistant', {text: 'Bene'}), three = put(x, two.id, 'user', {text: 'And what is the time in the city?'});
+          out.stays = system(x, three.id);
+          settings.system = 'Parla come Dante.';
+          out.own = system(x, three.id);
+          settings.manner = false;
+          out.off = system(x, three.id);
+          settings.system = ' ';
+          out.none = system(x, three.id);
+          settings.manner = true;
+          engine.model.weights = 1.3e8;
+          out.small = system(x, three.id);
+          console.log(JSON.stringify(out));"""
+        out = self.run_script(script, [*first], True)
+        for (text, lang), (said, ahead, manner) in zip(first.items(), out['first']):
+            with self.subTest(text):
+                self.assertEqual((said, ahead), ([manner[lang]],) * 2)  # what is read while somebody writes stays right
+        self.assertEqual(sorted(manner), sorted({*first.values()}))
+        self.assertEqual((out['stays'], out['off'], out['none'], out['small']), ([manner['it']], ['Parla come Dante.'], [], []))
+        self.assertTrue(out['own'][0].startswith(manner['it']) and out['own'][0].endswith(':\n\nParla come Dante.'))
+        self.assertTrue(all(600 < len(s) < 1400 for s in manner.values()))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_long_documents(self):
+        """What asks for one, and how long it gets."""
+        sizes = {'Scrivi un documento di 10 pagine sulla fotosintesi': (4000, 5), 'fammi un libro sulla storia di Roma': (8000, 11), 'write a 3,000 words article about whales': (3000, 4), 'Genera un documento sulla seconda guerra mondiale con 12 capitoli': (8400, 12),
+                 'Prepara una dispensa di biologia': (4500, 6), 'crea un documento molto dettagliato e discorsivo sulla cellula': (4500, 6), 'Scrivi un vero e proprio libro di testo sulla chimica': (8000, 11), 'Make a PDF of twenty pages about bees': (8000, 11),
+                 'puoi scrivermi un manuale di giardinaggio?': (8000, 11), 'scrivi un romanzo di cinque capitoli': (3500, 5), 'Write a book': (8000, 11)}
+        usual = ['Scrivi un documento sulla fotosintesi', 'Scrivi un breve documento sui libri', 'Consigliami un libro', 'fammi un riassunto del libro Cuore', 'Crea una presentazione di 20 pagine', 'Quante pagine ha un libro?', 'Scrivi un documento di 2 pagine', 'dammi un libro da leggere',
+                 'Come si scrive un libro?', 'Scrivi 200 parole sul mare', 'What is a book?', 'Preparami un foglio Excel completo e dettagliato', 'Ho letto un libro di 300 pagine', 'crea una tabella con 12 capitoli di spesa', 'Fai un libro in 3 righe', 'Riassumi il manuale']
+        script = """
+          engine = {settings: {context: 32768}, model: {file: 'a'}};
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => question(fresh(), 0, s, [])).map(q => [q.long && [q.long.words, q.long.chapters], !!q.long?.tale, q.make || null])));"""
+        found = self.run_script(script, [*sizes, *usual], True)
+        for text, (long, tale, make) in zip([*sizes, *usual], found):
+            with self.subTest(text):
+                self.assertEqual(tuple(long or ()), sizes.get(text, ()))
+                self.assertEqual(tale, 'romanzo' in text)
+        self.assertEqual([make for _, _, make in found][:len(sizes)], ['docx', 'docx', None, 'docx', 'docx', 'docx', 'docx', 'pdf', 'docx', None, 'docx'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_chapters_at_the_same_time(self):
+        """First a plan, then four chapters at once, and one after the other in a story. What can be read only grows."""
+        names = ['One', 'Two', 'Three', 'Four', 'Five', 'Six']
+        plans = ['# A Book | about it\n\n' + '\n'.join(f'{i + 1}. **{x}** | tells {x}' for i, x in enumerate(names)), 'Title: Another Book\nOne | same\nTwo | same\nNew | what is new\n| Six | "same" |', 'Scrivi un romanzo di sei capitoli']
+        text = lambda x: f'## {x}\n\nIt begins.' + ''.join(f' {x} {i}.' for i in range(1, 10))
+        out = self.run_script(CHAPTERS, dict(request='Scrivi un libro in sei capitoli sul mare', plans=plans, change='Aggiungi un capitolo sulle novità, in tutto 5000 parole'), 'chapters')
+        whole, asked = out['whole'], out['whole']['asked']
+        self.assertIs(whole['result'], True, whole)
+        self.assertEqual(out['long'], {'words': 4200, 'chapters': 6, 'fixed': True})
+        self.assertEqual(whole['text'], '# A Book\n\n' + '\n\n'.join(map(text, names)))
+        self.assertEqual((whole['result'], whole['most'], whole['grows'], whole.get('book')), (True, 4, True, None))
+        self.assertEqual([a.get('name') for a in asked], [None, *names])
+        self.assertEqual([a['beside'] for a in asked[:5]], [0, 0, 1, 2, 3])
+        self.assertIn('then 6 chapters', asked[0]['note'])
+        first = asked[1]['note'].index('Write only the chapter')
+        self.assertTrue(all(a['note'].startswith(asked[1]['note'][:first]) and a['count'] == 1 for a in asked[1:]))  # so the engine reads that once
+        self.assertEqual([('opens' in a['note'][first:], 'closes' in a['note'][first:]) for a in asked[1:]], [(True, False)] + [(False, False)] * 4 + [(False, True)])
+        self.assertEqual(({a['effort'] for a in asked}, len({a['seed'] for a in asked})), ({'none'}, 7))
+        self.assertEqual((whole['use']['completion_tokens'], whole['use']['total_tokens'], whole['use']['first_ms']), (61, 110, 7))
+        long, again = out['again']
+        self.assertEqual((long['again'], long['words']), (True, 5000))
+        self.assertEqual(([a.get('name') for a in again['asked']], again['text']), ([None, 'New'], '# Another Book\n\n' + '\n\n'.join(map(text, ['One', 'Two', 'New', 'Six']))))  # the others stay as they are
+        self.assertEqual([a['count'] for a in again['asked']], [3, 3])  # with the document as it was
+        halted, on = out['halted'], out['on']
+        self.assertTrue(halted['result'].startswith('AbortError'), halted['result'])
+        self.assertTrue(whole['text'].startswith(halted['text']) and 'done' in str(halted['book']) or halted['text'] == '# A Book', halted['text'])
+        self.assertEqual((on['result'], on['text'].count('## '), on['text'].split('\n')[0]), (True, 6, '# A Book'))
+        self.assertTrue(all(a.get('name') for a in on['asked']))  # there is a plan already
+        self.assertEqual((out['broken']['result'], len(out['broken']['book']['parts'])), ('Error: the engine has ended', 6))
+        self.assertEqual((out['none']['result'], out['none']['text'], out['none'].get('book')), (False, '', None))
+        long, tale = out['tale']
+        self.assertEqual((long['tale'], tale['most'], [a['count'] for a in tale['asked']]), (True, 1, [1, 1, 3, 5, 7, 9, 11]))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_formulas_of_a_table(self):

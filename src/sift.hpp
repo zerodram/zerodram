@@ -27,31 +27,35 @@ struct Rows {
     const uint8_t* model; // the digest of the model
 };
 
-// The whole file, see SieveFile, or nothing if `stop` was set. states: [count][dim], at least 256 of them. The result does not depend on the threads.
-std::vector<uint8_t> sift(const Rows&, const float* states, int count, int threads, const std::atomic<bool>& stop);
+// The whole file, see SieveFile, or nothing if `stop` was set. states: [count][dim], at least 256 of them. ahead: some are those of a network, see
+// SieveFile. The result does not depend on the threads.
+std::vector<uint8_t> sift(const Rows&, const float* states, int count, bool ahead, int threads, const std::atomic<bool>& stop);
 
 class Apprentice {
 public:
     static constexpr int STATES = 1024;
 
-    // file: where the copy goes. The model must stay until this is destroyed.
+    // file: where the copy goes. The model must stay until this is destroyed. If a network guesses several words for it, half of the states are those
+    // of the network. Their large numbers are in other places, so a copy that was made without them would miss most of its words.
     Apprentice(zd_model& model, std::string file);
     ~Apprentice();
     Apprentice(const Apprentice&) = delete;
     Apprentice& operator=(const Apprentice&) = delete;
 
-    // States of words that the model writes [rows][dim]. True: there is nothing more to do, and take() has what was made, or null if that has failed.
-    // Called under the lease of a pass, as the experts lend the memory that the work needs.
-    bool add(const float* x, int rows);
+    // States of words that the model writes [rows][dim]. ahead: of those that the network guesses. True: there is nothing more to do, and take() has what
+    // was made, or null if that has failed. Called under the lease of a pass, as the experts lend the memory that the work needs.
+    bool add(const float* x, int rows, bool ahead);
     std::shared_ptr<const Sieve> take();
+
+    const std::string file;
 
 private:
     void work();
 
     zd_model& m;
-    const std::string file;
+    const bool both;
     std::vector<uint16_t> seen; // half precision [count][dim]
-    int count = 0;
+    int count = 0, kind[2] = {}; // kind: how many are the model's own, and the network's
     size_t lent = 0; // by the experts
     std::shared_ptr<const Sieve> made; // before `over`
     std::atomic<bool> stop{false}, over{false};

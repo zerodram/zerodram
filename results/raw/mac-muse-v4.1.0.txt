@@ -1,0 +1,20 @@
+Muse Glimmer 1.5 30B (muse-glimmer-30b.zdram, 8.7 GB, and muse-glimmer-30b.scout, 1.5 GB) on the MacBook Air (M4, 16 GB, no fan, macOS 27.3).
+
+December 30, the engine of 4.1 as it was then: both files held in memory by a small helper program (mlock), then `zerodram run --max-tokens 260 --json`,
+one question at a time. Statistics of the four answers, without their texts:
+{"state": "stop", "prompt_tokens": 162, "tokens": 233, "passes": 219, "guessed": 51, "right": 14, "drafted": 22, "drafted_right": 7, "first_ms": 2204.2, "tokens_per_second": 7.67, "process_bytes": 1539032736, "process_peak": 1592379088, "experts": 0, "experts_read": 0, "gpu_bytes": 0, "experts_copied": 0}
+{"state": "stop", "prompt_tokens": 165, "tokens": 138, "passes": 132, "guessed": 19, "right": 6, "drafted": 11, "drafted_right": 2, "first_ms": 2371.8, "tokens_per_second": 7.42, "process_bytes": 1536902816, "process_peak": 1591543480, "experts": 0, "experts_read": 0, "gpu_bytes": 0, "experts_copied": 0}
+{"state": "length", "prompt_tokens": 163, "tokens": 260, "passes": 245, "guessed": 44, "right": 15, "drafted": 14, "drafted_right": 6, "first_ms": 2436.7, "tokens_per_second": 6.77, "process_bytes": 1546389152, "process_peak": 1592772256, "experts": 0, "experts_read": 0, "gpu_bytes": 0, "experts_copied": 0}
+{"state": "stop", "prompt_tokens": 162, "tokens": 233, "passes": 220, "guessed": 50, "right": 13, "drafted": 22, "drafted_right": 7, "first_ms": 2209.1, "tokens_per_second": 7.37, "process_bytes": 1555023544, "process_peak": 1590658720, "experts": 0, "experts_read": 0, "gpu_bytes": 0, "experts_copied": 0}
+
+December 31, the engine of 4.1 (four1, e5db75b), without the helper. A browser, the app of Claude and a virtual machine were open and used about 6 GB.
+The engine held only what the other programs could spare (about 4.5 to 5 GB). macOS refused to hold the whole model file for the helper (mlock: Resource
+temporarily unavailable). `zerodram run --max-tokens 20` and `--max-tokens 40` with "Perché il cielo è blu?", the first while the test suites ran:
+{"state": "length", "prompt_tokens": 150, "tokens": 20, "passes": 16, "guessed": 10, "right": 4, "drafted": 8, "drafted_right": 3, "first_ms": 6166.8, "tokens_per_second": 0.19, "process_bytes": 1540720360, "process_peak": 1584891552, "experts": 0, "experts_read": 0, "gpu_bytes": 0, "experts_copied": 0}
+{"state": "length", "prompt_tokens": 150, "tokens": 40, "passes": 35, "guessed": 13, "right": 5, "drafted": 8, "drafted_right": 3, "first_ms": 8725.8, "tokens_per_second": 0.3, "process_bytes": 1542080208, "process_peak": 1584137864, "experts": 0, "experts_read": 0, "gpu_bytes": 0, "experts_copied": 0}
+
+The same day, a server with the instruction of the chat for Italian, min_p 0.1 and steady 0.5 ("app"), and without both, as the exams on Kaggle asked
+("old"): "Chi ha scritto I promessi sposi, e di che cosa parla? Quattro righe.", seed 5, up to 250 tokens. On Kaggle, with an older engine, an answer
+to this question repeated one line 20 times. Here no line came twice; the names of the story were wrong in the longer answer.
+{"way": "app", "question": 2, "seed": 5, "tokens": 33, "seconds": 43.8, "finish": "stop", "repeats": 1, "leak": false, "head": "I *Promessi sposi* è un romanzo di Alessandro Manzoni, pubblicato in due edizioni, del 1827 e del 1842."}
+{"way": "old", "question": 2, "seed": 5, "tokens": 162, "seconds": 103.5, "finish": "stop", "repeats": 1, "leak": false, "head": "**Alessandro Manzoni** ha scritto *I promessi sposi* (1827).\n\nÈ il romanzo storico che racconta la storia d'amore tra Re"}

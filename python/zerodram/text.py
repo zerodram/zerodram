@@ -51,6 +51,7 @@ DEEPSEEK = (r'\p{N}{1,3}', '[\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff]+',
 QWEN = (r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|"
         r"\s+(?!\S)|\s+")
 QWEN4 = QWEN.replace(r'?\p{L}+', r'?[\p{L}\p{M}]+').replace(r'[^\s\p{L}\p{N}]', r'[^\s\p{L}\p{M}\p{N}]')
+DIGITS = r'\p{N}{1,3}', QWEN.replace(r'|\p{N}|', r'|\p{N}+|')  # MiniCPM 5: the second one for what lies between the digits
 CAPITALS, OTHERS, SHORT = r'[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]', r'[\p{Ll}\p{Lm}\p{Lo}\p{M}]', r"(?i:'s|'t|'re|'ve|'m|'ll|'d)?"
 OPENAI = (rf'[^\r\n\p{{L}}\p{{N}}]?{CAPITALS}*{OTHERS}+{SHORT}|[^\r\n\p{{L}}\p{{N}}]?{CAPITALS}+{OTHERS}*{SHORT}|\p{{N}}{{1,3}}|'
           r' ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+')
@@ -62,7 +63,7 @@ def named(tokens, merges, names, start=0, end=0, system='', frames=(), rules=1, 
     messages of a chat like that of Qwen. system: the message in front of a chat without one. frames, for other chats: the
     nine or ten texts that src/text.hpp describes. rules: how a text is split, 1: like Qwen, 2: like DeepSeek, 3: like Qwen 4, where
     a merge can use later tokens, and None instead of a merge is a token for one whole word, 4: like gpt-oss, also with others:
-    more pairs of strings that make a token."""
+    more pairs of strings that make a token, 5: like MiniCPM 5."""
     byte, number = characters(), {t: i for i, t in enumerate(tokens)}
     singles = len(tokens) - len(merges)
     words = [t for t, m in zip(tokens[singles:], merges) if m is None]
@@ -109,6 +110,23 @@ def harmony(low='low', high='medium'):
             '<|end|>', answer, '<|start|>assistant<|channel|>analysis<|message|>', first % high)
 
 
+def glimmer(low=8, high=32):
+    """The texts around the messages of Muse Glimmer, which say who shall read them. Its template also tells the date, which is left out
+    here, and puts what the system says into the first message, if there is only one of them. low, high: the numbers for how much it
+    thinks when it shall answer at once, and otherwise. The template knows 8, 32, 256 and 512."""
+    first = ('<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence '
+             'Labs\n\nKnowledge cutoff: 2026-02-28.\n\nReasoning strength: %d.\n\nUse the appropriate recipient for each message:\n\n'
+             '- "self": private reasoning and tool planning.\n'
+             '- "commentary": user-visible intermediate updates while the assistant will continue working, including messages sent to the '
+             'user before or between tool calls.\n'
+             '- "user": messages that end the assistant turn, such as a completed response or clarification question that waits for the '
+             'user\'s reply; do not use for pre-tool updates or partial responses.\n\n'
+             '# Valid recipients: "self", "commentary", "user".<|eot|>')
+    answer = '<|start|>assistant to=user<|message|>'
+    return (first % low, '<|start|>system<|message|>', '<|eot|>', '<|start|>user<|message|>', '<|eot|>', answer, '<|eot|>', answer,
+            '<|start|>assistant to=self<|message|>', first % high)
+
+
 def halves(rank):
     """How tokens come together for tiktoken, where every pair of tokens whose bytes are a token can become it, the smallest number
     first, and a word that is a token stays whole. rank: number of the bytes of every token. Returns one pair of numbers for every
@@ -132,7 +150,7 @@ def halves(rank):
 
 
 def from_openai(path):
-    """tokenizer.json of gpt-oss."""
+    """tokenizer.json of gpt-oss, or of Muse Glimmer, which cuts texts in the same way."""
     data = json.loads(Path(path).read_text())
     model, steps = data['model'], data['pre_tokenizer'].get('pretokenizers', [])
     need(model['type'] == 'BPE' and not data.get('normalizer') and model.get('ignore_merges') and len(steps) == 2 and
@@ -148,7 +166,8 @@ def from_openai(path):
     singles = sum(len(t) == 1 for t in tokens)
     merges = [tuple(tokens[i] for i in pairs[t]) if t in pairs else None for t in range(singles, len(tokens))]
     names = [(i, *names.get(i, (f'<|reserved_{i}|>', True))) for i in range(min(names), max(names) + 1)]
-    return named(tokens, merges, names, frames=harmony(), rules=4, others=[(tokens[a], tokens[b]) for a, b in others])
+    frames = harmony() if '<|channel|>' in {name for _, name, _ in names} else glimmer()
+    return named(tokens, merges, names, frames=frames, rules=4, others=[(tokens[a], tokens[b]) for a, b in others])
 
 
 def around(template, names):
@@ -234,6 +253,30 @@ def from_deepseek(path):
     texts = {i: s for i, s, _ in names}
     return named([s for _, s in plain], merges, [(int(new[i]), s, special) for i, s, special in names],
                  frames=deepseek(texts[0], texts[1]), rules=2), new
+
+
+def from_minicpm(path, config=None):
+    """tokenizer.json and tokenizer_config.json of MiniCPM 5: the section for the file, and the new number of every token. The
+    names come last there, in the original some are the first ones."""
+    path = Path(path)
+    data, config = json.loads(path.read_text()), json.loads(Path(config or path.with_name('tokenizer_config.json')).read_text())
+    model, steps = data['model'], data['pre_tokenizer'].get('pretokenizers', [])
+    need(model['type'] == 'BPE' and not data.get('normalizer') and not model.get('ignore_merges') and len(steps) == 3 and
+         [s.get('pattern') for s in steps[:2]] == [{'Regex': x} for x in DIGITS] and steps[2]['type'] == 'ByteLevel' and
+         not steps[2]['add_prefix_space'], 'expected the patterns of MiniCPM 5')
+    names = sorted((a['id'], a['content'], a['special']) for a in data['added_tokens'])
+    known = {i for i, *_ in names}
+    plain = sorted((i, s) for s, i in model['vocab'].items() if i not in known)
+    order = [i for i, _ in plain] + [i for i, *_ in names]
+    new = np.empty(len(order), '<i8')
+    need(sorted(order) == list(range(len(new))), 'tokens without a number')
+    new[order] = np.arange(len(new))
+    merges = [tuple(x) if isinstance(x, list) else tuple(x.split(' ')) for x in model['merges']]
+    template = config.get('chat_template') or path.with_name('chat_template.jinja').read_text()
+    texts, system = around(template, {k: x if isinstance(x, str) else x['content'] for k, x in config.items()
+                                      if k.endswith('_token') and isinstance(x, (str, dict))})
+    return named([s for _, s in plain], merges, [(int(new[i]), s, special) for i, s, special in names], system=system, frames=texts,
+                 rules=5), new
 
 
 def from_json(path, config=None):

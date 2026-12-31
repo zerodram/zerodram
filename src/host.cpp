@@ -67,6 +67,14 @@ void forget(const std::string& path) {
 std::mutex watch;
 std::string visitor; // the GGUF file that was open last
 #endif
+
+// Does every token need all of its weights?
+bool dense(const std::string& path) {
+    if (Guest::named(path)) return Guest::dense(path);
+    Header h{};
+    std::ifstream f(path, std::ios::binary);
+    return f.read(reinterpret_cast<char*>(&h), sizeof h) && (h.kind < 2 || (h.kind == 2 && !h.experts));
+}
 } // namespace
 
 std::string base_of(const std::string& model) { return Thin::known(model.c_str()) ? Thin::base(model.c_str()) : model; }
@@ -114,8 +122,9 @@ Host::Host(const Settings& s, int talks) : settings(s) {
     const std::string scout = other(a.scout && a.draft.empty(), ".scout"), sieve = other(a.sieve, ".sieve");
     int64_t own = scout.empty() ? 0 : whole_file(scout);
     int64_t rough = sieve.empty() ? 0 : whole_file(sieve);
-    if (const int64_t half = installed() / 2; !a.memory && half && file_size(base) + own + rough > half && (a.gpu < 0 || !travels(base)) &&
-                                              !(Guest::named(base) && Guest::dense(base))) {
+    // Without experts, a limit below the size of the file means that every token waits for the disk. So these models have to be larger to get one.
+    const int64_t half = installed() / 2, most = dense(base) ? installed() / 10 * 7 : half;
+    if (!a.memory && half && file_size(base) + own + rough > most && (a.gpu < 0 || !travels(base)) && !(Guest::named(base) && Guest::dense(base))) {
         a.memory = half;
         a.ram |= !Cipher::usable();
         chosen = true;

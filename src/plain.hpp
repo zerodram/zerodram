@@ -3,6 +3,7 @@
 #pragma once
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,6 +14,71 @@ public:
     bool pictures = false; // emojis are left out
     bool letters = false;  // letters of a script that is new in the conversation, too, if the model is not sure of them. Models that
                            // know many languages sometimes draw one of them in the middle of a sentence
+
+    std::vector<std::string> words; // sorted, small letters: words of another language. Models that know many languages sometimes go on in one of
+                                    // them in the middle of a sentence. In plain sentences they come only if the model is nearly certain
+    std::string past;               // what the answer goes on with, if it does
+
+    double steady = 0; // inside of words and numbers another piece than the best one needs so much of its chance. What is rarer there is no other
+                       // thought, but a mistake in spelling or a wrong year
+    enum Sort { NONE, LETTER, DIGIT };
+
+    // What this text ends with, or begins with. Letters are those of scripts with spaces between the words.
+    static Sort sort(std::string_view s, bool end) {
+        size_t i = 0;
+        if (s.empty()) return NONE;
+        if (end)
+            for (i = s.size() - 1; i && s.size() - i < 4 && (uint8_t(s[i]) & 0xC0) == 0x80;) i--;
+        const uint8_t c = uint8_t(s[i]);
+        if (c < 0x80) return (c | 32) >= 'a' && (c | 32) <= 'z' ? LETTER : c >= '0' && c <= '9' ? DIGIT : NONE;
+        if (i + length(char(c)) > s.size()) return c >= 0xC3 && c < 0xE0 ? LETTER : NONE; // only its beginning
+        const uint32_t x = code(s.substr(i, length(char(c))));
+        return x >= 0xC0 && x < 0x900 && x != 0xD7 && x != 0xF7 ? LETTER : NONE;
+    }
+
+    // Would `best` or `next` go on with a word or a number that has begun? A number may also begin here.
+    static bool within(Sort last, Sort best, Sort next) { return best == DIGIT || (last != NONE && (best == last || next == last)); }
+
+    // Would `next` be one of these words after `before`? Programs, names, quotations and titles may have them, and so does a text that is
+    // in this language.
+    bool slips(std::string_view before, std::string_view next) const {
+        const bool space = next.starts_with(' ');
+        const std::string_view near = before.empty() ? past : before;
+        if (next.size() < 3 || (!space && !near.empty() && !std::strchr(" \n", near.back()))) return false;
+        std::string word(next.substr(space));
+        const bool capital = word[0] >= 'A' && word[0] <= 'Z';
+        if (capital) word[0] = char(word[0] + 32);
+        if (!listed(word)) return false;
+        const auto count = [](std::string_view text, std::string_view x) {
+            size_t n = 0;
+            for (size_t i = 0; (i = text.find(x, i)) != text.npos; i += x.size()) n++;
+            return n;
+        };
+        if ((count(past, "```") + count(before, "```")) % 2) return false;
+        // The end of the text, from the beginning of a line on.
+        std::string end(before.substr(before.size() - std::min<size_t>(before.size(), 600)));
+        if (end.size() == before.size()) end.insert(0, past.substr(past.size() - std::min<size_t>(past.size(), 600)));
+        std::string_view line = std::string_view(end).substr(end.rfind('\n') + 1);
+        while (!line.empty() && std::strchr(" *-#", line[0]) && !line.starts_with("**")) line.remove_prefix(1); // of a list or a heading
+        if (count(line, "**") % 2 || count(line, "*") % 2 || count(line, "`") % 2 || count(line, "\"") % 2 || count(line, "(") > count(line, ")") ||
+            count(line, "\u201C") > count(line, "\u201D") || count(line, "\u201E") > count(line, "\u201C") || count(line, "\u00AB") > count(line, "\u00BB"))
+            return false;
+        // A capital letter in the middle of a sentence belongs to a name.
+        if (const size_t last = line.find_last_not_of(" *_"); capital && last != line.npos && !std::strchr(".!?:", line[last])) return false;
+        int found = 0; // of these words among the last 20
+        std::string one;
+        for (size_t i = end.size(), n = 0; i-- && n < 20;) {
+            const char c = end[i];
+            const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c & 0x80;
+            if (letter) one.push_back(c >= 'A' && c <= 'Z' ? char(c + 32) : c);
+            if ((letter && i) || one.empty()) continue;
+            std::reverse(one.begin(), one.end());
+            found += listed(one);
+            one.clear();
+            n++;
+        }
+        return found < 3;
+    }
 
     // A script that not everybody can read, 1 to 31, or 0: Latin and Greek letters, digits, signs. Chinese and Japanese are one.
     static int script(uint32_t c) {
@@ -84,6 +150,8 @@ public:
     }
 
 private:
+    bool listed(const std::string& word) const { return std::binary_search(words.begin(), words.end(), word); }
+
     static size_t length(char first) {
         const uint8_t c = uint8_t(first);
         return c < 0xC0 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;

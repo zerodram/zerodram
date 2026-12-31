@@ -6,6 +6,7 @@
 #include "history.hpp"
 #include <cstdlib>
 #include <limits>
+#include <utility>
 
 // The cache is a sequence of records for 32 positions of one layer. In compact files they have a fixed size, and
 // records of the same positions are neighbours. In exact files the size depends on the content (struct Exact), so every
@@ -42,6 +43,10 @@ struct zd_session {
     // then their keys and values.
     std::vector<int32_t> parent;
     zd::Map tried;
+    // Layers with a window never look back further, so their old records go, see trim(). gone: of which panels. mark: the place
+    // where a conversation most probably goes on another time, the beginning of its last answer. What is needed there stays.
+    std::vector<bool> gone;
+    int mark = 0, trimmed = 0; // trimmed: up to this panel
 
     // Do so many more tokens go through the layers as a whole, see sweep.hpp?
     bool whole(int tokens);
@@ -103,6 +108,14 @@ struct zd_session {
     const uint8_t* read(int l, int panel, size_t from, size_t bytes, uint8_t* room) const;
     void fetch(int l, int panel, size_t from, size_t bytes, uint8_t* to) const; // the same between passes
     void rewind(int n);                                                         // forget the positions from n on
+    // The longest beginning of the first `count` tokens after which this conversation can go on.
+    int left(int count) const;
+    // From which place on is this so for every place up to `count`?
+    int since(int count) const;
+    // Gives back what layers with a window do not need after `end` positions. from: only records of later positions.
+    void trim(int end, int from = 0);
+    // This beginning comes from a file that has records of all layers only from this panel on.
+    void miss(int panel);
     // Asks for room for the first records and returns how many of them have it. hold: they move there. Only while no
     // other pass runs.
     int claim(int panels);
@@ -112,7 +125,20 @@ struct zd_session {
     // An empty conversation gets the records of so many tokens, all layers of 32 of them at a time. Large and compact files.
     void begin(int tokens);
     void accept(int panel, const uint8_t* records);
+    static constexpr int SPAN = 4; // panels that a pass takes in one go, see Decoder::C
+
+    // The first panel that layers with a window look at after so many positions.
+    int low(int count) const { return std::max(0, count + 1 - m->h.window) / (SPAN * zd::R) * SPAN; }
+    bool windowed() const { return m->compact && m->lasting < m->segment && file < 0 && kv.p; }
+
 private:
+    // The pages that only the records of layers with a window use.
+    std::pair<uint8_t*, size_t> loose(int panel) const {
+        const uintptr_t q = uintptr_t(zd::PAGE), at = uintptr_t(kv.p) + size_t(panel) * m->segment, from = (at + m->lasting + q - 1) / q * q,
+                        to = (at + m->segment) / q * q;
+        return {reinterpret_cast<uint8_t*>(from), to > from ? to - from : 0};
+    }
+
     size_t pages(int panels) const {
         return (size_t(panels) * m->segment + size_t(zd::PAGE) - 1) / size_t(zd::PAGE) * size_t(zd::PAGE);
     }

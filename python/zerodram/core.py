@@ -37,10 +37,10 @@ class Lane(C.Structure):
 # p pointer, i int, l int64, f float, d double, s string, - nothing
 FUNCTIONS = dict(
     error='s', open='psiil', open_gpu='psiilil', close='-p', skip='ipf', prefer='ipf', rough='ipf', mode='ipi', info='ipp', tier='sp', names='ippp',
-    note='sp', stats='ipp', moved='lp', helped='lp', session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp',
+    note='sp', stats='ipp', moved='lp', helped='lp', gripped='lp', session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp',
     filed='lp', truncate='ipi', append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi',
     scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip', encode='lpslipl', decode='lpplpl',
-    chat='lpppipl', sieve='ips', study='ips', quick='ip', sift='ipspl', flare='ips', ahead='iplip', ease='ipl', eye='ips',
+    chat='lpppipl', sieve='ips', study='ips', quick='ip', sift='ipspl', flare='ips', ahead='iplip', follow='ipplipp', ease='ipl', eye='ips',
     see='ippiiippp', picture='ipiipp', seen='iplp', chat_parts='lpppppipl', unfold='ipiip', pack='lpiiiipppilppp', blocks='lppiipilpp',
     joints='lppiipilpp', tight='llliiplpl', lighten='llliffplpl', checksum='upl', press='-ll', others='-p', power='ii', warm='-df',
     strip='luplpip', round='-piipppip', settle='-piippfiiiipp')
@@ -149,15 +149,15 @@ class Model:
         s._opened(self.dll.zd_scout(file_name(path), self.h, flags, int(memory)))
         return s
 
-    def select(self, hidden, k=1, exact=True):
+    def select(self, hidden, k=1, exact=True, ahead=False):
         """The k best tokens and scores of each row, identical to scoring the whole vocabulary.
 
-        exact=False: quick scores for sampling."""
+        exact=False: quick scores for sampling. ahead: the states are those of `Session.ahead`, and not of the model itself."""
         x = np.ascontiguousarray(np.atleast_2d(hidden), 'f')
         if x.shape[1] != self.dim or not len(x):
             raise Error('invalid state')
         tokens, scores = np.empty((len(x), k), 'u4'), np.empty((len(x), k), 'f')
-        check(self.dll.zd_select(self.h, x.ctypes.data, len(x), k, exact, tokens.ctypes.data, scores.ctypes.data))
+        check(self.dll.zd_select(self.h, x.ctypes.data, len(x), k, 1 if exact else 2 * bool(ahead), tokens.ctypes.data, scores.ctypes.data))
         return tokens, scores
 
     def scores(self, hidden):
@@ -218,7 +218,13 @@ class Model:
         """A small file beside a model of kind 'large' that guesses several tokens at once, see `Session.ahead`."""
         check(self.dll.zd_flare(self.h, file_name(path)))
         with open(path, 'rb') as f:
-            self.states = int.from_bytes(f.read(44)[40:], 'little')
+            self.places, self.states = np.frombuffer(f.read(44)[36:], '<i4').tolist()  # places: the last word and those that it guesses
+
+    def follow(self, hidden, last, tokens, scores):
+        """The best tokens of a place, from `select`, in the order that they have after the token `last`. For files of `flare` with pairs."""
+        x, tokens, scores = np.ascontiguousarray(hidden, 'f').reshape(self.dim), np.array(tokens, 'u4').ravel(), np.array(scores, 'f').ravel()
+        check(self.dll.zd_follow(self.h, x.ctypes.data, int(last), len(tokens), tokens.ctypes.data, scores.ctypes.data))
+        return tokens, scores
 
     def sieve(self, path):
         """Finds likely words for sampling faster, `select` with exact=False, with the rough copy of the token table in this file."""
@@ -229,7 +235,8 @@ class Model:
         check(self.dll.zd_study(self.h, file_name(path)))
 
     def sift(self, path, states):
-        """Makes such a file from states of words that the model has written [count, dim]."""
+        """Makes such a file from states of words that the model has written [count, dim]. With a file of `flare` half of them should be those of
+        `Session.ahead`."""
         x = np.ascontiguousarray(states, 'f')
         if x.ndim != 2 or x.shape[1] != self.dim:
             raise ValueError('wrong states')
@@ -283,7 +290,7 @@ class Model:
         self.dll.zd_stats(self.h, a.ctypes.data)
         names = ('file', 'scratch', 'scratch_sets', 'selections', 'exact_scores', 'weights_held', 'disk_workspace',
                  'least', 'experts', 'experts_read', 'gpu', 'experts_copied')
-        return dict(zip(names, a.tolist()), moved=self.dll.zd_moved(self.h), neural=self.dll.zd_helped(self.h), quick=bool(self.dll.zd_quick(self.h)))
+        return dict(zip(names, a.tolist()), moved=self.dll.zd_moved(self.h), neural=self.dll.zd_helped(self.h), gripped=self.dll.zd_gripped(self.h), quick=bool(self.dll.zd_quick(self.h)))
 
     def close(self):
         if self.h:

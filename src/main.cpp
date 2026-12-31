@@ -83,7 +83,7 @@ MODEL             a weight file, or the name of a model that was downloaded with
 --brief           with shorter thoughts, for all models that think
 --thoughts N      after so many tokens of thoughts the answer begins (0: no limit)
 --no-emoji        only the emojis that you write yourself
---temperature X   0: always the best token (0.2)      --top-p X (0.9)   --top-k N (40)
+--temperature X   0: always the best token (0.2)      --top-p X (0.9)   --top-k N (40)   --min-p X (0)
 --seed N          same seed, same answer              --max-tokens N    --stop TEXT
 --raw             run: continue the text instead of answering
 --port N (8080)   --host ADDRESS (127.0.0.1)          --sessions N (8)  --cache MB (1024)
@@ -262,6 +262,8 @@ struct Arguments {
                 o.top_p = number(k, x, 0, 1);
             else if (k == "--top-k")
                 o.top_k = int(number(k, x, 0, 1024));
+            else if (k == "--min-p")
+                o.min_p = number(k, x, 0, 1);
             else if (k == "--seed") {
                 o.seed = uint64_t(number(k, x, 0, 9e15));
                 seeded = true;
