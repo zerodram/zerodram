@@ -230,7 +230,7 @@ can reach the server (`--host`), it opens none.
 
 Your name below the chats opens it. Every change counts at once.
 
-* **Profile and instructions.** Your picture: a click on the round face chooses one, or drop one on it; it is cut to a square of 192 pixels and stays on this computer. How the model shall call you, what you do, what else it shall know. How you want the answers: short or in depth, in simple words, step by step, without lists, formal or friendly, frank. And instructions in your own
+* **Profile and instructions.** Your picture: a click on the face chooses one, or drop one on it; it is cut to a square of 192 pixels and stays on this computer. How the model shall call you, what you do, what else it shall know. How you want the answers: short or in depth, in simple words, step by step, without lists, formal or friendly, frank. And instructions in your own
   words. The model gets all of it at the beginning of every chat, from the next question on, in those that are there already, too. *What the model gets* shows it word for word. A switch turns the profile off without deleting it.
 * **Appearance.** Light or dark, six colours, the size of the letters, with or without serifs, and the width of the text.
 * **Answers.** Several at once, a longest length, and for experts temperature, top p, top k and the seed.
