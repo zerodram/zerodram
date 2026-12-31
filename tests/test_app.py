@@ -778,7 +778,7 @@ return JSON.stringify({...out, then: shot(), again: [...log.querySelectorAll('bu
     def test_games_and_tools_that_are_there(self):
         """Every example from which a model starts works itself."""
         got = self.script("""const out = {}, whole = code => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title><${'script'} src="game.js"></${'script'}></head><body><${'script'}>\\n${code}\\n</${'script'}></body></html>`;
-for (const [i, [, code]] of KNOWN.entries()) out[i + ' ' + /title: '([^']+)'/.exec(code)[1]] = await trial(whole(code), true);
+for (const [i, [, code]] of KNOWN.entries()) out[i + ' ' + /title: "([^"]+)"/.exec(code)[1]] = await trial(whole(code), true);
 for (const [name, , , text] of SAMPLES.tool) out[name] = await trial(text, false);
 return JSON.stringify(out);""")
         self.assertGreater(len(got), 35)

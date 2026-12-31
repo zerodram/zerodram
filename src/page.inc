@@ -3389,7 +3389,7 @@ const ORDERS = {
 // Somebody who wants a site gets a page in one piece, see webpage(). A model that has programs and pages of the internet before it as well does not know
 // where to write it, and what it thinks about that can go round in circles.
 const SITES = /(?:^|[^\p{L}\d@./-])((?:sit[oi]|pagin[ae]|página|sitio|site|page) (?:web|internet|html)|(?:web|home|landing) ?(?:sites?|pages?|seiten?|auftritt)|pagina portfolio|portfolio (?:page|online|web)|landing|web ?app|app web|web application|applicazion[ei] web|sit[oi] vetrina|sit[oie]|gioco (?:html|web|nel browser)|browser game|(?:file |codice )?html)(?![\p{L}\d]|\.\w)/iu;
-const DEVELOPS = /\b(?:svilupp\w*|progett\w*|disegn\w*|program\w*|codific\w*|vorrei|voglio|vogliamo|serve|bisogno|design\w*|develop\w*|code|want|need|like|give|dammi|entwick\w*|entwirf|cria\w*|développ\w*|desarroll\w*|desenvolv\w*|quiero|quero|veux|voudrais|brauche|möchte)\b/i;
+const DEVELOPS = /\b(?:svilupp\w*|progett\w*|disegn\w*|program\w*|codific\w*|vorrei|voglio|vogliamo|serve|bisogno|design\w*|develop\w*|code|want|need|(?:would|i['’]?d) like|give|dammi|entwick\w*|entwirf|cria\w*|développ\w*|desarroll\w*|desenvolv\w*|quiero|quero|veux|voudrais|brauche|möchte)\b/i;
 const THEREIN = /\b(?:per|for|su|sul|sull['’]|sull[ao]|sulle|sui|sugli|di|del|dell['’]|dell[ao]|delle|dei|degli|al|ai|all['’]|all[ao]|alle|agli|about|of|on|in|nel|nell[ao]|into|from|da|dai|dal|dall['’]|dall[ao]|dalle|con|with|to|für|über|von|pour|sur|de|para|sobre|che|that|which)\b|\b(?:sull|dell|all|dall|nell)['’]$/i;
 const GAME = /(?:^|[^\p{L}])((?:video)?gioc(?:o|hi|hino|hetto)|games?|spiel|jeu|juego|jogo)(?!\p{L})/iu; // "crea il gioco del serpente": to be played here, unless another place is named
 const GAMES = /(?:^|[^\p{L}\d])(?:snake|serpente|serpentone|tetris|pong|pac-?man|memory|tic[- ]?tac[- ]?toe|tris|campo minato|minesweeper|breakout|arkanoid|flappy|forza (?:4|quattro)|connect (?:4|four)|sudoku|2048|impiccato|hangman|space invaders|asteroids|frogger|labirinto|maze|browser|web|online|canvas|javascript|js|html5?)(?![\p{L}\d])/iu;
@@ -3403,14 +3403,16 @@ const RENOWNED = new RegExp(`^\\W*(?:(?:ciao|hey|ehi|ok|allora|dai|ora|adesso|pe
   }(snake|tetris|pac-?man|flappy(?: bird)?|pong|arkanoid|breakout|(?:space )?invaders|asteroids|frogger|crossy road|campo minato|minesweeper|prato fiorito|2048|sudoku|forza ?(?:4|quattro)|connect ?(?:4|four)|tic[- ]?tac[- ]?toe|battaglia navale|battle ?ships?|candy crush|angry birds|fruit ninja|doodle jump|geometry dash|subway surfers|bubble shooter|super mario(?: bros)?|memory(?! card)|tris|impiccato|hangman|scacchi|chess|dama|black ?jack|solitario|solitaire|biliardo|billiards?|bowling|slot machine|simon says)(?![\\p{L}\\d]|\\s+(?:di|of)\\b)`, 'iu');
 const famed = (text, code) => { // code: there the name alone is enough
   const m = RENOWNED.exec(text);
-  return !!m && (!!m[1] || !!m[2] || code === true || /\b(?:contro|against|vs|html|browser|canvas|javascript|online|web)\b/i.test(text)) && !/[^ ]\?\s*\S|\b(?:stamp\w*|print\w*|regole|rules|storia|history|strateg\w*|trucch\w*|tips)\b/i.test(text) && !HOW.test(text) && !ELSEWHERE.test(text) && !SPOKEN.test(text);
+  return !!m && (!!m[1] || !!m[2] || (code === true ? BARELY : /\b(?:contro|against|vs|html5?|browser|canvas|javascript)\b/i).test(text.slice(m[0].length))) && !/[^ ]\?\s*\S|\b(?:stamp\w*|print\w*|regole|rules|storia|history|strateg\w*|trucch\w*|tips)\b/i.test(text) && !HOW.test(text) && !ELSEWHERE.test(text) && !SPOKEN.test(text);
 };
+const BARELY = /^\W*$|^\W+(?:game|html5?|javascript|js|canvas|web|online|semplic\p{L}*|classic\p{L}*|simple|per favore|please|multiplayer|in (?:html5?|javascript|js|una pagina|a page|the browser)|(?:per|for) (?:il browser|the browser|due|two|bambini|kids|children)|contro|against|vs|con|with|a due)(?!\p{L})/iu;
 const SPOKEN = /\b(?:java|kotlin|swift|rust|php|ruby|perl|matlab|bash|c|r)\b(?!\+)(?!['’])/i; // another language than that of a page
-const NAMELY = /^\W*(?:(?:un|il|lo|the|an?)\s+)?(?:(?:mini|video)?gioc(?:o|hino|hetto)|(?:video ?)?game|spiel|jeu|juego|jogo)\s+(?:dell['’]|(?:di|del|dello|dei|degli|delle|della|con|tipo|stile|like|of|with|where|dove|in cui|html|web|mit|de|du|von)(?=\s|$))(?![^.\n]*\s(?:è|era|is|was)\s(?!un|a\b))|^[^.?!\n]{3,40}? (?:game|spiel)\W*$/iu; // "gioco di scacchi contro il computer"
+const GAMELY = /^\W*(?:(?:an?|the|simple|classic|small|little|new|funny|ein\p{L}*)\s+)*(?!(?:this|that|my|our|your|his|her|their|best|great|good|nice|bad|i|we|you|it|dies\p{L}*|mein\p{L}*)\s)(?:[\p{L}\d-]+\s+){1,3}?(?:game|spiel)(?:\s+(?:against|with|in|for|where|gegen|mit|für)\s.{2,60})?\W*$/iu; // "chess game against the computer"
+const NAMELY = /^\W*(?:(?:un|il|lo|the|an?)\s+)?(?:(?:mini|video)?gioc(?:o|hino|hetto)|(?:video ?)?game|spiel|jeu|juego|jogo)\s+(?:dell['’]|(?:di|del|dello|dei|degli|delle|della|con|tipo|stile|like|of|with|where|dove|in cui|html|web|mit|de|du|von)(?=\s|$))(?![^.\n]*\s(?:è|era|is|was)\s(?!un|a\b))/iu; // "gioco di scacchi contro il computer"
 const plays = (text, code) => { // code: in a chat for programs every game is one
   const m = GAME.exec(text), before = m && text.slice(0, m.index + m[0].length - m[1].length), verb = m && Math.max(...[ORDER, DEVELOPS].map(r => before.search(r)));
   return !!m && verb >= 0 && before.length - verb < 60 && !HOW.test(text) && (code === true || /video/i.test(m[1]) || GAMES.test(text) || (KNOWN.some(([r]) => r.test(text)) || BUILDING.test(before)) && !PARTIES.test(text)) && !ELSEWHERE.test(text) && !THEREIN.test(before.slice(verb)) ||
-    text.length < 140 && !/\?/.test(text) && NAMELY.test(text) && (code === true || GAMES.test(text) || KNOWN.some(([r]) => r.test(text))) && !PARTIES.test(text) && !ELSEWHERE.test(text) && !HOW.test(text) && !BREAKS.test(text) || famed(text, code);
+    text.length < 140 && !/\?/.test(text) && (NAMELY.test(text) || GAMELY.test(text)) && (code === true && NAMELY.test(text) || GAMES.test(text) || KNOWN.some(([r]) => r.test(text))) && !PARTIES.test(text) && !ELSEWHERE.test(text) && !HOW.test(text) && !BREAKS.test(text) || famed(text, code);
 };
 // "una calcolatrice in html", "a timer as a web page": whatever it is, it shall be a page. Then it is most often something that works, and else one of a few things to look at.
 const WITHIN = /\b(?:in|into|nel|as|come|con|with|using|usando|als|im|en|dans|em|no)\s+(?:(?:un['’]?|un[ao]|il|the|an?|one|ein\w*|une?|uma?|singl[eo]|singol[oa]|unic[oa]|sol[oa]|semplic[ei]|simple)\s+)*(?:html5?|browser|(?:(?:pagina|página|page|file|fichier|datei|ar[cq]\w*ivo) )(?:web|html5?)|(?:web|html) ?(?:page|file|seite|app)|web ?app|app web)(?![\p{L}\d])/iu;
@@ -3467,13 +3469,13 @@ ${change === 'bare' ? '' : `<link rel="stylesheet" href="tool.css"> in the head 
 
 ${known}
 
-` : ''}Everything in it works: whatever you say about keys and buttons is in the program, and every name that the program uses is declared. Wrong and empty input does no harm. It has no network: no links to fonts, libraries, icons or photos. It can be used with the mouse, the keyboard and a finger. No emojis.${name ? ` Every text that is to be seen is in ${name}, and so is <html lang="${lang}">.` : ''}`;
+` : ''}Everything in it works: whatever you say about keys and buttons is in the program, and every name that the program uses is declared. Wrong and empty input does no harm. It has no network: no links to fonts, libraries, icons or photos. It can be used with the mouse, the keyboard and a finger. No emojis. In the program every text stands in "double quotation marks", because an apostrophe ends one in single marks.${name ? ` Every text that is to be seen is in ${name}, and so is <html lang="${lang}">.` : ''}`;
 };
 // A game that everybody knows begins with one that works, and the others with a small one that shows how it is done.
 const STARS = `let basket, things;
 game.play({
-  title: 'Star rain',
-  help: 'Catch the stars with the arrow keys or the mouse and let the bombs fall. Three bombs end the game.',
+  title: "Star rain",
+  help: "Catch the stars with the arrow keys or the mouse and let the bombs fall. Three bombs end the game.",
   cols: 16, rows: 18, speed: 60, // the field in cells, and steps in a second
   start() { // everything as at the beginning
     basket = {x: 6.5, y: 16.5, w: 3, h: 1};
@@ -3497,17 +3499,17 @@ game.play({
     }
     things = things.filter(thing => !thing.caught && thing.y < game.rows);
     game.level = 1 + Math.floor(game.score / 10);
-    if (game.lives <= 0) game.over('That was the third bomb.');
+    if (game.lives <= 0) game.over("That was the third bomb.");
   },
   draw(g) { // the whole picture, every time
-    g.box(basket.x, basket.y, basket.w, basket.h, 'brown');
-    for (const thing of things) g.picture(thing.bomb ? '💣' : '⭐', thing.x, thing.y);
+    g.box(basket.x, basket.y, basket.w, basket.h, "brown");
+    for (const thing of things) g.picture(thing.bomb ? "💣" : "⭐", thing.x, thing.y);
   },
 });`, KNOWN = [
   [/(?:^|[^\p{L}\d])(?:snake|serpent\w*|serpient\w*|cobra|schlange)(?![\p{L}\d])/iu, `let snake, way, next, apple;
 game.play({
-  title: 'Snake',
-  help: 'Lead the snake to the apple with the arrow keys. It gets longer with every bite. Mind the walls and your own tail.',
+  title: "Snake",
+  help: "Lead the snake to the apple with the arrow keys. It gets longer with every bite. Mind the walls and your own tail.",
   cols: 20, rows: 16, speed: 7,
   start() {
     snake = [{x: 8, y: 8}, {x: 7, y: 8}, {x: 6, y: 8}]; // the head comes first
@@ -3521,8 +3523,8 @@ game.play({
   step() {
     way = next;
     const head = {x: snake[0].x + way.x, y: snake[0].y + way.y};
-    if (!game.inside(head)) return game.over('The snake has hit the wall.');
-    if (snake.some(part => game.same(part, head))) return game.over('The snake has bitten itself.');
+    if (!game.inside(head)) return game.over("The snake has hit the wall.");
+    if (snake.some(part => game.same(part, head))) return game.over("The snake has bitten itself.");
     snake.unshift(head);
     if (game.same(head, apple)) {
       game.score++;
@@ -3531,15 +3533,15 @@ game.play({
     } else snake.pop();
   },
   draw(g) {
-    g.ball(apple.x, apple.y, 'red');
-    snake.forEach((part, i) => g.cell(part.x, part.y, i === 0 ? 'darkgreen' : 'green'));
+    g.ball(apple.x, apple.y, "red");
+    snake.forEach((part, i) => g.cell(part.x, part.y, i === 0 ? "darkgreen" : "green"));
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:tetris|tetramin\w*|tetromino\w*)(?![\p{L}\d])/iu, `const WIDTH = 10, SHAPES = [['cyan', 'xxxx'], ['yellow', 'xx/xx'], ['purple', '-x-/xxx'], ['green', '-xx/xx-'], ['red', 'xx-/-xx'], ['blue', 'x--/xxx'], ['orange', '--x/xxx']];
+  [/(?:^|[^\p{L}\d])(?:tetris|tetramin\w*|tetromino\w*)(?![\p{L}\d])/iu, `const WIDTH = 10, SHAPES = [["cyan", "xxxx"], ["yellow", "xx/xx"], ["purple", "-x-/xxx"], ["green", "-xx/xx-"], ["red", "xx-/-xx"], ["blue", "x--/xxx"], ["orange", "--x/xxx"]];
 let rest, piece, next, lines;
 const fresh = () => {
   const [colour, shape] = game.pick(SHAPES), cells = [];
-  shape.split('/').forEach((row, y) => [...row].forEach((sign, x) => sign === 'x' && cells.push({x, y})));
+  shape.split("/").forEach((row, y) => [...row].forEach((sign, x) => sign === "x" && cells.push({x, y})));
   return {x: 3, y: 0, colour, cells};
 };
 const places = p => p.cells.map(c => ({x: p.x + c.x, y: p.y + c.y, colour: p.colour}));
@@ -3568,11 +3570,11 @@ const land = () => {
   game.speed = 1 + game.level;
   piece = next;
   next = fresh();
-  if (!fits(piece)) game.over('The pile has reached the top.');
+  if (!fits(piece)) game.over("The pile has reached the top.");
 };
 game.play({
-  title: 'Tetris',
-  help: 'Left and right move the piece, up turns it, down makes it fall faster, space lets it drop. Full lines vanish.',
+  title: "Tetris",
+  help: "Left and right move the piece, up turns it, down makes it fall faster, space lets it drop. Full lines vanish.",
   cols: 15, rows: 20, speed: 2,
   start() {
     rest = [];
@@ -3582,21 +3584,21 @@ game.play({
     next = fresh();
   },
   press(key) {
-    if (key === 'left') go(-1, 0);
-    if (key === 'right') go(1, 0);
-    if (key === 'up') turn();
-    if (key === 'down') go(0, 1);
-    if (key === 'space') while (go(0, 1));
+    if (key === "left") go(-1, 0);
+    if (key === "right") go(1, 0);
+    if (key === "up") turn();
+    if (key === "down") go(0, 1);
+    if (key === "space") while (go(0, 1));
   },
   step() {
     if (!go(0, 1)) land();
   },
   draw(g) {
-    g.box(WIDTH, 0, 5, 20, 'light');
+    g.box(WIDTH, 0, 5, 20, "light");
     for (const c of [...rest, ...places(piece), ...places({...next, x: 11, y: 2})]) g.cell(c.x, c.y, c.colour);
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:biliard\w*|billiards?|snooker|8 ?-?ball|eight ?-?ball|stecca|boccette|billar|billard|bilhar)(?![\p{L}\d])/iu, `const COLOURS = ['gold', 'blue', 'red', 'purple', 'orange', 'pink', 'gray', 'teal', 'navy', 'lime'];
+  [/(?:^|[^\p{L}\d])(?:biliard\w*|billiards?|snooker|8 ?-?ball|eight ?-?ball|stecca|boccette|billar|billard|bilhar)(?![\p{L}\d])/iu, `const COLOURS = ["gold", "blue", "red", "purple", "orange", "pink", "gray", "teal", "navy", "lime"];
 const POCKETS = [{x: 1, y: 1}, {x: 12, y: .7}, {x: 23, y: 1}, {x: 1, y: 12}, {x: 12, y: 12.3}, {x: 23, y: 12}];
 let white, balls, strokes; // x and y of a ball are its middle, it is one cell wide
 const still = () => [white, ...balls].every(ball => ball.vx === 0 && ball.vy === 0);
@@ -3615,8 +3617,8 @@ const collide = (a, b) => {
   b.vy += v * y;
 };
 game.play({
-  title: 'Billiards',
-  help: 'Aim with the mouse and click to strike the white ball. The farther away the mouse is, the harder the stroke. Sink all ten balls with as few strokes as you can. The white one must stay on the table.',
+  title: "Billiards",
+  help: "Aim with the mouse and click to strike the white ball. The farther away the mouse is, the harder the stroke. Sink all ten balls with as few strokes as you can. The white one must stay on the table.",
   cols: 24, rows: 13, speed: 60, grid: false,
   start() {
     game.lives = 3;
@@ -3649,18 +3651,18 @@ game.play({
     const sunk = ball => POCKETS.some(hole => Math.hypot(ball.x - hole.x, ball.y - hole.y) < .8);
     game.score += balls.filter(sunk).length;
     balls = balls.filter(ball => !sunk(ball));
-    if (balls.length === 0) return game.win('All balls with ' + strokes + ' strokes');
+    if (balls.length === 0) return game.win("All balls with " + strokes + " strokes");
     if (!sunk(white)) return;
     white = {x: 6, y: 6.5, vx: 0, vy: 0};
-    if (--game.lives === 0) game.over('The white ball went in three times.');
+    if (--game.lives === 0) game.over("The white ball went in three times.");
   },
   draw(g) {
-    g.box(0, 0, game.cols, game.rows, 'brown');
-    g.box(.7, .7, 22.6, 11.6, '#2f7d55');
-    for (const hole of POCKETS) g.ball(hole.x - .65, hole.y - .65, 'black', 1.3);
-    if (still()) g.line(white.x, white.y, game.pointer.x, game.pointer.y, '#ffffff80', .08);
+    g.box(0, 0, game.cols, game.rows, "brown");
+    g.box(.7, .7, 22.6, 11.6, "#2f7d55");
+    for (const hole of POCKETS) g.ball(hole.x - .65, hole.y - .65, "black", 1.3);
+    if (still()) g.line(white.x, white.y, game.pointer.x, game.pointer.y, "#ffffff80", .08);
     for (const ball of balls) g.ball(ball.x - .5, ball.y - .5, ball.colour);
-    g.ball(white.x - .5, white.y - .5, 'white');
+    g.ball(white.x - .5, white.y - .5, "white");
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:angry ?birds|uccell\w+ arrabbiat\w*|fionda|sling ?shot|catapult\w*|cannon\w*|worms|basket(?:ball)?|pallacanestro|canestr\w*|golf|carr[oi] armat[oi])(?![\p{L}\d])/iu, `const FROM = {x: 2, y: 10}, FALL = .008;
@@ -3670,8 +3672,8 @@ const aim = () => { // from the sling towards the mouse, and the farther away it
   return {vx: x / far * force, vy: y / far * force};
 };
 game.play({
-  title: 'Slingshot',
-  help: 'Aim with the mouse and click to let the bird fly. The farther away the mouse is, the stronger the shot. You have six birds for the three pigs of a level.',
+  title: "Slingshot",
+  help: "Aim with the mouse and click to let the bird fly. The farther away the mouse is, the stronger the shot. You have six birds for the three pigs of a level.",
   cols: 24, rows: 14, speed: 60, grid: false,
   start() {
     game.level = 1;
@@ -3701,23 +3703,23 @@ game.play({
       return this.build();
     }
     if (bird.x < -1 || bird.x > game.cols || bird.y > 12 || posts.some(post => game.hit(bird, post))) bird = null;
-    if (!bird && birds === 0) game.over('No birds left.');
+    if (!bird && birds === 0) game.over("No birds left.");
   },
   draw(g) {
-    g.box(0, 12.6, game.cols, 1.4, '#3f9a6270');
-    for (const post of posts) g.box(post.x, post.y, post.w, 12.8 - post.y, 'brown');
-    for (const pig of pigs) g.picture('🐷', pig.x, pig.y);
-    g.line(FROM.x + .4, FROM.y + .6, FROM.x + .4, 12.8, 'brown', .25);
-    if (bird) return g.picture('🐦', bird.x, bird.y, .9);
+    g.box(0, 12.6, game.cols, 1.4, "#3f9a6270");
+    for (const post of posts) g.box(post.x, post.y, post.w, 12.8 - post.y, "brown");
+    for (const pig of pigs) g.picture("🐷", pig.x, pig.y);
+    g.line(FROM.x + .4, FROM.y + .6, FROM.x + .4, 12.8, "brown", .25);
+    if (bird) return g.picture("🐦", bird.x, bird.y, .9);
     const {vx, vy} = aim();
-    for (let t = 5; t < 40; t += 5) g.ball(FROM.x + .3 + vx * t, FROM.y + .3 + vy * t + FALL * t * t / 2, 'gray', .2); // the beginning of its way
-    for (let i = 0; i < birds; i++) g.picture('🐦', i === 0 ? FROM.x : 2.4 - i * .5, i === 0 ? FROM.y : 12, .9);
+    for (let t = 5; t < 40; t += 5) g.ball(FROM.x + .3 + vx * t, FROM.y + .3 + vy * t + FALL * t * t / 2, "gray", .2); // the beginning of its way
+    for (let i = 0; i < birds; i++) g.picture("🐦", i === 0 ? FROM.x : 2.4 - i * .5, i === 0 ? FROM.y : 12, .9);
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:zombies?|sopravviv\w*|survival|top[- ]?down|battle royale|arena)(?![\p{L}\d])/iu, `let me, shots, foes, wait, reload;
 game.play({
-  title: 'Zombies',
-  help: 'Move with the arrow keys or W, A, S and D. Hold the mouse button down to shoot where it points, or space to shoot at the nearest zombie.',
+  title: "Zombies",
+  help: "Move with the arrow keys or W, A, S and D. Hold the mouse button down to shoot where it points, or space to shoot at the nearest zombie.",
   cols: 26, rows: 16, speed: 60, grid: false, letters: false,
   start() {
     me = {x: 12.5, y: 7.5, w: 1, h: 1};
@@ -3762,19 +3764,19 @@ game.play({
     const bites = foes.filter(foe => game.hit(foe, {x: me.x + .2, y: me.y + .2, w: .6, h: .6}));
     foes = foes.filter(foe => !bites.includes(foe));
     game.lives -= bites.length;
-    if (game.lives <= 0) game.over('The zombies have got you.');
+    if (game.lives <= 0) game.over("The zombies have got you.");
   },
   draw(g) {
-    for (const shot of shots) g.ball(shot.x, shot.y, 'orange', .3);
-    for (const foe of foes) g.picture('🧟', foe.x, foe.y, 1.2);
-    g.picture('🧑', me.x, me.y, 1.1);
+    for (const shot of shots) g.ball(shot.x, shot.y, "orange", .3);
+    for (const foe of foes) g.picture("🧟", foe.x, foe.y, 1.2);
+    g.picture("🧑", me.x, me.y, 1.1);
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:simon(?: says| dice)?|sequenz\w*|sequence|(?:ricorda\w*|memori\w*|remember) (?:i |la |the )?(?:color[ei]|colou?rs?|order|ordine))(?![\p{L}\d])/iu, `const PLACES = [['red', 0, 0], ['green', 2, 0], ['blue', 0, 2], ['yellow', 2, 2]];
+  [/(?:^|[^\p{L}\d])(?:simon(?: says| dice)?|sequenz\w*|sequence|(?:ricorda\w*|memori\w*|remember) (?:i |la |the )?(?:color[ei]|colou?rs?|order|ordine))(?![\p{L}\d])/iu, `const PLACES = [["red", 0, 0], ["green", 2, 0], ["blue", 0, 2], ["yellow", 2, 2]];
 let order, at, lit, wait, mine;
 game.play({
-  title: 'Simon says',
-  help: 'Look at the order in which the colours light up, then click them in the same order. It gets longer every time.',
+  title: "Simon says",
+  help: "Look at the order in which the colours light up, then click them in the same order. It gets longer every time.",
   cols: 4, rows: 4, speed: 20, grid: false,
   start() {
     order = [game.random(4)];
@@ -3791,7 +3793,7 @@ game.play({
     const i = PLACES.findIndex(([, left, top]) => x >= left && x < left + 2 && y >= top && y < top + 2);
     lit = i;
     wait = 5;
-    if (i !== order[at]) return game.over('The order was a different one.');
+    if (i !== order[at]) return game.over("The order was a different one.");
     if (++at < order.length) return;
     game.score = order.length;
     order.push(game.random(4));
@@ -3844,8 +3846,8 @@ const answer = () => { // the computer shoots, beside a ship that it has hit but
   mine.shots.push(game.pick(near.length ? near : open));
 };
 game.play({
-  title: 'Battleship',
-  help: 'On the left is your sea with your ships, on the right the one of the computer. Click on the right to shoot. Whoever sinks all six ships first wins.',
+  title: "Battleship",
+  help: "On the left is your sea with your ships, on the right the one of the computer. Click on the right to shoot. Whoever sinks all six ships first wins.",
   cols: 21, rows: 10,
   start() {
     mine = sea();
@@ -3856,22 +3858,22 @@ game.play({
     if (x < 11 || theirs.shots.some(other => game.same(other, shot))) return;
     theirs.shots.push(shot);
     game.score = LONG.filter((_, id) => sunk(theirs, id)).length; // ships that are sunk
-    if (hits(theirs).length === theirs.ships.length) return game.win('The whole fleet is sunk after ' + theirs.shots.length + ' shots');
+    if (hits(theirs).length === theirs.ships.length) return game.win("The whole fleet is sunk after " + theirs.shots.length + " shots");
     answer();
-    if (hits(mine).length === mine.ships.length) game.over('The computer has sunk your fleet.');
+    if (hits(mine).length === mine.ships.length) game.over("The computer has sunk your fleet.");
   },
   draw(g) {
     for (const [one, left] of [[mine, 0], [theirs, 11]]) {
-      for (let i = 0; i < 100; i++) g.cell(left + i % 10, Math.floor(i / 10), '#3f7fd62a');
-      if (one === mine) for (const c of one.ships) g.cell(left + c.x, c.y, 'gray');
-      for (const shot of one.shots) g.ball(left + shot.x + .3, shot.y + .3, 'blue', .4);
-      for (const c of hits(one)) g.cell(left + c.x, c.y, sunk(one, c.id) ? 'brown' : 'red');
+      for (let i = 0; i < 100; i++) g.cell(left + i % 10, Math.floor(i / 10), "#3f7fd62a");
+      if (one === mine) for (const c of one.ships) g.cell(left + c.x, c.y, "gray");
+      for (const shot of one.shots) g.ball(left + shot.x + .3, shot.y + .3, "blue", .4);
+      for (const c of hits(one)) g.cell(left + c.x, c.y, sunk(one, c.id) ? "brown" : "red");
     }
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:scacchi\w*|chess|schach\w*|échecs|ajedrez|xadrez)(?![\p{L}\d])/iu, `const WAYS = {r: [[1, 0], [-1, 0], [0, 1], [0, -1]], b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], n: [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]};
 WAYS.q = WAYS.k = [...WAYS.r, ...WAYS.b];
-const WORTH = {p: 1, n: 3, b: 3.2, r: 5, q: 9, k: 0}, SIGNS = {k: '♚♔', q: '♛♕', r: '♜♖', b: '♝♗', n: '♞♘', p: '♟♙'};
+const WORTH = {p: 1, n: 3, b: 3.2, r: 5, q: 9, k: 0}, SIGNS = {k: "♚♔", q: "♛♕", r: "♜♖", b: "♝♗", n: "♞♘", p: "♟♙"};
 let board, white, chosen, last, stirred, wait; // the board has 64 cells: 'P' is a white pawn, 'p' a black one, '' is empty
 const isWhite = p => p === p.toUpperCase();
 const at = (b, x, y) => x < 0 || x > 7 || y < 0 || y > 7 ? null : b[y * 8 + x];
@@ -3880,16 +3882,16 @@ const moves = (b, side) => { // [from, to] for all pieces of a side (true: white
   b.forEach((p, i) => {
     if (!p || isWhite(p) !== side) return;
     const x = i % 8, y = Math.floor(i / 8), kind = p.toLowerCase(), add = (tx, ty) => all.push([i, ty * 8 + tx]);
-    if (kind === 'p') {
+    if (kind === "p") {
       const d = side ? -1 : 1;
-      if (at(b, x, y + d) === '') {
+      if (at(b, x, y + d) === "") {
         add(x, y + d);
-        if (y === (side ? 6 : 1) && at(b, x, y + 2 * d) === '') add(x, y + 2 * d);
+        if (y === (side ? 6 : 1) && at(b, x, y + 2 * d) === "") add(x, y + 2 * d);
       }
       for (const s of [-1, 1]) if (at(b, x + s, y + d) && isWhite(at(b, x + s, y + d)) !== side) add(x + s, y + d);
       return;
     }
-    for (const [dx, dy] of WAYS[kind]) for (let k = 1; k < (kind === 'k' || kind === 'n' ? 2 : 8); k++) {
+    for (const [dx, dy] of WAYS[kind]) for (let k = 1; k < (kind === "k" || kind === "n" ? 2 : 8); k++) {
       const other = at(b, x + dx * k, y + dy * k);
       if (other === null || other && isWhite(other) === side) break;
       add(x + dx * k, y + dy * k);
@@ -3900,21 +3902,21 @@ const moves = (b, side) => { // [from, to] for all pieces of a side (true: white
 };
 const after = (b, [from, to]) => { // the board after this move
   const next = [...b], p = b[from];
-  next[to] = p === 'P' && to < 8 ? 'Q' : p === 'p' && to > 55 ? 'q' : p; // a pawn at the end becomes a queen
-  next[from] = '';
-  if (p.toLowerCase() === 'k' && Math.abs(to - from) === 2) { // castling: the rook goes to the other side of the king
+  next[to] = p === "P" && to < 8 ? "Q" : p === "p" && to > 55 ? "q" : p; // a pawn at the end becomes a queen
+  next[from] = "";
+  if (p.toLowerCase() === "k" && Math.abs(to - from) === 2) { // castling: the rook goes to the other side of the king
     const rook = to > from ? from + 3 : from - 4;
     next[(from + to) / 2] = next[rook];
-    next[rook] = '';
+    next[rook] = "";
   }
   return next;
 };
-const check = (b, side) => moves(b, !side).some(([, to]) => b[to] === (side ? 'K' : 'k'));
+const check = (b, side) => moves(b, !side).some(([, to]) => b[to] === (side ? "K" : "k"));
 const legal = (b, side) => {
   const all = moves(b, side), home = side ? 60 : 4;
-  if (b[home] === (side ? 'K' : 'k') && !stirred.has(home) && !check(b, side)) {
+  if (b[home] === (side ? "K" : "k") && !stirred.has(home) && !check(b, side)) {
     for (const [rook, d, empty] of [[home + 3, 1, [1, 2]], [home - 4, -1, [-1, -2, -3]]]) {
-      if (b[rook] === (side ? 'R' : 'r') && !stirred.has(rook) && empty.every(k => !b[home + k]) && !check(after(b, [home, home + d]), side)) all.push([home, home + 2 * d]);
+      if (b[rook] === (side ? "R" : "r") && !stirred.has(rook) && empty.every(k => !b[home + k]) && !check(after(b, [home, home + d]), side)) all.push([home, home + 2 * d]);
     }
   }
   return all.filter(move => !check(after(b, move), side));
@@ -3923,7 +3925,7 @@ const worth = b => b.reduce((sum, p, i) => p ? sum + (isWhite(p) ? 1 : -1) * (WO
 const value = (b, side, depth, low, high) => { // how good it is for this side, looking some moves ahead
   if (depth === 0) return (side ? 1 : -1) * worth(b);
   for (const move of moves(b, side).sort((m, n) => (b[n[1]] ? 1 : 0) - (b[m[1]] ? 1 : 0))) {
-    if (b[move[1]].toLowerCase() === 'k') return 1000 + depth;
+    if (b[move[1]].toLowerCase() === "k") return 1000 + depth;
     low = Math.max(low, -value(after(b, move), !side, depth - 1, -high, -low));
     if (low >= high) break;
   }
@@ -3936,15 +3938,15 @@ const go = move => {
   chosen = -1;
   white = !white;
   if (legal(board, white).length) return;
-  if (!check(board, white)) game.over('Stalemate: nobody wins.');
-  else white ? game.over('Checkmate. The computer wins.') : game.win('Checkmate!');
+  if (!check(board, white)) game.over("Stalemate: nobody wins.");
+  else white ? game.over("Checkmate. The computer wins.") : game.win("Checkmate!");
 };
 game.play({
-  title: 'Chess',
-  help: 'You play white. Click on a piece, then on the cell it shall go to. To castle, move the king by two cells.',
+  title: "Chess",
+  help: "You play white. Click on a piece, then on the cell it shall go to. To castle, move the king by two cells.",
   cols: 8, rows: 8, speed: 10,
   start() {
-    board = [...'rnbqkbnr', ...'pppppppp', ...Array(32).fill(''), ...'PPPPPPPP', ...'RNBQKBNR'];
+    board = [..."rnbqkbnr", ..."pppppppp", ...Array(32).fill(""), ..."PPPPPPPP", ..."RNBQKBNR"];
     white = true;
     chosen = -1;
     last = [];
@@ -3971,27 +3973,27 @@ game.play({
     const targets = legal(board, white).filter(m => m[0] === chosen).map(m => m[1]);
     board.forEach((p, i) => {
       const x = i % 8, y = Math.floor(i / 8);
-      g.box(x, y, 1, 1, i === chosen || last.includes(i) ? '#c9b458' : (x + y) % 2 ? '#a9805a' : '#e6d5b8');
-      if (targets.includes(i)) g.ball(x + .3, y + .3, 'green', .4);
+      g.box(x, y, 1, 1, i === chosen || last.includes(i) ? "#c9b458" : (x + y) % 2 ? "#a9805a" : "#e6d5b8");
+      if (targets.includes(i)) g.ball(x + .3, y + .3, "green", .4);
       if (!p) return;
       const [full, line] = SIGNS[p.toLowerCase()];
-      g.text(full, x, y, isWhite(p) ? 'white' : 'black', .8);
-      if (isWhite(p)) g.text(line, x, y, 'black', .8);
+      g.text(full, x, y, isWhite(p) ? "white" : "black", .8);
+      if (isWhite(p)) g.text(line, x, y, "black", .8);
     });
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:dama|checkers|draughts|damas|damespiel|jeu de dames)(?![\p{L}\d])/iu, `let board, white, chosen, only, wait; // 64 cells: 'w' and 'b' are men, 'W' and 'B' kings; only: this piece has to go on capturing, -1: none
-const isWhite = p => p.toLowerCase() === 'w';
+const isWhite = p => p.toLowerCase() === "w";
 const at = (b, x, y) => x < 0 || x > 7 || y < 0 || y > 7 ? null : b[y * 8 + x];
 const moves = (b, side, only) => { // [from, to]; whoever can capture has to
   const steps = [], jumps = [];
   b.forEach((p, i) => {
     if (!p || isWhite(p) !== side || only >= 0 && only !== i) return;
-    const x = i % 8, y = Math.floor(i / 8), ways = p === 'W' || p === 'B' ? [-1, 1] : side ? [-1] : [1];
+    const x = i % 8, y = Math.floor(i / 8), ways = p === "W" || p === "B" ? [-1, 1] : side ? [-1] : [1];
     for (const dy of ways) for (const dx of [-1, 1]) {
       const next = at(b, x + dx, y + dy);
-      if (next === '') steps.push([i, i + dy * 8 + dx]);
-      if (next && isWhite(next) !== side && at(b, x + 2 * dx, y + 2 * dy) === '') jumps.push([i, i + 2 * (dy * 8 + dx)]);
+      if (next === "") steps.push([i, i + dy * 8 + dx]);
+      if (next && isWhite(next) !== side && at(b, x + 2 * dx, y + 2 * dy) === "") jumps.push([i, i + 2 * (dy * 8 + dx)]);
     }
   });
   return jumps.length ? jumps : only >= 0 ? [] : steps;
@@ -3999,27 +4001,27 @@ const moves = (b, side, only) => { // [from, to]; whoever can capture has to
 const play = (b, side, [from, to]) => { // what follows from a move: the board, whose turn it is, and who has to go on
   const next = [...b], jumped = Math.abs(from - to) > 9, king = to < 8 || to > 55;
   next[to] = king ? b[from].toUpperCase() : b[from];
-  next[from] = '';
-  if (jumped) next[(from + to) / 2] = '';
+  next[from] = "";
+  if (jumped) next[(from + to) / 2] = "";
   const more = jumped && next[to] === b[from] && moves(next, side, to).length > 0;
   return {b: next, side: more ? side : !side, only: more ? to : -1};
 };
 const value = (now, depth) => { // for white, looking some moves ahead
   if (depth === 0) return now.b.reduce((sum, p) => sum + ({w: 1, W: 1.8, b: -1, B: -1.8}[p] || 0), 0);
   const all = moves(now.b, now.side, now.only).map(move => value(play(now.b, now.side, move), depth - 1));
-  return all.length ? Math[now.side ? 'max' : 'min'](...all) : now.side ? -99 : 99;
+  return all.length ? Math[now.side ? "max" : "min"](...all) : now.side ? -99 : 99;
 };
 const go = move => {
   ({b: board, side: white, only} = play(board, white, move));
   chosen = only;
-  if (moves(board, white, only).length === 0) white ? game.over('You cannot move any more.') : game.win();
+  if (moves(board, white, only).length === 0) white ? game.over("You cannot move any more.") : game.win();
 };
 game.play({
-  title: 'Checkers',
-  help: 'You have the white pieces and go up. Click on a piece, then on a dark cell. Whoever can capture has to. A piece that reaches the other side becomes a king and may also go back.',
+  title: "Checkers",
+  help: "You have the white pieces and go up. Click on a piece, then on a dark cell. Whoever can capture has to. A piece that reaches the other side becomes a king and may also go back.",
   cols: 8, rows: 8, speed: 10,
   start() {
-    board = Array.from({length: 64}, (_, i) => (i % 8 + Math.floor(i / 8)) % 2 === 0 ? '' : i < 24 ? 'b' : i > 39 ? 'w' : '');
+    board = Array.from({length: 64}, (_, i) => (i % 8 + Math.floor(i / 8)) % 2 === 0 ? "" : i < 24 ? "b" : i > 39 ? "w" : "");
     white = true;
     chosen = only = -1;
     wait = 5;
@@ -4044,11 +4046,11 @@ game.play({
     const all = moves(board, white, only);
     board.forEach((p, i) => {
       const x = i % 8, y = Math.floor(i / 8);
-      g.box(x, y, 1, 1, i === chosen ? '#c9b458' : (x + y) % 2 ? '#a9805a' : '#e6d5b8');
-      if (all.some(m => m[0] === chosen && m[1] === i)) g.ball(x + .3, y + .3, 'green', .4);
+      g.box(x, y, 1, 1, i === chosen ? "#c9b458" : (x + y) % 2 ? "#a9805a" : "#e6d5b8");
+      if (all.some(m => m[0] === chosen && m[1] === i)) g.ball(x + .3, y + .3, "green", .4);
       if (!p) return;
-      g.ball(x, y, isWhite(p) ? 'white' : 'black');
-      if (p === 'W' || p === 'B') g.text('★', x, y, 'gold');
+      g.ball(x, y, isWhite(p) ? "white" : "black");
+      if (p === "W" || p === "B") g.text("★", x, y, "gold");
     });
   },
 });`],
@@ -4060,8 +4062,8 @@ const make = () => { // a full one: the rows of a pattern, with everything mixed
   return rows.flatMap(r => columns.map(c => names[(r * 3 + Math.floor(r / 3) + c) % 9]));
 };
 game.play({
-  title: 'Sudoku',
-  help: 'Every row, every column and every square has the numbers from 1 to 9 once. Click on a cell and type a number, or click on one below. Three mistakes end the game.',
+  title: "Sudoku",
+  help: "Every row, every column and every square has the numbers from 1 to 9 once. Click on a cell and type a number, or click on one below. Three mistakes end the game.",
   cols: 9, rows: 10.5, letters: true,
   start() {
     solved = make();
@@ -4082,7 +4084,7 @@ game.play({
     if (!(n >= 1 && n <= 9) || numbers[chosen]) return;
     if (n !== solved[chosen]) {
       wrong = {at: chosen, n};
-      if (--game.lives === 0) game.over('That was the third mistake.');
+      if (--game.lives === 0) game.over("That was the third mistake.");
       return;
     }
     numbers[chosen] = n;
@@ -4092,18 +4094,18 @@ game.play({
   draw(g) {
     for (let i = 0; i < 81; i++) {
       const x = i % 9, y = Math.floor(i / 9), same = numbers[i] && numbers[i] === numbers[chosen];
-      if (i === chosen || same) g.cell(x, y, i === chosen ? 'lightblue' : 'light');
-      if (numbers[i]) g.text(numbers[i], x, y, given[i] ? undefined : 'blue');
-      else if (wrong && wrong.at === i) g.text(wrong.n, x, y, 'red');
+      if (i === chosen || same) g.cell(x, y, i === chosen ? "lightblue" : "light");
+      if (numbers[i]) g.text(numbers[i], x, y, given[i] ? undefined : "blue");
+      else if (wrong && wrong.at === i) g.text(wrong.n, x, y, "red");
     }
     for (let k = 0; k <= 9; k++) {
-      g.line(k, 0, k, 9, 'gray', k % 3 ? .02 : .06);
-      g.line(0, k, 9, k, 'gray', k % 3 ? .02 : .06);
+      g.line(k, 0, k, 9, "gray", k % 3 ? .02 : .06);
+      g.line(0, k, 9, k, "gray", k % 3 ? .02 : .06);
     }
-    for (let n = 1; n <= 9; n++) g.text(n, n - 1, 9.4, 'green');
+    for (let n = 1; n <= 9; n++) g.text(n, n - 1, 9.4, "green");
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:candy ?crush|caramell\w*|match[- ]?(?:3|three)|bejeweled|gemme|gems|jewels?)(?![\p{L}\d])/iu, `const KINDS = ['🍎', '🍋', '🍇', '🥝', '🍒', '🥥'], SIZE = 8;
+  [/(?:^|[^\p{L}\d])(?:candy ?crush|caramell\w*|match[- ]?(?:3|three)|bejeweled|gemme|gems|jewels?)(?![\p{L}\d])/iu, `const KINDS = ["🍎", "🍋", "🍇", "🥝", "🍒", "🥥"], SIZE = 8;
 let board, chosen, moves, busy;
 const groups = () => { // all cells that stand with two like them in a row
   const found = new Set();
@@ -4128,8 +4130,8 @@ const mix = () => {
   while (groups().length || stuck());
 };
 game.play({
-  title: 'Three in a row',
-  help: 'Click on two neighbours to swap them. Three or more of a kind in a row vanish. You have 25 moves.',
+  title: "Three in a row",
+  help: "Click on two neighbours to swap them. Three or more of a kind in a row vanish. You have 25 moves.",
   cols: SIZE, rows: SIZE + 1, speed: 12, grid: false,
   start() {
     board = Array(SIZE * SIZE).fill(0);
@@ -4164,29 +4166,29 @@ game.play({
     for (const i of gone) board[i] = null;
     game.score += gone.length;
     busy = gone.length > 0;
-    if (!busy && moves === 0) game.over('No moves left.');
+    if (!busy && moves === 0) game.over("No moves left.");
     if (!busy && stuck()) mix();
   },
   draw(g) {
     board.forEach((kind, i) => {
       const x = i % SIZE, y = Math.floor(i / SIZE);
-      g.cell(x, y, i === chosen ? 'gold' : 'light');
+      g.cell(x, y, i === chosen ? "gold" : "light");
       if (kind !== null) g.picture(KINDS[kind], x + .08, y + .08, .84);
     });
-    g.text('↔ ' + moves, SIZE / 2 - .5, SIZE, 'gray');
+    g.text("↔ " + moves, SIZE / 2 - .5, SIZE, "gray");
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:(?:cookie )?clicker|idle|biscott\w*)(?![\p{L}\d])/iu, `const GOAL = 5000, SHOP = [
-  {sign: '👆', name: 'Stronger click', price: 15, click: 1, second: 0},
-  {sign: '👵', name: 'Grandmother', price: 40, click: 0, second: 1},
-  {sign: '🏭', name: 'Factory', price: 300, click: 0, second: 10},
+  {sign: "👆", name: "Stronger click", price: 15, click: 1, second: 0},
+  {sign: "👵", name: "Grandmother", price: 40, click: 0, second: 1},
+  {sign: "🏭", name: "Factory", price: 300, click: 0, second: 10},
 ];
 let cookies, baked, owned, pressed;
 const price = i => Math.round(SHOP[i].price * 1.25 ** owned[i]); // it costs more every time
 const sum = what => SHOP.reduce((all, thing, i) => all + thing[what] * owned[i], 0);
 game.play({
-  title: 'Cookie factory',
-  help: 'Click on the cookie to bake, and buy help on the right. Bake 5000 cookies.',
+  title: "Cookie factory",
+  help: "Click on the cookie to bake, and buy help on the right. Bake 5000 cookies.",
   cols: 20, rows: 11, speed: 20, grid: false,
   start() {
     cookies = baked = 0; // those that are left to spend, and all of them
@@ -4197,12 +4199,12 @@ game.play({
     cookies += n;
     baked += n;
     game.score = Math.min(GOAL, Math.floor(baked));
-    if (baked >= GOAL) game.win('5000 cookies baked!');
+    if (baked >= GOAL) game.win("5000 cookies baked!");
   },
   tap(x, y) {
     if (x < 9) {
       pressed = 3;
-      return this.bake(1 + sum('click'));
+      return this.bake(1 + sum("click"));
     }
     const i = Math.floor((y - 2) / 3);
     if (x < 10 || !SHOP[i] || cookies < price(i)) return;
@@ -4211,40 +4213,40 @@ game.play({
   },
   step() {
     pressed--;
-    this.bake(sum('second') / 20); // 20 steps in a second
+    this.bake(sum("second") / 20); // 20 steps in a second
   },
   draw(g) {
-    g.picture('🍪', pressed > 0 ? 1.8 : 1.5, pressed > 0 ? 3.3 : 3, pressed > 0 ? 5.4 : 6);
-    g.text(Math.floor(cookies) + ' 🍪', 4, 1, undefined, 1.1);
+    g.picture("🍪", pressed > 0 ? 1.8 : 1.5, pressed > 0 ? 3.3 : 3, pressed > 0 ? 5.4 : 6);
+    g.text(Math.floor(cookies) + " 🍪", 4, 1, undefined, 1.1);
     SHOP.forEach((thing, i) => {
       const y = 2 + i * 3;
-      g.box(10, y, 9.5, 2.6, cookies >= price(i) ? '#3f9a6244' : 'light');
+      g.box(10, y, 9.5, 2.6, cookies >= price(i) ? "#3f9a6244" : "light");
       g.picture(thing.sign, 10.3, y + .5, 1.6);
       g.text(thing.name, 14.7, y + .4);
-      g.text(price(i) + ' 🍪  ×' + owned[i], 14.7, y + 1.3, 'gray', .55);
+      g.text(price(i) + " 🍪  ×" + owned[i], 14.7, y + 1.3, "gray", .55);
     });
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:rigor[ei]|calcio|penalt(?:y|ies)|football|soccer|fu(?:ss|ß)ball|f[uú]tbol|futebol|pallone)(?![\p{L}\d])/iu, `let aim, ball, keeper, shots, message;
 game.play({
-  title: 'Penalty kicks',
-  help: 'The aim moves to and fro. Press space or click to shoot. Ten shots, and the goalkeeper gets better.',
+  title: "Penalty kicks",
+  help: "The aim moves to and fro. Press space or click to shoot. Ten shots, and the goalkeeper gets better.",
   cols: 20, rows: 14, speed: 60, grid: false,
   start() {
     aim = {x: 10, v: .16};
     ball = null;
     keeper = {x: 9, y: 2, w: 2, h: 2, to: 9};
     shots = 10;
-    message = '';
+    message = "";
   },
   press(key) {
-    if (key !== 'space' || ball) return;
+    if (key !== "space" || ball) return;
     ball = {x: 9.6, y: 11, vx: (aim.x - 10) / 45, vy: -.2};
     keeper.to = Math.random() < .35 + game.score * .05 ? aim.x - 1 : 3 + game.random(13); // he knows it, or he guesses
-    message = '';
+    message = "";
   },
   tap() {
-    this.press('space');
+    this.press("space");
   },
   step() {
     aim.x += aim.v;
@@ -4255,28 +4257,28 @@ game.play({
     keeper.x += Math.max(-.13, Math.min(.13, keeper.to - keeper.x));
     if (ball.y > 2.5) return;
     const out = ball.x < 2.6 || ball.x > 16.6, held = Math.abs(ball.x - keeper.x - .6) < 1.4;
-    message = out ? 'Wide!' : held ? 'Saved!' : 'Goal!';
+    message = out ? "Wide!" : held ? "Saved!" : "Goal!";
     if (!out && !held) game.score++;
     ball = null;
     shots--;
     keeper.to = 9;
-    if (shots === 0) game.score > 5 ? game.win(game.score + ' goals out of ten') : game.over(game.score + ' goals out of ten');
+    if (shots === 0) game.score > 5 ? game.win(game.score + " goals out of ten") : game.over(game.score + " goals out of ten");
   },
   draw(g) {
-    g.box(0, 4, game.cols, 10, '#3f9a6240');
-    for (const [x, y, to, down] of [[3, 4, 3, .6], [3, .6, 17, .6], [17, .6, 17, 4]]) g.line(x, y, to, down, 'gray', .25);
-    g.picture('🧤', keeper.x, keeper.y, 2);
-    if (!ball) g.line(10, 11, 10 + (aim.x - 10) * .35, 8, 'orange', .15);
-    g.picture('⚽', ball ? ball.x : 9.6, ball ? ball.y : 11, .9);
-    g.text(message, 9.5, 6, 'black', 1.2);
-    g.text(shots, 1, 12, 'gray', 1);
+    g.box(0, 4, game.cols, 10, "#3f9a6240");
+    for (const [x, y, to, down] of [[3, 4, 3, .6], [3, .6, 17, .6], [17, .6, 17, 4]]) g.line(x, y, to, down, "gray", .25);
+    g.picture("🧤", keeper.x, keeper.y, 2);
+    if (!ball) g.line(10, 11, 10 + (aim.x - 10) * .35, 8, "orange", .15);
+    g.picture("⚽", ball ? ball.x : 9.6, ball ? ball.y : 11, .9);
+    g.text(message, 9.5, 6, "black", 1.2);
+    g.text(shots, 1, 12, "gray", 1);
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:talp[ae]|whack\w*|moles?|maulwurf|taupes?|topos?|bersagli?o?|targets?)(?![\p{L}\d])/iu, `let moles, wait;
 const HOLES = [[1, 1], [4, 1], [7, 1], [1, 4], [4, 4], [7, 4], [1, 7], [4, 7], [7, 7]];
 game.play({
-  title: 'Whack a mole',
-  help: 'Click on the moles before they are gone, and leave the bunnies alone. You have 45 seconds.',
+  title: "Whack a mole",
+  help: "Click on the moles before they are gone, and leave the bunnies alone. You have 45 seconds.",
   cols: 10, rows: 10, speed: 60, grid: false,
   start() {
     moles = [];
@@ -4301,15 +4303,15 @@ game.play({
     wait = Math.max(18, 48 - 4 * game.level);
   },
   draw(g) {
-    for (const [x, y] of HOLES) g.box(x - .2, y + 1.2, 2.4, .9, 'brown');
-    for (const mole of moles) g.picture(mole.bunny ? '🐰' : '🐹', mole.x, mole.y, 2);
+    for (const [x, y] of HOLES) g.box(x - .2, y + 1.2, 2.4, .9, "brown");
+    for (const mole of moles) g.picture(mole.bunny ? "🐰" : "🐹", mole.x, mole.y, 2);
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:(?:fruit ?)?ninja|(?:tagli|affett)\w* (?:la )?frutta|(?:slic\w+|cut(?:ting)?) (?:the )?fruits?)(?![\p{L}\d])/iu, `const FRUITS = ['🍎', '🍊', '🍉', '🍌', '🍓', '🍍'];
+  [/(?:^|[^\p{L}\d])(?:(?:fruit ?)?ninja|(?:tagli|affett)\w* (?:la )?frutta|(?:slic\w+|cut(?:ting)?) (?:the )?fruits?)(?![\p{L}\d])/iu, `const FRUITS = ["🍎", "🍊", "🍉", "🍌", "🍓", "🍍"];
 let things, pieces, blade;
 game.play({
-  title: 'Fruit cutter',
-  help: 'Move the mouse or a finger through the fruit to cut it. A bomb ends the game, and so do three fruits that fall down.',
+  title: "Fruit cutter",
+  help: "Move the mouse or a finger through the fruit to cut it. A bomb ends the game, and so do three fruits that fall down.",
   cols: 20, rows: 14, speed: 60,
   start() {
     things = [];
@@ -4323,7 +4325,7 @@ game.play({
     for (const thing of things) {
       if (thing.cut || Math.hypot(thing.x + 1 - x, thing.y + 1 - y) > 1.1) continue;
       thing.cut = true;
-      if (thing.sign === '💣') return game.over('You have hit a bomb.');
+      if (thing.sign === "💣") return game.over("You have hit a bomb.");
       game.score++;
       for (const vx of [-.06, .06]) pieces.push({x: thing.x + .5, y: thing.y + .5, vx, vy: thing.vy, sign: thing.sign});
     }
@@ -4331,30 +4333,30 @@ game.play({
   step() {
     if (game.random(Math.max(22, 55 - game.score)) === 0) { // from below, up and down again
       const x = 2 + game.random(game.cols - 5);
-      things.push({x, y: game.rows, vx: (game.cols / 2 - x) * .006, vy: -.36 - Math.random() * .08, sign: game.random(6) === 0 ? '💣' : game.pick(FRUITS)});
+      things.push({x, y: game.rows, vx: (game.cols / 2 - x) * .006, vy: -.36 - Math.random() * .08, sign: game.random(6) === 0 ? "💣" : game.pick(FRUITS)});
     }
     for (const thing of [...things, ...pieces]) {
       thing.x += thing.vx;
       thing.y += thing.vy;
       thing.vy += .006;
     }
-    game.lives -= things.filter(thing => !thing.cut && thing.y > game.rows + .5 && thing.sign !== '💣').length;
+    game.lives -= things.filter(thing => !thing.cut && thing.y > game.rows + .5 && thing.sign !== "💣").length;
     things = things.filter(thing => !thing.cut && thing.y <= game.rows + .5);
     pieces = pieces.filter(piece => piece.y < game.rows);
     if (blade.length && game.random(3) === 0) blade.shift();
-    if (game.lives <= 0) game.over('Three fruits fell down.');
+    if (game.lives <= 0) game.over("Three fruits fell down.");
   },
   draw(g) {
     for (const thing of things) g.picture(thing.sign, thing.x, thing.y, 2);
     for (const piece of pieces) g.picture(piece.sign, piece.x, piece.y, 1);
-    for (let i = 1; i < blade.length; i++) g.line(blade[i - 1].x, blade[i - 1].y, blade[i].x, blade[i].y, 'gray', .03 * i);
+    for (let i = 1; i < blade.length; i++) g.line(blade[i - 1].x, blade[i - 1].y, blade[i].x, blade[i].y, "gray", .03 * i);
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:pesc(?:a|are|ator[ei]|e|i)|fish(?:ing|es|erman)?|angeln|pêche|pescar)(?![\p{L}\d])/iu, `let boat, hook, fish;
-const swim = () => ({x: game.random(game.cols), y: 5 + game.random(8), w: 1.2, h: 1, v: game.pick([-1, 1]) * (.03 + Math.random() * .05), sign: game.pick(['🐟', '🐟', '🐠', '🐡'])});
+const swim = () => ({x: game.random(game.cols), y: 5 + game.random(8), w: 1.2, h: 1, v: game.pick([-1, 1]) * (.03 + Math.random() * .05), sign: game.pick(["🐟", "🐟", "🐠", "🐡"])});
 game.play({
-  title: 'Fishing',
-  help: 'Move the boat with the arrow keys and press space to let the hook down. An orange fish gives three points, a puffer takes two. You have 60 seconds.',
+  title: "Fishing",
+  help: "Move the boat with the arrow keys and press space to let the hook down. An orange fish gives three points, a puffer takes two. You have 60 seconds.",
   cols: 20, rows: 14, speed: 60, grid: false,
   start() {
     boat = {x: 9, y: 1, w: 2};
@@ -4363,7 +4365,7 @@ game.play({
     game.time = 60;
   },
   press(key) {
-    if (key === 'space' && hook.way === 0) hook.way = 1;
+    if (key === "space" && hook.way === 0) hook.way = 1;
   },
   step() {
     if (hook.way === 0) {
@@ -4388,16 +4390,16 @@ game.play({
       hook.way = 0;
       hook.y = 3;
       if (!hook.fish) return;
-      game.score = Math.max(0, game.score + {'🐟': 1, '🐠': 3, '🐡': -2}[hook.fish.sign]);
+      game.score = Math.max(0, game.score + {"🐟": 1, "🐠": 3, "🐡": -2}[hook.fish.sign]);
       fish = fish.map(one => one === hook.fish ? swim() : one);
       hook.fish = null;
     }
   },
   draw(g) {
-    g.box(0, 3, game.cols, game.rows - 3, '#3f7fd633');
-    g.line(hook.x + .25, 2.4, hook.x + .25, hook.y, 'gray', .06);
-    g.picture('🛶', boat.x, boat.y, boat.w);
-    g.picture('🪝', hook.x - .1, hook.y - .1, .8);
+    g.box(0, 3, game.cols, game.rows - 3, "#3f7fd633");
+    g.line(hook.x + .25, 2.4, hook.x + .25, hook.y, "gray", .06);
+    g.picture("🛶", boat.x, boat.y, boat.w);
+    g.picture("🪝", hook.x - .1, hook.y - .1, .8);
     for (const one of fish) g.picture(one.sign, one.x, one.y, 1.2);
   },
 });`],
@@ -4411,8 +4413,8 @@ const slide = i => { // the tile at this place goes into the hole beside it
   return true;
 };
 game.play({
-  title: 'Fifteen',
-  help: 'Put the numbers in order. Click on a tile beside the hole, or use the arrow keys.',
+  title: "Fifteen",
+  help: "Put the numbers in order. Click on a tile beside the hole, or use the arrow keys.",
   cols: 4, rows: 4,
   start() {
     tiles = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0];
@@ -4422,7 +4424,7 @@ game.play({
   tap(x, y) {
     if (!slide(y * 4 + x)) return;
     moves++;
-    if (tiles.every((n, i) => n === (i + 1) % 16)) game.win('Solved in ' + moves + ' moves');
+    if (tiles.every((n, i) => n === (i + 1) % 16)) game.win("Solved in " + moves + " moves");
   },
   press(key) { // the tile on the other side of the hole moves this way
     const x = hole() % 4 + {left: 1, right: -1, up: 0, down: 0}[key], y = Math.floor(hole() / 4) + {left: 0, right: 0, up: 1, down: -1}[key];
@@ -4431,30 +4433,30 @@ game.play({
   draw(g) {
     tiles.forEach((n, i) => {
       if (n === 0) return;
-      g.cell(i % 4, Math.floor(i / 4), n === i + 1 ? 'green' : 'blue');
-      g.text(n, i % 4, Math.floor(i / 4), 'white', .4);
+      g.cell(i % 4, Math.floor(i / 4), n === i + 1 ? "green" : "blue");
+      g.text(n, i % 4, Math.floor(i / 4), "white", .4);
     });
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:frogger|ran[ae]|ranocchi\w*|attravers\w*|crossy|gallin\w*|cross(?:es|ing)? the (?:road|street))(?![\p{L}\d])/iu, `let frog, cars;
 game.play({
-  title: 'Cross the road',
-  help: 'Bring the frog to the other side with the arrow keys. Every crossing gives a point and makes the cars faster. You have three lives.',
+  title: "Cross the road",
+  help: "Bring the frog to the other side with the arrow keys. Every crossing gives a point and makes the cars faster. You have three lives.",
   cols: 15, rows: 13, speed: 60, grid: false,
   start() {
     frog = {x: 7, y: 12};
     cars = [];
     game.lives = 3;
     for (const y of [1, 2, 3, 4, 5, 7, 8, 9, 10, 11]) { // the lanes, every second one the other way
-      const v = (y % 2 ? 1 : -1) * (.04 + .012 * game.random(4)), w = game.pick([1.4, 1.4, 2.6]), colour = game.pick(['red', 'blue', 'orange', 'purple', 'teal']);
+      const v = (y % 2 ? 1 : -1) * (.04 + .012 * game.random(4)), w = game.pick([1.4, 1.4, 2.6]), colour = game.pick(["red", "blue", "orange", "purple", "teal"]);
       for (let k = 0; k < 3; k++) cars.push({x: k * 6 + game.random(2), y: y + .15, w, h: .7, v, colour});
     }
   },
   press(key) {
-    if (key === 'left') frog.x = Math.max(0, frog.x - 1);
-    if (key === 'right') frog.x = Math.min(game.cols - 1, frog.x + 1);
-    if (key === 'down') frog.y = Math.min(12, frog.y + 1);
-    if (key === 'up') frog.y--;
+    if (key === "left") frog.x = Math.max(0, frog.x - 1);
+    if (key === "right") frog.x = Math.min(game.cols - 1, frog.x + 1);
+    if (key === "down") frog.y = Math.min(12, frog.y + 1);
+    if (key === "up") frog.y--;
     if (frog.y > 0) return;
     game.score++;
     frog = {x: 7, y: 12};
@@ -4467,49 +4469,49 @@ game.play({
     }
     if (!cars.some(car => game.hit(car, {x: frog.x + .2, y: frog.y + .2, w: .6, h: .6}))) return;
     frog = {x: 7, y: 12};
-    if (--game.lives === 0) game.over('No frogs left.');
+    if (--game.lives === 0) game.over("No frogs left.");
   },
   draw(g) {
-    g.box(0, 0, 15, 13, '#3f9a6255');
-    g.box(0, 1, 15, 5, '#5b5a55');
-    g.box(0, 7, 15, 5, '#5b5a55');
+    g.box(0, 0, 15, 13, "#3f9a6255");
+    g.box(0, 1, 15, 5, "#5b5a55");
+    g.box(0, 7, 15, 5, "#5b5a55");
     for (const car of cars) {
       g.box(car.x, car.y, car.w, car.h, car.colour);
-      g.box(car.v > 0 ? car.x + car.w - .5 : car.x + .25, car.y + .12, .25, .46, 'lightblue');
+      g.box(car.v > 0 ? car.x + car.w - .5 : car.x + .25, car.y + .12, .25, .46, "lightblue");
     }
-    g.picture('🐸', frog.x, frog.y);
+    g.picture("🐸", frog.x, frog.y);
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:platform\w*|piattaform\w*|(?:super )?mario|jump ?(?:and|n|&) ?run)(?![\p{L}\d])/iu, `const LEVEL = [ // # ground, o coin, x monster, P the player, F the flag
-  '                                                              ',
-  '                                                              ',
-  '                      ooo                        o            ',
-  '                                                ###           ',
-  '            oo       #####           o     ##                 ',
-  '                                    ###          x            ',
-  '       ##       ##          oo             o    #####   o     ',
-  '                                                              ',
-  '  P         x         x     ##     x                x      F  ',
-  '##############  ###########    ###########  ##################',
-  '##############  ###########    ###########  ##################'];
+  "                                                              ",
+  "                                                              ",
+  "                      ooo                        o            ",
+  "                                                ###           ",
+  "            oo       #####           o     ##                 ",
+  "                                    ###          x            ",
+  "       ##       ##          oo             o    #####   o     ",
+  "                                                              ",
+  "  P         x         x     ##     x                x      F  ",
+  "##############  ###########    ###########  ##################",
+  "##############  ###########    ###########  ##################"];
 let me, coins, foes, flag;
 const all = sign => LEVEL.flatMap((row, y) => [...row].flatMap((s, x) => s === sign ? [{x, y, w: 1, h: 1}] : []));
-const wall = (x, y) => (LEVEL[Math.floor(y)] || '')[Math.floor(x)] === '#';
+const wall = (x, y) => (LEVEL[Math.floor(y)] || "")[Math.floor(x)] === "#";
 const fits = o => !wall(o.x, o.y) && !wall(o.x + o.w, o.y) && !wall(o.x, o.y + o.h) && !wall(o.x + o.w, o.y + o.h);
-const back = () => me = {...all('P')[0], w: .8, h: .9, v: 0, stands: false}; // to the beginning
+const back = () => me = {...all("P")[0], w: .8, h: .9, v: 0, stands: false}; // to the beginning
 game.play({
-  title: 'Jump and run',
-  help: 'Left and right run, up or space jumps. Collect the coins, jump on the monsters and reach the flag.',
+  title: "Jump and run",
+  help: "Left and right run, up or space jumps. Collect the coins, jump on the monsters and reach the flag.",
   cols: 20, rows: 11, speed: 60, grid: false,
   start() {
-    coins = all('o');
-    foes = all('x').map(foe => ({...foe, w: .9, h: .9, v: -.03}));
-    flag = all('F')[0];
+    coins = all("o");
+    foes = all("x").map(foe => ({...foe, w: .9, h: .9, v: -.03}));
+    flag = all("F")[0];
     game.lives = 3;
     back();
   },
   press(key) {
-    if ((key === 'up' || key === 'space') && me.stands) me.v = -.27;
+    if ((key === "up" || key === "space") && me.stands) me.v = -.27;
   },
   step() {
     const to = me.x + (game.keys.right ? .11 : 0) - (game.keys.left ? .11 : 0);
@@ -4531,25 +4533,25 @@ game.play({
       game.score += 2;
       me.v = -.18;
     } else if (foe || me.y > game.rows) {
-      if (--game.lives === 0) return game.over('No lives left.');
+      if (--game.lives === 0) return game.over("No lives left.");
       back();
     }
-    if (game.hit(me, flag)) game.win('The flag is yours!');
+    if (game.hit(me, flag)) game.win("The flag is yours!");
   },
   draw(g) {
     g.translate(-Math.max(0, Math.min(LEVEL[0].length - game.cols, me.x - 8)), 0); // the picture goes with the player
-    for (const o of all('#')) g.box(o.x, o.y, 1, 1, wall(o.x, o.y - 1) ? 'brown' : 'green');
-    for (const coin of coins) g.ball(coin.x + .2, coin.y + .2, 'gold', .6);
-    for (const foe of foes) g.picture('👾', foe.x, foe.y, .95);
-    g.picture('🚩', flag.x, flag.y);
-    g.picture('🐱', me.x - .05, me.y, .95);
+    for (const o of all("#")) g.box(o.x, o.y, 1, 1, wall(o.x, o.y - 1) ? "brown" : "green");
+    for (const coin of coins) g.ball(coin.x + .2, coin.y + .2, "gold", .6);
+    for (const foe of foes) g.picture("👾", foe.x, foe.y, .95);
+    g.picture("🚩", flag.x, flag.y);
+    g.picture("🐱", me.x - .05, me.y, .95);
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:(?:ping[ -]?)?pong|tennis)(?![\p{L}\d])/iu, `let me, foe, ball, mine, theirs;
 const serve = side => ball = {x: 14.6, y: 8.6, w: .8, h: .8, vx: .2 * side, vy: (Math.random() - .5) * .2};
 game.play({
-  title: 'Pong',
-  help: 'Move your racket, the one on the left, with the arrow keys up and down or with the mouse. Seven points win.',
+  title: "Pong",
+  help: "Move your racket, the one on the left, with the arrow keys up and down or with the mouse. Seven points win.",
   cols: 30, rows: 18, speed: 60,
   start() {
     me = {x: 1, y: 7, w: .8, h: 4};
@@ -4578,18 +4580,18 @@ game.play({
     if (ball.x < -1) (theirs++, serve(-1));
     if (ball.x > game.cols) (mine++, serve(1));
     if (mine === 7) game.win();
-    if (theirs === 7) game.over('The computer has won.');
+    if (theirs === 7) game.over("The computer has won.");
   },
   draw(g) {
-    for (let y = 0; y < game.rows; y += 2) g.box(14.9, y + .5, .2, 1, 'light');
-    g.text(mine, 11, 1, 'gray', 1.4);
-    g.text(theirs, 18, 1, 'gray', 1.4);
-    g.box(me.x, me.y, me.w, me.h, 'blue');
-    g.box(foe.x, foe.y, foe.w, foe.h, 'red');
-    g.ball(ball.x, ball.y, 'orange', ball.w);
+    for (let y = 0; y < game.rows; y += 2) g.box(14.9, y + .5, .2, 1, "light");
+    g.text(mine, 11, 1, "gray", 1.4);
+    g.text(theirs, 18, 1, "gray", 1.4);
+    g.box(me.x, me.y, me.w, me.h, "blue");
+    g.box(foe.x, foe.y, foe.w, foe.h, "red");
+    g.ball(ball.x, ball.y, "orange", ball.w);
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:breakout|arkanoid|mattoncin\w*|bricks?|ladrill\w*)(?![\p{L}\d])/iu, `const COLOURS = ['red', 'orange', 'yellow', 'green', 'blue'];
+  [/(?:^|[^\p{L}\d])(?:breakout|arkanoid|mattoncin\w*|bricks?|ladrill\w*)(?![\p{L}\d])/iu, `const COLOURS = ["red", "orange", "yellow", "green", "blue"];
 let paddle, ball, bricks;
 const serve = () => ball = {x: 9.7, y: 11, w: .6, h: .6, vx: .07, vy: .13 + .02 * game.level};
 const build = () => {
@@ -4597,8 +4599,8 @@ const build = () => {
   for (let row = 0; row < 5; row++) for (let i = 0; i < 10; i++) bricks.push({x: i * 2 + .05, y: 1.5 + row, w: 1.9, h: .9, colour: COLOURS[row]});
 };
 game.play({
-  title: 'Breakout',
-  help: 'Move the racket with the arrow keys or with the mouse and break all the bricks. You have three balls.',
+  title: "Breakout",
+  help: "Move the racket with the arrow keys or with the mouse and break all the bricks. You have three balls.",
   cols: 20, rows: 18, speed: 60,
   start() {
     paddle = {x: 8, y: 16.6, w: 4, h: .6};
@@ -4642,14 +4644,14 @@ game.play({
   },
   draw(g) {
     for (const brick of bricks) g.box(brick.x, brick.y, brick.w, brick.h, brick.colour);
-    g.box(paddle.x, paddle.y, paddle.w, paddle.h, 'navy');
-    g.ball(ball.x, ball.y, 'purple', ball.w);
+    g.box(paddle.x, paddle.y, paddle.w, paddle.h, "navy");
+    g.ball(ball.x, ball.y, "purple", ball.w);
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:flappy|uccell\w*)(?![\p{L}\d])/iu, `let bird, pipes, wait;
 game.play({
-  title: 'Flappy',
-  help: 'Press space, click or tap to flap the wings. Fly through the gaps between the pipes.',
+  title: "Flappy",
+  help: "Press space, click or tap to flap the wings. Fly through the gaps between the pipes.",
   cols: 16, rows: 20, speed: 60,
   start() {
     bird = {x: 4, y: 8, w: 1, h: 1, v: 0};
@@ -4657,7 +4659,7 @@ game.play({
     wait = 0;
   },
   press(key) {
-    if (key === 'space' || key === 'up') bird.v = -.2;
+    if (key === "space" || key === "up") bird.v = -.2;
   },
   step() {
     bird.v += .01; // it falls faster and faster
@@ -4679,21 +4681,21 @@ game.play({
     if (bird.y > game.rows - 1 || pipes.some(pipe => game.hit(bird, pipe))) game.over();
   },
   draw(g) {
-    for (const pipe of pipes) g.box(pipe.x, pipe.y, pipe.w, pipe.h, 'green');
-    g.ball(bird.x, bird.y, 'yellow');
-    g.ball(bird.x + .55, bird.y + .2, 'black', .22);
-    g.box(bird.x + .85, bird.y + .42, .4, .22, 'orange');
+    for (const pipe of pipes) g.box(pipe.x, pipe.y, pipe.w, pipe.h, "green");
+    g.ball(bird.x, bird.y, "yellow");
+    g.ball(bird.x + .55, bird.y + .2, "black", .22);
+    g.box(bird.x + .85, bird.y + .42, .4, .22, "orange");
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:(?:space )?invaders|spazial\w*|(?:nello|dello) spazio|astronav\w*|navicell\w*|alien\w*|sparatutto|shooter|shoot\w*|space ?ship|galaga|asteroid\w*|weltraum)(?![\p{L}\d])/iu, `let ship, shots, foes, bombs, way, wait;
 const wave = () => {
   foes = [];
-  for (let row = 0; row < 4; row++) for (let i = 0; i < 8; i++) foes.push({x: 1 + i * 2, y: 1 + row * 1.5, w: 1.3, h: 1, colour: ['purple', 'pink', 'orange', 'green'][row]});
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 8; i++) foes.push({x: 1 + i * 2, y: 1 + row * 1.5, w: 1.3, h: 1, colour: ["purple", "pink", "orange", "green"][row]});
   way = .03 + .02 * game.level;
 };
 game.play({
-  title: 'Space battle',
-  help: 'The arrow keys move your ship, space shoots. Stop them before they reach the ground.',
+  title: "Space battle",
+  help: "The arrow keys move your ship, space shoots. Stop them before they reach the ground.",
   cols: 22, rows: 18, speed: 60,
   start() {
     ship = {x: 10, y: 16.6, w: 2, h: 1};
@@ -4740,20 +4742,20 @@ game.play({
   draw(g) {
     for (const foe of foes) {
       g.box(foe.x, foe.y, foe.w, foe.h, foe.colour);
-      g.ball(foe.x + .22, foe.y + .3, 'white', .3);
-      g.ball(foe.x + .78, foe.y + .3, 'white', .3);
+      g.ball(foe.x + .22, foe.y + .3, "white", .3);
+      g.ball(foe.x + .78, foe.y + .3, "white", .3);
     }
-    for (const shot of shots) g.box(shot.x, shot.y, shot.w, shot.h, 'blue');
-    for (const bomb of bombs) g.box(bomb.x, bomb.y, bomb.w, bomb.h, 'red');
-    g.box(ship.x, ship.y + .4, ship.w, .6, 'blue');
-    g.box(ship.x + .7, ship.y, .6, .6, 'blue');
+    for (const shot of shots) g.box(shot.x, shot.y, shot.w, shot.h, "blue");
+    for (const bomb of bombs) g.box(bomb.x, bomb.y, bomb.w, bomb.h, "red");
+    g.box(ship.x, ship.y + .4, ship.w, .6, "blue");
+    g.box(ship.x + .7, ship.y, .6, .6, "blue");
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:memory|(?:coppie|carte) (?:uguali|da trovare|memory)|trova le coppie|memori[ae])(?![\p{L}\d])/iu, `const SIGNS = ['★', '●', '▲', '■', '♥', '♣', '♠', '◆'], COLOURS = ['gold', 'blue', 'green', 'purple', 'red', 'teal', 'navy', 'orange'];
+  [/(?:^|[^\p{L}\d])(?:memory|(?:coppie|carte) (?:uguali|da trovare|memory)|trova le coppie|memori[ae])(?![\p{L}\d])/iu, `const SIGNS = ["★", "●", "▲", "■", "♥", "♣", "♠", "◆"], COLOURS = ["gold", "blue", "green", "purple", "red", "teal", "navy", "orange"];
 let cards, open, wait, turns;
 game.play({
-  title: 'Memory',
-  help: 'Turn two cards at a time. Two that are the same stay open. Find all eight pairs in as few turns as you can.',
+  title: "Memory",
+  help: "Turn two cards at a time. Two that are the same stay open. Find all eight pairs in as few turns as you can.",
   cols: 4, rows: 4, speed: 10,
   start() {
     const kinds = game.shuffle([0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
@@ -4770,7 +4772,7 @@ game.play({
     turns++;
     if (open[0].kind !== open[1].kind) wait = 9; // so many steps until they are turned back
     else open = [];
-    if (cards.every(card => card.up)) game.win('All pairs in ' + turns + ' turns');
+    if (cards.every(card => card.up)) game.win("All pairs in " + turns + " turns");
   },
   step() {
     if (wait && --wait === 0) {
@@ -4780,7 +4782,7 @@ game.play({
   },
   draw(g) {
     for (const card of cards) {
-      g.cell(card.x, card.y, card.up ? 'light' : 'blue');
+      g.cell(card.x, card.y, card.up ? "light" : "blue");
       if (card.up) g.text(SIGNS[card.kind], card.x, card.y, COLOURS[card.kind]);
     }
   },
@@ -4789,36 +4791,36 @@ game.play({
 let board;
 const three = who => LINES.some(line => line.every(i => board[i] === who));
 const best = () => { // the computer wins, or stops you, or takes a good place
-  for (const who of ['O', 'X']) for (const line of LINES) {
+  for (const who of ["O", "X"]) for (const line of LINES) {
     const free = line.filter(i => !board[i]);
     if (free.length === 1 && line.filter(i => board[i] === who).length === 2) return free[0];
   }
   return [4, ...game.shuffle([0, 2, 6, 8]), ...game.shuffle([1, 3, 5, 7])].find(i => !board[i]);
 };
 game.play({
-  title: 'Noughts and crosses',
-  help: 'You are the cross and begin. Three in a row win.',
+  title: "Noughts and crosses",
+  help: "You are the cross and begin. Three in a row win.",
   cols: 3, rows: 3,
   start() {
-    board = ['', '', '', '', '', '', '', '', ''];
+    board = ["", "", "", "", "", "", "", "", ""];
   },
   tap(x, y) {
     const i = y * 3 + x;
     if (board[i]) return;
-    board[i] = 'X';
-    if (three('X')) return game.win();
-    if (board.every(sign => sign)) return game.over('Nobody has won.');
-    board[best()] = 'O';
-    if (three('O')) return game.over('The computer has won.');
+    board[i] = "X";
+    if (three("X")) return game.win();
+    if (board.every(sign => sign)) return game.over("Nobody has won.");
+    board[best()] = "O";
+    if (three("O")) return game.over("The computer has won.");
   },
   draw(g) {
     board.forEach((sign, i) => {
-      g.cell(i % 3, Math.floor(i / 3), 'light');
-      if (sign) g.text(sign, i % 3, Math.floor(i / 3), sign === 'X' ? 'blue' : 'red');
+      g.cell(i % 3, Math.floor(i / 3), "light");
+      if (sign) g.text(sign, i % 3, Math.floor(i / 3), sign === "X" ? "blue" : "red");
     });
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:campo minato|minesweeper|mine|buscaminas|démineur|prato fiorito)(?![\p{L}\d])/iu, `const MINES = 14, INK = ['', 'blue', 'green', 'red', 'purple', 'brown', 'teal', 'black', 'gray'];
+  [/(?:^|[^\p{L}\d])(?:campo minato|minesweeper|mine|buscaminas|démineur|prato fiorito)(?![\p{L}\d])/iu, `const MINES = 14, INK = ["", "blue", "green", "red", "purple", "brown", "teal", "black", "gray"];
 let cells;
 const at = (x, y) => cells.find(cell => cell.x === x && cell.y === y);
 const around = cell => cells.filter(other => other !== cell && Math.abs(other.x - cell.x) < 2 && Math.abs(other.y - cell.y) < 2);
@@ -4829,8 +4831,8 @@ const uncover = cell => {
   if (!count(cell)) around(cell).forEach(uncover); // nothing near: the cells around it open, too
 };
 game.play({
-  title: 'Minesweeper',
-  help: 'A click opens a cell. Its number says how many mines are next to it. The right button, or a long touch, sets a flag.',
+  title: "Minesweeper",
+  help: "A click opens a cell. Its number says how many mines are next to it. The right button, or a long touch, sets a flag.",
   cols: 10, rows: 10,
   start() {
     cells = [];
@@ -4846,7 +4848,7 @@ game.play({
     uncover(cell);
     if (cell.mine) {
       for (const other of cells) if (other.mine) other.open = true;
-      return game.over('That was a mine.');
+      return game.over("That was a mine.");
     }
     if (cells.every(other => other.open || other.mine)) game.win();
   },
@@ -4856,14 +4858,14 @@ game.play({
   },
   draw(g) {
     for (const cell of cells) {
-      g.cell(cell.x, cell.y, !cell.open ? 'blue' : cell.mine ? 'red' : 'light');
-      if (cell.flag && !cell.open) g.text('⚑', cell.x, cell.y, 'white');
-      if (cell.open && cell.mine) g.ball(cell.x + .25, cell.y + .25, 'black', .5);
+      g.cell(cell.x, cell.y, !cell.open ? "blue" : cell.mine ? "red" : "light");
+      if (cell.flag && !cell.open) g.text("⚑", cell.x, cell.y, "white");
+      if (cell.open && cell.mine) g.ball(cell.x + .25, cell.y + .25, "black", .5);
       if (cell.open && !cell.mine && count(cell)) g.text(count(cell), cell.x, cell.y, INK[count(cell)]);
     }
   },
 });`],
-  [/(?:^|[^\p{L}\d])(?:2048)(?![\p{L}\d])/iu, `const COLOURS = {2: '#cfc8b8', 4: '#d9b98a', 8: '#e8a25c', 16: '#e6803f', 32: '#df6046', 64: '#d1453a', 128: '#dcb14a', 256: '#c99a2e', 512: '#8dbb46', 1024: '#3f9a62', 2048: '#3f7fd6'};
+  [/(?:^|[^\p{L}\d])(?:2048)(?![\p{L}\d])/iu, `const COLOURS = {2: "#cfc8b8", 4: "#d9b98a", 8: "#e8a25c", 16: "#e6803f", 32: "#df6046", 64: "#d1453a", 128: "#dcb14a", 256: "#c99a2e", 512: "#8dbb46", 1024: "#3f9a62", 2048: "#3f7fd6"};
 let tiles, won;
 const add = () => tiles.push({...game.free(tiles), n: game.random(10) ? 2 : 4});
 const slide = (dx, dy) => {
@@ -4887,8 +4889,8 @@ const slide = (dx, dy) => {
 };
 const stuck = () => tiles.length === 16 && !tiles.some(a => tiles.some(b => a.n === b.n && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1));
 game.play({
-  title: '2048',
-  help: 'The arrow keys push all tiles to one side. Two that are the same become one. Reach 2048.',
+  title: "2048",
+  help: "The arrow keys push all tiles to one side. Two that are the same become one. Reach 2048.",
   cols: 4, rows: 4,
   start() {
     tiles = [];
@@ -4900,14 +4902,14 @@ game.play({
     const way = {left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1]}[key];
     if (!way || !slide(...way)) return;
     add();
-    if (stuck()) game.over('No tile can move any more.');
+    if (stuck()) game.over("No tile can move any more.");
     else if (tiles.some(tile => tile.n === 2048)) game.win();
   },
   draw(g) {
-    for (let i = 0; i < 16; i++) g.cell(i % 4, Math.floor(i / 4), 'light');
+    for (let i = 0; i < 16; i++) g.cell(i % 4, Math.floor(i / 4), "light");
     for (const tile of tiles) {
-      g.cell(tile.x, tile.y, COLOURS[tile.n] || 'purple');
-      g.text(tile.n, tile.x, tile.y, tile.n < 8 ? 'black' : 'white', tile.n < 100 ? .42 : tile.n < 1000 ? .34 : .27);
+      g.cell(tile.x, tile.y, COLOURS[tile.n] || "purple");
+      g.text(tile.n, tile.x, tile.y, tile.n < 8 ? "black" : "white", tile.n < 100 ? .42 : tile.n < 1000 ? .34 : .27);
     }
   },
 });`],
@@ -4921,7 +4923,7 @@ const four = (x, y, who) => [[1, 0], [0, 1], [1, 1], [1, -1]].some(([dx, dy]) =>
 });
 const choose = () => { // the computer wins, or stops you, or plays near the middle without helping you
   const free = [3, ...game.shuffle([2, 4]), ...game.shuffle([1, 5]), ...game.shuffle([0, 6])].filter(x => lowest(x) !== undefined);
-  return free.find(x => four(x, lowest(x), 'red')) ?? free.find(x => four(x, lowest(x), 'yellow')) ?? free.find(x => !lowest(x) || !four(x, lowest(x) - 1, 'yellow')) ?? free[0];
+  return free.find(x => four(x, lowest(x), "red")) ?? free.find(x => four(x, lowest(x), "yellow")) ?? free.find(x => !lowest(x) || !four(x, lowest(x) - 1, "yellow")) ?? free[0];
 };
 const drop = (x, who) => {
   const y = lowest(x), wins = four(x, y, who);
@@ -4929,36 +4931,36 @@ const drop = (x, who) => {
   return wins;
 };
 game.play({
-  title: 'Four in a row',
-  help: 'Click a column to drop a yellow disc. Four in a row win, also across. The computer has the red ones.',
+  title: "Four in a row",
+  help: "Click a column to drop a yellow disc. Four in a row win, also across. The computer has the red ones.",
   cols: 7, rows: 6,
   start() {
     discs = [];
   },
   tap(x) {
     if (lowest(x) === undefined) return;
-    if (drop(x, 'yellow')) return game.win();
-    if (drop(choose(), 'red')) return game.over('The computer has won.');
-    if (discs.length === 42) game.over('Nobody has won.');
+    if (drop(x, "yellow")) return game.win();
+    if (drop(choose(), "red")) return game.over("The computer has won.");
+    if (discs.length === 42) game.over("Nobody has won.");
   },
   draw(g) {
-    for (let i = 0; i < 42; i++) g.ball(i % 7, Math.floor(i / 7), 'light');
+    for (let i = 0; i < 42; i++) g.ball(i % 7, Math.floor(i / 7), "light");
     for (const disc of discs) g.ball(disc.x, disc.y, disc.who);
-    if (last && discs.includes(last)) g.ball(last.x + .38, last.y + .38, 'white', .24);
+    if (last && discs.includes(last)) g.ball(last.x + .38, last.y + .38, "white", .24);
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:macchin\w*|auto|automobil\w*|corsa|corse|gara|formula ?(?:1|uno)|cars?|rac(?:e|ing)|moto|traffico|strada|autos?|coches?|voitures?|carros?)(?![\p{L}\d])/iu, `let car, others, marks, wait;
 const paint = (g, c) => {
   g.box(c.x, c.y, c.w, c.h, c.colour);
-  g.box(c.x + .25, c.y + .5, c.w - .5, .5, 'lightblue');
-  for (const x of [-.12, c.w - .13]) for (const y of [.3, c.h - .9]) g.box(c.x + x, c.y + y, .25, .6, 'black');
+  g.box(c.x + .25, c.y + .5, c.w - .5, .5, "lightblue");
+  for (const x of [-.12, c.w - .13]) for (const y of [.3, c.h - .9]) g.box(c.x + x, c.y + y, .25, .6, "black");
 };
 game.play({
-  title: 'Road race',
-  help: 'Steer with the arrow keys left and right and do not touch the other cars. It gets faster and faster.',
+  title: "Road race",
+  help: "Steer with the arrow keys left and right and do not touch the other cars. It gets faster and faster.",
   cols: 12, rows: 18, speed: 60,
   start() {
-    car = {x: 5.2, y: 14, w: 1.6, h: 2.8, colour: 'blue'};
+    car = {x: 5.2, y: 14, w: 1.6, h: 2.8, colour: "blue"};
     others = [];
     marks = [0, 4, 8, 12, 16];
     wait = 0;
@@ -4970,17 +4972,17 @@ game.play({
     car.x = Math.max(1, Math.min(game.cols - 1 - car.w, car.x));
     marks = marks.map(y => y > game.rows ? y - 20 + speed : y + speed);
     if (--wait < 0) {
-      others.push({x: 1.2 + game.random(4) * 2.6, y: -3, w: 1.6, h: 2.8, colour: game.pick(['red', 'orange', 'purple', 'green'])});
+      others.push({x: 1.2 + game.random(4) * 2.6, y: -3, w: 1.6, h: 2.8, colour: game.pick(["red", "orange", "purple", "green"])});
       wait = 8 / speed;
     }
     for (const other of others) other.y += speed * .8;
     game.score += others.filter(other => other.y > game.rows).length;
     others = others.filter(other => other.y <= game.rows);
-    if (others.some(other => game.hit(car, other))) game.over('Crash!');
+    if (others.some(other => game.hit(car, other))) game.over("Crash!");
   },
   draw(g) {
-    g.box(.7, 0, 10.6, 18, '#5b5a56');
-    for (const y of marks) for (const x of [3.2, 5.9, 8.6]) g.box(x, y - 2, .2, 2, 'white');
+    g.box(.7, 0, 10.6, 18, "#5b5a56");
+    for (const y of marks) for (const x of [3.2, 5.9, 8.6]) g.box(x, y - 2, .2, 2, "white");
     for (const other of others) paint(g, other);
     paint(g, car);
   },
@@ -4988,8 +4990,8 @@ game.play({
   [/(?:^|[^\p{L}\d])(?:dinosaur\w*|dino|salt\w*|jump\w*|endless|runner|corr(?:e|ere|idore)|ostacol\w*)(?![\p{L}\d])/iu, `const GROUND = 9;
 let hero, blocks, clouds, wait;
 game.play({
-  title: 'Jump and run',
-  help: 'Space, the arrow up or a tap makes you jump. Leap over everything that comes.',
+  title: "Jump and run",
+  help: "Space, the arrow up or a tap makes you jump. Leap over everything that comes.",
   cols: 24, rows: 11, speed: 60,
   start() {
     hero = {x: 3, y: GROUND - 1.4, w: 1, h: 1.4, v: 0};
@@ -4998,7 +5000,7 @@ game.play({
     wait = 60;
   },
   press(key) {
-    if ((key === 'space' || key === 'up') && hero.y === GROUND - hero.h) hero.v = -.27; // only from the ground
+    if ((key === "space" || key === "up") && hero.y === GROUND - hero.h) hero.v = -.27; // only from the ground
   },
   step() {
     const speed = .15 + game.score * .003;
@@ -5017,46 +5019,46 @@ game.play({
     if (blocks.some(block => game.hit(hero, block))) game.over();
   },
   draw(g) {
-    for (const cloud of clouds) g.box(cloud.x, cloud.y, 3, .8, 'light');
-    g.box(-1, GROUND, 26, 3, 'brown');
-    for (const block of blocks) g.box(block.x, block.y, block.w, block.h, 'green');
-    g.box(hero.x, hero.y, hero.w, hero.h, 'blue');
-    g.ball(hero.x + .55, hero.y + .2, 'white', .3);
+    for (const cloud of clouds) g.box(cloud.x, cloud.y, 3, .8, "light");
+    g.box(-1, GROUND, 26, 3, "brown");
+    for (const block of blocks) g.box(block.x, block.y, block.w, block.h, "green");
+    g.box(hero.x, hero.y, hero.w, hero.h, "blue");
+    g.ball(hero.x + .55, hero.y + .2, "white", .3);
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:labirint\w*|maze|pac-?man|fantasm\w*|ghosts?|laberint\w*|labyrinth\w*)(?![\p{L}\d])/iu, `const MAP = [
-  '###################',
-  '#........#........#',
-  '#.##.###.#.###.##.#',
-  '#.................#',
-  '#.##.#.#####.#.##.#',
-  '#....#...#...#....#',
-  '####.###.#.###.####',
-  '#........G........#',
-  '####.#.#####.#.####',
-  '#....#...P...#....#',
-  '#.##.###.#.###.##.#',
-  '#..#...........#..#',
-  '##.#.#.#####.#.#.##',
-  '#....#...#...#....#',
-  '#.######.#.######.#',
-  '#.................#',
-  '###################'];
+  "###################",
+  "#........#........#",
+  "#.##.###.#.###.##.#",
+  "#.................#",
+  "#.##.#.#####.#.##.#",
+  "#....#...#...#....#",
+  "####.###.#.###.####",
+  "#........G........#",
+  "####.#.#####.#.####",
+  "#....#...P...#....#",
+  "#.##.###.#.###.##.#",
+  "#..#...........#..#",
+  "##.#.#.#####.#.#.##",
+  "#....#...#...#....#",
+  "#.######.#.######.#",
+  "#.................#",
+  "###################"];
 const WAYS = {left: {x: -1, y: 0}, right: {x: 1, y: 0}, up: {x: 0, y: -1}, down: {x: 0, y: 1}};
 let hero, ghosts, dots, way, next, beat;
 const find = sign => MAP.flatMap((row, y) => [...row].flatMap((s, x) => s === sign ? [{x, y}] : []));
-const open = (from, to) => MAP[from.y + to.y][from.x + to.x] !== '#';
+const open = (from, to) => MAP[from.y + to.y][from.x + to.x] !== "#";
 const home = () => {
-  hero = find('P')[0];
-  ghosts = ['red', 'pink', 'cyan'].map(colour => ({...find('G')[0], colour, way: WAYS.left}));
+  hero = find("P")[0];
+  ghosts = ["red", "pink", "cyan"].map(colour => ({...find("G")[0], colour, way: WAYS.left}));
   way = next = {x: 0, y: 0};
 };
 game.play({
-  title: 'Maze',
-  help: 'Eat all the dots with the arrow keys and keep away from the ghosts. You have three lives.',
+  title: "Maze",
+  help: "Eat all the dots with the arrow keys and keep away from the ghosts. You have three lives.",
   cols: 19, rows: 17, speed: 7,
   start() {
-    dots = find('.');
+    dots = find(".");
     beat = 0;
     game.lives = 3;
     home();
@@ -5082,16 +5084,16 @@ game.play({
     dots = left;
     if (!dots.length) return game.win();
     if (lost && --game.lives) home();
-    else if (lost) game.over('The ghosts have caught you.');
+    else if (lost) game.over("The ghosts have caught you.");
   },
   draw(g) {
-    for (const wall of find('#')) g.cell(wall.x, wall.y, 'navy');
-    for (const dot of dots) g.ball(dot.x + .37, dot.y + .37, 'orange', .26);
-    g.ball(hero.x, hero.y, 'yellow');
+    for (const wall of find("#")) g.cell(wall.x, wall.y, "navy");
+    for (const dot of dots) g.ball(dot.x + .37, dot.y + .37, "orange", .26);
+    g.ball(hero.x, hero.y, "yellow");
     for (const ghost of ghosts) {
       g.cell(ghost.x, ghost.y, ghost.colour);
-      g.ball(ghost.x + .2, ghost.y + .25, 'white', .28);
-      g.ball(ghost.x + .55, ghost.y + .25, 'white', .28);
+      g.ball(ghost.x + .2, ghost.y + .25, "white", .28);
+      g.ball(ghost.x + .55, ghost.y + .25, "white", .28);
     }
   },
 });`]];
@@ -5110,13 +5112,13 @@ ${known || STARS}
 </html>`}
 
 What there is. All places are cells, {x: 0, y: 0} is at the top left:
-- g.cell(x, y, colour), g.ball(x, y, colour), g.box(x, y, width, height, colour), g.line(x, y, to x, to y, colour, width), g.text(text, x, y, colour) in the middle of a cell. g.picture('🍎', x, y, size) for everything that an emoji shows better than a box; size is how many cells it is wide. Colours: red, green, blue, yellow, orange, purple, pink, brown, gray, light, black, white, or '#rrggbb'.
-- game.score, game.lives and game.level are shown above the field, game.speed can change. game.time = 60 in start gives the player 60 seconds: it is shown, runs back by itself and ends the game. game.over('why') and game.win('why') end it, too.
+- g.cell(x, y, colour), g.ball(x, y, colour), g.box(x, y, width, height, colour), g.line(x, y, to x, to y, colour, width), g.text(text, x, y, colour) in the middle of a cell. g.picture("🍎", x, y, size) for everything that an emoji shows better than a box; size is how many cells it is wide. Colours: red, green, blue, yellow, orange, purple, pink, brown, gray, light, black, white, or "#rrggbb".
+- game.score, game.lives and game.level are shown above the field, game.speed can change. game.time = 60 in start gives the player 60 seconds: it is shown, runs back by itself and ends the game. game.over("why") and game.win("why") end it, too.
 - game.random(n): a whole number from 0 to n - 1. game.free(list, thing): a cell where none of them is. game.same(a, b): both in one cell. game.hit(a, b): they touch, for things {x, y, w, h}. game.inside(a): on the field. game.pick(list), game.shuffle(list). game.keys.left: the key is down now.
 - tap(x, y) { }: somebody has clicked this cell. move(x, y) { }: the mouse or a finger is there. A game in turns, such as memory or noughts and crosses, has tap and no step.
 - For smooth movements speed: 60 and small steps, ball.x += .15. What falls gets faster bit by bit: bird.v += .01; bird.y += bird.v.
 
-${known ? '' : 'Write all the rules of the game, the way people know it, with a goal, an end and something that gets harder. '}${name ? `The title, the help and every other text that is to be seen are in ${name}, and so is <html lang="${lang}">.` : 'The title, the help and every other text that is to be seen are in the language of the user.'}`;
+Every text stands in "double quotation marks", because an apostrophe ends one in single marks. ${known ? '' : 'Write all the rules of the game, the way people know it, with a goal, an end and something that gets harder. '}${name ? `The title, the help and every other text that is to be seen are in ${name}, and so is <html lang="${lang}">.` : 'The title, the help and every other text that is to be seen are in the language of the user.'}`;
 };
 const PUZZLES = /\b(?:quiz\w*|impiccat\w*|hangman|cruciverb\w*|crosswords?|parol[ae]|words?|domand\w*|trivia|indovin\w*|avventur\w* testual\w*|text adventure|wordle)\b/i; // they live from texts
 const playful = text => (GAME.test(text.replace(SUBJECT, ' ')) || famed(text, true)) && !PUZZLES.test(text) && !ELSEWHERE.test(text);

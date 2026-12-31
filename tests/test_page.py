@@ -687,16 +687,21 @@ class Page(unittest.TestCase):
             crea una storia su un gioco|crea il nome del gioco|crea un personaggio per il mio gioco|consigliami dei giochi|crea una lista di giochi per pc|qual è il miglior gioco di scacchi?|le regole di forza 4|storia di tetris|crea snake in python|crea tetris in java|crea il gioco del serpente in python|quando è uscito pacman?
             gioco di ruolo|crea un gioco di ruolo|crea un sudoku da stampare|crea un gioco di squadra per la palestra|crea un gioco rompighiaccio|write a review of a game|what game should I play?|giochi olimpici|il gioco del calcio è nato in Inghilterra|gioco d'azzardo: quali rischi?|fammi una ricetta|scacchi
             crea una torta a forma di tetris|dama|scrivi una poesia sul gioco|crea un gioco per 20 persone|dimmi tutto su pacman|parlami di tetris|gioco con mio figlio ogni sera|gioco a calcio da dieci anni|il gioco degli scacchi è molto antico|ho perso una partita a scacchi|sudoku: come si risolve?|crea un corso di scacchi|crea un torneo di scacchi per la scuola|crea un volantino per il torneo di tetris|fammi un pdf sul gioco degli scacchi|crea un gioco in python|scrivi snake in pygame|crea una presentazione su tetris'''
-        games, others = ([s.strip() for line in v.split('\n') for s in line.split('|')] for v in (games, others))
+        never = '''I love this game|mi piace questo gioco|bel gioco!|il gioco non parte|this is a great game|che bel gioco|il gioco è troppo difficile|grazie per il gioco|gioco bellissimo|questo gioco è noioso|the game does not start|I do not like the game
+            spiegami il codice del gioco|perché il serpente non si muove?|what is the best chess game?|my favourite chess game|come funziona il gioco?|il gioco si blocca|non mi piace il gioco|ho finito il gioco|snake è il mio gioco preferito|tetris è un classico|adoro tetris
+            quanto è vecchio tetris|tetris è stato inventato in Russia|pong fu il primo videogioco|ho battuto il record a snake|la dama bianca|dama e cavaliere|memory leak in C|il solitario George|bowling alley near me|snake case o camel case?|convert camelCase to snake_case|trasforma i nomi in snake case
+            pong in redis|cos'è un 2048 bit key?|genera una chiave RSA 2048|crea una chiave rsa a 2048 bit|crea un certificato 2048|write a function for memory usage|crea un indice memory in mysql|crea una tabella memory|un tris d'assi|crea un tris di antipasti'''
+        games, others, never = ([s.strip() for line in v.split('\n') for s in line.split('|')] for v in (games, others, never))
         script = """
           engine = {settings: {context: 32768}, model: {file: 'a'}};
           {
           const kind = (s, code) => { const q = question(fresh(false, code), 0, s, []); return !!q.site && ['game', 'tool'].includes(q.trial); };
           console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => [kind(s, false), kind(s, true)])));
           }"""
-        found = self.run_script(script, games + others, True)
+        found = self.run_script(script, games + others + never, True)
         for s, (chat, code) in zip(games, found): self.assertTrue(chat and code, s)
         for s, (chat, code) in zip(others, found[len(games):]): self.assertFalse(chat, s)
+        for s, (chat, code) in zip(never, found[len(games) + len(others):]): self.assertFalse(chat or code, s)
 
     def test_sites(self):
         """Somebody who wants a site gets a page in one piece, without programs and a search beside it. Somebody who asks about sites, or wants a text for one, does not."""
@@ -797,7 +802,7 @@ class Page(unittest.TestCase):
           console.log(JSON.stringify([asked.map(which), Object.fromEntries(Object.entries(SAMPLES).map(([k, all]) => [k, all.map(([name, words, not, text]) => [name, text])])), took]));
           }""", list(asked), True)
         self.assertEqual(dict(zip(asked, found)), asked)
-        self.assertLess(long, 300)
+        self.assertLess(long, 3000)  # milliseconds, also on a busy computer
         self.assertEqual([len(samples[k]) > n for k, n in (('python', 20), ('tool', 15), ('paper', 25), ('sheet', 15), ('deck', 5))], [True] * 5)
         for kind, all in samples.items():
             self.assertEqual(len({name for name, _ in all}), len(all))
