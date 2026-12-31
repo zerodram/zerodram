@@ -609,7 +609,7 @@ class App(unittest.TestCase):
         self.assertIn('[sheet Costs]\nPart\tPrice\tShare\nIron & stone\t1234.5\t0.25\nLamp\t-3\t0.05', table)
         self.assertIn('[sheet More costs]\nDay\tSeats\n2026-12-30\t007', table)
         self.assertTrue(talk.startswith('[page 1]\nThe cost of the tower & its lamp\n') and '[page 3]\nMore costs' in talk, talk)
-        self.assertEqual(base64.b64decode(got['csv']).decode(), '\ufeffPart,Price,Share\r\nIron & stone,"1,234.50",25%\r\nLamp,-3,5%\r\nSum,=SUM(B2:B3),\r\n')
+        self.assertEqual(base64.b64decode(got['csv']).decode(), '\ufeffPart,Price,Share\r\nIron & stone,"1,234.50",25%\r\nLamp,-3,5%\r\nSum,1231.5,\r\n')  # with the result: a program of another language would not know the formula
         self.assertIn('Part\tPrice\tShare\nIron & stone', got['txt'])
 
     def test_programs(self):
@@ -652,6 +652,8 @@ class App(unittest.TestCase):
         got = self.script("""const out = {}, ask = 'import random\\na = input("a? ")\\nb = input("b? ")\\nprint(int(a) + int(b), random.randint(1, 10 ** 9))';
 out.plain = await execute('print(2 + 2)', [], undefined, [], true);
 out.none = await execute(ask, [], undefined, [], true);
+out.meant = await execute('import operator\\n\\nprint(operator.floor_div(7, 2))', [], undefined, [], true);
+out.name = await execute('length = 3\\nprint(lenght)', [], undefined, [], true);
 const play = (...answers) => ({played: {key: 'k', answers, moments: answers.map((_, i) => i + 1)}});
 out.one = await execute(ask, [], undefined, [], true, play('2'));
 out.two = await execute(ask, [], undefined, [], true, play('2', '3'));
@@ -660,6 +662,7 @@ out.file = await execute('open("a.txt", "w").write(input("name? "))', [], undefi
 out.file.files = out.file.files.map(f => f.name);
 return JSON.stringify(out);""", python=True)
         self.assertEqual(got['plain']['output'], '4')
+        self.assertEqual([got[k]['error'] for k in ('meant', 'name')], ["AttributeError: module 'operator' has no attribute 'floor_div'. Did you mean: 'floordiv'? (line 3)", "NameError: name 'lenght' is not defined. Did you mean: 'length'? (line 2)"])
         none, one, two, again, file = (got[k] for k in ('none', 'one', 'two', 'again', 'file'))
         self.assertEqual((none['output'], none.get('asks')), ('a?', True))
         self.assertTrue(none['error'].startswith('EOFError: input() gets nothing here'), none['error'])  # what a model is told, as before
@@ -818,6 +821,35 @@ return JSON.stringify(out);""")
         self.assertGreater(len(got), 35)
         for name, result in got.items():
             with self.subTest(name): self.assertEqual(result, {'problems': [], 'errors': []})
+
+    def test_a_game_is_seen_whatever_its_colours(self):
+        """White on the light field and black on the dark one get another colour or an edge, but not on something else. And every function of a game may draw."""
+        got = self.script("""gamekit();
+const points = () => { const c = document.querySelector('.g-field canvas'), size = c.width / 8, all = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, out = [];
+  for (const [x, y] of [[0, 0], [2, 0], [4, 0], [6, 0], [0, 2]]) { // in every one of these places: the darkest and the lightest point
+    const l = [];
+    for (let i = Math.ceil((y + .1) * size); i < (y + .9) * size; i++) for (let k = Math.ceil((x - .2) * size); k < (x + 1.2) * size; k++) { const at = 4 * (i * c.width + Math.max(0, k)); if (all[at + 3] > 200) l.push(Math.round((all[at] + all[at + 1] + all[at + 2]) / 3)); }
+    out.push([Math.min(...l), Math.max(...l)]);
+  }
+  return out; };
+const extra = () => g.text('8', 4, 0, 'black');
+game.play({cols: 8, rows: 4, start() {}, draw(g) {
+  g.text('8', 0, 0, 'white');
+  g.box(1.8, 0, 1.4, 1, 'blue');
+  g.text('8', 2, 0, 'white');
+  extra();
+  g.box(5.8, 0, 1.4, 1, 'white');
+  g.text('8', 6, 0, 'black');
+  g.ball(0, 2, matchMedia('(prefers-color-scheme: dark)').matches ? 'black' : 'white');
+}});
+return JSON.stringify({dark: matchMedia('(prefers-color-scheme: dark)').matches, points: points(), title: document.querySelector('.g-field h2')?.textContent});""")
+        alone, on_blue, black, on_white, ball = got['points']
+        self.assertGreater(alone[0], 200) if got['dark'] else self.assertLess(alone[1], 90)  # the text itself: nothing else is there
+        self.assertGreater(on_blue[1], 240)
+        self.assertGreater(black[0], 200) if got['dark'] else self.assertLess(black[1], 90)
+        self.assertLess(on_white[0], 90)
+        self.assertGreater(on_white[1], 240)
+        self.assertGreater(ball[1] - ball[0], 80)  # with an edge
 
     @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
     def test_files_from_the_examples(self):

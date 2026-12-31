@@ -204,7 +204,8 @@ can reach the server (`--host`), it opens none.
   enough for an empty field. So ZeroDRAM brings what all games have in common: the field, the clock, keys, swipes and buttons for a finger, points and record, start, pause and the end. The model writes only the rules, and it begins
   with a game of the same kind that works, one of 31 from Snake to chess. For tools there are 18, from a calculator to a calendar, and one style for all.
   **The app tries every game and every tool before you have it.** In a closed frame that nobody sees it starts the page, presses keys and clicks. An error, a field that stays empty or a game that is over at once goes back to the
-  model, up to twice, with the line where it happened. What is still wrong then stands below the answer, with a button for another attempt.
+  model, up to twice, with the line where it happened. What is still wrong then stands below the answer, with a button for another attempt. For games, tools and programs the temperature is at most 0.2: one wrong sign in two thousand,
+  and nothing starts.
 * **Preview.** Such a page, other HTML and pictures in SVG run in a frame without a network, without the conversations and without access to the rest of the page. If a page wants pictures or fonts from the internet, drawings
   in its colours and fonts of your computer stand in for them. A line below names where they would come from, and loads them if you click on it. [Files](#documents) have a preview, too.
 * **ZeroDRAM Code.** Below *New chat* in the list is a place only for programming. Its chats are marked *Only for code*, the model is told
@@ -293,7 +294,8 @@ and formulas that can be edited there. Excel gets a sheet for every table, with 
 the Mac asks only where to put it, elsewhere choose "Save as PDF" in the window that opens.
 
 For what people often need the model begins with a good one of its kind, of 29 documents (a letter, a CV, an invoice, a contract, minutes, a recipe ...), 20 tables with formulas that are right (expenses, a budget, marks, a loan
-...) and 6 presentations. It takes over how they are built and writes your contents. What only you can know, such as a name or a price, stays a gap in square brackets, in place of an invented one.
+...) and 6 presentations. It takes over how they are built and writes your contents. What only you can know, such as a name or a price, stays a gap, in place of an invented one: click on it in the
+document and type, *Enter* goes to the next one, and the file, a copy and the model get what you have typed. Below slides a list says what somebody should look up before the talk.
 
 The arrow below an answer saves any answer in one of these formats, whether somebody asked for a file or not. The arrow above a block of
 code saves the code.
@@ -315,9 +317,9 @@ checksums that it knows, keeps them in a folder `.python-314.0.8` beside the mod
 Python begins about a second later than one in JavaScript.
 
 **Programs for you.** When you ask for a program of your own, the model writes it whole, in Python if you name no other language, in an ordinary block of code with the button *Run*. When it asks with `input()`, a field below it takes your
-answer. *Run* also knows what the blocks above it define, so a second block may use a function of the first one. "Run the program" in the chat runs it, too. The model begins with a program of the same kind that works, one of 24 from
+answer. *Run* also knows what the blocks above it define, so a second block may use a function of the first one. "Run the program" in the chat runs it, too. The model begins with a program of the same kind that works, one of 25 from
 a calculator to an address book. **The app runs every new program before you have it**, without answers and with several kinds of them, right and wrong ones. If it stops with an error of its own, the message and its line go back to the
-model, up to twice, and what did not work is folded away above the program that does. What needs windows or packages (`tkinter`, `numpy`) cannot run here: the answer says how to start it on your computer.
+model, up to twice, and what did not work is folded away above the program that does. Files that the program writes are there again when it is started once more, until you click on *Begin anew* or reload the page. What needs windows or packages (`tkinter`, `numpy`) cannot run here: the answer says how to start it on your computer.
 
 For other languages the model tries its functions once with a few examples, in a program of its own that knows what the blocks of the answer define, and it finishes the answer after it has seen the result. If the same error or the same program comes back, no more programs run for that question: the model finishes with
 what it knows. Who asks for a project "as a zip" gets the archive from a program, and the model is reminded of it until it is there.

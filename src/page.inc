@@ -1390,7 +1390,7 @@ function gamekit() {
     return e;
   };
   const NAMES = {ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ' ': 'space', Spacebar: 'space', Enter: 'enter', Escape: 'escape'}, WASD = {a: 'left', d: 'right', w: 'up', s: 'down'};
-  let o = null, g, field, layer, top, pad, now = 'ready', cell = 20, cols = 20, rows = 20, pace = 10, due = 0, last = 0, ended = 0, ready = false, scores = false, letters = false, seen = {}, given = {};
+  let o = null, g, field, layer, top, pad, now = 'ready', cell = 20, cols = 20, rows = 20, pace = 10, due = 0, last = 0, ended = 0, ready = false, scores = false, letters = false, seen = {}, given = {}, drawn = []; // drawn: where this picture has something already
   const rule = names => names.filter(n => typeof o[n] === 'function' && o[n] !== game[n]).map(n => o[n])[0];
   const run = (names, ...more) => { // what the game does, whatever it calls it
     const f = rule(names);
@@ -1464,7 +1464,7 @@ function gamekit() {
     document.head.append(make('style', {textContent: `:root { --field: #fffefb; --page: #f3f1ea; --ink: #24221e; --dim: #77746b; --accent: ${tone(o.colour || o.color || 'green')}; }
       @media (prefers-color-scheme: dark) { :root { --field: #23221f; --page: #191816; --ink: #f2efe6; --dim: #a19d92; } }
       * { box-sizing: border-box; } html, body { height: 100%; margin: 0; } body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; background: var(--page); color: var(--ink); font: 16px/1.4 system-ui, sans-serif; -webkit-user-select: none; user-select: none; overflow: hidden; }
-      .g-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; } .g-top h1 { font-size: 20px; margin: 0; flex: 1; white-space: nowrap; } .g-top span { color: var(--dim); font-size: 14px; } .g-top b { color: var(--ink); font-size: 18px; margin-left: 5px; font-variant-numeric: tabular-nums; }
+      .g-top { display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; width: max-content; max-width: 100%; } .g-top h1 { font-size: 20px; margin: 0; flex: 1; white-space: nowrap; } .g-top span { color: var(--dim); font-size: 14px; } .g-top b { color: var(--ink); font-size: 18px; margin-left: 5px; font-variant-numeric: tabular-nums; }
       .g-field { position: relative; border-radius: 14px; overflow: hidden; background: var(--field); box-shadow: 0 1px 2px #0002, 0 12px 34px -18px #0006; touch-action: none; } .g-field canvas { display: block; }
       .g-layer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; background: var(--field); background: color-mix(in srgb, var(--field) 82%, transparent); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
       .g-layer.end { justify-content: flex-end; background: none; background: color-mix(in srgb, var(--field) 30%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; } .g-card { display: flex; flex-direction: column; align-items: center; gap: 12px; } .end .g-card { padding: 22px 28px; border-radius: 16px; background: var(--field); box-shadow: 0 12px 40px -12px #0007; }
@@ -1491,13 +1491,12 @@ function gamekit() {
       cell: (x, y, colour, size = 1) => shape(x + .05, y + .05, size - .1, size - .1, colour, .22),
       box: (x, y, w = 1, h = 1, colour) => typeof w === 'string' ? shape(x, y, 1, 1, w, .15) : shape(x, y, w, h, colour, Math.min(w * .2, h * .2, .3)),
       ball: (x, y, colour, size = 1) => {
-        g.fillStyle = tone(colour);
         g.beginPath();
         g.arc(x + size / 2, y + size / 2, size * .46, 0, 7);
-        g.fill();
+        filled(colour, x, y, size, size);
       },
       line: (x, y, to, down, colour, width = .1) => {
-        g.strokeStyle = tone(colour);
+        g.strokeStyle = lost(tone(colour), (x + to) / 2, (y + down) / 2) ? COLOURS.gray : tone(colour);
         g.lineWidth = width;
         g.lineCap = 'round';
         g.beginPath();
@@ -1509,10 +1508,10 @@ function gamekit() {
       text: (text, x, y, colour, size) => { // in the middle of this cell, but never beyond the field
         text = String(text);
         size = Number(size) || (EMOJI.test(text) ? .84 : .62);
-        const {a, e} = g.getTransform(), left = -e / a; // a game may have moved the picture
+        const {a, e} = g.getTransform(), left = -e / a, ink = getComputedStyle(document.body).color, paint = colour === 'light' ? '#f2efe6' : COLOURS[colour] || colour || ink, plain = lost(paint, x + .5, y + .5) ? ink : paint; // a game may have moved the picture
         g.save();
         g.scale(1 / 100, 1 / 100); // small letters are not drawn well
-        g.fillStyle = COLOURS[colour] || colour || getComputedStyle(document.body).color;
+        g.fillStyle = plain;
         g.font = `600 ${size * 100}px system-ui, sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
@@ -1522,6 +1521,9 @@ function gamekit() {
       },
       picture: (sign, x, y, size = 1) => g.text(sign, x + size / 2 - .5, y + size / 2 - .5, null, size * .84), // an emoji from this corner on
     });
+    const paint = g.fillRect;
+    g.fillRect = (...where) => (drawn.push(where), paint.apply(g, where));
+    if (!('g' in window)) window.g = g; // for a function of the game that forgets to ask for it
     addEventListener('resize', fit);
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1576,11 +1578,24 @@ function gamekit() {
     requestAnimationFrame(loop);
   }
 
-  const shape = (x, y, w, h, colour, round) => {
+  const dusk = matchMedia('(prefers-color-scheme: dark)');
+  const lost = (colour, x, y) => { // nobody would see it there: white on the light field, or black on the dark one
+    if (drawn.some(([left, up, w, h]) => x >= left && x <= left + w && y >= up && y <= up + h)) return false;
+    g.fillStyle = colour;
+    const n = /^#(\w{6})$/.exec(g.fillStyle)?.[1], light = n ? [3, 6, 1].reduce((sum, part, i) => sum + part * parseInt(n.slice(2 * i, 2 * i + 2), 16), 0) / 2550 : .5;
+    return dusk.matches ? light < .2 : light > .9;
+  };
+  const filled = (colour, x, y, w, h) => { // the path that has just been made
+    const edge = lost(tone(colour), x + w / 2, y + h / 2);
     g.fillStyle = tone(colour);
+    g.fill();
+    if (edge) Object.assign(g, {strokeStyle: '#8a877dcc', lineWidth: Math.min(.07, w / 6, h / 6)}).stroke();
+    drawn.push([x, y, w, h]);
+  };
+  const shape = (x, y, w, h, colour, round) => {
     g.beginPath();
     g.roundRect ? g.roundRect(x, y, w, h, Math.max(0, round)) : g.rect(x, y, w, h);
-    g.fill();
+    filled(colour, x, y, w, h);
   };
   const size = (x, y) => { // a game may change it for another level
     if (x === cols && y === rows) return;
@@ -1592,7 +1607,7 @@ function gamekit() {
     cell = Math.max(4, Math.min(wide / cols, high / rows, Math.max(80, 520 / Math.max(cols, rows))));
     Object.assign(canvas, {width: Math.round(cell * cols * sharp), height: Math.round(cell * rows * sharp)});
     Object.assign(canvas.style, {width: cell * cols + 'px', height: cell * rows + 'px'});
-    top.style.width = Math.max(cell * cols, Math.min(wide, 300)) + 'px';
+    top.style.minWidth = Math.max(cell * cols, Math.min(wide, 300)) + 'px';
     if (ready && now !== 'broken') show();
   };
   const reset = () => {
@@ -1655,6 +1670,7 @@ function gamekit() {
       g.fillStyle = '#8881';
       for (let y = 0; y < rows; y++) for (let x = y % 2; x < cols; x += 2) g.fillRect(x, y, 1, 1);
     }
+    drawn = [];
     g.save();
     run(DRAW, g, game);
     g.restore();
@@ -1810,6 +1826,10 @@ const lead = s => s.match(/^ */)[0].length;
 const begins = s => ITEM.test(s) || FENCE.test(s) || LINE.test(s) || /^ {0,3}(#{1,6} |>)|^\s*(\\\[|\$\$)/.test(s);
 // Whether a table starts at line i: its names, then a line of dashes. Models often write it right below a line of text.
 const grid = (lines, i) => lines[i].includes('|') && /^[\s|:-]*-[\s|:-]*$/.test(lines[i + 1] || '') && lines[i + 1].includes('|');
+const formulaic = s => { // "=B2*C2*D2" in a cell is no Markdown
+  const m = /^(\*\*|__|)(=[^=\s][^]*)\1$/.exec(s);
+  return m && (m[1] ? [h('strong', {}, m[2])] : [m[2]]);
+};
 const LASTROW = /^\**(?:total\p{L}*|somma|saldo|gesamt\p{L}*|summe|suma|soma)(?!\p{L})(?! \p{L}+ \p{L}+ \p{L})/iu; // the last row of an invoice
 const cells = s => s.trim().replace(/\\\|/g, '\0').replace(/^\||\|$/g, '').split('|').map(x => x.trim().replace(/\0/g, '|'));
 
@@ -1889,7 +1909,7 @@ function blocks(lines, more) {
       const head = cells(l), side = cells(lines[i + 1]).map(x => /^:-+:$/.test(x) ? 'center' : /-:$/.test(x) ? 'right' : null), body = [];
       for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes('|'); i++) body.push(cells(lines[i]));
       const long = head.map((_, k) => body.some(r => (r[k] || '').length > 40)); // such a column stays wide enough to read
-      const row = (tag, r) => h('tr', tag === 'td' && LASTROW.test(r.find(c => c.trim()) || '') ? {class: 'sum'} : {}, head.map((_, k) => h(tag, {class: [side[k], long[k] && 'long'].filter(Boolean).join(' ') || null}, inline(r[k] || '')))), key = [l, lines[from + 1], long].join('\n');
+      const row = (tag, r) => h('tr', tag === 'td' && LASTROW.test(r.find(c => c.trim()) || '') ? {class: 'sum'} : {}, head.map((_, k) => h(tag, {class: [side[k], long[k] && 'long'].filter(Boolean).join(' ') || null}, formulaic(r[k] || '') || inline(r[k] || '')))), key = [l, lines[from + 1], long].join('\n');
       add(from, old => {
         const beside = !head.some(c => c.trim()); // without names of columns it puts things side by side: who writes and who gets a letter, or the signatures
         const rows = old?.key === key ? old.rows : h('tbody'), box = old?.key === key ? old : Object.assign(h('div', {class: 'scroll'}, h('table', beside ? {class: 'beside'} : {}, !beside && h('thead', {}, row('th', head)), rows)), {key, rows});
@@ -2404,7 +2424,7 @@ const weigh = own => own.reduce((n, f) => n + sized(f), 0);
 const spare = (x, up) => engine.settings.context - (settings.press ? Math.min(4500, total(x, up)) : total(x, up)) - Math.min(4096, .25 * engine.settings.context); // room for files. Old messages may be compressed
 const lengthy = (x, up, own) => weigh(own) > Math.min(spare(x, up), own.every(f => f.whole) ? 1 / 0 : AHEAD);
 const books = (x, up) => [...new Set(path(x, up).flatMap(o => o.files || []))];
-const chance = (x, up) => !settings.think && books(x, up).some(sees) ? Math.min(settings.temperature, .3) : settings.temperature; // what a picture shows is no matter of chance
+const chance = (x, up) => Math.min(settings.temperature, x.nodes[up]?.trial ? .2 : !settings.think && books(x, up).some(sees) || /xlsx|csv/.test(x.nodes[up]?.make) ? .3 : 9); // what a picture shows is no matter of chance, nor is a program: one wrong sign in two thousand, and it does not start
 const seen = (x, up, more = []) => { // file -> the passages of it that the model has in the conversation
   const out = new Map(), add = p => {
     const f = p.file || p, ids = p.file ? own(p) : p.ids || !p.keys && !p.earlier && passages(f).map(i => i.id);
@@ -2819,13 +2839,16 @@ function figured(rows, comma) { // texts -> {v: number, as: how Excel writes it}
     if (day && day[2] > 0 && day[2] < 13 && day[3] > 0 && day[3] < 32) return {v: Date.UTC(day[1], day[2] - 1, day[3]) / 864e5 + 25569, as: s.includes('/') ? 'dd/mm/yyyy' : 'yyyy-mm-dd'};
     if (!m || !whole.test(m[4]) || /^0\d/.test(m[4]) || m[4].replace(/\D/g, '').length > 15 || m[1] && m[3] || m[2] && m[5]) return s;
     const [body, rest = ''] = m[4].split(mark ? ',' : '.'), v = +(body.replace(/\D/g, '') + '.' + rest) * (/[-−]/.test(m[1] + m[3]) ? -1 : 1), money = m[2] || m[5];
+    if (money === '%' && /^\d{1,2}[.,]\d{3}$/.test(m[4])) return {v: +(m[4].replace(',', '.') / 100 * (/[-−]/.test(m[1] + m[3]) ? -1 : 1)).toPrecision(15), as: '0.000%'}; // a rate of 3.125%, never 3125
     const as = (/\D/.test(body) ? '#,##0' : '0') + (rest && '.' + '0'.repeat(rest.length));
     return money === '%' ? {v: +(v / 100).toPrecision(15), as: as + '%'} : {v, as: money ? (m[2] ? `"${money}"${money.length > 1 ? ' ' : ''}${as}` : `${as} "${money}"`) : as === '0' ? '' : as};
   }));
 }
 const column = k => (k > 25 ? column(Math.floor(k / 26) - 1) : '') + String.fromCharCode(65 + k % 26);
-const TERMS = {SOMMA: 'SUM', MEDIA: 'AVERAGE', SE: 'IF', MASSIMO: 'MAX', MINIMO: 'MIN', ARROTONDA: 'ROUND', 'CONTA.SE': 'COUNTIF', 'SOMMA.SE': 'SUMIF', 'CONTA.NUMERI': 'COUNT', 'CONTA.VALORI': 'COUNTA', MITTELWERT: 'AVERAGE', SUMME: 'SUM', WENN: 'IF', SOMME: 'SUM', MOYENNE: 'AVERAGE', SI: 'IF', SUMA: 'SUM', PROMEDIO: 'AVERAGE', SOMA: 'SUM'}; // a file has the English ones
-const FORMULA = /^=[^=\s]/, english = s => (s.includes(';') || !s.includes('(') ? s.replace(/(\d),(\d)/g, '$1.$2') : s).slice(1).replace(/;/g, ',').replace(/[A-Z][A-Z.]+(?=\()/g, n => TERMS[n] || n);
+const TERMS = {SOMMA: 'SUM', MEDIA: 'AVERAGE', SE: 'IF', MASSIMO: 'MAX', MINIMO: 'MIN', ARROTONDA: 'ROUND', 'CONTA.SE': 'COUNTIF', 'SOMMA.SE': 'SUMIF', 'CONTA.NUMERI': 'COUNT', 'CONTA.VALORI': 'COUNTA', MITTELWERT: 'AVERAGE', SUMME: 'SUM', WENN: 'IF', SOMME: 'SUM', MOYENNE: 'AVERAGE', SI: 'IF', SUMA: 'SUM', PROMEDIO: 'AVERAGE', SOMA: 'SUM', 'SE.ERRORE': 'IFERROR', WENNFEHLER: 'IFERROR', SIERREUR: 'IFERROR', OGGI: 'TODAY', HEUTE: 'TODAY', AUJOURDHUI: 'TODAY', HOY: 'TODAY', HOJE: 'TODAY', RATA: 'PMT', 'ARROTONDA.PER.ECC': 'ROUNDUP',
+  'ARROTONDA.PER.DIF': 'ROUNDDOWN', RUNDEN: 'ROUND', ARRONDI: 'ROUND', REDONDEAR: 'ROUND', RESTO: 'MOD', POTENZA: 'POWER', MEDIANA: 'MEDIAN', 'MATR.SOMMA.PRODOTTO': 'SUMPRODUCT', 'MEDIA.SE': 'AVERAGEIF', 'CERCA.VERT': 'VLOOKUP', SVERWEIS: 'VLOOKUP', RECHERCHEV: 'VLOOKUP', BUSCARV: 'VLOOKUP',
+  ANNO: 'YEAR', MESE: 'MONTH', GIORNO: 'DAY', DATA: 'DATE', 'CONTA.VUOTE': 'COUNTBLANK', E: 'AND', O: 'OR', NON: 'NOT', ASS: 'ABS', RADQ: 'SQRT', PRODOTTO: 'PRODUCT', ZÄHLENWENN: 'COUNTIF', SUMMEWENN: 'SUMIF', ANZAHL: 'COUNT', ANZAHL2: 'COUNTA'}; // a file has the English ones
+const FORMULA = /^=[^=\s]/, english = s => (s.includes(';') || !s.includes('(') ? s.replace(/(\d),(\d)/g, '$1.$2') : s).slice(1).replace(/;/g, ',').replace(/(^|[^\p{L}\d.])(\p{Lu}[\p{Lu}\d.]*)(?=\()/gu, (_, before, n) => before + (TERMS[n] || n));
 const cleared = sheets => sheets.map(([name, rows]) => [name, figured(rows.map(r => r.map(x => x instanceof Date ? x.toISOString().slice(0, 10) : x ?? '')), LANG !== 'en' && !american())]);
 // The sums and products of a table, and the usual functions. value(sheet, row, column) throws what it does not know, or what goes round in a circle.
 const TERM = /\s*(?:(\d+(?:\.\d+)?(?:e[-+]?\d+)?)|"((?:[^"]|"")*)"|(?:(?:'([^']+)'|([\p{L}_][\p{L}\d_. ]*))!)?\$?([a-z]{1,3})\$?(\d+)(?::\$?([a-z]{1,3})\$?(\d+))?(?![\p{L}\d_(])|(\p{L}[\p{L}\d.]*)|(<=|>=|<>|[-+*/^&=<>(),%]))/iuy;
@@ -2837,11 +2860,17 @@ function reckon(sheets) { // [[name, rows of figured()]]
     const [, how = '=', to] = /^(<=|>=|<>|=|<|>)?(.*)$/s.exec(String(single(rule))), other = to.trim() && !isNaN(to) ? +to : to.toLowerCase();
     return v => typeof v === typeof other && compared[how || '='](plain(v), other);
   };
-  const round = (x, n) => Math.sign(x) * +(Math.round(+(Math.abs(x) + 'e' + n)) + 'e' + -n) || 0;
+  const round = (x, n, how = Math.round) => Number.isFinite(x) ? Math.sign(x) * +(how(+(+Math.abs(x).toPrecision(15) + 'e' + n)) + 'e' + -n) || 0 : x, day = v => new Date((digit(v) - 25569) * 864e5), serial = (...x) => Date.UTC(...x) / 864e5 + 25569;
   const does = {
     SUM: sum, PRODUCT: v => counts(v).reduce((a, b) => a * b, 1), AVERAGE: v => sum(v) / counts(v).length, MIN: v => counts(v).sort((a, b) => a - b)[0] ?? 0, MAX: v => counts(v).sort((a, b) => b - a)[0] ?? 0,
     COUNT: v => counts(v).length, COUNTA: v => all(v).filter(x => x !== '').length, ROUND: ([x, n = 0]) => round(digit(x), digit(n)), ABS: ([x]) => Math.abs(digit(x)), SQRT: ([x]) => Math.sqrt(digit(x)), INT: ([x]) => Math.floor(digit(x)),
     IF: ([a, b = true, c = false]) => single(a) ? b : c, AND: v => all(v).every(Boolean), OR: v => all(v).some(Boolean), NOT: ([x]) => !single(x), IFERROR: ([a, b]) => typeof single(a) === 'number' && !Number.isFinite(single(a)) ? b : a,
+    ROUNDUP: ([x, n = 0]) => round(digit(x), digit(n), Math.ceil), ROUNDDOWN: ([x, n = 0]) => round(digit(x), digit(n), Math.floor), MOD: ([a, b]) => digit(a) - digit(b) * Math.floor(digit(a) / digit(b)), POWER: ([a, b]) => digit(a) ** digit(b),
+    MEDIAN: v => (l => l.length ? (l[l.length - 1 >> 1] + l[l.length >> 1]) / 2 : broken())(counts(v).sort((a, b) => a - b)), SUMPRODUCT: v => all(v[0]).reduce((n, _, i) => n + v.reduce((a, x) => a * (+all(x)[i] || 0), 1), 0), COUNTBLANK: v => all(v).filter(x => x === '').length,
+    AVERAGEIF: ([area, rule, own = area]) => (l => sum([l]) / l.length)(all(own).filter((x, i) => typeof x === 'number' && fits(rule)(all(area)[i]))),
+    PMT: ([rate, n, v, to = 0]) => (r => r ? -(digit(v) * (1 + r) ** digit(n) + digit(to)) * r / ((1 + r) ** digit(n) - 1) : -(digit(v) + digit(to)) / digit(n))(digit(rate)),
+    TODAY: () => (d => serial(d.getFullYear(), d.getMonth(), d.getDate()))(new Date()), DATE: ([y, m, d]) => serial(digit(y), digit(m) - 1, digit(d)), YEAR: ([x]) => day(x).getUTCFullYear(), MONTH: ([x]) => day(x).getUTCMonth() + 1, DAY: ([x]) => day(x).getUTCDate(),
+    VLOOKUP: ([what, area, k, near = true]) => (r => r ? r[digit(k) - 1] ?? broken() : broken())(single(near) ? area.findLast(r => typeof r[0] === typeof single(what) && plain(r[0]) <= plain(single(what))) : area.find(r => plain(r[0]) === plain(single(what)))),
     COUNTIF: ([area, rule]) => all(area).filter(fits(rule)).length, SUMIF: ([area, rule, own = area]) => sum([all(own).filter((_, i) => fits(rule)(all(area)[i]))]),
   };
   const place = s => [...s.toUpperCase()].reduce((n, c) => 26 * n + c.charCodeAt() - 64, 0) - 1;
@@ -2851,7 +2880,8 @@ function reckon(sheets) { // [[name, rows of figured()]]
     if (!known.has(key)) {
       known.set(key, new Error('circle'));
       try {
-        known.set(key, single(solve(english(v), s)));
+        const got = single(solve(english(v), s));
+        known.set(key, got === 0 ? 0 : got); // never -0
       } catch (e) {
         known.set(key, e);
       }
@@ -2860,9 +2890,17 @@ function reckon(sheets) { // [[name, rows of figured()]]
     if (out instanceof Error) throw out;
     return out;
   };
-  const solve = (text, s) => {
+  const split = text => {
     const parts = [];
     for (let at = 0; text.slice(at).trim(); at = TERM.lastIndex) (TERM.lastIndex = at, parts.push(TERM.exec(text) || broken()));
+    return parts;
+  };
+  const area = (m, s) => { // the cells that a reference names: [sheet, row, column, last row, last column]
+    const name = (m[3] || m[4])?.trim().toLowerCase(), at = name ? sheets.findIndex(x => String(x[0]).trim().toLowerCase() === name) : s, [k, i] = [place(m[5]), m[6] - 1], [k2, i2] = m[7] ? [place(m[7]), Math.min(m[8] - 1, sheets[at]?.[1].length)] : [k, i];
+    return at < 0 || k2 < k || k2 - k > 200 ? broken() : [at, i, k, i2, k2];
+  };
+  const solve = (text, s) => {
+    const parts = split(text);
     let p = 0;
     const is = (...marks) => marks.includes(parts[p]?.[10]) && parts[p++][10];
     const one = () => {
@@ -2870,14 +2908,24 @@ function reckon(sheets) { // [[name, rows of figured()]]
       if (m[1]) return +m[1];
       if (m[2] !== undefined) return m[2].replace(/""/g, '"');
       if (m[5]) {
-        const name = (m[3] || m[4])?.trim().toLowerCase(), at = name ? sheets.findIndex(x => String(x[0]).trim().toLowerCase() === name) : s, [k, i] = [place(m[5]), m[6] - 1], [k2, i2] = m[7] ? [place(m[7]), Math.min(m[8] - 1, sheets[at]?.[1].length)] : [k, i];
-        if (at < 0 || k2 < k || k2 - k > 200) broken();
+        const [at, i, k, i2, k2] = area(m, s);
         return m[7] ? Array.from({length: Math.max(0, i2 - i + 1)}, (_, y) => Array.from({length: k2 - k + 1}, (_, x) => value(at, i + y, k + x))) : value(at, i, k);
       }
       if (m[9]) {
         const word = m[9].toUpperCase(), given = [];
         if (!is('(')) return /^(TRUE|VERO)$/.test(word) || !/^(FALSE|FALSO)$/.test(word) && broken();
         if (!is(')')) {
+          if (word === 'IFERROR') { // its first part may be anything
+            const from = p;
+            try {
+              given.push(single(whole()));
+            } catch {
+              given.push(NaN);
+              p = from;
+              for (let deep = 0; p < parts.length && (deep || !/^[,)]$/.test(parts[p][10])); p++) deep += parts[p][10] === '(' ? 1 : parts[p][10] === ')' ? -1 : 0;
+            }
+            is(',') || broken();
+          }
           do given.push(whole()); while (is(','));
           is(')') || broken();
         }
@@ -2902,8 +2950,54 @@ function reckon(sheets) { // [[name, rows of figured()]]
     const whole = level(level(more, ['&'], (_, a, b) => String(single(a)) + single(b)), ['=', '<>', '<', '>', '<=', '>='], (m, a, b) => compared[m](plain(single(a)), plain(single(b)))), v = whole();
     return p === parts.length ? v : broken();
   };
-  return value;
+  // How the result of a formula is shownas: like what it is made of. Three times 1.50 € is money, a day plus thirty a day, one day less another a number.
+  const looks = new Map(), look = (s, i, k) => {
+    const x = sheets[s][1][i]?.[k] ?? '', key = [s, i, k].join();
+    if (typeof x !== 'string' || !FORMULA.test(x)) return typeof x === 'object' ? x.as : typeof x === 'number' ? '' : null;
+    if (looks.has(key)) return looks.get(key);
+    looks.set(key, '');
+    try {
+      const parts = split(english(x)), first = parts[0][9]?.toUpperCase(), marks = parts.map(m => m[10]), used = [];
+      if (/^(?:COUNT|COUNTA|COUNTIF|COUNTBLANK|YEAR|MONTH|DAY|MOD|LEN)$/.test(first)) return '';
+      if (first === 'TODAY' && parts.length === 3) used.push('');
+      parts.forEach((m, n) => {
+        if (!m[5]) return;
+        const [at, i, k, i2, k2] = area(m, s);
+        let as = null;
+        for (let y = i; y <= Math.min(i2, i + 300); y++) for (let x = k; x <= k2; x++) as = look(at, y, x) || (as ?? look(at, y, x));
+        if (as !== null) used.push(as);
+        if (as && !/[y%]/.test(as) && marks[n - 1] === '/' && used.some((u, j) => j < used.length - 1 && u && !/[y%]/.test(u))) used.ratio = true; // money by money is none
+      });
+      const days = used.filter(u => /y/.test(u)), now = parts.some(m => /^(?:TODAY|DATE)$/i.test(m[9])), sums = used.filter(u => u && !/[y%]/.test(u)), rates = used.filter(u => /%/.test(u)), rank = u => (/[^#,.0]/.test(u) ? 100 : 0) + (u.split('.')[1] || '').length;
+      const as = used.ratio ? '' : sums.length ? sums.sort((a, b) => rank(b) - rank(a))[0] : days.length || now ? days.length + now > 1 && marks.includes('-') ? '' : days[0] || (LANG === 'en' && american() ? 'mm/dd/yyyy' : 'dd/mm/yyyy') : rates.length && rates.length === used.length && !marks.includes('*') && !marks.includes('/') ? rates[0] : first === 'AVERAGE' ? '0.00' : first === 'PMT' ? '#,##0.00' : '';
+      looks.set(key, as);
+      return as;
+    } catch {
+      return '';
+    }
+  };
+  return Object.assign(value, {look});
 }
+const shownas = (v, as) => { // a number as Excel shows it with this format
+  if (/y/.test(as)) {
+    const [y, m, d] = new Date((v - 25569) * 864e5).toISOString().slice(0, 10).split('-');
+    return as.replace('yyyy', y).replace('mm', m).replace('dd', d);
+  }
+  const [, before = '', group, digits = '', after = ''] = /^("[^"]*" ?)?(#,##)?0(?:\.(0+))?(%| ?"[^"]*")?$/.exec(as) || [], n = digits.length;
+  return before.replace(/"/g, '') + (after === '%' ? +(v * 100).toPrecision(15) : v).toLocaleString(LANG, {minimumFractionDigits: n, maximumFractionDigits: n, useGrouping: !!group}) + after.replace(/"/g, '');
+};
+const calculated = sheets => { // the first of them, with results in place of formulas
+  const known = cleared(sheets), value = reckon(known);
+  return sheets[0][1].map((r, i) => r.map((x, k) => {
+    if (typeof known[0][1][i][k] !== 'string' || !FORMULA.test(x)) return x;
+    try {
+      const v = value(0, i, k), as = value.look(0, i, k);
+      return typeof v !== 'number' ? v : !Number.isFinite(v) ? '' : /[y%]/.test(as) ? shownas(v, as) : +v.toFixed(as.includes('.') ? as.split('.')[1].match(/^0*/)[0].length : 10);
+    } catch {
+      return x;
+    }
+  }));
+};
 function book(sheets) { // Excel. [[name, rows]]: a row has texts, numbers, true or false, dates. A text that begins with = is a formula
   const looks = [], names = new Set(), look = (...x) => {
     const key = x.join('\0');
@@ -2920,8 +3014,12 @@ function book(sheets) { // Excel. [[name, rows]]: a row has texts, numbers, true
   const pages = known.map(([name, rows], n) => {
     const head = rows.length > 1 && rows[0].length > 0 && rows[0].every(x => typeof x === 'string' && x[0] !== '='), many = Math.max(1, ...rows.map(r => r.length)), size = Array(many).fill(8);
     const lines = rows.map((r, i) => `<row r="${i + 1}">${r.map((x, k) => {
-      const at = `r="${column(k)}${i + 1}"`, {v = x, as = ''} = typeof x === 'object' ? x : {}, top = head && !i, long = typeof v === 'string' && (v.length > 60 || v.includes('\n'));
-      size[k] = Math.max(size[k], Math.min(62, 2 + Math.max(...String(as.includes('#') ? v.toLocaleString() + (as.split('.')[1] || '') : v).split('\n').map(s => s.length)) * (top ? 1.12 : 1)));
+      const own = typeof x === 'string' && FORMULA.test(x), at = `r="${column(k)}${i + 1}"`, {v = x, as = own ? value.look(n, i, k) : ''} = typeof x === 'object' ? x : {}, top = head && !i, long = !own && typeof v === 'string' && (v.length > 60 || v.includes('\n'));
+      let seen = v;
+      if (own) try {
+        seen = value(n, i, k);
+      } catch {}
+      size[k] = Math.max(size[k], Math.min(62, 2 + Math.max(...String(typeof seen === 'number' && Number.isFinite(seen) ? as ? shownas(seen, as) : +seen.toPrecision(9) : seen).split('\n').map(s => s.length)) * (top ? 1.12 : 1)));
       const s = top || as || long ? ` s="${look(top ? 1 : 0, as, long ? 1 : 0)}"` : '';
       if (v === '') return '';
       if (typeof v === 'number') return Number.isFinite(v) ? `<c ${at}${s}><v>${v}</v></c>` : '';
@@ -3189,7 +3287,7 @@ async function produce(kind, content) { // content: Markdown, or what a program 
   if (kind === 'docx') return letter(text);
   if (kind === 'pptx') return deck(text);
   if (kind === 'xlsx') return book(found());
-  if (kind === 'csv') return new Blob([code || (sheets || /^\s*\|/m.test(text) ? separated(found()[0][1]) : text)], {type: 'text/csv'});
+  if (kind === 'csv') return new Blob([code || (sheets || /^\s*\|/m.test(text) ? separated(calculated(found())) : text)], {type: 'text/csv'});
   return new Blob([kind === 'txt' && !sheets ? elements(text).map(x => x.querySelector('table') ? cellsof(x.querySelector('table')).map(r => r.map(worded).join('\t')).join('\n') : x.querySelector('li') ? [...x.querySelectorAll('li')].map(l => '- ' + worded(l)).join('\n') : worded(x)).join('\n\n') : text], {type: 'text/plain;charset=utf-8'});
 }
 // PDF: printed, because nobody sets a page as well as the browser does. In the app for the Mac there is a file at once, in a browser its window asks.
@@ -3261,7 +3359,7 @@ const sheeted = all => { // tables as a spreadsheet shows them, with what their 
       if (formula) v = value(s, i, k);
     } catch {}
     const n = typeof v === 'number' || typeof v === 'object';
-    return h('td', {class: n ? 'num' : null, title: formula ? x : null}, typeof v === 'number' ? Number.isFinite(v) ? (Number.isInteger(v) ? v : +v.toPrecision(11)).toLocaleString(LANG, {maximumFractionDigits: formula && Math.abs(v) >= .01 ? 4 : 12, useGrouping: false}) : '#DIV/0!' : typeof v === 'object' ? typeof wrote === 'object' ? wrote.toISOString().slice(0, 10) : numbered(v) ?? String(wrote) : String(v));
+    return h('td', {class: n ? 'num' : null, title: formula ? x : null}, typeof v === 'number' ? Number.isFinite(v) ? formula && value.look(s, i, k) ? shownas(v, value.look(s, i, k)) : (Number.isInteger(v) ? v : +v.toPrecision(11)).toLocaleString(LANG, {maximumFractionDigits: formula && Math.abs(v) >= .01 ? 4 : 12, useGrouping: false}) : '#DIV/0!' : typeof v === 'object' ? typeof wrote === 'object' ? wrote.toISOString().slice(0, 10) : numbered(v) ?? (/%$/.test(v.as) ? shownas(v.v, v.as) : String(wrote)) : String(v));
   }));
   const go = s => {
     const rows = sheets[s][1], many = Math.min(200, Math.max(1, ...rows.map(r => r.length))), body = h('tbody', {}, rows.slice(0, SHOWN).map((_, i) => row(s, i, many)));
@@ -3480,7 +3578,7 @@ const BUILDING = /(?:^|[^\p{L}])(?:cre[aio]\p{L}*|f(?:ai|am+i|are|aresti|ate|acc
 const RENOWNED = new RegExp(`^\\W*(?:(?:ciao|hey|ehi|ok|allora|dai|ora|adesso|per favore|please|hi|hello|now),?\\s+)*(?:(?:(?:mi|ci|me l[oa])\\s+)?(?:puoi|potresti|riesci a|sai|can you|could you|would you|i want(?: you)? to|i['’]d like to|i want|let['’]?s|vorrei|voglio|vogliamo|mi serve|posso|possiamo)\\s+)*(${''
   }(?:mi\\s+)?(?:cre[aio]\\p{L}*|f(?:ai|am+i|are|aresti|ate|acci)|gener\\p{L}*|svilupp\\p{L}*|programm\\p{L}*|realizz\\p{L}*|costrui\\p{L}*|scriv\\p{L}*|dam+i|make|create|build|write|code|develop|generate|program|give me|erstell\\p{L}*|crée\\p{L}*|fais|haz\\p{L}*|cria\\p{L}*|faça)\\s+)?(giocare\\s+|giochiamo\\s+|play\\s+)?${''
   }(?:(?:una?|il|lo|la|i|gli|the|an?|me|mio|mia|my|classic[oa]?|semplic[ei]|simple|piccol[oa]|small|bel|bell[oa]|nuov[oa]|new|versione|version|clone|copia|specie|partita|di|del|dello|della|degli|of|a|al|agli|alla|tipo|come|like|stile)\\s+|un['’]|l['’]|(?:all|dell)['’])*${''
-  }(snake|tetris|pac-?man|flappy(?: bird)?|pong|arkanoid|breakout|(?:space )?invaders|asteroids|frogger|crossy road|campo minato|minesweeper|prato fiorito|2048|sudoku|forza ?(?:4|quattro)|connect ?(?:4|four)|tic[- ]?tac[- ]?toe|battaglia navale|battle ?ships?|candy crush|angry birds|fruit ninja|doodle jump|geometry dash|subway surfers|bubble shooter|super mario(?: bros)?|memory(?! card)|tris|impiccato|hangman|scacchi|chess|dama|black ?jack|solitario|solitaire|biliardo|billiards?|bowling|slot machine|simon says)(?![\\p{L}\\d]|\\s+(?:di|of)\\b)`, 'iu');
+  }(snake|tetris|pac-?man|flappy(?: bird)?|pong|arkanoid|breakout|(?:space )?invaders|asteroids|frogger|crossy road|campo minato|minesweeper|prato fiorito|2048|sudoku|forza ?(?:4|quattro)|connect ?(?:4|four)|tic[- ]?tac[- ]?toe|battaglia navale|battle ?ships?|candy crush|angry birds|fruit ninja|doodle jump|geometry dash|subway surfers|bubble shooter|super mario(?: bros)?|memory(?! card)|tris|impiccato|hangman|scacchi|chess|dama|black ?jack|briscola|tressette|poker|roulette|mastermind|solitario|solitaire|biliardo|billiards?|bowling|slot machine|simon says)(?![\\p{L}\\d]|\\s+(?:di|of)\\b)`, 'iu');
 const famed = (text, code) => { // code: there the name alone is enough
   const m = RENOWNED.exec(text);
   return !!m && (!!m[1] || !!m[2] || (code === true ? BARELY : /\b(?:contro|against|vs|html5?|browser|canvas|javascript)\b/i).test(text.slice(m[0].length))) && !/[^ ]\?\s*\S|\b(?:stamp\w*|print\w*|regole|rules|storia|history|strateg\w*|trucch\w*|tips)\b/i.test(text) && !HOW.test(text) && !ELSEWHERE.test(text) && !SPOKEN.test(text);
@@ -5189,9 +5287,130 @@ game.play({
       g.ball(ghost.x + .55, ghost.y + .25, "white", .28);
     }
   },
-});`]];
+});`],
+  [/(?:^|[^\p{L}\d])(?:black ?jack|ventuno|vingt[- ]et[- ]un|siebzehn und vier|sette e mezzo)(?![\p{L}\d])/iu, `const SUITS = ["♥", "♦", "♣", "♠"], NAMES = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+let deck, mine, theirs, phase, said;
+function worth(cards) { // an ace counts 11 as long as that is not too much
+  const sum = cards.reduce((all, card) => all + Math.min(card.n, 10), 0);
+  return cards.some(card => card.n === 1) && sum <= 11 ? sum + 10 : sum;
+}
+function deal() {
+  if (deck.length < 15) deck = game.shuffle(SUITS.flatMap(suit => NAMES.slice(1).map((_, i) => ({suit, n: i + 1}))));
+  mine = [deck.pop(), deck.pop()];
+  theirs = [deck.pop(), deck.pop()];
+  phase = worth(mine) === 21 ? "dealer" : "player";
+  said = "";
+}
+function finish(text, coins) {
+  phase = "end";
+  said = text;
+  game.score += coins;
+  if (game.score <= 0) game.over("No coins left");
+  if (game.score >= 200) game.win("You have doubled your coins!");
+}
+function another() {
+  mine.push(deck.pop());
+  if (worth(mine) > 21) finish("Over 21: you lose 10 coins", -10);
+  else if (worth(mine) === 21) phase = "dealer";
+}
+function cards(g, list, y, hidden) { // hidden: the second card lies face down
+  list.forEach((card, i) => {
+    const x = 7 - list.length * .9 + i * 1.8, back = hidden && i === 1;
+    g.box(x, y, 1.7, 2.4, "gray");
+    g.box(x + .05, y + .05, 1.6, 2.3, back ? "blue" : "white");
+    if (!back) g.text(NAMES[card.n], x + .35, y + .1, "♥♦".includes(card.suit) ? "red" : "black", .9);
+    if (!back) g.text(card.suit, x + .35, y + 1.2, "♥♦".includes(card.suit) ? "red" : "black", .9);
+  });
+}
+game.play({
+  title: "Blackjack",
+  help: "Come closer to 21 than the dealer, but not over it. Click Card for one more, Stand to stop. Every hand wins or costs 10 coins: double your 100.",
+  cols: 14, rows: 11, speed: 2, grid: false,
+  start() {
+    game.score = 100;
+    deck = [];
+    deal();
+  },
+  tap(x, y) {
+    if (y < 9) return;
+    if (phase === "end") deal();
+    else if (phase === "player" && x < 7) another();
+    else if (phase === "player") phase = "dealer";
+  },
+  step() { // the dealer takes one card at a time, up to 17
+    if (phase !== "dealer") return;
+    const [you, dealer] = [worth(mine), worth(theirs)];
+    if (dealer < 17) theirs.push(deck.pop());
+    else if (dealer > 21) finish("The dealer is over 21: you win 10 coins", 10);
+    else if (you > dealer) finish("You win 10 coins", 10);
+    else if (you < dealer) finish("The dealer wins: you lose 10 coins", -10);
+    else finish("The same: nobody wins", 0);
+  },
+  draw(g) {
+    g.text("Dealer: " + (phase === "player" ? "?" : worth(theirs)), 6.5, 0);
+    cards(g, theirs, 1, phase === "player");
+    g.text(said, 6.5, 3.8, "orange");
+    cards(g, mine, 5, false);
+    g.text("You: " + worth(mine), 6.5, 7.6);
+    if (phase === "end") {
+      g.box(3, 9, 8, 1.7, "green");
+      g.text("Next hand", 6.5, 9.35, "white", .8);
+    } else {
+      g.box(.5, 9, 6, 1.7, phase === "player" ? "green" : "gray");
+      g.text("Card", 3, 9.35, "white", .8);
+      g.box(7.5, 9, 6, 1.7, phase === "player" ? "blue" : "gray");
+      g.text("Stand", 10, 9.35, "white", .8);
+    }
+  },
+});`, /(?:^|[^\p{L}\d])(?:cart[ea]|cards?|poker|briscola|scopa|scopone|burraco|ramino|rummy|solitari\w*|solitaire|bridge|baccar[aà]t?|tressette|rubamazzo|karten\w*|cartas|cartes|uno|war|guerra)(?![\p{L}\d])/iu],
+  [/(?:^|[^\p{L}\d])(?:tabellin[ae]|times tables?|einmaleins|tables? de multiplication|tablas? de multiplicar|tabuadas?)(?![\p{L}\d])/iu, `let a, b, answers, picked, wait;
+function ask() { // the right answer and three that are near it
+  a = game.random(9) + 2;
+  b = game.random(9) + 2;
+  const near = [a * b + a, a * b - a, a * b + b, a * b - b, a * b + 10, a * b + 1, a * b - 1];
+  const wrong = game.shuffle([...new Set(near)].filter(n => n > 0 && n !== a * b));
+  answers = game.shuffle([a * b, ...wrong.slice(0, 3)]);
+  picked = null;
+}
+game.play({
+  title: "Times tables",
+  help: "Click the right answer, or press 1 to 4. Twenty right answers in 90 seconds win, three wrong ones lose.",
+  cols: 12, rows: 9, speed: 10, grid: false,
+  start() {
+    game.lives = 3;
+    game.time = 90;
+    ask();
+  },
+  choose(i) {
+    if (picked !== null || !(i in answers)) return;
+    picked = i;
+    if (answers[i] === a * b) game.score++;
+    else game.lives--;
+    wait = answers[i] === a * b ? 5 : 15; // so many steps the right answer is shown
+  },
+  tap(x, y) {
+    if (y >= 4) this.choose(Math.floor(x / 6) + (y >= 6.3 ? 2 : 0));
+  },
+  press(key) {
+    this.choose(Number(key) - 1);
+  },
+  step() {
+    if (picked === null || --wait > 0) return;
+    if (game.score >= 20) game.win("Twenty right answers!");
+    else if (game.lives === 0) game.over("Three wrong answers");
+    else ask();
+  },
+  draw(g) {
+    g.text(a + " × " + b + " = " + (picked === null ? "?" : a * b), 5.5, 1.5, undefined, 1.7);
+    answers.forEach((n, i) => {
+      const x = .3 + i % 2 * 5.8, y = 4 + Math.floor(i / 2) * 2.4;
+      g.box(x, y, 5.6, 2.2, picked === null ? "blue" : n === a * b ? "green" : i === picked ? "red" : "gray");
+      g.text(n, x + 2.3, y + .6, "white", 1.1);
+    });
+  },
+});`, /(?:^|[^\p{L}\d])(?:matematic\w*|math\w*|mathe\w*|arithmetic|aritmetica|calcoli?|conti|addizion\w*|somme|sottrazion\w*|moltiplicazion\w*|division\w*|sums?|addition\w*|multiplication\w*|imparare|learn\w*|capitali|capitals|bandiere|flags)(?![\p{L}\d])/iu]];
 const PLAY = (text, lang, change) => { // change: it is about a game that is there already
-  const known = !change && KNOWN.find(([r]) => r.test(text))?.[1], name = LANGUAGES[lang];
+  const known = !change && KNOWN.find(([r]) => r.test(text))?.[1], near = KNOWN.find(([, , r]) => r?.test(text))?.[1], name = LANGUAGES[lang]; // near: a game that has the same things
   return `The user plays your game at once, in a window of its own. Write it as one HTML file in one block that starts with \`\`\`html. Before the block one or two short sentences in the user's language and in plain words: what to do and with which keys. After the block nothing at all.
 
 <${'script'} src="game.js"></${'script'}> in the head brings what all games have in common: the field and its look, the clock, keys, swipes and buttons for a finger, points and record, start, pause, the end and "play again". So write no CSS, no canvas, no listeners, no timers and no buttons, only the rules.${change ? '' : ` ${known ? 'This is a game of this kind that works. Take it over, with what the user wants to be different or more' : 'This is another game, which shows how it is done'}:
@@ -5200,7 +5419,7 @@ const PLAY = (text, lang, change) => { // change: it is about a game that is the
 <html lang="en">
 <head><meta charset="utf-8"><title>...</title><${'script'} src="game.js"></${'script'}></head>
 <body><${'script'}>
-${known || STARS}
+${known || near || STARS}
 </${'script'}></body>
 </html>`}
 
@@ -5435,7 +5654,7 @@ function probe(game, own, at, stack) { // at: the line of the page where it stan
       }
       if (!moved && !starts && !alone) problems.push('dead');
       else if (!moved && !alone) problems.push('stiff');
-      else if (alone && longest > 14 && !ends) problems.push('frozen');
+      else if (alone && longest > 14 && still === longest && !ends) problems.push('frozen'); // until the end: in a game with turns something happens again
       if (!kit && colours === 1 && [...document.querySelectorAll('canvas')].some(seen)) problems.push('empty');
       if (quick && ends > 2) problems.push('quick');
       if (!kit && !hears('keydown', 'keyup', 'keypress', 'click', 'mousedown', 'pointerdown', 'touchstart', 'mousemove', 'pointermove')) problems.push('deaf');
@@ -10750,6 +10969,11 @@ async def _go(code):
             said = 'there are no time zones in the Python here. JavaScript has them, with Intl'
         elif name == 'JsException':
             name, said = 'Error', said.split(': ', 1)[-1]
+        else: # "Did you mean: 'floordiv'?"
+            try:
+                said += _re.search(r"(?:[.] Did you mean: .{1,60}[?])?$", list(_tb.TracebackException.from_exception(e).format_exception_only())[-1].rstrip())[0]
+            except Exception:
+                pass
         return [name + ': ' + said + (' (line ' + str(line) + ')' if line else ''), None]
 `;
   const CODES = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b[c78]/g, WAITS = 'EOFError: input() gets nothing here, since nobody can type into a program that runs here. A program that asks the user belongs into a \`\`\`python block for the user. Here try only its functions, with example values';

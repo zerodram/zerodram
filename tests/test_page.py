@@ -1063,7 +1063,8 @@ class Page(unittest.TestCase):
         """The preview of a table shows what its formulas give, and the file has it, too."""
         rows = [['Voce', 'Numero', 'Prezzo', 'Totale'], ['Pane', 2, '1.50', '=B2*C2'], ['Latte', 3, '1.20', '=B3*C3'], ['Uova', 1, '€ 2.80', '=B4*C4'], ['Totale', '=SOMMA(B2:B4)', '20%', '=SUM(D2:D4)']]
         given = {'=D5*C5': 1.88, '=SE(D5>5;"caro";"ok")': 'caro', '=IF(B2=0,0,C2/B2)': .75, '=B2*0,5': 1, '=MEDIA(B2:B4)': 2, '=MAX(C2:C4)-MIN(C2:C4)': 1.6, '=ROUND(D5/3,2)': 3.13, '=SUMIF(A2:A4,"pane",D2:D4)': 3, '=COUNTIF(B2:B4,">1")': 2, '=-2^2': 4,
-                 '=(1+2)*3-4/2&"x"': '7x', "=SUM('Altro foglio'!A1:A3)*2": 13, '=10%*50': 5, '=IFERROR(1/0,"no")': 'no', '=IF(AND(B2=2,C2>1),"yes","no")': 'yes', '=COUNTA(A1:A9)': 5, '=SUM(B2:B4,10,B2)': 18, '=1/0': None,
+                 '=(1+2)*3-4/2&"x"': '7x', "=SUM('Altro foglio'!A1:A3)*2": 13, '=10%*50': 5, '=IFERROR(1/0,"no")': 'no', '=IF(AND(B2=2,C2>1),"yes","no")': 'yes', '=COUNTA(A1:A9)': 5, '=SUM(B2:B4,10,B2)': 18, '=1/0': None, '=IFERROR(NOTHING(1)/0,"no")': 'no', '=IFERROR(LOOKUP((1,2)),7)': 7, '=ROUND(1/0,2)': None, '=ROUND(1.005,2)': 1.01, '=ARROTONDA.PER.ECC(2,31;1)': 2.4, '=PMT(3%/12,24,-6000)': 257.8872718773,
+                 '=SE(E(B2>1;B3>1);C2;C3)': 1.5, '=VLOOKUP("latte",A2:C4,3,FALSE)': 1.2, '=CERCA.VERT("Uova";A2:C4;3;FALSO)': 2.8, '=SUMPRODUCT(B2:B4,C2:C4)': 9.4, '=MOD(-1,3)': 2, '=MEDIAN(B2:B4)': 2, '=YEAR(DATE(2027,3,1)+400)': 2028,
                  '=LOOKUP(A1)': 'unknown', '=SUM(': 'unknown', '=F1': 'circle', '=SUM(E1:F40)': 'circle', '=B2 C2': 'unknown', '=Other!A1': 'unknown'}
         sheets = [['Spesa', rows], ['Altro foglio', [[1], [2], [3.5]]]]
         for i, formula in enumerate(given): sheets.append([f'S{i}', [[0, 0, 0, 0, 0, formula]]])
@@ -1079,6 +1080,13 @@ class Page(unittest.TestCase):
         out = self.run_script(script, sheets, True)
         for (formula, want), got in zip(given.items(), out):
             with self.subTest(formula): self.assertAlmostEqual(got, want, 9) if isinstance(want, float) else self.assertEqual(got, want)
+        rows = [['Thing', 'Number', 'Price', 'VAT', 'Day'], ['Bread', '3', '1.50 €', '22%', '2027-03-01'], ['Milk', '2', '1.20 €', '3.125%', '2027-04-15'], ['=B2*C2*2', '=B2*C2*D2', '=SUM(C2:C3)', '=SUM(D2:D3)', '=E3-E2'], ['=C2/C3', '=E2+30', '=AVERAGE(B2:B3)', '=COUNT(C2:C3)', '=B2*-0']]
+        looks, csv = self.run_script('''
+          const all = [['', JSON.parse(require('fs').readFileSync(0))]], value = reckon(cleared(all));
+          const at = [3, 4].flatMap(i => [0, 1, 2, 3, 4].map(k => [i, k]));
+          console.log(JSON.stringify([at.map(([i, k]) => shownas(value(0, i, k), value.look(0, i, k))), calculated(all).slice(3).flat()]));''', rows, True)
+        self.assertEqual(looks, ['9.00 €', '0.99 €', '2.70 €', '25.125%', '45', '1', '2027-03-31', '2.50', '2', '0'])
+        self.assertEqual(csv, [9, .99, 2.7, '25.125%', 45, 1.25, '2027-03-31', 2.5, 2, 0])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_archives(self):
