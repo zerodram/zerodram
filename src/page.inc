@@ -190,7 +190,7 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .code.ran { background: none; } .code.ran summary { display: flex; align-items: center; gap: 9px; padding: 3px 4px 3px 13px; cursor: pointer; font: 13px var(--sans); color: var(--dim); list-style: none; }
 .code.ran summary::-webkit-details-marker { display: none; } .code.ran summary svg.i { width: 16px; height: 16px; } .code.ran[open] { background: var(--box); }
 .print { border-top: 1px solid var(--line); padding: 8px 14px 12px; font: 13px/1.6 var(--mono); } .print p { margin: 0 0 4px; font-family: var(--sans); } .print pre { padding: 0; white-space: pre-wrap; max-height: 320px; overflow-y: auto; }
-.printed .outcome { padding: 0 14px 12px; margin: 0; } .outcome { margin: .9em 0; } .outcome:empty { display: none; }
+.printed .outcome { padding: 0 14px 12px; margin: 0; } .printed .asks { padding: 0 14px 12px; } .printed .answer { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--chip); color: inherit; font: 14px var(--mono); } .outcome { margin: .9em 0; } .outcome:empty { display: none; }
 .grid { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; } .grid figcaption { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; border-bottom: 1px solid var(--line); font: 14px var(--sans); }
 .grid .scroll { margin: 0; padding: 0 14px; max-height: 460px; overflow: auto; } .grid table { width: 100%; } .grid th { position: sticky; top: 0; background: var(--board); } .grid .num { text-align: right; white-space: nowrap; } .grid > .link { margin: 6px 14px 9px; }
 .chart { position: relative; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; } .chart img { display: block; width: 100%; max-width: 680px; height: auto; margin: 0 auto; }
@@ -577,7 +577,7 @@ const WORDS = {
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
     desk: 'As on a computer', pad: 'As on a tablet', phone: 'As on a telephone', screens: 'Size of the page', source: 'Its text', enlarge: 'Large', webpage: 'Web page', building: 'Writing the page · {0} letters', unfetched: 'Drawings stand in for what comes from {0}.', fetchall: 'Load it from the internet', fetched: 'With what comes from {0}.', nofetch: 'Without it',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
-    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
+    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', typehere: 'Type the answer and press Enter', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
     saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', plan: 'Making a plan', chapter: 'Chapters done: {0} of {1}. Writing: {2}', together: 'Chapters done: {0} of {1}. Writing at the same time: {2}', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
   it: {
@@ -684,7 +684,7 @@ const WORDS = {
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
     desk: 'Come su un computer', pad: 'Come su un tablet', phone: 'Come su un telefono', screens: 'Misura della pagina', source: 'Il codice', enlarge: 'In grande', webpage: 'Pagina web', building: 'Scrive la pagina · {0} caratteri', unfetched: 'Quello che arriva da {0} è sostituito da disegni.', fetchall: 'Caricalo da Internet', fetched: 'Con le parti prese da {0}.', nofetch: 'Senza',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
-    programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
+    programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', typehere: 'Scrivi la risposta e premi Invio', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
     saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', plan: 'Preparo la scaletta', chapter: 'Capitoli pronti: {0} di {1}. Scrivo: {2}', together: 'Capitoli pronti: {0} di {1}. Scrivo insieme: {2}', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
 };
@@ -1101,15 +1101,18 @@ function framed(text) {
 const ENDINGS = {javascript: 'js', typescript: 'ts', python: 'py', python3: 'py', markdown: 'md', bash: 'txt', sh: 'txt', shell: 'txt', text: 'txt', 'c++': 'cpp', 'c#': 'cs', csharp: 'cs', rust: 'rs', ruby: 'rb', kotlin: 'kt', latex: 'tex', yml: 'yaml', matlab: 'm', golang: 'go'};
 const SNAKY = /^(?:py|python3?)$/i, PYTHON = /^ *(?:`{3,}|~{3,}) *run[ \t]+(?:python3?|py)\b/i; // a code block, and a program
 const runs = (text, language) => /^(js|javascript)$/i.test(language) ? !/\b(document|window|require|import|export|process|module|navigator|localStorage)\b/.test(text)
-  : SNAKY.test(language) && !/\binput\s*\(|\bopen\s*\(|^\s*(?:from|import)\s+(?:numpy|pandas|matplotlib|scipy|sklearn|torch|requests|socket|subprocess|tkinter|turtle|pygame|flask|django|threading|multiprocessing)\b/m.test(text);
-function runner(text, box, python) {
-  const button = h('button', {type: 'button', class: 'view', title: t('runhint'), onclick: async () => {
+  : SNAKY.test(language) && !/^\s*(?:from|import)\s+(?:numpy|pandas|matplotlib|scipy|sklearn|torch|requests|socket|subprocess|tkinter|turtle|pygame|flask|django|threading|multiprocessing)\b/m.test(text);
+function runner(text, box, python) { // a program that asks with input() runs again with every answer, from the beginning, as far as the next question
+  let answers = [], seed = 0;
+  const go = async () => {
     button.disabled = true;
-    const r = await execute(text, [], undefined, [], python);
+    const r = await execute(text, [], undefined, [], python, {answers, seed}), field = r.asks && h('input', {type: 'text', class: 'answer', placeholder: t('typehere'), 'aria-label': t('typehere'), autocomplete: 'off'});
     box().querySelector('.printed')?.remove();
-    box().append(h('div', {class: 'printed'}, printout(r), outcome(r)));
+    box().append(h('div', {class: 'printed'}, printout(field ? {...r, error: undefined} : r), field ? h('form', {class: 'asks', onsubmit: e => (e.preventDefault(), answers.push(field.value), go())}, field) : outcome(r)));
     button.disabled = false;
-  }}, t('run'));
+    field?.focus();
+  };
+  const button = h('button', {type: 'button', class: 'view', title: t('runhint'), onclick: () => (answers = [], seed = Math.floor(Math.random() * 2 ** 31), go())}, t('run'));
   return button;
 }
 
@@ -3168,6 +3171,25 @@ for _n in ['print', 'fileNames', 'readText', 'readPages', 'readRows', 'toNumber'
     setattr(_b, _n, globals()[_n])
     setattr(_b, _re.sub('[A-Z]', lambda m: '_' + m.group().lower(), _n), globals()[_n])
 
+_answers = []  # what the user has typed for a program that asks, see runner()
+
+class _Asks(EOFError):
+    pass
+
+def input(prompt=''):
+    _w = __import__('sys').stdout
+    _w.write(str(prompt))
+    if not _answers:
+        _w.write(chr(10))
+        _w.flush()
+        raise _Asks('input() gets nothing here')
+    a = _answers.pop(0)
+    _w.write(a + chr(10))  # as on a terminal
+    _w.flush()
+    return a
+
+_b.input = input
+
 async def _go(code):
     try:
         value = await _eval(code, globals(), filename='<program>')
@@ -3183,10 +3205,10 @@ async def _go(code):
         if isinstance(e, ModuleNotFoundError):
             said = said.split(chr(10))[0] + '. Only the standard library of Python is here, without numpy, pandas or other packages'
         elif isinstance(e, EOFError):
-            said = 'input() gets nothing here, since nobody can type into a program that runs here. A program that asks the user belongs into a \`\`\`python block for the user. Here try only its functions, with example values'
+            name, said = 'EOFError', 'input() gets nothing here, since nobody can type into a program that runs here. A program that asks the user belongs into a \`\`\`python block for the user. Here try only its functions, with example values'
         elif name == 'JsException':
             name, said = 'Error', said.split(': ', 1)[-1]
-        return [name + ': ' + said + (' (line ' + str(line) + ')' if line else ''), None]
+        return [name + ': ' + said + (' (line ' + str(line) + ')' if line else ''), None, isinstance(e, _Asks)]
 `;
   const python = async ({loader, asm, wasm, stdlib, lock}, files, raw = []) => {
     for (const s of [loader, asm]) (0, eval)(s);
@@ -3242,7 +3264,7 @@ async def _go(code):
     }
     for (const [top, all] of Object.entries(folders)) if (!given.has(`${top}.zip`.toLowerCase())) self.saveFile(`${top}.zip`, all);
   };
-  const snake = async (given, code, before, files, raw) => {
+  const snake = async (given, code, before, files, raw, answers = [], seed = null) => {
     let py;
     try {
       py = await python(given, files, raw);
@@ -3260,8 +3282,11 @@ async def _go(code):
       py.runPython('import sys\nfor s in sys.stdout, sys.stderr:\n    s.write("\\n")\n    s.flush()'); // what they have printed without an end of the line, such as the prompt of input()
     } catch {}
     silent = false;
+    try {
+      py.runPython(`_answers[:] = _json.loads(${JSON.stringify(JSON.stringify(answers.map(String)))})` + (Number.isInteger(seed) ? `\nimport random as _random\n_random.seed(${seed})` : ''));
+    } catch {}
     const home = py.FS.cwd(), was = tree(py, home);
-    const r = await go(code), [error, value] = r.toJs();
+    const r = await go(code), [error, value, asks] = r.toJs();
     r.destroy();
     try {
       py.runPython('import sys\nsys.stdout.flush()\nsys.stderr.flush()');
@@ -3272,9 +3297,9 @@ async def _go(code):
       odd.add(String(e?.message || e));
     }
     if (!out && !error && !made.length && !shows.length && !tables.length && value !== undefined) print(value);
-    postMessage({output: out, error, files: made, charts: shows, tables, lost: [...lost], odd: [...odd], ms: Math.round(performance.now() - start)});
+    postMessage({output: out, error, files: made, charts: shows, tables, lost: [...lost], odd: [...odd], ms: Math.round(performance.now() - start), ...(asks && {asks: true})});
   };
-  onmessage = async ({data: {code, before, files, raw = [], comma, python: given}}) => {
+  onmessage = async ({data: {code, before, files, raw = [], comma, python: given, answers = [], seed = null}}) => {
     const known = before.map(s => s + '\n;{\n').join(''), all = known ? `__silent(true);\n${known}__silent(false);\n${code}\n${'}'.repeat(before.length)}` : code; // their names are there, and it can have the same ones
     const find = name => {
       const s = String(name ?? files[0]?.name ?? '').toLowerCase().trim(), f = files.find(f => f.name.toLowerCase() === s) || files.find(f => s && f.name.toLowerCase().includes(s)) || (files.length === 1 && files[0]);
@@ -3324,7 +3349,7 @@ async def _go(code):
       },
       notFound: (...names) => void (silent || names.flat().forEach(name => lost.add(String(name)))),
     });
-    if (given) return snake(given, code, before, files, raw);
+    if (given) return snake(given, code, before, files, raw, answers, seed);
     for (const n of ['replace', 'replaceAll', 'trim', 'split', 'includes', 'startsWith', 'endsWith']) Number.prototype[n] ||= function (...x) { return String(this)[n](...x); }; // many programs expect texts
     const start = performance.now(), later = Object.getPrototypeOf(async () => {}).constructor;
     let error, value;
@@ -3396,18 +3421,18 @@ const serpent = () => snakes ||= Promise.all(SNAKES.map(name => call('/python/' 
   snakes = null;
   throw e;
 });
-const execute = async (code, files = [], signal, before = [], python = false) => { // -> {output, error, files, charts, tables, lost, odd, failed, ms, python}
+const execute = async (code, files = [], signal, before = [], python = false, more = {}) => { // more: {answers, seed} -> {output, error, files, charts, tables, lost, odd, failed, ms, python, asks}
   if (!python) return launch(code, files, signal, before);
   try {
     let left = INTACT;
     const raw = await Promise.all(files.filter(f => intact.has(f) && (left -= intact.get(f).size) >= 0).map(async f => ({name: f.name, bytes: await intact.get(f).arrayBuffer()})));
-    return launch(code, files, signal, before, await Promise.race([serpent(), new Promise((_, no) => signal?.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError'))))]), raw);
+    return launch(code, files, signal, before, await Promise.race([serpent(), new Promise((_, no) => signal?.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError'))))]), raw, more);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     return {output: '', error: `Python could not be loaded (${e.message}). Write the program in JavaScript instead`, files: [], charts: [], tables: [], lost: [], failed: [], ms: 0, python: true};
   }
 };
-const launch = (code, files, signal, before, python, raw = []) => new Promise((done, stopped) => {
+const launch = (code, files, signal, before, python, raw = [], more = {}) => new Promise((done, stopped) => {
   const box = h('iframe', {src: '/view', sandbox: 'allow-scripts', hidden: true, title: t('programs')});
   const end = (r, fail) => {
     removeEventListener('message', hear);
@@ -3425,7 +3450,7 @@ const launch = (code, files, signal, before, python, raw = []) => new Promise((d
         return [];
       }
     });
-    done({output: String(output).trimEnd(), ...(error && {error: String(error).slice(0, 1000)}), ...(Array.isArray(odd) && odd.length && {odd: odd.slice(0, 5).map(x => String(x).slice(0, 300))}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? ''})), charts, tables, lost: unmatched(String(output), Array.isArray(lost) ? lost : [], unboxed(files).map(f => f.name)), failed: (Array.isArray(failed) ? failed : []).slice(0, 12).map(x => [0, 1].map(i => String(x?.[i] ?? '').slice(0, 200))), ms: +ms || 0, python: !!python});
+    done({output: String(output).trimEnd(), ...(r?.asks === true && {asks: true}), ...(error && {error: String(error).slice(0, 1000)}), ...(Array.isArray(odd) && odd.length && {odd: odd.slice(0, 5).map(x => String(x).slice(0, 300))}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? ''})), charts, tables, lost: unmatched(String(output), Array.isArray(lost) ? lost : [], unboxed(files).map(f => f.name)), failed: (Array.isArray(failed) ? failed : []).slice(0, 12).map(x => [0, 1].map(i => String(x?.[i] ?? '').slice(0, 200))), ms: +ms || 0, python: !!python});
   };
   let hints = null, result = null;
   const hear = e => {
@@ -3436,7 +3461,7 @@ const launch = (code, files, signal, before, python, raw = []) => new Promise((d
     clearTimeout(late);
     if (e.data !== 'ready') return (result = e.data, late = setTimeout(() => end(result), 1000));
     late = setTimeout(() => end({error: python ? `Python could not begin in ${BOOT} seconds` : `the program was stopped after ${PATIENCE} seconds`}), (python ? BOOT : PATIENCE) * 1000);
-    box.contentWindow.postMessage({code, before, files: unboxed(files), raw, comma: LANG !== 'en' && !american(), python}, '*');
+    box.contentWindow.postMessage({code, before, files: unboxed(files), raw, comma: LANG !== 'en' && !american(), python, answers: more.answers || [], seed: more.seed ?? null}, '*');
   };
   const halt = () => end(null, new DOMException('stopped', 'AbortError'));
   let late = setTimeout(() => end({error: 'the program could not begin'}), 5000);

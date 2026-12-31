@@ -1,5 +1,5 @@
 """ZeroDRAM.app: the page in the window of the app, and the files that the page reads itself. ZERODRAM_APP: the folder ZeroDRAM.app"""
-import base64
+import shutil, base64
 import gzip
 import io
 import json
@@ -522,9 +522,11 @@ return JSON.stringify(out);"""
 
 @unittest.skipUnless(APP and sys.platform == 'darwin', 'needs ZERODRAM_APP, on a Mac')
 class App(unittest.TestCase):
-    def script(self, text, *more):
-        """What a script in the page of the app gives."""
+    def script(self, text, *more, python=False):
+        """What a script in the page of the app gives. python: with the files of Pyodide in ZERODRAM_PYODIDE, so that nothing comes from the internet."""
         with tempfile.TemporaryDirectory() as d:
+            if python:
+                shutil.copytree(os.environ['ZERODRAM_PYODIDE'], d + '/models/.python-314.0.8')
             r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', text, '-AppleLanguages', '(en)', '-AppleLocale', 'en_GB'], capture_output=True, text=True, timeout=90,
                                env={**os.environ, 'ZERODRAM_FOLDER': d + '/models'})
             self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
@@ -603,6 +605,27 @@ class App(unittest.TestCase):
         self.assertIn('The user still waits for an Excel file', file['asked'][1][2])
         self.assertNotIn('waits', file['asked'][2][4])
         self.assertEqual((file['files'], file['cards'], file['last']), ([[], [], ['t.txt', 't.xlsx']], ['t.txt', 't.xlsx'], 'Here it is.'))
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_python_that_asks(self):
+        """A program in Python runs in the app. One that asks with input() gets what was typed below it, from the beginning each time, with the same random numbers."""
+        got = self.script("""const out = {}, ask = 'import random\\na = input("a? ")\\nb = input("b? ")\\nprint(int(a) + int(b), random.randint(1, 10 ** 9))';
+out.plain = await execute('print(2 + 2)', [], undefined, [], true);
+out.none = await execute(ask, [], undefined, [], true);
+out.one = await execute(ask, [], undefined, [], true, {answers: ['2'], seed: 7});
+out.two = await execute(ask, [], undefined, [], true, {answers: ['2', '3'], seed: 7});
+out.again = await execute(ask, [], undefined, [], true, {answers: ['2', '3'], seed: 7});
+out.file = await execute('open("a.txt", "w").write(input("name? "))', [], undefined, [], true, {answers: ['Marta']});
+out.file.files = out.file.files.map(f => f.name);
+return JSON.stringify(out);""", python=True)
+        self.assertEqual(got['plain']['output'], '4')
+        none, one, two, again, file = (got[k] for k in ('none', 'one', 'two', 'again', 'file'))
+        self.assertEqual((none['output'], none.get('asks')), ('a?', True))
+        self.assertTrue(none['error'].startswith('EOFError: input() gets nothing here'), none['error'])  # what a model is told, as before
+        self.assertEqual((one['output'], one.get('asks')), ('a? 2\nb?', True))
+        self.assertTrue(two['output'].startswith('a? 2\nb? 3\n5 '), two['output'])
+        self.assertEqual(('asks' in two, 'error' in two, again['output']), (False, False, two['output']))
+        self.assertEqual((file['output'], file['files'], 'asks' in file), ('name? Marta', ['a.txt'], False))
 
     def test_programs_for_many_texts(self):
         """A program goes through every file as a whole, also through those of an archive. The tables that it shows are for the user."""
