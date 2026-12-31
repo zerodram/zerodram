@@ -12507,8 +12507,8 @@ const avoided = (x, up) => {
   if (['the', 'and', 'of', 'with'].some(w => words.has(w))) return [];
   return [...little, ...little.map(w => w[0].toUpperCase() + w.slice(1)), ...free(SLIPS), ...free(OTHERS[speaks] || [])]; // a sentence may begin with a name, but not with However
 };
-// What is no prose: programs, formulas, addresses, names of files. It becomes blanks, so that every place stays where it is.
-const prosaic = text => text.replace(/^ *(`{3,}|~{3,})[\s\S]*?(?:^ *\1.*$|$(?![\s\S]))|`[^`\n]*`|\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|(?:https?:\/\/|www\.)[^\s|]+|[^\s|]+@[^\s|]+|<[^>\n]*>|\| *=[^|\n]*|%\w+|\b[\w-]+\.[a-z]\w{1,4}\b/gm, s => ' '.repeat(s.length));
+// What is no prose: programs, formulas, addresses, names of files, quotations. It becomes blanks, so that every place stays where it is.
+const prosaic = (text, literal) => (literal ? text.replace(/«[^»\n]{1,500}»|“[^”\n]{1,500}”|„[^“\n]{1,500}“|"[^"\n]{1,500}"/g, s => ' '.repeat(s.length)) : text).replace(/^ *(`{3,}|~{3,})[\s\S]*?(?:^ *\1.*$|$(?![\s\S]))|`[^`\n]*`|\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|(?:https?:\/\/|www\.)[^\s|]+|[^\s|]+@[^\s|]+|<[^>\n]*>|\| *=[^|\n]*|%\w+|^ *>.*|\b[\w-]+\.[a-z]\w{1,4}\b/gm, s => ' '.repeat(s.length));
 // The small words of Italian take the form that the next word asks for: uno studio, degli schiavi, all'isolato, nel 753. Small models get it wrong now and then.
 const FITS = {
   hard: {un: 'uno', il: 'lo', del: 'dello', al: 'allo', dal: 'dallo', nel: 'nello', sul: 'sullo', quel: 'quello', bel: 'bello', i: 'gli', dei: 'degli', ai: 'agli', nei: 'negli', sui: 'sugli', quei: 'quegli', bei: 'begli', nessun: 'nessuno', ciascun: 'ciascuno', alcun: 'alcuno'},
@@ -12516,8 +12516,8 @@ const FITS = {
   vowel: {il: "l'", del: "dell'", al: "all'", dal: "dall'", nel: "nell'", sul: "sull'", quel: "quell'", bel: "bell'", i: 'gli ', dei: 'degli ', ai: 'agli ', nei: 'negli ', sui: 'sugli ', quei: 'quegli ', bei: 'begli '},
   whole: {l: 'il ', dell: 'del ', all: 'al ', dall: 'dal ', nell: 'nel ', sull: 'sul '}};
 const CLUSTER = /^(?:s[bcdfghklmnpqrtvwz]|z|gn|ps[aeiou]|x)/, SINGLE = /^(?:[bcdfglmnpqrtvs][aeiouàèéìòù]|[bcdfgpt][rl][aeiouàèéìòù])/, EIGHTY = /^(?:8|11|8\d|8\d\d)$/;
-const agreed = text => { // [place, length, what belongs there]
-  const s = prosaic(text), all = [...s.matchAll(/[\p{L}\d]+/gu)], out = [], gods = /\bd[eè]i (?:greci|romani|pagani|egizi|antichi)|(?:gli|degli|agli|di|due|altri|molti) d[eè]i(?!\p{L})|divinit|mitolog|pante/iu.test(s);
+const agreed = (text, literal) => { // [place, length, what belongs there]
+  const s = prosaic(text, literal), all = [...s.matchAll(/[\p{L}\d]+/gu)], out = [], gods = /\bd[eè]i (?:greci|romani|pagani|egizi|antichi)|(?:gli|degli|agli|di|due|altri|molti) d[eè]i(?!\p{L})|divinit|mitolog|pante/iu.test(s);
   all.forEach((m, k) => {
     const a = m[0], low = a.toLowerCase(), from = m.index, end = from + a.length, next = all[k + 1], last = all[k - 1]?.[0].toLowerCase();
     if (!next || /[\p{L}\d'’*_-]/u.test(s[from - 1] || ' ') || a.length > 1 && a === a.toUpperCase()) return;
@@ -12533,7 +12533,7 @@ const agreed = text => { // [place, length, what belongs there]
     } else if (gap === ' ') {
       if (FITS.vowel[low] && !many && EIGHTY.test(b) && !/^(?:quel|bel)$/.test(low) && !/^[.,:]?\d|^\p{L}/u.test(s.slice(next.index + b.length))) put(FITS.vowel[low]);
     } else if (/^['’] ?$/.test(gap)) {
-      if (figure) FITS.whole[low] && !EIGHTY.test(parseInt(b, 10)) && !/^1\D*$/.test(b) && put(FITS.whole[low]);
+      if (figure) FITS.whole[low] && !EIGHTY.test(parseInt(b, 10)) && parseInt(b, 10) !== 1 && put(FITS.whole[low]);
       else if (low === 'un' && /^[bcdfgjklmnpqrstvwxz][a-zàèéìòù]{2}/.test(to)) put(!/(?:o|i|[^aeiouàèéìòù])$/.test(to) ? 'una ' : CLUSTER.test(to) ? 'uno ' : 'un ');
       else if (low === 'un' && /^(?:altro|uomo|amico|anno|attimo|esempio|errore|esame|albero|animale|elemento|evento|effetto|incontro|oggetto|ordine|uso|unico|intero|ottimo|antico|ultimo)$/.test(to)) put('un ');
       else if (gap.length > 1 && /^[aeiouàèéìòùh]./.test(to) && /^(?:l|un|dell|all|dall|nell|sull|quell|d|c)$/.test(low)) put(low + gap[0]);
@@ -12548,7 +12548,7 @@ const replaced = (text, all) => { // all: [place, length, what belongs there]
 // A text that is ready is read once more. Small models invent a word now and then, or take one of another language, above all when they do not write in English.
 // The dictionary of the system finds these words, and the model says what belongs there. It often sees its mistake at once: "quaratadue" was to be "quarantadue".
 // What it proposes counts only if the dictionary has it. Technical terms are in no dictionary, so whatever the model leaves as it is stays.
-const GRAMMAR = /grammati|grammair|gramátic|ortogra|orthogra|rechtschreib|apostrof|apostroph|elision|determinativ|dialet|dialekt|dialect|slang|gergo|jerga|rimario|parol[ae] inventat|\bsi (?:dice|scrive)\b/i;
+const GRAMMAR = /grammati|grammair|gramátic|ortogra|orthogra|rechtschreib|apostrof|apostroph|elision|determinativ|dialet|dialekt|dialect|slang|gergo|jerga|rimario|poesi[ae]|poem|poès|gedicht|sonett|terzin|canzon|lyrics|parol[ae] inventat|\bsi (?:dice|scrive)\b/i;
 const wordless = new Set(); // languages without a dictionary
 async function respell(x, up, n, me, signal) {
   const speaks = tongue(n.text, ''), said = path(x, up.id).filter(o => o.role === 'user' && !o.hidden).map(o => o.text || '');
@@ -12557,7 +12557,7 @@ async function respell(x, up, n, me, signal) {
   signal.addEventListener('abort', () => own.abort());
   const lookup = async words => new Map((await (await call('/read/words', {language: speaks, words}, own.signal)).json()).unknown.map(([w, ...others]) => [w, others]));
   const places = () => { // the words in small letters that nobody has written before: neither a name nor the beginning of a sentence
-    const s = prosaic(n.text), all = new Map();
+    const s = prosaic(n.text, !up.pen), all = new Map();
     for (const m of s.matchAll(/[\p{L}\p{M}]{3,40}/gu)) {
       const w = m[0], before = s.slice(0, m.index).slice(-2), after = s.slice(m.index + w.length, m.index + w.length + 3);
       if (w !== w.toLowerCase() || theirs.has(w) || /[\p{L}\p{M}\d_@#/\\-]$/u.test(before) || /^[\p{L}\p{M}\d_@/\\'’-]/u.test(after) || w.length < 6 && /^\. ?[^\s\p{Lu}]/u.test(after) || /(?:^|[^*])\*$|_$/.test(before) && /^(?:\*(?!\*)|_)/.test(after)) continue;
@@ -12588,7 +12588,7 @@ async function respell(x, up, n, me, signal) {
   const now = places();
   n.text = replaced(n.text, done.flatMap(([w, to]) => (now.get(w) || []).map(at => [at, w.length, to])));
   if (speaks === 'it') {
-    const after = ([at, size]) => /^[\p{L}\d]+/u.exec(n.text.slice(at + size))?.[0] || '', small = agreed(n.text).filter(m => !read.includes((n.text.slice(m[0], m[0] + m[1]) + after(m)).toLowerCase()));
+    const after = ([at, size]) => /^[\p{L}\d]+/u.exec(n.text.slice(at + size))?.[0] || '', small = agreed(n.text, !up.pen).filter(m => !read.includes((n.text.slice(m[0], m[0] + m[1]) + after(m)).toLowerCase()));
     done.push(...small.map(m => [n.text.slice(m[0], m[0] + m[1]) + after(m), m[2] + after(m)]));
     n.text = replaced(n.text, small);
   }

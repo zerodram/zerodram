@@ -383,6 +383,7 @@ CASES = [
     ('**a *b* c** ~~d~~ \\*e\\*', 'p(strong(a em(b) c) s(d) *e*)'),
     ('# A\n\n### B #\n---', 'h1(A)h3(B)hr()'),
     ('> a\n> - b\n\nc', 'blockquote(p(a)ul(li(b)))p(c)'),
+    ('H<sub>2</sub>O and 5 m<sup>2</sup>', 'p(H sub(2)O and 5 m sup(2))'.replace('H ', 'H').replace('m ', 'm')),
     # nothing of this may become an element or a link that does something
     ('<img src=x onerror=alert(1)><script>x</script>', 'p(<img src=x onerror=alert(1)><script>x</script>)'),
     ('[a](javascript:alert(1)) [b](data:text/html,x) ![c](//d.example/x)', 'p(span(a) span(b) span(c))'),
@@ -396,6 +397,7 @@ CASES = [
     ('| a | b |\n|:-:|--:|\n| 1 \\| 2 | $x$ |\n| 3 |\n\nd', 'div.class=scroll(table(thead(tr(th.class=center(a)th.class=right(b)))tbody(tr(td.class=center(1 | 2)td.class=right('
      'math(mrow(mi(x)))))tr(td.class=center(3)td.class=right()))))p(d)'),
     ('a | b\nc', 'p(a | b\nc)'),
+    ('| a | b |\n|---|---|\n| `||` | `x || y` |', 'div.class=scroll(table(thead(tr(th(a)th(b)))tbody(tr(td(code(||))td(code(x || y))))))'),  # an operator is no border
     # a table right below a line of text, a list or a quote
     ('**A:**\n| b | c |\n|---|---|\n| 10 | d |\ne', 'p(strong(A:))div.class=scroll(table(thead(tr(th(b)th(c)))tbody(tr(td(10)td(d)))))p(e)'),
     ('- a\n| b |\n|---|\n| c |\n\n> d\n| e |\n|---|\n| f |', 'ul(li(a))div.class=scroll(table(thead(tr(th(b)))tbody(tr(td(c)))))blockquote(p(d))'
@@ -789,6 +791,88 @@ class Page(unittest.TestCase):
         self.assertEqual(*out[1])
         self.assertGreater(out[2][1], out[2][0])
         self.assertEqual(len(set(out[3])), 1)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_orders_and_questions(self):
+        """What is an order for a file, a page or a program, and what is a question about one. After something has been made here, short words change it, and thanks do not."""
+        told = [
+            ('', '-', """in excel come si fa la media?|in word come metto i numeri di pagina?|come converto un pdf in word?|la prof vuole il tema in word, va bene se lo mando in pdf?|sai fare i pdf?|how do I freeze a row in excel?
+                dammi la formula di excel per la media ponderata|dammi la formula excel per la media|scrivi una formula in excel che somma la colonna A|write an excel formula that counts empty cells
+                chi ha inventato la calcolatrice?|chi ha creato il gioco Tetris?|quanto costa creare un'app?|voglio creare un sito, cosa mi serve?|ho creato un sito, come lo pubblico?|vorrei comprare un timer da cucina
+                is it possible to create an app for free?|sto scrivendo un programma in python, cos'è una lista?|scrivi un programma C che calcola il fattoriale di un numero|write a C program that prints prime numbers
+                scrivi un programma cpp che stampa ciao|scrivi un programma in visual basic per la media|scrivi un programma Go che legge un file|scrivi un programma in java che calcola la media"""),
+            ('', 'pptx', '10 slide su Garibaldi|mi servono delle slide su Garibaldi'), ('', 'pdf', 'tema su Garibaldi pdf'), ('', 'docx', 'scrivi un tema su Garibaldi (word)'),
+            ('', 'docx, pdf', 'scrivi una relazione sui vulcani in word e in pdf'), ('', 'program for xlsx', 'crea un file excel con le spese e un grafico a torta'),
+            ('code', '-', 'scrivi un programma in linguaggio C che ordina un array|scrivi una funzione C per il massimo|scrivi un programma in prolog|scrivi un programma rust che legge un file'),
+            ('words', 'docx as it is', 'me lo fai in word?|dammi il file|salvalo in word'), ('words', 'pdf as it is', 'in pdf|adesso in pdf|mandami il pdf|save it as a pdf'),
+            ('letter', 'docx anew', 'mi chiamo Marco Rossi, abito in via Roma 1 a Milano e lavoro alla Fiat|rendila più formale|togli la data'), ('letter', '-', 'grazie|quanto preavviso devo dare?|è legale?'),
+            ('sheet', 'xlsx anew', 'metti anche la traduzione|altri 20|ordinali in ordine alfabetico|aggiungi una colonna con la data'), ('sheet', '-', 'quante righe ha?|grazie mille'),
+            ('slides', 'pptx anew', 'più slide|fallo in inglese|metti una slide sulla Gioconda'), ('slides', '-', 'when was he born?|chi era Leonardo?'),
+            ('game', 'game anew', 'metti la musica|più veloce|fallo più difficile|voglio lo sfondo nero|non mi piace|si è bloccato|vedo solo una pagina bianca|bigger buttons|nothing happens|non parte nemmeno|il serpente non si muove'),
+            ('game', '-', 'grazie|bello!|come funziona il codice?|chi ha inventato snake?|che linguaggio hai usato?'),
+            ('tool', 'tool anew', 'aggiungi la radice quadrata|i tasti sono troppo piccoli|il tasto uguale non funziona|falla blu'), ('tool', '-', 'ok grazie|quanto fa 3 per 4?'),
+            ('program', 'program anew', 'aggiungi il cognome|non funziona|mi dà errore|fallo in inglese'), ('program', '-', 'cosa fa la prima riga?|grazie')]
+        told = [(after, want, s.strip()) for after, want, v in told for line in v.split('\n') for s in line.split('|')]
+        out = self.run_script(r"""
+          engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
+          const F = '`'.repeat(3), page = (title, link, body) => `Ecco.\n\n${F}html\n<!DOCTYPE html>\n<html lang="it"><head><title>${title}</title>${link}</head><body>${body}</body></html>\n${F}\n`, had = {
+            game: ['fammi il gioco del serpente', page('Snake', '<script src="game.js"></' + 'script>', "<script>game.play({title: 'Snake', step() {}, draw(g) {}});</" + 'script>')],
+            tool: ['fammi una calcolatrice', page('Calcolatrice', '<link rel="stylesheet" href="tool.css">', '<main><button>1</button></main>')],
+            program: ['fai un programma in python che saluta', `Ecco.\n\n${F}python\nnome = input("Nome? ")\nprint("Ciao", nome)\n${F}\nPuoi cambiarlo.`],
+            letter: ['scrivi una lettera di dimissioni in word', '# Dimissioni volontarie\n\n[Nome e cognome]\n\nCon la presente comunico le mie dimissioni.'],
+            sheet: ['crea un excel con i verbi irregolari inglesi', '## Verbi irregolari\n\n| Verbo | Passato |\n|---|---|\n| go | went |\n| see | saw |'],
+            slides: ['fammi una presentazione su Leonardo', '# Leonardo\n\n---\n\n## La vita\n\n- 1452'],
+            words: ['parlami di Garibaldi', 'Giuseppe Garibaldi nacque a Nizza nel 1807.\n\nCombatté in Sudamerica e guidò i Mille.']};
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([after, , s]) => {
+            const x = fresh(false, after === 'code');
+            if (had[after]) { const [ask, text] = had[after], up = put(x, x.at, 'user', question(x, x.at, ask, [])); put(x, up.id, 'assistant', {text}); }
+            const q = question(x, x.at, s, []), kind = q.trial || q.site && 'site' || [q.make, ...(q.also || [])].filter(Boolean).join(', ') || q.wants && 'program for ' + q.wants;
+            return kind ? kind + (q.copied ? ' as it is' : /This is about the (page|program) that you have|Write all of it anew/.test(q.order || '') ? ' anew' : '') : '-';
+          })));""", told, True)
+        for (after, want, s), got in zip(told, out):
+            with self.subTest(f'{after}: {s}'): self.assertEqual(got, want)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_slips_around_a_program(self):
+        """A right page or program is found although the marks around it are missing, stand in the middle of a line, or name another language or none. A style and a program in blocks of their own come into the page. What is something else stays."""
+        site, F = '<!DOCTYPE html>\n<html><head><title>A</title></head><body><button>1</button></body></html>', '`' * 3
+        same = [f'Ciao.\n\n{F}html\n{site}\n{F}\nFine.', f'{F}\npip install pandas\n{F}', f'{F}c\nint main() {{ return 0; }}\n{F}', f'{F}text\nuna poesia\nsul mare\n{F}', f'{F}sql\nSELECT 1;\n{F}', 'Il tag <html> apre la pagina.', f'{F}js\nfor (;;) {{}}\n{F}']
+        three = f'**index.html**\n{F}html\n<!DOCTYPE html>\n<html><head><link rel="stylesheet" href="style.css"></head><body><p>x</p><script src="script.js"></script></body></html>\n{F}\n**style.css**\n{F}css\np {{ color: red; }}\n{F}\n**script.js**\n{F}js\nconst a = "$&";\n{F}\n'
+        slips = [(f'Ecco:\n{site}\nBuon lavoro.', 'html'), (f'Ecco la pagina: {F}html\n{site}\n{F}', 'html'), (f'{F}\n{site}\n{F}', 'html'), (f'{F}xml\n{site}\n{F}', 'html'), (f'{F}javascript\n{site}\n{F}', 'html'), (f'{F}text\n{site}', 'html'),
+                 (f'{F}\nnome = input("Nome? ")\nprint(nome)\n{F}', 'python'), (f'{F}text\nimport math\nprint(math.pi)\n{F}', 'python'), (f'Ecco: {F}python\nprint(1)\n{F}', 'python')]
+        repairs = re.search(r'const bareframe = .*?\n(?=const faulty = )', page(), re.S)[0]
+        out = self.run_script(repairs + """console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => { const text = united(reframed(bareframe(s))); return [text, fenced(text).map(p => p.language), pageof(text)]; })));""", same + [s for s, _ in slips] + [three], True)
+        for text, (got, *_) in zip(same, out): self.assertEqual(got, text)
+        for (text, want), (got, languages, whole) in zip(slips, out[len(same):]):
+            with self.subTest(text):
+                self.assertEqual(languages, [want])
+                if want == 'html': self.assertEqual(whole.strip(), site)
+        text, languages, whole = out[-1]
+        self.assertEqual(languages, ['html'])
+        for part in '<style>\np { color: red; }\n</style>', '<script>\nconst a = "$&";\n</script>', '<p>x</p>': self.assertIn(part, whole)
+        self.assertNotRegex(text, r'style\.css|script\.js')
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_words_around_a_document(self):
+        """What the model says to the user before and after a letter does not belong into the file, and the file is called after what it is about. A letter that begins or ends like that by itself stays whole."""
+        letter = '# Dimissioni volontarie\n\nSpett.le Rossi srl,\n\ncon la presente comunico le mie dimissioni.\n\nCordiali saluti,\n[Nome]'
+        plain = 'Spett.le Rossi srl,\n\ncon la presente comunico le mie dimissioni.\n\nSe avete domande, sono a disposizione.\n\nCordiali saluti,\n[Nome]'
+        texts = [letter, 'Ecco la lettera di dimissioni:\n\n' + letter + '\n\nSe vuoi, posso adattarla al tuo contratto e aggiungere il preavviso.', 'Certo! Ecco la tua lettera:\n\n---\n\n' + letter + '\n\n---\n\nFammi sapere se vuoi modificare il tono.',
+                 plain, 'Here is the letter:\n\n' + plain + '\n\nLet me know if you want me to change the tone.', '```markdown\n' + letter + '\n```']
+        out, names = self.run_script("""document.createElement = tag => { const e = {localName: tag, nodeType: 1, childNodes: [], setAttribute() {}, append(...x) { e.childNodes.push(...x.map(y => typeof y === 'string' ? {nodeType: 3, data: y} : y)); }}; return e; };
+          const x = fresh(), up = put(x, 0, 'user', {text: 'scrivi una lettera di dimissioni in word', make: 'docx'}), n = put(x, up.id, 'assistant', {text: ''}), all = JSON.parse(require('fs').readFileSync(0));
+          console.log(JSON.stringify([all.map(s => manuscript(s).trim()), [all[0], all[3], 'Oggetto: Disdetta della palestra\\n\\nBuongiorno'].map(s => headed(s, x, n))]));""", texts, True)
+        self.assertEqual(out, [letter] * 3 + [plain] * 2 + [letter])
+        self.assertEqual(names, ['Dimissioni volontarie', 'Lettera di dimissioni', 'Disdetta della palestra'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_names_of_sheets(self):
+        """Excel allows 31 letters and no / in the name of a sheet, and the formulas of the other sheets follow."""
+        long = 'Riepilogo dei costi del 2026/2027 per la sede'
+        out = self.run_script("console.log(JSON.stringify(sheetnames(JSON.parse(require('fs').readFileSync(0)))));", [[long, [['Voce', 'Costo'], ['Pane', 2]]], ['Totale', [['Somma', f"='{long}'!B2*2"], ['Testo', long]]]], True)
+        name = out[0][0]
+        self.assertTrue(len(name) <= 31 and '/' not in name and name.startswith('Riepilogo'), name)
+        self.assertEqual(out[1], ['Totale', [['Somma', f"='{name}'!B2*2"], ['Testo', long]]])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_running_what_is_there(self):
