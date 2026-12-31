@@ -206,7 +206,7 @@ can reach the server (`--host`), it opens none.
   that the chat is about code, and the engine keeps the experts in memory that code uses on this computer. They have a file of their own
   next to the model (`.code.uses`), and when you open such a chat they come into memory while you write, in place of the experts that only
   chats use. The model still takes every expert that it wants, so with the slider at *precise* what is in memory never changes an answer:
-  it only changes how much has to be read from the disk. For other questions a normal chat is better. Models without experts are the same in both.
+  it only changes how much has to be read from the disk, [a little](results.md#zerodram-code). For other questions a normal chat is better. Models without experts are the same in both.
 * **Several answers at once.** ×2 to ×4 answers to the same question share every pass over the weights and the memory of the question, so
   they take much less time than one after another. The arrows below an answer show them.
 * **Branches.** Another answer or an edited question starts a new branch, and the old one stays. The engine keeps what both have in common.

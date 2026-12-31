@@ -8,7 +8,8 @@ format with a message.
 * **ZeroDRAM Code**, below *New chat*: a place only for programming, marked *Only for code* everywhere. The engine keeps the experts
   that code uses on your computer in memory, and brings them while you write the question, in place of those that only chats use. It
   learns them in a file of their own next to the model. The model still takes every expert it wants, so what is in memory does not change
-  the answers (at *precise*): they only come sooner when memory is short. For other questions a normal chat is better.
+  the answers (at *precise*). With Qwen4 35B and 4 to 6 GB it read 1.5 to 8.5 % fewer experts, and the speed stayed about the same
+  ([measurements](docs/results.md#zerodram-code)). For other questions a normal chat is better.
 * `mode: "code"` in a request, and `POST /engine/mode`, do the same for other programs. `zd_mode()` in the library.
 
 ## 4.0.7
