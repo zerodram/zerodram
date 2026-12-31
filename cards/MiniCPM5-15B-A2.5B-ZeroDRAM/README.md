@@ -37,13 +37,14 @@ zerodram chat minicpm5-15b --memory 4000
 
 ## Memory and speed
 
-On a MacBook Air (M4, 16 GB, no fan), ZeroDRAM 4.1, tokens per second, the median of six answers:
+On a MacBook Air (M4, 16 GB, no fan), ZeroDRAM 4.1, tokens per second, the median of eight answers of up to 150 tokens:
 
 | limit | tokens per second | first token after |
 | --- | --- | --- |
-| none, the program takes {{MB}} GB | {{}} | {{}} s |
-| 4 GB | {{}} | {{}} s |
-| 2 GB | {{}} | {{}} s |
+| none, the program takes 7.4 GB | 66 | 0.2 s |
+| 4 GB | 24 | 1.1 s |
+| 2 GB | 8.0 | 1.5 s |
+| 1 GB | 3.5 | 1.6 s |
 
 ## How close to the original
 
@@ -61,7 +62,7 @@ On a MacBook Air (M4, 16 GB, no fan), ZeroDRAM 4.1, tokens per second, the media
 
 The most likely word is the same 94 times out of 100.
 
-**Programs that work.** The model writes small programs, which are run and checked. At once, without thoughts, with temperature 0.6: {{29 of 30 in Python, 4 of 5 in JavaScript, 5 of 5 in SQL}}. The same tasks with a GGUF file of 4 bits and more (Q4_K_M, 9.1 GB) in llama.cpp: 39 of 40. {{40 calculations}}
+**Programs that work.** The model writes small programs, which are run and checked. At once, without thoughts, with temperature 0.6, three rounds of 40 tasks: 88 of 90 in Python, 13 of 15 in JavaScript, 15 of 15 in SQL, so 116 of 120. In the first round 38 of 40, and the same tasks with a GGUF file of 4 bits and more (Q4_K_M, 9.1 GB) in llama.cpp: 39 of 40. Of 40 calculations it got all right.
 
 It is best in English and Chinese, the languages it was made for. In Italian it makes more mistakes than Qwen4 35B.
 

@@ -11,7 +11,7 @@ tags: [zerodram, low-memory, reasoning, chat]
 
 The open model that Meta has published in December 2026, with **28 billion weights in a file of 8.7 GB instead of 59.6**, for a normal computer without a graphics card.
 
-**Every word needs all of its weights.** So this model is slower than those with experts, and it should lie in memory as a whole: take it on a computer with 16 GB. With 8 GB [Qwen3 30B](https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) and [MiniCPM5 15B](https://huggingface.co/zerodram/MiniCPM5-15B-A2.5B-ZeroDRAM) are far quicker.
+**Every word needs all of its weights.** So this model is slower than those with experts, and it should lie in memory as a whole: it wants about 11 GB that other programs leave free, so a computer with 24 GB, or one with 16 and little else open. With 8 GB [Qwen3 30B](https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) and [MiniCPM5 15B](https://huggingface.co/zerodram/MiniCPM5-15B-A2.5B-ZeroDRAM) are far quicker.
 
 **It needs [ZeroDRAM](https://github.com/zerodram/zerodram) 4.1 or newer**, which downloads both files by itself:
 
@@ -37,7 +37,7 @@ zerodram chat muse-glimmer-30b
 
 ## Memory and speed
 
-On a MacBook Air (M4, 16 GB, no fan), ZeroDRAM 4.1, the median of six answers: {{}} tokens per second, the first one after {{}} seconds, and the program takes {{}} GB. With a limit below the size of the file every token waits for the SSD: with 8 GB {{}} tokens per second.
+On a MacBook Air (M4, 16 GB, no fan), ZeroDRAM 4.1: 6.8 to 7.7 tokens per second when both files stayed in memory, the first one after 2.2 to 2.4 seconds. When other programs use so much that only a part of the 10.2 GB can stay, every token waits for the rest from the SSD: with a browser and two other programs open, which took about 6 GB, 0.2 to 1.6 tokens per second. So it wants about 11 GB that other programs leave free: a computer with 24 GB, or one with 16 and little else open.
 
 ## How close to the original
 
@@ -55,7 +55,7 @@ On a MacBook Air (M4, 16 GB, no fan), ZeroDRAM 4.1, the median of six answers: {
 
 The most likely word is the same 84 times out of 100. So the file stays close to the original in programs and in work with tools, and is further away in general knowledge.
 
-**Programs that work.** The model writes small programs, which are run and checked. At once, without thoughts, with temperature 0.6: {{28 of 30 in Python, 5 of 5 in JavaScript, 5 of 5 in SQL}}. {{40 calculations}}
+**Programs that work.** The model writes small programs, which are run and checked. At once, without thoughts, with temperature 0.6, three rounds of 40 tasks: 84 of 90 in Python, 15 of 15 in JavaScript, 15 of 15 in SQL, so 114 of 120, and 37 of 40 calculations.
 
 ## What this is
 
