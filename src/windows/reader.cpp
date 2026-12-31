@@ -5,6 +5,9 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <unknwn.h>
+#include <objidl.h>
+#include <spellcheck.h>
 #include <winrt/Windows.Data.Pdf.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
@@ -373,6 +376,38 @@ void humble() {
     CloseHandle(token);
 }
 
+// Of these words, one in a line, those that the spelling checker of Windows does not know, and what it proposes. It has the languages that the user has added.
+int unknown(const uint8_t* p, size_t n, const std::string& language) {
+    winrt::com_ptr<ISpellCheckerFactory> all;
+    winrt::com_ptr<IEnumString> list;
+    winrt::com_ptr<ISpellChecker> one;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(SpellCheckerFactory), nullptr, CLSCTX_INPROC_SERVER, __uuidof(ISpellCheckerFactory), all.put_void())) && SUCCEEDED(all->get_SupportedLanguages(list.put())))
+        for (LPOLESTR name; !one && list->Next(1, &name, nullptr) == S_OK; CoTaskMemFree(name)) // it-IT, de-DE, ...
+            if (winrt::to_string(name).substr(0, language.size() + 1) == language + "-") all->CreateSpellChecker(name, one.put());
+    if (!one) return refuse("there is no dictionary of this language");
+    std::string bad;
+    const std::string_view text(reinterpret_cast<const char*>(p), n);
+    for (size_t a = 0, b; a < text.size(); a = b + 1) {
+        b = std::min(text.find('\n', a), text.size());
+        const std::string word(text.substr(a, b - a));
+        winrt::com_ptr<IEnumSpellingError> errors;
+        winrt::com_ptr<ISpellingError> error;
+        if (word.empty() || FAILED(one->Check(winrt::to_hstring(word).c_str(), errors.put())) || errors->Next(error.put()) != S_OK) continue;
+        bad += word;
+        winrt::com_ptr<IEnumString> others;
+        if (SUCCEEDED(one->Suggest(winrt::to_hstring(word).c_str(), others.put()))) {
+            LPOLESTR other;
+            for (int i = 0; i < 5 && others->Next(1, &other, nullptr) == S_OK; i++) {
+                bad += "\t" + winrt::to_string(other);
+                CoTaskMemFree(other);
+            }
+        }
+        bad += "\n";
+    }
+    put(bad);
+    return 0;
+}
+
 int answer(int n, char** v) {
     const std::string what = n > 1 ? v[1] : "";
     const bool page = n == 3 && what == "--page", dots = n == 3 && what == "--pixels";
@@ -390,6 +425,7 @@ int answer(int n, char** v) {
     if (!p || bytes > 1u << 30) return refuse("the file cannot be read");
     humble();
     winrt::init_apartment();
+    if (n == 3 && what == "--words") return unknown(p, bytes, v[2]);
     if (dots) return pixels(p, bytes, atof(v[2]));
     if (page) return sheet(p, bytes, std::floor(atof(v[2])));
     const auto begins = [&](std::string_view with) { return bytes >= with.size() && !memcmp(p, with.data(), with.size()); };

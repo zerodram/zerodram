@@ -586,7 +586,7 @@ const WORDS = {
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
     desk: 'As on a computer', pad: 'As on a tablet', phone: 'As on a telephone', screens: 'Size of the page', source: 'Its text', enlarge: 'Large', webpage: 'Web page', building: 'Writing the page · {0} letters', unfetched: 'Drawings stand in for what comes from {0}.', fetchall: 'Load it from the internet', fetched: 'With what comes from {0}.', nofetch: 'Without it',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
-    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', trying: 'Trying the page', triedwell: 'Tried: it starts and reacts', triedcode: 'Tried: it runs without errors', tryingcode: 'Trying the program', mended: 'An attempt that did not work, corrected below', flawed: 'It still has a mistake: {0}', fixit: 'Let the model correct it', gaps: '{0} gaps are still open.', gap: 'One gap is still open.', fillin: 'Fill them in', stays: 'The next run goes on with these files.', forgets: 'Begin anew', doubts: 'Look up before the talk: {0}',
+    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', trying: 'Trying the page', triedwell: 'Tried: it starts and reacts', respelling: 'Reading the text again', respelt: 'Words mended: {0}', triedcode: 'Tried: it runs without errors', tryingcode: 'Trying the program', mended: 'An attempt that did not work, corrected below', flawed: 'It still has a mistake: {0}', fixit: 'Let the model correct it', gaps: '{0} gaps are still open.', gap: 'One gap is still open.', fillin: 'Fill them in', stays: 'The next run goes on with these files.', forgets: 'Begin anew', doubts: 'Look up before the talk: {0}',
     w_dead: 'nothing moves', w_stiff: 'it does not react', w_frozen: 'after a few seconds everything stands still', w_empty: 'the field stays empty', w_quick: 'it is over at once', w_deaf: 'it hears no key and no click', w_numb: 'no button does anything', w_endless: 'it never comes to its end', output: 'What it printed', silent: 'It printed nothing.', rows: 'Rows: {0}', morerows: 'Show all', run: 'Run', typehere: 'Type the answer and press Enter', pythoncomes: 'Getting Python ready. The first time it comes from the network, 13 MB.', nopython: 'Python could not be fetched. It needs the network only the first time. ({0})', oldpython: 'Python needs macOS 13.3 or newer here, or a browser of 2023 or later. The program runs on any computer with Python.', nobegin: 'Python could not start here. Try again.', toolong: 'Stopped after {0} seconds, since it did not end.', runhalt: 'Stopped.', nomodule: 'This program uses {0}, which is not here. Save it and start it with the Python of your computer.', elsewhere: 'only on your computer', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most a minute.',
     saveas: 'Save as', renewed: 'new', photos: 'Photos', photospdf: 'Here are your photos as a PDF, one on each page.', photosword: 'Photos cannot be put into a Word file here. So here they are as a PDF, one on each page.', onlytext: 'Made of the text of your file: its pictures and its layout are not in it.', oldoffice: 'This file is from an old version of Office. Open it in Excel, PowerPoint, Numbers or Keynote, save it as {0}, and add it again.', savefile: 'Save the file', toend: 'Go to the end', plan: 'Making a plan', chapter: 'Chapters done: {0} of {1}. Writing: {2}', together: 'Chapters done: {0} of {1}. Writing at the same time: {2}', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
@@ -694,7 +694,7 @@ const WORDS = {
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
     desk: 'Come su un computer', pad: 'Come su un tablet', phone: 'Come su un telefono', screens: 'Misura della pagina', source: 'Il codice', enlarge: 'In grande', webpage: 'Pagina web', building: 'Scrivo la pagina · {0} caratteri', unfetched: 'Quello che arriva da {0} è sostituito da disegni.', fetchall: 'Caricalo da Internet', fetched: 'Con le parti prese da {0}.', nofetch: 'Senza',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
-    programs: 'Programmi', ran: 'Programma', writing: 'Scrivo un programma', running: 'Eseguo il programma', trying: 'Provo la pagina', triedwell: 'Provata: parte e risponde', triedcode: 'Provato: gira senza errori', tryingcode: 'Provo il programma', mended: 'Un tentativo che non funzionava, corretto qui sotto', flawed: 'C’è ancora un errore: {0}', fixit: 'Fallo correggere al modello', gaps: 'Mancano ancora {0} dati.', gap: 'Manca ancora un dato.', fillin: 'Compila', stays: 'La prossima esecuzione riparte da questi file.', forgets: 'Ricomincia da zero', doubts: 'Da verificare prima di presentare: {0}',
+    programs: 'Programmi', ran: 'Programma', writing: 'Scrivo un programma', running: 'Eseguo il programma', trying: 'Provo la pagina', triedwell: 'Provata: parte e risponde', respelling: 'Rileggo il testo', respelt: 'Parole corrette: {0}', triedcode: 'Provato: gira senza errori', tryingcode: 'Provo il programma', mended: 'Un tentativo che non funzionava, corretto qui sotto', flawed: 'C’è ancora un errore: {0}', fixit: 'Fallo correggere al modello', gaps: 'Mancano ancora {0} dati.', gap: 'Manca ancora un dato.', fillin: 'Compila', stays: 'La prossima esecuzione riparte da questi file.', forgets: 'Ricomincia da zero', doubts: 'Da verificare prima di presentare: {0}',
     w_dead: 'non si muove niente', w_stiff: 'non risponde ai comandi', w_frozen: 'dopo qualche secondo si ferma tutto', w_empty: 'il campo resta vuoto', w_quick: 'finisce subito', w_deaf: 'non ascolta né tasti né clic', w_numb: 'nessun pulsante fa qualcosa', w_endless: 'non finisce mai di caricarsi', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: 'Righe: {0}', morerows: 'Mostra tutte', run: 'Esegui', typehere: 'Scrivi la risposta e premi Invio', pythoncomes: 'Preparo Python. La prima volta arriva dalla rete, 13 MB.', nopython: 'Non riesco a scaricare Python. La rete serve solo la prima volta. ({0})', oldpython: 'Qui Python richiede macOS 13.3 o successivo, oppure un browser dal 2023 in poi. Il programma funziona su qualsiasi computer con Python.', nobegin: 'Python non è partito. Riprova.', toolong: 'Fermato dopo {0} secondi, perché non finiva.', runhalt: 'Fermato.', nomodule: 'Questo programma usa {0}, che qui non c’è. Salvalo e avvialo con il Python del tuo computer.', elsewhere: 'solo sul tuo computer', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo un minuto.',
     saveas: 'Salva come', renewed: 'nuovo', photos: 'Foto', photospdf: 'Ecco le tue foto in un PDF, una per pagina.', photosword: 'Qui le foto non si possono mettere in un file Word. Eccole allora in un PDF, una per pagina.', onlytext: 'Fatto con il testo del tuo file: le immagini e l\'impaginazione non ci sono.', oldoffice: 'È un file di una vecchia versione di Office. Aprilo con Excel, PowerPoint, Numbers o Keynote, salvalo come {0} e aggiungilo di nuovo.', savefile: 'Salva il file', toend: 'Vai alla fine', plan: 'Preparo la scaletta', chapter: 'Capitoli pronti: {0} di {1}. Scrivo: {2}', together: 'Capitoli pronti: {0} di {1}. Scrivo insieme: {2}', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
@@ -12507,6 +12507,93 @@ const avoided = (x, up) => {
   if (['the', 'and', 'of', 'with'].some(w => words.has(w))) return [];
   return [...little, ...little.map(w => w[0].toUpperCase() + w.slice(1)), ...free(SLIPS), ...free(OTHERS[speaks] || [])]; // a sentence may begin with a name, but not with However
 };
+// What is no prose: programs, formulas, addresses, names of files. It becomes blanks, so that every place stays where it is.
+const prosaic = text => text.replace(/^ *(`{3,}|~{3,})[\s\S]*?(?:^ *\1.*$|$(?![\s\S]))|`[^`\n]*`|\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|(?:https?:\/\/|www\.)[^\s|]+|[^\s|]+@[^\s|]+|<[^>\n]*>|\| *=[^|\n]*|%\w+|\b[\w-]+\.[a-z]\w{1,4}\b/gm, s => ' '.repeat(s.length));
+// The small words of Italian take the form that the next word asks for: uno studio, degli schiavi, all'isolato, nel 753. Small models get it wrong now and then.
+const FITS = {
+  hard: {un: 'uno', il: 'lo', del: 'dello', al: 'allo', dal: 'dallo', nel: 'nello', sul: 'sullo', quel: 'quello', bel: 'bello', i: 'gli', dei: 'degli', ai: 'agli', nei: 'negli', sui: 'sugli', quei: 'quegli', bei: 'begli', nessun: 'nessuno', ciascun: 'ciascuno', alcun: 'alcuno'},
+  soft: {dello: 'del', allo: 'al', nello: 'nel', sullo: 'sul', degli: 'dei', agli: 'ai', negli: 'nei', sugli: 'sui'},
+  vowel: {il: "l'", del: "dell'", al: "all'", dal: "dall'", nel: "nell'", sul: "sull'", quel: "quell'", bel: "bell'", i: 'gli ', dei: 'degli ', ai: 'agli ', nei: 'negli ', sui: 'sugli ', quei: 'quegli ', bei: 'begli '},
+  whole: {l: 'il ', dell: 'del ', all: 'al ', dall: 'dal ', nell: 'nel ', sull: 'sul '}};
+const CLUSTER = /^(?:s[bcdfghklmnpqrtvwz]|z|gn|ps[aeiou]|x)/, SINGLE = /^(?:[bcdfglmnpqrtvs][aeiouàèéìòù]|[bcdfgpt][rl][aeiouàèéìòù])/, EIGHTY = /^(?:8|11|8\d|8\d\d)$/;
+const agreed = text => { // [place, length, what belongs there]
+  const s = prosaic(text), all = [...s.matchAll(/[\p{L}\d]+/gu)], out = [], gods = /\bd[eè]i (?:greci|romani|pagani|egizi|antichi)|(?:gli|degli|agli|di|due|altri|molti) d[eè]i(?!\p{L})|divinit|mitolog|pante/iu.test(s);
+  all.forEach((m, k) => {
+    const a = m[0], low = a.toLowerCase(), from = m.index, end = from + a.length, next = all[k + 1], last = all[k - 1]?.[0].toLowerCase();
+    if (!next || /[\p{L}\d'’*_-]/u.test(s[from - 1] || ' ') || a.length > 1 && a === a.toUpperCase()) return;
+    const gap = s.slice(end, next.index), b = next[0], to = b.toLowerCase(), upper = a[0] !== low[0], many = /^(?:i|dei|ai|nei|sui|quei|bei)$/.test(low), figure = parseInt(b, 10) >= 0;
+    const put = word => { out.push([from, next.index - from, upper ? word[0].toUpperCase() + word.slice(1) : word]); };
+    if (gap === ' ' && !figure) {
+      if (/^\p{Lu}{2}/u.test(b) || to.length < 3 || upper && /^\p{Lu}/u.test(b) && /^(?:al|del|dal|bel|nello|dei)$/.test(low) || low === 'dei' && gods || low === 'al' && last === 'et') return;
+      if (many && !/i$/.test(to) && !/[^aeiouàèéìòù]$/.test(to) || low === 'i' && /^(?:non|per|con|in)$/.test(to)) return; // i may be the name of a number: "i scorre", "i assume"
+      const she = /(?:[^m]a|t[àa]|[zs]ione|trice|enza)$/.test(to) && !/(?:ista|eta|iatra|sosia|cida|iarca)$/.test(to);
+      if (FITS.hard[low] && CLUSTER.test(to)) put((low === 'un' && she ? 'una' : FITS.hard[low]) + ' ');
+      else if (FITS.soft[low] && SINGLE.test(to) && !/^d[eè]i$/.test(to) && last !== 'gli') put(FITS.soft[low] + ' ');
+      else if (FITS.vowel[low] && /^[aeiouàèéìòù]/.test(to) && !/^(?:i[aeou]|anche$|ancora$|oppure$|one$|era)/.test(to)) put(FITS.vowel[low]);
+    } else if (gap === ' ') {
+      if (FITS.vowel[low] && !many && EIGHTY.test(b) && !/^(?:quel|bel)$/.test(low) && !/^[.,:]?\d|^\p{L}/u.test(s.slice(next.index + b.length))) put(FITS.vowel[low]);
+    } else if (/^['’] ?$/.test(gap)) {
+      if (figure) FITS.whole[low] && !EIGHTY.test(parseInt(b, 10)) && !/^1\D*$/.test(b) && put(FITS.whole[low]);
+      else if (low === 'un' && /^[bcdfgjklmnpqrstvwxz][a-zàèéìòù]{2}/.test(to)) put(!/(?:o|i|[^aeiouàèéìòù])$/.test(to) ? 'una ' : CLUSTER.test(to) ? 'uno ' : 'un ');
+      else if (low === 'un' && /^(?:altro|uomo|amico|anno|attimo|esempio|errore|esame|albero|animale|elemento|evento|effetto|incontro|oggetto|ordine|uso|unico|intero|ottimo|antico|ultimo)$/.test(to)) put('un ');
+      else if (gap.length > 1 && /^[aeiouàèéìòùh]./.test(to) && /^(?:l|un|dell|all|dall|nell|sull|quell|d|c)$/.test(low)) put(low + gap[0]);
+    }
+  });
+  return out;
+};
+const replaced = (text, all) => { // all: [place, length, what belongs there]
+  for (const [from, size, to] of all.sort((a, b) => b[0] - a[0])) text = text.slice(0, from) + to + text.slice(from + size);
+  return text;
+};
+// A text that is ready is read once more. Small models invent a word now and then, or take one of another language, above all when they do not write in English.
+// The dictionary of the system finds these words, and the model says what belongs there. It often sees its mistake at once: "quaratadue" was to be "quarantadue".
+// What it proposes counts only if the dictionary has it. Technical terms are in no dictionary, so whatever the model leaves as it is stays.
+const GRAMMAR = /grammati|grammair|gramátic|ortogra|orthogra|rechtschreib|apostrof|apostroph|elision|determinativ|dialet|dialekt|dialect|slang|gergo|jerga|rimario|parol[ae] inventat|\bsi (?:dice|scrive)\b/i;
+const wordless = new Set(); // languages without a dictionary
+async function respell(x, up, n, me, signal) {
+  const speaks = tongue(n.text, ''), said = path(x, up.id).filter(o => o.role === 'user' && !o.hidden).map(o => o.text || '');
+  if (!OTHERS[speaks] || x.code || up.site || up.trial || n.ran || n.text.length < 60 || [personal(), ...said].some(s => TONGUES.test(s) || GRAMMAR.test(s) || /ingl[eéê]s|english|englisch|anglais/i.test(s)) || GRAMMAR.test(n.text)) return;
+  const read = [...said, ...books(x, up.id).map(f => sections(f).slice(0, 30).map(p => p[1]).join('\n').slice(0, 20000)), ...path(x, up.id).flatMap(o => o.found?.sources.map(s => s.text) || [])].join('\n').toLowerCase(), theirs = new Set(read.match(/[\p{L}\p{M}]+/gu)), done = [], own = new AbortController();
+  signal.addEventListener('abort', () => own.abort());
+  const lookup = async words => new Map((await (await call('/read/words', {language: speaks, words}, own.signal)).json()).unknown.map(([w, ...others]) => [w, others]));
+  const places = () => { // the words in small letters that nobody has written before: neither a name nor the beginning of a sentence
+    const s = prosaic(n.text), all = new Map();
+    for (const m of s.matchAll(/[\p{L}\p{M}]{3,40}/gu)) {
+      const w = m[0], before = s.slice(0, m.index).slice(-2), after = s.slice(m.index + w.length, m.index + w.length + 3);
+      if (w !== w.toLowerCase() || theirs.has(w) || /[\p{L}\p{M}\d_@#/\\-]$/u.test(before) || /^[\p{L}\p{M}\d_@/\\'’-]/u.test(after) || w.length < 6 && /^\. ?[^\s\p{Lu}]/u.test(after) || /(?:^|[^*])\*$|_$/.test(before) && /^(?:\*(?!\*)|_)/.test(after)) continue;
+      all.set(w, [...(all.get(w) || []), m.index]);
+    }
+    return all;
+  };
+  if (engine?.reader && engine.model.thoughts !== 'own' && !wordless.has(speaks) && !((settings.rates?.[n.model] ?? 9) < 4) && !lines.get(x)?.length) try {
+    const all = places(), odd = all.size ? [...(await lookup([...all.keys()])).keys()].filter(w => all.has(w)) : [];
+    if (odd.length > Math.max(4, .04 * n.text.split(/\s+/).length)) return; // a dialect, or a language that this program does not know
+    for (let i = 0; i < Math.min(odd.length, 72); i += 24) {
+      const some = odd.slice(i, i + 24);
+      me.respells = own; // a message of the user ends it, see send()
+      paint(n);
+      const near = w => {
+        const [at] = all.get(w), from = Math.max(n.text.lastIndexOf('\n', at) + 1, at - 90), end = n.text.indexOf('\n', at), to = Math.min(end < 0 ? n.text.length : end, at + w.length + 90);
+        return n.text.slice(from, to).replace(from && n.text[from - 1] !== '\n' ? /^\S*\s/ : /^/, '').replace(to < n.text.length && n.text[to] !== '\n' ? /\s\S*$/ : /$/, '').replace(/[*"]/g, '');
+      };
+      const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `A spelling checker does not know these words of a text in ${LANGUAGES[speaks]}. Some of them are right: technical terms, rare words, names. Others are slips: words that do not exist, or words of another language. Give for each the word that belongs in its place in ${LANGUAGES[speaks]}, in the form that its sentence needs. A word that is right stays as it is.\n\n${
+        some.map((w, k) => `${k + 1}. ${w}: "${near(w)}"`).join('\n')}\n\nAnswer with one line for each and nothing else, like this:\n1. word → word`}], max_tokens: 40 + 24 * some.length, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.signal);
+      const named = [...(await r.json()).choices[0].message.content.matchAll(/^\s*(\d+)\.\s*.*?(?:→|->)\s*["“«*]*(\p{L}[\p{L}\p{M} '’-]{0,40}?)["”».*]*\s*$/gmu)].map(m => [some[m[1] - 1], m[2].replace(/’/g, "'").trim()]).filter(([w, to]) => w && to.toLowerCase() !== w && to.split(' ').length < 4 || speaks === 'de' && w && to !== w);
+      const wrong = named.length ? await lookup([...new Set(named.flatMap(([, to]) => to.split(/[ '-]+/).filter(v => v.length > 1)))]) : new Map();
+      for (const [w, to] of named) if (!to.split(/[ '-]+/).some(v => wrong.has(v))) done.push([w, to]);
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') wordless.add(speaks); // there is none, or the engine is gone
+  }
+  const now = places();
+  n.text = replaced(n.text, done.flatMap(([w, to]) => (now.get(w) || []).map(at => [at, w.length, to])));
+  if (speaks === 'it') {
+    const after = ([at, size]) => /^[\p{L}\d]+/u.exec(n.text.slice(at + size))?.[0] || '', small = agreed(n.text).filter(m => !read.includes((n.text.slice(m[0], m[0] + m[1]) + after(m)).toLowerCase()));
+    done.push(...small.map(m => [n.text.slice(m[0], m[0] + m[1]) + after(m), m[2] + after(m)]));
+    n.text = replaced(n.text, small);
+  }
+  if (done.length) n.respelt = [...(n.respelt || []), ...done];
+}
 async function* replies(r) { // what comes line by line
   const from = r.body.pipeThrough(new TextDecoderStream()).getReader();
   for (let rest = ''; ;) {
@@ -12978,7 +13065,10 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     }
     if (n.book || up.long && !n.text) {
       const done = compiled(x, up, n, me, way, stop.signal);
-      if (await done) return delete me.book;
+      if (await done) {
+        delete me.book;
+        return respell(x, up, n, me, stop.signal);
+      }
     }
     const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
       messages: [...history(x, up.id), ...(n.text ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!n.text,
@@ -13021,6 +13111,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
       n.tried = await (up.trial === 'program' ? tested(n.text, stop.signal) : trial(page, up.trial === 'game', stop.signal)) || undefined;
       me.tries = false;
     }
+    if (!n.cut) await respell(x, up, n, me, stop.signal);
     const u = n.use, old = settings.rates?.[n.model];
     if (u?.completion_tokens > 40 && settings.count < 2 && live.size < 2) (settings.rates = {...settings.rates, [n.model]: old ? .7 * old + .3 * rate(u) : rate(u)}, keep());
   })().catch(e => {
@@ -13165,6 +13256,7 @@ function send() {
   down = true;
   if (!writing(talk).length) return submit(talk, m);
   lines.set(talk, [...(lines.get(talk) || []), m]);
+  writing(talk).forEach(n => live.get(n)?.respells?.abort());
   draw();
 }
 const GREETS = /^\W*(?:ciao|salve|hey|ehi|buon ?giorno|buona ?sera|hi|hello|good (?:morning|evening)|prova|test|ok|grazie|come (?:stai|va))(?:\s+(?:come (?:stai|va)|a tutti|zerodram))?\W*$/i;
@@ -13424,7 +13516,7 @@ function message(x, n) {
   };
   const update = () => {
     const me = live.get(n), size = me ? Math.max(0, me.seen - (n.thoughts || '').length) : n.text.length; // so many letters are to be seen
-    const now = me ? me.runs ? 'runs' : me.tries ? 'tries' : size ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
+    const now = me ? me.runs ? 'runs' : me.tries ? 'tries' : me.respells ? 'respells' : size ? 'text' : n.thoughts ? 'thoughts' : me.progress?.total > 500 ? 'reading' : 'wait' : 'done';
     const trail = me?.trail, found = !trail && !up?.hidden && up?.found; // what was searched on the internet for this answer
     if ((trail || found) && !surf) surfed.replaceChildren(surf = h('details', {class: 'surf'}, h('summary'), h('ol')));
     if (surf) surfing(surf, trail, found, me);
@@ -13477,6 +13569,7 @@ function message(x, n) {
         if (u.experts) facts.push(t('found', number(100 * (1 - u.experts_read / u.experts))));
       }
       if (n.tried && !n.tried.part && !faulty(n)) facts.push(t(n.tried.program ? 'triedcode' : 'triedwell'));
+      if (n.respelt) facts.push(t('respelt', number(n.respelt.length)));
       if (form && !goes && !n.problem && n.text) paged(manuscript(wording(x, n)), 1);
       fields();
       if (up?.copied === 'photos' && !prints && !n.problem) {
@@ -13497,7 +13590,7 @@ function message(x, n) {
         const q = x.nodes[head.up];
         if (settings.web && !engine?.fixed && !q.found?.sources.length && (q.found || LINKED.test(q.text) || !q.make && !q.site && !q.trial && !q.copied)) q.web = true; // the network may be there now
         answer(x, q);
-      }), n.text && voices().length > 0 && speak, h('span', {class: 'small'}, facts.join(' · '))].filter(Boolean));
+      }), n.text && voices().length > 0 && speak, h('span', {class: 'small', title: n.respelt?.map(p => p.join(' → ')).join('\n')}, facts.join(' · '))].filter(Boolean));
       const full = u && engine?.settings && u.total_tokens >= engine.settings.context - 1, note = n.problem || (n.cut ? t(u?.round ? 'round' : full ? 'full' : 'cut') : n.halt ? t('halted') : !goes && faulty(n) && t('flawed', flaw(n.tried))), room = full && n.id === x.at && pressable(x, x.nodes[n.up]?.up);
       warning?.remove();
       const goon = word => h('button', {type: 'button', class: 'link', onclick: () => {
@@ -13516,7 +13609,7 @@ function message(x, n) {
       }
     } else if (state !== now || now === 'wait') {
       if (now === 'thoughts') work.lastChild.replaceChildren(hasty(me));
-      else work.lastChild.textContent = now === 'runs' ? t('running') + '…' : now === 'tries' ? t(up?.trial === 'program' ? 'tryingcode' : 'trying') + '…' : now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
+      else work.lastChild.textContent = now === 'runs' ? t('running') + '…' : now === 'tries' ? t(up?.trial === 'program' ? 'tryingcode' : 'trying') + '…' : now === 'respells' ? t('respelling') + '…' : now === 'wait' ? (me.surfs || t(me.clears ? 'pressing' : me.seeks || (engine?.model?.experts ? 'seek' : 'asked'))) + '…' : '';
       work.hidden = now === 'wait' && !!me?.trail; // the dropdown above says it
       if (!work.parentNode) foot.replaceChildren(...[work, which].filter(Boolean));
     }
@@ -13594,7 +13687,7 @@ function draw() {
       if (n.found?.sources.length) found = n.found;
       if (n.hidden) return [];
       const frame = [same.length, same.indexOf(n), !!after.get(n.id)?.some(o => o.hidden), from, up?.portion, up?.hidden, speaks, LANG, faulty(n) && surpassed(talk, n)], fits = m => m && frame.every((v, k) => v === m.frame[k]);
-      const sign = [...frame, n.text, n.thoughts, n.spent, n.use, n.problem, n.cut, n.halt, n.files, n.parts, n.found, n.ran, n.tried, engine?.settings?.context];
+      const sign = [...frame, n.text, n.thoughts, n.spent, n.use, n.problem, n.cut, n.halt, n.files, n.parts, n.found, n.ran, n.tried, n.respelt, engine?.settings?.context];
       let m = old && steady.get(n);
       if (m && !m[1].box.isConnected && m[1].box.querySelector('iframe')) m = null; // a frame that was taken out is empty when it comes back
       if (had.get(n)?.box.classList.contains('editing')) m = had.get(n);

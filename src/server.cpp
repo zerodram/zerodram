@@ -9,6 +9,8 @@
 //   GET  /library         the models that can be downloaded, and how far the downloads are
 //   POST /read            the text of the document or picture in the body, whose name is in the header X-Name (encoded as in
 //                         an address). The answer has a line of JSON for every page as soon as it is read, see reader.mm
+//   POST /read/words      {"language": "it", "words": [..]}: {"unknown": [[word, other, ..], ..]} has those that the spelling checker of the
+//                         system does not know, each with up to five others that it proposes. An error 400 if it has no such dictionary
 //   POST /see             shows the picture in the body to the model, before somebody asks about it. The answer has its name: in a message
 //                         {"type": "image_url", "image_url": {"url": name}} stands for it, as long as the model remembers it. After that
 //                         a question with this name ends with the error unknown_picture, and somebody must show it again. Formats:
@@ -733,6 +735,7 @@ private:
         if (at == "/read" && post) return read(r);
         if (at == "/read/first" && post) return first(body(r)), json("{}");
         if (at == "/read/page" && post) return sheet(r, keep);
+        if (at == "/read/words" && post) return json(unknown(body(r)));
         if (at == "/web" && post) return web(body(r), keep);
         if (at == "/update" && (get || post)) {
             if (post) renew(body(r));
@@ -748,7 +751,7 @@ private:
         }
 #endif
         const bool tokens = at == "/engine/tokens", see = at == "/see";
-        if (at == "/" || view || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/engine/hasten" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" || at == "/update" ||
+        if (at == "/" || view || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/engine/hasten" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/read/words" || at == "/web" || at == "/update" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see || at == "/engine/mode") && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && !see && at != "/health" && at != "/v1/models" && at != "/engine/experts" && at != "/engine/mode")
@@ -1082,6 +1085,34 @@ private:
         const std::string o = made(house.reader, {"--page", std::to_string(number)}, *r.file, SIGHT_LIMIT, [&] { return line.gone(); });
         if (o.compare(0, 2, "\xff\xd8")) throw Refusal{400, "this page cannot be shown"};
         return line.reply(200, "image/jpeg", o, keep);
+    }
+
+    // Of some words those that no dictionary of the system has.
+    std::string unknown(const Json& j) {
+        if (house.reader.empty()) throw Refusal{501, "this program was built without a reader for documents"};
+        const Json *language = j.get("language"), *words = j.get("words");
+        if (!language || language->type != Json::TEXT || language->text.empty() || language->text.size() > 3 || language->text.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != std::string::npos)
+            throw Refusal{400, "which language?"};
+        if (!words || words->type != Json::LIST || words->list.size() > 20000) throw Refusal{400, "which words?"};
+        Paper paper;
+        std::string some = "\n";
+        for (const Json& w : words->list) {
+            if (w.type != Json::TEXT || w.text.empty() || w.text.size() > 200 || w.text.find_first_of("\r\n\t") != std::string::npos) throw Refusal{400, "these are no words"};
+            some += w.text + "\n";
+        }
+        paper.add(some);
+        const std::string all = made(house.reader, {"--words", language->text}, paper, 8 << 20, [&] { return line.gone(); });
+        std::string o;
+        for (size_t a = 0, b; a < all.size(); a = b + 1) { // a word in every line, and after tabs what is proposed in its place
+            b = std::min(all.find('\n', a), all.size());
+            std::string one;
+            for (size_t c = a, d; c < b; c = d + 1) {
+                d = std::min(all.find('\t', c), b);
+                if (d > c) one += (one.empty() ? "" : ",") + quote(std::string_view(all).substr(c, d - c));
+            }
+            if (!one.empty()) o += (o.empty() ? "[" : ",[") + one + "]";
+        }
+        return "{\"unknown\":[" + o + "]}";
     }
 
     // Some pages of the document that is being read are needed before the others.

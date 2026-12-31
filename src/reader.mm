@@ -4,6 +4,8 @@
 //   zerodram-reader NAME < FILE
 //   zerodram-reader --ready     prepares the text recognition, which takes a while after an update
 //   zerodram-reader --pixels N < FILE     a picture as PPM, for models that can see. It becomes smaller if it has more than N pixels
+//   zerodram-reader --words LANGUAGE < FILE     of these words, one in a line, those that the spelling checker does not know. Behind each,
+//                         after tabs, up to five others that it proposes
 //
 // NAME tells the kind of the file. Every page becomes a line of JSON:
 //   {"page": 1, "pages": 3, "text": "..", "seen": true}      seen: the text comes from a picture of the page
@@ -85,6 +87,25 @@ void say(NSDictionary* d) {
 int refuse(NSString* why) {
     say(@{@"error" : why});
     return 1;
+}
+
+// language: it, de, ... The dictionary is that of the system, with the words that the user has added to it.
+int unknown(NSData* data, NSString* language) {
+    NSSpellChecker* const c = NSSpellChecker.sharedSpellChecker;
+    NSString* one = nil;
+    for (NSString* const l in c.availableLanguages)
+        if ([l isEqualToString:language] || (!one && [l hasPrefix:[language stringByAppendingString:@"_"]])) one = l;
+    NSString* const text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!one || !text) return refuse(@"there is no dictionary of this language");
+    c.automaticallyIdentifiesLanguages = NO;
+    for (NSString* const w in [text componentsSeparatedByString:@"\n"])
+        if (w.length && [c checkSpellingOfString:w startingAt:0 language:one wrap:NO inSpellDocumentWithTag:0 wordCount:nullptr].length) {
+            fputs(w.UTF8String, out);
+            NSArray<NSString*>* const others = [c guessesForWordRange:NSMakeRange(0, w.length) inString:w language:one inSpellDocumentWithTag:0];
+            for (NSUInteger i = 0; i < MIN(others.count, 5u); i++) fprintf(out, "\t%s", others[i].UTF8String);
+            fputs("\n", out);
+        }
+    return fflush(out);
 }
 
 // Letters of other alphabets that look like Latin ones, in words that have Latin letters or digits, too: H3K9 is no Russian word.
@@ -682,8 +703,8 @@ int unpack(NSData* data, NSString* name) {
 
 int main(int n, char** v) {
     @autoreleasepool {
-        const bool page = n == 3 && !strcmp(v[1], "--page"), dots = n == 3 && !strcmp(v[1], "--pixels");
-        if (n != 2 && !((page || dots) && atof(v[2]) >= 1)) {
+        const bool page = n == 3 && !strcmp(v[1], "--page"), dots = n == 3 && !strcmp(v[1], "--pixels"), words = n == 3 && !strcmp(v[1], "--words");
+        if (n != 2 && !words && !((page || dots) && atof(v[2]) >= 1)) {
             fputs("zerodram-reader NAME < FILE\n", stderr);
             return 2;
         }
@@ -717,6 +738,7 @@ int main(int n, char** v) {
         void* const p = mmap(nullptr, size_t(s.st_size), PROT_READ, MAP_PRIVATE, 0, 0);
         if (p == MAP_FAILED) return refuse(@"the file cannot be read");
         NSData* const data = [NSData dataWithBytesNoCopy:p length:size_t(s.st_size) freeWhenDone:NO];
+        if (words) return unknown(data, @(v[2]) ?: @"");
         if (dots) return pixels(data, atof(v[2]));
         if (page) return sheet(data, size_t(MIN(1e6, atof(v[2]))));
         NSString* const ending = (@(v[1]) ?: @"").pathExtension.lowercaseString;

@@ -714,6 +714,65 @@ class Page(unittest.TestCase):
                     if kind != 'none': self.assertFalse(code)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_a_text_is_read_again(self):
+        """Words that the dictionary of the system does not know go to the model with their sentences, and what it proposes counts if the dictionary
+        has it. Not in programs, not words of the user, and not where somebody speaks of languages. A message that waits ends it."""
+        script = r"""
+          engine = {reader: true, settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
+          const lines = new Map(), paint = () => {};
+          (async () => {
+            const all = [];
+            for (const {ask, text, unknown = [], says = '', code, none, first, own, waits, stops} of JSON.parse(require('fs').readFileSync(0))) {
+              const x = fresh(false, code), up = put(x, x.at, 'user', question(x, x.at, ask, [])), n = put(x, up.id, 'assistant', {text, model: 'a'}), me = {}, asked = [], stop = new AbortController();
+              if (first) wordless.clear();
+              engine.model.thoughts = own ? 'own' : 'choice';
+              if (waits) lines.set(x, [{text: 'x'}]);
+              globalThis.fetch = async (path, {body, signal}) => {
+                const j = JSON.parse(body);
+                asked.push(path === '/read/words' ? [j.language, j.words] : j.messages[0].content);
+                if (stops && path !== '/read/words') me.respells.abort();
+                signal.throwIfAborted();
+                if (path === '/read/words') return none ? {ok: false, status: 400, json: async () => ({error: {message: 'there is no dictionary of this language'}})} : {ok: true, json: async () => ({unknown: j.words.filter(w => unknown.includes(w)).map(w => [w])})};
+                return {ok: true, json: async () => ({choices: [{message: {content: says}}]})};
+              };
+              live.set(n, me);
+              await respell(x, up, n, me, stop.signal);
+              live.delete(n);
+              all.push([n.text, n.respelt || [], asked]);
+            }
+            console.log(JSON.stringify(all));
+          })();"""
+        ask, text = 'scrivi un racconto breve su un faro', 'La luce girava, lenta, e ogni volta che la beam tagliava il buio lui contava fino a quaratadue. La beam era fioca, come una candela.\n\n```python\nbeam = 1\n```\nIl fotometro segnava poco.'
+        story = dict(ask=ask, text=text, unknown=['beam', 'quaratadue', 'fotometro', 'farfista'])
+        right = '1. beam → luce\n2. quaratadue → quarantadue\n3. fotometro → fotometro'
+        small = 'Un studio del 2012 dice che nell\'753 il stato dei schiavi era quello di uno straniero. Anche i studenti, nel 800, sul isolato: un\' prigione, un\'altro uomo, l\'11 e l\'8 marzo. Dopo i venti c\'era un scadenza.'
+        jobs = [
+            dict(story, says=right), dict(story, says='1. beam → farfista\n2. quaratadue → quarantadue\n3. fotometro → un misuratore della luce molto fioca'), dict(story, says='1. beam -> **luce**\n3. fotometro -> fotometro'),
+            dict(story, says=right, ask=ask + ' con la beam'), dict(story, says=right, ask='come si dice faro in inglese?'), dict(story, says=right, code=True), dict(story, says=right, waits=True), dict(story, says=right, stops=True),
+            dict(story, says=right, own=True), dict(ask=ask, text='Lu mari è chinu di luci e lu faru talìa. ' * 3 + 'La notte scura non è di chi la vede, il mare che non si sente.', unknown='lu mari chinu di luci faru talìa'.split(), says=right),
+            dict(story, says=right, none=True), dict(story, says=right), dict(ask=ask, text=small, unknown=[], says=''), dict(ask='correggi: un studio, il stato', text='La forma giusta è uno studio e lo stato, non un studio e il stato, con la lettera s.', first=True),
+            dict(ask=ask, text='Gli dei stanchi guardavano il mare, e i dei stolti guardavano il cielo che era sopra di loro.'),
+            dict(ask='write a story about a lighthouse', text='The lamp of the lighthouse was quaratadue and the sea was calm in the night of the storm.', unknown=['quaratadue'], says='1. quaratadue → forty-two')]
+        out = self.run_script(script, jobs, True)
+        mended = text.replace('la beam', 'la luce').replace('La beam', 'La luce').replace('quaratadue', 'quarantadue')
+        self.assertEqual(out[0][:2], [mended, [['beam', 'luce'], ['quaratadue', 'quarantadue']]])
+        words, question, again = out[0][2]
+        self.assertEqual((words[0], again), ('it', ['it', ['luce', 'quarantadue']]))
+        self.assertTrue({'beam', 'quaratadue', 'fotometro', 'segnava', 'volta'} <= set(words[1]))
+        self.assertFalse({'La', 'La luce', 'e', 'la'} & set(words[1]))
+        self.assertIn('1. beam: "La luce girava, lenta, e ogni volta che la beam tagliava il buio', question)
+        self.assertNotIn('python', question)
+        self.assertEqual(out[1][:2], [text.replace('quaratadue', 'quarantadue'), [['quaratadue', 'quarantadue']]])  # one is unknown, too, and one is a sentence
+        self.assertEqual(out[2][1], [['beam', 'luce']])
+        self.assertNotIn('beam', out[3][2][0][1])  # the user has written it
+        self.assertEqual([r[2] for r in out[4:7]] + [out[8][2]], [[]] * 4)
+        self.assertEqual([r[0] for r in out[4:12]], [r['text'] for r in jobs[4:12]])
+        self.assertEqual([len(r[2]) for r in out[7:12]], [2, 0, 1, 1, 0])  # ended in the middle; a model that always thinks; a dialect; no dictionary, which it remembers
+        self.assertEqual(out[12][0], 'Uno studio del 2012 dice che nel 753 lo stato degli schiavi era quello di uno straniero. Anche gli studenti, nell\'800, sull\'isolato: una prigione, un altro uomo, l\'11 e l\'8 marzo. Dopo i venti c\'era una scadenza.')
+        self.assertEqual(out[12][1][:3], [['Un studio', 'Uno studio'], ["nell'753", 'nel 753'], ['il stato', 'lo stato']])
+        self.assertEqual([r[:2] for r in out[13:]], [[r['text'], []] for r in jobs[13:]])  # what the user asks about stays, and gods, and English
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_widths_of_columns(self):
         """In a file short cells stay on one line, no word is cut, and the long cells share the rest. About 88 letters stand beside each other."""
         long = 'una descrizione lunga che occupa certamente più di una riga, perché dice tutto'

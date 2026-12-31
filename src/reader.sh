@@ -26,6 +26,15 @@ if [ "$1" = --pixels ]; then
         refuse 'this picture cannot be read'
     exit
 fi
+if [ "$1" = --words ]; then # one in a line: those that the program hunspell does not know, and what it proposes. It needs a dictionary of the language, too (package hunspell-it, ...)
+    case $2 in '' | *[!a-z]*) refuse 'there is no dictionary of this language' ;; esac
+    for d in "$2_$(printf %s "$2" | tr a-z A-Z)" "$2_US" "$2_GB" "$2_BR" "$2"; do
+        sed 's/^/^/' "$file" | hunspell -i UTF-8 -d "$d" -a >"$dir/words" 2>/dev/null || continue
+        awk '/^& /{s = $0; sub(/^[^:]*: /, "", s); n = split(s, a, /, /); o = $2; for (i = 1; i <= n && i <= 5; i++) o = o "\t" a[i]; print o} /^# /{print $2}' "$dir/words"
+        exit
+    done
+    refuse 'there is no dictionary of this language'
+fi
 need() { command -v "$1" >/dev/null 2>&1 || refuse "the program $1 is not installed (package $2)"; }
 if [ "$1" = --page ]; then
     need pdftoppm poppler-utils
