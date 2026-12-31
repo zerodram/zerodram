@@ -5,6 +5,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import struct
 import subprocess
 import sys
@@ -383,6 +384,45 @@ await silence(5);
 out.file = {asked: asked.slice(2).map(m => m.slice(all.length)), files: path(talk, talk.at).filter(n => n.ran).map(n => n.ran.files.map(f => f.name)), cards: [...document.querySelectorAll('.exhibit figcaption b, .file.made b')].map(b => b.textContent), last: talk.nodes[talk.at].text};
 return JSON.stringify(out);"""
 
+# A model that gives these answers, one after the other, to what a user says. shot(): what is there afterwards.
+ANSWERS = r"""const answers = %s, out = {asked: []}, real = call;
+await poll();
+clearTimeout(poll.timer);
+poll = async () => {};
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions') return path === '/count' ? {json: async () => ({tokens: 100})} : real(path, body, ...more);
+  out.asked.push(body.messages.at(-1).content);
+  const text = answers[Math.min(out.asked.length, answers.length) - 1], bytes = new TextEncoder(), line = o => bytes.encode('data: ' + JSON.stringify(o) + '\n\n');
+  return {body: new ReadableStream({start(c) {
+    for (const bit of text.match(/[\s\S]{1,300}/g)) c.enqueue(line({choices: [{delta: {content: bit}}]}));
+    c.enqueue(line({choices: [{delta: {}, finish_reason: 'stop'}], usage: {prompt_tokens: 100, completion_tokens: 100, total_tokens: 200}}));
+    c.enqueue(bytes.encode('data: [DONE]\n\n'));
+    c.close();
+  }})};
+};
+engine = {...engine, model: {file: 'x', thoughts: 'choice', weights: 1e9, bytes: 1e9}, memory: {process: 1e9}, sessions: {open: 1, active: 0, waiting: 0}, settings: {...engine.settings, context: 65536}};
+const x = fresh();
+talks.set(x.id, x);
+talk = x;
+draw();
+const still = () => new Promise(done => { // nothing has happened for half a second
+  let seen = '', since = performance.now();
+  const look = () => {
+    const now = JSON.stringify(path(x, x.at).map(n => [n.id, n.text.length, !!n.tried, !!n.ran])) + live.size;
+    if (now !== seen) [seen, since] = [now, performance.now()];
+    if (!live.size && performance.now() - since > 500) return done();
+    const c = new MessageChannel();
+    c.port1.onmessage = look;
+    setTimeout(() => c.port2.postMessage(0), 50);
+  };
+  look();
+});
+const said = async text => {
+  submit(x, {text, own: [], at: x.at, parts: []});
+  await still();
+};
+const shot = () => ({nodes: path(x, x.at).map(n => [n.role, !!n.hidden, n.text, n.tried && {problems: n.tried.problems, errors: n.tried.errors}]), seen: log.innerText});
+"""
 # A model that gives the answers of this list, one after the other.
 LINES = """const asked = [], real = call, said = %s;
 await poll();
@@ -612,10 +652,11 @@ class App(unittest.TestCase):
         got = self.script("""const out = {}, ask = 'import random\\na = input("a? ")\\nb = input("b? ")\\nprint(int(a) + int(b), random.randint(1, 10 ** 9))';
 out.plain = await execute('print(2 + 2)', [], undefined, [], true);
 out.none = await execute(ask, [], undefined, [], true);
-out.one = await execute(ask, [], undefined, [], true, {answers: ['2'], seed: 7});
-out.two = await execute(ask, [], undefined, [], true, {answers: ['2', '3'], seed: 7});
-out.again = await execute(ask, [], undefined, [], true, {answers: ['2', '3'], seed: 7});
-out.file = await execute('open("a.txt", "w").write(input("name? "))', [], undefined, [], true, {answers: ['Marta']});
+const play = (...answers) => ({played: {key: 'k', answers, moments: answers.map((_, i) => i + 1)}});
+out.one = await execute(ask, [], undefined, [], true, play('2'));
+out.two = await execute(ask, [], undefined, [], true, play('2', '3'));
+out.again = await execute(ask, [], undefined, [], true, play('2', '3'));
+out.file = await execute('open("a.txt", "w").write(input("name? "))', [], undefined, [], true, play('Marta'));
 out.file.files = out.file.files.map(f => f.name);
 return JSON.stringify(out);""", python=True)
         self.assertEqual(got['plain']['output'], '4')
@@ -626,6 +667,155 @@ return JSON.stringify(out);""", python=True)
         self.assertTrue(two['output'].startswith('a? 2\nb? 3\n5 '), two['output'])
         self.assertEqual(('asks' in two, 'error' in two, again['output']), (False, False, two['output']))
         self.assertEqual((file['output'], file['files'], 'asks' in file), ('name? Marta', ['a.txt'], False))
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_python_as_people_write_it(self):
+        """What people and models write runs as in a console: loops that go on whatever happens, pauses, clocks, colours, passwords, lines that are written over."""
+        cases = {
+            'eof': ("while True:\n    try:\n        s = input('>>> ')\n    except (EOFError, KeyboardInterrupt):\n        print('Bye')\n        break\n    print(eval(s))\n", ['2+3', '4*5']),
+            'bare': ("while True:\n    try:\n        print(int(input('Number: ')) * 2)\n    except:\n        print('No number')\n", ['4', 'z']),
+            'sleep': ("import time\nfor i in range(9):\n    x = input('Round? ')\n    time.sleep(1.5)\n    print('done', x)\n", ['a', 'b', 'c', 'd']),
+            'clock': ("import time\na = time.time()\ninput('Press Enter: ')\nprint(round(time.time() - a, 1), 'seconds')\ninput('Again: ')\n", ['']),
+            'lines': ("import sys\nfor i in range(3): print(f'\\rLoading {i}', end='')\nprint()\nprint('\\033[92mRight!\\033[0m')\nsys.exit('Goodbye!')\n", []),
+            'secret': ("import getpass, sys\np = getpass.getpass('Password: ')\nprint(len(p))\nprint(repr(sys.stdin.readline()))\n", ['secret', 'x']),
+            'long': ("for i in range(60000): print('line', i)\nprint('THE END')\n", []),
+            'names': ("def _print(*x): print('>>', *x)\n_print(__name__, 0.1 + 0.2)\n", []),
+            'window': ("import tkinter\ntkinter.Tk()\n", []),
+        }
+        got = self.script("""const out = {};
+for (const [k, [code, answers]] of Object.entries(%s)) {
+  const began = performance.now();
+  out[k] = await execute(code, [], undefined, [], true, {seconds: 20, played: {key: 'k', answers, moments: answers.map((_, i) => 1.5 * (i + 1))}});
+  out[k].took = performance.now() - began;
+}
+out.lacks = ['import tkinter', 'import numpy as np', 'from collections import Counter', 'import json, math', 'try:\\n    import colorama\\nexcept ImportError:\\n    pass'].map(s => lacking(s, ''));
+return JSON.stringify(out);""" % json.dumps(cases), python=True)
+        text = {k: v['output'] for k, v in got.items() if k in cases}
+        self.assertEqual((text['eof'], got['eof'].get('asks')), ('>>> 2+3\n5\n>>> 4*5\n20\n>>>', True))
+        self.assertEqual((text['bare'], got['bare'].get('asks')), ('Number: 4\n8\nNumber: z\nNo number\nNumber:', True))
+        self.assertEqual((text['sleep'].count('done'), got['sleep'].get('asks'), got['sleep']['took'] < 5500), (4, True, True), got['sleep'])  # it pauses once and not for every answer from the beginning
+        self.assertIn('1.5 seconds', text['clock'])
+        self.assertEqual((text['lines'], got['lines'].get('error')), ('Loading 2\nRight!\nGoodbye!', None))
+        self.assertEqual((text['secret'].split('\n')[-3:], 'secret' in text['secret']), (['6', 'x', "'x\\n'"], False), text['secret'])
+        self.assertTrue(text['long'].startswith('line 0\nline 1\n') and text['long'].endswith('THE END') and len(text['long']) < 250000)
+        self.assertEqual(text['names'], '>> __main__ 0.30000000000000004')
+        self.assertIn('tkinter', got['window']['error'])
+        self.assertEqual(got['lacks'][:2] + [bool(x) for x in got['lacks'][2:4]], ['tkinter', 'numpy', False, False])
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_a_program_is_tried_before_anybody_has_it(self):
+        """The app runs a new program by itself, also with answers. What goes wrong goes back to the model, and the user sees the program that works."""
+        bad = "Here it is.\n\n```python\nnames = []\nwhile True:\n    choice = input('1 add, 2 end: ')\n    if choice == '1':\n        names.append(input('Name: '))\n        print('Saved', nme)\n    elif choice == '2':\n        break\n```\n"
+        good = bad.replace('nme', 'names[-1]').replace('Here it is.', 'Names are saved now.')
+        got = self.script(ANSWERS % json.dumps([bad, good, 'Press Run.']) + """
+await said('write a program in python that keeps a list of names');
+const first = shot();
+out.tried = {files: await tested('```python:tools.py\\ndef double(x):\\n    return 2 * x\\n```\\n\\n```python\\nfrom tools import double\\nprint(double(4))\\n```'), window: await tested('```python\\nimport tkinter\\ntkinter.Tk()\\n```'), wrong: await tested('```python\\nimport tkinter\\nif True\\n    pass\\n```'),
+  soft: await tested('```python\\nprint(open("there is none.txt").read())\\n```'), none: await tested('No program.')};
+await said('run the program');
+return JSON.stringify({...out, first, then: shot()});""", python=True)
+        nodes = got['first']['nodes']
+        self.assertEqual([(n[0], n[1]) for n in nodes], [('user', False), ('assistant', False), ('user', True), ('assistant', False)])
+        self.assertIn('The app has run your program by itself', nodes[2][2])
+        self.assertIn("NameError: name 'nme' is not defined", nodes[2][2])
+        self.assertIn("print('Saved', nme)", nodes[2][2])
+        self.assertEqual((nodes[1][3]['errors'][0]['code'], nodes[3][3]['errors']), ("print('Saved', nme)", []))
+        self.assertIn('An attempt that did not work', got['first']['seen'])
+        self.assertIn('Tried: it runs without errors', got['first']['seen'])
+        self.assertNotIn('nme', got['first']['seen'])  # it is folded away
+        self.assertIn('input() and print()', got['asked'][0])
+        tried = got['tried']
+        self.assertEqual(({k: len(v['errors']) for k, v in tried.items() if v}, tried['none']), ({'files': 0, 'window': 0, 'wrong': 1, 'soft': 0}, None), tried)
+        self.assertIn('there is a button "Run"', got['asked'][2])  # nobody can type for them
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_running_the_program_that_is_there(self):
+        """"Run the program" runs the one of the last answer at once. The model does not write it again."""
+        got = self.script(ANSWERS % json.dumps(['It adds.\n\n```python\nprint(2 + 3)\n```\n', 'It gives 5.']) + """
+await said('write a python program that adds two and three');
+await said('run it');
+return JSON.stringify({...out, then: shot()});""", python=True)
+        nodes = got['then']['nodes']
+        self.assertEqual(nodes[3][2], '```run python\nprint(2 + 3)\n```')
+        self.assertIn('It printed:\n\n```\n5\n```', nodes[4][2])
+        self.assertEqual((nodes[5][2], len(got['asked'])), ('It gives 5.', 2))  # it was asked only to say what came out
+
+    def test_a_page_is_tried_before_anybody_has_it(self):
+        """The app starts a new game by itself, presses keys and clicks. One that does nothing goes back to the model."""
+        page = lambda script: "Play.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Dot</title></head>\n<body><canvas id=\"c\" width=\"200\" height=\"200\"></canvas>\n<script>\n" + script + "\n</script></body></html>\n```\n"
+        draw = "const c = document.getElementById('%s').getContext('2d');\nlet x = 90;\nfunction draw() {\n  c.fillStyle = '#fff';\n  c.fillRect(0, 0, 200, 200);\n  c.fillStyle = '#080';\n  c.fillRect(x, 90, 20, 20);\n}\ndocument.addEventListener('keydown', e => {\n  if (e.key === 'ArrowRight') x = (x + 10) %% 180;\n  if (e.key === 'ArrowLeft') x = (x + 170) %% 180;\n  draw();\n});\ndraw();"
+        got = self.script(ANSWERS % json.dumps([page(draw % 'field'), page(draw % 'c')]) + """
+await said('create a browser game with a dot that moves');
+return JSON.stringify({...out, first: shot(), frames: document.querySelectorAll('iframe.trial').length});""")
+        nodes = got['first']['nodes']
+        self.assertEqual([(n[0], n[1]) for n in nodes], [('user', False), ('assistant', False), ('user', True), ('assistant', False)])
+        self.assertIn("document.getElementById('field')", nodes[2][2])
+        self.assertEqual(nodes[3][3], {'problems': [], 'errors': []})
+        self.assertIn('Tried: it starts and reacts', got['first']['seen'])
+        self.assertEqual(got['frames'], 0)
+
+    def test_games_and_tools_that_are_there(self):
+        """Every example from which a model starts works itself."""
+        got = self.script("""const out = {}, whole = code => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title><${'script'} src="game.js"></${'script'}></head><body><${'script'}>\\n${code}\\n</${'script'}></body></html>`;
+for (const [i, [, code]] of KNOWN.entries()) out[i + ' ' + /title: '([^']+)'/.exec(code)[1]] = await trial(whole(code), true);
+for (const [name, , , text] of SAMPLES.tool) out[name] = await trial(text, false);
+return JSON.stringify(out);""")
+        self.assertGreater(len(got), 35)
+        for name, result in got.items():
+            with self.subTest(name): self.assertEqual(result, {'problems': [], 'errors': []})
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_files_from_the_examples(self):
+        """Every example of a document, a table and slides becomes a whole file, and no formula names a wrong cell."""
+        got = self.script("""const out = {};
+for (const [name, , , text] of SAMPLES.sheet) {
+  const all = cleared(tables(text)), value = reckon(all), shown = v => typeof v === 'object' ? shown(v.v) : String(v);
+  out[name] = all.map(([, rows], s) => rows.map((r, i) => r.map((c, k) => { try { return shown(value(s, i, k)); } catch (e) { return '#' + e.message; } })));
+}
+const files = {};
+for (const [kind, ends] of [['paper', 'docx'], ['sheet', 'xlsx'], ['deck', 'pptx']]) for (const [name, , , text] of SAMPLES[kind]) files[kind + ' ' + name] = (await produce(ends, text)).size;
+return JSON.stringify([out, files]);""")
+        for name, sheets in got[0].items():
+            with self.subTest(name):
+                self.assertGreater(min(map(len, sheets)), 1)
+                self.assertEqual([c for rows in sheets for r in rows for c in r if re.search(r'^#|^=|NaN|undefined|Infinity|^null$', c)], [])
+        self.assertEqual([k for k, size in got[1].items() if size < 2000], [])
+
+    def test_python_from_blocks_above(self):
+        """The button Run of a block that uses a function of a block above it in the same answer runs that block first, silently, as in a notebook,
+        also for a program that asks. A name that no block makes still gives its error."""
+        got = self.script("""const m = h('article', {class: 'm assistant'}), body = h('div', {class: 'text'});
+m.append(body);
+document.body.append(m);
+render(body, 'Here:\\n\\n```python\\ndef add(a, b):\\n    return a + b\\n\\nprint(add(1, 1))\\n```\\n\\nTo use it:\\n\\n```python\\nprint(add(2, 3))\\n```\\n\\nOne that asks:\\n\\n```python\\nx = input(\\"x? \\")\\nprint(add(int(x), 10))\\n```\\n\\nAnd a mistake:\\n\\n```python\\nprint(nothing_here)\\n```', false);
+const blocks = [...m.querySelectorAll('.code')], all = new Map(blocks.map(b => [b, [...b.querySelectorAll('button')].find(x => x.textContent === t('run'))])), run = b => all.get(b);
+const settled = async b => {
+  for (let i = 0; i < 600 && (!b.querySelector('.printed') || run(b).textContent !== t('run')); i++) await new Promise(r => setTimeout(r, 50));
+  return b.querySelector('.printed')?.textContent || '';
+};
+const out = {runs: blocks.map(b => !!run(b))};
+run(blocks[1]).click();
+out.use = await settled(blocks[1]);
+run(blocks[2]).click();
+out.asks = await settled(blocks[2]);
+const field = blocks[2].querySelector('.printed input');
+out.field = !!field;
+field.value = '5';
+blocks[2].querySelector('.printed form').requestSubmit();
+await new Promise(r => setTimeout(r, 300));
+out.answered = await settled(blocks[2]);
+run(blocks[3]).click();
+out.mistake = await settled(blocks[3]);
+return JSON.stringify(out);""", python=True)
+        self.assertEqual(got['runs'], [True, True, True, True])
+        self.assertIn('5', got['use'])
+        self.assertNotIn('Error', got['use'])  # add() comes from the block above
+        self.assertNotIn('2\n', got['use'].replace(' ', ''))  # what the block above prints stays silent
+        self.assertTrue(got['field'], got['asks'])
+        self.assertIn('x? 5', got['answered'])
+        self.assertIn('15', got['answered'])
+        self.assertNotIn('Error', got['answered'])
+        self.assertIn("NameError: name 'nothing_here' is not defined", got['mistake'])
 
     def test_programs_for_many_texts(self):
         """A program goes through every file as a whole, also through those of an archive. The tables that it shows are for the user."""

@@ -4,10 +4,12 @@ import base64
 import collections
 import io
 import json
+import os
 import random
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -419,10 +421,10 @@ class Page(unittest.TestCase):
         plain = re.sub(r'<(style|script)>.*?</\1>', '', text, flags=re.S)
         self.assertNotRegex(plain, r'\s(style|on\w+)=')
         script = re.search('<script>(.*)</script>', text, re.S)[1]
-        self.assertEqual(re.findall(r'.{9}\beval\b', script[:script.index('function apart()')] + script[script.index('const shuttle = '):]), [])  # nothing but the closed frame runs programs
+        self.assertEqual(re.findall(r'.{9}\beval\b', script[:script.index('function probe(')] + script[script.index('const WRONG = '):script.index('function apart()')] + script[script.index('const shuttle = '):]), [])  # nothing but the closed frame runs programs
         self.assertNotRegex(script, r'(inner|outer)HTML|insertAdjacent|document\.write|\beval\(|new Function|set\w*\(.style')
         self.assertNotRegex(script, r'\(\?<[=!]')  # macOS 12 does not know these, and then nothing of the page would run
-        names = collections.Counter(re.findall(r'^(?:(?:async )?function\*? |const |let |class )(\w+)', script, re.M))
+        names = collections.Counter(re.findall(r'^(?:(?:async )?function\*? |const |let |class )(\w+)', script[:script.index('const STARS = ')] + script[script.index('const PLAY = '):script.index('const SAMPLES = ')] + script[script.index('const sampled = '):], re.M))  # without the examples
         self.assertGreater(len(names), 400)
         self.assertEqual([x for x, n in names.items() if n > 1], [])  # the last function of a name would take the place of the others, without a word
         for language in 'en', 'it':  # a word that has the name of another would take its place
@@ -595,7 +597,9 @@ class Page(unittest.TestCase):
                 prepara una presentazione powerpoint sul clima|create slides on photosynthesis|scrivi una presentazione powerpoint sui vulcani
                 dal pdf fammi delle slide''',
             pdf='''scrivi una lettera di dimissioni in pdf|crea un pdf con la ricetta della carbonara|fammi un pdf del riassunto|ora fammi il pdf|save it as a pdf
-                generate a PDF with a study plan|Vorrei un PDF con le formule di fisica|pdf''',
+                generate a PDF with a study plan|Vorrei un PDF con le formule di fisica|pdf
+                pdf con la lista della spesa|crea un pdf con il codice python di una calcolatrice|crea un pdf che spiega come funziona python|dammi il codice della calcolatrice in pdf
+                non riesco a stamparlo, fammelo in pdf''',
             csv='''dammi un csv con le capitali europee|make a CSV of the elements|esporta la tabella in csv''',
             none='''riassumi il pdf|fammi un riassunto del pdf|di cosa parla questo pdf?|fammi un quiz dal pdf|summarize the attached PDF
                 what does the word serendipity mean?|give me a word that rhymes with orange|make a list of words|in a word, is it good?|help me excel at math
@@ -605,12 +609,42 @@ class Page(unittest.TestCase):
                 fammi 5 domande sulle slide|write a word problem about trains|read the csv and tell me the total|calcola la media dal csv|explain the slides
                 scrivi in poche parole|fai un riassunto delle slide della lezione|Create a story about a man who works with Excel files
                 Che differenza c'è tra word e pdf?|traduci questo documento|cosa dice il documento?|scrivi un commento al documento|how do I write a document?|come si scrive un documento?
+                scrivi una funzione python per esportare in pdf|crea uno script che salva i dati in csv|crea un pdf con python|un programma java che genera file excel|crea un excel con una macro
+                non genera più i file pdf|it doesn't make the pdf|pdf con 20 pagine, leggilo e dimmi cosa dice|cera un pdf nella cartella|ho letto un pdf sui gatti|non fare un pdf
                 Mi serve un documento d'identità per viaggiare|Mi serve un documento per entrare in Francia?|fammi un riassunto del documento|fammi cinque domande su un documento storico''')
         kinds = {k: [s.strip() for line in v.split('\n') for s in line.split('|')] for k, v in kinds.items()}
         out = iter(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(wished)));", [s for v in kinds.values() for s in v], True))
         for kind, sentences in kinds.items():
             for s in sentences:
                 with self.subTest(s): self.assertEqual(next(out), None if kind == 'none' else kind)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_program(self):
+        """All of the program is valid, also the parts that the other tests here leave out."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'page.js').write_text(re.search('<script>(.*)</script>', page(), re.S)[1], encoding='utf8')
+            r = subprocess.run(['node', '--check', f'{d}/page.js'], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_typing_slips(self):
+        """What the app does about a request does not depend on a typing slip. The model gets what was typed, and words of their own stay what they are."""
+        kinds = dict(pdf='cea un pdf con la ricetta|crea un pfd con la ricetta|genra un pdf sui pianeti|fammi un pdff|crae un pdf|prepra un pdf|trasfoma il testo in pdf|mak a pdf about whales|creat a pdf about whales',
+                     docx='cra un file word con un curriculum|crea un file wrod|scrvi una relazione in word|crea un docuento sui vulcani', xlsx='fammi un exel con le spese|crea un file excell', csv='crea un cvs con dieci nomi',
+                     pptx='crea una presntazione su Roma|crea un powerpont sui vulcani',
+                     page='cea un gioco del serpente|crea un goco snake|crea un gioco di un serpnte che mangia|fammi un stio web per un bar|crea una calcolatrce in html',
+                     none="cera un pdf|c'era un pdf qui|la crema è buona|ho fame|il concerto di ieri|crea un gioco del serpente in pyhton|voglio parlare del figlio|salve, come va?|che cosa sono i cromosomi?")
+        kinds = {k: v.split('|') for k, v in kinds.items()}
+        script = """
+          engine = {settings: {context: 32768}, model: {file: 'a'}};
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => {
+            const x = fresh(), n = put(x, 0, 'user', question(x, 0, s, []));
+            return [n.make || n.wants || (n.site ? 'page' : 'none'), n.text === s];
+          })));"""
+        out = iter(self.run_script(script, [s for v in kinds.values() for s in v], True))
+        for kind, sentences in kinds.items():
+            for s in sentences:
+                with self.subTest(s): self.assertEqual(next(out), [kind, True])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_files_to_change(self):
@@ -641,12 +675,14 @@ class Page(unittest.TestCase):
             write an HTML page with a clock|make a browser game with a snake|crea un gioco html|crea una web app per la lista della spesa|progetta il design di un sito per una libreria
             Crea il gioco del serpente per il browser, semplice e carino|Fai il gioco del serpente in una pagina html|crea il gioco del serpente|make a snake game|write a small tetris game|fammi un gioco di memory con le emoji|build a game for the browser
             fammi una calcolatrice in una pagina web|crea un convertitore di unità in html|crea in html un gioco di memoria|build an interactive quiz in the browser|make a web page that tracks my steps|crea un volantino in html per la festa del paese
+            crea un gioco di macchine|fammi un gioco con una navicella spaziale|crea un videogioco|crea un gioco di salti con gli ostacoli|crea un gioco di un serpente che morde una mela|make a game with cars
             crea una pagina portfolio per una fotografa|sviluppa un'applicazione web per le note|crea il gioco del tris con html, css e javascript|mi crei un calendario in html?
             Erstelle eine Website für eine Bäckerei|Crée un site web pour une boulangerie|Crea un sitio web para una panadería|Cria um site para uma padaria'''
         others = '''come si crea un sito web?|how do I build a website?|che cos'è una landing page?|scrivi un articolo per il sito della scuola|scrivi una descrizione per il mio sito web|write a text about our website|riassumi questo sito: www.example.com
             quanto costa un sito web?|what is the best website for recipes?|qual è il sito della Ferrari?|cerca sul sito del comune gli orari|fammi un riassunto della pagina web|crea una lista di siti web di cucina|make a list of websites
             create a python script that downloads a web page|scrivi una email per vendere un sito web|write a review of this site|dimmi di che cosa parla questa pagina web|mi piace il tuo sito|il sito non funziona, perché?|the site is down
             spiegami come funziona l'html|crea una tabella con i siti più visitati|grazie|scrivi una poesia sul mare|Qual è il sito archeologico più grande?|crea una presentazione sui siti web
+            crea un gioco da tavolo sulle macchine|inventa un gioco di corsa per bambini|crea un gioco a squadre con una gara di salti|scrivi le regole del gioco del tris|gioco a tennis ogni domenica
             write a snake game in Python|crea un gioco di carte per la festa|inventa un gioco per bambini|come si crea il gioco del serpente?|scrivi un articolo sul gioco del Tetris|scrivi la storia dei giochi per browser|spiegami il gioco del memory
             converti questo testo in html|traduci questa pagina html in italiano|come si fa una calcolatrice in html?|crea un quiz sull'html|scrivi un articolo sul browser web|crea una calcolatrice in python|crea un portfolio di investimenti
             write a script that converts html to markdown|crea un quiz di dieci domande sulla cellula|scrivi un test per la mia app web'''
@@ -656,13 +692,13 @@ class Page(unittest.TestCase):
           engine = {settings: {context: 32768}, model: {file: 'a'}};
           Object.assign(settings, {code: true, web: true, deep: true});
           {
-          const data = JSON.parse(require('fs').readFileSync(0)), x = fresh(), seen = q => [!!q.site, !!q.web, !!q.code, [PAGE, TOOL, REPAGE].map(o => +(q.order || '').includes(o)).join('')];
+          const data = JSON.parse(require('fs').readFileSync(0)), x = fresh(), seen = q => [!!q.site, !!q.web, !!q.code, [...[PAGE, 'Wrong and empty input does no harm', REPAGE].map(o => +(q.order || '').includes(o)), +GAMING.test(q.order)].join('')];
           put(x, 0, 'user', question(x, 0, 'crea un sito web per un bar', []));
           const n = put(x, 1, 'assistant', {text: 'Ecco.\\n\\n```html\\n<!DOCTYPE html>\\n<html><head><link rel="stylesheet" href="kit.css"></head><body>Bar</body></html>\\n```\\n'});
           const game = fresh();
           put(game, 0, 'user', question(game, 0, 'crea un gioco html con un serpente', []));
           const g = put(game, 1, 'assistant', {text: '```html\\n<!DOCTYPE html>\\n<html><body><canvas></canvas></body></html>\\n```\\n'});
-          console.log(JSON.stringify([data.sites.map(builds), data.others.map(builds), seen(x.nodes[1]), data.changes.map(s => seen(question(x, n.id, s, []))), seen(question(x, n.id, 'Grazie!', [])),
+          console.log(JSON.stringify([data.sites.map(s => builds(s)), data.others.map(s => builds(s)), seen(x.nodes[1]), data.changes.map(s => seen(question(x, n.id, s, []))), seen(question(x, n.id, 'Grazie!', [])),
             seen(question(fresh(), 0, 'crea un sito web con le ultime notizie, cercale su internet', [])), seen(question(fresh(), 0, 'crea un sito internet per un bar', [])), seen(game.nodes[1]), seen(question(game, g.id, 'rendilo più veloce', [])),
             data.tools.map(toolish), data.looks.map(toolish)]));
           }"""
@@ -674,11 +710,83 @@ class Page(unittest.TestCase):
         for said, found, wanted in (sites, out[0], True), (others, out[1], False):
             for s, one in zip(said, found):
                 with self.subTest(s): self.assertEqual(one, wanted)
-        self.assertEqual(out[2], [True, False, False, '100'])
-        self.assertEqual(out[3], [[True, False, False, '101']] * len(changes))
+        self.assertEqual(out[2], [True, False, False, '1000'])
+        self.assertEqual(out[3], [[True, False, False, '1010']] * len(changes))
         self.assertEqual(out[4][0], False)
         self.assertEqual([out[5][:2], out[6][:2]], [[True, True], [True, False]])
-        self.assertEqual(out[7:], [[True, False, False, '010'], [True, False, False, '011']])  # a game looks as it wants
+        self.assertEqual(out[7:], [[True, False, False, '0001'], [True, False, False, '0110']])  # one that was made without the kit stays without it
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_programs_that_somebody_wants(self):
+        """Somebody who wants a program gets one that runs here, if no other language is named, and the app tries it. A plan for a party is no program,
+        and somebody who asks about programs gets an answer."""
+        python = """crea una calcolatrice in python|calcolatrice in python|fammi un quiz in python|scrivi uno script python che legge un file csv|crea una calcolatrice con python|write a calculator using python|scrivi un programma che calcola l'area di un cerchio
+            fammi un programma per calcolare lo sconto|scrivi uno script che converte i gradi in fahrenheit|crea un programma che chiede il nome e saluta|write a python script that renames files|scrivi una funzione che verifica se un numero è primo"""
+        coded = """crea una classe per un conto bancario|scrivi il codice di un bot|fammi un gestionale per una palestra|write a class for a library"""  # in a chat for programs
+        others = """spiegami le liste in python|scrivi una guida alle liste in python|crea un corso di python|come si esegue un programma python?|fammi un esempio di ciclo for in python|crea un programma di allenamento per dimagrire|fammi il programma della festa
+            scrivi il programma per una gita a Roma|crea un piano di studio per imparare python|scrivi una calcolatrice in java|crea uno script in javascript che ordina una lista|scrivi una funzione excel per la media|crea una query sql|perché python è lento?
+            fammi un riassunto del codice civile|quanto fa 3+4 con python|scrivi un programma in c che stampa ciao|fammi un programma c++ per la media|what is a python decorator?|crea un'app android|crea un gioco di un serpente"""
+        tools = """crea una calcolatrice|fammi un timer|crea un cronometro|mi serve un convertitore di valute|crea un generatore di password|crea un'app per le spese|crea una to do list|crea una ruota della fortuna|make a stopwatch"""
+        texts = """imposta un timer di 5 minuti|come funziona un timer?|crea una lista della spesa|fammi un quiz sulla storia romana|scrivi un testo pubblicitario per un'app|vorrei un'app per dimagrire|scrivi la descrizione della mia app|crea una calcolatrice in java"""
+        runs = {'esegui il programma': 1, 'eseguilo': 1, 'puoi eseguirlo?': 1, 'run it': 1, 'fai girare il programma': 1, 'run the code': 1, 'come si esegue un programma python?': 0, 'quando esegui il codice cosa succede?': 0, 'quando eseguo il codice ottengo un errore': 2,
+                'when I run the code I get an error': 2, 'se lancio il programma si chiude': 2, 'il programma non si esegue': 2, 'aggiungi la radice quadrata': 2, 'grazie': 0}
+        cut = lambda v: [s.strip() for line in v.split('\n') for s in line.split('|')]
+        lists = [cut(v) for v in (python, coded, others, tools, texts)]
+        *kinds, first, asking, plain = self.run_script("""
+          engine = {settings: {context: 32768}, model: {file: 'a'}};
+          {
+          const {lists, runs} = JSON.parse(require('fs').readFileSync(0));
+          const kind = (text, code) => { const x = fresh(false, code), q = question(x, x.at, text, []); return q.trial || (q.site ? 'site' : ''); };
+          const after = said => runs.map(text => { const x = fresh(); put(x, x.at, 'user', question(x, x.at, 'crea una calcolatrice in python', [])); put(x, x.at, 'assistant', {text: said}); const q = question(x, x.at, text, []); return q.program ? 1 : q.trial === 'program' ? 2 : /Your program asks/.test(q.order) ? 3 : 0; });
+          console.log(JSON.stringify([...lists.map((all, i) => all.map(t => kind(t, i === 1))), kind('crea una calcolatrice in python', true), after('```python\\na = input()\\nprint(a)\\n```\\n'), after('Ecco:\\n\\n```python\\nprint(2 + 3)\\n```\\n')]));
+          }""", dict(lists=lists, runs=list(runs)), True)
+        for said, found, wanted in zip(lists, kinds, (['program'], ['program'], ['', 'game'], ['tool'], [''])):
+            for text, kind in zip(said, found):
+                with self.subTest(text): self.assertIn(kind, wanted)
+        self.assertEqual(first, 'program')
+        self.assertEqual(dict(zip(runs, plain)), runs)
+        self.assertEqual(dict(zip(runs, asking)), {k: 3 if v == 1 else v for k, v in runs.items()})  # nobody can type for a program that the model starts
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_examples(self):
+        """A program, a tool, a document, a table or slides begin with a tried example of the same kind. Every one of them is right itself."""
+        asked = {'crea un pdf con la fattura per un sito web': 'invoice', 'fammi un curriculum in pdf': 'cv', 'scrivi una lettera di dimissioni in word': 'resignation', 'crea un pdf con un contratto di affitto': 'contract', 'scrivi una lettera di dimissioni': 'resignation',
+                 'fammi una delega per ritirare un pacco': 'authorisation', "scrivi una lettera d'amore a Giulia": '', 'come si scrive una lettera di dimissioni?': '', 'scrivi una poesia sul mare': '', 'crea un pdf con una poesia': '', 'spiegami cosa è un contratto': '',
+                 'crea un excel per le spese di casa': 'expenses', 'crea un file excel per gestire il magazzino': 'stock', 'crea un excel con 500 numeri casuali': '', 'crea una presentazione powerpoint sui vulcani': 'talk-subject', 'fammi un powerpoint per la mia tesi di laurea': 'talk-thesis',
+                 'crea un pdf sulla seconda guerra mondiale': 'document', 'crea una calcolatrice': 'calculator', 'fammi un timer': 'countdown', 'mi serve un convertitore di valute': 'converter', "crea un'app per le spese": 'expenses', 'crea una calcolatrice in python': 'calculator',
+                 'fammi una rubrica in python': 'address_book', 'crea un quiz in python': 'quiz', 'create an invoice as a PDF': 'invoice', 'write a python program that manages my contacts': 'address_book', 'make a stopwatch': 'stopwatch'}
+        found, samples, long = self.run_script("""
+          engine = {settings: {context: 32768}, model: {file: 'a'}};
+          {
+          const asked = JSON.parse(require('fs').readFileSync(0)), whole = 'x '.repeat(3e4);
+          const which = text => { const x = fresh(), q = question(x, x.at, text, []); return Object.values(SAMPLES).flat().find(([, , , s]) => (q.order || '').includes(s))?.[0] || ''; };
+          const began = performance.now();
+          for (const kind in SAMPLES) sampled(kind, 'crea un programma ' + whole);
+          const took = performance.now() - began;
+          console.log(JSON.stringify([asked.map(which), Object.fromEntries(Object.entries(SAMPLES).map(([k, all]) => [k, all.map(([name, words, not, text]) => [name, text])])), took]));
+          }""", list(asked), True)
+        self.assertEqual(dict(zip(asked, found)), asked)
+        self.assertLess(long, 300)
+        self.assertEqual([len(samples[k]) > n for k, n in (('python', 20), ('tool', 15), ('paper', 25), ('sheet', 15), ('deck', 5))], [True] * 5)
+        for kind, all in samples.items():
+            self.assertEqual(len({name for name, _ in all}), len(all))
+            for name, text in all:
+                with self.subTest(f'{kind} {name}'):
+                    self.assertNotRegex(text, r'https?://|/Users/|[\U0001F300-\U0001FAFF]')
+                    if kind == 'python':
+                        self.assertNotRegex(text, r'(?m)^\s*(?:import|from) (?!ast|calendar|collections|contextlib|csv|datetime|decimal|hashlib|json|math|operator|os|pathlib|random|re|secrets|shutil|sqlite3|statistics|string|sys|textwrap|time)')
+                        with tempfile.TemporaryDirectory() as d:  # whatever somebody types, only the end of what is typed ends it
+                            for typed in '1\n1\n2\n3\nx\n\n0\n', '2\nabc\n4\n5\n-1\n1e9\nq\n', '3\n\n1\n2\n2\n7\n':
+                                r = subprocess.run([sys.executable, '-I', '-c', text], input=typed, cwd=d, capture_output=True, text=True, timeout=20, env={**os.environ, 'PYTHONIOENCODING': 'utf8'})
+                                self.assertTrue(not r.returncode or r.stderr.rstrip().split('\n')[-1].startswith('EOFError'), (typed, r.stderr[-600:]))
+                    elif kind == 'tool':
+                        self.assertIn('tool.css', text)
+                        self.assertNotRegex(text, r'innerHTML|document\.write|\beval\(|alert\(')
+                        with tempfile.NamedTemporaryFile('w', suffix='.js', encoding='utf8') as f:
+                            f.write(re.search(r'<script>(.*)</script>', text, re.S)[1])
+                            f.flush()
+                            r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True)
+                            self.assertEqual(r.returncode, 0, r.stderr[-600:])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_pages_without_the_internet(self):

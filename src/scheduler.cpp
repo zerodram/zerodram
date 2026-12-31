@@ -1130,9 +1130,13 @@ int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const
                 else
                     slip[size_t(i)] = words && plain.slips(said, text);
             }
-            if (some <= .5 * all) odd |= strange; // else it is sure of them: more than half of all chances
-            for (int i = 0; i < std::min(count, k); i++)
+            for (int i = 0; i < std::min(count, k); i++) {
                 if (slip[size_t(i)] && chance(i) < .8 * all) odd[size_t(i)] = true; // a word of another language needs nearly all of them
+                if (!strange[size_t(i)]) continue;
+                text.clear();
+                m->text.decode(v[i], text);
+                if (some < plain.needs(a.text.empty() ? plain.past : a.text, text) * all) odd[size_t(i)] = true; // else it is sure of them
+            }
         }
         for (int i = n = 0; i < count && n < k; i++) {
             if (odd[size_t(i)]) continue;
@@ -1191,7 +1195,6 @@ void Scheduler::add(Seat& s, int64_t t) {
         return;
     }
     if (!end) {
-        if (a.o.plain.letters && a.text.size() > before) a.o.plain.allow(std::string_view(a.text).substr(before - std::min<size_t>(before, 3))); // it was sure of them
         s.push(t);
         size_t longest = 0, cut = std::string::npos;
         for (auto& x : a.o.stop) longest = std::max(longest, x.size());

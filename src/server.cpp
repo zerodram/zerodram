@@ -363,6 +363,18 @@ constexpr std::string_view VIEW_HTML = R"(<!doctype html><meta charset="utf-8"><
       Object.defineProperty(window, name, {configurable: true, value: {getItem: text, setItem: (k, v) => void all.set(String(k), String(v)), removeItem: k => void all.delete(String(k)), clear: () => all.clear(), key: i => [...all.keys()][i] ?? null, get length() { return all.size; }}});
     }
   }
+  let told = null;
+  window.alert = text => { // such a frame has no dialogs, so what they would say is written on the page for a while
+    told?.remove();
+    const box = told = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(88vw,420px);padding:13px 20px;border-radius:12px;background:#24221e;color:#fff;font:15px/1.4 system-ui,sans-serif;text-align:center;white-space:pre-wrap;cursor:pointer;box-shadow:0 10px 30px -8px #0008';
+    box.textContent = text;
+    box.onclick = () => box.remove();
+    setTimeout(() => box.remove(), 6000);
+    (document.body || document.documentElement).append(box);
+  };
+  window.confirm = () => true;
   const press = e => { // links lead to places on the page and nowhere else
     const a = e.target.closest?.('a[href], area[href]'), to = a?.getAttribute('href');
     if (!a) return;

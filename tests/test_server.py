@@ -737,6 +737,28 @@ class Exchange(unittest.TestCase):
         for k in (dict(temperature=0), dict(temperature=.5, seed=1)):  # it is sure
             self.assertEqual(answer(count=9, foreign=False, **k), 'xyabc' + ''.join(han[:4]))
 
+    @unittest.skipUnless(shutil.which(os.environ.get('CXX', 'c++')), 'a compiler is missing')
+    def test_where_letters_belong(self):
+        """How sure it has to be: half is enough at the beginning of a line, behind a bracket, a colon or a dash, but not in the middle of a sentence. What has
+        begun may go on."""
+        half = ('il sushi', ' (寿'), ('il sushi (', '寿'), ('in russo: ', 'Лев'), ("dice '", '即'), ('', '即'), ('Uno\n', '即'), ('- ', '寿'), ('**', '寿'), ('casa – ', '家'), ('| ', '寿司'), \
+            ('a = "', '你'), ('x\n1. ', '寿'), ('x\n  12) ', '寿'), ('1. **', '寿')
+        nearly = ('Cuoci la pasta e', ' 即'), ('Cuoci la pasta e ', '即'), ("dell'", '即'), ('**pasta** ', '即'), ('è pronta. ', '即'), ('ci sono 5 ', '斤'), ('perché', '即'), ('nel 12. ', '即'), ('x\n12 ', '即'), \
+            ('Questo testo ha più di quaranta caratteri, davvero', ' 即'), ('la « ', '即')
+        begun = ('il sushi (寿', '司'), ('(寿司), ', '天'), ('in russo: Лев', ' Николай')
+        (self.dir / 'letters.cpp').write_text('''#include "plain.hpp"
+            #include <iostream>
+            int main() {
+                zd::Plain p;
+                p.allow("ciao");
+                for (std::string before, next; std::getline(std::cin, before, '|') && std::getline(std::cin, next, '|');) std::cout << p.needs(before, next) << ' ' << p.strange(next) << '\\n';
+            }''')
+        subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++20', '-I', Path(__file__).resolve().parents[1] / 'src', self.dir / 'letters.cpp', '-o', self.dir / 'letters'], check=True)
+        for cases, wanted in (half, '0.5 1'), (nearly, '0.97 1'), (begun, '0 1'):
+            text = ''.join(x.replace('|', '=') + '|' for case in cases for x in case)
+            out = subprocess.run([self.dir / 'letters'], input=text.encode(), capture_output=True, check=True).stdout.decode().split('\n')[:-1]
+            self.assertEqual(list(zip(cases, out)), [(case, wanted) for case in cases])
+
     def test_steady(self):
         """Inside of words and numbers only what the model is sure of. Between them it is as free as before."""
         words, talk = [' ' + a + b for a in 'bdfgl' for b in 'aeiou'], [dict(role='user', content='hi')]
