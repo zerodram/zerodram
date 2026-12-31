@@ -26,13 +26,15 @@ keep() {  # files and folders of W as they are now, in KEEP
   local f s x b; for f in "$@"; do
     s=$(mktemp -d $W/keep.XXXX); b=$(date +%s)
     if [ -d $W/$f ]; then
-      # A folder in two steps: first all but its state, then the state alone, in one commit that also takes away the older states. A large upload
-      # is made of several commits, and the state must never be one whose files are missing.
+      # A folder in steps, because a large upload is made of several commits and what is kept must never be a state whose files are missing: all but
+      # the state; the arrays of the state; state.pt alone, in one commit, which makes it the state to go on from; and then the older arrays go.
       mkdir -p $s/a $s/b
       for x in $W/$f/*; do [ -e $x ] || continue; case ${x##*/} in *.tmp) ;; state*|whole.pickle) cp -rl $x $s/b/ ;; *) cp -rl $x $s/a/ ;; esac; done
       for k in 1 2 3 4; do
-        if hf upload $KEEP $s/a q38/$f --private > $W/keep.log 2>&1 &&
-           { [ -z "$(ls $s/b)" ] || hf upload $KEEP $s/b q38/$f --private --delete 'state-*' >> $W/keep.log 2>&1; }; then
+        if hf upload $KEEP $s/a q38/$f --private > $W/keep.log 2>&1 && { [ -z "$(ls $s/b)" ] || {
+             hf upload $KEEP $s/b q38/$f --private --exclude state.pt >> $W/keep.log 2>&1 &&
+             { [ ! -f $s/b/state.pt ] || hf upload $KEEP $s/b/state.pt q38/$f/state.pt --private >> $W/keep.log 2>&1; }; }; }; then
+          [ -z "$(ls $s/b)" ] || hf upload $KEEP $s/b q38/$f --private --delete 'state-*' >> $W/keep.log 2>&1 || echo "the older states of $f stay there for now"
           step "kept: $f, $(($(date +%s) - b)) s"; break
         fi
         echo "could not keep $f"; tail -3 $W/keep.log; sleep 60
@@ -57,6 +59,14 @@ step "library and test"  # the engine runs on the processors here; the tests sho
 (cd $Z && NVCC=none ./build.sh $B > $W/build.log 2>&1) || { tail -20 $W/build.log; exit 1; }
 (cd $Z/tests && CUDA_VISIBLE_DEVICES= python3 -W ignore -m unittest test_dense test_qwen38 > $W/test.log 2>&1) || { tail -40 $W/test.log; exit 1; }
 grep -a "^KL\|bytes,\|^OK\|^Ran" $W/test.log
+step "vocabulary"  # what join does with the files of the tokenizer at the end, now: a fault shows here, not after hours (and it does not stop the work)
+python3 - $M $W/tokenizer << 'EOF' || echo "join cannot write this vocabulary: the file will need a newer commit, which goes on from what is kept"
+import os, sys, huggingface_hub as h
+from zerodram.text import from_json
+for name in 'tokenizer.json', 'tokenizer_config.json', 'chat_template.jinja':
+    h.hf_hub_download(sys.argv[1], name, local_dir=sys.argv[2])
+print(len(from_json(os.path.join(sys.argv[2], 'tokenizer.json'), values=dict(reasoning_effort='medium'))), 'bytes of vocabulary, as join will write them')
+EOF
 
 cd $Z/large
 P="--data $W/texts.npz --size $SIZE"
