@@ -969,6 +969,17 @@ the app with the same model open beside it ([mac-code-v4.0.8.jsonl](../results/r
 * It reads a little less, and the speed stays about the same. An answer of 160 tokens takes about 58,000 experts, and the memory holds a small
   part of those that code uses, so after a few dozen tokens it has changed anyway. What is there at the beginning helps only the beginning.
 
+Could Code go faster if the model took the experts that are in memory when others are only a bit better (`--prefer 1`)? The 120 programs
+of [the exam](#qwen4-35b), in Code with 6 GB, the same seeds ([mac-code-exam-v4.0.8.jsonl](../results/raw/mac-code-exam-v4.0.8.jsonl)):
+
+| | programs right | Python | JavaScript | SQL | time for all |
+| --- | --- | --- | --- | --- | --- |
+| Code, as it is | **112 of 120** | 86 of 90 | 14 of 15 | 12 of 15 | 849 s |
+| Code with `--prefer 1` | 106 of 120 | 81 of 90 | 13 of 15 | 12 of 15 | 614 s |
+
+It is 1.4 times as fast, but makes six more mistakes, among them three programs that Python cannot even read. So Code does not do that.
+Code as it is has the same 112 as the exam in a chat, as it should.
+
 ## Small models
 
 Measured on December 23, 2026 with nothing else running. The weight files are those of `tools/make.sh`, and `bench/tables.py` turns the raw results into these tables.
