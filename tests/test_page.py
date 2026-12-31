@@ -829,7 +829,7 @@ console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: ty
         self.assertNotIn('import.meta', got['asm'])
         self.assertNotIn('sourceMappingURL', got['asm'])
         self.assertEqual((got['wrong'], got['made'], got['loads'], got['kept']), (True, 'function', 'function', 'undefined'))  # strict: nothing else leaks out
-        self.assertEqual(got['runs'], [True, False, False, True, True, False])
+        self.assertEqual(got['runs'], [True, False, True, True, True, False])  # a program that asks gets its answers below it
         self.assertEqual(got['programs'], [True, False, True, True, False, False])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
