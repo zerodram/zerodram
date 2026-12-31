@@ -457,7 +457,7 @@ dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(1
   .paper #paper { display: block; font-size: 11.5pt; line-height: 1.5; }
   #paper h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 9pt; padding-bottom: 7pt; border-bottom: 1.6pt solid var(--accent); } #paper h2 { font-size: 14pt; color: var(--accent); margin: 17pt 0 5pt; } #paper h3 { font-size: 11.8pt; margin: 11pt 0 3pt; }
   #paper table { font-size: 10pt; width: 100%; } #paper .scroll { overflow: visible; } #paper th { background: #eef3f0; border-bottom: 1pt solid var(--accent); } #paper th, #paper td { padding: 5pt 7pt; } #paper td { border-bottom: .5pt solid var(--line); }
-  #paper .beside td { border: 0; padding: 0 16pt 0 0; } #paper .sum td { border-top: 1pt solid var(--accent); border-bottom: 1pt solid var(--accent); font-weight: 650; } #paper hr { border: 0; border-top: .5pt solid var(--line); }
+  #paper .beside td { border: 0; padding: 0 16pt 0 0; } #paper .even { table-layout: fixed; } #paper .rowed, #paper .rowed thead, #paper .rowed tbody { display: block; } #paper .rowed tr { display: flex; } #paper .rowed th, #paper .rowed td { box-sizing: border-box; flex: none; } #paper :is(.rowed, .even) :is(th, td) { overflow-wrap: anywhere; min-width: 0; } #paper .sum td { border-top: 1pt solid var(--accent); border-bottom: 1pt solid var(--accent); font-weight: 650; } #paper hr { border: 0; border-top: .5pt solid var(--line); }
   #paper h1, #paper h2, #paper h3, #paper h4 { break-after: avoid; } #paper .coupled { break-inside: avoid; } #paper .coupled:first-child > :first-child { margin-top: 0; } #paper .goeson { margin-bottom: 0; } #paper .coupled:has(> .goeson) + * { margin-top: 0; } #paper .annex { break-before: page; } #paper tr, #paper .code, #paper blockquote, #paper math { break-inside: avoid; } #paper thead { display: table-header-group; }
   #paper .code > div:not(.body), #paper .code .nums { display: none; }
   #paper.photos div { break-inside: avoid; } #paper.photos div + div { break-before: page; } #paper.photos img { display: block; max-width: 100%; max-height: 238mm; margin: 0 auto; } #paper .code pre { white-space: pre-wrap; padding: 9px 12px; font-size: 9pt; } #paper p, #paper li { orphans: 2; widows: 2; }
@@ -2270,7 +2270,7 @@ const lean = x => {
   if (engine?.model && mode !== leaning) (leaning = mode, call('/engine/mode', {mode: x.code ? 'code' : 'chat'}).catch(() => leaning = ''));
 };
 const CODING = 'This conversation is in ZeroDRAM Code, the part of ZeroDRAM for programming. Give complete programs that work, and try them when you can. If the user wants only the code, give only the code, else say in a few words how it works. A question that has nothing to do with code gets a short answer, and a word that a normal chat is better for it.';
-const forget = what => call('/engine/readings', what).then(poll, () => {}); // a server for others does not allow it
+const forget = what => (what.all && pinned.clear(), call('/engine/readings', what).then(poll, () => {})); // a server for others does not allow it
 const failure = ({message, code}) => Object.assign(new Error(message), {code});
 const mishap = s => /^\((?:5|6|7|18|28|35|52|55|56)\)|^the connection has ended/.test(s) ? t('broken_off') : /^\(22\)/.test(s) ? t('refused') : /disk is full|not enough room|No space left/i.test(s) ? t('diskfull') : /its checksum is wrong/.test(s) ? t('spoilt') : s; // what the program for downloads says, for people
 const reason = e => /^the model was closed|^no model is open/.test(e.message) ? t('closedoff') : e.name === 'TypeError' ? t('offline') : e.code === 'context_length_exceeded' ? t('full') : mishap(e.message); // TypeError: nobody answers
@@ -2380,11 +2380,16 @@ const bundle = (own, text) => {
   if (!bundles.has(own)) bundles.set(own, text(own));
   return bundles.get(own);
 };
-const filed = n => {
+const papered = n => {
   const own = n.parts || !n.seek && n.files;
-  return (own?.length ? bundle(own, papers) : '') + (n.found ? bundle(n.found, internet) : '');
+  return own?.length ? bundle(own, papers) : '';
 };
-const said = n => filed(n) + (n.told || n.text) + (n.order || n.note ? `\n\n(${[n.order, n.note].filter(Boolean).join('\n\n')})` : ''); // order: about a file to make, and programs. note: which part of a long text it is about
+const surfed = n => n.found ? bundle(n.found, internet) : '';
+const filed = n => papered(n) + surfed(n);
+// order: about a file to make, and programs. It stands before the words, so the model can read it while these are being typed (leads. Older messages have it behind
+// them). note: which part of a long text it is about
+const led = n => n?.leads && n.order ? `(${n.order})\n\nThe user writes:\n\n` : '';
+const said = n => papered(n) + led(n) + surfed(n) + (n.told || n.text) + (!n.leads && n.order || n.note ? `\n\n(${[!n.leads && n.order, n.note].filter(Boolean).join('\n\n')})` : '');
 // parts: {file, ids} for passages of a file in their order, best: those that were looked for, partial: there is more. Or whole files,
 // {earlier} for passages of the conversation, {keys, text} for passages as they were noted by older versions.
 const own = p => p.file.sight ? passages(p.file).map(i => i.id) : p.ids; // a picture is there as a whole, whatever stands for it
@@ -2514,14 +2519,19 @@ const created = (x, up, text) => { // the last answer that has made something: t
 const maybe = text => text.length < 200 && !/\?\s*$/.test(text) && !HOW.test(text) && !LECTURES.test(text) && !THANKS.test(text) && !(PRAISES.test(text) && !BUTS.test(text)) && !ORDER.test(text.replace(/(?:^|\s)non (?:mi |ti |si |ci )?fa(?!\p{L})/giu, ' ')) && !musing(text);
 const PERHAPS = (what, language, whole, more) => `You have made a ${what} in this conversation. If the user now says that something about it goes wrong or shall be different, write all of it anew in one \`\`\`${language} block${whole}, with this change, and leave nothing out.${more} Before the block one short sentence in the user's language, after it nothing. If the message is about something else, answer it as usual, without a ${what}.`;
 const question = (x, up, typed, own, parts) => {
+  const q = questioned(x, up, typed, own, parts);
+  return q.order && !q.long ? {...q, leads: true} : q;
+};
+const PIECE = /^[^\p{L}]*(?:(?:ora|adesso|poi|ed?|ok|va bene|puoi|potresti|mi|now|and|then|can you|could you|please)[ ,]+)*(?:aggiun|mett|inseri|togl|elimin|cancell|rimuov|spost|cambi|sostitu|modific|accorc|allung|add|insert|put|remove|delete|move|replace|change|shorten)\p{L}*(?:[ ,]+[\p{L}\d]+){0,3}?[ ,'’]+(?:slides?|diapositiv[ae]|righe|riga|colonn[ae]|fogli[o]?|pagin[ae]|capitol[oi]|sezion[ei]|paragraf[oi]|tabell[ae]|grafic[oi]|rows?|columns?|sheets?|pages?|chapters?|sections?|paragraphs?|tables?|charts?)(?!\p{L})/iu; // a part of the file that is there
+const questioned = (x, up, typed, own, parts) => {
   const text = mended(typed), way = path(x, up), last = text && way.findLast(o => o.role === 'user' && !o.hidden && !THANKS.test(o.text)), latest = way.findLast(o => o.role === 'assistant' && o.text), words = unrun(latest?.text || ''), plain = !/^ *(?:`{3}|~{3})(?!md|markdown|csv)/m.test(words); // plain: no program and no page
-  const again = !own.length && last && (!wished(text) || ITS.test(text)) && changes(text) && (last.make || last.wants); // a file that was made here shall be another one
+  const again = !own.length && last && (PIECE.test(text) && [last.make, last.wants].includes(wished(text)) || (!wished(text) || ITS.test(text)) && changes(text)) && (last.make || last.wants); // a file that was made here shall be another one
   const sought = typed === t('reread') && last?.make || (own.length === 1 && MERE.test(text) || !own.length && plain && ASFILE.test(text)) && lastly(text) || wished(text) || own.length && own.every(f => f.picture) && JOINS.test(text) && /\bpdf\b/i.test(text) && 'pdf' || plain && hinted(text, own, last?.make) || again || last?.blank && text.length < 1500 && !/^\W*(?:no|niente|nulla|lascia\p{L}*|nothing|never mind)(?!\p{L})/iu.test(text) && !HOW.test(text) && last.blank || null, [kind, others] = also(text, sought);
   if (kind && !own.length && !latest && ASFILE.test(text)) return {...asked(x, up, typed, own, parts), blank: kind, order: BLANK(kind)}; // "fammi un pdf"
   const flat = /^(xlsx|csv)$/.test(kind), [file] = own, copied = !kind || kind === 'pptx' || again || CODED.test(text) ? null : !own.length ? latest && plain && !latest.cut && !latest.halt && !latest.problem && ASFILE.test(text) && (!flat || /^\s*\|.*\|\s*$/m.test(words)) && 'last'
     : own.every(f => f.picture) && /^(pdf|docx)$/.test(kind) && !DECIPHERS.test(text) ? 'photos' : own.length === 1 && !file.picture && !sees(file) && MERE.test(text) && flat === tabular(file) && 'file';
   if (copied) return {text: typed, ...(own.length && {files: own, ...(copied === 'file' && {seek: true})}), ...(copied !== 'photos' && {make: kind, ...(others.length && {also: others})}), copied};
-  const once = !kind && text, had = once && created(x, up, text), before = had && (changes(text) || alters(text, x.code) || BREAKS.test(text) && !HOW.test(text.replace(/^\W*(?:perch[eé]|why)\b/i, '')) || !builds(text, x.code) && regards(text, had, asker(x, had)?.text || '')) && had.text || '', paged = PAGED.test(before);
+  const once = !kind && text, program = once && !own.length && rerun(x, up, text), had = once && !program && created(x, up, text), before = had && (changes(text) || alters(text, x.code) || BREAKS.test(text) && !HOW.test(text.replace(/^\W*(?:perch[eé]|why)\b/i, '')) || !builds(text, x.code) && regards(text, had, asker(x, had)?.text || '')) && had.text || '', paged = PAGED.test(before);
   const unsought = () => { // nothing has to be looked up for it, unless somebody says so
     const {web, ...rest} = asked(x, up, typed, own, parts);
     return {...rest, ...(web && LOOKUP.test(text.replace(/\bsit[oi] internet\b/gi, '')) && {web})};
@@ -2532,12 +2542,11 @@ const question = (x, up, typed, own, parts) => {
   }
   const coded = before && fenced(before).findLast(p => /^[\w+#]+$/.test(p.language) && !/^(?:text|txt|bash|sh|shell|json|csv|console|output)$/i.test(p.language)), same = coded && SNAKY.test(coded.language);
   if (once && !own.length && (same || !coded && !books(x, up).length && crafts(text, x.code))) return {...unsought(), trial: 'program', order: [PROGRAM(text, tongue(text, ''), same), same && REPROGRAM].filter(Boolean).join('\n\n')};
-  const program = once && !own.length && rerun(x, up, text);
   if (program) return {...unsought(), ...(ASKING.test(program) ? {order: `Your program asks the user with input(), so nobody can run it for them. Below it there is a button "${t('run')}": it runs the program here, and the answers are typed there. Say this in one or two sentences, and do not repeat the program.`} : {code: true, must: true, program})};
   const page = had && PAGED.test(had.text), perhaps = once && !own.length && had && !before && (page || fenced(had.text).some(p => SNAKY.test(p.language))) && path(x, up).slice(-5).includes(had) && maybe(text);
   if (perhaps) return {...unsought(), ...(page && {site: true}), ...((!page || !KITTED.test(had.text)) && {trial: !page ? 'program' : GAMING.test(had.text) ? 'game' : 'tool'}), order: page ? PERHAPS('page', 'html', ', from <!DOCTYPE html> to </html>', ' Its link to game.js, tool.css or kit.css stays: that is there.') : PERHAPS('program', 'python', '', '')};
-  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, long = engine?.model && !must && !wants && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), leaf = !kind && !must && !long && once && !own.length && !x.code && formal(text), order = [!settings.web && engine?.model && !engine.fixed && LINKED.test(text) && OUTSIDE, leaf && [LEAF, exemplary('paper', text, tongue(text, ''))].join('\n\n'), make && make !== 'pptx' && own.some(f => f.picture) && NOPICTURES, text && own.some(f => /\.pdf$/i.test(f.name)) && (JOINS.test(text) && /pdf|file|document/i.test(text) || CUTS.test(text)) && UNJOINED, /docx|pdf|md/.test(make) && others.some(k => /xlsx|csv/.test(k)) && TABLETOO, noted(x, up, own, make, code && !leaf, wants, reads && tongue(text, 'en'), again, !long && text)].filter(Boolean).join('\n\n'); // wants: a table that the program itself makes
-  return {...asked(x, up, typed, own, parts), ...(make && {make, ...(others.length && {also: others})}), ...(code && !leaf && {code}), ...((must || wants) && {must: true}), ...(leaf && {leaf: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
+  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, long = engine?.model && !must && !wants && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), leaf = !kind && !must && !long && once && !own.length && !x.code && formal(text), pen = !kind && !leaf && !must && !long && once && !x.code && !own.some(tabular) && genre(text), order = [!settings.web && engine?.model && !engine.fixed && LINKED.test(text) && OUTSIDE, leaf && [LEAF, exemplary('paper', text, tongue(text, ''))].join('\n\n'), pen && HAND(pen, tongue(text, '')), make && make !== 'pptx' && own.some(f => f.picture) && NOPICTURES, text && own.some(f => /\.pdf$/i.test(f.name)) && (JOINS.test(text) && /pdf|file|document/i.test(text) || CUTS.test(text)) && UNJOINED, /docx|pdf|md/.test(make) && others.some(k => /xlsx|csv/.test(k)) && TABLETOO, noted(x, up, own, make, code && !leaf && !pen, wants, reads && tongue(text, 'en'), again, !long && text)].filter(Boolean).join('\n\n'); // wants: a table that the program itself makes
+  return {...asked(x, up, typed, own, parts), ...(make && {make, ...(others.length && {also: others})}), ...(code && !leaf && !pen && {code}), ...((must || wants) && {must: true}), ...((leaf || pen && !pen[3] && pen[0] !== 'rewrite') && {leaf: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
 const extended = (x, up, text, make, again) => { // see volume(). A long document that shall be different stays one
   if (make ? !/docx|pdf|md/.test(make) : !WRITTEN.test(text) || HOW.test(text) || /\?\s*$/.test(text) && !BEGS.test(text)) return null;
@@ -2864,10 +2873,14 @@ const tongue = (text, other = LANG) => { // the language of a text
 };
 const COUNTRIES = {en: 'US', it: 'IT', fr: 'FR', de: 'DE', es: 'ES', pt: 'BR'}, LANGUAGES = {en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', pt: 'Portuguese'};
 const american = () => /-(US|CA|MX|PH)$/.test(navigator.language); // where paper has another size
-// How wide the columns of a table are, together 1.
+// How wide the columns of a table are, together 1. About 88 letters stand beside each other: no word is cut, what is short stays on one line, and the rest goes to the long ones.
 const widths = rows => {
-  const all = rows[0].map((_, k) => Math.min(60, Math.max(4, ...rows.map(r => Math.max(...(r[k] ? worded(r[k]) : '').split('\n').map(s => Math.min(s.length, 14 + s.length / 4)))))));
-  return all.map(w => w / all.reduce((a, b) => a + b, 0));
+  const all = rows[0].map((_, k) => rows.map((r, i) => (r[k] ? worded(r[k]) : '').split('\n').map(s => [s.trim(), i ? 1 : 1.12])).flat()), most = f => all.map(c => Math.min(60, Math.max(3, ...c.map(([s, bold]) => bold * f(s))) + 3)); // and the margins of a cell
+  const words = most(s => Math.max(0, ...s.split(/[\s\u00a0]+/).map(x => x.length))), whole = most(s => s.length), wish = most(s => Math.min(s.length, 14 + s.length / 4)), sum = l => l.reduce((a, b) => a + b, 0);
+  const short = whole.map((w, k) => w <= 24 ? w : words[k]), least = sum(short) <= 62 ? short : words, room = 88 - sum(least);
+  if (room <= 0 || sum(whole) <= 88) { const l = room <= 0 ? least : whole; return l.map(w => w / sum(l)); }
+  const more = wish.map((w, k) => Math.max(0, whole[k] - least[k]) && w); // these have to break, and share what is left
+  return least.map((w, k) => (w + room * more[k] / (sum(more) || 1)) / (sum(more) ? 88 : sum(least)));
 };
 const annex = list => { const all = list.filter(e => e.localName === 'h1'); return all.length === 2 && all[0] === list[0] ? all[1] : null; }; // such as the solutions of a test: they begin on a page of their own
 function letter(text) { // Word
@@ -3493,6 +3506,11 @@ function paper(text, name) {
   render(onpaper[0], resolved(text));
   annex([...onpaper[0].children])?.classList.add('annex');
   coupled(onpaper[0]);
+  for (const x of onpaper[0].querySelectorAll('table:not(.beside)')) {
+    const rows = cellsof(x), size = widths(rows);
+    x.classList.add(app ? 'rowed' : 'even'); // WebKit cuts the row of a table where a page ends, but not a box
+    for (const r of rows) r.forEach((c, k) => c.style.width = 100 * size[k] + '%');
+  }
   laidout(name);
 }
 function laidout(name) {
@@ -3787,7 +3805,9 @@ function wished(text) {
   text = mended(text);
   if (HOW.test(text) || inquires(text)) return null;
   const coded = CODED.exec(text), all = Object.entries(WANTED).flatMap(([kind, words]) => [...text.matchAll(new RegExp(`(^|[^\\p{L}\\d./])(\\.?(?:${words}))(?![\\p{L}\\d])`, 'giu'))].map(m => [m.index + m[1].length, m.index + m[0].length, kind, m[2]])).sort((a, b) => a[0] - b[0]);
+  const [end, over, last] = all.length > 1 && all.at(-1) || [], ends = last && /(?:^|\s)(?:in|as|formato)(?:\s+(?:un[oa]?|an?))?(?:\s+(?:file|documento|document|formato))?\s*$/i.test(text.slice(0, end)) && /^[\s.!,]*(?:per favore|please|grazie)?[\s.!]*$/i.test(text.slice(over)) && last;
   for (const [from, to, kind, word] of all) {
+    if (ends && kind !== ends && /(?:^|\s)(?:us[ao]\p{L}*|di|su|sul|con|per|about|us(?:e|ing)|with|of|on|impar\p{L}*|learn\p{L}*|funziona\p{L}*)\s+$|^\W*(?:\p{L}+\s+){0,3}?(?:convert|trasform|turn|cambia|chang|pass|mett|salv|esport|export|save|put|rend)\p{L}*[^.?!\n]*$/iu.test(text.slice(0, from))) continue; // it is about this one, or made from it: "una guida per usare excel in word"
     const start = Math.max(...['. ', '? ', '! ', '\n', ': '].map(s => text.lastIndexOf(s, from - 1) + 1)), clause = text.slice(start, from), after = text.slice(to, to + 40);
     const lead = clause.replace(/(?:(?:^|\s)(?:file|files|(?:documento|archivo|document|fichier) de|documento|document|doc|foglio|tabella|sheet|table|formato|format|fichier|datei|archivo|arquivo|di|of|tipo|microsoft|nuovo|new|bel|breve|short|semplice|simple|completo|\d+))+\s*$/i, ' '), noun = lead.length < clause.trimEnd().length;
     if (coded && !abouts(text, coded, from, to, lead) || FAILS.test(clause)) continue;
@@ -10176,6 +10196,33 @@ held in [place] from [date] to [date], for a total of [number] hours.
 
 Service: [amount] € for each person. Made with frozen products: [dishes, or none]. Our staff will gladly show you the list of allergens.
 [Street and number, town] · [telephone] · open [days and hours]`],
+    ['subject', /(?!)/, null, `# How the potato came to Europe
+
+For two hundred years Europeans had the potato and did not eat it. They grew it in botanical gardens, gave it to their pigs and suspected it of spreading disease. That it became the daily food of half a continent has less to do with taste than with hunger, war and a few stubborn people.
+
+## A plant from the mountains
+
+The potato comes from the Andes, from the high country between Peru and Bolivia, where people were growing it at least seven thousand years ago. Maize does not ripen at that height, but potatoes do, and the farmers found a way to keep them for years: they let them freeze at night, trod out the water by day and dried what was left in the sun. When the Spaniards conquered the empire of the Incas in the 1530s, this dried potato fed its armies.
+
+Spanish ships brought the plant across the ocean around 1570. From then on it travelled from garden to garden, as a curiosity with pretty flowers.
+
+## Why nobody wanted it
+
+The distrust had its reasons. The potato belongs to the same family as deadly nightshade, its leaves and berries are poisonous, and the Bible does not mention it. The first plants were also used to the short days near the equator and formed their tubers only late in autumn, so that the harvest in the north was small. It took generations of selection until they grew well in a long northern summer.
+
+## Hunger decides
+
+What changed people's minds was arithmetic. A field of potatoes feeds at least twice as many people as the same field of rye, and soldiers who empty a barn seldom dig up a field. In 1756 Frederick the Great ordered his officials in Prussia to have potatoes planted everywhere. In France the pharmacist Antoine Parmentier, who had lived on them as a prisoner of war in Prussia, praised them for years until the king let him plant a field at the gates of Paris. By 1800 they were ordinary food from Ireland to Poland.
+
+## The price of a single crop
+
+Around 1840 about three million people in Ireland ate hardly anything else. In 1845 a mould from America reached their fields and turned the tubers into a black mass within days, and the harvest failed for several years. About one million people died, and more than a million left the country.
+
+The disaster showed what the success had hidden. Almost all Irish fields held the same variety, and what killed one plant killed them all. Breeders have gone back to the wild potatoes of America since then, to give the cultivated ones a resistance that they lack.
+
+## What remains
+
+Today potatoes grow in more than a hundred countries, and China and India harvest over a third of them. After rice, wheat and maize, the plant that Europe refused for two centuries is one of the foods that mankind can least do without.`],
     ['document', /(?:^|[^\p{L}\d])(?:[\p{L}\d]+)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:poesi[ae]|filastrocc\w*|raccont[oi]|romanz[oi]|favol[ae]|fiab[ae]|novell[ae]|canzon[ei]|sonett[oi]|haiku|dialog[oi]|copion[ei]|sceneggiatur[ae]|discors[oi]|preghier[ae]|barzellett[ae]|indovinell[oi]|letter[ae] (?:d['’]|di )amore|letter[ae] (?:a|al|alla|ai|alle|per) .{0,20}?(?:mamma|pap[aà]|madre|padre|nonn\w*|amic\w*|figli\w*|fratell\w*|sorell\w*|mogli\w*|marit\w*|fidanzat\w*|ragazz[oa]|babbo natale|befana|zi[oa]|cugin\w*|me stess\w*)|dichiarazion[ei] d['’]amore|augur[io]|stori[ae] (?:d['’]amore|di (?:paura|fantasia|fantasmi)|per bambini|brev[ei]|inventat[ae]|horror|della buonanotte)|poems?|poetry|nursery rhymes?|(?:short|bedtime|love|horror|children['’]s) stor(?:y|ies)|stor(?:y|ies) (?:about|for (?:kids|children))|novels?|fairy tales?|songs?|lyrics|screenplays?|dialogues?|speech(?:es)?|love letters?|prayers?|jokes?|poemas?|poes[ií]as?|cuentos?|novelas?|canci[oó]n(?:es)?|cartas? de amor|po[eè]mes?|(?:un|le) conte|(?:un|le) roman|chansons?|lettres? d['’]amour|Gedichte?|Märchen|Kurzgeschichten?|(?:einen|den) Roman|Lieder|Liebesbriefe?|(?:um|o) conto|contos (?:infantis|de fadas)|letra de m[uú]sica|can[cç][oõ]es|readme|changelog|quest[oa] (?:testo|risposta|conversazione|chat|messaggio|e?-?mail)|seguente testo|testo (?:seguente|(?:qui |che )?(?:sotto|segue))|(?:tua|ultima|precedente) risposta|cos[iì] com['’][eè]|parola per parola|trasforma(?:mi|lo|la|re)?|esporta(?:mi|lo|la|re)?|trascriv(?:i|ere)|this (?:text|answer|conversation|chat|message)|the (?:text below|following text)|(?:your|last|previous) (?:answer|reply)|word for word|transcribe|este texto|ce texte|cette conversation|diesen Text|wandle|umwandeln|^(?:[^\p{L}\d]*(?:ok(?:ay)?|va bene|bene|perfetto|grazie|s[iì]|allora|ora|adesso|poi|ed?|anche|tutto|puoi|potresti|riesci|mi|me|l[oaie]|ne|fai|fare|fa(?:mm|rm)\w*|farne|(?:crea|genera|prepara|scrivi|metti|salva|manda|esporta|passa)\w{0,4}|d[ae]mm\w*|darm\w*|voglio|vorrei|serve|un[oa]?|il|del|file|documento|formato|in|come|di|da|per (?:favore|piacere)|subito|pdf|word|docx?|scaric\w*|quest[oa]|quello|now|please|can|could|you|make|create|give|it|that|this|an?|the|as|to|into|put|save|export|document|format|and|thanks?|yes|i|want|need|download|ahora|haz\w*|en|el|archivo|por favor|dame\w*|ponlo|quiero|maintenant|fais|moi|fichier|mets|donne|svp|jetzt|mach\w*|mir|das|es|als|eine?|datei|dokument|bitte|gib|und|davon|daraus|agora|fa[zç]a?|isso|em|o|arquivo|ficheiro)(?![\p{L}\d]))+[^\p{L}\d]*$|^[^\p{L}]*(?:(?:ok|ora|adesso|bene|perfetto|grazie|e|poi|puoi|potresti)[ ,]+)*(?:famm|farm|damm|darm|mett|crea|prepara|scriv|salva|mand|esporta|passa)\w*?l[oaie]|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija)(?![\p{L}\d])/iu, `# Saving energy at home
 
 In a European home, heating and hot water take about three quarters of the energy, so this is where saving begins. This guide shows what helps most and what to do first.
@@ -11120,8 +11167,12 @@ Where it comes from and what it does to us
 - We have only just begun to explore it
 
 Thank you. What would you like to know?`]]};
+// A document about something that one can know, and not a guide, a plan or a list: it is told in paragraphs.
+const TOPIC = /(?:^|[^\p{L}])(?:document[oi]?|documents?|pdf|docx?|word|file|test[oi]|texts?|capitol[oi]|chapters?|panoramic[ae]|overview|dokumente?|documentos?|fichier|archivo|datei)(?![\p{L}])[^.?!\n]{0,40}?(?:^|[^\p{L}])(?:su|sul|sull[aeo]|sugli|sui|sull['’]\p{L}+|about|on|over|über|sur|sobre|riguardo|con la storia|(?:che|that|which|qui|que|das|die) (?:spieg|parl|raccont|descriv|tratt|explain|tell|describ|expliqu|erklär)\p{L}*|(?:della|di) storia)(?![\p{L}])/iu;
+const HANDY = /(?:^|[^\p{L}])(?:guid[ae]|consigl\p{L}*|istruzion\p{L}*|tutorial|come|how to|tips|manual\p{L}*|procedur\p{L}*|passo|steps?|list\p{L}*|elenc\p{L}*|tabell\p{L}*|tables?|sched[ae]|punti|bullet|pro e contro|vantaggi|programm\p{L}*|pian[oi]|plans?|regol\p{L}*|rules|faq|domand\p{L}*|questions?|quiz|prodott[oi]|products?|aziend\p{L}*|company|progett[oi]|projects?|propost\p{L}*|spes[ae]|costi|mi[oae]i?|nostr[oaie]|my|our|excel|word su|usare|using)(?![\p{L}])/iu;
 const sampled = (kind, text, as) => { // as: the kind of the file
-  const s = text.length > 800 ? text.slice(0, 600) + '\n' + text.slice(-200) : text, one = SAMPLES[kind].find(([, words, not]) => words.test(s) && !not?.test(s)); // what somebody wants stands at its beginning or at its end
+  const s = text.length > 800 ? text.slice(0, 600) + '\n' + text.slice(-200) : text, hit = SAMPLES[kind].find(([, words, not]) => words.test(s) && !not?.test(s)); // what somebody wants stands at its beginning or at its end
+  const one = hit?.[0] === 'document' && TOPIC.test(s) && !HANDY.test(s) ? SAMPLES[kind].find(([name]) => name === 'subject') : hit;
   return one && (!as || !one[4] || one[4].includes(as)) ? one : null;
 };
 const exemplary = (kind, text, lang, as) => { // the same for a document, a table or slides
@@ -11136,9 +11187,42 @@ ${{paper: `Its subject and its contents are only an example. What you know about
     sheet: `Its rows are only an example. Put what the user has said in their place, and if that is nothing, five to ten plausible rows that show how it is meant. Whatever can be calculated is a formula, and it names the right columns and rows: the first row below the names is row 2. With more rows than above, the references to the total move, too. A word in quotes inside a formula is exactly the word in the cells. A plan has a row for every month or year that is asked for.`,
     deck: `Its subject is only an example. Every title says in a few words what its slide shows, every point has at most twelve words. As many slides as the user wants, else seven to nine. Only facts that you are sure of. A number that only the user can know, such as their sales, is a gap in square brackets with two words on what belongs there. Behind a number or a statement that somebody should look up before the talk stands [?]: the user gets the slides without these marks, and a list of what they stood behind.`}[kind]} Today is ${day()}.`;
 };
-const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form|flyer|brochure|notice|rules)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
+const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form|flyer|brochure|notice|rules|press_release|invitation)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
 const formal = text => ORDER.test(text) && !HOW.test(text) && !/\?\s*$/.test(text.replace(BEGS, '')) && FORMAL.test(sampled('paper', text)?.[0] || '');
 const LEAF = `The user can save your answer as a Word document or a PDF with one click. So write the document itself, complete, in Markdown. Before it at most one short sentence, and after it at most one on what has to be filled in.`;
+// A mail, an essay, a story: what a good one of its kind has. Without it a model writes what it has read most often. bare: it needs no gaps, since nothing in it has to be true.
+const PENS = '(?:fa(?:i|mmi|cci|rmi|re)?|cre\\p{L}*|(?:ri)?scriv\\p{L}*|prepar\\p{L}*|gener\\p{L}*|elabor\\p{L}*|redig\\p{L}*|compon\\p{L}*|realizz\\p{L}*|invent\\p{L}*|abbozz\\p{L}*|butta(?:mi)? giù|racconta(?:mi|ci)?|rispond\\p{L}*|(?:mi |ci )?serv(?:e|ono|irebbe)|vorrei|voglio|dammi|ho bisogno di|reply|answer|write|draft|compose|create|make|give me|i need|i want|schreib\\p{L}*|écri\\p{L}*|rédig\\p{L}*|escrib\\p{L}*|escrev\\p{L}*)';
+const penning = nouns => new RegExp(`(?:^|[^\\p{L}])${PENS}(?:[ ,]+(?:un[ao]? |il |a |the |l['’])?(?:bozza|testo|inizio|esempio|modello|draft|beginning|example) (?:di|per|of|for|d['’](?=\\p{L})))?(?:[ ,]+(?:per favore|(?!(?:che|per|su\\p{L}*|con|d[ie]|d[ae]l\\p{L}*|dei|degli|all?\\p{L}{0,2}|in|nel\\p{L}*|da|which|that|for|about|on|with|of|to|from|my help|programm\\p{L}*|funzion\\p{L}*|functions?|quer(?:y|ies)|scripts?|codice|code|sito|app|gioco|help|\\p{L}+(?:[aei]re|rre|ando|endo))(?![\\p{L}]))[\\p{L}\\d]+))*?[ ,]+(?:[\\p{L}]+['’])?(?:${nouns})(?![\\p{L}])`, 'iu');
+const GENRES = [
+  ['rewrite', /(?:^|[^\p{L}])(?:riscriv\p{L}*|riformul\p{L}*|rielabor\p{L}*|parafras\p{L}*|miglior\p{L}*|perfezion\p{L}*|sistem[ai]\p{L}*|rend\p{L}* (?:più |meglio |migliore )|rewrite|rephrase|reword|improve|polish|umformulier\p{L}*|reformul\p{L}*)[^:\n]{0,80}(?::|\n)\s*\S[\s\S]{20,}/iu, `The user wants this text to be written better. Write only the new text, without a word before or after it. It says the same, in the same person and tense, and nothing is added to it. Repair grammar, spelling and punctuation, say once what stands there twice, put exact verbs in the place of fillers, join what belongs together, and let long and short sentences take turns. It still sounds like the one who wrote it.`],
+  ['mail', penning('e-?mails?|mails?|pec|correo|courriel'), `This is an e-mail. Its first line is the subject in at most eight words, behind the word for it in bold. Then a greeting that fits this person. The first sentence says what is wanted, the next two or three why, and what the other one only has to accept or to answer. At most 120 words. Polite without servility: no long excuses, nobody takes the liberty of anything, nobody is thanked for their patience.`],
+  ['tale', penning('fiab[ae]|favol[ae]|filastrocc\\p{L}*|stori[ae] (?:della buonanotte|per (?:bambin|bimb|mi[ao] figli|mi[ao] nipot)\\p{L}*)|fairy ?tales?|bedtime story|märchen|conte de fées'), `This is a tale to read aloud to a child. Somebody small has one wish, tries three times, and each time something comes back word for word, so that the child can say it along. Short sentences, things that one can touch, a danger that is not too great, people and animals who speak. It ends with a smile and without a moral: the child has understood it. A title of two to five words. 400 to 700 words.`, 'bare'],
+  ['story', penning("raccont[oi]|raccontin[oi]|novell[ae]|storiell[ae]|(?:un['’]?altra|una|delle|due|tre|qualche)(?: (?!breve)\\p{L}+)? stori[ae](?! (?:della buonanotte|per (?:bambin|bimb|mi[ao] figli|mi[ao] nipot)))|una breve storia(?! d(?:i|el|ella|ello|ei|elle|ell['’]) ?(?!un))|short stor(?:y|ies)|stor(?:y|ies)|kurzgeschichten?|geschichten?|nouvelles?|cuentos?|contos?"), `This is a short story. Somebody wants something, and something stands in the way. Show it in two or three scenes with a place, things and gestures, and explain nothing that one can see. A gesture stands in the place of the name of a feeling. People speak, briefly and past each other, as people do. Begin in the middle of things. The end is a picture or a sentence that changes how one sees the beginning, no moral and no dream. Names and things that belong to that place and time. A title of one to four words. 600 to 900 words.`, 'bare'],
+  ['poem', penning('poesi[ae]|poema|sonett[oi]|haiku|poems?|sonnets?|gedichte?|poèmes?'), `This is a poem. It stays with one thing that can be seen, heard or touched, and says through it what it means, without naming the feeling. No word that stands in every poem about this subject, no comparison that one has heard before. Short lines, which break where one takes a breath. Rhymes only if the user wants them. 10 to 18 lines below a title, unless its form wants another number, and nothing after them.`, 'bare'],
+  ['speech', penning('discors[oi]|brindisi|orazion[ei]|speech(?:es)?|toasts?|eulogy|rede|discours|discurso'), `This is a speech to be read aloud in two to three minutes: 280 to 380 words, short sentences, simple words. It greets those who are there, tells one small episode, says one thing that is true only of these people, and ends with a sentence after which all raise their glasses or clap. The episode is something that only the user knows: unless they have told it, a gap says what fits there, such as [an episode from when you were children]. No quotation, no definition of love or friendship, and nobody is gathered here today.`],
+  ['post', penning('post|didascali[ae]|caption|tweet|thread|storia instagram|annunci[oi] (?:per|su|di) (?:instagram|facebook|linkedin|i social)'), `This is a post for social media. Its first line makes people stop: something concrete, no greeting and no question. Then 40 to 90 words in short paragraphs, and at the end one thing to do. At most four hashtags that people really search for.`],
+  ['message', penning("messaggi[oi](?! (?:di |d['’])?(?:error|sistem|log|benvenut))|messaggin[oi]|sms|whatsapp|auguri|bigliett(?:o|ino) (?:di|per|d)|condoglianze|(?:text )?messages?|greetings?|birthday card|nachricht|mensaje|mensagem"), `This is a short message as people really send them: two to four sentences, without a subject. It says something that fits only this person and this moment. Where the user has not told it, a gap says what belongs there. No proverb, no quotation, no row of good wishes.`],
+  ['personal', penning("letter[ae] (?:d['’] ?amore|d['’] ?amicizia|d['’] ?addio|di (?:scuse|ringraziamento|perdono|addio)|(?:a|per) (?:un[ao']? |il |la |i |le |l['’]|mi[ao] |mio |mia |al |alla |ai )*(?:amic|mamma|madre|papà|padre|nonn|figli|fidanzat|ragazz|marit|moglie|sorell|fratell|babbo natale))\\p{L}*|love letters?|letter to my (?:mum|mom|mother|dad|father|friend|wife|husband|son|daughter|grand\\p{L}+)|liebesbriefe?|lettre d['’]amour|carta de amor"), `This is a personal letter. It speaks to one person as one speaks to them across a table, and begins in the middle, with one memory or one thing that only the two of them know: a gap, unless the user has told it. Then what has never been said, in simple words. No comparison with stars, sun, sea or fire, nobody is everything to anybody. 120 to 220 words.`],
+  ['article', penning('articol[oi]|blog ?post|post (?:per|di|del|sul) (?:il |un |mio )*blog|articles?|artikel|artículos?|artigos?|newsletter|editoriale'), `This is an article for people who stop reading when it gets boring. Its title says what they will know afterwards, without a colon and without a superlative. It begins with a scene, a fact or a mistake that many make. Every section has one thought, and an example with a person, a place or an hour in it. Headings only in a text of more than 500 words, three to five, each of them a statement. It ends with something that one can do today. 500 to 800 words.`, 'bare'],
+  ['essay', penning("tem[ai]|test[oi] (?:argomentativ[oi]|espositiv[oi]|descrittiv[oi]|narrativ[oi])|sagg[io]o? (?:brev[ei]|su|sul\\p{L}*|di)|sagg(?:io|i)|componiment[oi]|composizion[ei]|riflession[ei]|essays?|compositions?|aufsatz|dissertation|rédaction|ensayos?|redacción|redação"), `This is a composition. It begins with something that one can see, a situation in a few sentences, not with a definition and not with the history of mankind. From there comes the thought that it defends. Then four or five paragraphs without headings, each with one thought, its reason and an example from life or from a book that you know well; one of them takes the best objection seriously. The last one does not sum up, it goes a step further. 500 to 700 words, in the language of somebody of that age who writes well.`, 'bare'],
+  ['study', penning("relazion[ei] (?:su\\p{L}*|di (?:scienz|stori|geograf|chimic|biolog|fisic|italian|tecnolog)\\p{L}*)|ricerc(?:a|he|hina) (?:su\\p{L}*|di|per)|tesin[ae]|approfondiment[oi]|reports? (?:on|about)|referat|exposés? sur"), `This is a text to learn from. A title, then two or three sentences on what it is about and why it is worth knowing. Then four to six sections with short headings, in whole sentences that build on each other: what it is, how it comes about step by step, what follows from it, with the names, dates and numbers that you are sure of and one example from daily life. A technical term is explained where it first stands. No list where sentences do. 600 to 900 words, in the language of the class or of the readers that the user names.`, 'bare'],
+  ['summary', penning("riassunt[oi]|sintesi(?! (?:prote|cloro|chimic|organic|ma?teri))|sunto|summar(?:y|ies)|zusammenfassung|résumés?|resumen|resumo"), `This is a summary. Its first sentence says what it is about and what came of it. Then the steps in their order, each with its reason, with the names and dates that you are sure of. Whole sentences in three to six paragraphs, no table of dates. 250 to 400 words, unless the user wants another length. Of a text that is here only what stands there, in about a quarter of its length.`, 'bare'],
+  ['product', penning("descrizion[ei] (?:del |di un |per il |per un |dei |di )?(?:prodott[oi]|articol[oi]|oggett[oi])|descrizion[ei] (?:per|di) (?:vend\\p{L}*|vinted|subito|ebay|etsy|amazon|airbnb)|annunci[oi]|product descriptions?|listings?|produktbeschreibung"), `This is a text that sells. Its first sentence says what it is and what one has from it every day. Then three or four sentences on how it is made and how it feels, and a short list with what one wants to know before buying: material, size, weight, state, price. No superlatives, and nothing about it that the user has not said.`],
+  ['review', penning('recension[ei]|reviews?|rezension|critiques?|reseñas?'), `This is a review. The judgement stands in its first sentence. Then two or three things that one has seen, tasted or used, with details, one that was not good, and for whom it is right. Only the user knows what they have experienced: gaps say what belongs there. 80 to 150 words.`],
+  ['bio', penning("bio|biografi[ae] (?:per|di me|mia|personale|professionale)|(?:presentazione|descrizione) (?:di me|personale|professionale)|chi sono|about me|profil[oi] (?:linkedin|professional[ei])|summary (?:for|per) linkedin"), `These are a few lines about a person. The first sentence says what they do and for whom. Then what they have done, with numbers and names, and one thing that one remembers. Nobody is passionate, dynamic or a team player. 60 to 120 words, in the first person unless the user wants it otherwise.`],
+  ['text', penning("(?:introduzion[ei]|conclusion[ei]|premess[ae]|prefazion[ei]|paragraf[oi]|capitol[oi]|test[oi](?! (?:dell[ae] |di (?:una |un )?|per (?:una |la )?)?canzon)|pagin[ae]|introductions?|conclusions?|paragraphs?|texts?|einleitung|introducción|introdução)(?! (?:web|html|internet|excel|word))"), `This is a text for readers. It begins with the thing itself, not with words about the text. One thought follows from the other, each with its reason and an example. An introduction says which question the text answers, why it matters, and how it goes on; a conclusion says what one knows now and did not know before. Paragraphs without headings, 200 to 400 words.`],
+];
+const genre = text => { // the one that is named first: "un riassunto della storia di Roma" is a summary
+  if (HOW.test(text) || inquires(text) || /\?\s*$/.test(text.split(/[:\n]/)[0]) && !BEGS.test(text)) return null; // a text that is given with it may end with a question
+  const all = GENRES.map(g => [g, g[1].exec(text)]).filter(([, m]) => m).map(([g, m]) => [g, g[0] === 'rewrite' ? 0 : m.index + m[0].length + 1e4 * (g[0] === 'text')]);
+  return all.sort((a, b) => a[1] - b[1])[0]?.[0] || null;
+};
+const HAND = ([kind, , craft, bare], lang, file) => {
+  const name = LANGUAGES[lang];
+  return kind === 'rewrite' ? craft : `${craft} If the user says how long it shall be, or how, that counts.
+
+Write nothing but the text itself, without a word before it.${bare ? '' : ' What only the user can know and has not said, such as names, dates, places, prices or the reason, stays a gap in square brackets with two or three words on what belongs there: never invent it.' + (file ? '' : ' After the text at most one sentence: what has to be filled in.')} Write ${name ? `in ${name}, ` : ''}as somebody writes who has grown up with this language, not as one translates. Concrete things in the place of big words, facts and quotations only if you are sure of them. No stock phrases such as "in today's world", no "not only this, but also that", no rows of three, no exclamation marks, no bold words in the text.${bare ? '' : ` Today is ${day()}.`}`;
+};
 const fenced = text => { // the blocks of code in it
   const lines = text.split('\n'), out = [];
   for (let i = 0; i < lines.length; i++) {
@@ -11884,7 +11968,7 @@ const reported = (r, {last, wants, chart, papered, lost, apiece, lang, asked} = 
   `The user does not see this message. ${lang ? `Write in ${lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].filter(Boolean).join('\n\n').replaceAll('```run block', r.python ? '```run python block' : '```run block');
 const TABLE = /\.(xlsx?|xlsm|csv|tsv|ods|numbers)$/i, tabular = f => TABLE.test(f.name) || f.list?.some(p => p && (p[0].startsWith('sheet ') || f.files && TABLE.test(p[0])));
 const PLOT = /\b(grafic[oi](?: a (?:barre|linee|torta|dispersione))?|istogramm[ai]|diagramm[ai] a (?:barre|torta|linee)|charts?|plots?|histograms?|bar graph|line graph|scatter)\b/i;
-const EXECUTE = /\b(?:esegu(?:i|ire|iamo|a|ite)|fa(?:i|llo|lla|re) girare|run|execute)\b.{0,40}\b(?:codice|programma|script|code|program|it|lo|questo|this|python)\b|\besegui(?:lo|la|rlo|rla)\b|\b(?:fallo|falla) (?:girare|partire)\b/i;
+const EXECUTE = /\b(?:esegu(?:i|ire|iamo|a|ite)|fa(?:i|llo|lla|re) girare|run|execute)\b.{0,40}\b(?:codice|programma|script|code|program|it|lo|questo|this|python)\b|\besegui(?:lo|la|rlo|rla)\b|\b(?:fallo|falla) (?:girare|partire|andare)\b|\b(?:avvia|lancia|prova|testa|start|launch|try|test|fai partire|fa partire|metti in funzione)(?:re)? (?:(?:il|lo|la|questo|quel|the|this|that|il mio|il tuo|your|my) )?(?:codice|programma|script|code|program)\b|^\W*(?:(?:ora|adesso|ok|dai|now|e|and|puoi|can you)[ ,]+)*(?:avvia|lancia|prova|testa)(?:lo|la|rlo|rla)(?: (?:tu|ora|adesso|per favore|subito))?\W*$/i;
 const BYCODE = /\b(?:us(?:a|ando|are)|con|tramite|using|with|use) (?:un |il |del |a |the |some )?(?:codice|programma|code|program|script|python)(?=\s*(?:$|[.,;:!?)]|(?:per|to|e|and) (?:calc|comp|cont|count)))/i;
 // Somebody who has run it tells what came of it, and somebody who wants one written does not want its result.
 const TELLS = /(?:^|[^\p{L}])(?:quando|appena|dopo|se|ogni volta|when|whenever|if|after|every time|i|we)\s+(?:[\p{L}'’]+\s+){0,2}(?:esegu|fa(?:i|ccio) girare|lanci|run|execut)/iu;
@@ -11941,7 +12025,8 @@ const shape = f => { // what a program gets
 const beginning = f => `readText(${JSON.stringify(f.name)}) begins with ${JSON.stringify(f.list.map(x => x[1]).join('\n\n').slice(0, 600))}.`;
 const noted = (x, up, own, make, code, wants, reads, again, text) => { // reads: a program has to go through all files. The language of the question
   const way = rest(x, up).way, told = way.some(o => o.order?.includes('```run')), all = unboxed(told && !reads ? own : [...new Set([...books(x, up), ...own])]), tables = all.filter(f => tabular(f) && f.list.length), texts = all.filter(f => !tabular(f) && f.list.some(([, s]) => s.trim()));
-  const shown = make && !again && text && /docx|pdf|md|xlsx|pptx/.test(make) && exemplary(make === 'xlsx' ? 'sheet' : make === 'pptx' ? 'deck' : 'paper', text, tongue(text, ''), make);
+  const paper = /docx|pdf|md/.test(make) && !again && text, pen = paper && /^(?:document)?$/.test(sampled('paper', text, make)?.[0] || '') && genre(text); // the example of a document with headings and tables is none for a story
+  const shown = pen ? HAND(pen, tongue(text, ''), true) : make && !again && text && /docx|pdf|md|xlsx|pptx/.test(make) && exemplary(make === 'xlsx' ? 'sheet' : make === 'pptx' ? 'deck' : 'paper', text, tongue(text, ''), make);
   return [make && MADE.replace(/\{(\d)\}/g, (_, i) => shown && ORDERS[make][i] === AS ? 'the document itself, complete, in Markdown' : ORDERS[make][i]), make && again && AGAIN, shown, code && !told && TOOLS, code && tables.slice(0, 4).map(shape).join('\n'), reads && READS, reads && [all.length > 1 && `There are ${all.length} files.`, ...texts.slice(0, 2).map(beginning), reads !== 'en' && `Write titles and the names of columns in ${LANGUAGES[reads]}.`].filter(Boolean).join('\n'), wants && `The user wants ${ORDERS[wants][0]}: the program has to give it with saveFile.`].filter(Boolean).join('\n\n');
 };
 const pictured = c => { // a chart in the page
@@ -12352,10 +12437,36 @@ async function count(x, at = x.at) {
 
 // While somebody writes a question, the model reads what comes before it: the chat, then the files block by block, and the passages that
 // the words so far ask for. So the answer begins at once, whenever the question comes.
+// What many first questions begin with, how the answers shall sound and what is to be done, is a request of its own. The engine keeps it on the disk, so
+// it is read once and never again, however short it is. Nothing that belongs to a chat may be in it, nor what only one of several users has written.
+const pinned = new Set(), pinning = messages => engine.model.file + JSON.stringify(messages);
+const common = (x, up) => settings.shelf && !x.temporary && !path(x, up).length && (!personal() || engine.settings.alone);
+const pins = (x, up) => common(x, up.up) && led(up) && said(up).startsWith(led(up)) ? [...history(x, up.up, up.text), {role: 'user', content: led(up)}] : null; // before this question
+async function pin(x, up, me, n) { // unless it was read while the question was written
+  const messages = pins(x, up);
+  if (!messages || pinned.has(pinning(messages))) return;
+  const mark = pinning(messages), r = await call('/v1/chat/completions', {messages, continue_final_message: true, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), store: 'always', ...effort()}, me.stop.signal);
+  for await (const j of events(r)) if (j.progress) {
+    if (!me.hurried) call('/engine/hasten', {id: j.id}).catch(() => {});
+    me.hurried = true;
+    me.progress = j.progress;
+    paint(n);
+  }
+  pinned.add(mark);
+}
 let early = null; // {x, up, parts: what it has read of the files for the next message, run: what it is reading, rate: tokens per second}
 const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, guidance(x, x.at)]);
 const covers = (text, e) => text.startsWith(e.text.slice(0, -3)); // all but "}]
-const needed = (text, run, me) => run.parts.length === me.parts.length && text.startsWith(run.draft || ''); // it reads only the chat and the beginning of this question
+const needed = (text, run, me, lead) => run.parts.length === me.parts.length && (run.lead ?? lead) === lead && text.startsWith(run.draft || ''); // it reads only the chat and the beginning of this question
+// What the model is told before a question like this one: "crea il gioco snake" is enough to know it, whatever comes then. Not yet for "crea un".
+const leading = (x, up, text, own) => {
+  const q = question(x, up, text, own, []);
+  return {q, lead: led(q), open: !!text && ORDER.test(text) && text.split(/\s+/).length < 4 && !(q.make || q.site || q.trial || q.leaf)};
+};
+const uttered = (now = Date.now()) => { // the words so far. The last one may still grow, but after a pause the question may be complete
+  const whole = $('text').value.trimStart(), ends = now - typed > quiet() - 20;
+  return {ends, text: whole.slice(0, ends ? whole.length : Math.max(whole.lastIndexOf(' '), whole.lastIndexOf('\n'), 0)).trimEnd()};
+};
 const hurried = text => { // the words of a question that is being written, if they say something already
   const words = [...new Set(stems(/[\p{L}\p{N}]$/u.test(text) && Date.now() - typed < 400 ? text.replace(/[\p{L}\p{N}]+$/u, '') : text))].filter(w => !VAGUE.has(w));
   return (words.length > 1 || words.length && Date.now() - typed > 900) && !wish(text) ? words.join() : '';
@@ -12374,8 +12485,12 @@ function foresee() {
     early = {id, x: talk, up: talk.at, old: books(talk, talk.at), rate: early?.rate, words: '', parts: early?.id === id ? early.parts.filter(known) : []};
   }
   const me = early, run = me.run;
-  if (run) { // passages are worth more than the next block
-    if (run.block && !me.words && hurried($('text').value) && along(run) < .8) (me.again = true, run.stop.abort());
+  if (run) { // passages are worth more than the next block, and what was thought to be a question may be an order
+    const other = () => {
+      const {lead, open} = leading(me.x, me.up, uttered().text, mine);
+      return !open && lead !== run.lead;
+    };
+    if (run.block ? !me.words && hurried($('text').value) && along(run) < .8 : run.lead !== undefined && other()) (me.again = true, run.stop.abort());
     return;
   }
   if (me.over) return;
@@ -12424,38 +12539,45 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
     run.block = parts.length > 0;
     run.last = heavy(open) <= load(parts) || room - load(parts) < .2 * BLOCK;
   }
-  // The question itself, as far as it is written, if nothing can come before it any more. Its last word may still grow. After a pause it may be complete.
-  let draft = '';
-  if (!parts.length && !open.length && !gone.length && !settings.web && (mine.length ? mine.every(f => f.ready) : !all.length)) {
-    const whole = $('text').value.trimStart(), late = endless(all), ends = Date.now() - typed > quiet() - 20 && !late, end = ends ? whole.length : Math.max(whole.lastIndexOf(' '), whole.lastIndexOf('\n'), 0);
-    const now = whole.slice(0, end).trimEnd(), known = me.draft && now.startsWith(me.draft) ? me.draft.length : 0;
-    if (now.length - known > (late ? 600 : 0) || ends && now && me.ends !== now) draft = now;
-    run.ends = ends && draft;
+  // What is to be done, and the question itself, as far as it is written, if nothing can come before it any more.
+  let draft = '', lead;
+  if (!parts.length && !open.length && !gone.length && (me.read || !long(before)) && mine.every(f => f.ready) && (mine.length || !endless(all))) {
+    const late = endless(all), {ends: over, text: now} = uttered(), ends = over && !late, next = (now || !mine.length) && leading(x, up, now, mine), {q} = next;
+    if (next && !next.open && !q.copied && !q.program) {
+      const same = next.lead === (me.lead || ''), known = same && me.draft && now.startsWith(me.draft) ? me.draft.length : 0;
+      if (!same) lead = next.lead;
+      if (!q.web && (now.length - known > (late ? 600 : 0) || ends && now && me.ends !== now)) draft = now;
+      if (!same || draft) run.lead = next.lead;
+      run.ends = ends && draft;
+    }
   }
-  if (run.stop.signal.aborted || !parts.length && me.read && !draft) return;
+  if (run.stop.signal.aborted || !parts.length && me.read && !draft && !lead) return;
+  if (lead && !me.parts.length && common(x, up) && !pinned.has(pinning([...before, {role: 'user', content: lead}]))) (draft = '', run.ends = false);
   run.parts = [...me.parts, ...parts];
-  run.draft = draft || me.draft;
+  run.draft = draft || (lead === undefined ? me.draft : '');
   const past = me.read ? 0 : total(x, up); // the chat, if it is not in the memory any more
-  run.size = past + load(parts) + tokens(draft);
-  const far = total(x, up) + load(run.parts), shelve = !draft && (!run.block || run.last || far - (me.shelved || 0) > 6e4); // nobody wants to wait for so much a second time
+  run.size = past + load(parts) + tokens(draft) + tokens(lead || '');
+  const far = total(x, up) + load(run.parts), shelve = !draft && !lead && (!run.block || run.last || far - (me.shelved || 0) > 6e4); // nobody wants to wait for so much a second time
   await visible(x, up, false, run.stop.signal);
-  const talked = () => [...history(x, up, text), {role: 'user', content: papers(run.parts, !draft) + draft}];
+  const talked = () => [...history(x, up, text), {role: 'user', content: papers(run.parts, !draft && !lead) + (run.lead || '') + draft}], pins_ = !draft && !run.parts.length && common(x, up);
   run.text = JSON.stringify(talked());
-  if (parts.length || draft || long(talked())) {
+  if (parts.length || draft || lead || long(talked())) {
     tell();
     awake();
     run.start = performance.now();
     const r = await remembered(x, up, run.stop.signal, () => {
       const messages = talked();
       run.text = JSON.stringify(messages);
-      return call('/v1/chat/completions', {messages, continue_final_message: !run.ends, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...(!shelve && {store: false}), ...effort()}, run.stop.signal);
+      return call('/v1/chat/completions', {messages, continue_final_message: !run.ends, max_tokens: 0, stream: true, stream_options: {include_progress: true}, ...whose(x), ...(pins_ ? {store: 'always'} : !shelve && {store: false}), ...effort()}, run.stop.signal);
     });
-    for await (const j of events(r)) if (j.progress) (run.progress = j.progress, run.show ? run.show() : tell());
+    for await (const j of events(r)) if (j.progress) (run.name = j.id, run.progress = j.progress, run.show ? run.show() : tell());
+    if (pins_) pinned.add(engine.model.file + run.text);
     if (run.size - past > .5 * BLOCK) me.rate = (run.size - past) / (performance.now() - run.start) * 1000;
   }
   me.parts = run.parts;
   if (shelve) me.shelved = far;
-  if (draft) (me.draft = draft, me.ends = run.ends);
+  if (run.lead !== undefined) me.lead = run.lead;
+  if (draft || lead !== undefined) (me.draft = draft, me.ends = run.ends);
   me.read = me.again = true;
 }
 async function catchUp(text, me, n) { // waits for the rest if the question begins like this
@@ -12463,7 +12585,12 @@ async function catchUp(text, me, n) { // waits for the rest if the question begi
   const run = early?.run;
   if (!run) return;
   if (!run.text || !covers(text, run)) return run.stop.abort();
-  run.show = () => (me.progress = run.progress, paint(n));
+  run.show = () => {
+    if (run.name && !run.hurried) call('/engine/hasten', {id: run.name}).catch(() => {}); // it reads calmly while nobody waits
+    run.hurried = !!run.name;
+    me.progress = run.progress;
+    paint(n);
+  };
   run.show();
   const left = () => run.stop.abort();
   me.stop.signal.addEventListener('abort', left);
@@ -12647,6 +12774,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     const seed = settings.seed === '' ? {} : {seed: Number(settings.seed) + (first ? 0 : n.id)};
     await visible(x, up.id, false, stop.signal);
     await catchUp(JSON.stringify(history(x, up.id)), me, n);
+    if (!n.text) await pin(x, up, me, n);
     const own = new AbortController();
     stop.signal.addEventListener('abort', () => own.abort());
     const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && up.trial !== 'game' && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), min_p: settings.min_p, ...seed, ...effort(up)};
@@ -12838,8 +12966,9 @@ function send() {
   // What the model has read of them goes with the question, and what it is reading if that is over sooner than reading what is
   // needed from the beginning.
   const ours = early?.x === talk && early.id === placed(talk), text = $('text').value.trimStart();
-  const need = ({parts, draft = ''}) => lacks(same.size ? [...same.keys()] : early.old, text, seen(talk, talk.at, parts), parts) + tokens(text.slice(text.startsWith(draft) ? draft.length : 0)) + 20;
-  const soon = ours && run?.text && (needed(text, run, early) || lefts(run) + lasts(need(run)) < lasts(need(early) + (early.read ? 0 : total(talk, talk.at)))), read = ours ? soon ? run.parts : early.parts : [];
+  const lead = ours ? led(question(talk, talk.at, text, [...same.values()], [])) : '';
+  const need = ({parts, draft = '', lead: had = ''}) => lacks(same.size ? [...same.keys()] : early.old, text, seen(talk, talk.at, parts), parts) + (had === lead ? tokens(text.slice(text.startsWith(draft) ? draft.length : 0)) : tokens(lead + text)) + 20;
+  const soon = ours && run?.text && (needed(text, run, early, lead) || lefts(run) + lasts(need(run)) < lasts(need(early) + (early.read ? 0 : total(talk, talk.at)))), read = ours ? soon ? run.parts : early.parts : [];
   const m = {text: $('text').value.trim(), own: [...same.values()], at: talk.at, parts: read.map(p => ({...p, file: same.get(p.file) || p.file}))};
   if (run && !soon) run.stop.abort();
   for (const [f, copy] of same) {

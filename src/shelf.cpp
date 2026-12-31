@@ -66,6 +66,11 @@ std::string known_as(const std::string& who) {
     return digest([&](Sha& s) { s.add(reinterpret_cast<const uint8_t*>(who.data()), who.size()); });
 }
 
+const std::string& nobody() { // whose the texts are that belong to no conversation
+    static const std::string all = known_as(std::string("\0all", 4));
+    return all;
+}
+
 struct Front {
     Head h{};
     More more{};
@@ -254,11 +259,11 @@ Shelf::Found Shelf::find(const std::vector<int64_t>& token, const std::string* w
     const std::string from = who ? known_as(*who) : "";
     for (size_t i = 0; i < text.size(); i++) {
         const Text& t = text[i];
-        if (who && t.who != from) continue;
+        if (who && t.who != from && t.who != nobody()) continue;
         // The last token of a question is always computed.
         const size_t most = std::min(t.token.size(), token.size() - 1);
         const int n = until(t, int(std::mismatch(t.token.begin(), t.token.begin() + ptrdiff_t(most), token.begin()).first - t.token.begin()));
-        if (n > best.tokens) best = {n, i};
+        if (n > best.tokens) best = {n, i, t.who == nobody() ? BRIEF : LEAST};
     }
     return best;
 }
@@ -355,15 +360,15 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
     }
 }
 
-bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, int before, const std::string& who) {
+bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, int before, const std::string* who) {
     if (!limit) return true;
     std::string path;
     try {
         std::vector<int> place = s.past ? s.past->places(count) : std::vector<int>{count / R * R};
         const int since = s.past ? 0 : s.since(place[0]);
-        if (place.size() > 2) place.erase(place.begin(), place.end() - 2);
+        if (const size_t few = who ? 2 : 1; place.size() > few) place.erase(place.begin(), place.end() - ptrdiff_t(few));
         const int all = place.empty() ? 0 : place.back();
-        if (all < LEAST || since > all) return true;
+        if (all < (who ? LEAST : BRIEF) || since > all) return true;
         for (const Text& t : text)
             if (int(t.token.size()) >= all && std::equal(token.begin(), token.begin() + all, t.token.begin()) && until(t, all) == all) return true;
         if (!s.past) place.clear();
@@ -373,7 +378,7 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
         // wants to wait for twice.
         const int64_t most = std::min(limit, Texts(folder).bytes() + room(folder) / 5);
         if (int64_t(place.size() * one + upto(records, less)) > most) return true;
-        Text t{"", std::vector<int32_t>(token.begin(), token.begin() + all), place, known_as(who)};
+        Text t{"", std::vector<int32_t>(token.begin(), token.begin() + all), place, who ? known_as(*who) : nobody()};
         Front o;
         Elsewhere other;
         std::vector<uint32_t> sum;
@@ -475,6 +480,12 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
         std::sort(line.begin(), line.end(), [](const Text& a, const Text& b) { return a.token.size() < b.token.size(); });
         if (const size_t n = line.size(); n > 2 && 2 * line[n - 1].token.size() <= 3 * line[n - 3].token.size()) drop(line[n - 2].path);
         // The oldest texts go when all are too many.
+        if (Texts now(folder); !who)
+            for (size_t i = 0, n = size_t(std::count_if(now.text.begin(), now.text.end(), [](const auto& x) { return x.who == nobody(); })); n > size_t(MANY); n--) {
+                while (now.text[i].who != nobody()) i++;
+                std::erase_if(text, [&](const Text& x) { return x.path == now.text[i].entry.path; });
+                now.drop(i);
+            }
         for (Texts now(folder); now.text.size() > 1 && now.bytes() > most;) {
             std::erase_if(text, [&](const Text& i) { return i.path == now.text[0].entry.path; });
             now.drop(0);

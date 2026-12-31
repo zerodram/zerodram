@@ -123,9 +123,10 @@ for the words of the question. If the file has none of them, the model proposes 
 answer in an English document. The line below the question says how many passages and which pages these are; click on it to read them. This is a search, not
 a reading: a question about everything that is *not* in a file needs the whole text. *Read all of it* gives it to the model, if the conversation has room for it.
 
-**It reads the question, too, while you write it**, one word after the other, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the
-internet. If you pause at its end, the model reads the last word and all that stands before an answer, and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model
-has read since then is put aside.
+**It reads the question, too, while you write it.** First comes what the model is told for such a question: what makes a good letter, the example of an invoice, the kit for a game. The first words already say which of them
+it is, "write a letter ..." or "make a game ...", so the model has read that long before the question is complete, and it reads something else as soon as the words say something else. Then it reads the question, one word after the
+other, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the internet. If you pause at its end, the model reads the last word and all that stands before an answer,
+and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model has read since then is put aside.
 
 **What concerns the whole text is done bit by bit**: a summary with 8,000 tokens of the text at a time, a translation with 2,500. The first part begins at once,
 and the others follow by themselves. A short summary ("in five points") or a quiz cannot be divided like that. If more than 10,000 tokens are left, the model gets what it has read

@@ -173,6 +173,32 @@ WRITTEN = r'''
   console.log(JSON.stringify(out));
 })();
 '''
+# Requests that are sent at once: [number of the chat, text]. What is asked before the answer to each of them.
+PINNED = r'''
+(async () => {
+  const out = [], chats = {};
+  let asked;
+  globalThis.paint = () => {};
+  globalThis.fetch = async (path, o) => {
+    const b = JSON.parse(o.body), told = path.endsWith('/hasten');
+    asked.push(told ? b.id : {texts: b.messages.map(m => [m.role, m.content]), most: b.max_tokens, open: b.continue_final_message, store: b.store});
+    return new Response(told ? '{}' : [2, 5].map(done => `data: {"id":"r1","progress":{"done":${done},"total":9}}\n\n`).join('') + 'data: [DONE]\n\n');
+  };
+  engine = {settings: {context: 65536}, model: {file: 'a', thoughts: 'choice'}};
+  for (const [name, text, how = {}] of JSON.parse(require('fs').readFileSync(0))) {
+    const x = chats[name] ||= fresh(), me = {stop: new AbortController()};
+    x.temporary = how.temporary;
+    settings.system = how.system || '';
+    engine.settings.alone = how.alone;
+    const up = put(x, x.at, 'user', question(x, x.at, text, [], []));
+    asked = [];
+    await pin(x, up, me, {});
+    put(x, up.id, 'assistant', {text: 'Here it is.'});
+    out.push({asked, done: me.progress?.done, begins: !asked.length || said(up).startsWith(asked[0].texts.at(-1)[1])});
+  }
+  console.log(JSON.stringify(out));
+})();
+'''
 # A long document: the stand-in makes the plan it is given, and writes every chapter in ten pieces.
 CHAPTERS = r'''
 (async () => {
@@ -591,17 +617,18 @@ class Page(unittest.TestCase):
                 Erstelle ein Word-Dokument über Bienen|Haz un documento de Word sobre las abejas
                 genera un documento sulla seconda guerra mondiale con tutti i dettagli|Scrivi un documento sulla storia di Roma|crea un bel documento, lungo e discorsivo, sulla pizza
                 write a document about whales|Write me a long, detailed document on the French Revolution|Vorrei un documento completo sulle balene|Mi puoi fare un documento sui vulcani?
-                Rédige un document sur les abeilles|Schreib mir ein Dokument über Bienen''',
+                Rédige un document sur les abeilles|Schreib mir ein Dokument über Bienen
+                fammi una guida per usare excel in word''',
             xlsx='''crea un file excel con le spese di casa|fammi un foglio di calcolo per il budget|make an Excel spreadsheet of my workouts|Mettimi questi dati in excel
                 genera una tabella excel con i verbi irregolari|create an xlsx with ten planets|voglio un excel con le calorie
                 puoi farmi un foglio Excel con le entrate?|can you put this into Excel?|fammi un programma di allenamento in excel''',
             pptx='''Fammi una presentazione su Dante|crea 10 slide sulla rivoluzione francese|make a powerpoint about black holes
                 prepara una presentazione powerpoint sul clima|create slides on photosynthesis|scrivi una presentazione powerpoint sui vulcani
-                dal pdf fammi delle slide''',
+                dal pdf fammi delle slide|fammi una presentazione su word in powerpoint''',
             pdf='''scrivi una lettera di dimissioni in pdf|crea un pdf con la ricetta della carbonara|fammi un pdf del riassunto|ora fammi il pdf|save it as a pdf
                 generate a PDF with a study plan|Vorrei un PDF con le formule di fisica|pdf
                 pdf con la lista della spesa|crea un pdf con il codice python di una calcolatrice|crea un pdf che spiega come funziona python|dammi il codice della calcolatrice in pdf
-                non riesco a stamparlo, fammelo in pdf''',
+                non riesco a stamparlo, fammelo in pdf|crea una guida su excel in pdf|write a manual about using excel as a pdf|converti questo excel in pdf''',
             csv='''dammi un csv con le capitali europee|make a CSV of the elements|esporta la tabella in csv''',
             none='''riassumi il pdf|fammi un riassunto del pdf|di cosa parla questo pdf?|fammi un quiz dal pdf|summarize the attached PDF
                 what does the word serendipity mean?|give me a word that rhymes with orange|make a list of words|in a word, is it good?|help me excel at math
@@ -649,6 +676,67 @@ class Page(unittest.TestCase):
                 with self.subTest(s): self.assertEqual(next(out), [kind, True])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_kinds_of_texts(self):
+        """Who wants a letter, a story or an essay gets what makes a good one of its kind, before the words, and not how programs work. Questions and programs about such texts do not."""
+        kinds = dict(
+            mail="scrivi una mail al professore per chiedere di spostare l'esame|mi scrivi una mail di scuse al cliente?|scrivi il testo di una mail per i clienti|write an email to my landlord because the heating is broken|rispondi a questa mail: Buongiorno, la stanza è libera?",
+            story='scrivi un racconto breve su un faro|write a short story about a lighthouse keeper|racconta una storia di pirati', tale='scrivi una favola con un lupo e una bambina|inventa una storia della buonanotte per mia figlia',
+            poem='scrivi una poesia sul mare|can you write a poem about the sea?', speech='scrivi un discorso per il matrimonio di mia sorella|potresti scrivere un discorso per la laurea di mio fratello?',
+            essay="scrivi un tema sull'amicizia|scrivi un saggio breve sul lavoro minorile|write an essay about climate change", study='scrivi una relazione sulla fotosintesi per la terza media|fammi una ricerca sui vulcani',
+            article='scrivi un articolo di blog sui benefici della camminata', summary='fammi un riassunto della rivoluzione francese|fammi un riassunto della storia di Roma', post='scrivi un post instagram per la mia pizzeria',
+            message='scrivi un messaggio di auguri per il compleanno di mio nonno', personal="scrivi una lettera d'amore|vorrei scrivere una lettera d'amore alla mia ragazza", review='scrivi una recensione positiva per un idraulico',
+            rewrite='riscrivi meglio questo testo: ieri siamo andati al mare e era bello|rendi più formale questo messaggio: ciao prof, domani non vengo', bio='scrivi una bio per linkedin', text='scrivi una introduzione per la mia tesi',
+            none="""raccontami la storia di Roma|come si scrive una mail formale?|leggi questa mail e dimmi se va bene|che cos'è un saggio breve?|scrivi una funzione che legge un articolo|consigliami un articolo|voglio imparare a scrivere racconti
+                quante parole ha un tema?|dammi tre idee per un tema|dammi il testo della canzone Azzurro|mi serve un messaggio di errore più chiaro nel codice|mi fai la sintesi proteica?|scrivi un programma che manda una mail|voglio cambiare tema scuro
+                crea un gioco con una storia|scrivi una query sql per la tabella articoli|write a function that parses an email address|crea un'app per i messaggi|fammi una lista di poesie famose|scrivi 5 titoli per un articolo""")
+        kinds = {k: [s.strip() for line in v.split('\n') for s in line.split('|')] for k, v in kinds.items()}
+        script = """
+          engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => {
+            const x = fresh(), q = question(x, 0, s, []), n = put(x, 0, 'user', q);
+            return [GENRES.find(g => (q.order || '').includes(g[2]))?.[0] || 'none', !!q.code, said(n).endsWith(s) || !q.order];
+          })));"""
+        out = iter(self.run_script(script, [s for v in kinds.values() for s in v], True))
+        for kind, sentences in kinds.items():
+            for s in sentences:
+                with self.subTest(s):
+                    got, code, last = next(out)
+                    self.assertEqual((got, last), (kind, True))
+                    if kind != 'none': self.assertFalse(code)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_widths_of_columns(self):
+        """In a file short cells stay on one line, no word is cut, and the long cells share the rest. About 88 letters stand beside each other."""
+        long = 'una descrizione lunga che occupa certamente più di una riga, perché dice tutto'
+        tables = [[['N.', 'Voce', 'Descrizione', 'Importo €'], ['1', 'Voce numero 10', long, '1.250,00'], ['2', 'Altra voce', 'breve', '3,00']], [['A', 'B'], ['1', '2']], [['a', 'b'], [long, long + ' ' + long]],
+                  [['Responsabilizzazione'] * 6, ['Responsabilizzazione'] * 6]]
+        out = self.run_script("""const cell = s => ({childNodes: [{nodeType: 3, data: s}]});
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(t => widths(t.map(r => r.map(cell))))));""", tables, True)
+        for t, w in zip(tables, out):
+            self.assertAlmostEqual(sum(w), 1)
+            self.assertEqual(len(w), len(t[0]))
+        first = [88 * w for w in out[0]]
+        for k, words in ((0, 'N.'), (1, 'Voce numero 10'), (3, 'Importo €')): self.assertGreaterEqual(first[k], len(words) + 2)
+        self.assertGreater(first[2], 40)
+        self.assertEqual(*out[1])
+        self.assertGreater(out[2][1], out[2][0])
+        self.assertEqual(len(set(out[3])), 1)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_running_what_is_there(self):
+        """"Run it" starts the program of the answer before, and makes no new one. A wish for a change does."""
+        run = ['esegui il programma', 'avvialo', 'fallo partire', 'run the program', 'run it', 'lancia il programma', 'eseguilo', 'prova il programma']
+        change = ['il programma non parte', 'fai il programma più bello', 'aggiungi la sottrazione']
+        out = self.run_script("""
+          engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
+          console.log(JSON.stringify(['print(sum(range(10)))', 'print(2 * int(input("? ")))'].map(p => JSON.parse(require('fs').readFileSync(0, 'utf8') || globalThis.data).map(s => {
+            const x = fresh(); put(x, x.at, 'user', question(x, x.at, 'crea un programma in python che raddoppia', [])), put(x, x.at, 'assistant', {text: 'Ecco:\\n\\n```python\\n' + p + '\\n```'});
+            const q = question(x, x.at, s, []);
+            return q.program ? 'runs' : /there is a button/.test(q.order || '') ? 'button' : q.trial ? 'anew' : '';
+          }))));""".replace("JSON.parse(require('fs').readFileSync(0, 'utf8') || globalThis.data)", 'DATA').replace('console.log', "const DATA = JSON.parse(require('fs').readFileSync(0)); console.log"), run + change, True)
+        self.assertEqual(out, [['runs'] * len(run) + ['anew'] * len(change), ['button'] * len(run) + ['anew'] * len(change)])  # a program that asks waits for the user
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_files_to_change(self):
         """What somebody says about a file that was made here gives the whole file anew. A question about it does not."""
         changes = ['e troppo a punti dev essere proprio discorsivo e completo come un vero e proprio libro di testo', 'Aggiungi un capitolo sulla Resistenza', 'Rendilo più lungo', 'too short, make it longer', 'Puoi togliere la tabella?',
@@ -661,10 +749,17 @@ class Page(unittest.TestCase):
           put(x, 0, 'user', question(x, 0, 'Scrivi un documento sulla guerra', []));
           const own = x.nodes[1].make, n = put(x, 1, 'assistant', {text: '# La guerra'}), plain = fresh();
           put(plain, 0, 'user', {text: 'Ciao'}), put(plain, 1, 'assistant', {text: 'Ciao!'});
-          console.log(JSON.stringify([own, data.map(s => question(x, n.id, s, [])).map(q => [q.make || null, /Write all of it anew/.test(q.order || '')]), data.map(s => question(plain, 2, s, []).make || null), question(x, n.id, 'Ora fammi una presentazione', []).make]));
+          console.log(JSON.stringify([own, data.map(s => question(x, n.id, s, [])).map(q => [q.make || null, /Write all of it anew/.test(q.order || '')]), data.map(s => question(plain, 2, s, []).make || null), question(x, n.id, 'Ora fammi una presentazione', []).make,
+            ['metti una slide sulla Gioconda', "togli l'ultima slide", 'add a slide about costs', 'fammi delle slide su Raffaello', 'metti le slide in pdf'].map(s => {
+              const y = fresh();
+              put(y, 0, 'user', question(y, 0, 'Fammi una presentazione su Leonardo', [])), put(y, 1, 'assistant', {text: '# Leonardo'});
+              const q = question(y, 2, s, []);
+              return [q.make, /Write all of it anew/.test(q.order || '')];
+            })]));
           }"""
-        own, after, plain, slides = self.run_script(script, changes + others, True)
+        own, after, plain, slides, parts = self.run_script(script, changes + others, True)
         self.assertEqual([own, slides], ['docx', 'pptx'])
+        self.assertEqual(parts, [['pptx', True]] * 3 + [['pptx', False], ['pdf', False]])  # a slide more or less, another presentation, another kind of file
         self.assertEqual(after, [['docx', True]] * len(changes) + [[None, False]] * len(others))
         self.assertEqual(plain, [None] * len(changes + others))
 
@@ -809,7 +904,7 @@ class Page(unittest.TestCase):
         asked = {'crea un pdf con la fattura per un sito web': 'invoice', 'fammi un curriculum in pdf': 'cv', 'scrivi una lettera di dimissioni in word': 'resignation', 'crea un pdf con un contratto di affitto': 'contract', 'scrivi una lettera di dimissioni': 'resignation',
                  'fammi una delega per ritirare un pacco': 'authorisation', "scrivi una lettera d'amore a Giulia": '', 'come si scrive una lettera di dimissioni?': '', 'scrivi una poesia sul mare': '', 'crea un pdf con una poesia': '', 'spiegami cosa è un contratto': '',
                  'crea un excel per le spese di casa': 'expenses', 'crea un file excel per gestire il magazzino': 'stock', 'crea un excel con 500 numeri casuali': '', 'crea una presentazione powerpoint sui vulcani': 'talk-subject', 'fammi un powerpoint per la mia tesi di laurea': 'talk-thesis',
-                 'crea un pdf sulla seconda guerra mondiale': 'document', 'crea una calcolatrice': 'calculator', 'fammi un timer': 'countdown', 'mi serve un convertitore di valute': 'converter', "crea un'app per le spese": 'expenses', 'crea una calcolatrice in python': 'calculator',
+                 'crea un pdf sulla seconda guerra mondiale': 'subject', 'scrivi un documento sulla storia di Roma': 'subject', 'crea un pdf con consigli per dormire meglio': 'document', "scrivi un comunicato stampa per l'apertura di una libreria": 'press_release', 'scrivi un racconto in word': '', 'crea una calcolatrice': 'calculator', 'fammi un timer': 'countdown', 'mi serve un convertitore di valute': 'converter', "crea un'app per le spese": 'expenses', 'crea una calcolatrice in python': 'calculator',
                  'fammi una rubrica in python': 'address_book', 'crea snake in python': 'moving_game', 'programma python per gestire i contatti': 'address_book', 'crea un programma python per catalogare i miei libri': 'library', 'crea un quiz in python': 'quiz', 'create an invoice as a PDF': 'invoice', 'write a python program that manages my contacts': 'address_book', 'make a stopwatch': 'stopwatch'}
         found, samples, long = self.run_script("""
           engine = {settings: {context: 32768}, model: {file: 'a'}};
@@ -1313,20 +1408,52 @@ console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: ty
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_a_question_while_it_is_written(self):
-        """The model reads the finished words. After a pause it reads all of it and what comes before an answer. Nothing twice."""
+        """The model reads what it has to do, then the finished words. After a pause it reads all of them and what comes before an answer. Nothing twice."""
         words = ['What does a lighthouse', ' keeper do in winter?']
         out = self.run_script(WRITTEN, words, 'writing')
-        texts, asked = [m[-1] for m, *_ in out['asked']], out['asked']
-        self.assertTrue(all(len(m) == 1 and most == 0 and store is False for m, most, _, store in asked), asked)
+        lead = out['asked'][0][0][0]  # with nothing written yet
+        self.assertTrue(lead.endswith('The user writes:\n\n'), lead)
+        texts, asked = [m[-1][len(lead):] for m, *_ in out['asked']], out['asked']
+        self.assertTrue(all(m[-1].startswith(lead) for m, *_ in asked))
+        self.assertTrue(all(len(m) == 1 and most == 0 for m, most, *_ in asked), asked)
+        self.assertEqual([store for *_, store in asked], ['always'] + [False] * (len(asked) - 1))  # what many questions begin with stays, their words do not
+        self.assertEqual(texts[0], '')
         self.assertGreater(out['typed'], 1)
         for text, (_, _, open, _) in zip(texts, asked):
-            if open:  # its last word is complete
+            if open and text:  # its last word is complete
                 self.assertRegex(' '.join(words).replace('  ', ' ') + ' ', '^' + re.escape(text) + r'\s')
-        self.assertEqual(asked[out['still'] - 1][0::2], [[words[0]], False])
-        self.assertEqual(asked[-1][0::2], [[''.join(words)], False])
+        self.assertEqual(asked[out['still'] - 1][0::2], [[lead + words[0]], False])
+        self.assertEqual(asked[-1][0::2], [[lead + ''.join(words)], False])
         self.assertEqual([open for *_, open, _ in asked].count(False), 2, asked)
         self.assertEqual(len({(t, a[2]) for t, a in zip(texts, asked)}), len(asked))
         self.assertEqual((out['fits'], out['needed']), ([True, True, False], [True, False, True, False]))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_what_is_told_while_it_is_written(self):
+        """As soon as the words say what somebody wants, the model reads what belongs to that, and then the words. What it has read for something else is stopped."""
+        out = self.run_script(WRITTEN, ['crea un gioco del serpente', ' con tre livelli'], 'writing')
+        leads = [m[-1].split('The user writes:\n\n')[0] for m, *_ in out['asked']]
+        self.assertGreater(len(set(leads)), 1)
+        self.assertIn('game', leads[-1])
+        self.assertNotIn('snake', leads[0])
+        self.assertTrue(all(m[-1].endswith('The user writes:\n\n' + 'crea un gioco del serpente con tre livelli') for m, _, open, _ in out['asked'][-1:]), out['asked'][-1])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_what_many_questions_begin_with(self):
+        """It is read by itself once, so the engine can keep it. Nothing of a chat is in it, and what somebody has written stays on a computer that is only theirs."""
+        game = 'crea il gioco snake'
+        out = self.run_script(PINNED, [[1, game], [2, game], [2, 'crea il gioco tetris'], [3, 'crea il gioco pong', dict(temporary=True)], [4, game, dict(system='Call me Al.')],
+                                       [5, game, dict(system='Call me Al.', alone=True)], [6, game, dict(system='Call me Al.', alone=True)], [7, 'crea una fattura in excel']], 'writing')
+        self.assertEqual([len(o['asked']) for o in out], [2, 0, 0, 0, 0, 2, 0, 2])
+        self.assertTrue(all(o['begins'] for o in out))
+        for o in out:
+            if o['asked']:
+                reads, hurried = o['asked']  # somebody waits
+                self.assertEqual((reads['most'], reads['open'], reads['store'], hurried, o['done']), (0, True, 'always', 'r1', 5))
+                self.assertTrue(reads['texts'][-1][1].endswith('The user writes:\n\n'))
+                self.assertNotIn('crea ', reads['texts'][-1][1])
+        self.assertEqual([[role for role, _ in out[i]['asked'][0]['texts']] for i in (0, 5)], [['user'], ['system', 'user']])
+        self.assertIn('Call me Al.', out[5]['asked'][0]['texts'][0][1])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_growing(self):

@@ -324,7 +324,7 @@ void Scheduler::admit() {
         Seat* s = nullptr;
         // A file has more of a long text.
         zd_session* copy = nullptr;
-        if (Shelf::Found f; shelf && (f = shelf->find(a->tokens, limits.alone ? nullptr : &a->name)).tokens >= int(same) + Shelf::LEAST) {
+        if (Shelf::Found f; shelf && (f = shelf->find(a->tokens, limits.alone ? nullptr : &a->name)).tokens >= int(same) + f.least) {
             const auto fetch = [&] {
                 copy = zd_session_open(m, limits.context);
                 const auto r = copy ? shelf->fetch(*copy, f) : Shelf::GONE;
@@ -343,6 +343,7 @@ void Scheduler::admit() {
                 best = nullptr;
             }
         }
+        if (a->tokens.size() - same <= size_t(LONG)) Power::hurry(5); // a few words: somebody is writing, and will wait for the answer soon
         const size_t saved = copy ? same : best ? std::min(best->saved, same) : 0;
         const bool owes = best && best->owes;
         // Go on in the same session if little of it would be lost. Otherwise copy the common beginning: both share its
@@ -1312,9 +1313,13 @@ void Scheduler::finish(Seat& s, Answer::State state, const char* error) {
     // A long text goes to a file when it has been read, bit by bit perhaps.
     const int read = std::min(int(s.fed), a->numbers.prompt);
     if (!shelf || state == Answer::FAILED) return;
+    if (a->o.always) { // The last token of what is only read is not computed
+        if (read + 1 >= a->numbers.prompt && read <= 4 * Shelf::LEAST) shelf->keep(*s.session, s.tokens, read, 0, nullptr);
+        return;
+    }
     s.owes |= read - a->numbers.reused >= Shelf::LEAST;
     if (!a->o.keep || !s.owes || int(s.fed) < a->numbers.prompt || read - int(s.saved) < Shelf::LEAST) return;
-    if (!shelf->keep(*s.session, s.tokens, read, int(s.saved), a->name)) return;
+    if (!shelf->keep(*s.session, s.tokens, read, int(s.saved), &a->name)) return;
     s.saved = size_t(read);
     s.owes = false;
 }

@@ -5,7 +5,7 @@
 //                         Only for servers that other computers cannot reach
 //   GET  /engine/models   the weight files of the folder
 //   GET  /engine/experts  a byte for every expert, see Store::map
-//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text
+//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text, or what is read ahead is read faster
 //   GET  /library         the models that can be downloaded, and how far the downloads are
 //   POST /read            the text of the document or picture in the body, whose name is in the header X-Name (encoded as in
 //                         an address). The answer has a line of JSON for every page as soon as it is read, see reader.mm
@@ -721,6 +721,7 @@ private:
             const Json j = body(r), *id = j.get("id");
             if (!id || id->type != Json::TEXT) throw Refusal{400, "id must be text"};
             if (!house.hasten(id->text)) throw Refusal{404, "no such answer is being written"};
+            Power::hurry(10);
             return json("{}");
         }
         if (at == "/library" && (get || post)) {
@@ -929,7 +930,7 @@ private:
                ",\"power\":" + quote(Power::works() ? POWER_NAME[Power::mode()] : "") + ",\"cool\":" + yes(Power::low()) +
                "," + n("context", h ? h->scheduler->context() : s.limits.context) + "," +
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
-               "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
+               "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) + ",\"alone\":" + yes(s.limits.alone) +
                ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"scout\":" +
                yes(h && ((h->draft && h->draft->guide) || h->model->flare)) + ",\"sieve\":" + yes(h && h->model->quick()) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
                quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
@@ -1216,6 +1217,7 @@ private:
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
         o.keep = !store || store->type != Json::BOOL || store->yes;
+        o.always = !o.limit && store && store->type == Json::TEXT && store->text == "always";
         if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
         o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
         o.plain.steady = number(j, "steady", 0, 0, 1);

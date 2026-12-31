@@ -37,6 +37,7 @@ struct Options {
     int thoughts = 0;  // most tokens of the thoughts, 0: no limit. Then the answer begins at the end of the line
     Plain plain;       // what the answer shall not have
     bool keep = true;           // a long text may stay in a file, see shelf.hpp
+    bool always = false;        // a short one, too: many requests begin with it, and it belongs to no conversation
     bool look = false;          // nothing is read: only how much of the prompt is known already
 };
 

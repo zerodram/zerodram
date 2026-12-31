@@ -20,6 +20,7 @@
 
 namespace {
 constexpr int FIRST = 47381, PORTS = 40; // the chats belong to the address of the page, so it is the same every time
+constexpr CGFloat FOOT = 22; // of the lower margin of a printed page, for its number
 
 NSString* words(NSString* english, NSString* italian) {
     static const bool it = [NSLocale.preferredLanguages.firstObject hasPrefix:@"it"];
@@ -447,7 +448,8 @@ int icon(NSString* folder) {
 - (void)print:(NSString*)name {
     void (^const make)(NSURL*) = ^(NSURL* url) {
         NSPrintInfo* const info = [[NSPrintInfo alloc] initWithDictionary:@{NSPrintJobDisposition: NSPrintSaveJob, NSPrintJobSavingURL: url}];
-        info.topMargin = info.bottomMargin = 52;
+        info.topMargin = 52;
+        info.bottomMargin = 52 - FOOT;
         info.leftMargin = info.rightMargin = 48;
         info.horizontallyCentered = info.verticallyCentered = NO;
         NSPrintOperation* const o = [view printOperationWithPrintInfo:info];
@@ -460,6 +462,16 @@ int icon(NSString* folder) {
     s.nameFieldStringValue = name;
     [s beginSheetModalForWindow:window
               completionHandler:^(NSModalResponse r) { r == NSModalResponseOK ? make(s.URL) : [self printed:nil ok:NO context:nil]; }];
+}
+// Pages have a number if there are several. WebKit makes room for a foot below the text and has it drawn, if these two are there.
+- (CGFloat)_webViewFooterHeight:(WKWebView*)__unused w { return FOOT; }
+- (void)_webView:(WKWebView*)__unused w drawFooterInRect:(CGRect)r forPageWithTitle:(NSString*)__unused title URL:(NSURL*)__unused url {
+    NSPrintOperation* const o = NSPrintOperation.currentOperation;
+    if (o.pageRange.length < 2) return;
+    NSString* const s = [NSString stringWithFormat:@"%ld", long(o.currentPage)];
+    NSDictionary* const how = @{NSFontAttributeName: [NSFont systemFontOfSize:9], NSForegroundColorAttributeName: [NSColor colorWithWhite:.5 alpha:1]};
+    const NSSize size = [s sizeWithAttributes:how];
+    [s drawAtPoint:NSMakePoint(NSMidX(r) - size.width / 2, NSMinY(r)) withAttributes:how];
 }
 - (void)printed:(NSPrintOperation*)__unused o ok:(BOOL)__unused ok context:(void*)__unused c { // called by the thread that has printed
     dispatch_async(dispatch_get_main_queue(), ^{ [view evaluateJavaScript:@"unprint()" completionHandler:nil]; });
