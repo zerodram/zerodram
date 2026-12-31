@@ -4238,7 +4238,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     await catchUp(JSON.stringify(history(x, up.id)), me, n);
     const own = new AbortController();
     stop.signal.addEventListener('abort', () => own.abort());
-    const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), min_p: settings.min_p, steady: .5, ...seed, ...effort(up)};
+    const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), min_p: settings.min_p, ...seed, ...effort(up)};
     if (n.book || up.long && !n.text) {
       const done = compiled(x, up, n, me, way, stop.signal);
       if (await done) return delete me.book;

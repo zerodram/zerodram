@@ -437,20 +437,44 @@ The original and the compressed file read the same texts, which no decision has 
 | all | 0.041 | 0.208 |
 | same best token | 93.6% | 84.1% |
 
-The 40 small tasks and the 40 calculations that [Qwen4](#qwen4-35b) got, at once, without thoughts, at a temperature of 0.6, on a computer with an x86-64 processor:
+The 40 small tasks and the 40 calculations that [Qwen4](#qwen4-35b) got, at once, without thoughts, at a temperature of 0.6, on a computer with four x86-64 processors and no graphics card ([kaggle-new-v4.1.0.txt](../results/raw/kaggle-new-v4.1.0.txt)):
 
 | | programs, three rounds | calculations, one round |
 | --- | --- | --- |
-| MiniCPM5, `minicpm5-15b.zdram`, 7.2 GB | {{}} of 120 | {{}} of 40 |
-| Muse Glimmer 1.5, `muse-glimmer-30b.zdram`, 8.7 GB | {{}} of 120 | {{}} of 40 |
+| MiniCPM5, `minicpm5-15b.zdram`, 7.2 GB | 116 of 120 | 40 of 40 |
+| Muse Glimmer 1.5, `muse-glimmer-30b.zdram`, 8.7 GB | 114 of 120 | 37 of 40 |
 
-In the first round both had 38 of 40. A GGUF file of MiniCPM5 with 9.1 GB (Q4_K_M) had 39 in llama.cpp.
+In the first round both had 38 of 40. A GGUF file of MiniCPM5 with 9.1 GB (Q4_K_M) had 39 in llama.cpp. MiniCPM5 got two programs in Python and two in
+JavaScript wrong, Muse Glimmer six in Python (one of them did not even close a string) and three calculations; all of their SQL was right.
 
 On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each, with automatic power and 8 seconds between them ([mac-new-v4.1.0.jsonl](../results/raw/mac-new-v4.1.0.jsonl)):
 
 | model | limit | tokens per second | first token, s | memory | tokens per pass | read per token, MB |
 | --- | --- | --- | --- | --- | --- | --- |
-| {{}} | | | | | | |
+| MiniCPM5 | none | 66.0 (38.7 to 68.5) | 0.2 (0.1 to 2.8) | 7.4 GB, the whole file | 1.07 | 0 |
+| | 4 GB | 24.2 (20.1 to 26.6) | 1.1 (0.9 to 1.1) | 3.9 GB | 1.03 | 78 |
+| | 2 GB | 8.0 (6.9 to 8.3) | 1.5 (1.4 to 1.6) | 1.9 GB | 1.03 | 291 |
+| | 1 GB | 3.5 (3.4 to 3.7) | 1.6 (1.6 to 1.8) | 0.9 GB | 1.03 | 640 |
+
+The engine was that of 4.1 before its number was changed, so the file says 4.0.9. Muse Glimmer reads all of its two files, 10.2 GB, for every token.
+On December 30, when both were held in memory, it wrote 6.8 to 7.7 tokens per second, the first one after 2.2 to 2.4 seconds. On December 31 a
+browser, the app of Claude and a virtual machine used about 6 GB, the engine could hold only 4.5 to 5 GB of it, and macOS refused to hold more: 0.2 to
+1.6 tokens per second, because nearly every token waited for the rest from the disk ([mac-muse-v4.1.0.txt](../results/raw/mac-muse-v4.1.0.txt)). So it
+wants about 11 GB that other programs leave free. On Kaggle, with an older engine, one answer of it repeated a line 20 times; with this one, the same
+question with the same seed did not.
+
+## Writing in 4.1
+
+Qwen4 35B with a limit of 6 GB, at a temperature of 0.6 ([mac-writing-v4.1.0.jsonl](../results/raw/mac-writing-v4.1.0.jsonl)):
+
+* **How the chat asks the models to write.** Eight everyday questions, four in Italian and four in English, with and without the instruction for the
+  language of the question: 110 lines of lists without it and 33 with it, 85 words in bold and 23, 35 headings and 3. Seven answers had a list before,
+  three after. Neither began with praise for the question.
+* **Chapters at the same time.** Four chapters of a manual, 300 tokens each, took 51 and 60 seconds one after the other and 40 and 41 seconds at the
+  same time, with the same words both ways.
+* **`steady` 0.5 against 0** (both with min p 0.1), 16 Italian texts of about 190 words: in eleven the words were the same. The dictionary of macOS
+  found misspelled words in both, the same ones where the texts were the same. Where the texts parted inside a word, `steady` once made *clacson* of
+  *clissoni* and once *deflusione* of *deflusso*. So the chat does not use it.
 
 ## Large models
 

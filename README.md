@@ -104,8 +104,8 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 | [**gpt-oss 20B fast**](https://huggingface.co/zerodram/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 10.5 GB | 1 GB, better 8 or more | reasoning, mathematics and code, about a fifth quicker than the exact file below |
 | [**gpt-oss 20B**](https://huggingface.co/zerodram/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 11.5 GB | 1 GB, better 8 | the same, hardly different from the original |
 | [**Qwen3 30B**](https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30.5 billion | 10.7 GB | 1 GB, better 4 to 8 | almost everything, in many languages, and quick with little memory |
-| [**MiniCPM5 15B**](https://huggingface.co/zerodram/MiniCPM5-15B-A2.5B-ZeroDRAM) by OpenBMB | 15 billion | 7.2 GB | {{1 GB, better 4 to 5}} | a small file for a computer with 8 GB, good at code, best in English and Chinese |
-| [**Muse Glimmer 1.5 30B**](https://huggingface.co/zerodram/Muse-Glimmer-1.5-30B-ZeroDRAM) by Meta | 27.9 billion | 8.7 GB | {{11 GB}} | the newest one. Every word needs all of its weights, so it is slower, and wants a computer with 16 GB |
+| [**MiniCPM5 15B**](https://huggingface.co/zerodram/MiniCPM5-15B-A2.5B-ZeroDRAM) by OpenBMB | 15 billion | 7.2 GB | 1 GB, better 4 to 8 | a small file for a computer with 8 GB, good at code, best in English and Chinese |
+| [**Muse Glimmer 1.5 30B**](https://huggingface.co/zerodram/Muse-Glimmer-1.5-30B-ZeroDRAM) by Meta | 27.9 billion | 8.7 GB | 11 GB that other programs leave free | the newest one. Every word needs all of its weights, so it wants a computer with 24 GB, or one with 16 and little else open. With less it writes less than a word per second |
 | [**DeepSeek V4 Flash**](https://huggingface.co/zerodram/DeepSeek-V4-Flash-0731-ZeroDRAM) | 284 billion | 114 GB, or 104 | 4 GB, better 64 or more | the hardest questions, with patience or a lot of memory |
 | [**DeepSeek R1 8B**](https://huggingface.co/zerodram/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM) | 8.2 billion | 3.6 GB | 4 GB | thinks before it answers: mathematics, logic |
 | [**Nemotron Cascade 8B**](https://huggingface.co/zerodram/Nemotron-Cascade-8B-ZeroDRAM) by NVIDIA | 8.2 billion | 4.3 GB | 5 GB | the same, and can also answer at once |
@@ -122,6 +122,8 @@ Tokens per second on a MacBook Air (M4, 16 GB, no fan), in the middle of six to 
 | **gpt-oss 20B fast** | 54 | 45 | 20 | 7 | | |
 | **gpt-oss 20B** | 48 | 35 | 14 | 6 | | |
 | **Qwen3 30B** | | 30 to 40 | | 18 | 7 | 3 |
+| **MiniCPM5 15B** | 66 | | | 24 | 8 | 3.5 |
+| **Muse Glimmer 1.5 30B** | 7, with 11 GB free | | | | | |
 | **DeepSeek V4 Flash** | | 1.3 | | | | |
 
 The first word comes after 0.2 to 2 seconds. Long answers are slower on this computer, because the app keeps the chip below 60 °C: over 1,500 tokens Qwen4 writes 35 tokens per second and gpt-oss 20B fast 32. A document of 50 pages is read in less than a minute, by the neural engine of the Mac.

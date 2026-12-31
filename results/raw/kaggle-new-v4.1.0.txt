@@ -1,0 +1,34 @@
+# The 40 small tasks (30 in Python, 5 in JavaScript, 5 in SQL) three times and the 40 calculations once, for the two new files,
+# at a temperature of 0.6, without thoughts, on a machine of Kaggle with 4 x86-64 processors and no graphics card (engine of the
+# branch that became 4.1, before 4.0.2 to 4.0.9 were merged into it). Every task that is not listed as WRONG was right.
+#   minicpm5-15b.zdram      7216660480 bytes, sha256 ed37e44eae90a24aa9ebdb9b92f59bd841e84bf068bb1d65bad30a77ef5cd620
+#   muse-glimmer-30b.zdram  8725700608 bytes, sha256 0c1b19b69ddab222aff3b7a71c48a7c8e68c2de0be4ff47f21be28fce1af09a6
+
+## first round, December 29, 23:12 UTC
+mini | WRONG median(a, b) TypeError: unsupported operand type(s) for /: 'list' and 'float'
+mini | WRONG camelCase(s) Node.js v22.23.4
+mini: 38 of 40
+muse | WRONG top_k(words, k) AssertionError
+muse | WRONG median(a, b) AssertionError
+muse: 38 of 40
+
+## calculations and two more rounds, December 30, 09:38 to 16:49 UTC
+mini | 40 of 40 sums, 10097 words, 4.19 per second
+mini | WRONG topological(graph) AssertionError
+mini | WRONG camelCase(s) Node.js v22.23.4
+mini | {'py': '59 of 60', 'js': '9 of 10', 'sql': '10 of 10'} 10261 words 4.2 per second
+muse | WRONG 2 2319.0 for 2318.0
+muse | WRONG 29 66.04 for 65.97344572538566
+muse | WRONG 30 2639.0 for 29.0
+muse | 37 of 40 sums, 4439 words, 0.66 per second
+muse | WRONG top_k(words, k) AssertionError
+muse | WRONG evaluate(s) SyntaxError: unterminated string literal (detected at line 102)
+muse | WRONG next_permutation(a) AssertionError
+muse | WRONG median(a, b) AssertionError
+muse | {'py': '56 of 60', 'js': '10 of 10', 'sql': '10 of 10'} 10096 words 0.7 per second
+
+## in all
+MiniCPM5: 116 of 120 programs (Python 88 of 90, JavaScript 13 of 15, SQL 15 of 15), 40 of 40 calculations
+Muse Glimmer 1.5: 114 of 120 programs (Python 84 of 90, JavaScript 15 of 15, SQL 15 of 15), 37 of 40 calculations
+In the answers to six questions of every day, Muse once wrote the same line twenty times ("I promessi sposi"); that engine had no guard
+against circles yet (4.0.4).
