@@ -754,6 +754,27 @@ return JSON.stringify({...out, first: shot(), frames: document.querySelectorAll(
         self.assertIn('Tried: it starts and reacts', got['first']['seen'])
         self.assertEqual(got['frames'], 0)
 
+    def test_a_page_that_stays_wrong(self):
+        """After two corrections by itself the app says what is still wrong, and one click lets the model try once more."""
+        page = lambda line: "Play.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Dot</title></head>\n<body><button id=\"b\">0</button>\n<script>\nlet n = 0;\ndocument.getElementById('b').onclick = () => {\n  n++;\n  " + line + "\n};\n</script></body></html>\n```\n"
+        got = self.script(ANSWERS % json.dumps([page('first.textContent = n;'), page('second.textContent = n;'), page('third.textContent = n;'), page('document.getElementById("b").textContent = n;')]) + """
+await said('create a browser game: click the button as often as you can');
+out.first = shot();
+const link = [...log.querySelectorAll('button.link')].find(b => b.textContent === t('fixit'));
+out.link = !!link;
+link?.click();
+await still();
+return JSON.stringify({...out, then: shot(), again: [...log.querySelectorAll('button.link')].some(b => b.textContent === t('fixit'))});""")
+        nodes = got['first']['nodes']
+        self.assertEqual([n[0] for n in nodes], ['user', 'assistant'] * 3)
+        self.assertIn('third', nodes[5][3]['errors'][0]['text'])
+        self.assertIn('It still has a mistake: ', got['first']['seen'])
+        self.assertTrue(got['link'])
+        nodes = got['then']['nodes']
+        self.assertEqual(([n[0] for n in nodes], nodes[6][1], nodes[7][3]), (['user', 'assistant'] * 4, True, {'problems': [], 'errors': []}))
+        self.assertIn('third', nodes[6][2])
+        self.assertFalse(got['again'])
+
     def test_games_and_tools_that_are_there(self):
         """Every example from which a model starts works itself."""
         got = self.script("""const out = {}, whole = code => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title><${'script'} src="game.js"></${'script'}></head><body><${'script'}>\\n${code}\\n</${'script'}></body></html>`;
