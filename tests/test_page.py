@@ -143,6 +143,7 @@ let typed = 0;
 WRITTEN = r'''
 (async () => {
   const words = JSON.parse(require('fs').readFileSync(0)), asked = [], out = {asked}, pause = ms => new Promise(f => setTimeout(f, ms));
+  globalThis.remember = () => {};
   globalThis.fetch = async (path, o) => {
     const b = JSON.parse(o.body);
     asked.push([b.messages.map(m => m.content), b.max_tokens, b.continue_final_message, b.store]);
@@ -178,6 +179,7 @@ CHAPTERS = r'''
   const {request, plans, change} = JSON.parse(require('fs').readFileSync(0)), out = {}, asked = [], pause = ms => new Promise(f => setTimeout(f, ms));
   let running = 0, most = 0, plan = plans[0], broken = '', steps = [];
   globalThis.paint = n => steps.push(n.text);
+  globalThis.preserve = () => {};
   globalThis.fetch = async (path, o) => {
     const b = JSON.parse(o.body), last = b.messages.at(-1), note = b.messages.findLast(m => m.role === 'user').content, name = /Write only the chapter "([^"]*)" now/.exec(note)?.[1];
     asked.push({name, note, count: b.messages.length, had: last.role === 'assistant' ? last.content : '', most: b.max_tokens, effort: b.reasoning_effort, seed: b.seed, beside: running});
@@ -559,10 +561,10 @@ class Page(unittest.TestCase):
             short='''Riassumi in tre frasi|Riassumi tutto in due righe|Sintetizza in massimo cento parole|Dammi un riassunto di circa 300 parole|Un riassunto veloce
                 fammi un breve riassunto di massimo 200 parole|Riassumi la lettera in due frasi|riassunto in poche righe|Summarize the document in five sentences
                 give me a two-line summary|Give me the gist in one paragraph|Summarize this in three bullet points|Short summary please''',
-            language='''Traduci tutto in inglese|traducimelo|Puoi tradurre il documento in spagnolo?|Mi traduci questa lettera?|Voglio la traduzione del documento in tedesco
+            language='''Correggi gli errori di grammatica|Correggi i refusi|Proofread this essay|Correggi il testo e ridammelo in word|Traduci tutto in inglese|traducimelo|Puoi tradurre il documento in spagnolo?|Mi traduci questa lettera?|Voglio la traduzione del documento in tedesco
                 Please translate everything into English|Can you translate the document to French?''',
             all='''Fammi dieci domande di verifica|Creami un quiz a risposta multipla|Interrogami|Fammi un quiz di quindici domande|Preparami un test su tutto il programma
-                Generami venti flashcard|Quiz me on this|Correggi gli errori di grammatica|Correggi i refusi|Proofread this essay|Che voto daresti a questo tema?
+                Generami venti flashcard|Quiz me on this|Che voto daresti a questo tema?
                 Cosa ne pensi di questo testo?|Dammi un parere sul testo|Valuta questo tema''',
             question='''Riassumi il capitolo 3|Riassumi la fotosintesi|Riassumi le differenze tra RNA e DNA|Riassumi quello che hai appena detto|riassumimi il ciclo di Krebs in tre frasi
                 Fammi un riassunto del metabolismo dei grassi in cinque punti|Spiegami la sintesi di Williamson|Come avviene la sintesi del glicogeno?|Dove avviene la sintesi dei lipidi?
@@ -629,8 +631,8 @@ class Page(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_typing_slips(self):
         """What the app does about a request does not depend on a typing slip. The model gets what was typed, and words of their own stay what they are."""
-        kinds = dict(pdf='cea un pdf con la ricetta|crea un pfd con la ricetta|genra un pdf sui pianeti|fammi un pdff|crae un pdf|prepra un pdf|trasfoma il testo in pdf|mak a pdf about whales|creat a pdf about whales',
-                     docx='cra un file word con un curriculum|crea un file wrod|scrvi una relazione in word|crea un docuento sui vulcani', xlsx='fammi un exel con le spese|crea un file excell', csv='crea un cvs con dieci nomi',
+        kinds = dict(pdf='cea un pdf con la ricetta|crea un pfd con la ricetta|genra un pdf sui pianeti|fammi un pdff sui pianeti|crae un pdf su Roma|prepra un pdf sui vulcani|trasfoma la ricetta in pdf|mak a pdf about whales|creat a pdf about whales',
+                     docx='cra un file word con un curriculum|crea un file wrod sui vulcani|scrvi una relazione in word|crea un docuento sui vulcani', xlsx='fammi un exel con le spese|crea un file excell con le spese', csv='crea un cvs con dieci nomi',
                      pptx='crea una presntazione su Roma|crea un powerpont sui vulcani',
                      page='cea un gioco del serpente|crea un goco snake|crea un gioco di un serpnte che mangia|fammi un stio web per un bar|crea una calcolatrce in html',
                      none="cera un pdf|c'era un pdf qui|la crema è buona|ho fame|il concerto di ieri|crea un gioco del serpente in pyhton|voglio parlare del figlio|salve, come va?|che cosa sono i cromosomi?")

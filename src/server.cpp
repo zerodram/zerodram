@@ -363,6 +363,19 @@ constexpr std::string_view VIEW_HTML = R"(<!doctype html><meta charset="utf-8"><
       Object.defineProperty(window, name, {configurable: true, value: {getItem: text, setItem: (k, v) => void all.set(String(k), String(v)), removeItem: k => void all.delete(String(k)), clear: () => all.clear(), key: i => [...all.keys()][i] ?? null, get length() { return all.size; }}});
     }
   }
+  let turns = 0, since = 0; // every loop of a page calls turn_(), see guarded() in the page: one that never ends would stop the whole app
+  const clock = performance.now.bind(performance), pause = new MessageChannel();
+  pause.port1.onmessage = () => since = 0;
+  window.turn_ = () => {
+    if (++turns & 255) return;
+    const now = clock();
+    if (!since) (since = now, pause.port2.postMessage(0)); // it comes back as soon as the page has a rest
+    else if (now - since > turn_.most) {
+      [since, turn_.most] = [0, 500];
+      throw new Error('A loop in it never ends');
+    }
+  };
+  turn_.most = 8000; // milliseconds
   let told = null;
   window.alert = text => { // such a frame has no dialogs, so what they would say is written on the page for a while
     told?.remove();
