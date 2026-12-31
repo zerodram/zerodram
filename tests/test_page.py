@@ -667,6 +667,13 @@ class Page(unittest.TestCase):
         self.assertEqual(plain, [None] * len(changes + others))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_a_file_is_called_after_its_subject(self):
+        """A table without a heading gets the subject of the request as its name, not the whole request."""
+        names = {'genra un excel con le spese del mese': 'Spese del mese', "puoi farmi un excel con l'inventario del negozio?": 'Inventario del negozio', 'fammi un excel per gestire le ore di lavoro': 'Gestire le ore di lavoro', 'crea una tabella excel con i turni di marzo': 'Turni di marzo',
+                 'crea una presentazione su Roma': 'Roma', 'create an excel with my expenses': 'Expenses', 'make a spreadsheet for a budget': 'Budget', 'fammi un excel': 'fammi un excel', 'Come faccio un excel?': 'Come faccio un excel?', 'la mia chat sul mare': 'la mia chat sul mare'}
+        found = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(matter)));", list(names), True)
+        self.assertEqual(dict(zip(names, found)), names)
+
     def test_games_by_name(self):
         """Who asks for a game gets one that can be played at once, however it is asked for: by its name alone, without a verb, of any kind, and in both kinds of chats. Games for a table or a party, rules, stories, programs in Python and what only sounds like a game are something else."""
         games = '''crea tetris|fammi pacman|gioco di scacchi contro il computer|crea un gioco di biliardo|crea snake|fai un tetris|fammi un campo minato|crea un sudoku|crea il gioco del 15|crea un gioco|fammi un gioco|voglio giocare a tetris|giochiamo a scacchi|fammi giocare a snake

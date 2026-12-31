@@ -3278,7 +3278,13 @@ const unfenced = (s, kind) => { // some models write a whole file as a block of 
   const begins = kind && /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n/.exec(s);
   return begins ? s.slice(begins[0].length).replace(/\n`{1,3} *(?:\n+[^\n]{0,300})?$/, '') : s;
 };
-const headed = (text, x) => worded(h('p', {}, inline(/^#{1,3} +(.*?) *#*$/m.exec(text.replace(/^```[\s\S]*?^```/gm, ''))?.[1] || x.title || t('file')))).replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 60).trim();
+// "Create an excel with the expenses of the month" -> "Expenses of the month"
+const BIDS = /^\W*(?:(?:ciao|hey|ehi|ok|allora|per favore|please|puoi|potresti|riesci a|vorrei|voglio|mi serv(?:e|irebbe)|ho bisogno di|can you|could you|i (?:want|need)|i['’]d like)[\s,]+)*(?:(?:mi\s+)?(?:cre[aio]\p{L}*|f(?:ai|are|am+i|ate|acci|arm\p{L}*)|gener\p{L}*|prepar\p{L}*|scriv\p{L}*|realizz\p{L}*|produ[cr]\p{L}*|dam+i|make|create|write|generate|prepare|build|give me)\s+)?(?:(?:mi|me|un[ao]?|il|lo|la|dei|delle|an?|the|some|nuov[oa]|new|bel|bella|semplice|simple)\s+)*(?:(?:file|documento|document|foglio|tabella|table|sheet|spreadsheet|presentazione|presentation|slides?)\s+(?:di\s+|in\s+)?)*(?:(?:excel|xlsx?|word|docx?|pdf|csv|power ?point|pptx?|calcolo|testo|text|file|sheet|document|table)\s+)*(?:con|di|del(?:l[oa])?|dei|degli|delle|per|su(?:l(?:l[oaei])?|i|gli)?|with|of|for|about|on)\s+(?:(?:il|lo|la|i|gli|le|un[ao]?|the|an?|my|mi[oea]|miei)\s+|l['’]\s*)*/iu;
+const matter = s => {
+  const whole = mended(s), rest = whole.replace(BIDS, '').replace(/[\s.?!,;:]+$/, '');
+  return rest !== whole && rest.length > 2 && ORDER.test(whole) ? rest[0].toUpperCase() + rest.slice(1) : s;
+};
+const headed = (text, x) => worded(h('p', {}, inline(/^#{1,3} +(.*?) *#*$/m.exec(text.replace(/^```[\s\S]*?^```/gm, ''))?.[1] || matter(x.title || '') || t('file')))).replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 60).trim();
 
 // Does somebody want a file, and which one? "in Word", "un foglio Excel", "slides about". But not "riassumi il PDF", which is there already.
 const WANTED = {docx: '(?:microsoft )?word|docx?', xlsx: '(?:microsoft )?excel|xlsx?|spreadsheet|foglio (?:di calcolo|elettronico)|tableur|tabellenkalkulation|hoja de cálculo', pptx: 'power ?point|pptx?|slides?|slide ?show|diapositiv[ae]s?|presentazione|presentation|présentation|präsentation|presentación|apresentação',
