@@ -128,7 +128,7 @@ def pieces(x):
 
 def fronts():
     """What many conversations have in common: the beginning of a message of the system, of a terminal."""
-    some = [np.array([x & (OWN - 1)]) for x in itertools.islice(agents(0, 400), 6)]
+    some = [(np.array(x, 'i8') & (OWN - 1)).astype('i4')[None] for x in itertools.islice(agents(0, 400), 6)]  # one row each
     tasks, often = np.unique(np.concatenate([np.unique(pieces(x)) for x in some]), return_counts=True)
     return np.concatenate([[np.uint64(0)], tasks[often > 1]])
 
