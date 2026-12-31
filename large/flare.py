@@ -232,22 +232,17 @@ def pack(codes):
     return (c[:, :, :2] | c[:, :, 2:] << 4).transpose(0, 3, 1, 2, 4).ravel()
 
 
-def write(path, model, net, last, places=4, hello=None, sure=SURE):
-    """The file for this model. last: how large the last states of the model are, by which gptoss.py has multiplied its table. hello: the
-    first words of a chat, and what a conversation keeps of them."""
-    t = net.t
-    words, records = hello if hello else (np.full(FIRST, -1), np.zeros((FIRST, net.layers * net.kv * 2 * HD)))
-    data = [net.empty.astype('<f4'), net.mix.astype('<f4'), net.speed.astype('<f8'), (t['norm.weight'] / last).astype('<f4'), np.asarray(words).astype('<i4'), records.astype('<f2')]
-    for l in range(net.layers):
-        p = f'layers.{l}.'
-        data += [t[p + f'self_attn.{n}_norm.weight'].astype('<f4') for n in 'qk']
-        size = t['hidden_norm.weight'], t[p + 'input_layernorm.weight'], 1, t[p + 'post_attention_layernorm.weight'], 1
-        for i, (names, own) in enumerate(zip(net.names(l), size)):
-            codes, step, fit, bias = net.rounded[names[0]]
-            if i == 3:  # 16 gates, then the 16 numbers that they are for
-                order = np.arange(len(codes)).reshape(2, -1, 16).transpose(1, 0, 2).ravel()
-                codes, step, bias = codes[order], step[order], bias[order]
-            data += [(own * fit).astype('<f4'), step.astype('<f4'), bias.astype('<f4'), pack(codes)]
+def product(rounded, own=1, gates=False, order=slice(None)):
+    """The parts of a product. own: factors for its inputs. gates: 16 gates, then the 16 numbers that they are for. order: that of the inputs."""
+    codes, step, fit, bias = rounded
+    if gates:
+        turn = np.arange(len(codes)).reshape(2, -1, 16).transpose(1, 0, 2).ravel()
+        codes, step, bias = codes[turn], step[turn], bias[turn]
+    return [(own * fit)[order].astype('<f4'), step.astype('<f4'), bias.astype('<f4'), pack(np.ascontiguousarray(codes[:, order]))]
+
+
+def save(path, model, data, shape, after, swell, sure, magic=b'ZDFLARE1', more=b'', piece=PIECE):
+    """Writes the parts of a file for this model, with a head before them. shape: dim, heads, kv, hidden, layers and places."""
     at, spots = HEAD, []
     for x in data:
         spots.append(at)
@@ -260,18 +255,33 @@ def write(path, model, net, last, places=4, hello=None, sure=SURE):
         digest = f.read(32)
     check = zd.core.library().zd_checksum
     check.argtypes, check.restype = (ctypes.c_void_p, ctypes.c_int64), ctypes.c_uint32
-    sums = [check(image[i:].ctypes.data, min(PIECE, at - i)) for i in range(HEAD, at, PIECE)]
+    sums = [check(image[i:].ctypes.data, min(piece, at - i)) for i in range(HEAD, at, piece)]
     if len(sums) > (HEAD - CHECKS) // 4:
         raise ValueError('the network is too large')
-    after = net.after + [0] * (STATES - len(net.after))
+    numbers = [*after, *[0] * (STATES - len(after))]
     odds = [x for pair in (*sure, *[sure[-1]] * PLACES)[:PLACES] for x in pair]
 
     def head(own):
-        h = struct.pack(f'<8sq7i{STATES}if{2 * PLACES}f', b'ZDFLARE1', at, net.dim, net.heads, net.kv, net.hidden, net.layers, places, len(net.after), *after, net.swell, *odds)
-        return (h + digest + own).ljust(CHECKS, b'\0') + struct.pack(f'<{len(sums)}I', *sums).ljust(HEAD - CHECKS, b'\0')
+        h = struct.pack(f'<8sq7i{STATES}if{2 * PLACES}f', magic, at, *shape, len(after), *numbers, swell, *odds)
+        return (h + digest + own + more).ljust(CHECKS, b'\0') + struct.pack(f'<{len(sums)}I', *sums).ljust(HEAD - CHECKS, b'\0')
 
     image[:HEAD] = np.frombuffer(head(hashlib.sha256(head(bytes(32))).digest()), 'u1')
     image.tofile(path)
+
+
+def write(path, model, net, last, places=4, hello=None, sure=SURE):
+    """The file for this model. last: how large the last states of the model are, by which gptoss.py has multiplied its table. hello: the
+    first words of a chat, and what a conversation keeps of them."""
+    t = net.t
+    words, records = hello if hello else (np.full(FIRST, -1), np.zeros((FIRST, net.layers * net.kv * 2 * HD)))
+    data = [net.empty.astype('<f4'), net.mix.astype('<f4'), net.speed.astype('<f8'), (t['norm.weight'] / last).astype('<f4'), np.asarray(words).astype('<i4'), records.astype('<f2')]
+    for l in range(net.layers):
+        p = f'layers.{l}.'
+        data += [t[p + f'self_attn.{n}_norm.weight'].astype('<f4') for n in 'qk']
+        size = t['hidden_norm.weight'], t[p + 'input_layernorm.weight'], 1, t[p + 'post_attention_layernorm.weight'], 1
+        for i, (names, own) in enumerate(zip(net.names(l), size)):
+            data += product(net.rounded[names[0]], own, i == 3)
+    save(path, model, data, (net.dim, net.heads, net.kv, net.hidden, net.layers, places), net.after, net.swell, sure)
 
 
 def numbers(m, files, size=1024, most=24000):

@@ -1117,12 +1117,11 @@ void zd_model::visit(const char* path, int64_t memory) {
                 }
             y.slot.push_back(q);
         }
-        place.push_back(segment);
-        for (const Slot& q : y.slot) segment += q.bytes();
+        widths.push_back(0);
+        for (const Slot& q : y.slot) widths.back() += q.bytes();
         l.push_back(std::move(y));
     }
-    place.push_back(segment);
-    most = usual = width(0);
+    arrange();
     // The sizes of the queries and keys, and with them the units of the keys.
     o.scale.resize(size_t(L * G));
     spread(L, 1, [&](int64_t i, int64_t) {
@@ -1193,6 +1192,7 @@ void zd_model::visit(const char* path, int64_t memory) {
             const uintptr_t from = reinterpret_cast<uintptr_t>(p) / PAGE * PAGE;
             madvise(reinterpret_cast<void*>(from), reinterpret_cast<uintptr_t>(p) + n - from, MADV_WILLNEED);
         }
+        if (memory >= 0) grip.reset(new Grip(solid));
         batch = SEGMENT;
         least = space(threads) + int64_t(fixed);
         return;

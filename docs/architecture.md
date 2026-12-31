@@ -49,6 +49,15 @@ Each row has one half precision scale. A token needs 7,920 bytes, 5.8 times less
 Attention decodes a small part of the cache at a time into a buffer that is used at once, so a long conversation is never unpacked
 as a whole.
 
+**Layers with a window.** Some models let most of their layers see only the last tokens: three of four layers of Muse Glimmer 1.5 see 2,048,
+and every other layer of gpt-oss 128. They never look at older records again, so the memory of these goes back to the system. In a record of 32 positions
+the layers that see everything come first, then those with a window, so the pages of the second part can be given back while the first part stays. A token
+of a long conversation then needs 6.7 KB with Muse Glimmer, not 26.6. What a window needs stays for the end of the conversation and for the place where
+the last answer began, and 1,024 tokens more before each of them: a chat goes on there, since the next question comes without the thoughts of the last
+answer. If somebody changes an older question, the text is read again, or it comes from a reading on the disk, which has the same records
+and says from which place on a conversation can use it. The results are the same bit for bit; `tests/test_window.py` overwrites what is given back, to be
+sure that nobody reads it. Conversations in files, see below, still keep everything.
+
 With `--memory` the records leave memory too, those of models with experts only when the limit has no more room for them. When 32
 positions are complete they go to a temporary file. A pass then has at
 most two layers of the conversation in memory: the one in use and the next one, which a helper thread reads ahead. Only the last,
@@ -235,7 +244,7 @@ picture smaller, looks which places lose more than 30% of their contrast, and ta
 |---|---|
 | `include/zerodram.h` | the C interface |
 | `src/engine.cpp`, `model.hpp`, `session.hpp` | opening and checking files, the pass over the layers, sessions |
-| `src/feed.hpp` | reading pieces of the file ahead |
+| `src/feed.hpp`, `grip.cpp` | reading pieces of the file ahead, and holding those that every token needs |
 | `src/kernels.hpp`, `neon.cpp`, `sme.cpp`, `avx.cpp`, `math.hpp`, `lanes.hpp` | decoding and products, attention, softmax, sigmoid |
 | `src/port.hpp`, `x86.hpp`, `ahead.hpp` | what depends on the processor |
 | `src/grid.cpp`, `experts.cpp`, `uses.hpp` | weight blocks of large models, experts: reading, foreseeing, making room |

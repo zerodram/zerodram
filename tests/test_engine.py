@@ -15,7 +15,7 @@ import numpy as np
 import synthetic
 import zerodram as zd
 from zerodram.convert import read_compact, write_compact
-from zerodram.large import BOUNDED, FOURS, JOINT, RAW
+from zerodram.large import BOUNDED, CLOSED, FOURS, GATED, JOINT, RAW, SIGMOIDS, SINKS, expert, ready, write_large
 
 VOCAB = 1024
 
@@ -345,25 +345,42 @@ class Engine(Tools):
         for seed, shape in enumerate((dict(experts=0), dict(kv=2, heads=4, two=False), dict(head=64, heads=6, kv=3, share=.2),
                                       dict(head=64, heads=6, kv=3, ways=RAW | BOUNDED | FOURS, window=16), dict(ways=RAW, window=7),
                                       dict(ways=BOUNDED, two=False), dict(ways=FOURS), dict(ways=RAW | BOUNDED | JOINT), dict(ways=JOINT),
-                                      dict(ways=RAW | FOURS | JOINT))):
+                                      dict(ways=RAW | FOURS | JOINT),
+                                      dict(experts=0, heads=16, ways=GATED | CLOSED, window=30, muse=dict(least=1e-8, cap=3., free=3)),
+                                      dict(heads=4, kv=2, ways=GATED | SINKS, window=30, muse=dict(least=0., cap=20., free=1)),
+                                      dict(heads=4, kv=2, top=7, ways=RAW | GATED | SIGMOIDS, muse=dict(scale=3.66)),
+                                      dict(share=.2, ways=JOINT | SIGMOIDS, muse=dict(scale=.8)))):
             for layers, most in ((1, 1e-3), (3, .04)):
                 path, ids = self.model('large', seed=seed, layers=layers, calm=True, **shape), tokens(seed, 40)
                 reference = synthetic.LargeReference(self.source)
                 want = reference.run(ids)
                 with zd.Model(path, 2) as m, m.session(100) as s:
                     h = zd.run([(s, ids)])[0]
-                    self.assertLess(np.median(largest_error(h, want)), most)
+                    error = largest_error(h, want)
+                    if layers == 1:
+                        self.assertLess(np.quantile(error, .2), 1e-4)
+                    # 16 heads return so many numbers that in most rows one of them is rounded to the other side
+                    self.assertLess(np.median(error), most if shape.get('heads', 2) < 16 else .04)
                     scores = reference.scores(h[-1].astype('d'))
                     self.assertLess(np.abs(m.scores(h[-1]) - scores).max(), 1e-4 * np.abs(scores).max())
                     self.numbers(m)
+
+    def test_ready_layers(self):
+        """A file from layers that are packed one after the other is the same."""
+        for shape in dict(experts=0), dict(ways=JOINT), synthetic.SHAPES[-3]:
+            path = Path(self.model('large', seed=3, **shape))
+            other, x = path.with_name('ready.zdram'), self.source
+            experts = (expert(*e, joint=shape.get('ways') == JOINT) for e in x['experts']) if x['top'] else ()
+            write_large(other, x | dict(layers=[ready(y) for y in x['layers']]), experts, 512)
+            self.assertEqual(other.read_bytes(), path.read_bytes())
 
     def numbers(self, m):
         """All weights of a large file as the engine reads them."""
         x = self.source
         want = [(-1, 0, x['table'][0])] + ([(-1, 1, x['first'][0])] if x['first'] else [])
         want += [(l, i, w[0]) for l, f in enumerate(x['layers']) for i, w in enumerate(f['m'])]
-        want += [(e // x['count'], 4 + 2 * (e % x['count']) + i, w[0]) for e, parts in enumerate(x['experts'])
-                 for i, w in enumerate(parts[:2])]
+        count = x['count'] + bool(x['ways'] & SIGMOIDS)
+        want += [(e // count, 4 + 2 * (e % count) + i, w[0]) for e, parts in enumerate(x['experts']) for i, w in enumerate(parts[:2])]
         for layer, i, w in want:
             k, n = w.shape
             o = np.empty((n // 32, k // 4, 32, 4), 'i2')
@@ -400,7 +417,8 @@ class Engine(Tools):
     def test_newer_cpus(self):
         """The kernels for AVX-VNNI and AVX-512, if this CPU has the instructions."""
         paths = [self.model(seed=1), self.model('exact', seed=2),
-                 *(self.model('large', seed=3 + i, **synthetic.SHAPES[i]) for i in (0, 2, 5, 7))]
+                 *(self.model('large', seed=3 + i, **synthetic.SHAPES[i]) for i in (0, 2, 5, 7)),
+                 self.model('large', seed=12, experts=0, layers=1, hidden=32768)]  # small and large weights with so many inputs
         code = ('import hashlib, sys, test_engine as t\n'
                 'for path in sys.argv[1:]:\n'
                 '    with t.zd.Model(path, 3) as m:\n'
@@ -462,7 +480,7 @@ class Engine(Tools):
         """Every token of a tree gets the state that it has alone, any way can be kept, and nothing else changes."""
         rng = np.random.default_rng(12)
         for kind, shape in (('compact', {}), ('exact', dict(kv=3)), ('large', dict(kv=2, heads=4)), ('large', synthetic.SHAPES[5]),
-                            ('large', dict(experts=0, ways=RAW, window=33))):
+                            ('large', dict(experts=0, ways=RAW, window=33)), ('large', synthetic.SHAPES[-3])):
             path = self.model(kind, seed=12, **shape)
             with zd.Model(path, 2) as m:
                 for i, (flags, threads, memory) in enumerate(WAYS):
@@ -561,8 +579,10 @@ class Engine(Tools):
         again. The results stay the same."""
         press = zd.core.library().zd_press
         ids = tokens(8, 60)
-        for seed, shape in enumerate(synthetic.SHAPES[2:]):
+        for seed, shape in enumerate(shape for shape in synthetic.SHAPES if shape.get('experts', 1)):
             path = self.model('large', seed=50 + seed, **shape)
+            # Where a token uses half of all experts, a pass needs nearly all of them.
+            some = .7 if 4 * shape.get('top', 4) <= shape.get('experts', 32) else .8
             with zd.Model(path, 1) as m, m.session(100) as s:
                 want = s.append(ids)
             with zd.Model(path, 2, 0, 1) as m:
@@ -574,13 +594,13 @@ class Engine(Tools):
                 sizes, slow = [held()], [False]
                 # Two seconds without a lack of memory are enough for the engine to take free memory back. Most of that time is
                 # feigned, but on a slow machine a step may last so long.
-                while len(sizes) < 21 or len(sizes) < 90 and sizes[-1] >= .7 * whole:
+                while len(sizes) < 21 or len(sizes) < 90 and sizes[-1] >= some * whole:
                     start = time.monotonic()
                     press(1 << 30, 1100)
                     sizes.append(held())
                     slow.append(time.monotonic() - start > .4)
                 self.assertLess(sizes[2], whole)  # at first a Mac may take pages that the buffer has held
-                self.assertLess(sizes[-1], .7 * whole)
+                self.assertLess(sizes[-1], some * whole)
                 for i in range(1, len(sizes)):
                     self.assertTrue(sizes[i] <= sizes[i - 1] or slow[i] or slow[i - 1], (i, sizes, slow))
                 for _ in range(4):
@@ -750,6 +770,45 @@ class Engine(Tools):
             self.assertAlmostEqual(whole - rests(0), .4, delta=.03)
             press(0, 3100)
             self.assertAlmostEqual(rests(1 << 40), whole, delta=.01)
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'only there a program may hold so much')
+    def test_grip(self):
+        """A model that needs all of its weights for every token holds them while it is in use, as far as the other programs can spare that."""
+        others, ids, path = zd.core.library().zd_others, tokens(8, 60), self.model('large', seed=94, dim=512, hidden=1024, experts=0, layers=2)
+        size = os.path.getsize(path)
+
+        def tell(calm):
+            others(np.array([1 << 40, 1 << 40, 0, 0, 1 << 20, 1 << 40, calm], np.int64).ctypes.data)
+
+        def after(good):
+            end = time.time() + 10
+            while not good() and time.time() < end:
+                time.sleep(.05)
+            return good()
+        self.addCleanup(others, None)
+        with zd.Model(path, 2) as m, m.session(200) as s:
+            held = lambda: m.stats()['gripped']
+            tell(0)
+            want = s.append(ids)
+            self.assertEqual(held(), 0)  # nobody can spare anything
+            time.sleep(.3)
+            tell(1 << 40)
+            before = wired()
+            with m.session(200) as other:
+                self.assertTrue(same(other.append(ids), want))
+            self.assertGreater(held(), .7 * size)
+            self.assertGreater(wired() - before, .5 * size)
+            self.assertTrue(after(lambda: not held()), 'nobody asks it any more')
+            s.append(ids[:1])
+            self.assertGreater(held(), 0)
+            tell(-1)
+            self.assertTrue(after(lambda: not held()), 'others need it')
+            s.append(ids[:1])
+            self.assertEqual(held(), 0)
+        with zd.Model(path, 2, 0, 1) as m, m.session(100) as s:
+            tell(1 << 40)
+            s.append(ids)
+            self.assertEqual(m.stats()['gripped'], 0)  # with a limit it reads them again and again
 
     @unittest.skipUnless(sys.platform == 'darwin' and not synthetic.PACKED, 'only macOS tells how the other programs are doing')
     def test_others(self):

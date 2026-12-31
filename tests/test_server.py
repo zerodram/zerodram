@@ -23,7 +23,7 @@ import numpy as np
 import zerodram as zd
 import synthetic
 from test_program import PROGRAM, TEXT, follow, pick, write_model
-from zerodram.text import deepseek, harmony
+from zerodram.text import deepseek, glimmer, harmony
 
 LOCAL = b'Host: localhost\r\n'
 
@@ -539,9 +539,15 @@ class Exchange(unittest.TestCase):
         self.assertEqual([resident(x) for x in (a, b, c)], [0, 0, 0])
 
     def test_channels(self):
-        """Thoughts that are messages of another channel, as gpt-oss writes them, come like those of other models."""
-        synthetic.harmonic(self.dir / 'd.zdram', np.random.default_rng(1))
-        self.assertEqual(self.change(model='d.zdram')['model']['thoughts'], 'choice')
+        """Thoughts that are messages of another channel, as gpt-oss writes them, or for another reader, as Muse Glimmer does, come like
+        those of other models."""
+        for muse in False, True:
+            with self.subTest(muse=muse):
+                self.channels('muse.zdram' if muse else 'd.zdram', muse, glimmer() if muse else harmony())
+
+    def channels(self, name, muse, texts):
+        synthetic.harmonic(self.dir / name, np.random.default_rng(1), muse=muse)
+        self.assertEqual(self.change(model=name, context=1000 if muse else 400)['model']['thoughts'], 'choice')
         talk = [dict(role='user', content='hi')]
         for more, want in (({}, ('', 'xy')), (dict(reasoning_effort='high'), ('xy', 'xy')), (dict(reasoning_effort='none'), ('', 'xy')),
                            (dict(reasoning_effort='high', continue_final_message=True, messages=[*talk, dict(role='assistant', content='x')]), ('', 'y')),
@@ -554,8 +560,7 @@ class Exchange(unittest.TestCase):
                 parts = [p['choices'][0]['delta'] for p in parts]
                 self.assertEqual(tuple(''.join(p.get(k, '') for p in parts) for k in ('reasoning_content', 'content')), want)
         # How much it shall think stands at the beginning.
-        texts = harmony()
-        with zd.Model(self.dir / 'd.zdram') as m:
+        with zd.Model(self.dir / name) as m:
             for effort, first, last in (('none', 0, 7), ('low', 0, 8), ('high', 9, 8)):
                 want = len(m.encode(texts[first] + texts[3] + 'hi' + texts[4] + texts[last], special=True))
                 got = json.loads(Server.call(dict(messages=talk, max_tokens=1, reasoning_effort=effort))[1])
@@ -731,6 +736,51 @@ class Exchange(unittest.TestCase):
         self.assertEqual(some(foreign=False, messages=[*talk, dict(role='assistant', content=han[7]), *talk]), 0)
         for k in (dict(temperature=0), dict(temperature=.5, seed=1)):  # it is sure
             self.assertEqual(answer(count=9, foreign=False, **k), 'xyabc' + ''.join(han[:4]))
+
+    def test_steady(self):
+        """Inside of words and numbers only what the model is sure of. Between them it is as free as before."""
+        words, talk = [' ' + a + b for a in 'bdfgl' for b in 'aeiou'], [dict(role='user', content='hi')]
+        synthetic.harmonic(self.dir / 's.zdram', np.random.default_rng(1), more=['a', '\u00e8', 'b', *words[:3], '1', '9', '4', '-', *words[3:]])
+        self.change(model='s.zdram')
+
+        def answers(past, **k):
+            talked = [*talk, dict(role='assistant', content=past)]
+            return [json.loads(Server.call(dict(messages=talked, continue_final_message=True, max_tokens=5, temperature=2, top_k=1000, top_p=1, seed=seed) | k)[1])['choices'][0]['message']['content'] for seed in range(30)]
+        self.assertGreater(len({x[:4] for x in answers('x')}), 3)
+        out = answers('x', steady=1)
+        self.assertEqual({x[:4] for x in out}, {'ya\u00e8b'})
+        self.assertGreater(len({x[4:] for x in out}), 3)  # the word may end in many ways
+        self.assertGreater(len({x[:3] for x in answers(words[2])}), 3)
+        self.assertEqual({x[:3] for x in answers(words[2], steady=1)}, {'194'})  # a number begins here
+        self.assertGreater(len({x[:1] for x in answers('-', steady=1)}), 3)  # and here none
+        self.assertEqual((answers('x', steady=.999), answers('x', steady=0)), (out, answers('x')))
+        for bad in 2, -1, 'x':
+            self.assertEqual(Server.call(dict(messages=talk, steady=bad))[0], 400)
+
+    def test_avoided_words(self):
+        """Words of another language come only if the model is nearly certain, but in programs, names, quotations and titles they are free."""
+        words, talk = [a + b + c for a in 'bdfgl' for b in 'aeiou' for c in 'mnrst'], [dict(role='user', content='hi')]
+        synthetic.harmonic(self.dir / 'w.zdram', np.random.default_rng(1), more=[*'abc', *(' ' + w for w in words)])
+        self.change(model='w.zdram')
+
+        def answer(past='', count=5, **k):
+            more = dict(messages=[*talk, dict(role='assistant', content=past)], continue_final_message=True) if past else dict(messages=talk)
+            return json.loads(Server.call(dict(max_tokens=count, avoid=words) | more | k)[1])['choices'][0]['message']['content']
+
+        def some(*past, **k):  # after a c the model is certain of the first one
+            out = [answer(*past, temperature=2, top_k=1000, top_p=1, seed=seed, **k).split('c')[0] for seed in range(40)]
+            return sum(any(' ' + w in x for w in words) for x in out)
+        self.assertGreater(some(avoid=[]), 4)
+        self.assertGreater(some(avoid=words[:100]), 1)
+        self.assertEqual(some(), 0)
+        for past in 'He said "this" and', '**x** (y) and', 'x\n```\ny\n```\nand', '* one of', 'and `x` or':
+            self.assertEqual(some(past), 0, past)
+        for past in 'He said "this', 'x **y', 'x *y', '\n```run\nx', 'x `y', 'x (y', 'x \u00ab y', f'x {words[3]} y {words[5]}, {words[9]} z':
+            self.assertGreater(some(past), 1, past)
+        for k in dict(temperature=0), dict(temperature=.5, seed=1):  # it is certain
+            self.assertEqual(answer(count=6, **k), 'xyabc ' + words[0])
+        for bad in 'the', [1], [''], ['x' * 65], ['x'] * 1001:
+            self.assertEqual(Server.call(dict(messages=talk, avoid=bad))[0], 400)
 
     def test_experts(self):
         about = self.change(model='c.zdram')['model']

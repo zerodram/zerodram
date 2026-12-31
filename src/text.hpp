@@ -63,7 +63,8 @@ struct TextFile {
 // they stay as they are and marks count as letters. There a merge can use later tokens, and its parts can be -1 and the
 // number of a word that no merge makes: only a whole word becomes this token. Those words come last, after the default
 // system message. 4: as for gpt-oss, also with such words. There more than one pair can make a token: the parts of the merges are
-// followed by the number of the other pairs, and by these, each as two parts and the token.
+// followed by the number of the other pairs, and by these, each as two parts and the token. 5: as for MiniCPM 5: up to three digits
+// are cut out first, and what lies between them is cut as for Qwen 2, without composing its characters.
 // With mark -2 the names are followed by nine texts, which stand before the first message, before and after a message of
 // the system, of the user and of the assistant, before an answer, and before an answer with thoughts if the model leaves
 // that choice. Names of tokens in them are these tokens. The default system message comes last. With mark -3 there is a
@@ -91,7 +92,7 @@ struct Message {
 
 class Text {
 public:
-    enum Rules { GPT2, QWEN, DEEPSEEK, QWEN4, OPENAI }; // how a text is split, see NamedFile
+    enum Rules { GPT2, QWEN, DEEPSEEK, QWEN4, OPENAI, DIGITS }; // how a text is split, see NamedFile
 
     void open(const uint8_t* section, int64_t bytes, int64_t vocab); // throws if the section is damaged
 
@@ -117,8 +118,8 @@ public:
     bool inside(bool think) const { return choice() ? think : deep; }
 
     // Takes the next token of an answer and appends its text. False if the answer ends with it. Some models write messages with
-    // the name of a channel: thoughts, or the answer itself. Here the first ones become text that ends with THOUGHT. place:
-    // where the answer is, at first what the other function finds.
+    // the name of a channel, or of who shall read them: thoughts, or the answer itself. Here the first ones become text that ends
+    // with THOUGHT. place: where the answer is, at first what the other function finds.
     bool next(int64_t token, int& place, std::string& out) const;
     int place(const std::vector<int64_t>& prompt) const;
 
@@ -158,8 +159,10 @@ private:
 
     bool words() const { return rules == QWEN4 || rules == OPENAI; } // whole words come before merges
 
-    // Tokens around the messages with channels. begins is -1 if the model has none.
+    // Tokens around the messages with channels. begins is -1 if the model has none, and channel if a message says who shall read it.
+    // answer: what the head of a message must have, so that it is the answer.
     int64_t begins = -1, channel = -1, says = -1, ends = -1;
+    std::string_view answer{};
 
     int64_t opens = -1, closes = -1; // THINK and THOUGHT
     std::vector<int64_t> over[2], quick; // quick: the first sentence of brief thoughts

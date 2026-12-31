@@ -86,7 +86,7 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 
 * **Ask about your files.** Drop PDFs, scans, photos, ZIP files or whole folders on the page. The model reads while you write the question. A PDF with 2,000 pages is ready after 5 seconds, and what the model has understood of a file stays on the disk, so it reads it only once.
 * **Get exact numbers.** "What is the total of these 300 invoices?" The model writes a small program that goes through all of them, runs it in a closed frame, and answers with what it prints. In our test the total was right to the cent.
-* **Get documents.** A Word file, an Excel table, a presentation, a PDF, a chart. Every answer can also be saved as one.
+* **Get documents.** A Word file, an Excel table, a presentation, a PDF, a chart. Every answer can also be saved as one. For a book or twenty pages the model first makes a plan, and then several chapters grow at the same time.
 * **Program in ZeroDRAM Code.** A place only for code, below *New chat*. The engine keeps the experts in memory that code uses, and the answers stay the same. The model tries its programs before it hands them over.
 * **Show it pictures.** Qwen4 sees photos, charts, drawings, handwriting and the figures in a PDF.
 * **Let it look something up.** Only if you switch on the globe below the text, and the answer names its sources.
@@ -104,6 +104,8 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 | [**gpt-oss 20B fast**](https://huggingface.co/zerodram/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 10.5 GB | 1 GB, better 8 or more | reasoning, mathematics and code, about a fifth quicker than the exact file below |
 | [**gpt-oss 20B**](https://huggingface.co/zerodram/gpt-oss-20b-ZeroDRAM) by OpenAI | 20.9 billion | 11.5 GB | 1 GB, better 8 | the same, hardly different from the original |
 | [**Qwen3 30B**](https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30.5 billion | 10.7 GB | 1 GB, better 4 to 8 | almost everything, in many languages, and quick with little memory |
+| [**MiniCPM5 15B**](https://huggingface.co/zerodram/MiniCPM5-15B-A2.5B-ZeroDRAM) by OpenBMB | 15 billion | 7.2 GB | {{1 GB, better 4 to 5}} | a small file for a computer with 8 GB, good at code, best in English and Chinese |
+| [**Muse Glimmer 1.5 30B**](https://huggingface.co/zerodram/Muse-Glimmer-1.5-30B-ZeroDRAM) by Meta | 27.9 billion | 8.7 GB | {{11 GB}} | the newest one. Every word needs all of its weights, so it is slower, and wants a computer with 16 GB |
 | [**DeepSeek V4 Flash**](https://huggingface.co/zerodram/DeepSeek-V4-Flash-0731-ZeroDRAM) | 284 billion | 114 GB, or 104 | 4 GB, better 64 or more | the hardest questions, with patience or a lot of memory |
 | [**DeepSeek R1 8B**](https://huggingface.co/zerodram/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM) | 8.2 billion | 3.6 GB | 4 GB | thinks before it answers: mathematics, logic |
 | [**Nemotron Cascade 8B**](https://huggingface.co/zerodram/Nemotron-Cascade-8B-ZeroDRAM) by NVIDIA | 8.2 billion | 4.3 GB | 5 GB | the same, and can also answer at once |
@@ -169,5 +171,5 @@ what it had understood of the document, so that nobody waits for the same docume
 The tests make small random models, compare all kernels, thread counts, limits and kinds of storage bit for bit, compare the results with a slow version of the same arithmetic, damage files, interrupt downloads, fill the disk, and use the program, the server and the app like a user.
 They run on macOS, Linux and Windows for every change. `./build.sh && cd tests && PYTHONPATH=../python python3 -m unittest`
 
-The program is under the Apache licence 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The models keep their own: Apache 2.0 for Qwen, gpt-oss and SmolLM2, MIT for DeepSeek, the NVIDIA Open Model License for Nemotron.
+The program is under the Apache licence 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The models keep their own: Apache 2.0 for Qwen, gpt-oss, Muse Glimmer, MiniCPM5 and SmolLM2, MIT for DeepSeek, the NVIDIA Open Model License for Nemotron. Meta asks everybody to keep to the [usage policy](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md) of Muse Glimmer.
 [What is new in every version](CHANGELOG.md).

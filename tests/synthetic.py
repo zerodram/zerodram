@@ -4,9 +4,9 @@ import numpy as np
 
 from zerodram import convert as cv
 from zerodram.convert import NAMES
-from zerodram.large import BOUND, BOUNDED, FOURS, JOINT, RAW, SINKS, STEEP, expert, repack, speeds
+from zerodram.large import BOUND, BOUNDED, CLOSED, FOURS, GATED, JOINT, RAW, SIGMOIDS, SINKS, STEEP, expert, repack, speeds
 from zerodram.large import write_large as write_plain
-from zerodram.text import characters, harmony, named, section
+from zerodram.text import characters, glimmer, harmony, named, section
 
 
 PACKED = os.environ.get('ZERODRAM_STORAGE') == '1'  # all test models with many experts have packed ones
@@ -56,22 +56,27 @@ def tokenizer(rng, vocab=1024, missing=5, modern=False, frames=()):
     return section(texts, merges, set(range(first)), 1, 2, template), texts, merges
 
 
-def harmonic(path, rng, vocab=1024, more=(), round=None):
-    """A model with the chat of gpt-oss. After every message it writes `xy` and the tokens `more`, no token twice, first as
-    thoughts and then as the answer. round: 'thoughts' that begin again and again, or a 'text' that does."""
+def harmonic(path, rng, vocab=1024, more=(), round=None, muse=False):
+    """A model with the chat of gpt-oss, or with that of Muse Glimmer. After every message it writes `xy` and the tokens `more`, no
+    token twice, first as thoughts and then as the answer. round: 'thoughts' that begin again and again, or a 'text' that does."""
     code = {b: c for c, b in characters().items()}
     more = [''.join(code[b] for b in w.encode()) for w in more]
     single = sorted(characters(), key=characters().get)
-    words = [*'xy', 'assistant', 'final', *(w for w in more if len(w) > 1)]
-    names = ['<|return|>', '<|channel|>', '<|start|>', '<|end|>', '<|message|>']
+    head = [code[ord(' ')] + 'to=', 'us', 'er'] if muse else ['final']  # what comes before the answer
+    words = [*'xy', 'assistant', *head, *(w for w in more if len(w) > 1)]
+    names = ['<|begin_of_text|>', '<|eom|>', '<|eot|>'] if muse else ['<|return|>', '<|channel|>', '<|end|>']
+    names += ['<|start|>', '<|message|>']
     texts, merges = single + words[2:], [None] * len(words[2:])
     names = [(len(texts) + i, x, True) for i, x in enumerate(names)]
     number = {x: i for i, x in enumerate(texts)} | {x: i for i, x, _ in names}
-    after, way = np.arange(vocab), [number[x] for x in ('<|message|>', *'xy', *more, '<|end|>', '<|start|>', 'assistant', '<|channel|>', 'final')]
-    for part in {None: (way,), 'thoughts': (way[:-5], way[-5:]), 'text': (way[1:-5], way[:1] + way[-5:])}[round]:
+    way = '<|message|>', *'xy', *more, '<|eom|>' if muse else '<|end|>', '<|start|>', 'assistant', *(() if muse else ('<|channel|>',)), *head
+    after, way = np.arange(vocab), [number[x] for x in way]
+    tail = len(way) - 3 - len(more)  # the end of a message and the beginning of the next one
+    for part in {None: (way,), 'thoughts': (way[:-tail], way[-tail:]), 'text': (way[1:-tail], way[:1] + way[-tail:])}[round]:
         after[part] = np.roll(part, -1)
-    large(path, seed=int(rng.integers(99)), layers=1, experts=0, calm=True, after=after, vocab=vocab, **(dict(positions=8192) if round else {}),
-          text=named(texts, merges, names, frames=harmony(), rules=4))
+    # The first message for Muse Glimmer is long, and every letter is a token here
+    large(path, seed=int(rng.integers(99)), layers=1, experts=0, calm=True, after=after, vocab=vocab, positions=8192 if round else 1024 if muse else 512,
+          text=named(texts, merges, names, frames=glimmer() if muse else harmony(), rules=4))
     return number
 
 
@@ -84,8 +89,8 @@ def ruled(x):
     return x & ~2 | (np.roll(odd, 1, -1) ^ np.roll(odd, -2, -1) ^ np.roll(odd, -3, -1)) << 1
 
 
-def trellis(rng, k, n, zeros=.1, wide=.02):
-    """Trellis integers in blocks of 4 inputs x 32 columns with widths 0 to 12. Some blocks have only -2 to 1."""
+def trellis(rng, k, n, zeros=.1, wide=.02, few=.1):
+    """Trellis integers in blocks of 4 inputs x 32 columns with widths 0 to 12. few: the share of blocks that have only -2 to 1."""
     width = rng.integers(2, 9, (k // 4, n // 32))
     width[rng.random(width.shape) < zeros] = 0
     hit = (rng.random((k // 4, 1)) < .1) & (rng.random(width.shape) < wide * 10)
@@ -94,7 +99,7 @@ def trellis(rng, k, n, zeros=.1, wide=.02):
     q = np.floor((rng.random((k, n)) + rng.random((k, n)) - 1) * 2.**(b - 1)).astype('i4')
     q[b == 0] = 0
     x = ruled(q.reshape(k, n // 32, 32)[:, :, PATH])
-    tiny = rng.random((k // 4, n // 32)) < .1
+    tiny = rng.random((k // 4, n // 32)) < few
     x = np.where(np.repeat(tiny, 4, 0)[:, :, None], ((x & 3) + 2) % 4 - 2, x)
     q = np.empty((k, n // 32, 32), 'i4')
     q[:, :, PATH] = x
@@ -153,9 +158,9 @@ def compact(path, seed=0, dim=192, hidden=256, layers=3, vocab=1024, positions=5
     return m
 
 
-def grid(rng, k, n, zeros=.1, wide=.02):
+def grid(rng, k, n, zeros=.1, wide=.02, few=.1):
     """Numbers t*(2y+1) in blocks with their own t (2 or 3) and width of y, and the kinds of the blocks."""
-    y = trellis(rng, k, n, 0, wide)
+    y = trellis(rng, k, n, 0, wide, few)
     most = np.maximum(y, -y - 1).reshape(k // 4, 4, n // 32, 32).max((1, 3))
     bits = np.maximum(2, np.ceil(np.log2(most + 1)).astype(int) + 1)
     three = (rng.random(bits.shape) < .4) & (bits < 8)
@@ -179,14 +184,19 @@ SHAPES = (dict(experts=0, two=False), dict(experts=0, kv=2, heads=4), dict(share
           dict(head=64, heads=6, kv=3, experts=96, top=2, share=.35),
           dict(head=64, heads=8, ways=RAW | BOUNDED | FOURS | SINKS, window=40), dict(ways=RAW, window=7),
           dict(ways=FOURS | SINKS, share=.1), dict(head=64, heads=8, ways=RAW | BOUNDED | JOINT | SINKS, window=40), dict(ways=JOINT, share=.1),
-          dict(ways=JOINT | FOURS | RAW))
+          dict(ways=JOINT | FOURS | RAW),
+          dict(kv=2, heads=32, top=16, ways=RAW | GATED | SIGMOIDS, muse=dict(scale=3.66)),
+          dict(experts=64, top=3, share=.2, ways=JOINT | SIGMOIDS, window=20, muse=dict(cap=20., scale=1.5)),
+          dict(experts=0, heads=16, layers=5, ways=GATED | CLOSED, window=40, muse=dict(least=1e-8, cap=3., free=4)),
+          dict(experts=0, heads=4, kv=2, head=64, two=False, ways=CLOSED | SINKS, muse=dict(least=1e-3, cap=0., free=0)),
+          dict(ways=GATED | JOINT, window=9, muse=dict(least=0., cap=20., free=2)))
 NUMBER = np.array([0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12])  # what the codes of 4 bits stand for
 
 
 def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512, kv=1, heads=2, head=128, experts=32,
-          top=4, two=True, text=None, theta=1e6, calm=False, share=0, ways=0, window=0, after=None):
+          top=4, two=True, text=None, theta=1e6, calm=False, share=0, ways=0, window=0, muse=None, after=None):
     """Writes a random large model and returns it. experts 0: ordinary layers. two: another table for the input. share: the
-    smallest one of an expert that is not left out. ways, window: see `write_large`. after: a permutation, the token that most
+    smallest one of an expert that is not left out. ways, window, muse: see `write_large`. after: a permutation, the token that most
     probably comes after every token."""
     rng = np.random.default_rng(seed)
     noise = lambda *s: rng.normal(size=s).astype('f')
@@ -195,7 +205,7 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
     small = lambda n: (.1 * noise(n)).astype('f2').astype('f')
 
     def matrix(k, n, size):
-        w, kind = grid(rng, k, n, wide=0 if calm else .02)
+        w, kind = grid(rng, k, n, wide=0 if calm else .02, few=.95 if k > 16384 else .1)  # most weights of so large a model have few bits
         return w, kind, half(size * (.3 if calm else 1) * np.exp(.3 * noise(n)) / length(w)), half(.1 * noise(n))
 
     def exact(k, n, size):
@@ -211,19 +221,22 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
         return w, kind, half(size * (.3 if calm else 1) * np.exp(.3 * noise(n)) / length(w)), half(.1 * noise(n))
 
     def layer():
-        m = [matrix(dim, (heads + 2 * kv) * head, 2), matrix(heads * head, dim, 1)]
+        m = [matrix(dim, ((2 if ways & GATED else 1) * heads + 2 * kv) * head, 2), matrix(heads * head, dim, 1)]
         m += [matrix(dim, experts, 3)] if experts else [matrix(dim, 2 * hidden, 2), matrix(hidden, dim, 1)]
         return dict(m=m, n1=vector(dim), z1=small(dim), n2=vector(dim), z2=small(dim), ao=vector(heads * head),
                     zo=small(heads * head), **({} if ways & RAW else dict(nq=vector(kv, head), nk=vector(kv, head))),
                     cache=rng.integers(2, 9, (kv, 2 * head // 64, 16)), **({} if experts else dict(zd=small(hidden))),
-                    **(dict(sink=(2 * noise(heads)).astype('f2').astype('f')) if ways & SINKS else {}))
+                    **(dict(sink=(2 * noise(heads)).astype('f2').astype('f')) if ways & SINKS else {}),
+                    **(dict(c1=vector(dim), c2=vector(dim)) if ways & CLOSED else {}),
+                    **(dict(bias=(.2 * noise(experts)).astype('f')) if ways & SIGMOIDS else {}))
 
     def table():
         w, kind = grid(rng, dim, vocab)
         return w, kind, half(np.exp(.3 * noise(vocab)) / length(w)), rng.permutation(vocab)
 
+    own = int(ways & SIGMOIDS > 0)  # an expert that all tokens use
     m = dict(kv=kv, heads=heads, head=head, hidden=hidden, theta=theta, speed=speeds(theta, head), eps=1e-6,
-             ways=ways, window=window, top=top if experts else 0, count=experts, share=share, often=rng.random((layers, experts))**4, norm=np.exp(.2 * noise(dim)), input=np.exp(.2 * noise(dim)) * (3 if after is None else 100), table=table(),
+             ways=ways, window=window, muse=muse, top=top if experts else 0, count=experts, share=share, often=np.c_[rng.random((layers, experts))**4, np.ones((layers, own))], norm=np.exp(.2 * noise(dim)), input=np.exp(.2 * noise(dim)) * (3 if after is None else 100), table=table(),
              first=table() if two else None, layers=[layer() for _ in range(layers)])
     w, kind, scale, _ = m['table']
     if after is not None:
@@ -231,11 +244,11 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
         m['first'] = w, kind, half(1 / length(w)), order
         m['table'] = *m['first'][:3], np.asarray(after)[order]
         w, kind, scale = (x.copy() for x in m['table'][:3])  # what follows changes nothing
-    t = vocab // 4  # see ties()
+    t = vocab // 128 * 32  # see ties()
     w[:dim // 2, 2 * t:3 * t], kind[:dim // 8, t // 16:3 * t // 32] = w[:dim // 2, :t], kind[:dim // 8, :t // 32]
-    w[:, 3 * t:], kind[:, 3 * t // 32:] = w[:, t:2 * t], kind[:, t // 32:t // 16]
+    w[:, 3 * t:4 * t], kind[:, 3 * t // 32:t // 8] = w[:, t:2 * t], kind[:, t // 32:t // 16]
     scale[2 * t:3 * t] = scale[:t]
-    scale[3 * t:] = scale[t:2 * t] * 1.002
+    scale[3 * t:4 * t] = scale[t:2 * t] * 1.002
     scale[:] = half(scale)
     if not calm:  # columns that are longer than a number of half precision can be
         w[:, PATH], kind[:, 0] = 2 * (2 * ruled(rng.integers(-4096, 4096, (dim, 32))) + 1), 13
@@ -245,7 +258,7 @@ def large(path, seed=0, dim=192, hidden=128, layers=3, vocab=1024, positions=512
     if ways & FOURS and ways & JOINT:  # some matrices of either kind
         make = lambda *a: (exact if rng.random() < .5 else whole)(*a)
     size, middle = (16, lambda n: np.zeros(n, 'f')) if ways & BOUNDED else (2, small)  # some units reach the limits
-    m['experts'] = [(make(dim, 2 * hidden, size), make(hidden, dim, 1), middle(hidden)) for _ in range(layers * experts)]
+    m['experts'] = [(make(dim, 2 * hidden, size), make(hidden, dim, 1), middle(hidden)) for _ in range(layers * (experts + own))]
     write_large(path, m, (expert(*e, joint=bool(ways & JOINT)) for e in m['experts']), positions, text)
     return m
 
@@ -458,6 +471,8 @@ class LargeReference(Reference):
 
     def run(self, ids):
         m, hd = self.m, self.m['head']
+        muse = dict(least=0, cap=0, free=0) | (m.get('muse') or {})
+        close = lambda y, f, k: y / np.sqrt((y * y).mean() + muse['least']) * f[k] if m['ways'] & CLOSED else y
         if m['ways'] & RAW:
             unit = lambda x, w, g: x
         else:
@@ -471,43 +486,52 @@ class LargeReference(Reference):
             x = w[:, place[token]] * m['input'].astype('d') * scale[place[token]]
             for l, (f, K, V) in enumerate(zip(m['layers'], keys, values)):
                 a = self.product(self.unit(x) * f['n1'] - f['z1'], f['m'][0]).reshape(-1, hd)
+                placed = not muse['free'] or (l + 1) % muse['free']  # else the layer knows no positions and has no window
+                rope = self.rope if placed else lambda x, t: x
                 bits = f['cache'].reshape(self.kv, 2, -1)
-                K.append([self.store(self.rope(unit(a[self.heads + g], f.get('nk'), g), t), bits[g, 0])
+                K.append([self.store(rope(unit(a[self.heads + g], f.get('nk'), g), t), bits[g, 0])
                           for g in range(self.kv)])
                 V.append([self.store(a[self.heads + self.kv + g], bits[g, 1]) for g in range(self.kv)])
                 y = np.empty((self.heads, hd))
-                first = max(0, t + 1 - m['window']) if m['window'] and l % 2 == 0 else 0
+                first = max(0, t + 1 - m['window']) if m['window'] and (placed if muse['free'] else l % 2 == 0) else 0
                 for h in range(self.heads):
                     g = h * self.kv // self.heads
-                    u = self.rope(unit(a[h], f.get('nq'), g), t)
+                    u = rope(unit(a[h], f.get('nq'), g), t)
                     step = np.abs(u).max() / 8127
                     u = np.rint(u / step) * step
                     score = np.array([row[g] for row in K[first:]]) @ u / hd**.5
                     share = softmax(np.append(score, f['sink'][h]))[:-1] if 'sink' in f else softmax(score)
                     y[h] = share @ np.array([row[g] for row in V[first:]])
-                x = x + self.product(y.ravel() * f['ao'] - f['zo'], f['m'][1])
+                if m['ways'] & GATED:
+                    y = y / (1 + np.exp(-a[self.heads + 2 * self.kv:]))
+                x = x + close(self.product(y.ravel() * f['ao'] - f['zo'], f['m'][1]), f, 'c1')
                 a = self.unit(x) * f['n2'] - f['z2']
                 if not m['top']:
-                    x = x + self.product(self.gated(self.product(a, f['m'][2]), f['zd']), f['m'][3])
+                    x = x + close(self.product(self.gated(self.product(a, f['m'][2]), f['zd']), f['m'][3]), f, 'c2')
                     continue
                 score = self.product(a, f['m'][2])
+                sigmoids = m['ways'] & SIGMOIDS
+                part = 1 / (1 + np.exp(-score)) if sigmoids else score
+                by = part + f['bias'] if sigmoids else score
                 if self.gone is not None:
-                    score = np.where(self.gone[l], -np.inf, score)
-                best = np.sort(np.lexsort((np.arange(len(score)), -score))[:m['top']])
-                share = softmax(score[best])
+                    by = np.where(self.gone[l], -np.inf, by)
+                best = np.sort(np.lexsort((np.arange(len(by)), -by))[:m['top']])
+                share = part[best] / part[best].sum() if sigmoids else softmax(score[best])
                 best, share = best[share >= m['share']], share[share >= m['share']]
                 self.routes.append(best)
+                if sigmoids:  # and the one that all tokens use
+                    best, share = np.append(best, len(score)), np.append(share * muse['scale'], 1)
                 for e, s in zip(best, share):
-                    gate, down, mean = m['experts'][l * len(score) + e]
+                    gate, down, mean = m['experts'][l * (len(score) + bool(sigmoids)) + e]
                     x = x + s * self.product(self.gated(self.product(a, gate), mean), down)
             out.append(self.unit(x) * m['norm'])
         return np.array(out)
 
     def scores(self, h):
         w, _, scale, order = self.m['table']
-        out = np.empty(len(order))
+        out, cap = np.empty(len(order)), (self.m.get('muse') or {}).get('cap')
         out[order] = (h @ w) * scale
-        return out
+        return cap * np.tanh(out / cap) if cap else out
 
 
 class DeepReference(LargeReference):

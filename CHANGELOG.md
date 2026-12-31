@@ -3,6 +3,24 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.1.0, not released yet
+
+* **The engine knows two more kinds of models**: Muse Glimmer 1.5 (30 billion weights, all of them needed for every token, a window of 2,048 tokens in three of four layers) and MiniCPM5 (15 billion weights, 2.5 billion for a token). Both can have the network
+  that their makers have published, which guesses several tokens at once ([how it works](docs/scout.md)). Muse Glimmer has 8.7 GB in place of 59.6, MiniCPM5 7.2 in place of 30. Each had 38 of 40 small programs right, and both files are still being tested. [How they are made](large/README.md).
+* **Steady when the memory is nearly full.** A model that needs all of its weights for every token, such as Muse Glimmer, keeps them in memory while it writes, as far as the other programs can spare that. Before, the system threw away the oldest pages of the
+  file, which are the ones that come next, and with a few hundred megabytes too little the model wrote a third as fast. Twenty seconds after an answer all of it is free for others. Only on a Mac, where a program may do that.
+* **A window gives memory back.** Layers that see only the last tokens forget the others: half of the layers of gpt-oss, also in a GGUF file, three quarters of those of Muse Glimmer. It holds for conversations in memory, not yet for those in temporary files.
+* **Answers that read well.** The chat now tells the models how to write: the answer first, whole sentences instead of lists with bold words, no praise for the question and no summary at the end, and frankly what they do not know. It does so in the
+  language of your first message, for English, Italian, German, French, Spanish and Portuguese. Your own instructions come before it, and a switch in the settings turns it off. {{before and after}}
+* **Fewer mistakes in spelling.** Inside of a word or a number that has begun, the engine takes only pieces that have at least half of the best one's chance. Before, a rare draw made "battagie" of "battaglie". {{numbers}}
+  Other programs get it with the field [`steady`](docs/server.md).
+* **Books.** Ask for a manual, a textbook or twenty pages, and the model first makes a plan and then writes up to four chapters at the same time, while the document grows on the page. One pass of the engine gives the next word of all four. {{numbers}}
+  Stop it, and it goes on later where it was. "Add a chapter about ..." writes only what has to change.
+* **No English words in the middle of an Italian sentence.** A compressed model slips into another language about once in a thousand words. When somebody writes Italian, French, German, Spanish or Portuguese, common English words
+  now come only where the model is nearly certain of them, and freely in programs, names, quotations and titles.
+* When a program finds nothing in some of the files, the answer says what they are instead: two letters among 298 invoices.
+* **The compressor harms no kind of text more than another**, if the sample texts say of which kind they are ([large/README.md](large/README.md)).
+
 ## 4.0.8
 
 * **ZeroDRAM Code**, below *New chat*: a place only for programming, marked *Only for code* everywhere. The engine keeps the experts

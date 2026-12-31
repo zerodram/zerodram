@@ -43,8 +43,10 @@ struct SieveFile {
     int64_t code[LOOKS];
     uint8_t model[32];       // what the file of the model has as its digest
     uint8_t digest[32];      // SHA-256 of the first 4096 bytes, with zeros here
+    int32_t ahead;           // 1: made for the states of a network that guesses several words, too, see flare.hpp
+    int32_t rest;            // 0
 };
-static_assert(sizeof(SieveFile) == 264);
+static_assert(sizeof(SieveFile) == 272);
 
 // Which words go on after a look.
 struct Limits {
@@ -77,6 +79,7 @@ public:
     Sieve& operator=(const Sieve&) = delete;
 
     int64_t bytes() const { return h.bytes; }
+    bool ahead() const { return h.ahead; } // it knows the states of zd_ahead. Another one would miss most of their words
 
     // small: a score of the network, against that of the model for the same state.
     std::unique_ptr<const Narrow> narrow(Pool&, std::vector<uint32_t> words, float small) const;

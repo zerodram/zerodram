@@ -113,7 +113,8 @@ Qwen3-30B-A3B has cost 0.054. The answers depend on what is in memory at the mom
 time, even with a temperature of 0. That is why the option is off unless somebody asks for it.
 [`bench/prefer.py`](../bench/prefer.py) makes this table.
 
-Without `--memory`, a file that is larger than half of the memory of the computer gets a limit of that half. `--memory 0` maps the file
+Without `--memory`, a file that is larger than half of the memory of the computer gets a limit of that half. (A model without experts needs all of its
+weights for every token, so it gets one only if it has more than seven tenths.) `--memory 0` maps the file
 and leaves everything to the system. On a Mac a file with experts that has at most 70 percent of the size of the memory, such as gpt-oss-20b with
 16 GB, may take up to another quarter, by the rule above: at once if it is free, and otherwise only while the passes need it more than the other programs do. With
 0.4 GB more a word of gpt-oss-20b had to read 2.3 experts from the disk instead of 3.1.
@@ -303,7 +304,8 @@ The first version had 8.5 GB, 425 lighter experts and 64 tokens per second, and 
 * **What is different now.** The exact file answered 120 questions of seven kinds: code, mathematics, data, science, Italian, other languages and talk. We counted which experts every kind asks for, and gave experts their published weights back until in no kind more than 5% of the
   requests went to a lighter one. The divergence in code fell from 0.21 to 0.008, that of all kinds together from 0.075 to 0.013.
 
-So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt), and of the first version [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
+So a test must have what people use a model for, in shares that one can see one by one, and it must let the model write. The compressor has learned from it, too: if the sample texts name their kinds, `large/compress.py` counts the use of an expert so that no kind suffers
+more than another. Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt), and of the first version [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
 ### The first file
 

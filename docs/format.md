@@ -1,7 +1,7 @@
 # Weight file
 
 Files of small models have format 5, files of large ones format 7, or 6 if they come from version 2.0. DeepSeek V4 has format 8,
-Qwen4 has format 9, gpt-oss has format 10, and the small file that guesses for Qwen4 has format 11. The first part is about all of them, and the sections [large models](#large-models), [DeepSeek V4](#deepseek-v4) and
+Qwen4 has format 9, gpt-oss has format 10, the small file that guesses for Qwen4 has format 11, and Muse Glimmer and MiniCPM5 have format 12. The first part is about all of them, and the sections [large models](#large-models), [DeepSeek V4](#deepseek-v4) and
 [Qwen4](#qwen4) say what is different there.
 
 One file holds everything: weights, tokenizer, chat format, origin and licence, and optionally a table of likely next tokens. It
@@ -74,10 +74,19 @@ that both share. A section for other chats names the texts around the messages o
 beginnings of an answer if the model leaves the choice whether it writes thoughts. DeepSeek needs that. In a chat with Qwen4 the
 beginning of the whole text depends on this choice, too.
 
+Two families write their thoughts as a message of its own. In a chat with gpt-oss every message has a channel, and the answer is in the
+channel `final`. In one with Muse Glimmer every message has a reader: thoughts go `to=self`, the answer goes `to=user`. The engine finds
+out which form it is from the names of the tokens, and gives thoughts and answer to the program as with other models.
+
 The vocabulary of Qwen4 is one of the kind that has no list of merges: always the pair is joined whose result has the lowest number, and
 a word that is a token stays whole. For its tokens this is the same as merges in the order of their numbers, except for 201 tokens that no
 merge reaches. The section has these as whole words. We compared 1.1 million tokens with the original: real texts, every character of
 Unicode and every token.
+
+MiniCPM 5 is again of the kind with merges, but up to three digits belong together there, counted from the left, and a space does not join them. Its original
+gives the first numbers to names such as `<s>`. Here the names come last, so every token has another number than in the original: `from_minicpm` in
+`python/zerodram/text.py` returns the new ones, too. 6,959 texts in many languages, programs, calculations and strings of strange characters, 4.9 million letters, become the same tokens as with
+the published tokenizer.
 
 ## Large models
 
@@ -171,6 +180,31 @@ vectors of 16 bytes. For the same error it takes about a fifth of a bit per weig
 zeros. `src/joint.hpp` has the order. With `FOURS` and `JOINT` together a file can have both kinds of experts: a unit below zero in the head of an
 expert says that its matrix is one of `src/fours.hpp`.
 
+**Format 12** is for Muse Glimmer 1.5, a model without experts, and for MiniCPM5, whose layers have more differences. It has the two numbers of format 10,
+with three more bits, and 32 bytes after the header (`MuseFile` in `src/model.hpp`).
+
+| bit | name | meaning |
+| --- | --- | --- |
+| 5 | `GATED` | the first matrix returns one more number for every number that the heads return. The sigmoid of it says how much of that counts |
+| 6 | `CLOSED` | what the attention and what the hidden units return is brought to one length, `x/sqrt(mean(x²) + least)`, and multiplied with a vector, before it is added to the state. The two vectors come after all others of a layer |
+| 7 | `SIGMOIDS` | every expert has a sigmoid of its own instead of its part of a softmax, see below |
+
+After the header:
+
+| number | meaning |
+| --- | --- |
+| `least` | see `CLOSED` |
+| `cap` | the scores of the words are `cap·tanh(score/cap)`, 0: they stay as they are |
+| `free` | the last one of every so many layers sees the whole text and knows no positions. The window is for all others. 0: the window is as in format 10 |
+| `scale` | see `SIGMOIDS` |
+
+Muse Glimmer brings the vectors of the tokens to one length as well. That needs nothing in the file: their scales do it.
+
+`SIGMOIDS`: the layer adds a number to the sigmoid of every expert, and the largest sums are the experts of a token. They share by the sigmoids alone: each
+gets its part of their sum, times `scale`. The numbers that are added follow the widths of the layer's numbers in a conversation, as float32. One more expert,
+the last one of a layer, takes part for every token with a share of 1. The first layer of MiniCPM5 has no experts but 8,192 hidden units. In the file they are
+sixteen experts with 512 each: the added numbers put these before all others, their sigmoids are equal, and their weights take back the share that this gives them.
+
 `python/zerodram/large.py` writes these files from numpy arrays. It needs the finished integers: choosing them is the work of the
 compressor, see [large.md](large.md).
 
@@ -217,10 +251,12 @@ what the model has computed for a token, and from the token that was chosen afte
 the gates, 256 experts and the one for all tokens. After `HybridFile` follows `ScoutFile` (`src/model.hpp`, 48 bytes): a matrix for the four branches that the model has after its last
 layer, one for the vector of the next token, what the inputs of both are multiplied with and what is then taken away, and the numbers that its 65,536 tokens have in the model.
 
-**The other kind of such a file**, for gpt-oss, is a network that guesses several tokens at once. It begins with `ZDFLARE1`. The first 4,096 bytes are
+**The other kind of such a file** is a network that guesses several tokens at once. It begins with `ZDFLARE1` for gpt-oss, and with `ZDFLARE2` for Muse Glimmer and MiniCPM 5. The first 4,096 bytes are
 `FlareFile` in `src/flare.hpp`: the size of the file, the shape of the network, which layers of the model it uses, how sure its guesses are, the digest of the
 model's file and its own one, and from byte 512 on a CRC-32C of every megabyte of the rest. The weights have 4 bits, in panels of 16 outputs, with a
-factor for every input and a step and a bias for every output. [scout.md](scout.md) says how it works.
+factor for every input and a step and a bias for every output. [scout.md](scout.md) says how it works. A file of the second kind has `FlashFile` behind `FlareFile`, two tables that say how well a token
+follows another one, and a checksum of every two megabytes. The number `next` there says what a place guesses: the token that belongs there (Muse Glimmer), or the one after it (MiniCPM 5), so that the place of the last
+token guesses, too.
 
 ## The eye
 
@@ -234,7 +270,7 @@ normalisation. The columns are sorted by size, since then a panel needs fewer bi
 
 `NAME.sieve` beside the file of a model says which words are likely, [without a look at the whole table](selection.md#likely-words-without-the-whole-table).
 The first 4,096 bytes are `SieveFile` in `src/sieve.hpp`: the magic number `ZDSIEVE1`, the size of the file, the numbers of a state and the words of the model, how many words go on after each look
-and how far below the best sure one they may be, how many groups of 1, 2, 4, 8 and 16 numbers both looks have, which rule these limits belong to, where the parts are, the digest of the model's file, and its own digest. From byte
+and how far below the best sure one they may be, how many groups of 1, 2, 4, 8 and 16 numbers both looks have, which rule these limits belong to, where the parts are, the digest of the model's file, its own digest, and a 1 if it also knows the states of a network that guesses several words. From byte
 512 on it has a CRC-32C of every megabyte of the rest. The rule is 1. In files from before version 4 it is 0, and the engine then takes the limits that a new file has.
 
 A state `x` gives `line = aim x` (16 numbers), and `y = (x - backᵀ line) fit`. Both looks sort `y` with their own `order`. A group of a word stands for one of 16 centres. The estimate of a word after a look is

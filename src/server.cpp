@@ -1163,6 +1163,7 @@ private:
         o.temperature = number(j, "temperature", o.temperature, 0, 2);
         o.top_p = number(j, "top_p", o.top_p, 0, 1);
         o.top_k = int(number(j, "top_k", o.top_k, 0, 1024));
+        o.min_p = number(j, "min_p", o.min_p, 0, 1);
         const int most = scheduler.context();
         o.limit = int(number(j, "max_tokens", number(j, "max_completion_tokens", most, 0, 1e9), 0, 1e9));
         const Json* seed = j.get("seed");
@@ -1192,6 +1193,15 @@ private:
         o.keep = !store || store->type != Json::BOOL || store->yes;
         if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
         o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
+        o.plain.steady = number(j, "steady", 0, 0, 1);
+        if (const Json* v = j.get("avoid"); v && v->type != Json::NONE) {
+            if (v->type != Json::LIST || v->list.size() > 1000) throw Refusal{400, "avoid must be a list of up to 1000 words"};
+            for (const Json& x : v->list) {
+                if (x.type != Json::TEXT || x.text.empty() || x.text.size() > 64) throw Refusal{400, "avoid must be a list of words"};
+                o.plain.words.push_back(x.text);
+            }
+            std::sort(o.plain.words.begin(), o.plain.words.end());
+        }
         const bool stream = yes(j.get("stream")), usage = so && yes(so->get("include_usage")),
                    progress = so && yes(so->get("include_progress")), think = thinks(j);
         bool more = chat && yes(j.get("continue_final_message")); // the last message has no end yet
@@ -1199,6 +1209,7 @@ private:
         if (chat) {
             const std::vector<Message> talk = conversation(host, j);
             more = more && (talk.back().role == "assistant" || !o.limit);
+            if (more) o.plain.past = talk.back().text;
             for (const Message& x : talk)
                 if (x.role != "assistant") o.plain.allow(x.text);
             prompt = settled(host, j, m->text.prompt(talk, think, more, brief(j)));

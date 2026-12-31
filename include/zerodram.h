@@ -100,6 +100,9 @@ int zd_stats(zd_model*, int64_t out[12]);
 int64_t zd_moved(const zd_model*);
 /* So many tokens the neural engine has helped with since then, see ZD_NEURAL. */
 int64_t zd_helped(const zd_model*);
+/* On a Mac: so many bytes of the weights of a model without experts stay in memory, whatever other programs read, until 20 seconds
+   after the last pass. */
+int64_t zd_gripped(const zd_model*);
 
 /* Sessions: the history of one conversation */
 
@@ -111,7 +114,9 @@ int zd_length(const zd_session*);
 /* Bytes of its cache, and how many of them are in the temporary file. */
 int64_t zd_size(const zd_session*);
 int64_t zd_filed(const zd_session*);
-/* Forgets all tokens after the first n. */
+/* Forgets all tokens after the first n. Some models have layers that see only the last tokens, and a long conversation keeps the
+   records of these layers only near its end and near the end of the last text of at least 32 tokens that zd_append has read. If it
+   cannot go on after n tokens, this is an error, and nothing changes. 0 is always possible. */
 int zd_truncate(zd_session*, int n);
 
 /* Quantisation domain of the activations. The two give different results, and both are reproducible.
@@ -153,15 +158,17 @@ int zd_eye(zd_model*, const char* file);
 
 /* A small file beside a large model has a rough copy of its token table. With it zd_select finds the likely words for sampling (exact = 0,
    k <= 64) after a look at a seventh of the table. They have the same scores as without it. The file stays in memory, clean pages that the
-   system does not count for this program. Nobody else uses the model during zd_sieve. */
+   system does not count for this program. If it was made without states of zd_ahead, it is not asked for those. Nobody else uses the model
+   during zd_sieve. */
 int zd_sieve(zd_model*, const char* file);
 /* The same for a model that came without such a file: this is where its own one is or will be. If there is none the model makes it by itself, from the
    states of the first 1024 words that somebody chooses. That takes some seconds in the background, and zd_select uses it from then on. Its memory comes from
-   that of the experts. Nobody else uses the model during zd_study. */
+   that of the experts. With a file of zd_flare half of the states are those of zd_ahead. Nobody else uses the model during zd_study. */
 int zd_study(zd_model*, const char* file);
 /* 1 if such a file is in use, by zd_sieve or zd_study. */
 int zd_quick(zd_model*);
-/* Makes such a file at once, from states of words that the model has written [count, dim], at least 256 of them. */
+/* Makes such a file at once, from states of words that the model has written [count, dim], at least 256 of them. With a file of zd_flare about half of
+   them should be those of zd_ahead: they are large in other places, and what is made here serves both. */
 int zd_sift(zd_model*, const char* file, const float* states, int64_t count);
 
 /* A small file beside a model of kind 2 that guesses several tokens at once, from what the model has thought of those before them. It
@@ -172,6 +179,10 @@ int zd_flare(zd_model*, const char* file);
 /* What it says about the `count` tokens after this one, which follows the history of the session but is not appended: hidden [count][dim],
    for zd_select. The session does not change, and the branches of zd_run_tree stay. The file has a limit for count, often 3. */
 int zd_ahead(zd_session*, int64_t token, int count, float* hidden);
+
+/* Some files also say how well a token follows another one. For such a file: the k best tokens of a place, with their scores from
+   zd_select, get the scores and the order that they have after the token `last`, which is the one before it. hidden [dim]: its state. */
+int zd_follow(zd_model*, const float* hidden, int64_t last, int k, uint32_t* token, float* score);
 
 /* Shows a picture to a model with an eye: rgb [height][width][3]. Its parts take the places of tokens in a conversation, size[0] rows
    with size[1] of them each: as many as its details need, 256 or more if it is not small, and `most` of them at most. most = 0: 1024.
@@ -209,8 +220,9 @@ int zd_keep(zd_session*, const int32_t* lane, int count);
 /* The next token */
 
 /* The k best tokens of every state, equal to a full evaluation of all scores followed by a sort, lower numbers first if
-   scores are equal. exact 0: scores from the integer pass, for sampling. They are reproducible and about 1e-3 from the
-   full evaluation. */
+   scores are equal. exact ZD_QUICK: scores from the integer pass, for sampling. They are reproducible and about 1e-3 from
+   the full evaluation. ZD_AHEAD: the same, for states of zd_ahead. */
+enum { ZD_QUICK = 0, ZD_EXACT = 1, ZD_AHEAD = 2 };
 int zd_select(zd_model*, const float* hidden, int rows, int k, int exact, uint32_t* ids, float* scores);
 
 /* The full evaluation: the scores of all tokens for every state, [rows][vocabulary]. */
@@ -275,6 +287,8 @@ void zd_others(const int64_t* numbers);
 /* For tests: as if the process had used so many joules more, and as if the hottest place in the chip had this temperature.
    0: what its sensors say. Less: as if there were none. */
 void zd_warm(double joules, float degrees);
+/* For tests: conversations keep only so many positions more than the windows of layers need, and what they give back is overwritten. */
+void zd_lose(int positions);
 /* For tests: a strip of k weights as GGUF files of this type have it, k a multiple of 32 or 256. rows 0: the weights [k]. Up to 4: the products with
    so many rows of inputs [rows, k], as the engine calculates them, whose numbers are rounded first. Returns the size of the strip in bytes,
    0 if the type is not known. out may be NULL. */

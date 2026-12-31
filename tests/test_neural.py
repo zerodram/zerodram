@@ -30,7 +30,10 @@ LARGE = dict(
     experts=dict(experts=64, top=8, kv=2, heads=4, dim=256, two=False),
     small=dict(head=64, heads=6, kv=3, experts=96, top=2, share=.35),
     numbers=dict(head=64, heads=8, ways=FORMS, layers=4),
-    near=dict(ways=synthetic.RAW, window=40))
+    near=dict(ways=synthetic.RAW, window=40),
+    common=dict(experts=64, top=8, kv=2, heads=4, dim=256, ways=synthetic.RAW | synthetic.GATED | synthetic.SIGMOIDS, muse=dict(scale=3.66)),
+    closed=dict(experts=0, heads=16, hidden=256, layers=4, ways=synthetic.GATED | synthetic.CLOSED, window=300, muse=dict(least=1e-8, cap=20., free=4)),
+    vast=dict(experts=0, dim=64, heads=2, kv=1, hidden=19968, two=False, ways=synthetic.GATED | synthetic.CLOSED, window=300, muse=dict(least=1e-8, cap=20., free=4)))
 DEEP = dict(
     older=dict(choice=100),
     first=dict(dim=192, hidden=96, heads=16, query=96, rank=64, experts=64, ratios=(4, 128, 0), hashed=1, choice=700))

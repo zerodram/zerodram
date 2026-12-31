@@ -1,8 +1,10 @@
 """The small file that guesses several words at once for a model of kind 'large' (src/flare.hpp)."""
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -14,6 +16,7 @@ import zerodram as zd
 from test_deep import text
 from test_engine import VOCAB, largest_error, same, tokens
 from test_program import PROGRAM, TEXT
+from test_sieve import make
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'large'))
 import flare  # noqa: E402
@@ -169,6 +172,54 @@ class Flare(unittest.TestCase):
                         right[i % 2] += got['drafted_right']
             self.assertGreater(min(tried), 5)
         self.assertEqual(right[1], tried[1])
+
+    def test_choice(self):
+        """Its states are large in other places than those of the model, so the rough copy of the table (src/sieve.hpp) needs some of them, too. A copy
+        that was made without them is not asked for its words."""
+        a, b, _ = self.pair('choice', seed=4, places=6)
+        c, d = (Path(self.folder.name) / f'choice{x}.sieve' for x in ('', 2))
+        ids = tokens(4, 900)
+        ahead = lambda path: int(np.fromfile(path, '<i4', offset=264, count=1)[0])
+        with zd.Model(a, 2) as m:
+            own, net = [], []
+            m.flare(b)
+            for start in 0, 300, 600:
+                with m.session(400) as s:
+                    for i in range(start, start + 290, 10):
+                        own.append(zd.run([(s, ids[i:i + 10])])[0])
+                        net.append(s.ahead(ids[i + 10], 5))
+            own, net = np.concatenate(own), np.concatenate(net)
+            choose = lambda m, k: [m.select(net[i:i + 15], 64, False, ahead=k) for i in range(0, 435, 15)]
+            want = choose(m, True)
+        with zd.Model(a, 2) as m:  # without the network
+            make(c, a, m, own[:400], 28, 14, most=(100, 64))
+            m.flare(b)
+            m.sieve(c)
+            self.assertEqual(ahead(c), 0)
+            right = [[same(x[0], y[0]) and same(x[1], y[1]) for x, y in zip(choose(m, k), want)] for k in (True, False)]
+            self.assertTrue(all(right[0]))
+            self.assertFalse(all(right[1]))  # what the copy says of them. It is a very small one
+        for before in False, True:  # the engine makes its own one, also in the place of one that does not know such states
+            if not before:
+                d.unlink(missing_ok=True)
+            else:
+                shutil.copy(c, d)
+            with self.subTest(before=before), zd.Model(a, 2) as m:
+                m.flare(b)
+                m.study(d)
+                self.assertFalse(m.stats()['quick'])
+                end, i = time.time() + 20, 0
+                while not m.stats()['quick'] and time.time() < end:
+                    m.select(own[i % 800:i % 800 + 7], 40, False)
+                    m.select(net[i % 400:i % 400 + 5], 40, False, ahead=True)
+                    i += 7
+                self.assertEqual((m.stats()['quick'], ahead(d)), (1, 1))
+                found = [np.isin(p, q).mean() for x, y in zip(want, choose(m, True)) for p, q in zip(x[0], y[0])]
+                self.assertGreater(np.mean(found), .98)
+            with zd.Model(a, 2) as m:  # the next time it is there
+                m.flare(b)
+                m.study(d)
+                self.assertTrue(m.stats()['quick'])
 
     def test_little_memory(self):
         """It is left out if many experts have to come from the disk, since every guess needs others."""

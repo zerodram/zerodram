@@ -200,7 +200,7 @@ std::vector<float> largest(const std::vector<float>& x, size_t count, size_t D, 
 }
 } // namespace
 
-std::vector<uint8_t> zd::sift(const Rows& t, const float* states, int count, int threads, const std::atomic<bool>& stop) {
+std::vector<uint8_t> zd::sift(const Rows& t, const float* states, int count, bool ahead, int threads, const std::atomic<bool>& stop) {
     const size_t D = size_t(t.dim), V = size_t(t.words), T = size_t(t.there), N = size_t(count);
     need(D % 32 == 0 && D <= 8192 && V % R == 0 && T >= 64 && T <= V && N >= 256, "this token table cannot have a rough copy");
     try {
@@ -304,6 +304,7 @@ std::vector<uint8_t> zd::sift(const Rows& t, const float* states, int count, int
         h.words = int32_t(V);
         h.lines = int32_t(LINES);
         h.rule = 1;
+        h.ahead = ahead;
         int64_t at = SieveFile::HEAD;
         const auto lay = [&](size_t bytes, int64_t unit = SPACE) {
             const int64_t from = (at + unit - 1) / unit * unit;
@@ -454,16 +455,18 @@ void write(const std::string& path, const std::vector<uint8_t>& image) {
 }
 } // namespace
 
-Apprentice::Apprentice(zd_model& model, std::string path) : m(model), file(std::move(path)) {}
+Apprentice::Apprentice(zd_model& model, std::string path) : file(std::move(path)), m(model), both(model.flare != nullptr) {}
 
 Apprentice::~Apprentice() {
     stop = true;
     if (worker.joinable()) worker.join();
 }
 
-bool Apprentice::add(const float* x, int n) {
+bool Apprentice::add(const float* x, int n, bool ahead) {
     if (count == STATES) return over;
-    const size_t D = size_t(m.h.dim), old = seen.size(), more = size_t(std::min(n, STATES - count));
+    int& own = kind[ahead];
+    const size_t D = size_t(m.h.dim), old = seen.size(), more = size_t(std::min(n, (both ? STATES / 2 : STATES) - own));
+    own += int(more);
     seen.resize(old + more * D);
     for (size_t i = 0; i < more * D; i += 4) save(reinterpret_cast<float16_t*>(&seen[old + i]), vld1q_f32(x + i));
     count += int(more);
@@ -491,7 +494,7 @@ void Apprentice::work() {
         for (size_t i = 0; i < x.size(); i += 4) vst1q_f32(&x[i], load(reinterpret_cast<const float16_t*>(&seen[i])));
         seen = std::vector<uint16_t>();
         {
-            const std::vector<uint8_t> image = sift(rows(m), x.data(), STATES, 2, stop);
+            const std::vector<uint8_t> image = sift(rows(m), x.data(), STATES, both, 2, stop);
             if (image.empty()) return;
             write(file, image);
         }
@@ -506,7 +509,7 @@ void Apprentice::work() {
 extern "C" int zd_sift(zd_model* m, const char* file, const float* states, int64_t count) {
     try {
         need(m && file && states && count >= 256 && count <= 1 << 20 && !m->guide && !m->card && m->compact, "invalid arguments");
-        write(file, sift(rows(*m), states, int(count), std::max(1, m->threads), std::atomic<bool>{false}));
+        write(file, sift(rows(*m), states, int(count), m->flare != nullptr, std::max(1, m->threads), std::atomic<bool>{false}));
         return 0;
     } catch (const std::exception& e) {
         report(e.what());

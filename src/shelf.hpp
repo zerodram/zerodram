@@ -46,13 +46,15 @@ private:
     struct Text {
         std::string path;
         std::vector<int32_t> token;
-        std::vector<int> place; // of the states. None: everywhere
+        std::vector<int> place; // of the states. None: everywhere. Without states: from the first one on
         std::string who;        // see head()
     };
 
     void drop(const std::string& path);
+    int until(const Text&, int same) const; // the longest beginning of its first `same` tokens after which a conversation can go on
     size_t state() const;  // bytes of one
     size_t record() const; // bytes for 32 tokens
+    size_t upto(size_t records, size_t less) const;
 
     zd_model& m;
     std::string folder;

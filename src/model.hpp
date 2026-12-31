@@ -5,6 +5,7 @@
 #include "errands.hpp"
 #include "feed.hpp"
 #include "foresight.hpp"
+#include "grip.hpp"
 #include "math.hpp"
 #include "pool.hpp"
 #include "power.hpp"
@@ -56,7 +57,7 @@ struct Header {
     int32_t zero;
     int32_t guess;      // table of likely next tokens, the last item, in units of 4096 bytes. 0: there is none
     uint8_t digest[32]; // checksum of the file with these bytes set to zero, see Seal. Kind 2: of its part up to `far`
-    // Kind 2, version 6, 7 or 10.
+    // Kind 2, version 6, 7, 10 or 12.
     int64_t head;         // dimensions of an attention head, 64 or 128
     int64_t experts, top; // of a layer, and how many of them a token uses. 0: ordinary layers
     int64_t far;          // from here on: what never needs to be in memory, the first token table and the experts
@@ -64,8 +65,8 @@ struct Header {
     int64_t seat;         // place of every token in it
     int64_t expert;       // [layers][experts] ExpertFile
     float share;          // an expert with a smaller share in the result for a token is left out. Below 1/top
-    // Version 10: how the layers differ from the others of kind 2, see Ways. window: the first layer and every second one after
-    // it see only so many of the last tokens. 0: all layers see all of them.
+    // Versions 10 and 12: how the layers differ from the others of kind 2, see Ways. window: the first layer and every second one
+    // after it see only so many of the last tokens. 0: all layers see all of them. Version 12: see MuseFile.
     uint16_t ways, window;
 };
 
@@ -75,6 +76,12 @@ enum Ways : uint16_t {
     FOURS = 4,   // the weights of the experts are those of fours.hpp, with JOINT only some of them, see ExpertHead
     SINKS = 8,   // the attention of every head also sees a vector of zeros that has a score of its own
     JOINT = 16,  // the blocks of the experts are those of joint.hpp
+    GATED = 32,  // version 12: the first matrix has one more output for every number that the heads return, and its sigmoid says how much of it counts
+    CLOSED = 64, // version 12: what the attention returns, and what the hidden units do, is normalised before the state gets it
+    // Version 12: the share of an expert is the sigmoid of its score, divided by the sum of those that are taken and multiplied with
+    // MuseFile::scale. A number for every expert is added to its sigmoid before the best ones are taken; these follow the widths of the
+    // layer, in FP32. And one more expert, the last one of a layer, is used by every token with a share of 1.
+    SIGMOIDS = 128,
     FOREIGN = 256, // never in a file: the weights are those of another program, see guest.hpp
 };
 constexpr float STEEP = 1.702f, BOUND = 7;
@@ -85,6 +92,15 @@ struct LayerFile {
     int64_t cache;              // kind 1: widths, [kv heads][keys, values][16]
     float q, k, v, so, g, u, d; // kind 0: scales of the products
     int32_t pad;
+};
+
+// Files of kind 2 and version 12: what follows the header. Muse Glimmer and MiniCPM5 need it.
+struct MuseFile {
+    float least;  // what eps is, for the normalisations of CLOSED
+    float cap;    // the score s of a word becomes cap*tanh(s/cap). 0: it stays
+    int32_t free; // the last one of every so many layers sees the whole text and no positions, and `window` is that of the others. 0: see `window`
+    float scale;  // the sum of the shares, see SIGMOIDS
+    int32_t rest[4];
 };
 
 // Files of kind 3: what follows the header.
@@ -221,7 +237,7 @@ struct CopyFile {
 
     bool good() const { return !std::memcmp(magic, "ZDLIGHT1", 8) && bytes > 0; }
 };
-static_assert(sizeof(Header) == 320 && sizeof(LayerFile) == 112 && sizeof(Side) == 128 && sizeof(Names) == 256 &&
+static_assert(sizeof(Header) == 320 && sizeof(LayerFile) == 112 && sizeof(Side) == 128 && sizeof(Names) == 256 && sizeof(MuseFile) == 32 &&
               sizeof(ExpertFile) == 16 && sizeof(ExpertHead) == 16 && sizeof(DeepFile) == 88 &&
               sizeof(DeepLayerFile) == 224 && sizeof(HybridFile) == 168 && sizeof(ScoutFile) == 48 && sizeof(HybridLayerFile) == 136);
 class Spill;
@@ -283,6 +299,8 @@ struct Layer {
     const float16_t *h1, *z1, *h2, *z2, *ao, *zo, *zd;
     float q, k, v, so, g, u, d;
     const float16_t *nq = nullptr, *nk = nullptr, *sink = nullptr; // sink: see SINKS, one for every head
+    const float16_t *c1 = nullptr, *c2 = nullptr;                  // what the results are multiplied with, see CLOSED
+    const float* bias = nullptr;                                   // see SIGMOIDS
 };
 
 // A layer of DeepSeek V4. The state of a token has four branches, and a small function of the whole state says how they
@@ -444,10 +462,11 @@ struct zd_model {
     std::vector<uint8_t> gone; // those that are not on this computer and are not asked, see ZD_LOCAL. Empty: there are none
 
     const uint8_t* without(int64_t layer) const {
-        return gone.empty() ? nullptr : gone.data() + layer * (h.experts + (h.kind >= 3));
+        return gone.empty() ? nullptr : gone.data() + layer * (h.experts + shared);
     }
 
     std::vector<zd::Layer> l;
+    zd::MuseFile muse{};            // files of version 12
     zd::DeepFile d{};               // files of kind 3, with their layers
     std::vector<zd::DeepLayer> deep;
     zd::HybridFile hy{};            // files of kind 4
@@ -466,7 +485,7 @@ struct zd_model {
     size_t state() const; // numbers of what guesses start from: the four branches, or the states after some layers, see flare.hpp
     // Tokens have numbers below this one.
     int64_t words() const { return guide ? guide->h.vocab : h.vocab; }
-    int shared = 0;                 // kinds 3 and 4: experts that every token uses, after the others of a layer
+    int shared = 0;                 // kinds 3 and 4, and SIGMOIDS: experts that every token uses, after the others of a layer
     std::unique_ptr<zd::HistoryShape> shape; // of their conversations
     zd::Matrix table{};
     zd::Index where;
@@ -524,18 +543,26 @@ struct zd_model {
     zd::Map ways;
     zd::Foresight foresight; // how good these forecasts are
     size_t resident = 0;
-    // The cache of 32 positions. Compact files: bytes of all layers, places of the layers. Both kinds: most bytes and
-    // usual bytes of a layer.
-    size_t segment = 0;
-    std::vector<size_t> place;
+    // The cache of 32 positions. Compact files: bytes of all layers, places and bytes of the layers. Those that see all tokens
+    // come first, and take the first `lasting` bytes: the others need only the last positions, see zd_session::trim(). Both
+    // kinds: most bytes and usual bytes of a layer.
+    size_t segment = 0, lasting = 0;
+    std::vector<size_t> place, widths;
     size_t most = 0, usual = 0;
 
-    size_t width(int layer) const { return place[size_t(layer) + 1] - place[size_t(layer)]; }
+    void arrange(); // from the widths
+    size_t width(int layer) const { return widths[size_t(layer)]; }
+    // So many bytes does a conversation of so many tokens have in memory, if it is not in a file.
+    size_t kept(size_t tokens) const;
 
     // So many of the last tokens can a layer see. 0: all of them.
-    int sight(int layer) const { return layer % 2 ? 0 : h.window; }
+    int sight(int layer) const { return (muse.free ? !placed(layer) : layer % 2) ? 0 : h.window; }
+
+    // Do the queries and keys of a layer know where they are in the text?
+    bool placed(int layer) const { return !muse.free || (layer + 1) % muse.free; }
 
     std::unique_ptr<zd::Feed> feed;   // with a memory limit
+    std::unique_ptr<zd::Grip> grip;   // without one, and without experts
     std::unique_ptr<zd::Spill> spill; // with conversations in files
     std::unique_ptr<zd::Card> card;   // on a GPU
     std::mutex pass;                  // with one of them, or experts, a single pass runs at a time
@@ -630,15 +657,20 @@ class Lease {
     zd_model* m;
     std::unique_lock<std::mutex> turn, own;
     std::unique_ptr<Scratch> s;
+    Grip* const grip[2]; // of the model and of its scout
 
 public:
-    explicit Lease(zd_model* model) : m(model->guide ? model->guide : model) {
+    explicit Lease(zd_model* model) : m(model->guide ? model->guide : model), grip{m->grip.get(), model == m ? nullptr : model->grip.get()} {
         if (m->feed || m->spill || m->store || m->card) take();
         if (model != m) own = std::unique_lock<std::mutex>(model->pass);
         fetch();
+        for (Grip* g : grip) if (g) g->enter();
     }
 
-    ~Lease() { bring(); }
+    ~Lease() {
+        for (Grip* g : grip) if (g) g->leave();
+        bring();
+    }
 
     Lease(const Lease&) = delete;
     Lease& operator=(const Lease&) = delete;

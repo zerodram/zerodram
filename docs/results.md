@@ -418,6 +418,40 @@ How far it is from the exact file, in 3,850 words that the exact file has writte
 
 Raw results: [gptoss-fast-v3.8.2.txt](../results/raw/gptoss-fast-v3.8.2.txt). Those of the first version: [gptoss-code-v3.8.1.txt](../results/raw/gptoss-code-v3.8.1.txt), [gptoss-fast-v3.8.1.txt](../results/raw/gptoss-fast-v3.8.1.txt).
 
+## MiniCPM5 and Muse Glimmer 1.5
+
+New in version 4.1. **MiniCPM5-15B-A2.5B** by OpenBMB has 15.0 billion weights in 28 layers with 160 experts each, of which a token asks 16, and one that every token uses: 2.5 billion weights for a token. **Muse Glimmer 1.5 30B** by Meta has 27.9 billion weights
+in 52 layers without experts, so every token needs all of them. The files have 7.2 GB in place of 30.0, and 8.7 GB in place of 59.6 (there with the part for pictures, which ours leaves out).
+
+The original and the compressed file read the same texts, which no decision has used:
+
+| texts | MiniCPM5, divergence | Muse Glimmer 1.5, divergence |
+| --- | --- | --- |
+| mathematics | 0.007 | |
+| programs | 0.010 | 0.040 |
+| work with tools | 0.035 | 0.053 |
+| talk, for Muse its own answers | 0.057 | 0.22 |
+| Italian | 0.068 | 0.32 |
+| facts about the world | | 0.42 |
+| web | 0.085 | 0.43 |
+| all | 0.041 | 0.208 |
+| same best token | 93.6% | 84.1% |
+
+The 40 small tasks and the 40 calculations that [Qwen4](#qwen4-35b) got, at once, without thoughts, at a temperature of 0.6, on a computer with an x86-64 processor:
+
+| | programs, three rounds | calculations, one round |
+| --- | --- | --- |
+| MiniCPM5, `minicpm5-15b.zdram`, 7.2 GB | {{}} of 120 | {{}} of 40 |
+| Muse Glimmer 1.5, `muse-glimmer-30b.zdram`, 8.7 GB | {{}} of 120 | {{}} of 40 |
+
+In the first round both had 38 of 40. A GGUF file of MiniCPM5 with 9.1 GB (Q4_K_M) had 39 in llama.cpp.
+
+On the MacBook Air a server that stays open answers the eight questions of `bench/open.py`, up to 150 tokens each, with automatic power and 8 seconds between them ([mac-new-v4.1.0.jsonl](../results/raw/mac-new-v4.1.0.jsonl)):
+
+| model | limit | tokens per second | first token, s | memory | tokens per pass | read per token, MB |
+| --- | --- | --- | --- | --- | --- | --- |
+| {{}} | | | | | | |
+
 ## Large models
 
 Qwen3-30B-A3B-Instruct-2507 by Alibaba: 30.5 billion parameters, 48 layers with 128 experts each, of which a token asks 8. The original

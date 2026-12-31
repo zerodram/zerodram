@@ -296,10 +296,10 @@ def compare(p, q):
     return (np.exp(p) * (p - q)).sum(1), p.argmax(1) == q.argmax(1)
 
 
-def check(w, path, texts, names):
+def check(w, path, texts, names, kind=Original):
     """Texts are rows of tokens."""
     import zerodram as zd
-    start, o = time.time(), Original(w)
+    start, o = time.time(), kind(w)
     want = o.run(texts)
     log(f'the original: {time.time() - start:.0f} s')
     with zd.Model(str(path)) as m:

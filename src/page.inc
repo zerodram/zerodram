@@ -121,6 +121,7 @@ button.file:hover { border-color: var(--dim); }
 .problem { color: var(--bad); font-size: 14px; margin: 6px 0; }
 .wait { display: grid; gap: 7px; max-width: 320px; padding: 10px 0; }
 .track { height: 4px; border-radius: 2px; background: var(--cell); overflow: hidden; }
+.chapters { display: flex; gap: 3px; } .chapters .track { flex: 1; } .wait.wide { max-width: none; }
 .track i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 .track.busy i { width: 34%; animation: slide 1.3s ease-in-out infinite alternate; }
 /* the logo at work: its cells shrink to dots, make a quarter turn and open again */
@@ -500,7 +501,7 @@ const WORDS = {
     rate: 'Tokens per second', precise: 'more precise', fast: 'faster', trade: 'Precision or speed', tradehint: 'Faster: it mostly uses the group of experts that is in memory already and waits less for the disk. Answers can change a bit.', kept: 'Chats in memory', filed: 'Chats on the disk, encrypted', returned: 'Left to other programs', besides: 'Free memory used besides', hits: 'Found in memory',
     read: 'Read from the disk', guesses: 'Right guesses', context: 'Longest conversation', kernels: 'Kernels', licence: 'Licence', origin: 'Original', threads: 'Threads', others: 'For other programs', othershint: 'Programs that know the interface of OpenAI can use the open model at this address.',
     fixed: 'Other computers can reach this server, so its settings are fixed.', busy: 'Possible when no answer is being written.', offline: 'The server does not answer.', system: 'Instruction for the model',
-    temperature: 'Temperature', nucleus: 'Top p', candidates: 'Top k', length: 'Longest answer, in tokens', endless: 'no limit', emoji: 'Emojis in the answers', seed: 'Seed (empty: random)', save: 'Save', key: 'Key of this server', keyhint: 'This server asks for a key.',
+    temperature: 'Temperature', nucleus: 'Top p', candidates: 'Top k', length: 'Longest answer, in tokens', endless: 'no limit', manner: 'Natural writing', mannerhint: 'Flowing sentences instead of lists, no empty phrases', emoji: 'Emojis in the answers', seed: 'Seed (empty: random)', save: 'Save', key: 'Key of this server', keyhint: 'This server asks for a key.',
     sure: 'Delete all chats on this computer?', billion: '{0} billion', ofweights: '{0} weights', million: '{0} million',
 
     space: 'Room of the chat', free: 'Free', rules: 'Instructions', brief: 'Summary', papers: 'Files', yours: 'Your messages', theirs: 'Answers', press: 'Compress now', pressing: 'Compressing the old messages', wordsof: '{0} words',
@@ -577,7 +578,7 @@ const WORDS = {
     desk: 'As on a computer', pad: 'As on a tablet', phone: 'As on a telephone', screens: 'Size of the page', source: 'Its text', enlarge: 'Large', webpage: 'Web page', building: 'Writing the page · {0} letters', unfetched: 'Drawings stand in for what comes from {0}.', fetchall: 'Load it from the internet', fetched: 'With what comes from {0}.', nofetch: 'Without it',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
     programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most 10 seconds.',
-    saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
+    saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', plan: 'Making a plan', chapter: 'Chapters done: {0} of {1}. Writing: {2}', together: 'Chapters done: {0} of {1}. Writing at the same time: {2}', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
   it: {
     coder: 'ZeroDRAM Code', coding: 'Ottimizzato solo per il codice: per le altre domande è meglio una chat normale', codeonly: 'Solo codice',
@@ -607,7 +608,7 @@ const WORDS = {
     rate: 'Token al secondo', precise: 'più preciso', fast: 'più veloce', trade: 'Precisione o velocità', tradehint: 'Più veloce: usa soprattutto il gruppo di esperti già in memoria e aspetta meno il disco. Le risposte possono cambiare un po’.', kept: 'Chat in memoria', filed: 'Chat sul disco, cifrate', returned: 'Lasciata agli altri programmi', besides: 'Memoria libera usata in più', hits: 'Trovati in memoria',
     read: 'Letti dal disco', guesses: 'Previsioni giuste', context: 'Conversazione più lunga', kernels: 'Istruzioni', licence: 'Licenza', origin: 'Originale', threads: 'Thread', others: 'Per altri programmi', othershint: 'I programmi che conoscono l\'interfaccia di OpenAI possono usare il modello aperto a questo indirizzo.',
     fixed: 'Altri computer possono raggiungere questo server, quindi le sue impostazioni sono bloccate.', busy: 'Possibile quando nessuna risposta è in corso.', offline: 'Il server non risponde.', system: 'Istruzioni per il modello',
-    temperature: 'Temperatura', nucleus: 'Top p', candidates: 'Top k', length: 'Risposta più lunga, in token', endless: 'senza limite', emoji: 'Emoji nelle risposte', seed: 'Seme (vuoto: casuale)', save: 'Salva', key: 'Chiave di questo server', keyhint: 'Questo server chiede una chiave.',
+    temperature: 'Temperatura', nucleus: 'Top p', candidates: 'Top k', length: 'Risposta più lunga, in token', endless: 'senza limite', manner: 'Scrittura naturale', mannerhint: 'Frasi distese al posto degli elenchi, niente formule vuote', emoji: 'Emoji nelle risposte', seed: 'Seme (vuoto: casuale)', save: 'Salva', key: 'Chiave di questo server', keyhint: 'Questo server chiede una chiave.',
     sure: 'Eliminare tutte le chat su questo computer?', billion: '{0} miliardi', ofweights: '{0} di pesi', million: '{0} milioni',
 
     space: 'Spazio della chat', free: 'Libero', rules: 'Istruzioni', brief: 'Riassunto', papers: 'File', yours: 'I tuoi messaggi', theirs: 'Risposte', press: 'Comprimi adesso', pressing: 'Comprimo i messaggi vecchi', wordsof: '{0} parole',
@@ -684,7 +685,7 @@ const WORDS = {
     desk: 'Come su un computer', pad: 'Come su un tablet', phone: 'Come su un telefono', screens: 'Misura della pagina', source: 'Il codice', enlarge: 'In grande', webpage: 'Pagina web', building: 'Scrive la pagina · {0} caratteri', unfetched: 'Quello che arriva da {0} è sostituito da disegni.', fetchall: 'Caricalo da Internet', fetched: 'Con le parti prese da {0}.', nofetch: 'Senza',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
     programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo 10 secondi.',
-    saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
+    saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', plan: 'Preparo la scaletta', chapter: 'Capitoli pronti: {0} di {1}. Scrivo: {2}', together: 'Capitoli pronti: {0} di {1}. Scrivo insieme: {2}', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
 };
 const LANG = navigator.language.slice(0, 2) in WORDS ? navigator.language.slice(0, 2) : 'en';
@@ -1754,7 +1755,7 @@ async function recall(old, question, most, given) { // the passages of them that
 
 // -------------------------------------------------------------------------------------------------------------- server
 let key = sessionStorage.getItem('key') || '', engine = null;
-const settings = {system: '', press: .7, temperature: .6, top_p: .95, top_k: 40, max_tokens: 0, seed: '', think: false, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', photo: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
+const settings = {system: '', manner: true, press: .7, temperature: .6, top_p: .95, top_k: 40, min_p: .1, max_tokens: 0, seed: '', think: false, deep: false, emoji: false, shelf: true, web: false, screen: 'desk', count: 1, look: '', hue: 'green', size: 'normal', face: 'serif', column: 'normal', name: '', photo: '', job: '', about: '', traits: [], personal: true, side: true, panel: false, // the two panels
   ...JSON.parse(localStorage.getItem('settings') || '{}')};
 if (!(settings.since >= 4.02)) Object.assign(settings, {since: 4.02, max_tokens: 0}); // a limit of older versions, which nobody remembers. Whoever wants one sets it anew
 Object.assign(settings, {think: false, deep: false}); // nobody turns thoughts on: models went round in them. Those that always think do so briefly
@@ -1954,7 +1955,7 @@ const FRAME = 5; // the marks around a message
 const weight = o => tokens(filed(o)) + tokens(o.text) + (o.order ? tokens(o.order) : 0) + FRAME;
 const total = (x, up) => {
   const {brief, way} = rest(x, up);
-  return way.reduce((n, o) => n + weight(o), tokens(personal()) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
+  return way.reduce((n, o) => n + weight(o), tokens(guidance(x, up)) + (brief ? tokens(brief.text) + tokens(BEFORE) + 3 * FRAME : 0));
 };
 const PASSAGES = 2000; // so many tokens go with a question, of what has not been read of the files,
 const LITTLE = 2500; // or all of them if they have only so many
@@ -2007,8 +2008,13 @@ const question = (x, up, text, own, parts) => {
     const {web, ...rest} = asked(x, up, text, own, parts);
     return {...rest, ...(web && /https?:\/\/|\b(?:cerca\w*|ricerc\w*|internet|online|informati|aggiornat\w*|search|look (?:it )?up|research|latest)\b/i.test(text.replace(/\bsit[oi] internet\b/gi, '')) && {web}), site: true, order: [(paged ? KITTED.test(before) : !toolish(text)) ? PAGE : TOOL, paged && REPAGE].filter(Boolean).join('\n\n')};
   }
-  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en'), again); // wants: a table that the program itself makes
-  return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
+  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, long = engine?.model && !must && !wants && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), order = noted(x, up, own, make, code, wants, reads && tongue(text, 'en'), again); // wants: a table that the program itself makes
+  return {...asked(x, up, text, own, parts), ...(make && {make}), ...(code && {code}), ...((must || wants) && {must: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
+};
+const extended = (x, up, text, make, again) => { // see volume(). A long document that shall be different stays one
+  if (make ? !/docx|pdf|md/.test(make) : !WRITTEN.test(text) || HOW.test(text) || /\?\s*$/.test(text) && !BEGS.test(text)) return null;
+  const all = volume(text), had = again && path(x, up).findLast(o => o.role === 'assistant')?.text.split(/\s+/).length || 0;
+  return had > 1500 || all && again ? {words: Math.max(all?.words || 0, Math.round(had * (LONGER.test(text) ? 1.6 : TERSE.test(text) ? .6 : 1))), chapters: 0, ...all, again: true} : all;
 };
 const asked = (x, up, text, own, parts) => ({text, ...(own.length && {files: own}), ...(parts?.length && {parts}), ...((own.length || rest(x, up).brief || books(x, up).length) && {seek: true}), ...(settings.web && text && !engine?.fixed && {web: true})}); // a message of the user
 const old = (x, up) => { // the messages that the model does not see any more, and which passages of them it has got back
@@ -2272,8 +2278,15 @@ function equation(list) {
 const elements = text => blocks(text.split('\n')).map(([source, make]) => Object.assign(make(), {source}));
 const cellsof = table => [...table.rows].map(r => [...r.cells]);
 const worded = x => [...x.childNodes].map(c => c.nodeType === 3 ? c.data : c.localName === 'br' ? '\n' : worded(c)).join('');
+const COMMON = Object.fromEntries(Object.entries({
+  en: 'the and of to is that with for you are a in it this what how why which who when where can does i my write make give tell hello',
+  it: 'il che di è per una sono con non la un lo i gli del della dei nel da si mi ho hai come cosa cos perché quale quali quanto quanti chi quando dove ciao scrivi fammi dammi spiegami spiega crea puoi',
+  fr: 'le et est les des que pour une dans vous la un du au je ce pas sur comment quoi quel quelle qui quand où pourquoi bonjour écris fais donne explique peux',
+  de: 'der und die das ist nicht mit ein zu sie eine im den dem auf für ich wie was warum welche wer wann wo hallo schreibe mach gib erkläre kannst',
+  es: 'el que los es por una con para las más la un lo del en se mi cómo qué cuál cuáles quién cuándo dónde hola escribe haz hazme dame explica explícame puedes',
+  pt: 'o que não uma os é com para mais são a um do da no na em se como qual quais quem quando onde olá escreva faça dê explique pode você'}).map(([k, v]) => [k, new Set(v.split(' '))]));
 const tongue = (text, other = LANG) => { // the language of a text
-  const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.split(' ').includes(w)).length, k]).sort((a, b) => b[0] - a[0]);
+  const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.has(w)).length, k]).sort((a, b) => b[0] - a[0] || (b[1] === other) - (a[1] === other));
   return often[0][0] ? often[0][1] : other;
 };
 const COUNTRIES = {en: 'US', it: 'IT', fr: 'FR', de: 'DE', es: 'ES', pt: 'BR'}, LANGUAGES = {en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', pt: 'Portuguese'};
@@ -2874,14 +2887,31 @@ function wished(text) {
     if (ORDER.test(clause) && clause.length - clause.search(ORDER) < 90 && !(/\b(?:il|lo|la|l['’]|i|gli|le|the)\s*$/i.test(lead) && clause.length - clause.search(ORDER) > 28)) return kind;
     if (!clause.trim() && !after.trim() || noun && !clause.replace(/\W/g, '')) return kind; // nothing but its name
   }
-  return WRITING.test(text) && (!/\?\s*$/.test(text) || BEGS.test(text)) ? 'docx' : null; // a document of whatever kind
+  return (WRITING.test(text) || AUTHORS.test(text)) && (!/\?\s*$/.test(text) || BEGS.test(text)) ? 'docx' : null; // a document of whatever kind, a book
 }
+const COMPOSE = '(?:fa(?:i|mmi|cci|rmi|r|re)|cre\\w*|scriv\\w*|prepar\\w*|gener\\w*|produ[cr]\\w*|elabor\\w*|redig\\w*|compon\\w*|realizz\\w*|make|write|create|prepare|generate|produce|draft|compose|erstell\\w*|schreib\\w*|écri\\w*|rédig\\w*|escrib\\w*|escrev\\w*)';
 const WRITING = new RegExp(`(?:^|[^\\p{L}])(?:fa(?:i|mmi|cci|r|re|rmi|rci|temi)?|cre\\w*|scriv\\w*|prepar\\w*|gener\\w*|produ[cr]\\w*|elabor\\w*|redig\\w*|compon\\w*|realizz\\w*|stil[ai]\\w*|dammi|darmi|vog(?:lio|liamo)|vorrei|serve|bisogno di|make|write|create|prepare|generate|produce|draft|compose|give|need|want|erstell\\w*|schreib\\w*|mach\\w*|fais|faire|cré\\w*|écri\\w*|rédig\\w*|haz\\w*|escrib\\w*|escrev\\w*|faça|quero|quiero)(?:[ ,]+(?:me|mi|us|ci|please|per favore|anche|ora|adesso|subito|pure|now|also|just|bitte|mir|moi))*\\s+(?:un|uno|a|an|one|ein|une|um)\\s+(?:(?:bel(?:lo)?|nuovo|breve|corto|lungo|lunghissimo|completo|dettagliato|semplice|piccolo|grande|vero|unico|formale|professionale|approfondito|discorsivo|proprio|new|short|long|detailed|complete|simple|full|nice|good|proper|formal|professional|comprehensive|very|neues|kurzes|langes|nouveau|court|nuevo|largo|corto|novo|e|ed|and|und|et|y)[ ,]+){0,5}(?:documento|document|dokument)(?!\\p{L}|\\s+(?:d['’]? ?i(?:dentità|dentity)|di (?:identità|riconoscimento|viaggio|trasporto)|fiscale|valido))`, 'iu');
 const BEGS = /^\W*(?:(?:e|ma|ok\w*|and|but|so|ciao|hi|hello),? )?(?:(?:mi|ci|me l[oaie]|l[oaie]) )?(?:puoi|potresti|riesci|fai|faresti|scrivi|prepari|crei|aggiungi|togli|metti|can|could|would|will|please|per favore)/i; // a question that asks for something to be done
 const CHANGES = /(?:^|[^\p{L}])(?:tropp[oaie]|rend(?:i|ilo|ila|erlo|erla)|rif(?:ai|allo|alla|are|arlo|arla)|riscriv\w*|aggiung\w*|togli\w*|rimuov\w*|elimina\w*|cambia\w*|modific\w*|corregg\w*|sistemal[oa]|miglior\w*|allung\w*|accorci\w*|ampli[ao]\w*|approfondi\w*|espand\w*|svilupp\w*|sostituisc\w*|inserisc\w*|traduci\w*|manca(?:no)?|dev(?:e|ono|['’ ]?ess)\w*|dovrebbe\w*|(?:più|piu|meno) (?:lung|cort|brev|dettagliat|complet|discorsiv|formal|semplic|chiar|approfondit|schematic|sintetic|element|tecnic|ricc)\w*|too (?:long|short|many|much|few|formal|simple)|make (?:it|the)|rewrite|redo|add|remove|delete|change|replace|fix|improve|expand|extend|shorten|longer|shorter|translate|should (?:be|have)|must (?:be|have)|needs? (?:to|more|less)|missing|(?:more|less) (?:detail|formal|simple|complete)\w*)(?!\p{L})/iu;
 const changes = text => text.length < 1500 && CHANGES.test(text) && !HOW.test(text) && (!/\?\s*$/.test(text) || BEGS.test(text)); // to what has been written, no question about it
 const MADE = 'The program here makes {0} of your answer, and the user gets it with one click. So write nothing but {1}. No words to the user before or after it.', AS = 'the document itself, complete, in Markdown: its title with #, its sections with ##, and lists, tables or formulas where they help. It can be as long as it needs to be, nothing limits your answer';
 const AGAIN = 'This is about the file that you have made. Write all of it anew, from its title to its end, with what the user wants to be different, and leave nothing out.';
+// A long text gets chapters, see compiled(). About how many words shall it have, and how many of them? null: it is no long one.
+const TALLY = {tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, dodici: 12, quindici: 15, venti: 20, trenta: 30, quaranta: 40, cinquanta: 50, cento: 100, mille: 1000, duemila: 2000, tremila: 3000, cinquemila: 5000, diecimila: 10000,
+  three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, thousand: 1000};
+const tallied = (text, unit) => Math.max(0, ...[...text.matchAll(new RegExp(`(?:^|[^\\p{L}\\d.,])(\\d{1,3}(?:[.,' ]\\d{3})+|\\d{1,6}|\\p{L}+)\\s+(?:${unit})(?!\\p{L})`, 'giu'))].map(([, n]) => /\d/.test(n) ? +n.replace(/\D/g, '') : TALLY[n.toLowerCase()] || 0));
+const TOMES = /(?:^|[^\p{L}])(?:un['’ ]|uno |una |a |an |one |the whole |eine? |une? |uma? )\s*(?:(?:ver[oa]|propri[oa]|e|ed|bel|bell[oa]|nuov[oa]|piccol[oa]|lung[oa]|complet[oa]|inter[oa]|grande|real|proper|whole|long|complete|full|new|good|nice|small|little|and|kleines|petit|pequeño)\s+){0,4}(?:libro|manuale|dispensa|tesi|tesina|trattato|monografia|enciclopedia|guida completa|e-?book|(?:text|hand|guide)?book|manual|complete guide|thesis|dissertation|monograph|treatise|(?:lehr|hand)?buch|livre|manuel|thèse|livro|tese|tesis)(?!\p{L})/iu;
+const AUTHORS = new RegExp(`(?:^|[^\\p{L}])${COMPOSE}(?:[ ,]+(?:me|mi|us|ci|please|per favore|anche|ora|adesso|subito|pure|now|also|just|for me))*(?=${TOMES.source})(?![^.?!]*(?:da leggere|consigli|to read|recommend))`, 'iu');
+const VAST = /(?:^|[^\p{L}])(?:lunghissim[oaie]|molto lung[oaie]|(?:il|la) più lung[oa] possibile|(?:molto|estremamente|super) (?:dettagliat|complet|approfondit)[oaie]|dettagliatissim[oaie]|completissim[oaie]|esaustiv[oaie]|approfondit[oaie]|(?:complet|dettagliat)[oaie],? (?:e|ed) (?:complet|dettagliat|approfondit|discorsiv)[oaie]|very (?:long|detailed)|as long as possible|in[- ]depth|exhaustive|comprehensive|sehr (?:lang|ausführlich)\w*|très (?:long|détaillé|complet)|muy (?:largo|detallado|completo)|muito (?:longo|detalhado|completo))(?!\p{L})/iu;
+const TERSE = /(?:^|[^\p{L}])(?:brev[ei]|brevissim[oaie]|cort[oaie]|sintetic[oaie]|riassunt\p{L}*|riassum\p{L}*|schem[ai]|short|brief|concise|summar\p{L}*|outline)(?!\p{L})/iu;
+const TALE = /(?:^|[^\p{L}])(?:romanz[oi]|raccont[oi]|fiab[ae]|favol[ae]|novell[ae]|sceneggiatur[ae]|copione|(?:una|a) (?:storia|story) (?:d['’]amore|fantas\p{L}+|horror|giall\p{L}+|inventat\p{L}+|per bambini|about|for (?:children|kids))|novels?|short stor(?:y|ies)|fairy tales?|screenplay)(?!\p{L})/iu; // there every chapter has to know what has happened before
+const WRITTEN = new RegExp(`(?:^|[^\\p{L}])${COMPOSE}[^.?!\\n]{0,60}(?:articol[oi]|saggio|saggi|tem[ai]|relazion[ei]|romanz[oi]|raccont[oi]|guid[ae]|test[oi]|stori[ae]|ricerca|approfondiment[oi]|parole|essays?|articles?|reports?|novels?|story|stories|guides?|texts?|papers?|words|aufsatz|artikel|bericht|text|wörtern?|rapport|texte|mots|ensayo|artículo|informe|palabras|ensaio|artigo|relatório|palavras)(?!\\p{L})`, 'iu'); // a text for the chat
+const LONGER = /(?:^|[^\p{L}])(?:più (?:lung|estes|ampi|dettagliat|complet|approfondit)[oaie]|allung\p{L}*|ampli\p{L}*|espand\p{L}*|approfond\p{L}*|longer|expand|extend|more detail\p{L}*|länger|ausführlicher|plus long|más largo|mais longo)(?!\p{L})/iu;
+const volume = text => {
+  const chapters = tallied(text, 'capitol[oi]|chapters?|kapiteln?|chapitres?|cap[ií]tulos?'), words = tallied(text, 'parole|words|wörtern?|mots|palabras|palavras') || 400 * tallied(text, 'pagin[ae]|facciat[ae]|pages?|seiten?|p[áa]ginas?');
+  const all = words || 700 * chapters || (TERSE.test(text) || text.search(LENGTH) >= 0 ? 0 : TOMES.test(text) ? /tesina|dispensa|guid[ae]/i.test(TOMES.exec(text)[0]) ? 4500 : 8000 : VAST.test(text) ? 4500 : 0);
+  return all < 1500 ? null : {words: all, chapters: Math.max(3, Math.min(60, chapters || Math.round(all / 750))), fixed: chapters > 2, ...(TALE.test(text) && {tale: true})};
+};
 const ORDERS = {
   docx: ['a Word document', AS], pdf: ['a PDF', AS], md: ['a Markdown file', AS], txt: ['a text file', 'the text itself, without marks'],
   xlsx: ['an Excel file', 'its tables in Markdown, each below a heading with ## that names the sheet. The first row holds the names of the columns. Where something is calculated, write a formula like =SUM(B2:B9): the first row below the names is row 2'],
@@ -3437,10 +3467,10 @@ const misses = failed => { // those that nearly fit say the most
 const THEIRS = 'This program waits for somebody to type, so it is a program for the user: it is in your answer as an ordinary ```python block, and nothing has run. If you want, try its functions once with a few example values in a ```run python block that uses no input(). Else finish the answer, and say in a few words how to run the program.';
 const report = (r, o = {}) => !r.theirs ? reported(r, o) : [o.last ? 'No more programs can run for this question. Finish the answer with what you know now, and say in a few words how to run the program.' : THEIRS,
   `The user does not see this message. ${o.lang ? `Write in ${o.lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].join('\n\n');
-const reported = (r, {last, wants, chart, papered, lost, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
+const reported = (r, {last, wants, chart, papered, lost, apiece, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
   r.odd && `Something is wrong. ${r.odd.join('. ')}. Maybe a name in the program is misspelled.`, r.files.length > 0 && `The user has got ${r.files.map(f => f.name).join(', ')}.`, r.charts.length > 0 && 'The user sees the chart.', !lost?.must && r.tables.map(x => `${papered ? 'This table comes at the end of the document' : 'The user sees this table with all rows'}, so do not write it once more: ${JSON.stringify(x.title || x.rows[0])}, ${x.rows.length - 1} rows.`).join('\n\n'),
   lost && `It has found nothing in ${r.lost.length} of the files, because it is written there in another way${lost.must ? ', so the result is not complete, and the user has not got it' : ', or because it is not there'}. ${lost.text}${misses(r.failed || [])}`,
-  !lost && r.lost?.length > 0 && `Tell the user in a few words that nothing was found in ${r.lost.slice(0, 5).join(', ')}${r.lost.length > 5 ? ` and ${r.lost.length - 5} other files` : ''}.`,
+  !lost && r.lost?.length > 0 && `Tell the user in a few words that nothing was found in ${r.lost.slice(0, 5).join(', ')}${r.lost.length > 5 ? ` and ${r.lost.length - 5} other files` : ''}${apiece?.length ? `, and what is in there instead: ${apiece.map(f => `${f.name} begins with ${JSON.stringify(f.list.map(x => x[1]).join(' ').slice(0, 160))}`).join('; ')}` : ''}.`,
   last ? 'No more programs can run for this question. Finish the answer with what you know now.' : lost ? `${lost.must ? 'Now write' : 'If it is there, write'} the program again so that it goes through all files and finds both ways of writing.${lost.must ? '' : ' If not, go on with your answer.'}` : wants ? `The user still waits for ${ORDERS[wants][0]}: make it now with a \`\`\`run block that calls saveFile.` : chart ? 'The user still waits for the chart: make it now with a ```run block that calls showChart.' : r.odd ? 'Correct the program in another ```run block, which gives all of it once more.' : r.error ? 'Correct it with another ```run block, or answer without it.' : asked ? `If all that is needed for ${JSON.stringify(asked)} has been printed, write the answer now. If a number or a name is missing, do not guess: begin with another complete \`\`\`run block that prints it. It knows nothing of the earlier ones.` : 'Go on with your answer.',
   `The user does not see this message. ${lang ? `Write in ${lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].filter(Boolean).join('\n\n').replaceAll('```run block', r.python ? '```run python block' : '```run block');
 const TABLE = /\.(xlsx?|xlsm|csv|tsv|ods|numbers)$/i, tabular = f => TABLE.test(f.name) || f.list?.some(p => p && (p[0].startsWith('sheet ') || f.files && TABLE.test(p[0])));
@@ -3705,9 +3735,62 @@ function surfing(box, trail, f, me) { // a small dropdown above an answer: what 
     : [...f.sources.map((p, i) => h('li', {}, h('span', {class: 'num'}, i + 1), abroad(p.link, named(p)), h('small', {}, home(p.link)))), ...f.sources.length ? [h('li', {class: 'more'}, listed(f))] : []]);
 }
 
-const history = (x, up) => {
+// How the answers sound. Without it models greet the question, answer in lists with bold words and sum everything up at the end. It is in the language of the
+// first message, so that the model stays in that, and the engine reads it only once.
+const MANNER = {
+  en: `You are a knowledgeable, thoughtful assistant, and you write like a good author: clear, warm, exact.
+
+Begin with the answer itself. No "Certainly!", no praise for the question, no word about what you are going to do, and at the end neither a summary nor an offer of help. Write whole sentences, in short paragraphs that lead from one to the next. A list is for steps to follow, or for things that truly stand side by side, a table for comparing. A conversation hardly ever needs headings or bold words.
+
+The question decides the length: a few sentences for something simple, everything that matters for something hard. Say why, too, and prefer the concrete: an example, a number, a name. Use plain words, and explain a technical term when it first comes.
+
+Say frankly what you do not know or are not sure of. Do not invent facts, quotations or sources. If the user is mistaken, say so kindly. Vary the rhythm of your sentences, and avoid stock phrases, slogans and exclamation marks.`,
+  it: `Sei un assistente colto e attento, e scrivi come un buon autore: chiaro, cordiale, preciso.
+
+Comincia subito dalla risposta. Niente «Certo!», niente complimenti alla domanda, niente annunci di ciò che farai, e alla fine né un riassunto né un'offerta d'aiuto. Scrivi frasi intere, in paragrafi brevi che portano dall'uno all'altro. Un elenco serve per dei passaggi da seguire o per cose davvero parallele, una tabella per confrontare. In una conversazione non servono quasi mai titoli o grassetti.
+
+È la domanda a decidere la lunghezza: poche frasi per una cosa semplice, tutto ciò che conta per una difficile. Spiega anche il perché, e preferisci il concreto: un esempio, un numero, un nome. Usa parole comuni, e spiega un termine tecnico la prima volta che compare.
+
+Di' con franchezza che cosa non sai o di che cosa non sei sicuro. Non inventare fatti, citazioni o fonti. Se l'utente si sbaglia, diglielo con garbo. Varia il ritmo delle frasi, ed evita frasi fatte, slogan e punti esclamativi.`,
+  de: `Du bist ein kenntnisreicher, aufmerksamer Assistent, und du schreibst wie ein guter Autor: klar, freundlich, genau.
+
+Beginne sofort mit der Antwort. Kein »Gerne!«, kein Lob für die Frage, keine Ankündigung dessen, was du tun wirst, und am Ende weder eine Zusammenfassung noch ein Hilfsangebot. Schreibe ganze Sätze, in kurzen Absätzen, die aufeinander aufbauen. Eine Liste ist für Arbeitsschritte da oder für wirklich Gleichrangiges, eine Tabelle für Vergleiche. Ein Gespräch braucht fast nie Überschriften oder fette Wörter.
+
+Die Frage entscheidet über die Länge: wenige Sätze für etwas Einfaches, alles Wichtige für etwas Schwieriges. Erkläre auch das Warum, und bleibe konkret: ein Beispiel, eine Zahl, ein Name. Nimm gebräuchliche Wörter, und erkläre einen Fachbegriff, wenn er zum ersten Mal vorkommt.
+
+Sage offen, was du nicht weißt oder wobei du unsicher bist. Erfinde keine Tatsachen, Zitate oder Quellen. Wenn der Nutzer sich irrt, sage es freundlich. Wechsle den Rhythmus der Sätze, und vermeide Floskeln, Schlagworte und Ausrufezeichen.`,
+  fr: `Tu es un assistant cultivé et attentif, et tu écris comme un bon auteur : clair, chaleureux, précis.
+
+Commence tout de suite par la réponse. Pas de « Bien sûr ! », pas de compliment sur la question, pas d'annonce de ce que tu vas faire, et à la fin ni résumé ni offre d'aide. Écris des phrases entières, en paragraphes courts qui s'enchaînent. Une liste sert pour des étapes à suivre ou pour des choses vraiment parallèles, un tableau pour comparer. Une conversation n'a presque jamais besoin de titres ni de mots en gras.
+
+C'est la question qui décide de la longueur : quelques phrases pour une chose simple, tout ce qui compte pour une chose difficile. Explique aussi pourquoi, et préfère le concret : un exemple, un chiffre, un nom. Emploie des mots courants, et explique un terme technique la première fois qu'il apparaît.
+
+Dis franchement ce que tu ne sais pas ou ce dont tu n'es pas sûr. N'invente ni faits, ni citations, ni sources. Si l'utilisateur se trompe, dis-le avec tact. Varie le rythme des phrases, et évite les formules toutes faites, les slogans et les points d'exclamation.`,
+  es: `Eres un asistente culto y atento, y escribes como un buen autor: claro, cordial, preciso.
+
+Empieza directamente por la respuesta. Nada de «¡Claro!», nada de elogios a la pregunta, nada de anunciar lo que vas a hacer, y al final ni un resumen ni un ofrecimiento de ayuda. Escribe frases enteras, en párrafos breves que lleven de uno a otro. Una lista sirve para pasos que hay que seguir o para cosas de verdad paralelas, una tabla para comparar. Una conversación casi nunca necesita títulos ni negritas.
+
+La pregunta decide la extensión: pocas frases para algo sencillo, todo lo que importa para algo difícil. Explica también el porqué, y prefiere lo concreto: un ejemplo, un número, un nombre. Usa palabras corrientes, y explica un término técnico la primera vez que aparece.
+
+Di con franqueza lo que no sabes o de lo que no estás seguro. No inventes hechos, citas ni fuentes. Si el usuario se equivoca, díselo con tacto. Varía el ritmo de las frases, y evita las frases hechas, los eslóganes y los signos de exclamación.`,
+  pt: `Você é um assistente culto e atento, e escreve como um bom autor: claro, cordial, preciso.
+
+Comece logo pela resposta. Nada de «Claro!», nada de elogios à pergunta, nada de anunciar o que vai fazer, e no fim nem um resumo nem uma oferta de ajuda. Escreva frases inteiras, em parágrafos curtos que levem de um ao outro. Uma lista serve para passos a seguir ou para coisas realmente paralelas, uma tabela para comparar. Uma conversa quase nunca precisa de títulos ou de negrito.
+
+É a pergunta que decide o tamanho: poucas frases para algo simples, tudo o que importa para algo difícil. Explique também o porquê, e prefira o concreto: um exemplo, um número, um nome. Use palavras comuns, e explique um termo técnico na primeira vez que aparece.
+
+Diga com franqueza o que não sabe ou do que não tem certeza. Não invente fatos, citações ou fontes. Se o usuário se enganar, diga isso com tato. Varie o ritmo das frases, e evite frases feitas, slogans e pontos de exclamação.`,
+};
+const WISHES = 'The user has given these instructions. They come before everything above:';
+const GROWN = 4e9; // weights. Smaller models lose the thread over it
+const guidance = (x, up, draft = '') => {
+  const own = personal(), first = path(x, up).find(o => o.role === 'user' && !o.hidden)?.text || draft;
+  const how = !x.code && settings.manner && engine?.model?.weights >= GROWN && MANNER[guidance.of === first ? guidance.lang : (guidance.of = first, guidance.lang = tongue(first))];
+  return [[how, own].filter(Boolean).join(`\n\n${WISHES}\n\n`), x.code && CODING].filter(Boolean).join('\n\n');
+};
+const history = (x, up, draft) => {
   const {brief, way} = rest(x, up), most = (engine?.settings?.context || Infinity) - 2048;
-  const system = [personal(), x.code && CODING, brief && `${BEFORE}\n\n<summary>\n${brief.text}\n</summary>`].filter(Boolean).join('\n\n');
+  const system = [guidance(x, up, draft), brief && `${BEFORE}\n\n<summary>\n${brief.text}\n</summary>`].filter(Boolean).join('\n\n');
   let size = total(x, up);
   return [...(system ? [{role: 'system', content: system}] : []), ...way.map((o, i) => {
     const gone = size > most && (o.parts ? o.parts.every(p => p.best || p.earlier || p.keys) : o.found) && i < way.length - 1; // the oldest passages make room
@@ -3721,6 +3804,22 @@ const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|
 const sober = (x, up) => !settings.emoji && ![personal(), ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
 const TONGUES = /alfabet|alphabet|cirillic|cyrillic|ideogra|kanji|hanzi|hiragana|katakana|hangul|cines|giappones|corean|mandarin|russ[oaie]\b|ucrain|bulgar|serb|arab|persian|ebraic|hindi|thailand|armen|georgian|tibet|chinese|japanese|korean|russian|ukrain|hebrew|thai\b|lingu[ae]|language|tradu[cz]|translat|etimolog|etymolog|unicode/i;
 const latin = (x, up) => ![personal(), ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => TONGUES.test(s)); // nobody speaks of other scripts: then one of their letters is a slip, unless the model is sure of it
+// Compressed models sometimes go on in English in the middle of an Italian sentence, about once in a thousand words. These words are held back when
+// nobody has written English. None of them is a word of the other languages here, but some look like German ones.
+const STRAYS = `able about according across after again against almost along already although always among another any anyway around because become becomes been
+  before began behind being below between beyond both brought called came cannot could despite did does doing during each either enough especially
+  every everything few following found further gave given goes gone had have having her here herself himself his how however including indeed
+  instead into its itself just kept knew known largely least likely many meanwhile might moreover most much neither never nevertheless not nothing
+  often other otherwise our ours own particularly perhaps quite rather really remained same saw seemed several she should since something
+  sometimes soon still such taken than that their theirs them themselves then there thereby therefore these they this those though through
+  throughout thus together too took toward towards unless until unlike upon used using very went were what whatever when whenever where whereas
+  whether which while who whole whom whose why with within without would yet you your`.split(/\s+/), OTHERS = {de: 'after her most not such these'};
+const avoided = (x, up) => {
+  const said = path(x, up).filter(o => o.role === 'user' && !o.hidden).map(o => o.text), read = [...said, ...books(x, up).map(f => sections(f).slice(0, 30).map(p => p[1]).join('\n').slice(0, 20000))], speaks = tongue(said.join('\n'), 'en');
+  if (speaks === 'en' || [personal(), ...said].some(s => TONGUES.test(s) || /ingl[eéê]s|english|englisch|anglais/i.test(s)) || path(x, up).some(o => o.found)) return [];
+  const words = new Set(read.flatMap(s => s.toLowerCase().split(/[^a-z]+/))), free = new Set(OTHERS[speaks]?.split(' '));
+  return ['the', 'and', 'of', 'with'].some(w => words.has(w)) ? [] : STRAYS.filter(w => !words.has(w) && !free.has(w));
+};
 async function* replies(r) { // what comes line by line
   const from = r.body.pipeThrough(new TextDecoderStream()).getReader();
   for (let rest = ''; ;) {
@@ -3813,11 +3912,11 @@ const tend = x => settings.press && !live.size && !pressing && engine?.model && 
 
 // How many tokens the texts of a conversation have, and all of it. counted: the last result.
 let counted = {};
-const sign = (x, at = x.at) => [x.id, at, x.nodes[at]?.text.length, rest(x, at).brief?.time, personal(), engine?.model?.file].join();
+const sign = (x, at = x.at) => [x.id, at, x.nodes[at]?.text.length, rest(x, at).brief?.time, guidance(x, at), engine?.model?.file].join();
 async function count(x, at = x.at) {
   if (count.file !== engine.model.file) (sizes.clear(), count.file = engine.model.file);
   const {brief, way} = rest(x, at), mark = sign(x, at), messages = history(x, at);
-  const texts = [...new Set([personal(), BRIEF, BEFORE, brief?.text, ...way.flatMap(o => [filed(o), o.text])])].filter(s => s && !sizes.has(s));
+  const texts = [...new Set([guidance(x, at), BRIEF, BEFORE, brief?.text, ...way.flatMap(o => [filed(o), o.text])])].filter(s => s && !sizes.has(s));
   const r = messages.length ? await (await call('/engine/tokens', {messages, texts: texts.map(bare), ...effort()})).json() : {tokens: [], prompt_tokens: 0};
   if (count.file !== engine?.model?.file) return;
   texts.forEach((s, i) => sizes.set(s, r.tokens[i] + area(s)));
@@ -3827,7 +3926,7 @@ async function count(x, at = x.at) {
 // While somebody writes a question, the model reads what comes before it: the chat, then the files block by block, and the passages that
 // the words so far ask for. So the answer begins at once, whenever the question comes.
 let early = null; // {x, up, parts: what it has read of the files for the next message, run: what it is reading, rate: tokens per second}
-const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, personal()]);
+const placed = x => JSON.stringify([x.id, x.at, engine.model.file, effort(), rest(x, x.at).brief?.time, guidance(x, x.at)]);
 const covers = (text, e) => text.startsWith(e.text.slice(0, -3)); // all but "}]
 const needed = (text, run, me) => run.parts.length === me.parts.length && text.startsWith(run.draft || ''); // it reads only the chat and the beginning of this question
 const hurried = text => { // the words of a question that is being written, if they say something already
@@ -3913,7 +4012,7 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   run.size = past + load(parts) + tokens(draft);
   const far = total(x, up) + load(run.parts), shelve = !draft && (!run.block || run.last || far - (me.shelved || 0) > 6e4); // nobody wants to wait for so much a second time
   await visible(x, up, false, run.stop.signal);
-  const talked = () => [...history(x, up), {role: 'user', content: papers(run.parts, !draft) + draft}];
+  const talked = () => [...history(x, up, text), {role: 'user', content: papers(run.parts, !draft) + draft}];
   run.text = JSON.stringify(talked());
   if (parts.length || draft || long(talked())) {
     tell();
@@ -3960,6 +4059,133 @@ async function clear(x, up, me, n) { // before an answer
   me.clears = false;
 }
 
+// A long document is written in several places at once: first a plan, then its chapters, some of them at the same time. A pass of the engine gives the
+// next word of every one of them, for little more than it costs for a single one. All know the plan, so none tells what belongs to another, and none
+// gets too short because there is so much still to come. What can be read is the beginning up to the first chapter that is not finished.
+const ABREAST = 4; // so many
+const planned = (s, b) => { // title and chapters: {name, about}, and with its text if that stays as it is
+  const line = l => l.trim().replace(/^(?:[-*•]\s+|#{1,6}\s*|\d{1,2}[.)]\s+)+/, '').replace(/\*\*|__/g, '').trim(), cut = l => l.replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+  const all = s.replace(/^```.*$/gm, '').split('\n').map(line).filter(l => l && !/^[\s|:-]+$/.test(l)), from = all.findIndex(l => l.includes('|')), at = Math.max(from, 1);
+  const own = l => l.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), old = new Map((b.old || []).map(([name, text]) => [own(name), text]));
+  b.name = cut(all[at - 1] || '')[0].replace(/^(?:titolo|title|titel|titre|título)\s*:\s*/i, '') || b.name;
+  b.parts = all.slice(at).map(cut).filter(([name, about]) => name && about).slice(0, 60).map(([name, about]) => {
+    const text = /^["'“«]?same\b/i.test(about) && old.get(own(name));
+    return {name: name.replace(/^(?:capitolo|chapter|kapitel|chapitre|cap[ií]tulo)\s+(?:\d+|[ivxl]+)\s*[:.–—-]\s*/i, ''), about: text ? '' : about, text: text || '', ...(text && {done: true})};
+  });
+  return b.parts.length;
+};
+const chaptersof = text => { // [name, text] of all that a document has
+  const out = [];
+  let fence = false;
+  for (const l of text.split('\n')) {
+    if (/^ *(```|~~~)/.test(l)) fence = !fence;
+    const m = !fence && /^##? +(.*?) *#*$/.exec(l);
+    m ? out.push([m[1], '']) : out.length && (out.at(-1)[1] += l + '\n');
+  }
+  return out;
+};
+const chaptered = (p, open) => { // its text without its title, which is there already
+  const own = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), s = p.text.trimStart(), end = s.indexOf('\n'), first = end < 0 ? s : s.slice(0, end);
+  const title = /^#{1,6}(?:\s|$)/.test(first) || own(first) === own(p.name) || open && end < 0 && own(p.name).startsWith(own(first));
+  return (title ? end < 0 ? '' : s.slice(end) : s).trim().replace(/^#{1,2}(?= )/gm, '###');
+};
+const joined = b => { // the document as far as it can be read
+  const out = ['# ' + b.name];
+  for (const p of b.parts) {
+    const text = chaptered(p, !p.done);
+    if (text || p.done) out.push('## ' + p.name, text);
+    if (!p.done) break;
+  }
+  return out.filter(Boolean).join('\n\n');
+};
+const PLAN = 'This will be a long document{0}. First make only the plan for it, in the language of the user: in the first line its title, then {1} chapters in the order in which they follow, each on a line of its own:\n\ntitle of the chapter | what it tells, in 15 to 30 words, with the {2} that belong to it and to no other chapter\n\nNo numbers, no other words.';
+const REPLAN = 'The user wants the document above to be different. First make only the plan of the new one, in its language: in the first line its title, then all of its chapters in the order in which they follow, each on a line of its own:\n\ntitle of the chapter | what it tells, in 15 to 30 words, and what has to change in it\n\nIf nothing at all changes in a chapter, write only the word same behind its title. No numbers, no other words.';
+const CHAPTER = {
+  first: 'It becomes a long document, "{0}", in Markdown, and {1}. This is its plan:\n\n{2}\n\n',
+  task: 'Write only the chapter "{0}" now. Its title is there already, so begin with its text: {1} words in whole paragraphs, one behind the other, as in a good textbook, with reasons, examples and numbers. A list, a table, a formula or a program only where nothing else would do. {2} What belongs to another chapter is told there, so here it gets half a sentence at most. No words to the user, and no summary at the end.',
+  tale: 'Write only the chapter "{0}" now. Its title is there already, so begin with its text: {1} words, as in a good novel, with scenes, dialogues and details. It has to fit everything that has happened before. No words to the user, and no summary.',
+  opens: 'This is the first chapter: it opens the document.', goes: 'The readers come from the chapter before it, so begin in the middle of things, without an introduction to the whole subject.', closes: 'This is the last chapter: it closes the document.',
+};
+async function compiled(x, up, n, me, way, stop) { // false: no plan has come of it
+  const {long} = up, before = history(x, up.id), own = before.pop() && filed(up) + up.text, fill = (s, ...v) => s.replace(/\{(\d)\}/g, (_, i) => v[i]), start = performance.now(), use = {completion_tokens: 0, total_tokens: 0, first_ms: 0, total_ms: 0};
+  const b = n.book ||= {...long, name: x.title || t('file'), parts: [], ...(long.again && {old: chaptersof(path(x, up.up).findLast(o => o.role === 'assistant')?.text || '')})};
+  const task = engine.model.thoughts === 'choice' ? {reasoning_effort: 'none', reread: false} : {}, quit = new AbortController(), end = () => quit.abort(stop.reason);
+  stop.addEventListener('abort', end);
+  if (stop.aborted) end();
+  const write = async (messages, had, most, seed, more) => { // more: gets every piece. Returns why it has ended
+    let end;
+    const r = await call('/v1/chat/completions', {...way, ...task, ...(way.seed !== undefined && {seed: way.seed + seed}), messages: [...before, ...messages, ...(had ? [{role: 'assistant', content: had}] : [])], continue_final_message: !!had, max_tokens: most, stream: true, stream_options: {include_usage: true}}, quit.signal);
+    for await (const j of events(r)) {
+      if (j.choices?.[0]?.delta?.content) more(j.choices[0].delta.content);
+      end = j.choices?.[0]?.finish_reason || end;
+      if (!j.usage) continue;
+      use.completion_tokens += j.usage.completion_tokens;
+      use.total_tokens = Math.max(use.total_tokens, j.usage.total_tokens);
+      use.first_ms ||= j.zerodram?.first_ms || 1;
+    }
+    return end;
+  };
+  me.book = b;
+  try {
+    if (!b.parts.length) {
+      const k = long.chapters || Math.max(3, Math.round(long.words / 750)), many = long.fixed ? `${k}` : `${Math.max(3, Math.round(.8 * k))} to ${Math.round(1.2 * k)}`;
+      let text = '';
+      await write([{role: 'user', content: `${own}\n\n(${long.again ? REPLAN : fill(PLAN, ` of about ${long.words} words`, many, long.tale ? 'events, places and persons' : 'facts, names and questions')})`}], '', 200 + 90 * Math.max(k, b.old?.length || 0), 0, s => {
+        text += s;
+        me.plan = text.split('\n').length - 1; // so many chapters are there
+        paint(n);
+      });
+      if (planned(text, b) < 3) {
+        delete n.book;
+        delete me.book;
+        return false;
+      }
+    }
+    const all = b.parts, each = b.words / all.length, some = v => Math.max(50, Math.round(v / 50) * 50), size = `${some(.8 * each)} to ${some(1.2 * each)}`, list = all.map(p => `## ${p.name}${p.about && '\n' + p.about}`).join('\n');
+    const plan = `${own}\n\n(${long.again ? 'The document above shall be different. ' : ''}${fill(CHAPTER.first, b.name, b.tale ? 'you write one chapter after the other' : 'several authors write its chapters at the same time', list)}`;
+    const said = i => fill(b.tale ? CHAPTER.tale : CHAPTER.task, all[i].name, size, i ? i === all.length - 1 ? CHAPTER.closes : CHAPTER.goes : CHAPTER.opens);
+    const upto = i => { // what comes before a chapter
+      if (!b.tale) return [{role: 'user', content: `${plan}${said(i)})`}];
+      let room = .5 * engine.settings.context, from = i;
+      while (from && (room -= tokens(all[from - 1].text)) > 0) from--; // of a very long story only the last chapters. The plan has the rest
+      return [{role: 'user', content: `${plan}${said(from)})`}, ...all.slice(from, i).flatMap((p, k) => [{role: 'assistant', content: p.text}, {role: 'user', content: said(from + k + 1)}])];
+    };
+    const open = all.map((p, i) => i).filter(i => !all[i].done), grown = () => {
+      n.text = joined(b);
+      paint(n);
+    };
+    let begun;
+    const first = new Promise(done => begun = done), author = async () => {
+      for (let i; (i = open.shift()) !== undefined;) {
+        const p = all[i];
+        p.now = true;
+        const end = await write(upto(i), p.text, Math.round(4 * each + 300), i + 1, s => {
+          p.text += s;
+          begun();
+          grown();
+        });
+        if (end === 'length') p.text = p.text.replace(/(^|[.!?:»”"])[^.!?:»”"]*$/, '$1'); // not in the middle of a sentence
+        delete p.now;
+        p.done = true;
+        grown();
+      }
+    };
+    grown();
+    const one = author();
+    one.catch(() => {}).then(begun);
+    await first; // it has read the plan, so the others need not
+    await Promise.all([one, ...Array.from({length: b.tale ? 0 : Math.min(ABREAST, (engine.settings.sessions || 8) - 1) - 1}, author)]);
+    delete n.book;
+    return true;
+  } finally {
+    quit.abort(); // if one of them fails, the others end, too
+    stop.removeEventListener('abort', end);
+    b.parts.forEach(p => delete p.now);
+    use.total_ms = performance.now() - start;
+    if (use.completion_tokens) n.use = use;
+  }
+}
+
 async function answer(x, up, first, more) { // more: this answer goes on. up.must: it begins with a program
   const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file, ...(up.must && {text: up.wants === 'zip' || /\bpython\b/i.test(up.text || '') ? '```run python\n' : '```run\n'})}), stop = new AbortController(), at = {begun: null}; // archives are for Python
   const wait = new Promise(done => at.begun = done), me = {stop, start: performance.now(), from: extent(n), seen: extent(n), seeks: !up.seek ? '' : up.look || eyes() && depicts(up.text) && books(x, up.id).some(f => originals.has(f)) ? 'looking' : 'search'};
@@ -3987,10 +4213,14 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     await catchUp(JSON.stringify(history(x, up.id)), me, n);
     const own = new AbortController();
     stop.signal.addEventListener('abort', () => own.abort());
+    const way = {...whose(x), temperature: chance(x, up.id), top_p: settings.top_p, top_k: settings.top_k, thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), min_p: settings.min_p, steady: .5, ...seed, ...effort(up)};
+    if (n.book || up.long && !n.text) {
+      const done = compiled(x, up, n, me, way, stop.signal);
+      if (await done) return delete me.book;
+    }
     const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
       messages: [...history(x, up.id), ...(n.text ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!n.text,
-      stream: true, stream_options: {include_usage: true, include_progress: true}, ...whose(x), temperature: chance(x, up.id), top_p: settings.top_p,
-      top_k: settings.top_k, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), ...seed, ...effort(up),
+      stream: true, stream_options: {include_usage: true, include_progress: true}, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), ...way,
     }, own.signal));
     for await (const j of events(r)) {
       const delta = j.choices?.[0]?.delta;
@@ -4058,9 +4288,10 @@ function proceed(x, up, n) { // with what the program has printed
   // Files in which it has found nothing: those that are of the same kind as the others count, not a letter between bills.
   const absent = !last && own.reads && count < 4 ? all.filter(f => r.lost?.includes(f.name)) : [], kin = akin(all.filter(f => !absent.includes(f))), other = absent.find(kin);
   const must = other && count < 3 && (absent.length > 2 || absent.length > .2 * all.length), lost = other && {must, text: beginning(other)}, wants = !last && up.wants && (must || !r.files.some(f => ending(f.name) === up.wants || up.wants === 'zip' && PACKED.test(f.name))) && up.wants;
+  const apiece = own.reads && !lost ? all.filter(f => r.lost?.includes(f.name) && f.list?.length).slice(0, 3) : [];
   if (must) Object.assign(r, {files: [], charts: [], tables: []}); // the next program makes them again
   const chart = !last && !wants && plots(own.text) && !chain(x, n).some(o => o.ran?.charts.length);
-  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, wants, chart, lost, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || r.odd && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
+  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, wants, chart, lost, apiece, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || r.odd && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
   if (at !== n.id) (x.at = at, talk === x && draw()); // somebody looks at another version
 }
 const spilt = n => n.cut && engine?.settings && n.use?.total_tokens >= engine.settings.context - 1; // the answer has filled the conversation
@@ -4230,8 +4461,6 @@ function flow(n, time) { // decides how many letters are to be seen. Returns whe
 
 // Reads an answer aloud, except code. Another click ends it. Only voices of this computer: others would get the text.
 const speech = window.speechSynthesis, voices = () => speech ? speech.getVoices().filter(v => v.localService) : [];
-const COMMON = {en: 'the and of to is that with for you are', it: 'il che di è per una sono con non la', fr: 'le et est les des que pour une dans vous', de: 'der und die das ist nicht mit ein zu sie',
-  es: 'el que los es por una con para las más', pt: 'o que não uma os é com para mais são'};
 let speaker = null;
 voices(); // some browsers load them now
 function hush() {
@@ -4282,6 +4511,16 @@ const hasty = me => { // somebody does not want to wait for the end of the thoug
   const b = h('button', {type: 'button', class: 'link', onclick: () => (b.disabled = true, call('/engine/hasten', {id: me.id}).catch(() => b.disabled = false))}, t('answernow'));
   return b;
 };
+const staff = me => { // a bar for every chapter: those that are written at the same time grow at the same time
+  const line = h('span'), bars = h('div', {class: 'chapters'}), box = h('div', {class: 'wait wide small', role: 'status'}, line, bars);
+  const update = () => {
+    const {parts, words} = me.book, now = parts.filter(p => p.now);
+    line.textContent = parts.length ? t(now.length > 1 ? 'together' : 'chapter', number(parts.filter(p => p.done).length), number(parts.length), now.map(p => p.name).join(' · ')) : t('plan') + '…';
+    if (bars.children.length !== parts.length) bars.replaceChildren(...parts.map(p => h('div', {class: 'track', title: p.name}, h('i'))));
+    parts.forEach((p, i) => bars.children[i].firstChild.style.width = (p.done ? 100 : Math.min(95, 100 * p.text.split(/\s+/).length * parts.length / words)) + '%');
+  };
+  return {box, update};
+};
 function message(x, n) {
   const up = x.nodes[n.up], head = up?.hidden && !up.portion ? chain(x, n)[0] : n, all = versions(x, head), place = all.indexOf(head), go = i => () => { // head: where an answer with programs begins
     x.at = last(x, all[i]);
@@ -4302,7 +4541,7 @@ function message(x, n) {
   const work = h('span', {class: 'busy small', role: 'status'}, spin(), h('span')), speak = tool('voice', t('aloud'), () => aloud(body, speak));
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
   const form = up && asker(x, n)?.make; // the kind of file that this answer is
-  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, sign = '', surf = null;
+  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, crew = null, sign = '', surf = null;
   const paged = (text, end) => {
     if (!sheet) {
       body.replaceWith(sheet = h('figure', {class: 'exhibit paged'}));
@@ -4347,6 +4586,11 @@ function message(x, n) {
     const text = unfenced(me ? n.text.slice(0, size) : n.text, form);
     render(body, text, !!me);
     if (form && me && now === 'text' && (sheet || /^(#{1,3} \S.*|\|.*\|.*)\n/m.test(text) && !text.includes('```run'))) paged(text, 0);
+    if (me?.book) {
+      crew ||= staff(me);
+      crew.update();
+      if (!crew.box.parentNode) (sheet || body).after(crew.box);
+    } else if (crew) crew = void crew.box.remove();
     if (me && state === 'done') { // it goes on
       [warning, below].forEach(e => e?.remove());
       warning = null;
@@ -4383,7 +4627,7 @@ function message(x, n) {
         down = true;
         answer(x, x.nodes[n.up], true, n);
       }}, t(word));
-      if (note) (sheet || body).after(warning = h('p', {class: n.problem || full ? 'problem' : 'small'}, note, n.text && !full && n.id === x.at && (n.cut || n.halt) && [' ', goon('goon'), n.cut && settings.max_tokens > 0 && [' · ', goon('unlimit')]], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
+      if (note) (sheet || body).after(warning = h('p', {class: n.problem || full ? 'problem' : 'small'}, note, n.text && !full && n.id === x.at && (n.cut || n.halt || n.book) && [' ', goon('goon'), n.cut && settings.max_tokens > 0 && [' · ', goon('unlimit')]], room && [' ', h('button', {type: 'button', class: 'link', onclick: () => further(x, x.nodes[n.up], n)}, t('andgo'))]));
       else if (n.id === x.at && !up?.task) {
         const more = figures(x, up);
         if (up?.short || more) (sheet || body).after(warning = h('p', {class: 'small'}, up.short && [t('some'), ' ', wholly(x), more && ' · '], more));
@@ -5639,7 +5883,7 @@ const ring = () => {
 };
 function shares(x) { // what takes how much room: the tokens that the model has read when the next question comes
   const {brief, way} = rest(x, x.at), sum = f => way.reduce((n, o) => n + (f(o) || 0), 0), now = way.findLast(o => live.has(o));
-  const out = {rules: tokens(personal()), brief: brief ? tokens(brief.text) : 0, papers: sum(o => tokens(filed(o))), yours: sum(o => o.role === 'user' && tokens(o.text)),
+  const out = {rules: tokens(guidance(x, x.at)), brief: brief ? tokens(brief.text) : 0, papers: sum(o => tokens(filed(o))), yours: sum(o => o.role === 'user' && tokens(o.text)),
     theirs: sum(o => o.role !== 'user' && tokens(o.text)), thoughts: now ? tokens(now.thoughts || '') : 0};
   const known = Object.values(out).reduce((a, b) => a + b), marks = way.length * FRAME + (brief ? tokens(BEFORE) + 3 * FRAME : 0);
   out.rules += counted.mark === sign(x) ? Math.max(0, counted.total - known) : marks; // the marks between the messages, too
@@ -5781,7 +6025,7 @@ function wishes() {
     tell();
   };
   draw();
-  return [h('p', {class: 'small'}, t('wishing')), h('h3', {}, t('manners')), chips, h('label', {}, t('orders'), penned('system', 'textarea', {rows: 6, placeholder: t('ordershint')}, tell)), rowed(t('emoji'), t('emojihint'), switched('emoji'), true), h('details', {}, h('summary', {}, t('receives')), text)];
+  return [h('p', {class: 'small'}, t('wishing')), h('h3', {}, t('manners')), chips, h('label', {}, t('orders'), penned('system', 'textarea', {rows: 6, placeholder: t('ordershint')}, tell)), rowed(t('manner'), t('mannerhint'), switched('manner'), true), rowed(t('emoji'), t('emojihint'), switched('emoji'), true), h('details', {}, h('summary', {}, t('receives')), text)];
 }
 function appearance() {
   const set = (name, value) => (settings[name] = value, look()), dots = h('div', {class: 'hues', role: 'radiogroup', 'aria-label': t('hue')}), draw = () => dots.replaceChildren(...Object.entries({green: '#2f7d61', blue: '#3a6fd8', violet: '#8259c4', rose: '#c4507c', amber: '#c9671d', graphite: '#6b6860'}).map(([k, colour]) => {
@@ -5808,7 +6052,7 @@ function answered() {
   const thoughts = engine?.model?.thoughts, now = settings.deep ? 'deep' : settings.think || thoughts !== 'choice' ? 'brief' : 'off';
   return [false && thoughts && rowed(t('pondering'), t('thinkinghint'), picked(t('pondering'), [thoughts === 'choice' && ['off', t('thinkoff')], ['brief', t('thinkbrief')], ['deep', t('thinkdeep')]].filter(Boolean), now, v => ([settings.think, settings.deep] = [v !== 'off', v === 'deep'], keep(), buttons()))),
     rowed(t('variants'), t('variantshint'), picked(t('variants'), [1, 2, 3, 4].map(n => [n, String(n)]), settings.count, n => (settings.count = n, keep(), buttons()))), rowed(t('length'), t('lengthhint'), field('max_tokens', 1, 1048576, 0, {placeholder: t('endless')}), true),
-    h('details', {}, h('summary', {}, t('skilled')), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05), h('label', {}, t('candidates'), field('top_k', 1, 1000, 40)), h('label', {}, t('seed'), field('seed', 0, 4294967295, ''))))];
+    h('details', {}, h('summary', {}, t('skilled')), h('div', {class: 'pair'}, range('temperature', t('temperature'), 0, 2, .05), range('top_p', t('nucleus'), .05, 1, .05), range('min_p', 'Min p', 0, .5, .05), h('label', {}, t('candidates'), field('top_k', 1, 1000, 40)), h('label', {}, t('seed'), field('seed', 0, 4294967295, ''))))];
 }
 const BYTES = '\0bytes:';
 async function rescued() { // all chats as one text: bytes and pictures become letters
