@@ -1008,11 +1008,16 @@ of [the exam](#qwen4-35b), in Code with 6 GB, the same seeds ([mac-code-exam-v4.
 
 | | programs right | Python | JavaScript | SQL | time for all |
 | --- | --- | --- | --- | --- | --- |
-| Code, as it is | **112 of 120** | 86 of 90 | 14 of 15 | 12 of 15 | 849 s |
+| Code | **112 of 120** | 86 of 90 | 14 of 15 | 12 of 15 | 849 s |
 | Code with `--prefer 1` | 106 of 120 | 81 of 90 | 13 of 15 | 12 of 15 | 614 s |
 
 It is 1.4 times as fast, but makes six more mistakes, among them three programs that Python cannot even read. So Code does not do that.
-Code as it is has the same 112 as the exam in a chat, as it should.
+Code has the same 112 as the exam in a chat, as it should.
+
+Code chats also give the model a short instruction of their own. The first one asked for a few words on how a program works, and the model
+wrote them even where the question wanted only the code: in 116 of 120 answers, with 29 % more tokens and 108 programs right. Now it says that
+somebody who wants only the code gets only the code: 112 right (Python 85, JavaScript 12, SQL 15), 18 answers with words after the code,
+and 12,690 tokens in place of 12,884.
 
 ## Small models
 

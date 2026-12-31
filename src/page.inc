@@ -1793,7 +1793,7 @@ const lean = x => {
   const mode = (x.code ? 'code' : 'chat') + ' ' + engine?.model?.file;
   if (engine?.model && mode !== leaning) (leaning = mode, call('/engine/mode', {mode: x.code ? 'code' : 'chat'}).catch(() => leaning = ''));
 };
-const CODING = 'This conversation is in ZeroDRAM Code, the part of ZeroDRAM for programming. Give complete programs that work, say in a few words how they work, and try them when you can. A question that has nothing to do with code gets a short answer, and a word that a normal chat is better for it.';
+const CODING = 'This conversation is in ZeroDRAM Code, the part of ZeroDRAM for programming. Give complete programs that work, and try them when you can. If the user wants only the code, give only the code, else say in a few words how it works. A question that has nothing to do with code gets a short answer, and a word that a normal chat is better for it.';
 const forget = what => call('/engine/readings', what).then(poll, () => {}); // a server for others does not allow it
 const failure = ({message, code}) => Object.assign(new Error(message), {code});
 const reason = e => e.name === 'TypeError' ? t('offline') : e.code === 'context_length_exceeded' ? t('full') : e.message; // TypeError: nobody answers
