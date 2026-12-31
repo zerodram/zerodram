@@ -3,6 +3,13 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.9
+
+* **Programs that ask can be run in the chat.** A program in Python that asks with `input()`, such as a calculator or a game, now has the button *Run*,
+  and so has one that writes files. When it asks, a field below it takes your answer, and the program goes on from there. Every answer runs it again
+  from the beginning, as far as the next question, with the same random numbers, so it is as if it had waited. Until now such programs had no button,
+  so the code that you had asked for could not be tried in ZeroDRAM.
+
 ## 4.0.8
 
 * **ZeroDRAM Code**, below *New chat*: a place only for programming, marked *Only for code* everywhere. The engine keeps the experts
