@@ -64,6 +64,26 @@ def excel():
     })
 
 
+def exercises():  # a test at school: numbered questions with an equation
+    w = f'xmlns:w="{OFFICE}wordprocessingml/2006/main" xmlns:m="{OFFICE}officeDocument/2006/math"'
+    r = lambda text: f'<m:r><m:t>{text}</m:t></m:r>'
+    p = lambda inner, level=0: f'<w:p><w:pPr><w:numPr><w:ilvl w:val="{level}"/><w:numId w:val="1"/></w:numPr></w:pPr>{inner}</w:p>'
+    t = lambda text: f'<w:r><w:t xml:space="preserve">{text}</w:t></w:r>'
+    root = f'<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>{r("x")}</m:e></m:rad>'
+    return pack({'word/document.xml': f'''<w:document {w}><w:body>{p(t('Name three rivers.'))}{p(t('Solve ') + '<m:oMath><m:f><m:num>' + r('x+1') + '</m:num><m:den>' + r('2') + '</m:den></m:f>' + r('=')
+        + '<m:sSup><m:e>' + r('x') + '</m:e><m:sup>' + r('2') + '</m:sup></m:sSup>' + '</m:oMath>')}{p(t('in the real numbers'), 1)}{p(t('What is ') + '<m:oMath>' + root + '</m:oMath>' + t('?'))}</w:body></w:document>''',
+        'word/numbering.xml': f'''<w:numbering {w}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>
+        <w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%2)"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>'''})
+
+
+def hours():  # what somebody has worked
+    m = f'xmlns="{OFFICE}spreadsheetml/2006/main" xmlns:r="{LINKS}"'
+    return pack({
+        'xl/workbook.xml': f'<workbook {m}><sheets><sheet name="Hours" sheetId="1" r:id="rId1"/></sheets></workbook>', 'xl/_rels/workbook.xml.rels': links('worksheets/sheet1.xml'),
+        'xl/styles.xml': f'<styleSheet {m}><numFmts><numFmt numFmtId="170" formatCode="[h]:mm"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="20"/><xf numFmtId="170"/><xf numFmtId="9"/></cellXfs></styleSheet>',
+        'xl/worksheets/sheet1.xml': f'''<worksheet {m}><sheetData><row r="1"><c r="A1" s="1"><v>0.354166666666667</v></c><c r="B1" s="1"><v>0.75</v></c><c r="C1" s="2"><v>1.60416666666667</v></c><c r="D1" s="3"><v>0.22</v></c></row></sheetData></worksheet>'''})
+
+
 def slides():
     m = f'xmlns:p="{OFFICE}presentationml/2006/main" xmlns:a="{OFFICE}drawingml/2006/main" xmlns:r="{LINKS}"'
     slide = lambda *lines: f'<p:sld {m}><p:cSld><p:spTree><p:sp><p:txBody>' + ''.join(f'<a:p><a:r><a:t>{x}</a:t></a:r></a:p>' for x in lines) + '</p:txBody></p:sp></p:spTree></p:cSld></p:sld>'
@@ -80,6 +100,8 @@ def open_document(kind, inner):
 FILES = [
     ('contract.docx', word(), 1, '# Rent\nPaid monthly\t640 €\nby bank\n- keys\nkept\nName | Sum\nZoë & Co | 1.920'),
     ('costs.xlsx', excel(), 2, '[sheet Costs 2026]\nDay\t\tAmount\n2026-12-24\t2026-12-25\t0.3\t4.5\n2026-12-24 18:00\tin line\tTRUE' + '\t' * 24 + 'far'),
+    ('test.docx', exercises(), 1, '1. Name three rivers.\n2. Solve (x+1)/2=x^2\na) in the real numbers\n3. What is √x?'),
+    ('hours.xlsx', hours(), 1, '8:30\t18:00\t38:30\t0.22'),
     ('talk.pptx', slides(), 2, '[page 1]\nFirst\nTwo lines\n\n[page 2]\nSecond\nEnds here'),
     ('letter.odt', open_document('text', '<text:h text:outline-level="2">Dear  \n Zoë</text:h><text:p>two<text:s text:c="3"/>gaps<text:line-break/><text:span>and a line</text:span></text:p>'), 1,
      '## Dear Zoë\ntwo   gaps\nand a line'),
@@ -88,6 +110,7 @@ FILES = [
     ('talk.odp', open_document('presentation', '<draw:page><text:p>One</text:p></draw:page><draw:page><text:p>Two</text:p></draw:page>'), 2, '[page 1]\nOne\n\n[page 2]\nTwo'),
     ('note.txt', 'più caffè\n'.encode('utf-8'), None, 'più caffè'),
     ('old.csv', 'città;età\r\n'.encode('windows-1252'), None, 'città;età'),
+    ('bank.csv', 'Date;Text;Sum\r\n03/12/2026;Supermarket;-12,50 €\r\n'.encode('windows-1252'), None, 'Date;Text;Sum\r\n03/12/2026;Supermarket;-12,50 €'),
     ('broken.docx', b'PK\x03\x04 nothing', None, None),
     ('hollow.docx', pack({'word/document.xml': f'<w:document xmlns:w="{OFFICE}wordprocessingml/2006/main"/>'}), None, None),
 ]
@@ -368,6 +391,7 @@ clearTimeout(poll.timer);
 poll = async () => {};
 call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\\n\\n'); // it only reads ahead
   asked.push(body.messages.map(m => m.content));
   return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
 };
@@ -391,6 +415,7 @@ clearTimeout(poll.timer);
 poll = async () => {};
 call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions') return path === '/count' ? {json: async () => ({tokens: 100})} : real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\n\n'); // it only reads ahead
   out.asked.push(body.messages.at(-1).content);
   const text = answers[Math.min(out.asked.length, answers.length) - 1], bytes = new TextEncoder(), line = o => bytes.encode('data: ' + JSON.stringify(o) + '\n\n');
   return {body: new ReadableStream({start(c) {
@@ -430,6 +455,7 @@ clearTimeout(poll.timer);
 poll = async () => {};
 call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\\n\\n'); // it only reads ahead
   asked.push(body.messages.map(m => m.content));
   return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
 };
@@ -513,6 +539,7 @@ clearTimeout(poll.timer);
 poll = async () => {};
 call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\n\n'); // it only reads ahead
   asked.push(body.messages.map(m => m.content));
   return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\n\n`).join('') + 'data: [DONE]\n\n');
 };
@@ -776,6 +803,77 @@ return JSON.stringify({...out, then: shot()});""", python=True)
         self.assertEqual(nodes[3][2], '```run python\nprint(2 + 3)\n```')
         self.assertIn('It printed:\n\n```\n5\n```', nodes[4][2])
         self.assertEqual((nodes[5][2], len(got['asked'])), ('It gives 5.', 2))  # it was asked only to say what came out
+
+    def test_a_chat_as_people_use_it(self):
+        """The first question waits until the model is open. What is being written is on the disk already. A chat is found without its accents and deleted only after a question, and what is copied has formats instead of signs."""
+        got = self.script(ANSWERS % json.dumps(['Hello.', '# Caffè\n\nIt is **strong** and costs `2 €`, H~2~O\n\n- hot\n- black\n', 'One day it was winter. ', 'You are welcome.']) + r"""
+const soon = ms => new Promise(f => { const end = performance.now() + ms, c = new MessageChannel(); c.port1.onmessage = () => performance.now() >= end ? f() : c.port2.postMessage(0); c.port2.postMessage(0); }), type = text => { $('text').value = text; $('text').oninput?.(); send(); };
+const kept = () => new Promise(f => store.transaction('talks').objectStore('talks').getAll().onsuccess = e => f(e.target.result)), names = () => [...$('talks').querySelectorAll('.talk > button:first-child')].map(b => b.textContent), entry = name => [...$('talks').querySelectorAll('.talk')].find(e => e.textContent.includes(name));
+const open = engine, copied = [];
+engine = {...open, model: null, opening: true, file: 'x'};
+settings.model = 'x';
+draw();
+type('Hello, who are you?');
+await soon(100);
+out.early = [out.asked.length, $('text').value];
+engine = open;
+buttons();
+draw();
+if (send.soon) send();
+await still();
+out.then = [out.asked.length, path(talk, talk.at).map(n => n.text)];
+select(fresh());
+type('What is caffè?');
+await still();
+const n = talk.nodes[talk.at];
+navigator.clipboard.write = async ([x]) => copied.push(await (await x.getType('text/plain')).text(), await (await x.getType('text/html')).text());
+[...shown.get(n).box.querySelectorAll('button')].find(b => b.title === t('copy') && !b.closest('.code')).click();
+await soon(300);
+out.copied = copied;
+const quick = call; // the next answer stops in the middle until go() is called
+let go;
+const wait = new Promise(f => go = f);
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions' || !body.stream) return quick(path, body, ...more);
+  const r = (await quick(path, body, ...more)).body.getReader(), first = await r.read();
+  return {body: new ReadableStream({async start(c) { c.enqueue(first.value); await wait; for (let x; !(x = await r.read()).done;) c.enqueue(x.value); c.close(); }})};
+};
+select(fresh());
+while (performance.now() < 3200) await soon(100);
+type('Tell me a story');
+await soon(700);
+out.kept = (await kept()).find(x => x.title === 'Tell me a story')?.nodes;
+out.kept = Object.values(out.kept || {}).map(n => [n.role, n.text, !!n.halt]);
+go();
+await still();
+out.whole = Object.values((await kept()).find(x => x.title === 'Tell me a story').nodes).map(n => [n.role, n.text, !!n.halt]);
+out.names = names();
+for (const words of ['caffe', 'STRONG  caffè', 'tea']) { $('find').value = words; list(); (out.found ||= []).push(names()); }
+out.vain = $('talks').textContent;
+$('find').value = '';
+list();
+const bin = () => [...entry('Tell me a story').querySelectorAll('button')].find(b => b.title === t('remove')).click(), press = label => [...$('box').querySelectorAll('button')].find(b => b.textContent === t(label)).click();
+bin();
+out.asks = [$('box').open, $('box').textContent.includes(t('wipeone')), names().length];
+press('close');
+out.stays = names().length;
+bin();
+press('remove');
+await soon(300);
+out.gone = [names(), (await kept()).length];
+return JSON.stringify(out);""")
+        self.assertEqual(got['early'], [0, 'Hello, who are you?'])  # it waits in its field
+        self.assertEqual(got['then'], [1, ['Hello, who are you?', 'Hello.']])
+        plain, html = got['copied']
+        self.assertEqual((re.findall(r'[#*`]', plain), 'Caffè' in plain, 'strong' in plain), ([], True, True), plain)
+        self.assertRegex(html, r'(?s)<h1.*Caffè.*<(strong|b)\b.*strong.*<li')
+        self.assertEqual(got['kept'], [['user', 'Tell me a story', False], ['assistant', 'One day it was winter. ', True]])
+        self.assertEqual(got['whole'], [['user', 'Tell me a story', False], ['assistant', 'One day it was winter. ', False]])
+        self.assertEqual(got['names'], ['Tell me a story', 'What is caffè?', 'Hello, who are you?'])
+        self.assertEqual(got['found'], [['What is caffè?'], ['What is caffè?'], []])
+        self.assertTrue(got['vain'])
+        self.assertEqual((got['asks'], got['stays']), ([True, True, 3], 3))
+        self.assertEqual(got['gone'], [['What is caffè?', 'Hello, who are you?'], 2])
 
     def test_a_page_is_tried_before_anybody_has_it(self):
         """The app starts a new game by itself, presses keys and clicks. One that does nothing goes back to the model."""

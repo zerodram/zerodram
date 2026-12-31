@@ -754,6 +754,8 @@ class Page(unittest.TestCase):
             dict(story, says=right, own=True), dict(ask=ask, text='Lu mari è chinu di luci e lu faru talìa. ' * 3 + 'La notte scura non è di chi la vede, il mare che non si sente.', unknown='lu mari chinu di luci faru talìa'.split(), says=right),
             dict(story, says=right, none=True), dict(story, says=right), dict(ask=ask, text=small, unknown=[], says=''), dict(ask='correggi: un studio, il stato', text='La forma giusta è uno studio e lo stato, non un studio e il stato, con la lettera s.', first=True),
             dict(ask=ask, text='Gli dei stanchi guardavano il mare, e i dei stolti guardavano il cielo che era sopra di loro.'),
+            dict(ask=ask, text='Il vecchio disse: «Ho quaratadue anni e un stivale solo.» Poi guardò il mare, e non disse più niente.', unknown=['quaratadue'], says='1. quaratadue → quarantadue'),
+            dict(ask='commenta il primo canto di Dante', text='Il canto comincia così: «Nel mezzo del cammin di nostra vita», e la frase dice subito tutto del viaggio.', unknown=['cammin'], says='1. cammin → cammino'),
             dict(ask='write a story about a lighthouse', text='The lamp of the lighthouse was quaratadue and the sea was calm in the night of the storm.', unknown=['quaratadue'], says='1. quaratadue → forty-two')]
         out = self.run_script(script, jobs, True)
         mended = text.replace('la beam', 'la luce').replace('La beam', 'La luce').replace('quaratadue', 'quarantadue')
@@ -772,7 +774,8 @@ class Page(unittest.TestCase):
         self.assertEqual([len(r[2]) for r in out[7:12]], [2, 0, 1, 1, 0])  # ended in the middle; a model that always thinks; a dialect; no dictionary, which it remembers
         self.assertEqual(out[12][0], 'Uno studio del 2012 dice che nel 753 lo stato degli schiavi era quello di uno straniero. Anche gli studenti, nell\'800, sull\'isolato: una prigione, un altro uomo, l\'11 e l\'8 marzo. Dopo i venti c\'era una scadenza.')
         self.assertEqual(out[12][1][:3], [['Un studio', 'Uno studio'], ["nell'753", 'nel 753'], ['il stato', 'lo stato']])
-        self.assertEqual([r[:2] for r in out[13:]], [[r['text'], []] for r in jobs[13:]])  # what the user asks about stays, and gods, and English
+        self.assertEqual(out[15][0], 'Il vecchio disse: «Ho quarantadue anni e uno stivale solo.» Poi guardò il mare, e non disse più niente.')  # in a story quotations are its own
+        self.assertEqual([r[:2] for r in out[13:15] + out[16:]], [[r['text'], []] for r in jobs[13:15] + jobs[16:]])  # what the user asks about stays, and gods, Dante and English
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_widths_of_columns(self):

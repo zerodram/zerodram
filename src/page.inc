@@ -12550,14 +12550,16 @@ const replaced = (text, all) => { // all: [place, length, what belongs there]
 // What it proposes counts only if the dictionary has it. Technical terms are in no dictionary, so whatever the model leaves as it is stays.
 const GRAMMAR = /grammati|grammair|gramátic|ortogra|orthogra|rechtschreib|apostrof|apostroph|elision|determinativ|dialet|dialekt|dialect|slang|gergo|jerga|rimario|poesi[ae]|poem|poès|gedicht|sonett|terzin|canzon|lyrics|parol[ae] inventat|\bsi (?:dice|scrive)\b/i;
 const wordless = new Set(); // languages without a dictionary
+const TALKS = /^(?:mail|tale|story|speech|post|message|personal|product|review|bio)$/; // what they quote is their own, a school essay may quote Dante
 async function respell(x, up, n, me, signal) {
   const speaks = tongue(n.text, ''), said = path(x, up.id).filter(o => o.role === 'user' && !o.hidden).map(o => o.text || '');
+  const quoted = !TALKS.test(genre(up.text || '')?.[0]);
   if (!OTHERS[speaks] || x.code || up.site || up.trial || n.ran || n.text.length < 60 || [personal(), ...said].some(s => TONGUES.test(s) || GRAMMAR.test(s) || /ingl[eéê]s|english|englisch|anglais/i.test(s)) || GRAMMAR.test(n.text)) return;
   const read = [...said, ...books(x, up.id).map(f => sections(f).slice(0, 30).map(p => p[1]).join('\n').slice(0, 20000)), ...path(x, up.id).flatMap(o => o.found?.sources.map(s => s.text) || [])].join('\n').toLowerCase(), theirs = new Set(read.match(/[\p{L}\p{M}]+/gu)), done = [], own = new AbortController();
   signal.addEventListener('abort', () => own.abort());
   const lookup = async words => new Map((await (await call('/read/words', {language: speaks, words}, own.signal)).json()).unknown.map(([w, ...others]) => [w, others]));
   const places = () => { // the words in small letters that nobody has written before: neither a name nor the beginning of a sentence
-    const s = prosaic(n.text, !up.pen), all = new Map();
+    const s = prosaic(n.text, quoted), all = new Map();
     for (const m of s.matchAll(/[\p{L}\p{M}]{3,40}/gu)) {
       const w = m[0], before = s.slice(0, m.index).slice(-2), after = s.slice(m.index + w.length, m.index + w.length + 3);
       if (w !== w.toLowerCase() || theirs.has(w) || /[\p{L}\p{M}\d_@#/\\-]$/u.test(before) || /^[\p{L}\p{M}\d_@/\\'’-]/u.test(after) || w.length < 6 && /^\. ?[^\s\p{Lu}]/u.test(after) || /(?:^|[^*])\*$|_$/.test(before) && /^(?:\*(?!\*)|_)/.test(after)) continue;
@@ -12588,7 +12590,7 @@ async function respell(x, up, n, me, signal) {
   const now = places();
   n.text = replaced(n.text, done.flatMap(([w, to]) => (now.get(w) || []).map(at => [at, w.length, to])));
   if (speaks === 'it') {
-    const after = ([at, size]) => /^[\p{L}\d]+/u.exec(n.text.slice(at + size))?.[0] || '', small = agreed(n.text, !up.pen).filter(m => !read.includes((n.text.slice(m[0], m[0] + m[1]) + after(m)).toLowerCase()));
+    const after = ([at, size]) => /^[\p{L}\d]+/u.exec(n.text.slice(at + size))?.[0] || '', small = agreed(n.text, quoted).filter(m => !read.includes((n.text.slice(m[0], m[0] + m[1]) + after(m)).toLowerCase()));
     done.push(...small.map(m => [n.text.slice(m[0], m[0] + m[1]) + after(m), m[2] + after(m)]));
     n.text = replaced(n.text, small);
   }
