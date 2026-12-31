@@ -765,13 +765,23 @@ class Page(unittest.TestCase):
         """Somebody who wants a program gets one that runs here, if no other language is named, and the app tries it. A plan for a party is no program,
         and somebody who asks about programs gets an answer."""
         python = """crea una calcolatrice in python|calcolatrice in python|fammi un quiz in python|scrivi uno script python che legge un file csv|crea una calcolatrice con python|write a calculator using python|scrivi un programma che calcola l'area di un cerchio
-            fammi un programma per calcolare lo sconto|scrivi uno script che converte i gradi in fahrenheit|crea un programma che chiede il nome e saluta|write a python script that renames files|scrivi una funzione che verifica se un numero è primo"""
+            fammi un programma per calcolare lo sconto|scrivi uno script che converte i gradi in fahrenheit|crea un programma che chiede il nome e saluta|write a python script that renames files|scrivi una funzione che verifica se un numero è primo
+            programma python per gestire i contatti|script python che trova le foto duplicate|crea un gioco a domande in python|crea un programma python per catalogare i miei libri|crea un piano di ammortamento in python|write a python batch rename tool for photos
+            crea un gestionale python per un'officina|make a contact book app in python|Schreibe ein Python Programm, das Wörter zählt|crie um programa em python que gera senhas|script python che converte un csv in excel|crea un programma in python con database mysql
+            scrivi un programma dove il computer pensa un numero segreto|crea un archivio di libri in python con sqlite3|fammi un programma python con esempi di uso|scrivi un programma python che genera una pagina html"""
         coded = """crea una classe per un conto bancario|scrivi il codice di un bot|fammi un gestionale per una palestra|write a class for a library"""  # in a chat for programs
         others = """spiegami le liste in python|scrivi una guida alle liste in python|crea un corso di python|come si esegue un programma python?|fammi un esempio di ciclo for in python|crea un programma di allenamento per dimagrire|fammi il programma della festa
             scrivi il programma per una gita a Roma|crea un piano di studio per imparare python|scrivi una calcolatrice in java|crea uno script in javascript che ordina una lista|scrivi una funzione excel per la media|crea una query sql|perché python è lento?
-            fammi un riassunto del codice civile|quanto fa 3+4 con python|scrivi un programma in c che stampa ciao|fammi un programma c++ per la media|what is a python decorator?|crea un'app android|crea un gioco di un serpente"""
-        tools = """crea una calcolatrice|fammi un timer|crea un cronometro|mi serve un convertitore di valute|crea un generatore di password|crea un'app per le spese|crea una to do list|crea una ruota della fortuna|make a stopwatch"""
-        texts = """imposta un timer di 5 minuti|come funziona un timer?|crea una lista della spesa|fammi un quiz sulla storia romana|scrivi un testo pubblicitario per un'app|vorrei un'app per dimagrire|scrivi la descrizione della mia app|crea una calcolatrice in java"""
+            fammi un riassunto del codice civile|quanto fa 3+4 con python|scrivi un programma in c che stampa ciao|fammi un programma c++ per la media|what is a python decorator?|crea un'app android|crea un gioco di un serpente
+            fammi degli esempi di funzioni python|fammi 10 domande su python|scrivi 5 esercizi sulle classi in python|differenza tra liste e tuple in python|write a short article about python scripts|crea un quiz su python|converti questo programma python in java
+            scrivi un testo sulle funzioni in python|scrivi una mail al mio capo sul programma python|fammi una tabella con le funzioni di python|fammi un curriculum da programmatore python|tutorial python sulle classi|il mio programma python è lento"""
+        tools = """crea una calcolatrice|fammi un timer|crea un cronometro|mi serve un convertitore di valute|crea un generatore di password|crea un'app per le spese|crea una to do list|crea una ruota della fortuna|make a stopwatch
+            fammi una pagina che genera password robuste|mi serve una pagina per convertire i chilometri in miglia|fammi una pagina che dice che ora è|fammi un'app con le flash card per imparare i verbi inglesi|fammi una pagina per estrarre un nome a caso dalla classe
+            fammi un blocco note che salva da solo|fammi un dado virtuale a sei facce|fammi un contatore di parole|fammi un calcolatore di sconto percentuale|fammi la lista della spesa da spuntare al supermercato|fammi un quiz sulle capitali europee con il punteggio
+            mi serve una pagina con la tecnica del pomodoro, 50 minuti di studio e 10 di pausa|fammi una rubrica dei contatti con la ricerca|fammi un orologio digitale a schermo intero|make a page that counts words"""
+        texts = """imposta un timer di 5 minuti|come funziona un timer?|crea una lista della spesa|fammi un quiz sulla storia romana|scrivi un testo pubblicitario per un'app|vorrei un'app per dimagrire|scrivi la descrizione della mia app|crea una calcolatrice in java
+            chi ha inventato la calcolatrice?|in che anno è stata inventata la calcolatrice|quando è stato creato tetris?|chi ha creato snake?|who invented the calculator?|fammi un'app|crea una pagina che parla di calcolatrici|fammi una pagina di appunti sulla fotosintesi
+            come si legge il contatore del gas?|spiegami il lancio dei dadi in probabilità|scrivi una mail all'editor della rivista|scrivi un'applicazione dei principi di Newton|crea delle flashcard per ripassare la storia|fammi una checklist per la valigia"""
         runs = {'esegui il programma': 1, 'eseguilo': 1, 'puoi eseguirlo?': 1, 'run it': 1, 'fai girare il programma': 1, 'run the code': 1, 'come si esegue un programma python?': 0, 'quando esegui il codice cosa succede?': 0, 'quando eseguo il codice ottengo un errore': 2,
                 'when I run the code I get an error': 2, 'se lancio il programma si chiude': 2, 'il programma non si esegue': 2, 'aggiungi la radice quadrata': 2, 'grazie': 0}
         cut = lambda v: [s.strip() for line in v.split('\n') for s in line.split('|')]
@@ -798,7 +808,7 @@ class Page(unittest.TestCase):
                  'fammi una delega per ritirare un pacco': 'authorisation', "scrivi una lettera d'amore a Giulia": '', 'come si scrive una lettera di dimissioni?': '', 'scrivi una poesia sul mare': '', 'crea un pdf con una poesia': '', 'spiegami cosa è un contratto': '',
                  'crea un excel per le spese di casa': 'expenses', 'crea un file excel per gestire il magazzino': 'stock', 'crea un excel con 500 numeri casuali': '', 'crea una presentazione powerpoint sui vulcani': 'talk-subject', 'fammi un powerpoint per la mia tesi di laurea': 'talk-thesis',
                  'crea un pdf sulla seconda guerra mondiale': 'document', 'crea una calcolatrice': 'calculator', 'fammi un timer': 'countdown', 'mi serve un convertitore di valute': 'converter', "crea un'app per le spese": 'expenses', 'crea una calcolatrice in python': 'calculator',
-                 'fammi una rubrica in python': 'address_book', 'crea un quiz in python': 'quiz', 'create an invoice as a PDF': 'invoice', 'write a python program that manages my contacts': 'address_book', 'make a stopwatch': 'stopwatch'}
+                 'fammi una rubrica in python': 'address_book', 'crea snake in python': 'moving_game', 'programma python per gestire i contatti': 'address_book', 'crea un programma python per catalogare i miei libri': 'library', 'crea un quiz in python': 'quiz', 'create an invoice as a PDF': 'invoice', 'write a python program that manages my contacts': 'address_book', 'make a stopwatch': 'stopwatch'}
         found, samples, long = self.run_script("""
           engine = {settings: {context: 32768}, model: {file: 'a'}};
           {
@@ -817,7 +827,9 @@ class Page(unittest.TestCase):
             for name, text in all:
                 with self.subTest(f'{kind} {name}'):
                     self.assertNotRegex(text, r'https?://|/Users/|[\U0001F300-\U0001FAFF]')
-                    if kind == 'python':
+                    if name == 'moving_game':  # it opens a window
+                        compile(text, name, 'exec')
+                    elif kind == 'python':
                         self.assertNotRegex(text, r'(?m)^\s*(?:import|from) (?!ast|calendar|collections|contextlib|csv|datetime|decimal|hashlib|json|math|operator|os|pathlib|random|re|secrets|shutil|sqlite3|statistics|string|sys|textwrap|time)')
                         with tempfile.TemporaryDirectory() as d:  # whatever somebody types, only the end of what is typed ends it
                             for typed in '1\n1\n2\n3\nx\n\n0\n', '2\nabc\n4\n5\n-1\n1e9\nq\n', '3\n\n1\n2\n2\n7\n':
