@@ -1010,6 +1010,44 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         """Whoever goes up while an answer is written stays there, however slowly, until the button or the end."""
         self.assertEqual(self.script(UP), [[0, False, True, True, 0, True]] * 3)
 
+    def test_gaps_are_filled_in_where_they_stand(self):
+        """What only the user knows is typed into the document itself. The file, a copy and the model get it, and boxes to tick have no bullet beside them."""
+        got = self.script(r"""const out = {};
+talk = fresh(true);
+const text = '# Invoice no. [number]\n\n| | |\n|---|---|\n| **[Name]** | [Name] |\n\nUntil [date], see [this](https://example.com) and `[code]`.\n\n- [ ] paid\n- [x] sent [?]\n\n# Terms\n\nNone.';
+const up = put(talk, talk.at, 'user', {text: 'Please', make: 'docx'}), n = put(talk, up.id, 'assistant', {text}), leaf = put(talk, put(talk, talk.at, 'user', {text: 'A letter', leaf: true}).id, 'assistant', {text: 'Dear [name],\n\nbye.'});
+const plain = put(talk, put(talk, talk.at, 'user', {text: 'What is an index?'}).id, 'assistant', {text: 'You write [index] behind it.'});
+draw();
+const box = n => shown.get(n).box, all = () => [...box(n).querySelectorAll('.gap')], left = n => box(n).querySelector('.gaps')?.firstChild.data ?? null;
+const type = (e, s) => { e.focus(); e.textContent = s; e.dispatchEvent(new InputEvent('input', {bubbles: true})); e.blur(); };
+out.first = [all().map(e => e.dataset.name), left(n), left(leaf), left(plain), box(plain).querySelectorAll('.gap').length];
+type(all()[0], '7/2027');
+type(all()[1], ' Rossi | *Figli* ');
+out.name = box(n).querySelector('figcaption b').textContent;
+out.left = left(n);
+type(all()[2], 'x');
+type(all()[2], '');
+draw();
+out.again = [all().map(e => e.textContent), left(n)];
+out.text = manuscript(wording(talk, n));
+out.model = history(talk, plain.id).find(m => m.content.startsWith('# Invoice')).content === out.text;
+type(all()[2], 'Verdi');
+type(all()[3], '1 May');
+out.none = left(n);
+out.word = btoa(String.fromCharCode(...new Uint8Array(await (await produce('docx', manuscript(wording(talk, n)))).arrayBuffer())));
+out.ticks = box(n).querySelectorAll('li.tick').length;
+return JSON.stringify(out);""")
+        self.assertEqual(got['first'], [['number', 'Name', 'Name', 'date'], '4 gaps are still open.', 'One gap is still open.', None, 0])
+        self.assertEqual([got['name'], got['left']], ['Invoice no. 7 2027.docx', '2 gaps are still open.'])
+        self.assertEqual(got['again'], [['7/2027', 'Rossi | *Figli*', '', ''], '2 gaps are still open.'])
+        self.assertIn('# Invoice no. 7/2027\n', got['text'])
+        self.assertIn('| **Rossi \\| \\*Figli\\*** | [Name] |', got['text'])
+        self.assertIn('Until [date], see [this](https://example.com) and `[code]`.', got['text'])
+        self.assertEqual([got['model'], got['none'], got['ticks']], [True, None, 2])
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(got['word']))) as z:
+            document = z.read('word/document.xml').decode()
+        self.assertEqual([len(re.findall(p, document)) for p in ('<w:pageBreakBefore/>', '☐</w:t></w:r><w:r><w:tab/>', '☑</w:t></w:r><w:r><w:tab/>', '<w:numPr>', 'Verdi')], [1, 1, 1, 0, 1])
+
     def test_whole_file(self):
         with tempfile.TemporaryDirectory() as d:
             r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', CLICK, '-AppleLanguages', '(en)'], capture_output=True, text=True, timeout=90,

@@ -201,6 +201,8 @@ details.thoughts summary { cursor: pointer; font-size: 14px; }
 .take { display: flex; align-items: center; gap: 6px; padding: 4px 11px 4px 8px; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--chip); } .take:hover { color: var(--ink); } .take svg.i { width: 15px; height: 15px; }
 .exhibit > img { display: block; max-width: 100%; max-height: 520px; margin: 0 auto; background: #fff; } .exhibit > .link { margin: 4px 14px 9px; }
 .exhibit .leaf { padding: 26px 38px 30px; } .clipped { max-height: 400px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 330px, #0000 400px); mask-image: linear-gradient(#000 330px, #0000 400px); } .clipped.all { max-height: none; -webkit-mask-image: none; mask-image: none; }
+.gap { padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 13%, transparent); outline: none; cursor: text; -webkit-user-select: text; user-select: text; } .gap:empty::before { content: attr(data-name); color: var(--accent); } .gap:focus { box-shadow: 0 0 0 1.5px var(--accent); }
+.gap:not(:empty) { background: none; padding: 0; box-shadow: 0 1px 0 var(--accent); } .gap:not(:empty):focus { box-shadow: 0 0 0 1.5px var(--accent); } .gaps { margin: 10px 0 0; } .paged > .gaps { margin: 0; padding: 8px 14px 10px; border-top: 1px solid var(--line); } .text li.tick { list-style: none; text-indent: -1.3em; } .text li.tick > * { text-indent: 0; }
 .doubts { padding: 8px 14px 10px; border-top: 1px solid var(--line); color: var(--dim); } .doubts summary { cursor: pointer; } .doubts ul { margin: 6px 0 0; padding-left: 20px; }
 .exhibit .raw { margin: 0; border: 0; border-radius: 0; padding-top: 6px; }
 .frame { height: 440px; min-height: 120px; resize: vertical; overflow: hidden; background: #fff; border-radius: 0 0 12px 12px; } .frame iframe { display: block; width: 100%; height: 100%; border: 0; } .code .frame { border-top: 1px solid var(--line); }
@@ -454,7 +456,7 @@ dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(1
   #paper h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 9pt; padding-bottom: 7pt; border-bottom: 1.6pt solid var(--accent); } #paper h2 { font-size: 14pt; color: var(--accent); margin: 17pt 0 5pt; } #paper h3 { font-size: 11.8pt; margin: 11pt 0 3pt; }
   #paper table { font-size: 10pt; width: 100%; } #paper .scroll { overflow: visible; } #paper th { background: #eef3f0; border-bottom: 1pt solid var(--accent); } #paper th, #paper td { padding: 5pt 7pt; } #paper td { border-bottom: .5pt solid var(--line); }
   #paper .beside td { border: 0; padding: 0 16pt 0 0; } #paper .sum td { border-top: 1pt solid var(--accent); border-bottom: 1pt solid var(--accent); font-weight: 650; } #paper hr { border: 0; border-top: .5pt solid var(--line); }
-  #paper h1, #paper h2, #paper h3, #paper h4 { break-after: avoid; } #paper tr, #paper .code, #paper blockquote, #paper math { break-inside: avoid; } #paper thead { display: table-header-group; }
+  #paper h1, #paper h2, #paper h3, #paper h4 { break-after: avoid; } #paper .annex { break-before: page; } #paper tr, #paper .code, #paper blockquote, #paper math { break-inside: avoid; } #paper thead { display: table-header-group; }
   #paper .code > div { display: none; } #paper .code pre { white-space: pre-wrap; padding: 9px 12px; font-size: 9pt; } #paper p, #paper li { orphans: 2; widows: 2; }
 }
 </style>
@@ -581,7 +583,7 @@ const WORDS = {
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
     desk: 'As on a computer', pad: 'As on a tablet', phone: 'As on a telephone', screens: 'Size of the page', source: 'Its text', enlarge: 'Large', webpage: 'Web page', building: 'Writing the page · {0} letters', unfetched: 'Drawings stand in for what comes from {0}.', fetchall: 'Load it from the internet', fetched: 'With what comes from {0}.', nofetch: 'Without it',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
-    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', trying: 'Trying the page', triedwell: 'Tried: it starts and reacts', triedcode: 'Tried: it runs without errors', tryingcode: 'Trying the program', mended: 'An attempt that did not work, corrected below', flawed: 'It still has a mistake: {0}', fixit: 'Let the model correct it', stays: 'The next run goes on with these files.', forgets: 'Begin anew', doubts: 'Look up before the talk: {0}',
+    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', trying: 'Trying the page', triedwell: 'Tried: it starts and reacts', triedcode: 'Tried: it runs without errors', tryingcode: 'Trying the program', mended: 'An attempt that did not work, corrected below', flawed: 'It still has a mistake: {0}', fixit: 'Let the model correct it', gaps: '{0} gaps are still open.', gap: 'One gap is still open.', fillin: 'Fill them in', stays: 'The next run goes on with these files.', forgets: 'Begin anew', doubts: 'Look up before the talk: {0}',
     w_dead: 'nothing moves', w_stiff: 'it does not react', w_frozen: 'after a few seconds everything stands still', w_empty: 'the field stays empty', w_quick: 'it is over at once', w_deaf: 'it hears no key and no click', w_numb: 'no button does anything', w_endless: 'it never comes to its end', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', typehere: 'Type the answer and press Enter', pythoncomes: 'Getting Python ready. The first time it comes from the network, 13 MB.', nopython: 'Python could not be fetched. It needs the network only the first time. ({0})', oldpython: 'Python needs macOS 13.3 or newer here, or a browser of 2023 or later. The program runs on any computer with Python.', nobegin: 'Python could not start here. Try again.', toolong: 'Stopped after {0} seconds, since it did not end.', runhalt: 'Stopped.', nomodule: 'This program uses {0}, which is not here. Save it and start it with the Python of your computer.', elsewhere: 'only on your computer', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most a minute.',
     saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', plan: 'Making a plan', chapter: 'Chapters done: {0} of {1}. Writing: {2}', together: 'Chapters done: {0} of {1}. Writing at the same time: {2}', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
@@ -689,7 +691,7 @@ const WORDS = {
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
     desk: 'Come su un computer', pad: 'Come su un tablet', phone: 'Come su un telefono', screens: 'Misura della pagina', source: 'Il codice', enlarge: 'In grande', webpage: 'Pagina web', building: 'Scrive la pagina · {0} caratteri', unfetched: 'Quello che arriva da {0} è sostituito da disegni.', fetchall: 'Caricalo da Internet', fetched: 'Con le parti prese da {0}.', nofetch: 'Senza',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
-    programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', trying: 'Prova la pagina', triedwell: 'Provata: parte e risponde', triedcode: 'Provato: gira senza errori', tryingcode: 'Prova il programma', mended: 'Un tentativo che non funzionava, corretto qui sotto', flawed: 'C’è ancora un errore: {0}', fixit: 'Fallo correggere al modello', stays: 'La prossima esecuzione riparte da questi file.', forgets: 'Ricomincia da zero', doubts: 'Da verificare prima di presentare: {0}',
+    programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', trying: 'Prova la pagina', triedwell: 'Provata: parte e risponde', triedcode: 'Provato: gira senza errori', tryingcode: 'Prova il programma', mended: 'Un tentativo che non funzionava, corretto qui sotto', flawed: 'C’è ancora un errore: {0}', fixit: 'Fallo correggere al modello', gaps: 'Mancano ancora {0} dati.', gap: 'Manca ancora un dato.', fillin: 'Compila', stays: 'La prossima esecuzione riparte da questi file.', forgets: 'Ricomincia da zero', doubts: 'Da verificare prima di presentare: {0}',
     w_dead: 'non si muove niente', w_stiff: 'non risponde ai comandi', w_frozen: 'dopo qualche secondo si ferma tutto', w_empty: 'il campo resta vuoto', w_quick: 'finisce subito', w_deaf: 'non ascolta né tasti né clic', w_numb: 'nessun pulsante fa qualcosa', w_endless: 'non finisce mai di caricarsi', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', typehere: 'Scrivi la risposta e premi Invio', pythoncomes: 'Preparo Python. La prima volta arriva dalla rete, 13 MB.', nopython: 'Non riesco a scaricare Python. La rete serve solo la prima volta. ({0})', oldpython: 'Qui Python richiede macOS 13.3 o successivo, oppure un browser dal 2023 in poi. Il programma funziona su qualsiasi computer con Python.', nobegin: 'Python non è partito. Riprova.', toolong: 'Fermato dopo {0} secondi, perché non finiva.', runhalt: 'Fermato.', nomodule: 'Questo programma usa {0}, che qui non c’è. Salvalo e avvialo con il Python del tuo computer.', elsewhere: 'solo sul tuo computer', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo un minuto.',
     saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', plan: 'Preparo la scaletta', chapter: 'Capitoli pronti: {0} di {1}. Scrivo: {2}', together: 'Capitoli pronti: {0} di {1}. Scrivo insieme: {2}', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
@@ -1916,7 +1918,7 @@ function blocks(lines, more) {
       const start = ordered ? parseInt(l.trim()) : 0;
       add(from, old => compose(old?.first === start && old.localName === (ordered ? 'ol' : 'ul') ? old : Object.assign(h(ordered ? 'ol' : 'ul', ordered ? {start} : {}), {first: start}), items.map(x => x.join('\n')), n => {
         const inner = blocks(items[n], more);
-        return h('li', {}, inner.map(([s, make], k) => {
+        return h('li', /^[☐☑] /.test(items[n][0]) ? {class: 'tick'} : {}, inner.map(([s, make], k) => {
           const e = make();
           return e.tagName === 'P' && (k === 0 || inner.length === 1) ? [...e.childNodes] : e;
         }));
@@ -2444,7 +2446,7 @@ const question = (x, up, typed, own, parts) => {
   const program = once && !own.length && rerun(x, up, text);
   if (program) return {...unsought(), ...(ASKING.test(program) ? {order: `Your program asks the user with input(), so nobody can run it for them. Below it there is a button "${t('run')}": it runs the program here, and the answers are typed there. Say this in one or two sentences, and do not repeat the program.`} : {code: true, must: true, program})};
   const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, long = engine?.model && !must && !wants && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), leaf = !kind && !must && !long && once && !own.length && !x.code && formal(text), order = [leaf && [LEAF, exemplary('paper', text, tongue(text, ''))].join('\n\n'), noted(x, up, own, make, code && !leaf, wants, reads && tongue(text, 'en'), again, !long && text)].filter(Boolean).join('\n\n'); // wants: a table that the program itself makes
-  return {...asked(x, up, typed, own, parts), ...(make && {make}), ...(code && !leaf && {code}), ...((must || wants) && {must: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
+  return {...asked(x, up, typed, own, parts), ...(make && {make}), ...(code && !leaf && {code}), ...((must || wants) && {must: true}), ...(leaf && {leaf: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
 const extended = (x, up, text, make, again) => { // see volume(). A long document that shall be different stays one
   if (make ? !/docx|pdf|md/.test(make) : !WRITTEN.test(text) || HOW.test(text) || /\?\s*$/.test(text) && !BEGS.test(text)) return null;
@@ -2732,8 +2734,9 @@ const widths = rows => {
   const all = rows[0].map((_, k) => Math.min(60, Math.max(4, ...rows.map(r => Math.max(...(r[k] ? worded(r[k]) : '').split('\n').map(s => Math.min(s.length, 14 + s.length / 4)))))));
   return all.map(w => w / all.reduce((a, b) => a + b, 0));
 };
+const annex = list => { const all = list.filter(e => e.localName === 'h1'); return all.length === 2 && all[0] === list[0] ? all[1] : null; }; // such as the solutions of a test: they begin on a page of their own
 function letter(text) { // Word
-  const links = [], orders = [], list = elements(text), wide = (american() ? 12240 : 11906) - 2268, lang = tongue(text);
+  const links = [], orders = [], list = elements(text), second = annex(list), wide = (american() ? 12240 : 11906) - 2268, lang = tongue(text);
   const p = (inner, how) => `<w:p>${how ? `<w:pPr>${how}</w:pPr>` : ''}${inner}</w:p>`, style = s => `<w:pStyle w:val="${s}"/>`;
   const inline = (nodes, way = {}) => nodes.map(c => {
     const n = c.localName;
@@ -2765,10 +2768,14 @@ function letter(text) { // Word
       }
       end();
       if (n === 'p') add(inline([...c.childNodes]));
-      else if (/^h\d$/.test(n)) out += p(inline([...c.childNodes]), style(c === list[0] && n === 'h1' ? 'Title' : 'Heading' + n[1]));
+      else if (/^h\d$/.test(n)) out += p(inline([...c.childNodes]), c === list[0] && n === 'h1' ? style('Title') : style('Heading' + n[1]) + (c === second ? '<w:pageBreakBefore/>' : ''));
       else if (n === 'ul' || n === 'ol') {
         const id = n === 'ul' ? 1 : orders.push([level, c.start || 1]) + 1, side = `<w:ind w:left="${360 * (level + 1) + 60}"/>`;
-        for (const li of c.children) out += flow([...li.childNodes], `${style('ListParagraph')}<w:numPr><w:ilvl w:val="${Math.min(8, level)}"/><w:numId w:val="${id}"/></w:numPr>`, style('ListParagraph') + side, level + 1);
+        for (const li of c.children) if (li.className === 'tick') { // the box stands in place of the bullet
+          const box = li.firstChild;
+          if (box?.data) box.data = box.data.replace(/^([☐☑]) /, '$1\t');
+          out += flow([...li.childNodes], `${style('ListParagraph')}<w:tabs><w:tab w:val="left" w:pos="${360 * (level + 1) + 60}"/></w:tabs><w:ind w:left="${360 * (level + 1) + 60}" w:hanging="360"/>`, style('ListParagraph') + side, level + 1);
+        } else out += flow([...li.childNodes], `${style('ListParagraph')}<w:numPr><w:ilvl w:val="${Math.min(8, level)}"/><w:numId w:val="${id}"/></w:numPr>`, style('ListParagraph') + side, level + 1);
       } else if (n === 'blockquote') out += flow([...c.childNodes], style('Quote'), undefined, level);
       else if (n === 'hr') out += p('', '<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="BFBFBF"/></w:pBdr>');
       else if (c.querySelector('pre')) out += p(inline([document.createTextNode(c.querySelector('pre').textContent)]), style('Code'));
@@ -3191,6 +3198,7 @@ function paper(text, name) {
   unprint();
   onpaper = [h('div', {id: 'paper', class: 'text'}), document.title];
   render(onpaper[0], text);
+  annex([...onpaper[0].children])?.classList.add('annex');
   document.body.append(onpaper[0]);
   document.documentElement.classList.add('paper');
   document.title = name.replace(/\.pdf$/i, '');
@@ -3287,6 +3295,51 @@ const slides = (box, list) => { // as deck() writes them. Those that stay the sa
     return e;
   });
 };
+// A document has gaps for what only the user knows, such as [date] or [first and last name]. They are filled in where they stand, and the file gets what was typed.
+const GAP = /\[(?![ xX?]\]|\^)(?=[^\]\n]*\p{L})([^[\]\n]{2,160})\](?!\()/gu;
+const filledin = (s, typed) => { // typed: {the number of a gap: what stands there now}
+  if (!typed) return s;
+  let k = -1;
+  const bare = s.replace(/```[\s\S]*?```|`[^`\n]*`/g, m => '\0'.repeat(m.length)); // a program has none
+  return s.replace(GAP, (m, _, at) => bare[at] === '[' && typed[++k] ? typed[k].replace(/[\\`*_[\]|~$<>]/g, '\\$&') : m);
+};
+const gapped = s => (s.replace(/```[\s\S]*?```|`[^`\n]*`/g, '').match(GAP) || []).length;
+function lacuna(box, n, size, done) { // makes fields of the gaps in a drawn text, if there are as many as in the file. -> the fields
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, e => e.parentNode.closest('code, pre, a, math, .gap') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT), found = [];
+  while (walk.nextNode()) if (walk.currentNode.data.search(GAP) >= 0) found.push(walk.currentNode);
+  if (found.reduce((all, e) => all + e.data.match(GAP).length, box.querySelectorAll('.gap').length) !== size) return [];
+  for (const e of found) {
+    const parts = [];
+    let at = 0;
+    for (const m of e.data.matchAll(GAP)) {
+      parts.push(e.data.slice(at, m.index), h('span', {class: 'gap', role: 'textbox', tabindex: 0, spellcheck: false, title: m[1], 'aria-label': m[1], 'data-name': m[1]}));
+      at = m.index + m[0].length;
+    }
+    e.replaceWith(...parts.filter(x => x !== ''), e.data.slice(at));
+  }
+  const all = [...box.querySelectorAll('.gap')];
+  all.forEach((e, k) => {
+    if (e !== document.activeElement) e.textContent = n.filled?.[k] || '';
+    if (e.oninput) return;
+    try {
+      e.contentEditable = 'plaintext-only';
+    } catch {
+      e.contentEditable = 'true';
+    }
+    e.oninput = () => {
+      const said = e.textContent.replace(/\s+/g, ' ').trim();
+      n.filled = {...n.filled, [k]: said};
+      if (!said) delete n.filled[k], e.replaceChildren(); // else a line break would stay
+      done();
+    };
+    e.onkeydown = ev => {
+      if (ev.key === 'Enter' && !ev.isComposing) (ev.preventDefault(), (all.slice(k + 1).find(x => !x.textContent) || e).focus(), e === document.activeElement && e.blur());
+      if (ev.key === 'Escape') e.blur();
+    };
+    e.onblur = () => e.textContent = n.filled?.[k] || '';
+  });
+  return all;
+}
 const parcel = (name, content) => h('button', {type: 'button', class: 'file made', title: t('savefile'), onclick: () => give(name, content)}, icon('file'),
   h('span', {class: 'grow'}, h('b', {}, name), h('span', {class: 'small'}, KINDS[ending(name)] || ending(name).toUpperCase())), icon('save'));
 // What belongs into the file: nothing of the programs, and no words around it.
@@ -11403,7 +11456,7 @@ const history = (x, up, draft) => {
   return [...(system ? [{role: 'system', content: system}] : []), ...way.map((o, i) => {
     const gone = size > most && (o.parts ? o.parts.every(p => p.best || p.earlier || p.keys) : o.found) && i < way.length - 1; // the oldest passages make room
     if (gone) size -= weight(o) - tokens(o.text);
-    return {role: o.role, content: gone ? o.text : said(o)};
+    return {role: o.role, content: filledin(gone ? o.text : said(o), o.filled)};
   })];
 };
 const effort = n => engine?.model?.thoughts && {reasoning_effort: engine.model.thoughts === 'choice' && (!settings.think || n?.task && !settings.deep) ? 'none' : settings.deep ? 'high' : 'low', reread: false};
@@ -12120,8 +12173,8 @@ function aloud(body, button) {
   });
 }
 
-const wording = (x, n) => { // an answer without its programs, but with the tables that they show, and without pages that did not work
-  const kind = asker(x, n).make, parts = chain(x, n).filter(o => o === n || !faulty(o)).map(o => [unmarked(unrun(o.text), kind).trim(), ...(o.ran?.tables || []).map(({title, rows}) => marked([title, rows]))]);
+const wording = (x, n, empty) => { // an answer without its programs, but with the tables that they show, and without pages that did not work
+  const kind = asker(x, n).make, parts = chain(x, n).filter(o => o === n || !faulty(o)).map(o => [filledin(unmarked(unrun(o.text), kind), !empty && o.filled).trim(), ...(o.ran?.tables || []).map(({title, rows}) => marked([title, rows]))]);
   return (kind ? [...parts.map(p => p[0]), ...parts.flatMap(p => p.slice(1))] : parts.flat()).filter(Boolean).join('\n\n');
 };
 const asker = (x, n) => x.nodes[chain(x, n)[0].up]; // the question
@@ -12174,7 +12227,26 @@ function message(x, n) {
   const work = h('span', {class: 'busy small', role: 'status'}, spin(), h('span')), speak = tool('voice', t('aloud'), () => aloud(body, speak));
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
   const form = up && asker(x, n)?.make; // the kind of file that this answer is
-  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, crew = null, sign = '', surf = null, doubts = null;
+  let state = '', details = null, touched = false, warning = null, result = null, sheet = null, inside = null, crew = null, sign = '', surf = null, doubts = null, gaps = null;
+  const fields = () => { // what the user has to fill in, in a document or a letter
+    const text = manuscript(wording(x, n, true)), leaf = up && !form && asker(x, n)?.leaf, size = (leaf || /^(?:docx|pdf|md|txt)$/.test(form)) && !n.problem && chain(x, n).length === 1 ? gapped(text) : 0;
+    const all = size ? lacuna(body, n, size, () => {
+      write(x);
+      note();
+      if (sheet) sheet.firstChild.replaceWith(heading(filename(`${headed(manuscript(wording(x, n)), x)}.${form}`), manuscript(wording(x, n))));
+    }) : [];
+    const note = () => {
+      const left = all.filter(e => !e.textContent.trim());
+      gaps?.remove();
+      if (left.length) (sheet ? sheet.append.bind(sheet) : body.after.bind(body))(gaps = h('p', {class: 'gaps small'}, t(left.length > 1 ? 'gaps' : 'gap', number(left.length)), ' ', h('button', {type: 'button', class: 'link', onclick: () => {
+        const [first] = all.filter(e => !e.textContent.trim());
+        first?.closest('.clipped')?.classList.add('all');
+        first?.focus();
+        first?.scrollIntoView({block: 'center', behavior: 'smooth'});
+      }}, t('fillin'))));
+    };
+    note();
+  };
   const paged = (text, end) => {
     if (!sheet) {
       body.replaceWith(sheet = h('figure', {class: 'exhibit paged'}));
@@ -12252,6 +12324,7 @@ function message(x, n) {
       }
       if (n.tried && !faulty(n)) facts.push(t(n.tried.program ? 'triedcode' : 'triedwell'));
       if (form && !goes && !n.problem && n.text) paged(manuscript(wording(x, n)), 1);
+      fields();
       const open = form === 'pptx' && sheet ? doubtful(n.text) : [];
       doubts?.remove();
       if (open.length) sheet.append(doubts = h('details', {class: 'doubts small'}, h('summary', {}, t('doubts', number(open.length))), h('ul', {}, open.map(s => h('li', {}, inline(s))))));

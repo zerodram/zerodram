@@ -363,7 +363,7 @@ CASES = [
     # lists
     ('1. a\n   - b\n   - c\n     d\n2. e\n\n   f\n\n3. g', 'ol.start=1(li(aul(li(b)li(c\nd)))li(ep(f))li(g))'),
     ('* a\n+ b\n\n4) c', 'ul(li(a)li(b))ol.start=4(li(c))'),
-    ('- [ ] a\n- [x] b', 'ul(li(☐ a)li(☑ b))'),
+    ('- [ ] a\n- [x] b', 'ul(li.class=tick(☐ a)li.class=tick(☑ b))'),
     # tables
     ('| a | b |\n|:-:|--:|\n| 1 \\| 2 | $x$ |\n| 3 |\n\nd', 'div.class=scroll(table(thead(tr(th.class=center(a)th.class=right(b)))tbody(tr(td.class=center(1 | 2)td.class=right('
      'math(mrow(mi(x)))))tr(td.class=center(3)td.class=right()))))p(d)'),
