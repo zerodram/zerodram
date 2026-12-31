@@ -669,6 +669,40 @@ return JSON.stringify(out);""", python=True)
         self.assertEqual((file['output'], file['files'], 'asks' in file), ('name? Marta', ['a.txt'], False))
 
     @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_a_program_finds_its_files_again(self):
+        """An address book that is started again has the names of the last time, until somebody wants to begin anew."""
+        got = self.script(r"""const out = [], until = async f => { for (let i = 0; i < 600 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
+talk = fresh(true);
+const n = put(talk, put(talk, talk.at, 'user', {text: 'Names'}).id, 'assistant', {text: `\`\`\`python
+import json
+from pathlib import Path
+FILE, RAW = Path("names.json"), Path("count.bin")
+names = json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else []
+count = RAW.read_bytes() if RAW.exists() else b""
+names.append(input("Name: "))
+FILE.write_text(json.dumps(names), encoding="utf8")
+RAW.write_bytes(count + bytes([255, 0]))
+print(", ".join(names), len(count))
+\`\`\``});
+draw();
+const box = shown.get(n).box, own = () => box.querySelector('.printed'), last = () => own()?.querySelector('p.small > .link');
+const say = async (name, click) => {
+  click();
+  const field = await until(() => own()?.querySelector('.answer:not([readonly])'));
+  field.value = name;
+  field.form.requestSubmit();
+  await until(last);
+  out.push(own().querySelector('pre').textContent.trim());
+};
+const start = () => [...box.querySelectorAll('button.view')].find(b => b.textContent === t('run')).click();
+await say('Ada', start);
+await say('Bob', start);
+await say('Eve', () => last().click());
+await say('Zoe', start);
+return JSON.stringify(out);""", python=True)
+        self.assertEqual(got, ['Name: Ada\nAda 0', 'Name: Bob\nAda, Bob 2', 'Name: Eve\nEve 0', 'Name: Zoe\nEve, Zoe 2'])
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
     def test_python_as_people_write_it(self):
         """What people and models write runs as in a console: loops that go on whatever happens, pauses, clocks, colours, passwords, lines that are written over."""
         cases = {

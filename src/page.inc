@@ -581,7 +581,7 @@ const WORDS = {
     fullhint: 'Always as fast as possible. A notebook without a fan gets hot during long answers.',
     desk: 'As on a computer', pad: 'As on a tablet', phone: 'As on a telephone', screens: 'Size of the page', source: 'Its text', enlarge: 'Large', webpage: 'Web page', building: 'Writing the page · {0} letters', unfetched: 'Drawings stand in for what comes from {0}.', fetchall: 'Load it from the internet', fetched: 'With what comes from {0}.', nofetch: 'Without it',
     view: 'Show', unview: 'Back to the code', viewhint: 'Runs apart from everything else: without the network, your files or your chats.',
-    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', trying: 'Trying the page', triedwell: 'Tried: it starts and reacts', triedcode: 'Tried: it runs without errors', tryingcode: 'Trying the program', mended: 'An attempt that did not work, corrected below', flawed: 'It still has a mistake: {0}', fixit: 'Let the model correct it', doubts: 'Look up before the talk: {0}',
+    programs: 'Programs', ran: 'Program', writing: 'Writing a program', running: 'Running the program', trying: 'Trying the page', triedwell: 'Tried: it starts and reacts', triedcode: 'Tried: it runs without errors', tryingcode: 'Trying the program', mended: 'An attempt that did not work, corrected below', flawed: 'It still has a mistake: {0}', fixit: 'Let the model correct it', stays: 'The next run goes on with these files.', forgets: 'Begin anew', doubts: 'Look up before the talk: {0}',
     w_dead: 'nothing moves', w_stiff: 'it does not react', w_frozen: 'after a few seconds everything stands still', w_empty: 'the field stays empty', w_quick: 'it is over at once', w_deaf: 'it hears no key and no click', w_numb: 'no button does anything', w_endless: 'it never comes to its end', output: 'What it printed', silent: 'It printed nothing.', rows: '{0} rows', morerows: 'Show all', run: 'Run', typehere: 'Type the answer and press Enter', pythoncomes: 'Getting Python ready. The first time it comes from the network, 13 MB.', nopython: 'Python could not be fetched. It needs the network only the first time. ({0})', oldpython: 'Python needs macOS 13.3 or newer here, or a browser of 2023 or later. The program runs on any computer with Python.', nobegin: 'Python could not start here. Try again.', toolong: 'Stopped after {0} seconds, since it did not end.', runhalt: 'Stopped.', nomodule: 'This program uses {0}, which is not here. Save it and start it with the Python of your computer.', elsewhere: 'only on your computer', runhint: 'Runs apart from everything else: without the network, your files or your chats. At most a minute.',
     saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', plan: 'Making a plan', chapter: 'Chapters done: {0} of {1}. Writing: {2}', together: 'Chapters done: {0} of {1}. Writing at the same time: {2}', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
@@ -689,7 +689,7 @@ const WORDS = {
     fullhint: 'Sempre alla massima velocità. Un portatile senza ventola si scalda nelle risposte lunghe.',
     desk: 'Come su un computer', pad: 'Come su un tablet', phone: 'Come su un telefono', screens: 'Misura della pagina', source: 'Il codice', enlarge: 'In grande', webpage: 'Pagina web', building: 'Scrive la pagina · {0} caratteri', unfetched: 'Quello che arriva da {0} è sostituito da disegni.', fetchall: 'Caricalo da Internet', fetched: 'Con le parti prese da {0}.', nofetch: 'Senza',
     view: 'Mostra', unview: 'Torna al codice', viewhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat.',
-    programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', trying: 'Prova la pagina', triedwell: 'Provata: parte e risponde', triedcode: 'Provato: gira senza errori', tryingcode: 'Prova il programma', mended: 'Un tentativo che non funzionava, corretto qui sotto', flawed: 'C’è ancora un errore: {0}', fixit: 'Fallo correggere al modello', doubts: 'Da verificare prima di presentare: {0}',
+    programs: 'Programmi', ran: 'Programma', writing: 'Scrive un programma', running: 'Esegue il programma', trying: 'Prova la pagina', triedwell: 'Provata: parte e risponde', triedcode: 'Provato: gira senza errori', tryingcode: 'Prova il programma', mended: 'Un tentativo che non funzionava, corretto qui sotto', flawed: 'C’è ancora un errore: {0}', fixit: 'Fallo correggere al modello', stays: 'La prossima esecuzione riparte da questi file.', forgets: 'Ricomincia da zero', doubts: 'Da verificare prima di presentare: {0}',
     w_dead: 'non si muove niente', w_stiff: 'non risponde ai comandi', w_frozen: 'dopo qualche secondo si ferma tutto', w_empty: 'il campo resta vuoto', w_quick: 'finisce subito', w_deaf: 'non ascolta né tasti né clic', w_numb: 'nessun pulsante fa qualcosa', w_endless: 'non finisce mai di caricarsi', output: 'Il risultato', silent: 'Nessun risultato scritto.', rows: '{0} righe', morerows: 'Mostra tutte', run: 'Esegui', typehere: 'Scrivi la risposta e premi Invio', pythoncomes: 'Preparo Python. La prima volta arriva dalla rete, 13 MB.', nopython: 'Non riesco a scaricare Python. La rete serve solo la prima volta. ({0})', oldpython: 'Qui Python richiede macOS 13.3 o successivo, oppure un browser dal 2023 in poi. Il programma funziona su qualsiasi computer con Python.', nobegin: 'Python non è partito. Riprova.', toolong: 'Fermato dopo {0} secondi, perché non finiva.', runhalt: 'Fermato.', nomodule: 'Questo programma usa {0}, che qui non c’è. Salvalo e avvialo con il Python del tuo computer.', elsewhere: 'solo sul tuo computer', runhint: 'Gira separato da tutto il resto: senza rete, senza i tuoi file e senza le tue chat. Al massimo un minuto.',
     saveas: 'Salva come', savefile: 'Salva il file', toend: 'Vai alla fine', plan: 'Preparo la scaletta', chapter: 'Capitoli pronti: {0} di {1}. Scrivo: {2}', together: 'Capitoli pronti: {0} di {1}. Scrivo insieme: {2}', showall: 'Mostra tutto', lesser: 'Riduci', unlimit: 'Continua senza limite', chart: 'Grafico', remainder: 'Altri', tab: 'Foglio'
   },
@@ -1136,8 +1136,22 @@ const titled = (language, ...places) => { // the file that a block of code is, i
 const blockfile = (lines, from, info, language, text) => titled(language, [BLOCKNAME.marks, lines[from].slice(lines[from].indexOf(info) + (info === language ? info.length : 0))], [BLOCKNAME.above, lines.slice(Math.max(0, from - 2), from).filter(s => s.trim()).at(-1) || ''], [BLOCKNAME.first, text]);
 const BLOCKNAME = {marks: /([\w-]+\.\w{1,5})\b/, above: /(?:^|[\s*`"'(/])([\w-]+\.\w{1,5})[*`"')]*\s*:?\s*[*]*$/, first: /^\s*(?:#|\/\/|<!--|\/\*)\s*(?:file(?:name)?:\s*)?([\w-]+\.\w{1,5})\s*(?:-->|\*\/)?\s*(?:\n|$)/i};
 const PLAYTIME = 60; // seconds for a program that somebody has started and can stop
+// What a program in Python has written stands there when it is started again, until this window is closed: an address book would be empty each time.
+const relics = new Map(); // program -> Map(name of a file -> its content)
+const relic = ([name, content]) => {
+  const bytes = typeof content === 'string' ? null : content, f = {name, list: [['', bytes ? new TextDecoder().decode(bytes) : content]]};
+  if (bytes) intact.set(f, new Blob([bytes]));
+  return f;
+};
+const relate = (text, files) => { // -> whether there is something for the next start
+  const own = files.filter(f => f.content?.length && (typeof f.content === 'string' || f.content instanceof Uint8Array)), all = new Map([...relics.get(text) || [], ...own.map(f => [f.own || f.name, f.content])]);
+  relics.delete(text);
+  if (all.size) relics.set(text, all);
+  if (relics.size > 12) relics.delete(relics.keys().next().value); // the oldest one
+  return own.length > 0;
+};
 function runner(text, box, python) { // a program that asks with input() runs again with every answer, from the beginning, as far as the next question
-  let earlier = [], now = null, played, seen = 0, next = null; // next: Python for the next answer. earlier: the blocks above it in the same answer, once it has asked for a name that one of them makes
+  let earlier = [], now = null, played, seen = 0, next = null, held = []; // held: what its last run has left. next: Python for the next answer. earlier: the blocks above it in the same answer, once it has asked for a name that one of them makes
   const show = (r, field) => {
     box().querySelector('.printed')?.remove();
     box().append(h('div', {class: 'printed'}, r.waits ? h('p', {class: 'small waits'}, spin(), r.waits) : printout(field ? {...r, error: undefined} : r), field ? h('form', {class: 'asks', onsubmit: e => {
@@ -1155,7 +1169,7 @@ function runner(text, box, python) { // a program that asks with input() runs ag
     return {...r, error: r.reason !== undefined ? t(PYTHONIC ? 'nopython' : 'oldpython', r.reason) : /^Python could not begin/.test(e) ? t('nobegin') : /^the program was stopped after/.test(e) ? t('toolong', PLAYTIME) : name ? t('nomodule', name) : r.error};
   };
   const go = async () => {
-    const stop = now = new AbortController(), again = played.answers.length > 0, others = python ? siblings(box()) : [];
+    const stop = now = new AbortController(), again = played.answers.length > 0, others = python ? [...held, ...siblings(box())] : [];
     let partial = '', slow = setTimeout(() => stop === now && !partial && !again && python && show({waits: t('pythoncomes')}), 2500);
     button.textContent = t('stop');
     const more = {seconds: PLAYTIME, spare: next, grows: s => {
@@ -1174,6 +1188,10 @@ function runner(text, box, python) { // a program that asks with input() runs ag
       const field = r.asks && h('input', {type: 'text', class: 'answer', placeholder: t('typehere'), 'aria-label': t('typehere'), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false'});
       seen = field ? r.output.length + 1 : 0;
       show(said(r), field);
+      if (python && !field && relate(text, r.files)) box().querySelector('.printed')?.append(h('p', {class: 'small'}, t('stays'), ' ', h('button', {type: 'button', class: 'link', onclick: () => {
+        relics.delete(text);
+        button.click();
+      }}, t('forgets'))));
       field?.focus();
       next = field && python ? await poised(others).catch(() => null) : null;
     } catch (e) {
@@ -1186,6 +1204,7 @@ function runner(text, box, python) { // a program that asks with input() runs ag
   const button = h('button', {type: 'button', class: 'view', title: t('runhint'), onclick: () => {
     if (now) return now.abort();
     seen = 0;
+    held = [...relics.get(text) || []].map(relic);
     played = {key: [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), answers: [], moments: [], since: performance.now()};
     go();
   }}, t('run'));
@@ -1347,7 +1366,7 @@ const KITTED = /<link\b[^>]*\bkit\.css\b[^>]*>/i;
 const TOOLKIT = `/* the colour of the page */
 :root { --accent: #35659d;
 --page:#f3f1ea;--card:#fffefb;--soft:#0001;--line:#0003;--ink:#24221e;--dim:#6b685f;--red:#b3372f;--green:#25733f;--tone:var(--accent);--on:#fff}
-@media (prefers-color-scheme: dark){:root{--page:#191816;--card:#262522;--soft:#f2efe617;--line:#fff3;--ink:#f2efe6;--dim:#aeaa9f;--red:#f0918a;--green:#82cb9c;--tone:color-mix(in oklab,var(--accent),#fff 45%);color-scheme:dark}}@supports (color:oklch(from red clamp(0,(.7 - l)*99,1) 0 0)){:root{--on:oklch(from var(--accent) clamp(0,(.7 - l)*99,1) 0 0)}}*{box-sizing:border-box;margin:0}main,dialog{margin:auto}[hidden],p:empty,output:empty{display:none!important}body{padding:clamp(10px,3vw,40px);background:var(--page);color:var(--ink);font:17px/1.5 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:break-word;accent-color:var(--tone)}main{grid:none/minmax(0,1fr);gap:18px;max-width:640px;padding:clamp(18px,4vw,36px);background:var(--card);border-radius:24px;box-shadow:0 1px 2px #0002,0 24px 48px -32px #0006}.narrow{max-width:420px}.wide{max-width:1000px}h1,h2,h3,.big{font-weight:650;line-height:1.2;letter-spacing:-.02em}h1{font-size:1.65em}h2{font-size:1.25em}.big{font-size:clamp(36px,9vw,54px);text-align:center}.center{justify-content:center;text-align:center}:where(section,details,.card,div:not([class])):not(.row,.grid,.bars>*)>*+*{margin-top:16px}a,summary{color:var(--tone)}summary{font-weight:600}.dim,small,label,th{color:var(--dim)}small,label,th{font-size:.88em}canvas,img,svg{max-width:100%}input,select,textarea{display:block;width:100%;min-width:0;height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:17px/1.5 system-ui}label{display:block}label :is(input,select,textarea){margin-top:5px}textarea{height:auto;min-height:7em;resize:vertical}select{appearance:none;padding-right:36px;background:conic-gradient(from -45deg at bottom,#0000,gray 3deg 87deg,#0000 90deg) no-repeat right 14px center/12px 6px var(--card)}button{min-height:48px;padding:6px 20px;border:0;border-radius:12px;background:var(--accent);color:var(--on);font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;transition:opacity .15s,scale .15s}main>button:not(.big){justify-self:start}.quiet,button~button,:where(.grid,.list,.tabs) button{background:var(--soft);color:var(--ink)}button.on{background:var(--accent);color:var(--on)}.right{color:var(--green)}.wrong,.danger{color:var(--red)}:is(button,li):is(.right,.wrong,.danger){background:color-mix(in srgb,currentColor 15%,#0000)}@media(hover){button:hover{opacity:.85}}button:active{scale:.97}button:disabled:not(.right,.wrong){opacity:.4}:focus-visible{outline:3px solid var(--tone);outline-offset:2px}output,.card,.tabs,progress,.bars i{background:var(--soft)}output,.card{display:block;padding:14px 18px;border-radius:16px}.row,.list li{display:flex;align-items:center;gap:12px}.row{flex-wrap:wrap}.row:has(>label){align-items:end}.row>:where(input,select,label,output,.card){flex:1 1 130px}.row>:is(h1,h2,p,span):first-child{margin-right:auto}main,.grid,.bars{display:grid}.grid{grid:none/repeat(var(--n,3),minmax(0,1fr));gap:8px}.grid button{padding:4px}.tabs{display:flex;gap:4px;padding:4px;border-radius:14px}.tabs button{flex:auto;min-height:40px;padding:4px;background:none;color:var(--dim)}.tabs .on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0005}.list{padding:0;list-style:none;overflow-wrap:anywhere}.list li{min-height:56px;padding:7px 0}.list li+li{border-top:1px solid var(--line)}.list li>*{flex:none}.list li>:first-child:not([type=checkbox],button),.list [type=checkbox]+:not(button),.list .link{flex:1;min-width:0}.list small{display:block}.list button{min-height:40px;padding:4px 14px;font-size:.88em}.list button:first-of-type{margin-left:auto}.list .link{padding:4px 0;background:none;color:inherit;font-size:1em;text-align:left}.list .on{color:var(--tone)}[type=checkbox],[type=radio],[type=range]{height:22px;margin:0;padding:0;border:0;background:none}[type=checkbox],[type=radio]{flex:none;width:22px}label:has([type=checkbox],[type=radio]){display:flex;align-items:center;gap:12px;min-height:44px;color:inherit;font-size:1em}.done :is(span,div,label){color:var(--dim);text-decoration:line-through}table{width:100%;border-collapse:collapse;font-size:clamp(14px,4vw,1em)}th,td{padding:10px 8px 10px 0;border-bottom:1px solid var(--line);text-align:left}:is(th,td):last-child{padding-right:0;text-align:right}progress{width:100%;height:10px;border:0;border-radius:9px;overflow:hidden;appearance:none}::-webkit-progress-bar{background:none}::-webkit-progress-value{background:var(--tone)}::-moz-progress-bar{background:var(--tone)}.bars{grid:none/fit-content(40%) minmax(0,1fr) auto;align-items:center;gap:12px 14px}.bars>*{display:contents}.bars i+*{text-align:right}.bars i,.bars i::before{height:14px;border-radius:7px}.bars i::before{content:"";display:block;width:calc(var(--v,0)*100%);background:var(--tone)}
+@media (prefers-color-scheme: dark){:root{--page:#191816;--card:#262522;--soft:#f2efe617;--line:#fff3;--ink:#f2efe6;--dim:#aeaa9f;--red:#f0918a;--green:#82cb9c;--tone:color-mix(in oklab,var(--accent),#fff 45%);color-scheme:dark}}@supports (color:oklch(from red clamp(0,(.7 - l)*99,1) 0 0)){:root{--on:oklch(from var(--accent) clamp(0,(.7 - l)*99,1) 0 0)}}*{box-sizing:border-box;margin:0}main,dialog{margin:auto}[hidden],p:empty,output:empty{display:none!important}body{padding:clamp(10px,3vw,40px);background:var(--page);color:var(--ink);font:17px/1.5 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:break-word;accent-color:var(--tone)}main{grid:none/minmax(0,1fr);gap:18px;max-width:640px;padding:clamp(18px,4vw,36px);background:var(--card);border-radius:24px;box-shadow:0 1px 2px #0002,0 24px 48px -32px #0006}.narrow{max-width:420px}.wide{max-width:1000px}h1,h2,h3,.big{font-weight:650;line-height:1.2;letter-spacing:-.02em}h1{font-size:1.65em}h2{font-size:1.25em}.big{font-size:clamp(36px,9vw,54px);text-align:center}.center{justify-content:center;text-align:center}:where(section,details,.card,div:not([class])):not(.row,.grid,.bars>*)>*+*{margin-top:16px}a,summary{color:var(--tone)}summary{font-weight:600}.dim,small,label,th{color:var(--dim)}small,label,th{font-size:.88em}canvas,img,svg{max-width:100%}input,select,textarea{display:block;width:100%;min-width:0;height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:17px/1.5 system-ui}label{display:block}label :is(input,select,textarea){margin-top:5px}textarea{height:auto;min-height:7em;resize:vertical}select{appearance:none;padding-right:36px;background:conic-gradient(from -45deg at bottom,#0000,gray 3deg 87deg,#0000 90deg) no-repeat right 14px center/12px 6px var(--card)}button{min-height:48px;padding:6px 20px;border:0;border-radius:12px;background:var(--accent);color:var(--on);font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;transition:opacity .15s,scale .15s}main>button:not(.big){justify-self:start}:where(.quiet,button~button,:where(.grid,.list,.tabs) button):not(.on){background:var(--soft);color:var(--ink)}.right{color:var(--green)}.wrong,.danger{color:var(--red)}:is(button,li):is(.right,.wrong,.danger){background:color-mix(in srgb,currentColor 15%,#0000)}@media(hover){button:hover{opacity:.85}}button:active{scale:.97}button:disabled:not(.right,.wrong){opacity:.4}:focus-visible{outline:3px solid var(--tone);outline-offset:2px}output,.card,.tabs,progress,.bars i{background:var(--soft)}output,.card{display:block;padding:14px 18px;border-radius:16px}.row,.list li,.tabs{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.row:has(>label){align-items:end}.row>:where(input,select,label,output,.card){flex:1 1 130px}.row>:is(h1,h2,p,span):first-child{margin-right:auto}main,.grid,.bars{display:grid}.grid{grid:none/repeat(var(--n,3),minmax(0,1fr));gap:8px}.grid button{padding:4px}.tabs{gap:4px;padding:4px;border-radius:14px}.tabs button{flex:auto;min-height:40px;padding:4px;background:none;color:var(--dim)}.tabs .on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0005}.list{padding:0;list-style:none;overflow-wrap:anywhere}.list li{min-height:56px;padding:7px 0}.list li+li{border-top:1px solid var(--line)}.list li>*{flex:none;max-width:100%}.list li>:first-child:not([type=checkbox],button),.list [type=checkbox]+:not(button),.list .link{flex:1 1 80px;min-width:0}.list small{display:block}.list button{min-height:40px;padding:4px 14px;font-size:.88em}.list button:first-of-type{margin-left:auto}.list .link{padding:4px 0;background:none;color:inherit;font-size:1em;text-align:left}.list .on{color:var(--tone)}[type=checkbox],[type=radio],[type=range]{height:22px;margin:0;padding:0;border:0;background:none}[type=checkbox],[type=radio]{flex:none;width:22px}label:has([type=checkbox],[type=radio]){display:flex;align-items:center;gap:12px;min-height:44px;color:inherit;font-size:1em}.done :is(span,div,label){color:var(--dim);text-decoration:line-through}:has(>table){overflow:auto}table{width:100%;border-collapse:collapse;font-size:min(1em,3.7vw)}th,td{padding:10px 8px 10px 0;border-bottom:1px solid var(--line);text-align:left}:is(th,td):last-child{padding-right:0;text-align:right}progress{width:100%;height:10px;border:0;border-radius:9px;overflow:hidden;appearance:none}::-webkit-progress-bar{background:none}::-webkit-progress-value{background:var(--tone)}::-moz-progress-bar{background:var(--tone)}.bars{grid:none/fit-content(40%) minmax(0,1fr) auto;align-items:center;gap:12px 14px}.bars>*{display:contents}.bars i+*{text-align:right}.bars i,.bars i::before{height:14px;border-radius:7px}.bars i::before{content:"";display:block;width:calc(var(--v,0)*100%);background:var(--tone)}
 `, TOOLED = /<link\b[^>]*\btool\.css\b[^>]*>/i; // the same for a tool such as a calculator
 // The same for games: a link to game.js becomes this function. It has the field and its look, the clock, keys, buttons and swipes, points, the pause
 // and the end, all that a small model gets wrong when it writes it once more. A game has only its rules to say, see PLAY. The page gets the text of it.
@@ -3326,7 +3345,8 @@ const slipped = (s, word) => {
   return a.length === 1 && b.length === 1 ? word.length > 7 || beside(a, b) : a.length === 2 && a[0] === b[1] && a[1] === b[0] && b.length === 2;
 };
 const slips = new Map(); // of the words that were there already
-const mended = text => text.length > 1500 ? text : text.replace(/\p{L}{3,}/gu, w => {
+const mended = text => text.length > 1500 || /^(?:de|fr|es|pt)$/.test(tongue(text, '')) ? text : // it knows only Italian and English: "Programm" is right
+  text.replace(/\p{L}{3,}/gu, w => {
   const s = w.toLowerCase();
   if (!slips.has(s)) slips.set(s, UNLIKE.has(s) || MEANT.includes(s) ? '' : MEANT.find(m => slipped(s, m)) || '');
   return slips.get(s) || w;
@@ -3469,14 +3489,14 @@ ${change === 'bare' ? '' : `<link rel="stylesheet" href="tool.css"> in the head 
 - <main> is the card for everything, also class="narrow" or "wide". The first button beside others is the strong one. Classes for a button: quiet, danger, on (it is chosen now)
 - class="row": things side by side. "grid" with style="--n: 4": equal cells in four columns. "tabs": buttons to choose from. "card": a box inside. "center"
 - <label>Name <input></label>, select, textarea, checkboxes, table, progress, <output> for a result. "big": a large number or a display. "dim": less important. "right" and "wrong": green and red
-- <ul class="list">: rows with a <span> and small buttons, a row that is done has the class done. "bars": <div><span>Name</span><i style="--v: .4"></i><span>40</span></div>, a bar for every row
+- <ul class="list">: rows with a <span> and small buttons, a row that is done has the class done. At the right only something short: a number, a date, a button. A second text stands below the first: <div>first<small>second</small></div>. "bars": <div><span>Name</span><i style="--v: .4"></i><span>40</span></div>, a bar for every row
 - the colour of all of it: <html style="--accent: #35659d">
 
 `}${known ? `This is a page that works. Take it over, with what the user wants to be different or more, and leave out what they do not need:
 
 ${known}
 
-` : ''}Everything in it works: whatever you say about keys and buttons is in the program, and every name that the program uses is declared. Wrong and empty input does no harm. It has no network: no links to fonts, libraries, icons or photos. It can be used with the mouse, the keyboard and a finger. No emojis. In the program every text stands in "double quotation marks", because an apostrophe ends one in single marks.${name ? ` Every text that is to be seen is in ${name}, and so is <html lang="${lang}">.` : ''}`;
+` : ''}Everything in it works: whatever you say about keys and buttons is in the program, and every name that the program uses is declared. Wrong and empty input does no harm. Numbers are rounded before they are shown, what somebody adds can be seen at once, and an empty list says so in a sentence. It has no network: no links to fonts, libraries, icons or photos. It can be used with the mouse, the keyboard and a finger. No emojis. In the program every text stands in "double quotation marks", because an apostrophe ends one in single marks.${name ? ` Every text that is to be seen is in ${name}, and so is <html lang="${lang}">.` : ''}`;
 };
 // A game that everybody knows begins with one that works, and the others with a small one that shows how it is done.
 const STARS = `let basket, things;
@@ -5398,34 +5418,117 @@ function trial(text, game, signal) { // -> {problems: [their names], errors: [{t
 }
 // Somebody who wants a program gets one in Python, if no other language is named. Here it runs with one click, and the app runs it before anybody has it.
 const SPEECHES = /(?:^|[^\p{L}\d])(?:java|javascript|js|typescript|kotlin|swift|rust|golang|php|ruby|perl|lua|c\+\+|c#|matlab|scala|haskell|dart|flutter|sql|mysql|bash|zsh|shell|powershell|batch|vba|macro|excel|html5?|css|react|vue|angular|node(?:\.?js)?|arduino|assembly|fortran|cobol|pascal|delphi|unity|godot|processing|latex|in (?:c|r|go)(?!['’\p{L}]))(?![\p{L}\d+#])/iu;
-const SNAKED = /(?:^|[^\p{L}\d])(?:(?:in|con|usando|using|with|en|mit|avec|em|com) (?:linguaggio )?python3?|(?:programm\p{L}*|script\p{L}*|codice|funzion[ei]|class[ei]|modulo|app|applicazione|gioco|quiz|bot|calcolatrice|programs?|code|functions?|class|game|calculator|tool|programas?|código|función|programmes?|skript\p{L}*) (?:in |di |con |en |em )?python3?|python3? (?:programs?|scripts?|code|functions?|class|game|app|calculator|tool|bot|programm|skript|quiz)|[\w-]+\.py)(?![\p{L}\d])/iu;
-const LESSONS = /(?:^|[^\p{L}])(?:guid[ae]|articol\p{L}*|tutorial|cors[oi]|lezion\p{L}*|spiegazion\p{L}*|riassunt\p{L}*|appunti|dispens\p{L}*|eserciz\p{L}*|domande|differenz\p{L}*|confront\p{L}*|esempi\p{L}*|piano|percorso|libr[oi]|guides?|articles?|courses?|lessons?|summary|notes|exercises?|questions|explanations?|overview|cheat ?sheet|examples?|book)(?!\p{L})/iu;
-const COMPUTES = /(?:^|[^\p{L}])(?:script\p{L}*|(?:programm(?:a|ino)|software|funzion[ei]|algoritm[oi]|codice|program|function|algorithm|code)\s+(?:\p{L}+\s+){0,2}?(?:che|per|in grado di|to|that|which|for)\s+(?:(?:mi|ti|ci|si|lo|la|li|le|i|a|automatically|can)\s+)*(?:calcol|convert|legg|stamp|gener|cont[ai]|ordin|cerc|rinomin|sommi?|gestis|gestire|verific|controll|chied|cifr|indovin|simul|estra|mescol|comput|print|read|sort|count|check|renam|ask|convers|generat|manag|calculat|encrypt|guess|simulat|extract)\p{L}*)(?!\p{L})/iu;
-const CRAFTS = /(?:^|[^\p{L}])(?:cre[aio]\p{L}*|scriv\p{L}*|f(?:ai|are|ammi|acci|accia|ate|ammelo)|realizz\p{L}*|svilupp\p{L}*|genera\p{L}*|costrui\p{L}*|prepar\p{L}*|vorrei|voglio|mi serve|ho bisogno di|dammi|write|create|make|build|develop|generate|give me|i (?:want|need)|crea\p{L}*|escrib\p{L}*|haz\p{L}*|schreib\p{L}*|erstell\p{L}*|écri\p{L}*|crée\p{L}*|faça|escrev\p{L}*)(?!\p{L})[^.?!\n]{0,90}?(?:^|[^\p{L}])(?:programm\p{L}*|script\p{L}*|calcolatric\p{L}*|gioc\p{L}*|app|applicazion\p{L}*|software|funzion\p{L}*|class[ei]|codice|algoritm\p{L}*|convertitor\p{L}*|generator\p{L}*|rubrica|quiz|gestional\p{L}*|bot|programs?|calculator|games?|functions?|class|code|tool|algorithm|converter|programas?|juego|código|spiel|programme|jeu|jogo|[^.?!\n]{0,60}\bpython3?)(?![\p{L}\d])/iu;
+const SNAKED = /(?:^|[^\p{L}\d])(?:(?:in|con|usando|using|with|en|mit|avec|em|com) (?:linguaggio )?python ?3?|(?:programm(?!ator|azion)\p{L}*|script\p{L}*|codice|funzion[ei]|class[ei]|modulo|app|applicazion\p{L}*|software|gioc(?:o|hi|hino|hetto)|quiz|bot|calcolatric\p{L}*|gestional\p{L}*|generator\p{L}*|convertitor\p{L}*|rubrica|algoritm[oi]|programs?|code|functions?|class|games?|calculator|tool|test|generator|converter|algorithm|programas?|código|función|juegos?|jeux?|jogos?|skript\p{L}*|spiel\p{L}*|funktion\p{L}*) (?:(?!(?:su|sul\p{L}*|di stud\p{L}*|about|on|over|sobre|sur|über)\s)[^\s.,;:?!]+ ){0,4}?python ?3?|python ?3? (?:(?!(?:su|sul\p{L}*|di stud\p{L}*|about|on|over|sobre|sur|über)\s)[^\s.,;:?!]+ ){0,3}?(?:programm(?!ator|azion)\p{L}*|script\p{L}*|codice|funzion[ei]|class[ei]|modulo|app|applicazion\p{L}*|software|gioc(?:o|hi|hino|hetto)|quiz|bot|calcolatric\p{L}*|gestional\p{L}*|generator\p{L}*|convertitor\p{L}*|rubrica|algoritm[oi]|programs?|code|functions?|class|games?|calculator|tool|test|generator|converter|algorithm|programas?|código|función|juegos?|jeux?|jogos?|skript\p{L}*|spiel\p{L}*|funktion\p{L}*)|[\w-]+\.py)(?![\p{L}\d])/iu;
+const SNAKELET = /^\W*(?:(?:un['’]?[oa]?|uno|a|an|ein[en]*|uma?|une)\s*)?(?:(?:semplic[ei]|piccol[oa]|breve|nuov[oa]|simple|small|short)\s+)?(?:(?:programm(?:a|ino|e)?|script\p{L}*|codice|funzione|classe|app|applicazion\p{L}*|software|gioc(?:o|hino|hetto)|quiz|bot|calcolatric\p{L}*|gestional\p{L}*|generator\p{L}*|convertitor\p{L}*|rubrica|algoritm[oi]|program|code|function|game|calculator|tool|test|generator|converter|algorithm|programa|código|función|juegos?|jeux?|jogos?|skript\p{L}*|spiel\p{L}*|funktion\p{L}*) (?:(?!(?:su|sul\p{L}*|di stud\p{L}*|about|on|over|sobre|sur|über)\s)[^\s.,;:?!]+ ){0,3}?python ?3?|python ?3? (?:(?!(?:su|sul\p{L}*|di stud\p{L}*|about|on|over|sobre|sur|über)\s)[^\s.,;:?!]+ ){0,3}?(?:programm(?:a|ino|e)?|script\p{L}*|codice|funzione|classe|app|applicazion\p{L}*|software|gioc(?:o|hino|hetto)|quiz|bot|calcolatric\p{L}*|gestional\p{L}*|generator\p{L}*|convertitor\p{L}*|rubrica|algoritm[oi]|program|code|function|game|calculator|tool|test|generator|converter|algorithm|programa|código|función|juegos?|jeux?|jogos?|skript\p{L}*|spiel\p{L}*|funktion\p{L}*))\W+\S+\s+\S/iu; // "programma python per gestire i contatti"
+// Somebody who wants a text about it, not a program: what is made is a guide, an example, a letter. Not "un programma per i miei libri"
+const LESSONS = /^\W*(?:(?:ciao|ehi|hey|ok|allora|per favore|please|puoi|potresti|can you|could you)[\s,]+)*(?:(?:mi\s+)?(?:cre[aio]\p{L}*|scriv\p{L}*|f(?:ai|are|ammi|acci|accia|ate|ammelo)|gener\p{L}*|prepar\p{L}*|realizz\p{L}*|vorrei|voglio|mi serv\p{L}*|ho bisogno di|dammi|trova\p{L}*|elenc\p{L}*|write|make|create|give me|generate|prepare|build|i (?:want|need)|schreib\p{L}*|escrib\p{L}*|écri\p{L}*|escrev\p{L}*)\s+)?(?:(?:me|mi|uno?|una|un['’]|il|lo|la|le|gli|i|l['’]|de[il]|dell[aeo]|degli|alcun[ei]|qualche|a|an|the|some|\d+|brev[ei]|piccol[oaie]|short|semplic[ei]|simple|complet[oaei]|complete|bel(?:la|lo)?|nuov[oaie]|python|quick|long|lung[oa]|dettagliat[oa])\s*)*(?:guid[ae]|articol\p{L}*|tutorial|cors[oi]|lezion\p{L}*|spiegazion\p{L}*|riassunt\p{L}*|appunti|dispens\p{L}*|eserciz\p{L}*|domande|differenz\p{L}*|confront[oi]|esempi\p{L}*|piano(?! di ammortamento)|percorso|libr[oi]|guides?|articles?|courses?|lessons?|summary|notes|exercises?|questions|explanations?|overview|cheat ?sheet|examples?|books?|e?-?mail|letter[ae]?|messaggi\p{L}*|post|testo|text|essay|saggi\p{L}*|relazion\p{L}*|tesin\p{L}*|tema|curriculum|cv|presentazion\p{L}*|presentation|slides?|pdf|document\p{L}*|tabella(?! in )|programm\p{L}* (?:di|per) (?:stud|lezion|allenament)\p{L}*)(?!\p{L})/iu;
+// "converti questo programma python in java". But "in excel" or "html" is what a program reads or writes
+const ELSEWISE = /(?:^|[^\p{L}])(?:in|to|into|a|en|nach)\s+(?:java|javascript|js|typescript|kotlin|swift|rust|golang|go|php|ruby|perl|lua|c|c\+\+|c#|matlab|scala|haskell|dart|bash|powershell|vba|visual basic)(?![\p{L}\d+#])/iu;
+const COMPUTES = /(?:^|[^\p{L}])(?:script\p{L}*|(?:programm(?:a|ino)|software|funzion[ei]|algoritm[oi]|codice|program|function|algorithm|code)\s+(?:\p{L}+\s+){0,2}?(?:che|per|in grado di|to|that|which|for)\s+(?:(?:mi|ti|ci|si|lo|la|li|le|i|a|automatically|can)\s+)*(?:calcol|convert|legg|stamp|gener|cont[ai]|ordin|cerc|rinomin|sommi?|gestis|gestire|verific|controll|chied|cifr|indovin|simul|estra|mescol|comput|print|read|sort|count|check|renam|ask|convers|generat|manag|calculat|encrypt|guess|simulat|extract)\p{L}*|(?:programm(?:a|ino)|script|program) (?:dove|in cui|where|in which))(?!\p{L})/iu;
+const CRAFTS = /(?:^|[^\p{L}])(?:cre[aio]\p{L}*|scriv\p{L}*|f(?:ai|are|ammi|acci|accia|ate|ammelo)|realizz\p{L}*|svilupp\p{L}*|genera\p{L}*|costrui\p{L}*|prepar\p{L}*|vorrei|voglio|mi serve|ho bisogno di|dammi|write|create|make|build|develop|generate|give me|i (?:want|need)|crea\p{L}*|escrib\p{L}*|haz\p{L}*|schreib\p{L}*|erstell\p{L}*|écri\p{L}*|crée\p{L}*|crie|faça|escrev\p{L}*|simula)(?!\p{L})[^.?!\n]{0,90}?(?:^|[^\p{L}])(?:programm(?!ator|azion)\p{L}*|script\p{L}*|calcolatric\p{L}*|gioc\p{L}*|app|applicazion\p{L}*|software|funzion\p{L}*|class[ei]|codice|algoritm\p{L}*|convertitor\p{L}*|generator\p{L}*|rubrica|quiz|gestional\p{L}*|bot|programs?|calculator|games?|functions?|class|code|tool|algorithm|converter|programas?|juego|código|spiel|programme|jeu|jogo|[^.?!\n]{0,60}\bpython3?)(?![\p{L}\d])/iu;
 const LOOKUP = /https?:\/\/|\b(?:cerca\w*|ricerc\w*|internet|online|informati|aggiornat\w*|search|look (?:it )?up|research|latest)\b/i;
 const BREAKS = /(?:^|[^\p{L}])(?:non (?:mi |si |ti |ci |c['’])?(?:funzion\p{L}*|part[eo]\p{L}*|va\b|vanno|muov\p{L}*|ved\p{L}*|apr\p{L}*|rispond\p{L}*|carica\p{L}*|esegu\p{L}*|avvi\p{L}*|succede|gira|esce)|(?:d[àa]|c['’]è|esce|dice|dà|ho|ottengo|ricevo) (?:\p{L}+ )?(?:un |questo |l['’])?(?:error\p{L}*|bug)|si (?:blocca|ferma|chiude)|crash\p{L}*|(?:does|do|is|did)n['’]?t (?:work|start|move|open|run|respond)|not work\p{L}*|(?:get|got|gives?) (?:an? |this )?error|broken|freez\p{L}*|\p{L}*Error:)(?!\p{L})/iu;
 const nameless = text => /^\W*(?:un['’]?[ao]?\s*)?[\p{L}\d'’ -]{3,50}?\s(?:in|con|en|mit|avec|em) python3?\W*$/iu.test(text); // "calcolatrice in python"
 const ASKED = /^\W*(?:spieg\p{L}*|parl\p{L}*|dimmi|calcola(?:mi)?|trova(?:mi)?|conta(?:mi)?|somma(?:mi)?|ordina(?:mi)?|risolv\p{L}*|stampa(?:mi)?|convert(?:i|imi)|quant[oaie]|cos\p{L}*|che|chi|explain|tell|calculate|compute|find|count|sort|solve|print|convert|what|how)(?!\p{L})/iu;
-const crafts = (text, code) => !HOW.test(text) && !SPEECHES.test(text) && !LESSONS.test(text) && !PHONES.test(text) && (SNAKED.test(text) ? CRAFTS.test(text) || nameless(text) && !ASKED.test(text) : !!code && CRAFTS.test(text.replace(SUBJECT, ' ')) && !/\b(?:pagina|sito|page|website)\b/i.test(text) || COMPUTES.test(text) && CRAFTS.test(text));
+const crafts = (text, code) => !HOW.test(text) && !LESSONS.test(text) && !PHONES.test(text) && (SNAKED.test(text) ? !ELSEWISE.test(text) && (CRAFTS.test(text) || SNAKELET.test(text) && !/\?\s*$/.test(text) && !BREAKS.test(text) || nameless(text) && !ASKED.test(text)) : !SPEECHES.test(text) && (!!code && CRAFTS.test(text.replace(SUBJECT, ' ')) && !/\b(?:pagina|sito|page|website)\b/i.test(text) || COMPUTES.test(text) && CRAFTS.test(text)));
 const WINDOWED = /(?:^|[^\p{L}])(?:tkinter|customtkinter|pyqt\d*|pyside\d*|kivy|pygame|turtle|tartaruga|finestr[ae]|interfaccia(?: grafica)?|grafic[ao]|gui|windows?|graphical|numpy|pandas|matplotlib|flask|django|requests|telegram|discord)(?!\p{L})/iu;
 const PROGRAM = (text, lang, change) => { // change: it is about a program that is there already
-  const known = !change && !WINDOWED.test(text) && sampled('python', text)?.[3], name = LANGUAGES[lang];
-  return `The user has a button "${t('run')}" below your program: it runs here, and they type the answers there. So write it as one complete Python 3 program in one block that starts with \`\`\`python${WINDOWED.test(text) ? '. Windows and packages are not here: if it needs one, it runs only on the computer of the user, so say in one sentence how to install it and how to start the program' : ', for the console, with input() and print() and only the standard library'}. It never ends with an error, whatever somebody types. The app tries it by itself, so write no tests and no second program.${change ? '' : known ? `
+  const found = !change && sampled('python', text), moves = found?.[0] === 'moving_game', folders = /^(?:duplicate_files|rename_files|tidy_folder)$/.test(found?.[0]), known = found && (moves || !WINDOWED.test(text)) && found[3], name = LANGUAGES[lang];
+  return `${moves || folders ? 'Write it' : `The user has a button "${t('run')}" below your program: it runs here, and they type the answers there. So write it`} as one complete Python 3 program in one block that starts with \`\`\`python${moves ? '. A game that moves needs a window, and there is none here, so it runs only on their computer. Write it with tkinter, which comes with Python, unless they name something else' : folders ? ', for the console, with input() and print() and only the standard library. It works with folders of the user, which a program cannot reach here, so it runs only on their computer' : WINDOWED.test(text) ? '. Windows and packages are not here: if it needs one, it runs only on the computer of the user, so say in one sentence how to install it and how to start the program' : ', for the console, with input() and print() and only the standard library'}. It never ends with an error, whatever somebody types. The app tries it by itself, so write no tests and no second program.${change ? '' : known ? `
 
-This is a program of this kind that works. Take it over, with what the user wants to be different or more:
+This is a program of this kind that works. Take it over, with what the user wants to be different or more. Its functions that read numbers and files stay as they are, its calls keep the names of what they pass, and texts stand in "double quotation marks".
 
 \`\`\`python
 ${known}
 \`\`\`` : ' If it is only a function, call it at the end with two or three examples and print what they give.'}
 
-Before the block one sentence ${name ? `in ${name}` : "in the user's language"}: what it does. After it at most three short sentences: what one can type, and what is easy to change. ${name ? `Every text that the program prints or asks is in ${name}.` : 'Every text that the program prints or asks is in the language of the user.'}`;
+Before the block one sentence ${name ? `in ${name}` : "in the user's language"}: what it does. After it at most three short sentences: ${moves ? 'that the button above it saves it, how to start it in the terminal with python3 and its name, and that you can also make the game without Python, to be played right here' : folders ? 'that the button above it saves it, how to start it in the terminal with python3 and its name, and what it asks before it changes anything' : 'what one can type, and what is easy to change'}. ${name ? `Every text that the program prints or asks is in ${name}.` : 'Every text that the program prints or asks is in the language of the user.'}`;
 };
 const REPROGRAM = 'This is about the program that you have written. If the user says that something goes wrong, find the cause first. Then write all of the program anew, with what the user wants to be different. Keep the rest as it is, and leave nothing out.';
 // A small model that writes a whole program, a tool or a document from nothing makes small mistakes, and they add up. So it begins with one of the same kind
 // that has been tried, and changes what somebody wants to be different.
 const SAMPLES = { // [name, words, but not these, an example that has been tried], the special ones first
   python: [
-    ['hangman', /(?:^|[^\p{L}\d])(?:impiccat\w*|indovin\w* la parola|hangman|guess\w* (?:(?:the|an?|my|secret|hidden) )*words?|ahorcado|pendu|galgenm(?:ä|ae|a)nnchen|(?:jogo|programa) d[ae] forca(?! bruta))(?![\p{L}\d])/iu, null, `"""Hangman: find the word letter by letter before the drawing is complete."""
+    ['moving_game', /(?:^|[^\p{L}\d])(?:snake|serpent\p{L}*|serpient\p{L}*|tetris|(?:ping[ -]?)?pong|pac-?man|flappy(?: ?bird)?|breakout|arkanoid|space invaders|asteroids?|frogger|doodle jump|platformer|sparatutto|shoot ?['’]?em ?up|(?:(?:video)?gioc(?:o|hi|hino|hetto)|(?:video ?)?games?|juegos?|jeux?|spiele?|jogos?) (?:[^.?!\n]{0,70}? )?(?:\p{L}+['’])?(?:macchin\p{L}*|automobil\p{L}*|corsa|corse|navicell\p{L}*|astronav\p{L}*|alien\p{L}*|spazial\p{L}*|spar\p{L}*|salt\p{L}*|pallin[ae]|racchett\p{L}*|schiv\p{L}*|cadono|si muov\p{L}*|movimento|finestra|grafic\p{L}*|pygame|tkinter|cars?|racing|space ?ships?|shoot\p{L}*|jump\p{L}*|paddle|dodg\p{L}*|falling|moves|moving|graphic\p{L}*|window)|(?:macchin\p{L}*|automobil\p{L}*|corsa|corse|navicell\p{L}*|astronav\p{L}*|alien\p{L}*|spazial\p{L}*|spar\p{L}*|salt\p{L}*|pallin[ae]|racchett\p{L}*|schiv\p{L}*|cadono|si muov\p{L}*|movimento|finestra|grafic\p{L}*|pygame|tkinter|cars?|racing|space ?ships?|shoot\p{L}*|jump\p{L}*|paddle|dodg\p{L}*|falling|moves|moving|graphic\p{L}*|window) (?:[^.?!\n]{0,40}? )?(?:(?:video)?gioc(?:o|hi|hino|hetto)|(?:video ?)?games?|juegos?|jeux?|spiele?|jogos?))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:testual[ei]|testo|text[- ]based|console|terminale|terminal|a turni|turn[- ]based|curses)(?![\p{L}\d])/iu, `"""Snake in a window of its own: the arrow keys lead it to the apple."""
+import random
+import tkinter
+
+CELL, COLUMNS, ROWS = 26, 20, 16   # a cell in pixels, and the size of the field in cells
+SPEED = 120                        # milliseconds between two steps
+WAYS = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
+
+
+class Game:
+    def __init__(self, window):
+        self.window = window
+        window.title("Snake")
+        window.resizable(False, False)
+        self.canvas = tkinter.Canvas(window, width=CELL * COLUMNS, height=CELL * ROWS, background="white")
+        self.canvas.pack()
+        window.bind("<Key>", self.press)
+        self.start()
+
+    def start(self):
+        self.snake = [(5, 8), (4, 8), (3, 8)]   # the head comes first
+        self.way = self.wish = (1, 0)
+        self.points = 0
+        self.over = False
+        self.place_apple()
+        self.step()
+
+    def place_apple(self):
+        free = [(x, y) for x in range(COLUMNS) for y in range(ROWS) if (x, y) not in self.snake]
+        self.apple = random.choice(free)
+
+    def press(self, event):
+        if self.over and event.keysym == "space":
+            self.start()
+        elif event.keysym in WAYS:
+            x, y = WAYS[event.keysym]
+            if (-x, -y) != self.way:   # it cannot turn round on the spot
+                self.wish = (x, y)
+
+    def step(self):
+        self.way = self.wish
+        x, y = self.snake[0][0] + self.way[0], self.snake[0][1] + self.way[1]
+        if not (0 <= x < COLUMNS and 0 <= y < ROWS) or (x, y) in self.snake[:-1]:
+            self.over = True
+        else:
+            self.snake.insert(0, (x, y))
+            if (x, y) != self.apple:
+                self.snake.pop()
+            else:
+                self.points += 1
+                self.place_apple()
+        self.draw()
+        if not self.over:
+            self.window.after(SPEED, self.step)
+
+    def square(self, place, colour):
+        x, y = place[0] * CELL, place[1] * CELL
+        self.canvas.create_rectangle(x + 1, y + 1, x + CELL - 1, y + CELL - 1, fill=colour, width=0)
+
+    def draw(self):
+        self.canvas.delete("all")
+        self.square(self.apple, "red")
+        for place in self.snake:
+            self.square(place, "dark green" if place == self.snake[0] else "green")
+        self.canvas.create_text(10, 8, anchor="nw", text=f"Points: {self.points}", fill="black", font=("Helvetica", 16))
+        if self.over:
+            middle = CELL * COLUMNS // 2, CELL * ROWS // 2
+            text = "The end. Press the space bar to play again."
+            self.canvas.create_text(*middle, text=text, fill="black", font=("Helvetica", 18))
+
+
+def main():
+    window = tkinter.Tk()
+    Game(window)
+    window.mainloop()
+
+
+if __name__ == "__main__":
+    main()`],
+    ['hangman', /(?:^|[^\p{L}\d])(?:impiccat\w*|indovin\w* (?:la|una|le) parol[ae]|parola (?:da indovinare|nascosta|segreta|misteriosa)|hangman|guess\w* (?:(?:the|an?|my|secret|hidden) )*words?|ahorcado|pendu|galgenm(?:ä|ae|a)nnchen|(?:jogo|programa) d[ae] forca(?! bruta))(?![\p{L}\d])/iu, null, `"""Hangman: find the word letter by letter before the drawing is complete."""
 import random
 
 WORDS = ["garden", "window", "bridge", "castle", "winter", "planet", "guitar"]   # small letters without accents
@@ -5453,11 +5556,11 @@ def play(word):
     while True:
         wrong = [letter for letter in tried if letter not in word]
         print(drawing(len(wrong)))
-        print(f"{hidden(word, tried)}     wrong: {' '.join(wrong)}")
+        print(f"{hidden(word, tried=tried)}     wrong: {' '.join(wrong)}")
         if len(wrong) == len(FIGURE):
             print(f"You have lost. The word was {word}.")
             return True
-        if "_" not in hidden(word, tried):
+        if "_" not in hidden(word, tried=tried):
             print("You have found the word!")
             return True
         letter = input("Letter (Enter to end): ").strip().lower()
@@ -5482,7 +5585,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['guess_number', /(?:^|[^\p{L}\d])(?:indovin\w*[ -](?:\S+ ){0,2}(?:\p{L}+['’])?numer[oi]|numero (?:segreto|misterioso|da indovinare)|guess\w*[ -](?:\S+ ){0,3}(?:\p{L}+['’])?numbers?|numbers?[ -]guess\w*|adivin\p{L}*[ -](?:\S+ ){0,3}(?:\p{L}+['’])?n[uú]meros?|devin\p{L}* (?:\S+ ){0,2}(?:\p{L}+['’])?(?:nombres?|chiffres?|num[eé]ros?)|(?:pi?ens\p{L}*|think\w*) (?:\S+ )?(?:un|um|a) n(?:[uú]mero|umber)|nombre (?:\S+ ){0,1}(?:\p{L}+['’])?deviner|jeu du (?:plus ou|nombre|juste)|nombre (?:myst[eè]re|secret)|zahlenrat\p{L}*|zahl (?:zu )?(?:er)?raten|(?:er)?r[aä]te?[tn]? (?:\S+ ){0,2}(?:\p{L}+['’])?zahl)(?![\p{L}\d])/iu, null, `"""Guess the number: the computer thinks of one and says whether yours is too low or too high."""
+    ['guess_number', /(?:^|[^\p{L}\d])(?:indovin\w*[ -](?:\S+ ){0,2}(?:\p{L}+['’])?numer[oi]|numer[oi] (?:\S+ ){0,8}(?:\p{L}+['’])?indovin\w*|numbers? (?:\S+ ){0,8}(?:\p{L}+['’])?guess(?! ?es)\w*|n[uú]mero (?:\S+ ){0,8}(?:\p{L}+['’])?adivin\p{L}*|nombre (?:\S+ ){0,8}(?:\p{L}+['’])?devin\p{L}*|zahl (?:\S+ ){0,8}(?:\p{L}+['’])?erraten|numero (?:segreto|misterioso|da indovinare)|guess\w*[ -](?:\S+ ){0,3}(?:\p{L}+['’])?numbers?|numbers?[ -]guess\w*|adivin\p{L}*[ -](?:\S+ ){0,3}(?:\p{L}+['’])?n[uú]meros?|devin\p{L}* (?:\S+ ){0,2}(?:\p{L}+['’])?(?:nombres?|chiffres?|num[eé]ros?)|(?:pi?ens\p{L}*|think\w*) (?:\S+ )?(?:un|um|a) n(?:[uú]mero|umber)|nombre (?:\S+ ){0,1}(?:\p{L}+['’])?deviner|jeu du (?:plus ou|nombre|juste)|nombre (?:myst[eè]re|secret)|zahlenrat\p{L}*|zahl (?:zu )?(?:er)?raten|(?:er)?r[aä]te?[tn]? (?:\S+ ){0,2}(?:\p{L}+['’])?zahl)(?![\p{L}\d])/iu, null, `"""Guess the number: the computer thinks of one and says whether yours is too low or too high."""
 import random
 
 LOWEST, HIGHEST = 1, 100
@@ -5519,7 +5622,7 @@ def play(secret):
             print(f"The number was {secret}.")
             return None
         tries += 1
-        print(hint(guess, secret))
+        print(hint(guess=guess, secret=secret))
         if guess == secret:
             return tries
 
@@ -5576,7 +5679,7 @@ def main():
         if player is None:
             break
         computer = random.choice(list(BEATS))
-        result = points(player, computer)
+        result = points(player=player, computer=computer)
         score[result] += 1
         print(f"You: {player}. Computer: {computer}. {MESSAGES[result]}")
         print(f"You {score[1]} : {score[-1]} computer")
@@ -5586,7 +5689,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['noughts_and_crosses', /(?:^|[^\p{L}\d])(?:tris(?! (?:à|par|rapides?|des?)(?!\p{L}))|gioco del filetto|tic[\s-]*tac[\s-]*toe|n[oa]ughts? (?:and|&) crosses|tres en (?:raya|l[ií]nea)|juego del gato|ta[\s-]?te[\s-]?ti|triqui|morpion|drei gewinnt|jogo d[ao] (?:velha|galo))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:poker|ramino|tampone|buffer|hcl|algorithmes? de tris)(?![\p{L}\d])/iu, `"""Noughts and crosses against the computer."""
+    ['noughts_and_crosses', /(?:^|[^\p{L}\d])(?:tris(?! (?:à|par|rapides?|des?|di)(?!\p{L}))|gioco del filetto|tic[\s-]*tac[\s-]*toe|n[oa]ughts? (?:and|&) crosses|tres en (?:raya|l[ií]nea)|juego del gato|ta[\s-]?te[\s-]?ti|triqui|morpion|drei gewinnt|jogo d[ao] (?:velha|galo))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:poker|ramino|tampone|buffer|hcl|algorithmes? de tris)(?![\p{L}\d])/iu, `"""Noughts and crosses against the computer."""
 import random
 
 LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
@@ -5646,7 +5749,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['quiz', /(?:^|[^\p{L}\d])(?:quiz(?:z|zes|zone|zetto|spiel|programm)?|\p{L}+quiz|trivia|(?:domande|test|verific(?:a|he)|questionario) a (?:risposta|scelta) multipla|rispost[ae] multipl[ae]|multiple[ -]choice|flash[ -]?cards?|preguntas y respuestas|opci[oó]n m[uú]ltiple|choix multiples?|qcm|perguntas e respostas|m[uú]ltipla escolha|karteikarten|ratespiel)(?![\p{L}\d])/iu, null, `"""A quiz with questions in a list, and the result at the end."""
+    ['quiz', /(?:^|[^\p{L}\d])(?:quiz(?:z|zes|zone|zetto|spiel|programm)?|\p{L}+quiz|trivia|(?:domande|test|verific(?:a|he)|questionario) a (?:risposta|scelta) multipla|rispost[ae] multipl[ae]|a crocette|domande e risposte|gioc\w* (?:a|di|con) (?:\S+ ){0,1}(?:\p{L}+['’])?domande|interrog(?:armi|ami)|multiple[ -]choice|flash[ -]?cards?|preguntas y respuestas|opci[oó]n m[uú]ltiple|choix multiples?|qcm|perguntas e respostas|m[uú]ltipla escolha|karteikarten|ratespiel)(?![\p{L}\d])/iu, null, `"""A quiz with questions in a list, and the result at the end."""
 import random
 
 QUESTIONS = [   # the first answer is the right one, the program mixes them
@@ -5682,7 +5785,7 @@ def main():
     points = asked = 0
     for question, answers in random.sample(QUESTIONS, len(QUESTIONS)):
         print()
-        right = ask(question, answers)
+        right = ask(question, answers=answers)
         if right is None:
             break
         asked += 1
@@ -5692,12 +5795,12 @@ def main():
         else:
             print(f"No, the right answer is: {answers[0]}")
     print()
-    print(f"Right answers: {points} of {asked} ({percent(points, asked)} %). Goodbye!")
+    print(f"Right answers: {points} of {asked} ({percent(points=points, asked=asked)} %). Goodbye!")
 
 
 if __name__ == "__main__":
     main()`],
-    ['password_generator', /(?:^|[^\p{L}\d])(?:gener\w* (?:\S+ ){0,2}(?:\p{L}+['’])?password|password (?:casual[ei]|random)|cre[aio]\w* (?:(?:una|delle|\d+|nuov[ae]) )*password|password[ -]?(?:generat\w*|maker|creator)|generat\w* (?:\S+ ){0,3}(?:\p{L}+['’])?passwords?|(?:creat|mak)\w* (?:(?:an?|\d+|random|strong|secure|safe|new) )*passwords?|random passwords?|gener\p{L}* (?:\S+ ){0,2}(?:\p{L}+['’])?contrase[nñ]as?|contrase[nñ]as? (?:aleatori|segur)\p{L}*|g[eé]n[eéè]r\p{L}* (?:\S+ ){0,2}(?:\p{L}+['’])?mots? de passe|mots? de passe al[eé]atoires?|passw(?:o|ö|oe)rt(?:er)?[ -]?generator|passw(?:o|ö|oe)rt(?:er)? (?:\S+ ){0,2}(?:\p{L}+['’])?(?:generier|erzeug|erstell)\p{L}*|(?:generier|erzeug|erstell)\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?passw(?:o|ö|oe)rt(?:er)?|zuf[aä]llige\p{L}* passw(?:o|ö|oe)rt(?:er)?|ger(?:ador|ar|a|e) (?:\S+ ){0,2}(?:\p{L}+['’])?senhas?|senhas? (?:aleat[oó]ri|segur|fort)\p{L}*|ger(?:ador|ar|a|e) (?:\S+ ){0,2}(?:\p{L}+['’])?palavras?[ -]passe)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:hash\w*|login|gestor[ei]|manager|vault|brute)(?![\p{L}\d])/iu, `"""Makes safe random passwords."""
+    ['password_generator', /(?:^|[^\p{L}\d])(?:(?:gener|invent)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?password|password (?:casual[ei]|random)|cre[aio]\w* (?:(?:una|delle|\d+|nuov[ae]) )*password|password[ -]?(?:generat\w*|maker|creator)|generat\w* (?:\S+ ){0,3}(?:\p{L}+['’])?passwords?|(?:creat|mak)\w* (?:(?:an?|\d+|random|strong|secure|safe|new) )*passwords?|random passwords?|gener\p{L}* (?:\S+ ){0,2}(?:\p{L}+['’])?contrase[nñ]as?|contrase[nñ]as? (?:aleatori|segur)\p{L}*|g[eé]n[eéè]r\p{L}* (?:\S+ ){0,2}(?:\p{L}+['’])?mots? de passe|mots? de passe al[eé]atoires?|passw(?:o|ö|oe)rt(?:er)?[ -]?generator|passw(?:o|ö|oe)rt(?:er)? (?:\S+ ){0,2}(?:\p{L}+['’])?(?:generier|erzeug|erstell)\p{L}*|(?:generier|erzeug|erstell)\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?passw(?:o|ö|oe)rt(?:er)?|zuf[aä]llige\p{L}* passw(?:o|ö|oe)rt(?:er)?|ger(?:ador|ar|a|e) (?:\S+ ){0,2}(?:\p{L}+['’])?senhas?|senhas? (?:aleat[oó]ri|segur|fort)\p{L}*|ger(?:ador|ar|a|e) (?:\S+ ){0,2}(?:\p{L}+['’])?palavras?[ -]passe)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:hash\w*|login|gestor[ei]|manager|vault|brute)(?![\p{L}\d])/iu, `"""Makes safe random passwords."""
 import secrets
 import string
 
@@ -5773,7 +5876,7 @@ def groups_by(function, paths):
 
 def find_duplicates(folder):
     """Lists of equal files, such as [[Path("sea.jpg"), Path("old/sea.jpg")]]"""
-    files = sorted(path for path in Path(folder).rglob("*") if path.is_file() and not path.is_symlink())
+    files = sorted(path for path in Path(folder).rglob("*") if os.path.isfile(path) and not os.path.islink(path))
     same_size = groups_by(lambda path: path.stat().st_size, files)   # only these can be equal
     return [group for paths in same_size for group in groups_by(fingerprint, paths)]
 
@@ -5797,13 +5900,10 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['rename_files', /(?:^|[^\p{L}\d])(?:rinomin\w* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:file|foto|fotografie|immagini|documenti|canzoni|mp3|pdf|video)|(?:file|foto|fotografie|immagini|documenti|canzoni|mp3|pdf|video) (?:da )?rinomin\w*|(?:a|da|ne)[li] nom[ei] (?:di|dei|del|delle) (?:\S+ ){0,2}(?:\p{L}+['’])?file|cambi\w* (?:\S+ ){0,2}(?:\p{L}+['’])?nom[ei] (?:\S+ ){0,3}(?:\p{L}+['’])?file|renam\w* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:files?|photos?|images?|pictures?|documents?|songs?|pdfs?|videos?)|(?:files?|photos?|batch|bulk) renam\w*|to (?:\S+ ){0,2}(?:\p{L}+['’])?file ?names|renombr\p{L}* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:archivos?|ficheros?|fotos?|im[aá]genes|documentos?)|renomm\p{L}* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:fichiers?|photos?|images?|documents?)|(?:dateien|fotos|bilder|dokumente) (?:\S+ ){0,8}(?:\p{L}+['’])?umben(?:enn\p{L}*|annt)|benenn\p{L}* (?:\S+ ){0,8}(?:\p{L}+['’])?um|umbenenn\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:dateien|fotos|bilder)|renome\p{L}* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:arquivos?|ficheiros?|fotos?|imagens|documentos?))(?![\p{L}\d])/iu, null, `"""Puts the date of every file of a folder in front of its name: 2025-03-14_notes.txt"""
+    ['rename_files', /(?:^|[^\p{L}\d])(?:rinomin\w* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:file|foto|fotografie|immagini|documenti|canzoni|mp3|pdf|video)|(?:file|foto|fotografie|immagini|documenti|canzoni|mp3|pdf|video) (?:da )?rinomin\w*|numer(?:a|are) (?:\S+ ){0,2}(?:\p{L}+['’])?(?:file|foto|fotografie|immagini|documenti|canzoni|mp3|pdf|video)|(?:a|da|ne)[li] nom[ei] (?:di|dei|del|delle) (?:\S+ ){0,2}(?:\p{L}+['’])?file|cambi\w* (?:\S+ ){0,2}(?:\p{L}+['’])?nom[ei] (?:\S+ ){0,3}(?:\p{L}+['’])?file|renam\w* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:files?|photos?|images?|pictures?|documents?|songs?|pdfs?|videos?)|(?:files?|photos?|batch|bulk) renam\w*|to (?:\S+ ){0,2}(?:\p{L}+['’])?file ?names|renombr\p{L}* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:archivos?|ficheros?|fotos?|im[aá]genes|documentos?)|renomm\p{L}* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:fichiers?|photos?|images?|documents?)|(?:dateien|fotos|bilder|dokumente) (?:\S+ ){0,8}(?:\p{L}+['’])?umben(?:enn\p{L}*|annt)|benenn\p{L}* (?:\S+ ){0,8}(?:\p{L}+['’])?um|umbenenn\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:dateien|fotos|bilder)|renome\p{L}* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:arquivos?|ficheiros?|fotos?|imagens|documentos?))(?![\p{L}\d])/iu, null, `"""Puts the date of every file of a folder in front of its name: 2025-03-14_notes.txt"""
 import re
 from datetime import date
 from pathlib import Path
-
-FOLDER = Path("files")   # the folder with your files
-RENAME = False   # with False you only see the new names, with True the files get them
 
 
 def new_name(name, day):
@@ -5817,32 +5917,46 @@ def day_of(path):
 
 
 def plan(folder):
-    """Every file that gets a new name, as (path, new path). Hidden files are left out."""
+    """Every file that gets a new name, as (path, new path). Nothing changes yet. Hidden files are left out."""
     files = sorted(path for path in folder.iterdir() if path.is_file() and not path.name.startswith("."))
-    steps = [(path, path.with_name(new_name(path.name, day_of(path)))) for path in files]
+    steps = [(path, path.with_name(new_name(path.name, day=day_of(path)))) for path in files]
     return [(path, target) for path, target in steps if path != target]
 
 
-def main():
-    if not FOLDER.is_dir():
-        print(f"There is no folder {FOLDER}. Write the name of yours after FOLDER at the top of this program.")
-        return
-    steps = plan(FOLDER)
-    for path, target in steps:
+def rename(path, target):
+    """Gives a file its new name, but never the name of another file."""
+    try:
         if target.exists():
-            print(f"{path.name:<32} stays, because {target.name} is there already")
-            continue
-        print(f"{path.name:<32} -> {target.name}")
-        if RENAME:
+            print(f"{path.name} stays, because {target.name} is there already.")
+        else:
             path.rename(target)
-    print(f"Files: {len(steps)}")
-    if steps and not RENAME:
-        print("Nothing has changed yet. Write RENAME = True at the top and start the program again.")
+    except OSError:
+        print(f"{path.name} cannot be renamed.")
+
+
+def main():
+    while True:
+        text = input("Folder with the files (Enter to end): ").strip()
+        if text in ("", "0", "q"):
+            break
+        try:
+            steps = plan(Path(text).expanduser())
+        except (OSError, RuntimeError, ValueError):
+            print("This folder cannot be read.")
+            continue
+        for path, target in steps:
+            print(f"{path.name:<32} -> {target.name}")
+        print(f"Files to rename: {len(steps)}")
+        if steps and input("Rename them (y/n)? ").strip().lower().startswith("y"):
+            for path, target in steps:
+                rename(path, target=target)
+            print("Done.")
+    print("Goodbye!")
 
 
 if __name__ == "__main__":
     main()`],
-    ['tidy_folder', /(?:^|[^\p{L}\d])(?:(?:riordin|ordin|organizz|sistem|smist|spost|raggrupp|archivia|cancell|elimin|copi|elenc)\w* (?:(?:automaticamente|tutt[iae]|i|gli|le|il|lo|la|una?|dei|delle|miei?|mia|tuoi|vari|divers[ie]|propri|questa|ordine) )*(?:file|foto|fotografie|immagini|documenti|cartell[ae]|download|desktop|scrivania)|puli(?:sc\w*|re) (?:(?:automaticamente|tutt[iae]|i|gli|le|il|lo|la|una?|dei|delle|miei?|mia|tuoi|vari|divers[ie]|propri|questa|ordine) )*(?:cartell[ae]|download|desktop|scrivania)|(?:file|foto|documenti) (?:\S+ ){0,5}(?:\p{L}+['’])?(?:per|in base al?l?['’ ]?) ?(?:tipo|estension[ei]|categori[ae]|data|anno|mese)|spost\w* (?:\S+ ){0,4}(?:\p{L}+['’])?cartell[ae]|cartelle (?:\S+ ){0,1}(?:\p{L}+['’])?(?:per|in base al?l?['’ ]?) ?(?:tipo|estension[ei]|categori[ae])|backup (?:\S+ ){0,3}(?:\p{L}+['’])?(?:file|cartell[ae]|documenti|folders?|files)|(?:organi[sz]|sort|tid(?:y|ie)|clean|mov|group|arrang|declutter|delet|remov|back|cop(?:y|ie)|list|find)\w* (?:(?:up|out|all|the|my|your|an?|of|messy|these|automatically|old|empty|large|largest|big|biggest|temporary) )*(?:files|folders?|downloads?|desktop|director(?:y|ies)|photos|pictures|images)|files? (?:organi[sz]er|sorter)|files (?:\S+ ){0,5}(?:\p{L}+['’])?(?:by|into) (?:(?:file|their) )?(?:types?|extensions?|kinds?|(?:sub)?folders)|(?:organi[zs]|orden|clasific|mov|muev|agrup)\p{L}* (?:(?:autom[aá]ticamente|todos|todas|los|las|mis|mi|una?|la|el|de) )*(?:archivos|ficheros|carpetas?|descargas|fotos|escritorio)|(?:archivos|ficheros|arquivos|ficheiros) (?:\S+ ){0,5}(?:\p{L}+['’])?por (?:tipo|extensi[oó]n|extens[aã]o)|(?:organis|rang|tri|d[eé]plac|classe[rm])\p{L}* (?:(?:automatiquement|tous|toutes|les|mes|mon|des|un|une|le|la|de) )*(?:fichiers|dossiers?|t[eé]l[eé]chargements|photos|bureau)|fichiers (?:\S+ ){0,5}(?:\p{L}+['’])?(?:par|selon) (?:\S+ ){0,1}(?:\p{L}+['’])?(?:types?|extensions?)|(?:dateien|ordner|downloads?|fotos|schreibtisch) (?:\S+ ){0,6}(?:\p{L}+['’])?(?:sortier|aufr(?:ä|ae)um|aufger(?:ä|ae)umt|ordne|organisier|verschieb)\p{L}*|(?:sortier|r(?:ä|ae)um|ordne|organisier|verschieb)\p{L}* (?:(?:automatisch|alle|die|den|der|meine?n?|einen?|in) )*(?:dateien|ordner|downloads?|fotos|schreibtisch)|dateien (?:\S+ ){0,5}(?:\p{L}+['’])?nach (?:typ|endung|dateityp|art)|(?:organi[zs]|orden|classific|mov|arrum|separ)\p{L}* (?:(?:automaticamente|todos|todas|os|as|meus|minhas?|uma?|a|de) )*(?:arquivos|ficheiros|pastas?|downloads|fotos))(?![\p{L}\d])/iu, null, `"""Tidies a folder: pictures, documents, music and so on go into folders of their own."""
+    ['tidy_folder', /(?:^|[^\p{L}\d])(?:(?:riordin|ordin|organizz|sistem|smist|spost|raggrupp|archivia|cancell|elimin|copi|elenc)\w* (?:(?:(?:automaticamente|tutt[ie]|i|gli|le|dei|delle|miei|mie|tuoi|tue|vari|varie|divers[ie]|propri|proprie|ordine) )*(?:file|foto|fotografie|immagini|documenti)|(?:(?:automaticamente|tutt[iae]|i|gli|le|il|lo|la|una?|dei|delle|miei?|mia|tuoi|vari|divers[ie]|propri|questa|ordine) )*(?:cartell[ae]|download|desktop|scrivania))|puli(?:sc\w*|re) (?:(?:automaticamente|tutt[iae]|i|gli|le|il|lo|la|una?|dei|delle|miei?|mia|tuoi|vari|divers[ie]|propri|questa|ordine) )*(?:cartell[ae]|download|desktop|scrivania)|(?:file|foto|documenti) (?:\S+ ){0,5}(?:\p{L}+['’])?(?:per|in base al?l?['’ ]?) ?(?:tipo|estension[ei]|categori[ae]|data|anno|mese)|spost\w* (?:\S+ ){0,6}(?:\p{L}+['’])?cartell[ae]|cartelle (?:\S+ ){0,1}(?:\p{L}+['’])?(?:per|in base al?l?['’ ]?) ?(?:tipo|estension[ei]|categori[ae])|backup (?:\S+ ){0,3}(?:\p{L}+['’])?(?:file|cartell[ae]|documenti|folders?|files)|(?:organi[sz]|sort|tid(?:y|ie)|clean|mov|group|arrang|declutter|delet|remov|back|cop(?:y|ie)|list|find)\w* (?:(?:up|out|all|the|my|your|an?|of|messy|these|automatically|old|empty|large|largest|big|biggest|temporary) )*(?:files|folders?|downloads?|desktop|director(?:y|ies)|photos|pictures|images)|files? (?:organi[sz]er|sorter)|files (?:\S+ ){0,5}(?:\p{L}+['’])?(?:by|into) (?:(?:file|their) )?(?:types?|extensions?|kinds?|(?:sub)?folders)|(?:organi[zs]|orden|clasific|mov|muev|agrup)\p{L}* (?:(?:autom[aá]ticamente|todos|todas|los|las|mis|mi|una?|la|el|de) )*(?:archivos|ficheros|carpetas?|descargas|fotos|escritorio)|(?:archivos|ficheros|arquivos|ficheiros) (?:\S+ ){0,5}(?:\p{L}+['’])?por (?:tipo|extensi[oó]n|extens[aã]o)|(?:organis|rang|tri|d[eé]plac|classe[rm])\p{L}* (?:(?:automatiquement|tous|toutes|les|mes|mon|des|un|une|le|la|de) )*(?:fichiers|dossiers?|t[eé]l[eé]chargements|photos|bureau)|fichiers (?:\S+ ){0,5}(?:\p{L}+['’])?(?:par|selon) (?:\S+ ){0,1}(?:\p{L}+['’])?(?:types?|extensions?)|(?:dateien|ordner|downloads?|fotos|schreibtisch) (?:\S+ ){0,6}(?:\p{L}+['’])?(?:sortier|aufr(?:ä|ae)um|aufger(?:ä|ae)umt|ordne|organisier|verschieb)\p{L}*|(?:sortier|r(?:ä|ae)um|ordne|organisier|verschieb)\p{L}* (?:(?:automatisch|alle|die|den|der|meine?n?|einen?|in) )*(?:dateien|ordner|downloads?|fotos|schreibtisch)|dateien (?:\S+ ){0,5}(?:\p{L}+['’])?nach (?:typ|endung|dateityp|art)|(?:organi[zs]|orden|classific|mov|arrum|separ)\p{L}* (?:(?:automaticamente|todos|todas|os|as|meus|minhas?|uma?|a|de) )*(?:arquivos|ficheiros|pastas?|downloads|fotos))(?![\p{L}\d])/iu, null, `"""Tidies a folder: pictures, documents, music and so on go into folders of their own."""
 from pathlib import Path
 
 KINDS = {
@@ -5884,7 +5998,7 @@ def main():
             break
         try:
             steps = plan(Path(text).expanduser())
-        except (OSError, RuntimeError):
+        except (OSError, RuntimeError, ValueError):
             print("This folder cannot be read.")
             continue
         for path, target in steps:
@@ -5893,7 +6007,7 @@ def main():
         if steps and input("Move them (y/n)? ").strip().lower().startswith("y"):
             for path, target in steps:
                 try:
-                    move(path, target)
+                    move(path, target=target)
                 except OSError:
                     print(f"{path.name} cannot be moved.")
             print("Done.")
@@ -5902,13 +6016,16 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['library', /(?:^|[^\p{L}\d])(?:sqlite\d?|data[ -]?base|bas[ei] (?:di dati|de datos|de donn[eé]es|de dados)|banca dati|datenbank\p{L}*|bibliotec(?:a|he)|prestit[oi] (?:\S+ ){0,2}(?:\p{L}+['’])?libri|(?:gestion|gesti(?:re|sc)|catalog|archivi|collezion|raccolt)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?libr(?:i|eria)|libreria (?:di casa|personale|domestica)|library (?:management|system|catalog(?:ue)?|app|database|books?|members?)|(?:school|city|public|home|book|personal) library|for (?:a|the|my|our) (?:\w+ )?library|(?:lend|borrow|manag|catalog|collect)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?books?|book (?:collection|catalog(?:ue)?|lending|tracker|management)|(?:pr[eé]stamo|empr[eé]stimo|pr[eê]t|emprunt)s? (?:de|des) (?:libros|livros|livres)|gestion (?:de |d['’]une |de la |des )(?:\S+ ){0,1}(?:\p{L}+['’])?(?:biblioth[eè]que|livres)|biblioth[eè]que (?:scolaire|municipale|personnelle)|(?:bibliotheks|b(?:u|ü|ue)ch(?:er)?)verwaltung|b(?:ü|ue)cherei|b(?:ü|ue)cher (?:verwalten|ausleihen|verleihen))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:senza|without|no|sin|sans|ohne|sem) (?:\S+ ){0,1}(?:\p{L}+['’])?(?:data ?base|sqlite|datenbank)|(?:usando|usar|utiliz\p{L}*|usa|con|com|sin|sem|importa\p{L}*) (?:\S+ ){0,2}(?:\p{L}+['’])?biblioteca|biblioteca (?:est[aá]ndar|padr[aã]o|standard|externa|random|math))(?![\p{L}\d])/iu, `"""A small library: books and who has borrowed them, in the SQLite database library.db."""
+    ['library', /(?:^|[^\p{L}\d])(?:sqlite\d?|data[ -]?base|bas[ei] (?:di dati|de datos|de donn[eé]es|de dados)|banca dati|datenbank\p{L}*|bibliotec(?:a|he)|prestit[oi] (?:\S+ ){0,2}(?:\p{L}+['’])?libri|libri (?:\S+ ){0,3}(?:\p{L}+['’])?prestit[oi]|(?:gestion|gesti(?:re|sc)|catalog|archivi|collezion|raccolt)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?libr(?:i|eria)|libreria (?:di casa|personale|domestica)|library (?:management|system|catalog(?:ue)?|app|database|books?|members?)|(?:school|city|public|home|book|personal) library|for (?:a|the|my|our) (?:\w+ )?library|(?:lend|borrow|manag|catalog|collect)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?books?|book (?:collection|catalog(?:ue)?|lending|tracker|management)|(?:pr[eé]stamo|empr[eé]stimo|pr[eê]t|emprunt)s? (?:de|des) (?:libros|livros|livres)|gestion (?:de |d['’]une |de la |des )(?:\S+ ){0,1}(?:\p{L}+['’])?(?:biblioth[eè]que|livres)|biblioth[eè]que (?:scolaire|municipale|personnelle)|(?:bibliotheks|b(?:u|ü|ue)ch(?:er)?)verwaltung|b(?:ü|ue)cherei|b(?:ü|ue)cher (?:verwalten|ausleihen|verleihen))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:senza|without|no|sin|sans|ohne|sem) (?:\S+ ){0,1}(?:\p{L}+['’])?(?:data ?base|sqlite|datenbank)|(?:usando|usar|utiliz\p{L}*|usa|con|com|sin|sem|importa\p{L}*) (?:\S+ ){0,2}(?:\p{L}+['’])?biblioteca|biblioteca (?:est[aá]ndar|padr[aã]o|standard|externa|random|math))(?![\p{L}\d])/iu, `"""A small library: books and who has borrowed them, in the SQLite database library.db."""
 import sqlite3
 
 
 def open_library(file="library.db"):
     db = sqlite3.connect(file, isolation_level=None)   # every change is saved at once
-    db.execute("CREATE TABLE IF NOT EXISTS books (id INTEGER PRIMARY KEY, title TEXT, author TEXT, reader TEXT)")
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS books (id INTEGER PRIMARY KEY, title TEXT, author TEXT, reader TEXT)")
+    except sqlite3.DatabaseError:
+        raise SystemExit(f"{file} cannot be opened. Please repair it or give it another name.")
     return db
 
 
@@ -5927,12 +6044,15 @@ def give_back(db, number):
 
 def find(db, text):
     """The books with this text in the title or the author, as (id, title, author, reader)."""
-    return db.execute("SELECT * FROM books WHERE title || author LIKE ? ORDER BY title", (f"%{text}%",)).fetchall()
+    books = db.execute("SELECT * FROM books ORDER BY title COLLATE NOCASE").fetchall()
+    # not with LIKE, which knows no capital letters with accents
+    return [book for book in books if text.lower() in f"{book[1]} {book[2]}".lower()]
 
 
 def show(books):
     for number, title, author, reader in books:
-        print(f"{number:>4}  {title:<26} {author:<18} {reader}")
+        note = f"lent to {reader}" if reader else ""
+        print(f"{number:>4}  {title:<26} {author:<18} {note}")
     print(f"Books: {len(books)}")
 
 
@@ -5947,10 +6067,10 @@ def main():
         elif choice == "2":
             title = input("Title (Enter to go back): ").strip()
             if title:
-                add(db, title, input("Author: ").strip())
+                add(db, title=title, author=input("Author: ").strip())
         elif choice == "3":
             number, reader = input("Number of the book: ").strip(), input("Who takes it: ").strip()
-            print("It is lent." if reader and lend(db, number, reader) else "This book cannot be lent.")
+            print("It is lent." if reader and lend(db, number=number, reader=reader) else "This book cannot be lent.")
         elif choice == "4":
             number = input("Number of the book: ").strip()
             print("It is back." if give_back(db, number) else "This book was not lent.")
@@ -5962,7 +6082,8 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['bank_account', /(?:^|[^\p{L}\d])(?:cont[oi][ _]?(?:corrent[ei]|bancario?|in banca|di risparmio)|bancomat|sportello automatico|(?:gestion|simul|sistem)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?banca(?! dati)|bank[ _]?accounts?|(?:savings?|checking) accounts?|atm|cash machine|bank(?:ing)? (?:system|app|application|program|simulat\w*|management)|cuentas?[ _]?bancarias?|cajero autom[aá]tico|comptes?[ _]?(?:bancaires?|en banque)|distributeur (?:automatique|de billets)|(?:bank|giro|spar)konto|geldautomat\p{L}*|contas?[ _]?(?:banc[aá]rias?|correntes?)|caixa eletr[oô]nico|multibanco)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:bar|pascal|psi|pression[ei]|pressure)(?![\p{L}\d])/iu, `"""A bank account with deposits, withdrawals and a statement."""
+    ['bank_account', /(?:^|[^\p{L}\d])(?:cont[oi][ _]?(?:corrent[ei]|bancario?|in banca|di risparmio)|bancomat|sportello automatico|(?:deposit|versament)\w*,? (?:\S+ ){0,3}(?:\p{L}+['’])?preliev[oi]|preliev[oi],? (?:\S+ ){0,3}(?:\p{L}+['’])?(?:deposit|versament)\w*|(?:gestion|simul|sistem)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?banca(?! dati)|bank[ _]?accounts?|(?:savings?|checking) accounts?|atm|cash machine|bank(?:ing)? (?:system|app|application|program|simulat\w*|management)|cuentas?[ _]?bancarias?|cajero autom[aá]tico|comptes?[ _]?(?:bancaires?|en banque)|distributeur (?:automatique|de billets)|(?:bank|giro|spar)konto|geldautomat\p{L}*|contas?[ _]?(?:banc[aá]rias?|correntes?)|caixa eletr[oô]nico|multibanco)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:bar|pascal|psi|pression[ei]|pressure)(?![\p{L}\d])/iu, `"""A bank account with deposits, withdrawals and a statement."""
+import re
 
 
 class NotEnoughMoney(Exception):
@@ -5974,16 +6095,16 @@ class Account:
         self.movements = []   # (text, amount), money that goes out is below zero
 
     def balance(self):
-        return round(sum(amount for text, amount in self.movements), 2)
+        return round(sum(amount for text, amount in self.movements), 2) + 0.0   # turns -0.0 into 0.0
 
     def deposit(self, amount):
         if amount <= 0:
-            raise ValueError("Please write an amount above zero, for example 12.50.")
+            raise ValueError("Please write an amount above zero, for example 1500 or 12.50.")
         self.movements.append(("Deposit", amount))
 
     def withdraw(self, amount):
         if amount <= 0:
-            raise ValueError("Please write an amount above zero, for example 12.50.")
+            raise ValueError("Please write an amount above zero, for example 1500 or 12.50.")
         if amount > self.balance():
             raise NotEnoughMoney(f"There is only {self.balance():.2f} in the account.")
         self.movements.append(("Withdrawal", -amount))
@@ -5991,13 +6112,13 @@ class Account:
     def show(self):
         for text, amount in self.movements:
             print(f"{text:<12} {amount:>12.2f}")
-        print(f"{'Balance':<12} {self.balance():>12.2f}")
+        print("Balance".ljust(12), f"{self.balance():>12.2f}")
 
 
 def to_amount(text):
-    """12.5 for "12.50" and for "12,50", 0 if it is no amount."""
-    text = text.strip().replace(",", ".")
-    return round(float(text), 2) if text.replace(".", "", 1).isdecimal() else 0
+    """12.5 for "12.50" and for "12,50", 0 if it is no amount. 1.500 is none, it could mean two things."""
+    good = re.fullmatch("[0-9]{1,9}([.,][0-9]{1,2})?", text.strip())
+    return float(text.replace(",", ".")) if good else 0
 
 
 def main():
@@ -6022,7 +6143,8 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['loan_plan', /(?:^|[^\p{L}\d])(?:mutu[oi]|ammortament\w*|finanziament\w*|prestit[oi]|(?:la|le|una|delle|della) rat[ae]|interess[ei] (?:compost|semplic)[oei]|loans?|mortgages?|amorti[sz]ation|instal?lments?|compound interest|savings? (?:plan|goal|calculator)|pr[eé]stamos?|hipotecas?|amorti[zs]a(?:ci[oó]n|[cç][aã]o)|inter[eé]s compuesto|pr[eê]ts? (?:immobiliers?|bancaires?|personnels?)|(?:calcul|simul|mensualit|remboursement)\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:pr[eê]t|cr[eé]dit|emprunt)|int[eé]r[eê]ts? compos[eé]s?|amortissement|kredit(?:e|s|es|rechner|rate)?|darlehen\p{L}*|tilgungsplan|hypothek\p{L}*|zinseszins\p{L}*|empr[eé]stimos?|financiamentos?|juros compostos)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:attrezz\w*|ogget\w*|materiale|equipment|tools|cartas|card)(?![\p{L}\d])/iu, `"""The plan of a loan with equal monthly payments: interest, repayment and what is left."""
+    ['loan_plan', /(?:^|[^\p{L}\d])(?:mutu[oi]|ammortament\w*|finanziament\w*|prestit[oi]|(?:la|le|una|delle|della) rat[ae]|interess[ei] (?:compost|semplic)[oei]|calcol\w* (?:\S+ ){0,2}(?:\p{L}+['’])?interess[ei]|loans?|mortgages?|amorti[sz]ation|instal?lments?|compound interest|savings? (?:plan|goal|calculator)|pr[eé]stamos?|hipotecas?|amorti[zs]a(?:ci[oó]n|[cç][aã]o)|inter[eé]s compuesto|pr[eê]ts? (?:immobiliers?|bancaires?|personnels?)|(?:calcul|simul|mensualit|remboursement)\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:pr[eê]t|cr[eé]dit|emprunt)|int[eé]r[eê]ts? compos[eé]s?|amortissement|kredit(?:e|s|es|rechner|rate)?|darlehen\p{L}*|tilgungsplan|hypothek\p{L}*|zinseszins\p{L}*|empr[eé]stimos?|financiamentos?|juros compostos)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:attrezz\w*|ogget\w*|materiale|equipment|tools|cartas|card)(?![\p{L}\d])/iu, `"""The plan of a loan with equal monthly payments: interest, repayment and what is left."""
+import re
 
 
 def monthly_payment(amount, yearly_rate, months):
@@ -6034,13 +6156,13 @@ def monthly_payment(amount, yearly_rate, months):
 
 def plan(amount, yearly_rate, months):
     """One row for every month: (month, payment, interest, repaid, left)."""
-    payment = monthly_payment(amount, yearly_rate, months)
+    payment = monthly_payment(amount=amount, yearly_rate=yearly_rate, months=months)
     rows, left = [], amount
     for month in range(1, months + 1):
         interest = round(left * yearly_rate / 100 / 12, 2)
         if month == months or payment > left + interest:
             payment = round(left + interest, 2)   # the last payment takes what the rounding has left over
-        left = round(left + interest - payment, 2)
+        left = max(0, round(left + interest - payment, 2))
         rows.append((month, payment, interest, round(payment - interest, 2), left))
     return rows
 
@@ -6052,6 +6174,8 @@ def ask_number(prompt, low, high):
         if text in ("", "q"):
             print("Goodbye!")
             raise SystemExit
+        if high > 1000 and re.fullmatch("[0-9]+[.][0-9]{3}", text):
+            text = text.replace(".", "")   # 150.000 means 150000
         try:
             if low <= float(text) <= high:
                 return float(text)
@@ -6063,11 +6187,11 @@ def ask_number(prompt, low, high):
 def main():
     print("Plan of a loan (an empty line ends the program)")
     while True:
-        amount = ask_number("Amount: ", 1, 100000000)
-        yearly_rate = ask_number("Interest for a year in percent: ", 0, 50)
-        years = ask_number("Years: ", 0.1, 50)
-        rows = plan(amount, yearly_rate, round(years * 12))
-        print(f"{'Month':>5} {'Payment':>12} {'Interest':>12} {'Repaid':>12} {'Left':>14}")
+        amount = ask_number("Amount: ", low=1, high=100000000)
+        yearly_rate = ask_number("Interest for a year in percent: ", low=0, high=50)
+        years = ask_number("Years: ", low=0.1, high=50)
+        rows = plan(amount=amount, yearly_rate=yearly_rate, months=round(years * 12))
+        print("Month".rjust(5), "Payment".rjust(12), "Interest".rjust(12), "Repaid".rjust(12), "Left".rjust(14))
         for month, payment, interest, repaid, left in rows:
             print(f"{month:>5} {payment:>12.2f} {interest:>12.2f} {repaid:>12.2f} {left:>14.2f}")
         print(f"Payment for a month: {rows[0][1]:.2f}")
@@ -6078,7 +6202,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['address_book', /(?:^|[^\p{L}\d])(?:rubric(?:a|he)(?! (?:di )?valutazion[ei])|agend\w* telefonic\w*|elenco (?:telefonico|(?:\S+ ){0,2}(?:\p{L}+['’])?contatti)|(?:gestion|gesti(?:re|sc)|list|salv|archivi|aggiung)\w* (?:\S+ ){0,6}(?:\p{L}+['’])?contatti|(?:gestion|gesti(?:re|sc)|archivi|elenc|list|database)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?clienti|anagrafic(?:a|he)|(?:address|phone|contacts?)[ -]?books?|phone director\w+|contacts? (?:list|manager|management|app|program|keeper)|(?:manag|stor|sav|add)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?contacts|customers? (?:list|manag\w*|database|records?)|crm|agenda (?:de conta[ck]?tos|telef[oóô]nica)|agenda de contactos|libreta de direcciones|(?:lista|gesti[oó]n|gestor|gest[aã]o|gerenciador) de (?:contact?os|contatos|clientes)|directorio telef[oó]nico|lista telef[oô]nica|carnet d['’]adresses|r[eé]pertoire t[eé]l[eé]phonique|annuaire|(?:gestion|gestionnaire|liste) (?:de|des) (?:contacts|clients)|(?:adress|telefon)buch|(?:kontakt|kunden|adress)(?:liste|verwaltung|buch)|kontakte verwalten)(?![\p{L}\d])/iu, null, `"""An address book that keeps names, telephone numbers and emails in contacts.json."""
+    ['address_book', /(?:^|[^\p{L}\d])(?:rubric(?:a|he)(?! (?:di )?valutazion[ei])|agend\w* telefonic\w*|elenco (?:telefonico|(?:\S+ ){0,2}(?:\p{L}+['’])?contatti)|(?:gestion|gesti(?:re|sc)|list|salv|archivi|aggiung)\w* (?:\S+ ){0,6}(?:\p{L}+['’])?contatti|(?:gestion|gesti(?:re|sc)|archivi|elenc|list|database)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?clienti|anagrafic(?:a|he)|nome,? (?:e )?(?:cognome,? )?(?:e )?(?:il )?(?:numero di )?telefono|(?:salv|memorizz|registr|gesti|archivi|elenc)\w* (?:\S+ ){0,5}(?:\p{L}+['’])?numer[oi] di telefono|(?:address|phone|contacts?)[ -]?books?|phone director\w+|contacts? (?:list|manager|management|app|program|keeper)|(?:manag|stor|sav|add)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?contacts|customers? (?:list|manag\w*|database|records?)|crm|agenda (?:de conta[ck]?tos|telef[oóô]nica)|agenda de contactos|libreta de direcciones|(?:lista|gesti[oó]n|gestor|gest[aã]o|gerenciador) de (?:contact?os|contatos|clientes)|directorio telef[oó]nico|lista telef[oô]nica|carnet d['’]adresses|r[eé]pertoire t[eé]l[eé]phonique|annuaire|(?:gestion|gestionnaire|liste) (?:de|des) (?:contacts|clients)|(?:adress|telefon)buch|(?:kontakt|kunden|adress)(?:liste|verwaltung|buch)|kontakte verwalten)(?![\p{L}\d])/iu, null, `"""An address book that keeps names, telephone numbers and emails in contacts.json."""
 import json
 from pathlib import Path
 
@@ -6086,7 +6210,11 @@ FILE = Path("contacts.json")
 
 
 def load():
-    return json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else []
+    """The saved contacts. A damaged file ends the program, so that nothing in it gets lost."""
+    try:
+        return json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else []
+    except ValueError:
+        raise SystemExit(f"{FILE} is damaged. Please repair it or give it another name.")
 
 
 def save(contacts):
@@ -6099,14 +6227,14 @@ def add(contacts, name, phone, email):
 
 
 def find(contacts, text):
-    """The contacts in which the text occurs, all of them for an empty text."""
-    return [contact for contact in contacts if text.lower() in " ".join(map(str, contact.values())).lower()]
+    """The contacts with this text, as pairs of number and contact. An empty text gives all of them."""
+    return [pair for pair in enumerate(contacts, 1) if text.lower() in " ".join(map(str, pair[1].values())).lower()]
 
 
-def show(contacts):
-    for number, contact in enumerate(contacts, 1):
+def show(found):
+    for number, contact in found:
         print(f"{number:>3}  {contact['name']:<20} {contact['phone']:<16} {contact['email']}")
-    print(f"Contacts: {len(contacts)}")
+    print(f"Contacts: {len(found)}")
 
 
 def main():
@@ -6121,10 +6249,10 @@ def main():
         elif choice == "2":
             name = input("Name (Enter to go back): ").strip()
             if name:
-                add(contacts, name, input("Telephone: ").strip(), input("Email: ").strip())
+                add(contacts, name=name, phone=input("Telephone: ").strip(), email=input("Email: ").strip())
                 save(contacts)
         elif choice == "3":
-            show(contacts)
+            show(find(contacts, ""))
             number = input("Number to delete (Enter to go back): ").strip()
             if number in [str(n) for n in range(1, len(contacts) + 1)]:
                 print(f"Deleted: {contacts.pop(int(number) - 1)['name']}")
@@ -6138,7 +6266,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['todo_list', /(?:^|[^\p{L}\d])(?:to-do|to[ -]?do[ -]?(?:lists?|apps?|manager)|cose da fare|impegni|(?:list[ae]|elenc\w*|gestion\w*|gestor[ei]|gestire|registr\w*) (?:\S+ ){0,3}(?:\p{L}+['’])?(?:attivit[aà]|compiti|task|impegni|faccende|appuntamenti|promemoria)|promemoria|list[ae] (?:della|per la) spesa|agenda|appuntament[oi]|tasks? (?:lists?|manager|tracker|management)|(?:manag|track)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?tasks|reminders? (?:app|list|program)|check ?lists?|(?:shopping|grocery) lists?|appointments?|(?:lista|gestor|gesti[oó]n|administrador|gerenciador) de (?:tareas|pendientes|la compra|compras|tarefas|afazeres)|recordatorios|(?:liste|gestionnaire|gestion) (?:de|des) (?:t[aâ]ches|courses)|choses [aà] faire|aufgaben(?:liste|verwaltung|planer)|aufgaben verwalten|einkaufs(?:liste|zettel))(?![\p{L}\d])/iu, null, `"""A to-do list that keeps its tasks in tasks.json."""
+    ['todo_list', /(?:^|[^\p{L}\d])(?:to-do|to[ -]?do[ -]?(?:lists?|apps?|manager)|cose da fare|impegni|(?:list[ae]|elenc\w*|gestion\w*|gestor[ei]|gestire|registr\w*) (?:\S+ ){0,3}(?:\p{L}+['’])?(?:attivit[aà]|compiti|task|impegni|faccende|appuntamenti|promemoria)|promemoria|ricorda(?:rmi|mi) (?:\S+ ){0,2}(?:\p{L}+['’])?(?:compiti|scadenz[ae]|impegni|cose|compleann[oi]|appuntamenti)|list[ae] (?:della|per la) spesa|agenda|appuntament[oi]|tasks? (?:lists?|manager|tracker|management)|(?:manag|track)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?tasks|reminders? (?:app|list|program)|check ?lists?|(?:shopping|grocery) lists?|appointments?|(?:lista|gestor|gesti[oó]n|administrador|gerenciador) de (?:tareas|pendientes|la compra|compras|tarefas|afazeres)|recordatorios|(?:liste|gestionnaire|gestion) (?:de|des) (?:t[aâ]ches|courses)|choses [aà] faire|aufgaben(?:liste|verwaltung|planer)|aufgaben verwalten|einkaufs(?:liste|zettel))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:spesa|compras?|courses|(?:shopping|grocery) lists?|einkaufsliste) (?:\S+ ){0,6}(?:\p{L}+['’])?(?:prezz[oi]|prices?|precios?|pre[cç]os?|prix|preise?n?)|via (?:e-?)?mail|telegram|whatsapp)(?![\p{L}\d])/iu, `"""A to-do list that keeps its tasks in tasks.json."""
 import json
 from pathlib import Path
 
@@ -6146,7 +6274,11 @@ FILE = Path("tasks.json")
 
 
 def load():
-    return json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else []
+    """The saved tasks. A damaged file ends the program, so that nothing in it gets lost."""
+    try:
+        return json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else []
+    except ValueError:
+        raise SystemExit(f"{FILE} is damaged. Please repair it or give it another name.")
 
 
 def save(tasks):
@@ -6160,14 +6292,14 @@ def show(tasks):
     print(f"Still to do: {len([task for task in tasks if not task['done']])}")
 
 
-def ask_task(tasks):
-    """Asks for the number of a task and gives this task, None if there is no such number."""
+def ask_number(tasks):
+    """Asks for the number of a task, the first one has 1. Gives 0 if there is no such task."""
     text = input("Number of the task (Enter to go back): ").strip()
     if text in [str(number) for number in range(1, len(tasks) + 1)]:
-        return tasks[int(text) - 1]
+        return int(text)
     if text:
         print("There is no task with this number.")
-    return None
+    return 0
 
 
 def main():
@@ -6183,13 +6315,13 @@ def main():
             if text:
                 tasks.append({"text": text, "done": False})
         elif choice == "2":
-            task = ask_task(tasks)
-            if task:
-                task["done"] = True
+            number = ask_number(tasks)
+            if number:
+                tasks[number - 1]["done"] = True
         elif choice == "3":
-            task = ask_task(tasks)
-            if task:
-                tasks.remove(task)
+            number = ask_number(tasks)
+            if number:
+                tasks.pop(number - 1)
         else:
             print("Please write a number from 0 to 3.")
         save(tasks)
@@ -6198,8 +6330,9 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['expenses', /(?:^|[^\p{L}\d])(?:spese(?! di spedizione)|entrate e (?:le )?uscite|bilancio (?:familiare|domestico|personale|mensile)|contabilit[aà] (?:domestica|familiare|personale)|expenses?|spendings?|budgets?(?: planner| tracker)?|personal finances?|income and (?:expenses|spending)|gastos|presupuesto (?:personal|mensual|familiar)|d[eé]penses|haushaltsbuch|einnahmen und ausgaben|ausgaben(?:verwaltung|tracker|liste|buch)|(?:meine|monatliche|t[aä]gliche)n? ausgaben|ausgaben (?:verwalten|erfassen|verfolgen|speichern)|despesas|finan[cç]as pessoais|or[cç]amento (?:pessoal|mensal|familiar|dom[eé]stico))(?![\p{L}\d])/iu, null, `"""Keeps expenses in expenses.csv and adds them up by category."""
+    ['expenses', /(?:^|[^\p{L}\d])(?:spese(?! di spedizione)|quanto (?:spend(?:o|iamo)|ho speso)|conti (?:di|della) casa|entrate e (?:le )?uscite|bilancio (?:familiare|domestico|personale|mensile)|contabilit[aà] (?:domestica|familiare|personale)|expenses?|spendings?|budgets?(?: planner| tracker)?|personal finances?|income and (?:expenses|spending)|gastos|presupuesto (?:personal|mensual|familiar)|d[eé]penses|haushaltsbuch|einnahmen und ausgaben|ausgaben(?:verwaltung|tracker|liste|buch)|(?:meine|monatliche|t[aä]gliche)n? ausgaben|ausgaben (?:verwalten|erfassen|verfolgen|speichern)|despesas|finan[cç]as pessoais|or[cç]amento (?:pessoal|mensal|familiar|dom[eé]stico))(?![\p{L}\d])/iu, null, `"""Keeps expenses in expenses.csv and adds them up by category."""
 import csv
+import re
 from datetime import date
 from pathlib import Path
 
@@ -6207,8 +6340,15 @@ FILE = Path("expenses.csv")
 
 
 def load():
-    lines = FILE.read_text(encoding="utf8").splitlines() if FILE.exists() else []
-    return [[day, category, text, float(amount)] for day, category, text, amount in csv.reader(lines[1:])]
+    """The saved expenses. A damaged file ends the program, so that nothing in it gets lost."""
+    if not FILE.exists():
+        return []
+    try:
+        with open(FILE, encoding="utf8", newline="") as file:
+            rows = [row for row in csv.reader(file) if row][1:]   # the first one has the names of the columns
+        return [[day, category, text, float(amount)] for day, category, text, amount in rows]
+    except (csv.Error, ValueError):
+        raise SystemExit(f"{FILE} is damaged. Please repair it or give it another name.")
 
 
 def save(expenses):
@@ -6217,9 +6357,9 @@ def save(expenses):
 
 
 def to_amount(text):
-    """12.5 for "12.50" and for "12,50", 0 if it is no amount."""
-    text = text.strip().replace(",", ".")
-    return round(float(text), 2) if text.replace(".", "", 1).isdecimal() else 0
+    """12.5 for "12.50" and for "12,50", 0 if it is no amount. 1.500 is none, it could mean two things."""
+    good = re.fullmatch("[0-9]{1,9}([.,][0-9]{1,2})?", text.strip())
+    return float(text.replace(",", ".")) if good else 0
 
 
 def sums(expenses):
@@ -6233,7 +6373,7 @@ def sums(expenses):
 def main():
     expenses = load()
     while True:
-        choice = input("Expenses: 1 Add  2 List  3 Sums by category  0 End: ").strip()
+        choice = input("Expenses: 1 Add  2 List  3 Sums by category  4 Delete the last one  0 End: ").strip()
         if choice in ("", "0", "q"):
             break
         if choice == "1":
@@ -6243,26 +6383,39 @@ def main():
                 expenses.append([str(date.today()), category, input("What for: ").strip(), amount])
                 save(expenses)
             else:
-                print("This is not an amount.")
+                print("Please write an amount such as 1500 or 12.50.")
         elif choice == "2":
             for day, category, text, amount in expenses:
                 print(f"{day}  {category:<14} {text:<20} {amount:>10.2f}")
         elif choice == "3":
             for category, total in sorted(sums(expenses).items()):
                 print(f"{category:<14} {total:>10.2f}")
-            print(f"{'Total':<14} {sum(sums(expenses).values()):>10.2f}")
+            print("Total".ljust(14), f"{sum(sums(expenses).values()):>10.2f}")
+        elif choice == "4":
+            if expenses:
+                print("Deleted:", *expenses.pop())
+                save(expenses)
         else:
-            print("Please write a number from 0 to 3.")
+            print("Please write a number from 0 to 4.")
     print("Goodbye!")
 
 
 if __name__ == "__main__":
     main()`],
-    ['shop_stock', /(?:^|[^\p{L}\d])(?:magazzin\w*|inventar(?:io|i)|scort[ae]|giacenz[ae]|carico e scarico|negozi(?:o(?! online))?|registratore di cassa|carrello|supermercat[oi]|(?:gestion|gesti(?:re|sc)|catalog|elenc|list)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:prodotti|merce|articoli)|inventor(?:y|ies)|warehouse|stock (?:management|manager|control|keeping|tracker|of)|(?:shop|store|supermarket|products?) (?:manag\w*|inventory|stock|system)|cash register|shopping cart|for (?:a|my) (?:\S+ ){0,1}(?:\p{L}+['’])?(?:shop|store)|vending machines?|distributor[ei] automatic[io](?! di banconote)|m[aá]quina (?:expendedora|de vendas)|\p{L}*(?:getr(?:ä|ae)nke|waren)automat\p{L}*|inventario|almac[eé]n|tienda|existencias|(?:gesti[oó]n|control|sistema|gest[aã]o|controle|gestion|suivi) (?:\S+ ){0,2}(?:\p{L}+['’])?(?:stocks?|productos|produtos|produits|loja|magasin|entrep[oô]t)|inventaire|lager(?:verwaltung|bestand|best[aä]nde|haltung|system)?|warenwirtschaft\p{L}*|inventarliste|registrierkasse|kassensystem|warenkorb|estoques?|invent[aá]rio|carrinho|carrito)(?![\p{L}\d])/iu, null, `"""The stock of a shop: articles with quantity and price, kept in stock.json."""
+    ['shop_stock', /(?:^|[^\p{L}\d])(?:magazzin\w*|inventar(?:io|i)|scort[ae]|giacenz[ae]|carico e scarico|negozi(?:o(?! online))?|registratore di cassa|cassa (?:di|del|per) (?:\S+ ){0,1}(?:\p{L}+['’])?(?:bar|negozio|supermercato|ristorante|pizzeria)|carrello|supermercat[oi]|(?:gestion|gesti(?:re|sc)|catalog|elenc|list)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:prodotti|merce|articoli)|inventor(?:y|ies)|warehouse|stock (?:management|manager|control|keeping|tracker|of)|(?:shop|store|supermarket|products?) (?:manag\w*|inventory|stock|system)|cash register|shopping cart|for (?:a|my) (?:\S+ ){0,1}(?:\p{L}+['’])?(?:shop|store)|vending machines?|distributor[ei] automatic[io](?! di banconote)|m[aá]quina (?:expendedora|de vendas)|\p{L}*(?:getr(?:ä|ae)nke|waren)automat\p{L}*|inventario|almac[eé]n|tienda|existencias|(?:gesti[oó]n|control|sistema|gest[aã]o|controle|gestion|suivi) (?:\S+ ){0,2}(?:\p{L}+['’])?(?:stocks?|productos|produtos|produits|loja|magasin|entrep[oô]t)|inventaire|lager(?:verwaltung|bestand|best[aä]nde|haltung|system)?|warenwirtschaft\p{L}*|inventarliste|registrierkasse|kassensystem|warenkorb|estoques?|invent[aá]rio|carrinho|carrito)(?![\p{L}\d])/iu, null, `"""The stock of a shop: articles with quantity and price, kept in stock.json."""
 import json
+import re
 from pathlib import Path
 
 FILE = Path("stock.json")
+
+
+def load():
+    """The saved articles. A damaged file ends the program, so that nothing in it gets lost."""
+    try:
+        return json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else {}
+    except ValueError:
+        raise SystemExit(f"{FILE} is damaged. Please repair it or give it another name.")
 
 
 class Stock:
@@ -6280,21 +6433,21 @@ class Stock:
         return quantity * self.articles[name]["price"]   # what the customer pays
 
     def show(self):
+        print("Article".ljust(20), "Quantity".rjust(10), "Price".rjust(10))
         for name, article in sorted(self.articles.items()):
             print(f"{name:<20} {article['quantity']:>10.10g} {article['price']:>10.2f}")
         print(f"Value of all: {sum(a['quantity'] * a['price'] for a in self.articles.values()):.2f}")
 
 
 def to_number(text):
-    """12.5 for "12.50" and for "12,50". ValueError if it is no number."""
-    text = text.strip().replace(",", ".")
-    if not text.replace(".", "", 1).isdecimal():
-        raise ValueError("Please write a number such as 12 or 12.50.")
-    return float(text)
+    """12.5 for "12.50" and for "12,50". 1.500 is no good number, it could mean two things."""
+    if not re.fullmatch("[0-9]{1,9}([.,][0-9]{1,2})?", text.strip()):
+        raise ValueError("Please write a number such as 1500 or 12.50.")
+    return float(text.replace(",", "."))
 
 
 def main():
-    stock = Stock(json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else {})
+    stock = Stock(load())
     while True:
         choice = input("Stock: 1 Show  2 Bring in  3 Sell  0 End: ").strip()
         if choice in ("", "0", "q"):
@@ -6303,11 +6456,13 @@ def main():
             if choice == "1":
                 stock.show()
             elif choice == "2":
-                name = input("Article: ").strip().capitalize() or "Unnamed"
-                stock.bring(name, to_number(input("Quantity: ")), to_number(input("Price of one: ")))
+                name = input("Article (Enter to go back): ").strip().capitalize()
+                if name:
+                    stock.bring(name, quantity=to_number(input("Quantity: ")), price=to_number(input("Price of one: ")))
             elif choice == "3":
                 name = input("Article: ").strip().capitalize()
-                print(f"To pay: {stock.sell(name, to_number(input('Quantity: '))):.2f}")
+                price = stock.sell(name, quantity=to_number(input("Quantity: ")))
+                print(f"To pay: {price:.2f}")
             else:
                 print("Please write a number from 0 to 3.")
         except ValueError as error:
@@ -6333,6 +6488,15 @@ Ben,English,absent
 Clara,Maths,9
 Clara,English,8.5
 """
+
+
+def read_file(file):
+    """The text of a file. Excel on Windows often saves letters with accents in another way, as cp1252."""
+    data = file.read_bytes()
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
 
 
 def read_grades(text):
@@ -6365,19 +6529,19 @@ def main():
     if not FILE.exists():
         FILE.write_text(SAMPLE, encoding="utf8")
         print(f"There was no {FILE}, so this is an example.")
-    grades, bad = read_grades(FILE.read_text(encoding="utf-8-sig", errors="replace"))
-    print(f"{'Student':<20} {'Grades':>8} {'Average':>8}")
+    grades, bad = read_grades(read_file(FILE))
+    print("Student".ljust(20), "Grades".rjust(8), "Average".rjust(8))
     for student, values in sorted(by_student(grades).items()):
         print(f"{student:<20} {len(values):>8} {mean(values):>8.2f}")
     if grades:
-        print(f"{'All':<20} {len(grades):>8} {mean(grade for student, subject, grade in grades):>8.2f}")
+        print("All".ljust(20), f"{len(grades):>8} {mean(grade for student, subject, grade in grades):>8.2f}")
     if bad:
         print(f"Lines without a grade from {LOWEST} to {HIGHEST}: {', '.join(map(str, bad))}")
 
 
 if __name__ == "__main__":
     main()`],
-    ['text_statistics', /(?:^|[^\p{L}\d])(?:cont(?:a|are|i|ano|atore|eggio) (?:\S+ ){0,5}(?:\p{L}+['’])?parol[ae]|contaparole|parole (?:pi[uù]|maggiormente) (?:frequenti|usate|comuni|ripetute)|frequenz\w* (?:\S+ ){0,2}(?:\p{L}+['’])?parole|(?:statistic|analis|analizz)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?test[oi]|cont\w* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:caratteri|lettere|frasi|righe)|parol[ae] pi[uù] lung(?:a|he)|longest words?|word[ -]?(?:count\w*|frequenc\w*)|count\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:words|letters|characters|sentences|lines)|(?:frequent|common|used) words|text (?:statistics|analy\w+)|c(?:o|ue)nt\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:palabras|palavras)|(?:frecuencia|frequ[eê]ncia) d[ea]s? (?:las )?(?:palabras|palavras)|(?:palabras|palavras) m[aá]i?s (?:frecuentes|frequentes|usadas|comun[es]*|comuns)|compt\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?mots(?! de passe)|fr[eé]quence des mots|nombre de mots|w(?:ö|oe)rter (?:\S+ ){0,3}(?:\p{L}+['’])?z(?:ä|ae)hl\p{L}*|z(?:ä|ae)hl\p{L}* (?:\S+ ){0,4}(?:\p{L}+['’])?w(?:ö|oe)rter|wort(?:z(?:ä|ae)hler|h(?:ä|ae)ufigkeit)\p{L}*|textanalyse)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sentiment\w*|positiv\w*|emozion\w*)(?![\p{L}\d])/iu, `"""Counts the letters, words and sentences of a text and shows its most frequent words."""
+    ['text_statistics', /(?:^|[^\p{L}\d])(?:cont(?:a|are|i|ano|atore|eggio) (?:\S+ ){0,5}(?:\p{L}+['’])?parol[ae]|contaparole|parole (?:pi[uù]|maggiormente) (?:frequenti|usate|comuni|ripetute)|parole ripetute|frequenz\w* (?:\S+ ){0,2}(?:\p{L}+['’])?(?:parole|lettere|caratteri)|(?:statistic|analis|analizz)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?test[oi]|cont\w* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:caratteri|lettere|frasi|righe)|parol[ae] pi[uù] lung(?:a|he)|longest words?|word[ -]?(?:count\w*|frequenc\w*)|count\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:words|letters|characters|sentences|lines)|(?:frequent|common|used) words|text (?:statistics|analy\w+)|c(?:o|ue)nt\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:palabras|palavras)|(?:frecuencia|frequ[eê]ncia) d[ea]s? (?:las )?(?:palabras|palavras)|(?:palabras|palavras) m[aá]i?s (?:frecuentes|frequentes|usadas|comun[es]*|comuns)|compt\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?mots(?! de passe)|fr[eé]quence des mots|nombre de mots|w(?:ö|oe)rter (?:\S+ ){0,3}(?:\p{L}+['’])?z(?:ä|ae)hl\p{L}*|z(?:ä|ae)hl\p{L}* (?:\S+ ){0,4}(?:\p{L}+['’])?w(?:ö|oe)rter|wort(?:z(?:ä|ae)hler|h(?:ä|ae)ufigkeit)\p{L}*|textanalyse)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sentiment\w*|positiv\w*|emozion\w*)(?![\p{L}\d])/iu, `"""Counts the letters, words and sentences of a text and shows its most frequent words."""
 import re
 import string
 from collections import Counter
@@ -6406,11 +6570,11 @@ def frequent(text, count=8):
 
 def show(text):
     words, sentences = words_of(text), count_sentences(text)
-    print(f"{'Characters':<22} {len(text):>8}")
-    print(f"{'Words':<22} {len(words):>8}")
-    print(f"{'Different words':<22} {len(set(words)):>8}")
-    print(f"{'Sentences':<22} {sentences:>8}")
-    print(f"{'Words in a sentence':<22} {len(words) / max(sentences, 1):>8.1f}")
+    print("Characters".ljust(22), f"{len(text):>8}")
+    print("Words".ljust(22), f"{len(words):>8}")
+    print("Different words".ljust(22), f"{len(set(words)):>8}")
+    print("Sentences".ljust(22), f"{sentences:>8}")
+    print("Words in a sentence".ljust(22), f"{len(words) / max(sentences, 1):>8.1f}")
     if frequent(text):
         print("Most frequent words:")
     for word, number in frequent(text):
@@ -6434,7 +6598,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['unit_converter', /(?:^|[^\p{L}\d])(?:conver\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:unit[aà]|misur[ae]|temperatur[ae]|lunghezz[ae]|valut[ae]|chilometri|km|metri|miglia|pollici|gradi|euro|dollari|litri|kg|libbre)|celsius|fahrenheit|(?:units?|temperatures?|length|weight|distance|currency|measure\w*) conver\w+|conver\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:units?|temperatures?|currenc\w+|kilomet\w+|miles|pounds|inches|feet|euros?|dollars?)|conv(?:e|ie)r\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:unidades|medidas|temperaturas?|monedas?|moedas?|divisas|kil[oó]metros|quil[oô]metros|millas|milhas|d[oó]lares|euros|reais|pesos)|conver\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:unit[eé]s|mesures|temp[eé]ratures?|devises|kilom[eè]tres)|umrechn(?:er|en|et|ung)|\p{L}+(?:umrechner|umrechnung)|w(?:ä|ae)hrungsrechner)(?![\p{L}\d])/iu, null, `"""Converts length, weight and temperature, for example 12.5 km into mi."""
+    ['unit_converter', /(?:^|[^\p{L}\d])(?:conver\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:unit[aà]|misur[ae]|temperatur[ae]|lunghezz[ae]|valut[ae]|chilometri|km|metri|miglia|pollici|gradi|euro|dollari|litri|kg|libbre)|da (?:chilometri|km|metri|centimetri|cm|miglia|pollici|piedi|gradi|celsius|euro|dollari|litri|galloni|chili|kg|grammi|libbre) (?:a|in) (?:chilometri|km|metri|centimetri|cm|miglia|pollici|piedi|gradi|celsius|euro|dollari|litri|galloni|chili|kg|grammi|libbre)|cambi[oa]?(?: di)?[ -]?valut[ae]|celsius|fahrenheit|(?:units?|temperatures?|length|weight|distance|currency|measure\w*) conver\w+|conver\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:units?|temperatures?|currenc\w+|kilomet\w+|miles|pounds|inches|feet|euros?|dollars?)|conv(?:e|ie)r\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:unidades|medidas|temperaturas?|monedas?|moedas?|divisas|kil[oó]metros|quil[oô]metros|millas|milhas|d[oó]lares|euros|reais|pesos)|conver\p{L}* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:unit[eé]s|mesures|temp[eé]ratures?|devises|kilom[eè]tres)|umrechn(?:er|en|et|ung)|\p{L}+(?:umrechner|umrechnung)|w(?:ä|ae)hrungsrechner)(?![\p{L}\d])/iu, null, `"""Converts length, weight and temperature, for example 12.5 km into mi."""
 
 UNITS = {   # how many metres or kilograms each unit has
     "length": {"mm": 0.001, "cm": 0.01, "m": 1, "km": 1000, "in": 0.0254, "ft": 0.3048, "mi": 1609.344},
@@ -6451,7 +6615,7 @@ def convert_temperature(value, start, target):
 def convert(value, start, target):
     """convert(2, "km", "m") gives 2000.0, None if the units do not belong together."""
     if start in TEMPERATURES and target in TEMPERATURES:
-        return convert_temperature(value, start, target)
+        return convert_temperature(value, start=start, target=target)
     for units in UNITS.values():
         if start in units and target in units:
             return value * units[start] / units[target]
@@ -6459,21 +6623,21 @@ def convert(value, start, target):
 
 
 def answer(text):
-    """answer("12,5 km m") gives "12.5 km = 12500 m", None if it cannot be read."""
-    words = text.lower().replace(",", ".").split()
+    """answer("12,5 km in m") gives "12.5 km = 12500 m", None if it cannot be read."""
     try:
-        value, start, target = float(words[0]), words[1], words[2]
-    except (IndexError, ValueError):
+        number, start, *between, target = text.lower().replace(",", ".").split()   # between them may be a word such as to
+        value = float(number)
+    except ValueError:
         return None
-    result = convert(value, start, target)
+    result = convert(value, start=start, target=target)
     return None if result is None else f"{value:.10g} {start} = {result:.10g} {target}"
 
 
 def main():
     print("Unit converter")
     for name, units in UNITS.items():
-        print(f"  {name:<12} {' '.join(units)}")
-    print(f"  {'temperature':<12} {' '.join(TEMPERATURES)}")
+        print(" ", name.ljust(12), *units)
+    print(" ", "temperature".ljust(12), *TEMPERATURES)
     print("Write a number and two units, for example 12.5 km mi (Enter to end)")
     while True:
         text = input("> ").strip()
@@ -6499,6 +6663,15 @@ SAMPLE = """date,article,pieces,amount
 """
 
 
+def read_file(file):
+    """The text of a file. Excel on Windows often saves letters with accents in another way, as cp1252."""
+    data = file.read_bytes()
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
+
+
 def read_table(text):
     """The rows as dictionaries, such as {"article": "Bread", "amount": "30.00"}."""
     lines = text.splitlines()
@@ -6516,9 +6689,9 @@ def groups_of(rows):
     """The numbers of every group, such as {"Bread": [30.0, 50.0]}. Rows without a number are left out."""
     groups = {}
     for row in rows:
-        number = to_number(row.get(VALUE, ""))
+        number = to_number(row[VALUE])
         if number is not None:
-            groups.setdefault(row.get(GROUP, "?"), []).append(number)
+            groups.setdefault(row[GROUP], []).append(number)
     return groups
 
 
@@ -6531,9 +6704,13 @@ def main():
     if not FILE.exists():
         FILE.write_text(SAMPLE, encoding="utf8")
         print(f"There was no {FILE}, so this is an example.")
-    rows = read_table(FILE.read_text(encoding="utf-8-sig", errors="replace"))
+    rows = read_table(read_file(FILE))
+    for name in (GROUP, VALUE):
+        if rows and name not in rows[0]:
+            print(f"There is no column {name} in {FILE}, only: {', '.join(map(str, rows[0]))}")
+            return
     groups = groups_of(rows)
-    print(f"{GROUP:<16} {'rows':>5} {'sum':>11} {'average':>9} {'smallest':>9} {'largest':>9}")
+    print(GROUP.ljust(16), "rows".rjust(5), "sum".rjust(11), "average".rjust(9), "smallest".rjust(9), "largest".rjust(9))
     for name, numbers in sorted(groups.items()):
         print(line(name, numbers))
     everything = [number for numbers in groups.values() for number in numbers]
@@ -6544,13 +6721,13 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['body_mass_index', /(?:^|[^\p{L}\d])(?:bmi|imc|massa corporea|body[ -]mass|peso ideale|[ií]ndice de mas+a corpor(?:al|ea)|masse corporelle|k(?:ö|oe)rpermasse\p{L}*|(?:calcol|trov)\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:are[ae]|perimetr[oi]|volum[ei]|ipotenusa|scont\w*|iva|percentual[ei]|et[aà]|mancia|velocit[aà]|consumo|stipendio|circonferenza)|equazion[ei] di (?:secondo|primo) grado|pitagora|(?:tip|discount|vat|tax|age|percentage|area|fuel|salary) calculator|voto di laurea|(?:divid|split)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?(?:il conto|bills?)|(?:calculat|comput|find)\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:area|perimeter|volume|discount|percentages?|tip|age|vat|speed|hypotenuse|circumference)|quadratic equations?|pythagor\w*|calcul\p{L}* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:[aá]reas?|per[ií]metro|volumen?|hipotenusa|descuentos?|descontos?|iva|porcentajes?|porcentage(?:m|ns)|edad|idade|propinas?|gorjeta|aire|p[eé]rim[eè]tre|remise|tva|pourcentages?|[aâ]ge|pourboire)|ecuaci[oó]n(?:es)? (?:de segundo grado|cuadr[aá]tica)|equa[cç][aã]o do segundo grau|[eé]quation du second degr[eé]|berechn\p{L}* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:fl(?:ä|ae)che|umfang|volumen|rabatt|mehrwertsteuer|prozent\p{L}*|alter|trinkgeld)|(?:fl(?:ä|ae)che|umfang|volumen|rabatt|mehrwertsteuer|prozent\p{L}*|alter|trinkgeld) (?:\S+ ){0,3}(?:\p{L}+['’])?berechn\p{L}*|(?:prozent|rabatt|mehrwertsteuer|trinkgeld|alters)rechner|quadratische gleichung(?:en)?)(?![\p{L}\d])/iu, null, `"""Calculates the body mass index out of weight and height and says what it means."""
+    ['body_mass_index', /(?:^|[^\p{L}\d])(?:bmi|imc|massa corporea|peso e (?:l['’])?altezza|altezza e (?:il )?peso|height and (?:the |my )?weight|weight and (?:the |my )?height|peso y (?:la )?altura|altura y (?:el )?peso|peso e (?:a )?altura|altura e (?:o )?peso|poids et (?:la |ma )?taille|taille et (?:le |mon )?poids|gewicht und (?:die )?gr(?:ö|oe)(?:ß|ss)e|gr(?:ö|oe)(?:ß|ss)e und (?:das )?gewicht|body[ -]mass|peso ideale|[ií]ndice de mas+a corpor(?:al|ea)|masse corporelle|k(?:ö|oe)rpermasse\p{L}*|(?:calcol|trov)\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:are[ae]|perimetr[oi]|volum[ei]|ipotenusa|scont\w*|iva|percentual[ei]|et[aà]|mancia|velocit[aà]|consumo|stipendio|circonferenza)|equazion[ei] di (?:secondo|primo) grado|pitagora|(?:tip|discount|vat|tax|age|percentage|area|fuel|salary) calculator|voto di laurea|(?:divid|split)\w* (?:\S+ ){0,2}(?:\p{L}+['’])?(?:il conto|bills?)|(?:calculat|comput|find)\w* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:area|perimeter|volume|discount|percentages?|tip|age|vat|speed|hypotenuse|circumference)|quadratic equations?|pythagor\w*|calcul\p{L}* (?:\S+ ){0,4}(?:\p{L}+['’])?(?:[aá]reas?|per[ií]metro|volumen?|hipotenusa|descuentos?|descontos?|iva|porcentajes?|porcentage(?:m|ns)|edad|idade|propinas?|gorjeta|aire|p[eé]rim[eè]tre|remise|tva|pourcentages?|[aâ]ge|pourboire)|ecuaci[oó]n(?:es)? (?:de segundo grado|cuadr[aá]tica)|equa[cç][aã]o do segundo grau|[eé]quation du second degr[eé]|berechn\p{L}* (?:\S+ ){0,5}(?:\p{L}+['’])?(?:fl(?:ä|ae)che|umfang|volumen|rabatt|mehrwertsteuer|prozent\p{L}*|alter|trinkgeld)|(?:fl(?:ä|ae)che|umfang|volumen|rabatt|mehrwertsteuer|prozent\p{L}*|alter|trinkgeld) (?:\S+ ){0,3}(?:\p{L}+['’])?berechn\p{L}*|(?:prozent|rabatt|mehrwertsteuer|trinkgeld|alters)rechner|quadratische gleichung(?:en)?)(?![\p{L}\d])/iu, null, `"""Calculates the body mass index of an adult out of weight and height and says what it means."""
 
 LEVELS = [(18.5, "underweight"), (25, "normal weight"), (30, "overweight"), (9999, "obesity")]   # where each one ends
 
 
 def body_mass_index(weight, height):
-    """body_mass_index(70, 175) gives 22.9 (kilograms and centimetres)"""
+    """body_mass_index(weight=70, height=175) gives 22.9 (kilograms and centimetres)"""
     return round(weight / (height / 100) ** 2, 1)
 
 
@@ -6576,18 +6753,18 @@ def ask_number(prompt, low, high):
 
 
 def main():
-    print("Body mass index (an empty line ends the program)")
+    print("Body mass index of an adult (an empty line ends the program)")
     while True:
-        weight = ask_number("Weight in kilograms: ", 20, 400)
-        height = ask_number("Height in centimetres: ", 50, 250)
-        index = body_mass_index(weight, height)
+        weight = ask_number("Weight in kilograms: ", low=20, high=400)
+        height = ask_number("Height in centimetres: ", low=50, high=250)
+        index = body_mass_index(weight=weight, height=height)
         print(f"Body mass index: {index:.1f} ({level_of(index)})")
         print()
 
 
 if __name__ == "__main__":
     main()`],
-    ['average', /(?:^|[^\p{L}\d])(?:medi[ae] (?:aritmetic[ae]|ponderat[ae]|(?:\S+ ){0,1}(?:\p{L}+['’])?vot[oi]|(?:\S+ ){0,4}(?:\p{L}+['’])?(?:numeri|valori))|calcol\w* (?:\S+ ){0,1}(?:\p{L}+['’])?media|massimo(?:,| e) (?:il )?minimo|minimo(?:,| e) (?:il )?massimo|(?:somm|chied|inseri|legg)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:numeri|valori)|(?:pi[uù] (?:grande|piccolo)|maggiore|minore) (?:\S+ ){0,3}(?:\p{L}+['’])?numeri|(?:numer[oi]|valor[ei]) (?:pi[uù] (?:grande|piccolo|alto|basso)|maggiore|minore)|gpa|averages?(?: calculator| of (?:\S+ ){0,4}(?:\p{L}+['’])?(?:numbers?|grades?|marks?|values?))?|(?:largest|biggest|smallest|highest|lowest) (?:\S+ ){0,3}(?:\p{L}+['’])?numbers?|sum of (?:\S+ ){0,3}(?:\p{L}+['’])?numbers|(?:min|max)(?:imum)? and (?:min|max)(?:imum)?|promedios?|media aritm[eé]tica|m[aá]ximo y (?:el )?m[ií]nimo|moyennes?|maximum et (?:le )?minimum|\p{L}*durchschnitt\p{L}*|mittelwerte?s?|m[eé]dia (?:aritm[eé]tica|d[eao]s? (?:\S+ ){0,3}(?:\p{L}+['’])?(?:n[uú]meros|notas|valores))|calcul\p{L}* (?:a )?m[eé]dia|maior e (?:o )?menor)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:prim[io]|pari|dispari|fibonacci|fattorial\w*|casual[ei]|da 1 a|from 1 to|primes?|even|odd|random|mobile|moving|velocit[aà]|gesti(?:one|re|sce|sci)|manag\w*)(?![\p{L}\d])/iu, `"""Asks for numbers one after the other and shows their sum, average, smallest and largest."""
+    ['average', /(?:^|[^\p{L}\d])(?:medi[ae] (?:aritmetic[ae]|ponderat[ae]|(?:\S+ ){0,1}(?:\p{L}+['’])?vot[oi]|(?:\S+ ){0,4}(?:\p{L}+['’])?(?:numeri|valori))|calcol\w* (?:\S+ ){0,1}(?:\p{L}+['’])?media|massimo(?:,| e) (?:il )?minimo|minimo(?:,| e) (?:il )?massimo|(?:somm|chied|inseri|legg)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:numeri|valori)|(?:pi[uù] (?:grande|piccolo)|maggiore|minore) (?:\S+ ){0,3}(?:\p{L}+['’])?numeri|(?:numer[oi]|valor[ei]) (?:pi[uù] (?:grande|piccolo|alto|basso)|maggiore|minore)|gpa|averages?(?: calculator| of (?:\S+ ){0,4}(?:\p{L}+['’])?(?:numbers?|grades?|marks?|values?))?|(?:largest|biggest|smallest|highest|lowest) (?:\S+ ){0,3}(?:\p{L}+['’])?numbers?|sum of (?:\S+ ){0,3}(?:\p{L}+['’])?numbers|(?:min|max)(?:imum)? and (?:min|max)(?:imum)?|promedios?|media aritm[eé]tica|m[aá]ximo y (?:el )?m[ií]nimo|moyennes?|maximum et (?:le )?minimum|\p{L}*durchschnitt\p{L}*|mittelwerte?s?|m[eé]dia (?:aritm[eé]tica|d[eao]s? (?:\S+ ){0,3}(?:\p{L}+['’])?(?:n[uú]meros|notas|valores))|calcul\p{L}* (?:a )?m[eé]dia|maior e (?:o )?menor)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:alber[oi]|binari[oa]|binary|prim[io]|pari|dispari|fibonacci|fattorial\w*|casual[ei]|da 1 a|from 1 to|primes?|even|odd|random|mobile|moving|velocit[aà]|gesti(?:one|re|sce|sci)|manag\w*)(?![\p{L}\d])/iu, `"""Asks for numbers one after the other and shows their sum, average, smallest and largest."""
 
 
 def to_number(text):
@@ -6601,11 +6778,11 @@ def average(numbers):
 
 
 def show(numbers):
-    print(f"{'Numbers':<10} {len(numbers):>12}")
-    print(f"{'Sum':<10} {sum(numbers):>12.2f}")
-    print(f"{'Average':<10} {average(numbers):>12.2f}")
-    print(f"{'Smallest':<10} {min(numbers):>12.2f}")
-    print(f"{'Largest':<10} {max(numbers):>12.2f}")
+    print("Numbers".ljust(10), f"{len(numbers):>12}")
+    print("Sum".ljust(10), f"{sum(numbers):>12.2f}")
+    print("Average".ljust(10), f"{average(numbers):>12.2f}")
+    print("Smallest".ljust(10), f"{min(numbers):>12.2f}")
+    print("Largest".ljust(10), f"{max(numbers):>12.2f}")
 
 
 def main():
@@ -6627,7 +6804,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['calculator', /(?:^|[^\p{L}\d])(?:calcolatric\w*|calculator|taschenrechner|calculatrice|calculadora)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:graphing|matric\w*|matrix|frazion\w*|fractions?|binari[oa]|binary|dat[ae]s?|giorni|days|calori[ae]s?|gpa|subnet|ip|love|amore)(?![\p{L}\d])/iu, `"""A calculator for whole expressions such as 12.5 * (3 + 4)."""
+    ['calculator', /(?:^|[^\p{L}\d])(?:calcolatric\w*|(?:quattro|4) operazioni|(?:four|basic) (?:basic |arithmetic |math(?:ematical)? )?operations|cuatro operaciones|quatre op[eé]rations|grundrechenarten|quatro opera[cç][oõ]es|operazioni (?:aritmetiche|matematiche)|addizion[ei],? (?:e )?sottrazion[ei]|calculator|add\w*,? (?:and )?subtract\w*|taschenrechner|calculatrice|calculadora)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:graphing|matric\w*|matrix|frazion\w*|fractions?|binari[oa]|binary|dat[ae]s?|giorni|days|calori[ae]s?|gpa|subnet|ip|love|amore)(?![\p{L}\d])/iu, `"""A calculator for whole expressions such as 12.5 * (3 + 4)."""
 import ast
 import math
 import operator
@@ -6637,6 +6814,7 @@ OPERATIONS = {
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
     ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
     ast.Pow: math.pow,
     ast.USub: operator.neg,
     ast.UAdd: operator.pos,
@@ -6687,15 +6865,20 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['menu', /(?:^|[^\p{L}\d])(?:men[uùúü]e?s?|gestional[ei]|gestion[ei]?(?! (?:\S+ ){0,2}(?:\p{L}+['’])?(?:error\w*|eccezion\w*|memoria|erreurs|exceptions))|gesti(?:re|sce|sca|sci)(?! (?:\S+ ){0,3}(?:\p{L}+['’])?(?:error\w*|eccezion\w*|input|memoria))|prenotazion[ei]|catalogo|(?:archivio|collezione|schedario) (?:di|dei|delle|degli)|registro (?:delle |di )?presenze|diario|ricett(?:a|e|ario)|blocco note|ore (?:di lavoro|lavorate)|turni di (?:lavoro|servizio)|fattur[ae]|calori[ae]s?|allenament[oi]|dipendent[ei]|pizzeri[ae]|ristorant[ei]|palestr[ae]|hotels?|albergh?[oi]|parchegg\w*|(?:una|della) scuola|videotec[ae]|officin[ae]|concessionari[ao]|farmaci[ae]|ospedal[ei]|cinema|manag(?:e|es|er|ement|ing)(?! (?:\S+ ){0,2}(?:\p{L}+['’])?(?:errors?|exceptions?|memory|threads?))|bookings?|reservations?|catalog(?:ue)?|tracker|diary|journal|notes? app|recipes?|work(?:ing)? hours|timesheets?|invoices?|calories|workouts?|employees?|restaurants?|gyms?|parking lots?|hospitals?|(?:a|the) school|pharmac(?:y|ies)|clinics?|restaurantes?|gimnasio|academia|una escuela|uma escola|farm[aá]cia|padaria|panader[ií]a|une [eé]cole|eine schule|recetas?|receitas?|recettes?|rezepte?|vereins?|gesti[oó]n(?! (?:\S+ ){0,2}(?:\p{L}+['’])?(?:errores|excepciones))|gestionar|gestor|administrar|reservas?|cat[aá]logo|g[eé]rer|g[eè]re|gestionnaire|r[eé]servations?|verwalt\p{L}*|\p{L}+verwaltung|(?:buchungs|reservierungs)\p{L}*|gerenci\p{L}*|gest[aã]o|gerir|cadastr\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:context|package|download|window) managers?|memory management)(?![\p{L}\d])/iu, `"""A program with a menu: entries with a name and a number, kept in entries.json."""
+    ['menu', /(?:^|[^\p{L}\d])(?:men[uùúü]e?s?|gestional[ei]|gestion[ei]?(?! (?:\S+ ){0,2}(?:\p{L}+['’])?(?:error\w*|eccezion\w*|memoria|file|erreurs|exceptions))|gesti(?:re|sce|sca|sci)(?! (?:\S+ ){0,3}(?:\p{L}+['’])?(?:error\w*|eccezion\w*|input|memoria|file))|list[ae] (?:della|per la) spesa|(?:shopping|grocery) lists?|lista de (?:la compra|compras)|liste de courses|einkaufsliste|prenotazion[ei]|catalogo|(?:archivio|collezione|schedario) (?:di|dei|delle|degli)|registro (?:delle |di )?presenze|diario|ricett(?:a|e|ario)|blocco note|ore (?:di lavoro|lavorate)|turni di (?:lavoro|servizio)|fattur[ae]|calori[ae]s?|allenament[oi]|dipendent[ei]|pizzeri[ae]|ristorant[ei]|palestr[ae]|hotels?|albergh?[oi]|parchegg\w*|(?:una|della) scuola|videotec[ae]|officin[ae]|concessionari[ao]|farmaci[ae]|ospedal[ei]|cinema|manag(?:e|es|er|ement|ing)(?! (?:\S+ ){0,2}(?:\p{L}+['’])?(?:errors?|exceptions?|memory|threads?))|bookings?|reservations?|catalog(?:ue)?|tracker|diary|journal|notes? app|recipes?|work(?:ing)? hours|timesheets?|invoices?|calories|workouts?|employees?|restaurants?|gyms?|parking lots?|hospitals?|(?:a|the) school|pharmac(?:y|ies)|clinics?|restaurantes?|gimnasio|academia|una escuela|uma escola|farm[aá]cia|padaria|panader[ií]a|une [eé]cole|eine schule|recetas?|receitas?|recettes?|rezepte?|vereins?|gesti[oó]n(?! (?:\S+ ){0,2}(?:\p{L}+['’])?(?:errores|excepciones))|gestionar|gestor|administrar|reservas?|cat[aá]logo|g[eé]rer|g[eè]re|gestionnaire|r[eé]servations?|verwalt\p{L}*|\p{L}+verwaltung|(?:buchungs|reservierungs)\p{L}*|gerenci\p{L}*|gest[aã]o|gerir|cadastr\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:context|package|download|window) managers?|memory management)(?![\p{L}\d])/iu, `"""A program with a menu: entries with a name and a number, kept in entries.json."""
 import json
+import re
 from pathlib import Path
 
 FILE = Path("entries.json")
 
 
 def load():
-    return json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else []
+    """The saved entries. A damaged file ends the program, so that nothing in it gets lost."""
+    try:
+        return json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else []
+    except ValueError:
+        raise SystemExit(f"{FILE} is damaged. Please repair it or give it another name.")
 
 
 def save(entries):
@@ -6709,15 +6892,16 @@ def total(entries):
 def show(entries):
     for position, entry in enumerate(entries, 1):
         print(f"{position:>3}  {entry['name']:<24} {entry['number']:>10.2f}")
-    print(f"{'Total':<29} {total(entries):>10.2f}")
+    print("Total".ljust(29), f"{total(entries):>10.2f}")
 
 
 def ask_number(prompt):
     while True:
-        text = input(prompt).strip().replace(",", ".") or "0"   # 12.50 and 12,50 are both right
-        if text.replace(".", "", 1).isdecimal():
-            return float(text)
-        print("Please write a number such as 12 or 12.50.")
+        text = input(prompt).strip() or "0"
+        # 12.50 and 12,50 are right, but 1.500 is not: it could mean two things
+        if re.fullmatch("[0-9]{1,9}([.,][0-9]{1,2})?", text):
+            return float(text.replace(",", "."))
+        print("Please write a number such as 1500 or 12.50.")
 
 
 def main():
@@ -6748,7 +6932,7 @@ def main():
 if __name__ == "__main__":
     main()`]],
   tool: [
-    ['pomodoro', /(?:^|[^\p{L}\d])(?:pomodoro)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sug(?:o|hi)|salsa|passata|past[ae]|spaghetti|pizz[ae]|bruschett[ae]|insalat[ae]|ricett[ae]|ortaggi|verdur[ae]|coltiv\p{L}*|tomato(?:es)?|sauce|recipes?|recetas?|recettes?|rezepte?|receitas?)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['pomodoro', /(?:^|[^\p{L}\d])(?:pomodoro)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sug(?:o|hi)|salsa|passata|past[ae]|spaghetti|pizz[ae]|bruschett[ae]|insalat[ae]|ricett[ae]|ortaggi|verdur[ae]|coltiv\p{L}*|(?:piant[ae]|semi|succo|polpa) (?:di|del|dei) pomodor\w*|san marzano|orto|tomato(?:es)?|sauce|recipes?|recetas?|recettes?|rezepte?|receitas?)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -6773,7 +6957,7 @@ if __name__ == "__main__":
 </main>
 <${'script'}>
 const MINUTES = {work: 25, short: 5, long: 15};
-const state = {phase: 'work', left: MINUTES.work * 60000, end: 0, rounds: 0}; // left: in ms, end: when the phase is over, 0 while the clock stands
+const state = {phase: "work", left: MINUTES.work * 60000, end: 0, rounds: 0}; // left: in ms, end: when the phase is over, 0 while the clock stands
 let audio = null;
 
 const $ = selector => document.querySelector(selector);
@@ -6798,10 +6982,10 @@ function startOrPause() {
 
 function finish() {
   beep();
-  if (state.phase === 'work') {
+  if (state.phase === "work") {
     state.rounds++;
-    choose(state.rounds % 4 === 0 ? 'long' : 'short');
-  } else choose('work');
+    choose(state.rounds % 4 === 0 ? "long" : "short");
+  } else choose("work");
 }
 
 function beep() {
@@ -6817,18 +7001,18 @@ function beep() {
 
 function render() { // it runs all the time, so it makes no new buttons: they would lose their clicks
   const seconds = Math.ceil(left() / 1000);
-  const clock = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+  const clock = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
   document.title = clock;
-  $('#clock').textContent = clock;
-  $('#bar').value = 1 - left() / (MINUTES[state.phase] * 60000);
-  $('#start').textContent = state.end ? 'Pause' : 'Start';
-  $('#rounds').textContent = 'Finished rounds: ' + state.rounds;
-  for (const tab of document.querySelectorAll('.tabs button')) tab.classList.toggle('on', tab.dataset.phase === state.phase);
+  $("#clock").textContent = clock;
+  $("#bar").value = 1 - left() / (MINUTES[state.phase] * 60000);
+  $("#start").textContent = state.end ? "Pause" : "Start";
+  $("#rounds").textContent = "Finished rounds: " + state.rounds;
+  for (const tab of document.querySelectorAll(".tabs button")) tab.classList.toggle("on", tab.dataset.phase === state.phase);
 }
 
-for (const tab of document.querySelectorAll('.tabs button')) tab.onclick = () => choose(tab.dataset.phase);
-$('#start').onclick = startOrPause;
-$('#reset').onclick = () => choose(state.phase);
+for (const tab of document.querySelectorAll(".tabs button")) tab.onclick = () => choose(tab.dataset.phase);
+$("#start").onclick = startOrPause;
+$("#reset").onclick = () => choose(state.phase);
 setInterval(() => {
   if (!state.end) return;
   if (left() === 0) finish();
@@ -6838,7 +7022,7 @@ render();
 </${'script'}>
 </body>
 </html>`],
-    ['flashcards', /(?:^|[^\p{L}\d])(?:flash ?-?cards?|(?:cart[ae]|sched[ae]|cartoncin[oi]) (?:didattic(?:a|he|i|o)|mnemonic(?:a|he|i|o)|di memoria|di studio|per (?:lo studio|studiare|memorizzare|imparare|ripassare))|(?:imparare|memorizzare|ripassare|studiare) (?:(?:i|le|gli|dei|delle|nuovi|nuove|dei nuovi) )*(?:vocaboli|parole (?:nuove|straniere|in|inglesi|spagnole|francesi|tedesche))|vocabulary (?:trainer|cards?|app|practice)|karteikarten\p{L}*|lernkarten\p{L}*|vokabel\p{L}*|tarjetas (?:de (?:estudio|memoria|memorización|vocabulario)|didácticas)|cartes (?:mémoire|de révision|d['’]apprentissage)|fiches de (?:révision|vocabulaire)|cartões (?:de (?:memória|estudo|memorização)|didáticos))(?![\p{L}\d])/iu, null, `<!DOCTYPE html>
+    ['flashcards', /(?:^|[^\p{L}\d])(?:flash ?-?cards?|(?:cart[ae]|sched[ae]|cartoncin[oi]) (?:didattic(?:a|he|i|o)|mnemonic(?:a|he|i|o)|di memoria|di studio|per (?:lo studio|studiare|memorizzare|imparare|ripassare))|(?:imparare|memorizzare|ripassare|studiare) (?:(?:i|il|le|gli|dei|delle|nuovi|nuove) )*(?:vocaboli|vocabolario|lessico|parole (?:nuove|straniere|in|inglesi|spagnole|francesi|tedesche))|vocabulary (?:trainer|cards?|app|practice)|karteikarten\p{L}*|lernkarten\p{L}*|vokabel\p{L}*|tarjetas (?:de (?:estudio|memoria|memorización|vocabulario)|didácticas)|cartes (?:mémoire|de révision|d['’]apprentissage)|fiches de (?:révision|vocabulaire)|cartões (?:de (?:memória|estudo|memorização)|didáticos))(?![\p{L}\d])/iu, null, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -6867,13 +7051,13 @@ render();
 </main>
 <${'script'}>
 const CARDS = [
-  {front: 'the house', back: 'la casa'},
-  {front: 'the tree', back: 'el árbol'},
-  {front: 'the water', back: 'el agua'},
-  {front: 'the window', back: 'la ventana'},
-  {front: 'to learn', back: 'aprender'},
+  {front: "the house", back: "la casa"},
+  {front: "the tree", back: "el árbol"},
+  {front: "the water", back: "el agua"},
+  {front: "the window", back: "la ventana"},
+  {front: "to learn", back: "aprender"},
 ];
-const state = {cards: JSON.parse(localStorage.getItem('cards')) || CARDS, left: [], turned: false}; // left: what is not known yet, its first card is on the table
+const state = {cards: JSON.parse(localStorage.getItem("cards")) || CARDS, left: [], turned: false}; // left: what is not known yet, its first card is on the table
 
 const $ = selector => document.querySelector(selector);
 
@@ -6906,46 +7090,46 @@ function change(cards) {
   state.left = [...state.left.filter(card => cards.includes(card)), ...added];
   state.cards = cards;
   state.turned = false;
-  localStorage.setItem('cards', JSON.stringify(cards));
+  localStorage.setItem("cards", JSON.stringify(cards));
   render();
 }
 
 function add() {
-  const front = $('#front').value.trim();
-  const back = $('#back').value.trim();
-  if (!front || !back) return;
+  const front = $("#front").value.trim();
+  const back = $("#back").value.trim();
+  if (!front || !back) return $(front ? "#back" : "#front").focus(); // to what is missing
   change([...state.cards, {front, back}]);
-  $('#front').value = '';
-  $('#back').value = '';
-  $('#front').focus();
+  $("#front").value = "";
+  $("#back").value = "";
+  $("#front").focus();
 }
 
 function render() {
   const card = state.left[0];
   const known = state.cards.length - state.left.length;
-  $('#card').textContent = !card ? 'Start again' : state.turned ? card.back : card.front;
-  $('#again').disabled = !state.turned;
-  $('#known').disabled = !state.turned;
-  $('#bar').value = known / (state.cards.length || 1);
-  $('#count').textContent = \`\${known} of \${state.cards.length} known\`;
-  $('#list').replaceChildren(...state.cards.map(card => make('li', {},
-    make('span', {}, card.front),
-    make('span', {className: 'dim'}, card.back),
-    make('button', {type: 'button', onclick: () => change(state.cards.filter(other => other !== card))}, 'Delete'))));
+  if (card) $("#card").textContent = state.turned ? card.back : card.front;
+  else $("#card").textContent = state.cards.length ? "Start again" : "No cards yet";
+  $("#again").disabled = !state.turned;
+  $("#known").disabled = !state.turned;
+  $("#bar").value = known / (state.cards.length || 1);
+  $("#count").textContent = \`\${known} of \${state.cards.length} known\`;
+  $("#list").replaceChildren(...state.cards.map(card => make("li", {},
+    make("div", {}, card.front, make("small", {}, card.back)),
+    make("button", {type: "button", onclick: () => change(state.cards.filter(other => other !== card))}, "Delete"))));
 }
 
-$('#card').onclick = () => state.left.length ? turn() : start();
-$('#again').onclick = () => answer(false);
-$('#known').onclick = () => answer(true);
-$('#add').onclick = add;
-$('#back').onkeydown = event => {
-  if (event.key === 'Enter') add();
+$("#card").onclick = () => state.left.length ? turn() : start();
+$("#again").onclick = () => answer(false);
+$("#known").onclick = () => answer(true);
+$("#add").onclick = add;
+for (const input of document.querySelectorAll("input")) input.onkeydown = event => {
+  if (event.key === "Enter") add();
 };
 start();
 </${'script'}>
 </body>
 </html>`],
-    ['quiz', /(?:^|[^\p{L}\d])(?:quiz\w*|trivia|trivial pursuit|multiple[- ]choice|(?:test|verific(?:a|he)|esercizi|domand[ae]) a (?:risposta|risposte|scelta|crocette)|(?:risposta|risposte|scelta) multipl[ae]|test (?:di|d['’]) ?(?:cultura generale|personalità|ingresso|autovalutazione|conoscenza|inglese|italiano|storia|geografia|scienze|matematica|grammatica)|(?:allenar\w*|esercitar\w*|imparare|ripassare|interrog\w*)[^.?!\n]{0,30} (?:tabellin[ae]|capitali)|cuestionarios?|(?:opción|selección|respuesta) múltiple|questionnaires? à choix|qcm|choix multiples?|wissenstest|ratespiel|múltipla escolha|questionários? de (?:múltipla|escolha))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sondagg\w*|soddisfazione|gradimento|surveys?|encuestas?|satisfacción|sondages?|satisfaction|umfragen?|zufriedenheit\p{L}*|satisfação)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['quiz', /(?:^|[^\p{L}\d])(?:quiz\w*|trivia|trivial pursuit|multiple[- ]choice|(?:test|verific(?:a|he)|esercizi|domand[ae]) a (?:risposta|risposte|scelta|crocette)|(?:risposta|risposte|scelta) multipl[ae]|(?:test|verific(?:a|he)|interrogazion[ei]) (?:di|d['’]) ?(?:cultura generale|personalità|ingresso|autovalutazione|conoscenza|inglese|italiano|storia|geografia|scienze|matematica|grammatica)|(?:allenar\w*|esercitar\w*|imparare|ripassare|interrog\w*)[^.?!\n]{0,30} capitali|tabelline|tabellina del|gioc(?:o|hi) (?:a|di|con|con le) domande|indovin\w+ (?:(?:il|lo|la|le|i|gli|un|una|che|quale) |(?:l|un)['’] ?)*(?:bandier[ae]|capital[ei]|nazion[ei]|paes[ei]|citt[àa]|animal[ei]|personaggi[o]?|film|risposta)|cuestionarios?|(?:opción|selección|respuesta) múltiple|questionnaires? à choix|qcm|choix multiples?|wissenstest|ratespiel|múltipla escolha|questionários? de (?:múltipla|escolha))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sondagg\w*|soddisfazione|gradimento|surveys?|encuestas?|satisfacción|sondages?|satisfaction|umfragen?|zufriedenheit\p{L}*|satisfação)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -6960,11 +7144,11 @@ start();
 </main>
 <${'script'}>
 const QUESTIONS = [ // the program shuffles the answers
-  {text: 'Which planet is the largest in our solar system?', right: 'Jupiter', wrong: ['Saturn', 'Neptune', 'Earth']},
-  {text: 'How many sides does a hexagon have?', right: 'Six', wrong: ['Five', 'Seven', 'Eight']},
-  {text: 'What is the chemical symbol of gold?', right: 'Au', wrong: ['Ag', 'Go', 'Fe']},
-  {text: 'Which instrument has black and white keys?', right: 'The piano', wrong: ['The violin', 'The flute', 'The drum']},
-  {text: 'At how many degrees Celsius does water freeze?', right: '0', wrong: ['10', '32', '100']},
+  {text: "Which planet is the largest in our solar system?", right: "Jupiter", wrong: ["Saturn", "Neptune", "Earth"]},
+  {text: "How many sides does a hexagon have?", right: "Six", wrong: ["Five", "Seven", "Eight"]},
+  {text: "What is the chemical symbol of gold?", right: "Au", wrong: ["Ag", "Go", "Fe"]},
+  {text: "Which instrument has black and white keys?", right: "The piano", wrong: ["The violin", "The flute", "The drum"]},
+  {text: "At how many degrees Celsius does water freeze?", right: "0", wrong: ["10", "32", "100"]},
 ];
 const state = {at: 0, choices: [], given: []}; // at: which question, choices: the shuffled answers of each, given: what has been chosen
 
@@ -6992,7 +7176,7 @@ function start() {
 function choose(answer) {
   state.given[state.at] = answer;
   render();
-  $('#next').focus();
+  $("#next").focus();
 }
 
 function next() {
@@ -7003,33 +7187,38 @@ function next() {
 function showQuestion() {
   const {text, right} = QUESTIONS[state.at];
   const given = state.given[state.at]; // undefined before the answer
-  const buttons = state.choices[state.at].map(answer => make('button', {
-    type: 'button',
+  const buttons = state.choices[state.at].map(answer => make("button", {
+    type: "button",
     disabled: given !== undefined,
-    className: given === undefined ? '' : answer === right ? 'right' : answer === given ? 'wrong' : '',
+    className: given === undefined ? "" : answer === right ? "right" : answer === given ? "wrong" : "",
     onclick: () => choose(answer),
   }, answer));
-  const result = given === undefined ? '' : given === right ? 'That is right.' : 'The right answer is: ' + right;
-  $('#stage').replaceChildren(
-    make('p', {className: 'dim'}, \`Question \${state.at + 1} of \${QUESTIONS.length}\`),
-    make('h2', {}, text),
-    make('div', {className: 'grid', style: '--n: 1'}, ...buttons),
-    make('p', {className: given === right ? 'right' : 'wrong'}, result),
-    make('button', {type: 'button', id: 'next', disabled: given === undefined, onclick: next}, 'Next'));
+  const result = given === undefined ? "" : given === right ? "That is right." : "The right answer is: " + right;
+  $("#stage").replaceChildren(
+    make("p", {className: "dim"}, \`Question \${state.at + 1} of \${QUESTIONS.length}\`),
+    make("h2", {}, text),
+    make("div", {className: "grid", style: "--n: 1"}, ...buttons),
+    make("p", {className: given === right ? "right" : "wrong"}, result),
+    make("button", {type: "button", id: "next", disabled: given === undefined, onclick: next}, "Next"));
+}
+
+function row(q, i) { // the right answer stands below the question
+  const good = q.right === state.given[i];
+  return make("li", {},
+    make("div", {}, q.text, make("small", {}, q.right)),
+    make("b", {className: good ? "right" : "wrong"}, good ? "Right" : "Wrong"));
 }
 
 function showResult() {
   const points = QUESTIONS.filter((q, i) => q.right === state.given[i]).length;
-  $('#stage').replaceChildren(
-    make('p', {className: 'big'}, \`\${points} / \${QUESTIONS.length}\`),
-    make('ul', {className: 'list'}, ...QUESTIONS.map((q, i) => make('li', {},
-      make('span', {}, q.text),
-      make('b', {className: q.right === state.given[i] ? 'right' : 'wrong'}, q.right)))),
-    make('button', {type: 'button', onclick: start}, 'Play again'));
+  $("#stage").replaceChildren(
+    make("p", {className: "big"}, \`\${points} / \${QUESTIONS.length}\`),
+    make("ul", {className: "list"}, ...QUESTIONS.map(row)),
+    make("button", {type: "button", onclick: start}, "Play again"));
 }
 
 function render() {
-  $('#bar').value = state.at / QUESTIONS.length;
+  $("#bar").value = state.at / QUESTIONS.length;
   if (state.at < QUESTIONS.length) showQuestion();
   else showResult();
 }
@@ -7038,7 +7227,7 @@ start();
 </${'script'}>
 </body>
 </html>`],
-    ['hangman', /(?:^|[^\p{L}\d])(?:impiccato|hangman|ahorcado|(?:jeu du |le )pendu|galgenmännchen|galgenraten|hängemännchen|jogo da forca|(?:gioco|giochino) (?:con le|delle) (?:parole|lettere)|indovin\w+ (?:la |le |una )?parol[ae]|word[- ]guessing(?: game)?|guess(?:ing)? (?:the|a) word|adivin\p{L}* la palabra|jeu de lettres|deviner? le mot|wörterraten|adivinh\p{L}* a palavra|wordle|anagramm[ai])(?![\p{L}\d])/iu, null, `<!DOCTYPE html>
+    ['hangman', /(?:^|[^\p{L}\d])(?:impiccato|hangman|ahorcado|(?:jeu du |le )pendu|galgenmännchen|galgenraten|hängemännchen|jogo da forca|(?:gioco|giochino) (?:con le|delle) (?:parole|lettere)|indovin\w+ (?:la |le |una )?parol[ae]|word[- ]guessing(?: game)?|guess(?:ing)? (?:the|a) word|adivin\p{L}* la palabra|jeu de lettres|deviner? le mot|wörterraten|adivinh\p{L}* a palavra|wordle|anagramm[ai]|indovin\w+ (?:il |un |quale )?numero|guess(?:ing)? (?:the|a|my) number|number guessing(?: game)?|adivin\p{L}* el número|devine\p{L}* le nombre|zahlenraten|adivinh\p{L}* o número)(?![\p{L}\d])/iu, null, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7060,25 +7249,25 @@ start();
     </g>
   </svg>
   <p id="hint" class="dim center"></p>
-  <p id="word" class="big"></p>
+  <p id="word" class="big" style="letter-spacing: .2em"></p>
   <p id="message" class="center"></p>
   <div id="letters" class="grid" style="--n: 7"></div>
   <button type="button" id="new">New word</button>
 </main>
 <${'script'}>
 const WORDS = [
-  {word: 'Elephant', hint: 'An animal'},
-  {word: 'Lighthouse', hint: 'A building'},
-  {word: 'Strawberry', hint: 'Something to eat'},
-  {word: 'Umbrella', hint: 'Good in bad weather'},
-  {word: 'Volcano', hint: 'A mountain'},
-  {word: 'Ice cream', hint: 'Something cold'},
+  {word: "Elephant", hint: "An animal"},
+  {word: "Lighthouse", hint: "A building"},
+  {word: "Strawberry", hint: "Something to eat"},
+  {word: "Umbrella", hint: "Good in bad weather"},
+  {word: "Volcano", hint: "A mountain"},
+  {word: "Ice cream", hint: "Something cold"},
 ];
-const ALPHABET = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
-const state = {word: '', hint: '', tried: []}; // tried: the letters so far. All the rest follows from them
+const ALPHABET = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const state = {word: "", hint: "", tried: []}; // tried: the letters so far. All the rest follows from them
 
 const $ = selector => document.querySelector(selector);
-const parts = [...$('#parts').children]; // one for every mistake
+const parts = [...$("#parts").children]; // one for every mistake
 
 function make(tag, about, ...inside) { // about: its properties, inside: texts and elements
   const element = Object.assign(document.createElement(tag), about);
@@ -7087,7 +7276,7 @@ function make(tag, about, ...inside) { // about: its properties, inside: texts a
 }
 
 function plain(letter) { // é is found with E
-  return letter.normalize('NFD')[0].toUpperCase();
+  return letter.normalize("NFD")[0].toUpperCase();
 }
 
 function found(letter) { // what is no letter is there from the beginning
@@ -7114,20 +7303,20 @@ function guess(letter) {
 function render() {
   const won = [...state.word].every(found);
   const lost = mistakes() >= parts.length;
-  $('#hint').textContent = state.hint;
-  $('#word').textContent = [...state.word].map(letter => lost || found(letter) ? letter : '_').join(' ');
-  $('#message').textContent = won ? 'You have found it.' : lost ? 'That was the word.' : 'Mistakes left: ' + (parts.length - mistakes());
-  $('#message').className = won ? 'center right' : lost ? 'center wrong' : 'center';
-  parts.forEach((part, i) => part.style.visibility = i < mistakes() ? 'visible' : 'hidden');
-  $('#letters').replaceChildren(...ALPHABET.map(letter => make('button', {
-    type: 'button',
+  $("#hint").textContent = state.hint;
+  $("#word").textContent = [...state.word].map(letter => lost || found(letter) ? letter : "_").join("");
+  $("#message").textContent = won ? "You have found it." : lost ? "That was the word." : "Mistakes left: " + (parts.length - mistakes());
+  $("#message").className = won ? "center right" : lost ? "center wrong" : "center";
+  parts.forEach((part, i) => part.style.visibility = i < mistakes() ? "visible" : "hidden");
+  $("#letters").replaceChildren(...ALPHABET.map(letter => make("button", {
+    type: "button",
     disabled: won || lost || state.tried.includes(letter),
-    className: !state.tried.includes(letter) ? '' : [...state.word].map(plain).includes(letter) ? 'right' : 'wrong',
+    className: !state.tried.includes(letter) ? "" : [...state.word].map(plain).includes(letter) ? "right" : "wrong",
     onclick: () => guess(letter),
   }, letter)));
 }
 
-$('#new').onclick = start;
+$("#new").onclick = start;
 document.onkeydown = event => {
   const letter = plain(event.key);
   if (event.key.length === 1 && ALPHABET.includes(letter) && !event.ctrlKey && !event.metaKey) guess(letter);
@@ -7136,7 +7325,7 @@ start();
 </${'script'}>
 </body>
 </html>`],
-    ['password', /(?:^|[^\p{L}\d])(?:(?:genera\w*|cre(?:a|i|are|atore di)|invent\w+) (?:(?:di|delle|una|un|le|per|nuove|nuova|automaticamente) )*password|password (?:generat\w*|casual[ei]|sicur[ae]|robust[ae]|fort[ei]|complicat[ae]|random\w*|maker|creator)|(?:random|strong|secure|safe) passwords?|generat\w* (?:(?:a|an|of|random|strong|secure|safe|new) )*passwords?|(?:generator[ei]|generare|genera|generi) (?:(?:di|dei|un|una|i) )*(?:pin|codic[ei] (?:casual[ei]|segret[oi]|random)|numer[oi] (?:casual[ei]|random))|random number generator|generator[ei] (?:casual[ei] )?di (?:nomi|frasi|citazioni|username|nickname|idee|scuse)|(?:names?|usernames?|nicknames?|quotes?|ideas?|excuses?) generator|(?:generador|generar|genera|genere) (?:(?:de|una|las) )*(?:contraseñas?|claves? seguras?)|contraseñas? (?:seguras?|aleatorias?)|(?:générateur|générer|génère) (?:(?:de|des|un|une) )*mots? de passe|mots? de passe (?:sûrs?|sécurisés?|aléatoires?|forts?)|pass?wort[- ]?generator\p{L}*|(?:sichere|zufällige|starke)s? passw(?:o|ö)rt(?:er)?|(?:gerador|gerar|gera|gere) (?:(?:de|uma|as) )*senhas?|senhas? (?:fortes?|seguras?|aleatórias?))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:login|log-?in|accedere|registrazione|registrarsi|protett[ao]|sign[- ]?(?:in|up)|registration|protected|anmeld\p{L}*|connexion|iniciar sesión)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['password', /(?:^|[^\p{L}\d])(?:(?:genera\w*|cre(?:a|i|are|atore di)|invent\w+) (?:(?:di|delle|una|un|le|per|nuove|nuova|automaticamente) )*password|password (?:generat\w*|casual[ei]|sicur[ae]|robust[ae]|fort[ei]|complicat[ae]|random\w*|maker|creator)|(?:random|strong|secure|safe) passwords?|generat\w* (?:(?:a|an|of|random|strong|secure|safe|new) )*passwords?|(?:generator[ei]|generare|genera|generi) (?:(?:di|dei|un|una|i) )*(?:pin|codic[ei] (?:casual[ei]|segret[oi]|random)|numer[oi] (?:casual[ei]|random|a caso))|random number generator|(?:genera|inventa)(?:re)? (?:(?:un|dei|i) )*(?:nom[ei]|frasi|username|nickname|scuse)|generator[ei] (?:casual[ei] )?di (?:nomi|frasi|citazioni|username|nickname|idee|scuse|color[ei]|palette|battute)|(?:forza|robustezza|sicurezza|sicura|robusta|forte) (?:(?:è|di|della|delle|la|una|mia|tua) )*password|password strength|dad[oi] (?:virtual[ei]|digital[ei]|elettronic[oi]|a (?:sei|6|venti|20) facce)|(?:lanci\w*|tir(?:a|o|are|i)|simulator[ei]) (?:(?:di|dei|del|della|un|una|i|il|la|due) )*(?:dad[oi]|monet[ae])|testa o croce|(?:dice|coin) (?:roller|flip(?:per)?|toss|simulator)|roll(?:ing)? (?:the |a |some )?dice|flip a coin|heads or tails|cara o cruz|pile ou face|kopf oder zahl|cara ou coroa|(?:names?|usernames?|nicknames?|quotes?|ideas?|excuses?) generator|(?:generador|generar|genera|genere) (?:(?:de|una|las) )*(?:contraseñas?|claves? seguras?)|contraseñas? (?:seguras?|aleatorias?)|(?:générateur|générer|génère) (?:(?:de|des|un|une) )*mots? de passe|mots? de passe (?:sûrs?|sécurisés?|aléatoires?|forts?)|pass?wort[- ]?generator\p{L}*|(?:sichere|zufällige|starke)s? passw(?:o|ö)rt(?:er)?|(?:gerador|gerar|gera|gere) (?:(?:de|uma|as) )*senhas?|senhas? (?:fortes?|seguras?|aleatórias?))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:login|log-?in|accedere|registrazione|registrarsi|protett[ao]|sign[- ]?(?:in|up)|registration|protected|anmeld\p{L}*|connexion|iniciar sesión)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7158,10 +7347,10 @@ start();
 </main>
 <${'script'}>
 const SETS = [ // on: used at the moment. Without l, I, O, 0 and 1, which look alike
-  {name: 'Small letters', letters: 'abcdefghijkmnopqrstuvwxyz', on: true},
-  {name: 'Capital letters', letters: 'ABCDEFGHJKLMNPQRSTUVWXYZ', on: true},
-  {name: 'Digits', letters: '23456789', on: true},
-  {name: 'Signs', letters: '!#$%&*+-=?@_', on: true},
+  {name: "Small letters", letters: "abcdefghijkmnopqrstuvwxyz", on: true},
+  {name: "Capital letters", letters: "ABCDEFGHJKLMNPQRSTUVWXYZ", on: true},
+  {name: "Digits", letters: "23456789", on: true},
+  {name: "Signs", letters: "!#$%&*+-=?@_", on: true},
 ];
 
 const $ = selector => document.querySelector(selector);
@@ -7177,49 +7366,49 @@ function random(n) { // from 0 to n - 1. Math.random() is not good enough for pa
 }
 
 function generate(length, sets) {
-  const all = sets.map(set => set.letters).join('');
+  const all = sets.map(set => set.letters).join("");
   const word = sets.map(set => set.letters[random(set.letters.length)]); // one of each kind is always in it
   while (word.length < length) word.push(all[random(all.length)]);
   for (let i = word.length - 1; i > 0; i--) { // shuffled
     const k = random(i + 1);
     [word[i], word[k]] = [word[k], word[i]];
   }
-  return word.join('');
+  return word.join("");
 }
 
 function render() { // every change of the settings gives a new password
-  const length = Number($('#length').value);
+  const length = Number($("#length").value);
   const sets = SETS.filter(set => set.on);
   const different = sets.reduce((sum, set) => sum + set.letters.length, 0);
   const bits = different ? length * Math.log2(different) : 0;
-  $('#size').textContent = length;
-  $('#password').textContent = bits ? generate(length, sets) : '';
-  $('#bar').value = bits;
-  $('#note').textContent = !bits ? 'Choose at least one kind.' : bits < 50 ? 'Weak: make it longer.' : bits < 80 ? 'Good.' : 'Very strong.';
-  $('#copy').disabled = !bits;
+  $("#size").textContent = length;
+  $("#password").textContent = bits ? generate(length, sets) : "";
+  $("#bar").value = bits;
+  $("#note").textContent = !bits ? "Choose at least one kind." : bits < 50 ? "Weak: make it longer." : bits < 80 ? "Good." : "Very strong.";
+  $("#copy").disabled = !bits;
 }
 
 function copy() {
-  getSelection().selectAllChildren($('#password'));
-  $('#note').textContent = document.execCommand('copy') ? 'Copied.' : 'It is selected: copy it with the keyboard.'; // navigator.clipboard is not allowed everywhere
+  getSelection().selectAllChildren($("#password"));
+  $("#note").textContent = document.execCommand("copy") ? "Copied." : "It is selected: copy it with the keyboard."; // navigator.clipboard is not allowed everywhere
 }
 
 for (const set of SETS) {
-  const box = make('input', {type: 'checkbox', checked: set.on});
+  const box = make("input", {type: "checkbox", checked: set.on});
   box.onchange = () => {
     set.on = box.checked;
     render();
   };
-  $('#sets').append(make('label', {}, box, set.name));
+  $("#sets").append(make("label", {}, box, set.name));
 }
-$('#length').oninput = render;
-$('#again').onclick = render;
-$('#copy').onclick = copy;
+$("#length").oninput = render;
+$("#again").onclick = render;
+$("#copy").onclick = copy;
 render();
 </${'script'}>
 </body>
 </html>`],
-    ['converter', /(?:^|[^\p{L}\d])(?:convertitor[ei]|converters?|conversor(?:es)?|convertisseurs?|\p{L}*umrechner|umrechn\p{L}*|(?:einheiten|währungs|maß)rechner|conversion[ei] (?:(?:di|delle|dei|tra|fra|da) )*(?:unità|misure|valut[ae]|temperatur[ae]|gradi|km|miglia|euro)|(?:unit|currency|temperature|measurement|metric) conversions?|(?:convert\w*|trasform\w*) (?:(?:da|i|gli|le|la|the|from|between|tra|fra) )*(?:unità|misure|valut[ae]|gradi|celsius|fahrenheit|chilometri|km|metri|miglia|euro|dollari|litri|galloni|chili|kg|libbre|pollici|centimetri|units?|measure\w*|currenc\w*|degrees|temperatures?|kilomet\w*|miles|pounds|feet|inches)|cambi[oa]? (?:di )?valut[ae]|conversión de (?:unidades|medidas|monedas?)|convertir (?:unidades|medidas|grados)|conversion (?:d['’]unités|de devises|de températures?)|conversão de (?:unidades|medidas|moedas?))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:in|a|to|into|da|from|en|de|à|zu|nach|von|para|di|of) (?:(?:un|il|file|a|an|the|formato) )*(?:pdf|docx?|word|excel|xlsx?|mp[34]|wav|video|audio|jpe?g|png|webp|gif|svg|immagin[ei]|foto|images?|markdown|json|csv|xml|yaml|base64)|buck|boost|analogic\w*|catalitic\w*|catalytic|di coppia)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['converter', /(?:^|[^\p{L}\d])(?:convertitor[ei]|converters?|conversor(?:es)?|convertisseurs?|\p{L}*umrechner|umrechn\p{L}*|(?:einheiten|währungs|maß)rechner|conversion[ei] (?:(?:di|delle|dei|tra|fra|da) )*(?:unità|misure|valut[ae]|temperatur[ae]|gradi|km|miglia|euro)|(?:unit|currency|temperature|measurement|metric) conversions?|(?:convert\w*|trasform\w*) (?:(?:da|i|gli|le|la|the|from|between|tra|fra) )*(?:unità|misure|valut[ae]|numer[oi] (?:roman[oi]|binari|binario|decimal[ei]|arab[oi])|gradi|celsius|fahrenheit|chilometri|km|metri|miglia|euro|dollari|litri|galloni|chili|kg|libbre|pollici|centimetri|units?|measure\w*|currenc\w*|degrees|temperatures?|kilomet\w*|miles|pounds|feet|inches)|cambi[oa]? (?:di )?valut[ae]|conversión de (?:unidades|medidas|monedas?)|convertir (?:unidades|medidas|grados)|conversion (?:d['’]unités|de devises|de températures?)|conversão de (?:unidades|medidas|moedas?))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:in|a|to|into|da|from|en|de|à|zu|nach|von|para|di|of) (?:(?:un|il|file|a|an|the|formato) )*(?:pdf|docx?|word|excel|xlsx?|mp[34]|wav|video|audio|jpe?g|png|webp|gif|svg|immagin[ei]|foto|images?|markdown|json|csv|xml|yaml|base64)|buck|boost|analogic\w*|catalitic\w*|catalytic|di coppia)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7243,8 +7432,8 @@ const UNITS = { // how much of the first unit one of each is
   Length: {Metres: 1, Kilometres: 1000, Centimetres: .01, Millimetres: .001, Miles: 1609.344, Yards: .9144, Feet: .3048, Inches: .0254},
   Weight: {Kilograms: 1, Grams: .001, Tonnes: 1000, Pounds: .45359237, Ounces: .028349523125},
   Temperature: {Celsius: 1, Fahrenheit: 5 / 9, Kelvin: 1},
-  Volume: {Litres: 1, Millilitres: .001, 'Cubic metres': 1000, 'Gallons (US)': 3.785411784, 'Pints (US)': .473176473},
-  Speed: {'Kilometres per hour': 1, 'Metres per second': 3.6, 'Miles per hour': 1.609344, Knots: 1.852},
+  Volume: {Litres: 1, Millilitres: .001, "Cubic metres": 1000, "Gallons (US)": 3.785411784, "Pints (US)": .473176473},
+  Speed: {"Kilometres per hour": 1, "Metres per second": 3.6, "Miles per hour": 1.609344, Knots: 1.852},
 };
 const ZERO = {Fahrenheit: 32, Kelvin: 273.15}; // what these show where the first unit shows 0
 
@@ -7252,7 +7441,7 @@ const $ = selector => document.querySelector(selector);
 
 function convert(amount, kind, from, to) {
   const first = (amount - (ZERO[from] || 0)) * UNITS[kind][from]; // the same in the first unit
-  return first / UNITS[kind][to] + (ZERO[to] || 0);
+  return Number((first / UNITS[kind][to]).toPrecision(14)) + (ZERO[to] || 0); // rounded, so that -459.67 Fahrenheit are 0 Kelvin
 }
 
 function fill(select, names) {
@@ -7260,37 +7449,37 @@ function fill(select, names) {
 }
 
 function choose() { // every kind has its own units
-  const names = Object.keys(UNITS[$('#kind').value]);
-  fill($('#from'), names);
-  fill($('#to'), names);
-  $('#to').value = names[1];
+  const names = Object.keys(UNITS[$("#kind").value]);
+  fill($("#from"), names);
+  fill($("#to"), names);
+  $("#to").value = names[1];
   render();
 }
 
 function swap() {
-  const from = $('#from').value;
-  $('#from').value = $('#to').value;
-  $('#to').value = from;
+  const from = $("#from").value;
+  $("#from").value = $("#to").value;
+  $("#to").value = from;
   render();
 }
 
 function render() {
-  const amount = $('#amount').value;
-  const result = convert(Number(amount), $('#kind').value, $('#from').value, $('#to').value);
-  $('#result').textContent = amount === '' ? '' : result.toLocaleString(document.documentElement.lang || 'en', {maximumSignificantDigits: 8});
+  const amount = $("#amount").value;
+  const result = convert(Number(amount), $("#kind").value, $("#from").value, $("#to").value);
+  $("#result").textContent = amount === "" ? "" : result.toLocaleString(document.documentElement.lang || "en", {maximumSignificantDigits: 10});
 }
 
-fill($('#kind'), Object.keys(UNITS));
-$('#kind').onchange = choose;
-$('#amount').oninput = render;
-$('#from').onchange = render;
-$('#to').onchange = render;
-$('#swap').onclick = swap;
+fill($("#kind"), Object.keys(UNITS));
+$("#kind").onchange = choose;
+$("#amount").oninput = render;
+$("#from").onchange = render;
+$("#to").onchange = render;
+$("#swap").onclick = swap;
 choose();
 </${'script'}>
 </body>
 </html>`],
-    ['stopwatch', /(?:^|[^\p{L}\d])(?:cronometr[oi]|cronometra(?:re)?|stop ?-?watch(?:es)?|cronómetros?|chronom[èe]tres?|stoppuhr\p{L}*|cronômetros?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:corsa|gara|tappa|prova) a cronometro)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['stopwatch', /(?:^|[^\p{L}\d])(?:cronometr[oi]|cronometra(?:re)?|stop ?-?watch(?:es)?|cronómetros?|chronom[èe]tres?|stoppuhr\p{L}*|cronômetros?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:corsa|gara|tappa|prova) a cronometro|alla rovescia|all['’]indietro)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7327,9 +7516,9 @@ function passed() { // it looks at the time and does not count, so it never goes
 }
 
 function format(ms) {
-  const two = n => String(Math.floor(n)).padStart(2, '0');
+  const two = n => String(Math.floor(n)).padStart(2, "0");
   const hours = Math.floor(ms / 3600000);
-  return (hours ? hours + ':' : '') + two(ms / 60000 % 60) + ':' + two(ms / 1000 % 60) + '.' + two(ms / 10 % 100);
+  return (hours ? hours + ":" : "") + two(ms / 60000 % 60) + ":" + two(ms / 1000 % 60) + "." + two(ms / 10 % 100);
 }
 
 function startOrStop() {
@@ -7350,24 +7539,24 @@ function reset() {
 
 function row(total, i) {
   const time = total - (state.laps[i - 1] || 0);
-  return make('tr', {}, make('td', {}, i + 1), make('td', {}, format(time)), make('td', {}, format(total)));
+  return make("tr", {}, make("td", {}, i + 1), make("td", {}, format(time)), make("td", {}, format(total)));
 }
 
 function showTime() {
-  $('#clock').textContent = format(passed());
+  $("#clock").textContent = format(passed());
 }
 
 function render() {
   showTime();
-  $('#start').textContent = state.since ? 'Stop' : 'Start';
-  $('#lap').disabled = !state.since;
-  $('#table').hidden = !state.laps.length;
-  $('#laps').replaceChildren(...state.laps.map(row).reverse()); // the last one first
+  $("#start").textContent = state.since ? "Stop" : "Start";
+  $("#lap").disabled = !state.since;
+  $("#table").hidden = !state.laps.length;
+  $("#laps").replaceChildren(...state.laps.map(row).reverse()); // the last one first
 }
 
-$('#start').onclick = startOrStop;
-$('#lap').onclick = lap;
-$('#reset').onclick = reset;
+$("#start").onclick = startOrStop;
+$("#lap").onclick = lap;
+$("#reset").onclick = reset;
 setInterval(() => {
   if (state.since) showTime();
 }, 30);
@@ -7375,7 +7564,7 @@ render();
 </${'script'}>
 </body>
 </html>`],
-    ['countdown', /(?:^|[^\p{L}\d])(?:timers?|temporizzator[ei]|contaminuti|cont[oi] alla rovescia|count ?-?downs?|sveglia|alarm clocks?|temporizador(?:es)?|cuenta (?:atrás|regresiva)|minuteurs?|compte à rebours|eieruhr|wecker|kurzzeit\p{L}*|contagem regressiva|despertador)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:to-?dos?|cose da fare|calcolatric[ei]|metronom\w*|sveglia (?:presto|tardi)|list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['countdown', /(?:^|[^\p{L}\d])(?:timers?|temporizzator[ei]|contaminuti|alla rovescia|quanto (?:tempo )?manca|quant[ie] (?:giorni|mesi|settimane|ore|minuti) mancano|(?:giorni|tempo) che manca(?:no)?|tabata|metronom[oi]|count ?-?downs?|days (?:until|till|left)|metronomes?|métronomes?|metrónomos?|metrônomos?|sveglia|alarm clocks?|temporizador(?:es)?|cuenta (?:atrás|regresiva)|minuteurs?|compte à rebours|eieruhr|wecker|kurzzeit\p{L}*|contagem regressiva|despertador)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:to-?dos?|cose da fare|calcolatric[ei]|sveglia (?:presto|tardi)|list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7398,7 +7587,7 @@ render();
   </div>
 </main>
 <${'script'}>
-const state = {whole: 0, left: 0, end: 0, message: ''}; // whole and left: in ms, end: when it is over, 0 while the clock stands
+const state = {whole: 0, left: 0, end: 0, message: ""}; // whole and left: in ms, end: when it is over, 0 while the clock stands
 let audio = null;
 
 const $ = selector => document.querySelector(selector);
@@ -7409,10 +7598,10 @@ function left() { // it looks at the time and does not count, so it is right eve
 
 function reset() { // to the time in the fields. What is empty or wrong counts as 0
   const number = selector => Math.min(999, Math.max(0, Number($(selector).value) || 0));
-  state.whole = Math.round(number('#minutes') * 60 + number('#seconds')) * 1000;
+  state.whole = Math.round(number("#minutes") * 60 + number("#seconds")) * 1000;
   state.left = state.whole;
   state.end = 0;
-  state.message = '';
+  state.message = "";
   render();
 }
 
@@ -7420,7 +7609,7 @@ function startOrPause() {
   audio = audio || new AudioContext(); // browsers allow sound only after a click
   if (!left()) reset();
   state.left = left();
-  state.message = state.left ? '' : 'Set a time first.';
+  state.message = state.left ? "" : "Set a time first.";
   if (state.end || !state.left) state.end = 0;
   else state.end = Date.now() + state.left;
   render();
@@ -7429,7 +7618,7 @@ function startOrPause() {
 function finish() {
   state.left = 0;
   state.end = 0;
-  state.message = 'The time is up.';
+  state.message = "The time is up.";
   for (const wait of [0, .5, 1]) beep(audio.currentTime + wait);
   render();
 }
@@ -7447,22 +7636,22 @@ function beep(at) {
 
 function render() { // it runs all the time, so it makes no new buttons: they would lose their clicks
   const seconds = Math.ceil(left() / 1000);
-  const clock = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+  const clock = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
   document.title = clock;
-  $('#clock').textContent = clock;
-  $('#bar').value = state.whole ? left() / state.whole : 0;
-  $('#message').textContent = state.message;
-  $('#start').textContent = state.end ? 'Pause' : 'Start';
+  $("#clock").textContent = clock;
+  $("#bar").value = state.whole ? left() / state.whole : 0;
+  $("#message").textContent = state.message;
+  $("#start").textContent = state.end ? "Pause" : "Start";
 }
 
-for (const input of document.querySelectorAll('input')) {
+for (const input of document.querySelectorAll("input")) {
   input.oninput = reset;
   input.onkeydown = event => {
-    if (event.key === 'Enter') startOrPause();
+    if (event.key === "Enter") startOrPause();
   };
 }
-$('#start').onclick = startOrPause;
-$('#reset').onclick = reset;
+$("#start").onclick = startOrPause;
+$("#reset").onclick = reset;
 setInterval(() => {
   if (!state.end) return;
   if (left() === 0) finish();
@@ -7472,7 +7661,7 @@ reset();
 </${'script'}>
 </body>
 </html>`],
-    ['clock', /(?:^|[^\p{L}\d])(?:orologi[o]?|clocks?|reloj(?:es)?|horloges?|(?:digital|analog|welt|wand)uhr(?:en)?|(?:eine|die|analoge|digitale) uhr|relógios?|fus[oi] orar[ii]o?|time ?zones?|husos? horarios?|fuseaux? horaires?|zeitzonen?|fusos? horários?|ora (?:esatta|attuale|corrente|mondiale))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:negozi[oa]?|vend(?:e|ere|ita|o|iamo)|shop|store|e-?commerce|catalogo|collezion\w*|around the clock|orologiai[oa]?)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['clock', /(?:^|[^\p{L}\d])(?:orologi[o]?|clocks?|reloj(?:es)?|horloges?|(?:digital|analog|welt|wand)uhr(?:en)?|(?:eine|die|analoge|digitale) uhr|relógios?|fus[oi] orar[ii]o?|time ?zones?|husos? horarios?|fuseaux? horaires?|zeitzonen?|fusos? horários?|ora (?:esatta|attuale|corrente|mondiale)|che or[ae] (?:sono|è|e)|what time is it)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:negozi[oa]?|vend(?:e|ere|ita|o|iamo)|shop|store|e-?commerce|catalogo|collezion\w*|around the clock|orologiai[oa]?|ripara\w*|restaur(?:o|are|i))(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7494,8 +7683,8 @@ reset();
   <ul id="cities" class="list"></ul>
 </main>
 <${'script'}>
-const CITIES = {Rome: 'Europe/Rome', 'New York': 'America/New_York', Tokyo: 'Asia/Tokyo'}; // names of time zones as the browser knows them
-const LANG = document.documentElement.lang || 'en'; // it gives the form of times and dates
+const CITIES = {Rome: "Europe/Rome", "New York": "America/New_York", Tokyo: "Asia/Tokyo"}; // names of time zones as the browser knows them
+const LANG = document.documentElement.lang || "en"; // it gives the form of times and dates
 
 const $ = selector => document.querySelector(selector);
 
@@ -7506,7 +7695,7 @@ function make(tag, about, ...inside) { // about: its properties, inside: texts a
 }
 
 function turn(element, part) { // part: of a whole turn, from 0 to 1
-  element.setAttribute('transform', \`rotate(\${part * 360})\`);
+  element.setAttribute("transform", \`rotate(\${part * 360})\`);
 }
 
 function render() {
@@ -7514,14 +7703,14 @@ function render() {
   const seconds = now.getSeconds();
   const minutes = now.getMinutes() + seconds / 60;
   const hours = now.getHours() + minutes / 60;
-  turn($('#seconds'), seconds / 60);
-  turn($('#minutes'), minutes / 60);
-  turn($('#hours'), hours / 12);
-  $('#time').textContent = now.toLocaleTimeString(LANG);
-  $('#date').textContent = now.toLocaleDateString(LANG, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
-  $('#cities').replaceChildren(...Object.entries(CITIES).map(([name, timeZone]) => make('li', {},
-    make('span', {}, name),
-    make('b', {}, now.toLocaleTimeString(LANG, {timeZone, timeStyle: 'short'})))));
+  turn($("#seconds"), seconds / 60);
+  turn($("#minutes"), minutes / 60);
+  turn($("#hours"), hours / 12);
+  $("#time").textContent = now.toLocaleTimeString(LANG);
+  $("#date").textContent = now.toLocaleDateString(LANG, {weekday: "long", day: "numeric", month: "long", year: "numeric"});
+  $("#cities").replaceChildren(...Object.entries(CITIES).map(([name, timeZone]) => make("li", {},
+    make("span", {}, name),
+    make("b", {}, now.toLocaleTimeString(LANG, {timeZone, timeStyle: "short"})))));
 }
 
 setInterval(render, 200); // more than once a second, so that no second is left out
@@ -7529,7 +7718,7 @@ render();
 </${'script'}>
 </body>
 </html>`],
-    ['wheel', /(?:^|[^\p{L}\d])(?:ruot[ae] (?:della fortuna|dei (?:nomi|premi)|con i (?:nomi|premi)|dell[ae] (?:decision[ei]|scelt[ae])|per (?:estrarre|sorteggiare|scegliere|decidere)|casuale|girevole|da girare|che gira)|gir\w+ la ruota|sorteggi\w*|estra\w+ a sorte|estrattor[ei] (?:di |a )?(?:nomi|sorte)|estrazion[ei] (?:(?:di|dei|del|un|casuale) )*(?:nom[ei]|vincitor[ei]|a sorte|premi)|estra(?:e|rre|i|gga) (?:a caso )?(?:(?:un|uno|i|dei) )*(?:nom[ei]|vincitor[ei]|alunn[oi]|student[ei])|wheel of (?:names|fortune)|(?:names?|prizes?|decision|spinning|spinner|random|lucky) wheel|spin(?:ning)? (?:the |a )?wheel|wheel spinner|random (?:name|student|winner) (?:picker|generator|selector)|name picker|raffle|draw (?:names|lots|a (?:name|winner))|rueda de (?:la fortuna|nombres|premios)|ruleta|sorteos?|sorte(?:ar|a|ador)|roue de la (?:fortune|chance)|roue des (?:prénoms|noms)|tirage au sort|glücksrad|zufallsrad|namensrad|(?:aus|ver)los\p{L}*|roleta|roda da (?:fortuna|sorte)|sorteios?)(?![\p{L}\d])/iu, null, `<!DOCTYPE html>
+    ['wheel', /(?:^|[^\p{L}\d])(?:ruot[ae] (?:della fortuna|dei (?:nomi|premi)|con i (?:nomi|premi)|dell[ae] (?:decision[ei]|scelt[ae])|per (?:estrarre|sorteggiare|scegliere|decidere)|casuale|girevole|da girare|che gira)|gir\w+ la ruota|sorteggi\w*|estra\w+ a sorte|estrattor[ei] (?:di |a )?(?:nomi|numeri|sorte)|(?:nom[ei]|person[ae]|alunn[oi]|student[ei]|vincitor[ei]) a caso|(?:squadre|gruppi|coppie|turni)(?: di \w+)? (?:a caso|casual[ei])|divid\w+ [^.?!\n]{0,30}in (?:squadre|gruppi|coppie)|generator[ei] di (?:squadre|gruppi|coppie)|(?:amico|babbo natale) segreto|tombola|lotteri[ae]|estrazion[ei] (?:(?:di|dei|del|un|casuale) )*(?:nom[ei]|numer[oi]|vincitor[ei]|a sorte|premi)|estra(?:e|rre|i|gga) (?:a caso )?(?:(?:un|uno|i|dei) )*(?:nom[ei]|numer[oi]|vincitor[ei]|alunn[oi]|student[ei])(?! (?:di (?:telefono|fattura)|dal|dalla|dai|da (?:un|una|file|testo|pdf|questo)))|wheel of (?:names|fortune)|(?:names?|prizes?|decision|spinning|spinner|random|lucky) wheel|spin(?:ning)? (?:the |a )?wheel|wheel spinner|random (?:name|student|winner) (?:picker|generator|selector)|name picker|random (?:team|group)s?(?: generator| maker)?|team generator|secret santa|raffle|draw (?:names|lots|a (?:name|winner))|rueda de (?:la fortuna|nombres|premios)|ruleta|sorteos?|sorte(?:ar|a|ador)|roue de la (?:fortune|chance)|roue des (?:prénoms|noms)|tirage au sort|glücksrad|zufallsrad|namensrad|(?:aus|ver)los\p{L}*|roleta|roda da (?:fortuna|sorte)|sorteios?)(?![\p{L}\d])/iu, null, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7553,9 +7742,9 @@ canvas { display: block; width: 100%; }
   <label>One name in every line <textarea id="names" rows="6"></textarea></label>
 </main>
 <${'script'}>
-const COLOURS = ['#35659d', '#b8683a', '#4b8559', '#855a9c', '#a8842a', '#3a878c', '#b04f5a'];
+const COLOURS = ["#35659d", "#b8683a", "#4b8559", "#855a9c", "#a8842a", "#3a878c", "#b04f5a"];
 const TIME = 4000; // ms for one spin
-const state = {names: ['Anna', 'Ben', 'Carla', 'David', 'Emma', 'Felix'], turn: 0, spinning: false, winner: ''}; // turn: how far the wheel has been turned, 1 is once around
+const state = {names: ["Anna", "Ben", "Carla", "David", "Emma", "Felix"], turn: 0, spinning: false, winner: ""}; // turn: how far the wheel has been turned, 1 is once around
 
 const $ = selector => document.querySelector(selector);
 
@@ -7569,7 +7758,7 @@ function spin() {
   const way = 5 + Math.random(); // chance says where it stops, and what the pointer shows there has won
   const began = performance.now();
   state.spinning = true;
-  state.winner = '';
+  state.winner = "";
   render();
   function step() {
     const part = Math.min(1, (performance.now() - began) / TIME);
@@ -7587,7 +7776,7 @@ function spin() {
 }
 
 function draw() {
-  const g = $('canvas').getContext('2d');
+  const g = $("canvas").getContext("2d");
   const slice = 2 * Math.PI / state.names.length;
   const colours = state.names.length % COLOURS.length === 1 ? COLOURS.slice(1) : COLOURS; // or the last one would look like the first one beside it
   g.resetTransform();
@@ -7595,9 +7784,9 @@ function draw() {
   g.translate(400, 400);
   g.rotate(state.turn * 2 * Math.PI);
   g.font = \`600 \${Math.max(16, Math.min(44, 1000 / state.names.length))}px system-ui\`;
-  g.textAlign = 'right';
-  g.textBaseline = 'middle';
-  g.strokeStyle = 'white';
+  g.textAlign = "right";
+  g.textBaseline = "middle";
+  g.strokeStyle = "white";
   g.lineWidth = 4;
   state.names.forEach((name, i) => {
     g.beginPath();
@@ -7608,45 +7797,45 @@ function draw() {
     g.fill();
     g.stroke();
     g.rotate(slice / 2);
-    g.fillStyle = 'white';
+    g.fillStyle = "white";
     g.fillText(name, 350, 0, 270);
     g.rotate(slice / 2);
   });
 }
 
 function render() {
-  $('#winner').textContent = state.winner;
-  $('#spin').disabled = state.spinning || !state.names.length;
-  $('#out').disabled = !state.winner;
-  $('#names').disabled = state.spinning;
+  $("#winner").textContent = state.winner;
+  $("#spin").disabled = state.spinning || !state.names.length;
+  $("#out").disabled = !state.winner;
+  $("#names").disabled = state.spinning;
   draw();
 }
 
-$('#names').value = state.names.join('\\n');
-$('#names').oninput = () => {
-  state.names = $('#names').value.split('\\n').map(name => name.trim()).filter(Boolean);
-  state.winner = '';
+$("#names").value = state.names.join("\\n");
+$("#names").oninput = () => {
+  state.names = $("#names").value.split("\\n").map(name => name.trim()).filter(Boolean);
+  state.winner = "";
   render();
 };
-$('#out').onclick = () => {
+$("#out").onclick = () => {
   state.names.splice(state.names.indexOf(state.winner), 1);
-  state.winner = '';
-  $('#names').value = state.names.join('\\n');
+  state.winner = "";
+  $("#names").value = state.names.join("\\n");
   render();
 };
-$('#spin').onclick = spin;
+$("#spin").onclick = spin;
 render();
 </${'script'}>
 </body>
 </html>`],
-    ['drawing', /(?:^|[^\p{L}\d])(?:lavagn[ae]|(?:per|di|da|a) disegnare|disegnarci|(?:app|programma|pagina|strumento|tavola|tela|foglio|area|spazio|blocco) (?:da|di|per il) disegno|disegno (?:a mano )?liber[oa]|disegno a mano|(?:tipo|come|stile|simile a|like|ms|microsoft|similar to|estilo|comme|wie) paint|paint (?:app|program|tool|clone|canvas)|dipingere|scarabocchi\w*|drawing (?:app|board|pad|tool|canvas|program|page)|draw (?:with|on|by)|(?:to|can|i|kids|children) draw|white ?boards?|sketch ?(?:pad|book|board)s?|doodl\w*|pizarras?|dibujar|(?:app|tablero|página) de dibujo|dessiner|(?:application|page|tableau|outil) de dessin|tableau blanc|zeichnen|zeichen(?:brett|programm|app|fläche)|malprogramm|malen|desenhar|(?:app|quadro|página|programa) de desenho|quadro branco|lousa)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:disegnare (?:(?:un|il|i|dei) )*(?:grafic[oi]|diagramm[ai])|kanban|(?:to|can|i) draw (?:attention|conclusions?|names|lots|a (?:name|winner|chart|graph)))(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['drawing', /(?:^|[^\p{L}\d])(?:lavagn[ae]|disegnar(?:e|ci)|da colorare|colorare (?:i |un |dei )?disegn[oi]|(?:app|programma|pagina|strumento|tavola|tela|foglio|area|spazio|blocco) (?:da|di|per il) disegno|disegno (?:a mano )?liber[oa]|disegno a mano|(?:tipo|come|stile|un|mini|piccolo|semplice|simile a|like|ms|microsoft|similar to|estilo|comme|wie) paint|paint (?:app|program|tool|clone|canvas)|dipingere|scarabocchi\w*|drawing (?:app|board|pad|tool|canvas|program|page)|draw (?:with|on|by)|(?:to|can|i|kids|children) draw|white ?boards?|sketch ?(?:pad|book|board)s?|doodl\w*|pizarras?|dibujar|(?:app|tablero|página) de dibujo|dessiner|(?:application|page|tableau|outil) de dessin|tableau blanc|zeichnen|zeichen(?:brett|programm|app|fläche)|malprogramm|malen|desenhar|(?:app|quadro|página|programa) de desenho|quadro branco|lousa)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:disegnare (?:(?:un|il|i|dei) )*(?:grafic[oi]|diagramm[ai])|come (?:si )?disegn\w+|kanban|(?:to|can|i) draw (?:attention|conclusions?|names|lots|a (?:name|winner|chart|graph)))(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Drawing board</title>
 <link rel="stylesheet" href="tool.css">
 <${'style'}>
-canvas { width: 100%; border: 1px solid var(--line); border-radius: 16px; background: white; cursor: crosshair; touch-action: none; }
+canvas { width: 100%; border: 1px solid var(--line); border-radius: 16px; background: white; cursor: crosshair; touch-action: none; -webkit-user-select: none; user-select: none; }
 #colours { gap: 8px; }
 #colours button { width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 50%; }
 #colours .on { transform: scale(.75); outline: 4px solid var(--ink); outline-offset: 3px; }
@@ -7664,11 +7853,11 @@ canvas { width: 100%; border: 1px solid var(--line); border-radius: 16px; backgr
   <canvas width="1600" height="900"></canvas>
 </main>
 <${'script'}>
-const COLOURS = {Black: '#24221e', Blue: '#35659d', Green: '#4b8559', Yellow: '#e0b03a', Red: '#c04a42', Eraser: '#ffffff'};
-const state = {colour: COLOURS.Black, lines: [], drawing: false}; // a line: {colour, size, points: [[x, y]]}. The last one is the one that is being drawn
+const COLOURS = {Black: "#24221e", Blue: "#35659d", Green: "#4b8559", Yellow: "#e0b03a", Red: "#c04a42", Eraser: "#ffffff"};
+const state = {colour: COLOURS.Black, lines: [], pointer: null}; // a line: {colour, size, points: [[x, y]]}, pointer: the number of the mouse or finger that draws the last one
 
 const $ = selector => document.querySelector(selector);
-const canvas = $('canvas');
+const canvas = $("canvas");
 
 function place(event) { // from the pixels of the screen to those of the canvas
   const box = canvas.getBoundingClientRect();
@@ -7676,26 +7865,27 @@ function place(event) { // from the pixels of the screen to those of the canvas
 }
 
 function begin(event) {
-  state.drawing = true;
-  state.lines.push({colour: state.colour, size: Number($('#size').value), points: [place(event)]});
+  if (event.button) return; // the right button opens a menu
+  state.pointer = event.pointerId;
+  state.lines.push({colour: state.colour, size: Number($("#size").value), points: [place(event)]});
   render();
 }
 
 function move(event) {
-  if (!state.drawing) return;
+  if (event.pointerId !== state.pointer || !event.buttons) return; // another finger, or no button is pressed any more
   state.lines.at(-1).points.push(place(event));
   render();
 }
 
-function end() {
-  state.drawing = false;
+function end(event) {
+  if (event.pointerId === state.pointer) state.pointer = null;
 }
 
 function render() {
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext("2d");
   g.clearRect(0, 0, canvas.width, canvas.height);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
+  g.lineCap = "round";
+  g.lineJoin = "round";
   for (const {colour, size, points} of state.lines) {
     g.strokeStyle = colour;
     g.lineWidth = size;
@@ -7704,31 +7894,31 @@ function render() {
     for (const [x, y] of points) g.lineTo(x, y);
     g.stroke();
   }
-  $('#undo').disabled = !state.lines.length;
-  $('#clear').disabled = !state.lines.length;
-  for (const button of $('#colours').children) button.classList.toggle('on', COLOURS[button.title] === state.colour);
+  $("#undo").disabled = !state.lines.length;
+  $("#clear").disabled = !state.lines.length;
+  for (const button of $("#colours").children) button.classList.toggle("on", COLOURS[button.title] === state.colour);
 }
 
 for (const [name, colour] of Object.entries(COLOURS)) {
-  const button = document.createElement('button');
-  button.type = 'button';
+  const button = document.createElement("button");
+  button.type = "button";
   button.title = name;
   button.style.background = colour;
   button.onclick = () => {
     state.colour = colour;
     render();
   };
-  $('#colours').append(button);
+  $("#colours").append(button);
 }
 canvas.onpointerdown = begin;
 window.onpointermove = move; // on the whole page, so that a line does not end at the rim
 window.onpointerup = end;
 window.onpointercancel = end;
-$('#undo').onclick = () => {
+$("#undo").onclick = () => {
   state.lines.pop();
   render();
 };
-$('#clear').onclick = () => {
+$("#clear").onclick = () => {
   state.lines = [];
   render();
 };
@@ -7736,7 +7926,7 @@ render();
 </${'script'}>
 </body>
 </html>`],
-    ['expenses', /(?:^|[^\p{L}\d])(?:spese|(?:note|nota) spese|budget(?:ing|s)?|bilanci[oi] (?:familiar[ei]|personal[ei]|domestic[oi]|di casa|mensil[ei])|entrate (?:e|ed) (?:le )?uscite|uscite (?:e|ed) (?:le )?entrate|contabilità|finanze (?:personali|familiari|di casa)|expens(?:e|es)|spendings?|gastos?|presupuestos? (?:familiar|personal|mensual)|dépenses?|ausgaben\p{L}*|haushaltsbuch|kassenbuch|despesas?|orçamento (?:familiar|pessoal|mensal|doméstico)|grafic[oi] a (?:barre|colonne)|istogramm[ai]|bar (?:chart|graph)s?|gráficos? de barras|diagrammes? en (?:barres|bâtons)|histogrammes?|dashboards?|cruscotto|balkendiagramm\p{L}*|säulendiagramm\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*|spese (?:di spedizione|legali)|a spese (?:di|del|della|mie|sue))(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['expenses', /(?:^|[^\p{L}\d])(?:spese|(?:note|nota) spese|budget(?:ing|s)?|bilanci[oi] (?:familiar[ei]|personal[ei]|domestic[oi]|di casa|mensil[ei])|entrate (?:e|ed) (?:le )?uscite|uscite (?:e|ed) (?:le )?entrate|contabilità|finanze (?:personali|familiari|di casa)|quanto (?:spendo|spendiamo|ho speso|abbiamo speso)|expens(?:e|es)|spendings?|gastos?|presupuestos? (?:familiar|personal|mensual)|dépenses?|ausgaben\p{L}*|haushaltsbuch|kassenbuch|despesas?|orçamento (?:familiar|pessoal|mensal|doméstico)|grafic[oi] a (?:barre|colonne|torta)|pie charts?|istogramm[ai]|bar (?:chart|graph)s?|gráficos? de barras|diagrammes? en (?:barres|bâtons)|histogrammes?|dashboards?|cruscotto|balkendiagramm\p{L}*|säulendiagramm\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*|spese (?:di spedizione|legali)|a spese (?:di|del|della|mie|sue))(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7761,10 +7951,10 @@ render();
   <ul id="list" class="list"></ul>
 </main>
 <${'script'}>
-const KINDS = ['Food', 'Home', 'Transport', 'Health', 'Leisure', 'Other'];
-const LANG = document.documentElement.lang || 'en'; // it gives the form of dates and money
-const money = new Intl.NumberFormat(LANG, {style: 'currency', currency: 'EUR'});
-const state = {expenses: JSON.parse(localStorage.getItem('expenses') || '[]')}; // an expense: {name, amount, kind, date: '2030-01-31'}
+const KINDS = ["Food", "Home", "Transport", "Health", "Leisure", "Other"];
+const LANG = document.documentElement.lang || "en"; // it gives the form of dates and money
+const money = new Intl.NumberFormat(LANG, {style: "currency", currency: "EUR"});
+const state = {expenses: JSON.parse(localStorage.getItem("expenses") || "[]")}; // an expense: {name, amount, kind, date: '2030-01-31'}
 
 const $ = selector => document.querySelector(selector);
 
@@ -7776,32 +7966,32 @@ function make(tag, about, ...inside) { // about: its properties, inside: texts a
 
 function today() { // toISOString() would be wrong around midnight
   const now = new Date();
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
 }
 
 function change(expenses) { // every change goes through here
   state.expenses = expenses.sort((a, b) => b.date.localeCompare(a.date)); // the last ones first
-  localStorage.setItem('expenses', JSON.stringify(expenses));
+  localStorage.setItem("expenses", JSON.stringify(expenses));
   render();
 }
 
 function add() {
-  const expense = {name: $('#name').value.trim(), amount: Number($('#amount').value), kind: $('#kind').value, date: $('#date').value || today()};
+  const expense = {name: $("#name").value.trim(), amount: Number($("#amount").value), kind: $("#kind").value, date: $("#date").value || today()};
   const valid = expense.name && expense.amount > 0;
-  $('#message').textContent = valid ? '' : 'Write what it was for, and an amount above zero.';
+  $("#message").textContent = valid ? "" : "Write what it was for, and an amount above zero.";
   if (!valid) return;
   change([expense, ...state.expenses]);
-  $('#name').value = '';
-  $('#amount').value = '';
-  $('#name').focus();
+  $("#name").value = "";
+  $("#amount").value = "";
+  $("#name").focus();
 }
 
 function row(expense) {
-  const day = new Date(expense.date + 'T00:00').toLocaleDateString(LANG, {day: 'numeric', month: 'short', year: 'numeric'});
-  return make('li', {},
-    make('div', {}, expense.name, make('small', {}, expense.kind + ', ' + day)),
-    make('b', {}, money.format(expense.amount)),
-    make('button', {type: 'button', onclick: () => change(state.expenses.filter(other => other !== expense))}, 'Delete'));
+  const day = new Date(expense.date + "T00:00").toLocaleDateString(LANG, {day: "numeric", month: "short", year: "numeric"});
+  return make("li", {},
+    make("div", {}, expense.name, make("small", {}, expense.kind + ", " + day)),
+    make("b", {}, money.format(expense.amount)),
+    make("button", {type: "button", onclick: () => change(state.expenses.filter(other => other !== expense))}, "Delete"));
 }
 
 function sum(expenses) {
@@ -7811,26 +8001,26 @@ function sum(expenses) {
 function render() {
   const sums = KINDS.map(kind => ({kind, value: sum(state.expenses.filter(expense => expense.kind === kind))}))
     .filter(({value}) => value > 0).sort((a, b) => b.value - a.value);
-  $('#total').textContent = money.format(sum(state.expenses));
-  $('#bars').replaceChildren(...sums.map(({kind, value}) => make('div', {},
-    make('span', {}, kind),
-    make('i', {style: '--v: ' + value / sums[0].value}), // the first bar is the longest one
-    make('b', {}, money.format(value)))));
-  $('#list').replaceChildren(...state.expenses.map(row));
-  if (!state.expenses.length) $('#list').append(make('li', {className: 'dim'}, 'No expenses yet.'));
+  $("#total").textContent = money.format(sum(state.expenses));
+  $("#bars").replaceChildren(...sums.map(({kind, value}) => make("div", {},
+    make("span", {}, kind),
+    make("i", {style: "--v: " + value / sums[0].value}), // the first bar is the longest one
+    make("b", {}, money.format(value)))));
+  $("#list").replaceChildren(...state.expenses.map(row));
+  if (!state.expenses.length) $("#list").append(make("li", {className: "dim"}, "No expenses yet."));
 }
 
-$('#kind').append(...KINDS.map(kind => new Option(kind)));
-$('#date').value = today();
-$('#add').onclick = add;
-for (const input of document.querySelectorAll('input')) input.onkeydown = event => {
-  if (event.key === 'Enter') add();
+$("#kind").append(...KINDS.map(kind => new Option(kind)));
+$("#date").value = today();
+$("#add").onclick = add;
+for (const input of document.querySelectorAll("input")) input.onkeydown = event => {
+  if (event.key === "Enter") add();
 };
 render();
 </${'script'}>
 </body>
 </html>`],
-    ['calendar', /(?:^|[^\p{L}\d])(?:calendari[oe]?|agend[ae]|appuntament[oi]|planner|scadenzari[oi]|calendars?|appointments?|date ?-?pickers?|calendarios?|calendriers?|rendez-vous|kalender\p{L}*|termin(?:planer|kalender|verwaltung)|termine (?:verwalten|planen|eintragen)|calendários?|compromissos)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:avvento|advent\p{L}*|avent|adviento|agenda (?:telefonica|2030|digitale|politica|de contatos|de contactos)|agenda des contacts|siti? (?:di|per) (?:appuntamenti|incontri))(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['calendar', /(?:^|[^\p{L}\d])(?:calendari[oe]?|agend[ae]|appuntament[oi]|planner|scadenzari[oi]|(?:gestione|gestire|elenco|lista) (?:(?:di|delle|le|mie) )*scadenze|(?:i|dei) compleanni|orari[o]? (?:scolastic[oi]|delle lezioni|settimanal[ei])|turni (?:di lavoro|settimanali|del personale)|calendars?|appointments?|date ?-?pickers?|calendarios?|calendriers?|rendez-vous|kalender\p{L}*|termin(?:planer|kalender|verwaltung)|termine (?:verwalten|planen|eintragen)|calendários?|compromissos)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:avvento|advent\p{L}*|avent|adviento|agenda (?:telefonica|2030|digitale|politica|de contatos|de contactos)|agenda des contacts|siti? (?:di|per) (?:appuntamenti|incontri))(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7862,8 +8052,8 @@ h1::first-letter, h2::first-letter { text-transform: uppercase; }
 </main>
 <${'script'}>
 const FIRST = 1; // the week begins on Monday. 0: on Sunday
-const LANG = document.documentElement.lang || 'en'; // it gives the names of days and months
-const state = {month: null, day: '', dates: JSON.parse(localStorage.getItem('dates') || '{}')}; // month: its first day, day: the chosen one, dates: {'2030-01-31': ['Dentist']}
+const LANG = document.documentElement.lang || "en"; // it gives the names of days and months
+const state = {month: null, day: "", dates: JSON.parse(localStorage.getItem("dates") || "{}")}; // month: its first day, day: the chosen one, dates: {'2030-01-31': ['Dentist']}
 
 const $ = selector => document.querySelector(selector);
 
@@ -7874,7 +8064,7 @@ function make(tag, about, ...inside) { // about: its properties, inside: texts a
 }
 
 function key(date) { // such as 2030-01-31. toISOString() would be wrong around midnight
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, "0")).join("-");
 }
 
 function show(date) {
@@ -7891,23 +8081,23 @@ function move(months) {
 function change(list) { // the new list of the chosen day
   if (list.length) state.dates[state.day] = list;
   else delete state.dates[state.day];
-  localStorage.setItem('dates', JSON.stringify(state.dates));
+  localStorage.setItem("dates", JSON.stringify(state.dates));
   render();
 }
 
 function add() {
-  const text = $('#text').value.trim();
+  const text = $("#text").value.trim();
   if (text) change([...(state.dates[state.day] || []), text]);
-  $('#text').value = '';
-  $('#text').focus();
+  $("#text").value = "";
+  $("#text").focus();
 }
 
 function dayButton(number) {
   const date = new Date(state.month.getFullYear(), state.month.getMonth(), number);
-  const button = make('button', {type: 'button', onclick: () => show(date)}, number);
-  button.classList.toggle('on', key(date) === state.day);
-  button.classList.toggle('today', key(date) === key(new Date()));
-  button.classList.toggle('busy', key(date) in state.dates);
+  const button = make("button", {type: "button", onclick: () => show(date)}, number);
+  button.classList.toggle("on", key(date) === state.day);
+  button.classList.toggle("today", key(date) === key(new Date()));
+  button.classList.toggle("busy", key(date) in state.dates);
   return button;
 }
 
@@ -7916,33 +8106,33 @@ function render() {
   const free = (state.month.getDay() - FIRST + 7) % 7; // places before the first day
   const cells = [];
   for (let i = 0; i < 7; i++) { // the names of the days. 1 January 2024 was a Monday
-    const name = new Date(2024, 0, FIRST + i).toLocaleDateString(LANG, {weekday: 'short'});
-    cells.push(make('small', {className: 'center'}, name));
+    const name = new Date(2024, 0, FIRST + i).toLocaleDateString(LANG, {weekday: "short"});
+    cells.push(make("small", {className: "center"}, name));
   }
-  for (let i = 0; i < free; i++) cells.push(make('span'));
+  for (let i = 0; i < free; i++) cells.push(make("span"));
   for (let i = 1; i <= days; i++) cells.push(dayButton(i));
-  $('#days').replaceChildren(...cells);
-  $('#title').textContent = state.month.toLocaleDateString(LANG, {month: 'long', year: 'numeric'});
-  $('#day').textContent = new Date(state.day + 'T00:00').toLocaleDateString(LANG, {weekday: 'long', day: 'numeric', month: 'long'});
+  $("#days").replaceChildren(...cells);
+  $("#title").textContent = state.month.toLocaleDateString(LANG, {month: "long", year: "numeric"});
+  $("#day").textContent = new Date(state.day + "T00:00").toLocaleDateString(LANG, {weekday: "long", day: "numeric", month: "long"});
   const list = state.dates[state.day] || [];
-  $('#list').replaceChildren(...list.map((text, i) => make('li', {},
-    make('span', {}, text),
-    make('button', {type: 'button', onclick: () => change(list.filter((_, k) => k !== i))}, 'Delete'))));
-  if (!list.length) $('#list').append(make('li', {className: 'dim'}, 'Nothing on this day.'));
+  $("#list").replaceChildren(...list.map((text, i) => make("li", {},
+    make("span", {}, text),
+    make("button", {type: "button", onclick: () => change(list.filter((_, k) => k !== i))}, "Delete"))));
+  if (!list.length) $("#list").append(make("li", {className: "dim"}, "Nothing on this day."));
 }
 
-$('#back').onclick = () => move(-1);
-$('#next').onclick = () => move(1);
-$('#now').onclick = () => show(new Date());
-$('#add').onclick = add;
-$('#text').onkeydown = event => {
-  if (event.key === 'Enter') add();
+$("#back").onclick = () => move(-1);
+$("#next").onclick = () => move(1);
+$("#now").onclick = () => show(new Date());
+$("#add").onclick = add;
+$("#text").onkeydown = event => {
+  if (event.key === "Enter") add();
 };
 show(new Date());
 </${'script'}>
 </body>
 </html>`],
-    ['notes', /(?:^|[^\p{L}\d])(?:blocc(?:o|hi)[- ]?(?:note|appunti|notes)|(?:app|applicazione|programma|pagina|quaderno|gestore|gestione|gestire|raccolta|raccogliere|prendere|prenda|scrivere|scriva|salvare|salvi|salva|creare|segnare|annotare|organizzare|archivio) (?:(?:di|per|le|delle|degli|gli|dei|i|mie|miei|prendere|scrivere|salvare|gestire) )*(?:note|appunti)|post-?it|note ?pads?|not(?:e|es)[- ](?:app|taking|taker|tool|page|manager|board|keeper)|(?:sticky|quick|take|taking|my|simple|save|saves|saving|write|personal) notes|note ?book app|(?:il mio|un|mio|app|pagina|applicazione|tenere un) diario|diario (?:personale|segreto|digitale|giornaliero)|journal(?:ing)? app|bloc(?:o)? de notas|(?:aplicación|página|app) (?:de|para) (?:(?:tomar|escribir|guardar) )?notas|tomar notas|bloc-notes|prise de notes|prendre des notes|notizblock|notizbuch|notizen|notiz(?:-| )?app|aplicativo de notas|editor di testo|text ?editor|editor de textos?|éditeur de texte)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:musical[ei]|music(?:a|al)?|suon\p{L}*|pianoforte|chitarra|spartit[oi]|piano|guitar|piè di pagina|spese|legali|list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['notes', /(?:^|[^\p{L}\d])(?:blocc(?:o|hi)[- ]?(?:note|appunti|notes)|(?:app|applicazione|programma|pagina|quaderno|gestore|gestione|gestire|raccolta|raccogliere|prendere|prenda|scrivere|scriva|salvare|salvi|salva|creare|segnare|annotare|organizzare|archivio) (?:(?:di|per|le|delle|degli|gli|dei|i|mie|miei|prendere|scrivere|salvare|gestire) )*(?:note|appunti)|post-?it|(?:i|dei|con|di) post it|post it (?:digital[ei]|colorat[ei]|virtual[ei])|taccuin[oi]|quadern[oi] (?:digital[ei]|virtual[ei])|(?:annotar|segnar|scriver)(?:e|mi|ci) (?:(?:le|i|gli|delle|dei|mie|miei) )*(?:idee|pensieri|note|appunti)|block?[- ]?notes?|cont(?:a|are|ator[ei]) (?:(?:le|i|di|delle|dei) )*(?:parole|caratteri|battute)|(?:word|character) count(?:er)?|note ?pads?|not(?:e|es)[- ](?:app|taking|taker|tool|page|manager|board|keeper)|(?:sticky|quick|take|taking|my|simple|save|saves|saving|write|personal) notes|note ?book app|(?:il mio|un|mio|app|pagina|applicazione|tenere un) diario|diario (?:personale|segreto|digitale|giornaliero)|journal(?:ing)? app|bloc(?:o)? de notas|(?:aplicación|página|app) (?:de|para) (?:(?:tomar|escribir|guardar) )?notas|tomar notas|bloc-notes|prise de notes|prendre des notes|notizblock|notizbuch|notizen|notiz(?:-| )?app|aplicativo de notas|editor di testo|text ?editor|editor de textos?|éditeur de texte)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:musical[ei]|music(?:a|al)?|suon\p{L}*|pianoforte|chitarra|spartit[oi]|piano|guitar|piè di pagina|spese|legali|list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7960,7 +8150,7 @@ show(new Date());
   <ul id="list" class="list"></ul>
 </main>
 <${'script'}>
-const state = {notes: JSON.parse(localStorage.getItem('notes') || '[]'), shown: null}; // a note: {text, changed}, shown: the one in the editor
+const state = {notes: JSON.parse(localStorage.getItem("notes") || "[]"), shown: null}; // a note: {text, changed}, shown: the one in the editor
 
 const $ = selector => document.querySelector(selector);
 
@@ -7972,13 +8162,13 @@ function make(tag, about, ...inside) { // about: its properties, inside: texts a
 
 function show(note) { // null: an empty editor for a new one
   state.shown = note;
-  $('#editor').value = note ? note.text : '';
-  $('#editor').focus();
+  $("#editor").value = note ? note.text : "";
+  $("#editor").focus();
   render();
 }
 
 function write() { // after every letter. The note that was changed last comes first, and an empty one is none
-  const text = $('#editor').value;
+  const text = $("#editor").value;
   const others = state.notes.filter(note => note !== state.shown);
   state.shown = text.trim() ? {text, changed: Date.now()} : null;
   save(state.shown ? [state.shown, ...others] : others);
@@ -7991,34 +8181,37 @@ function remove(note) {
 
 function save(notes) {
   state.notes = notes;
-  localStorage.setItem('notes', JSON.stringify(notes));
+  localStorage.setItem("notes", JSON.stringify(notes));
   render();
 }
 
 function row(note) {
-  const title = note.text.trim().split('\\n')[0].slice(0, 80);
-  const day = new Date(note.changed).toLocaleDateString(document.documentElement.lang || 'en', {day: 'numeric', month: 'short'});
-  return make('li', {className: note === state.shown ? 'on' : ''},
-    make('button', {type: 'button', className: 'link', onclick: () => show(note)}, title),
-    make('small', {}, day),
-    make('button', {type: 'button', onclick: () => remove(note)}, 'Delete'));
+  const title = note.text.trim().split("\\n")[0].slice(0, 80);
+  const day = new Date(note.changed).toLocaleDateString(document.documentElement.lang || "en", {day: "numeric", month: "short"});
+  return make("li", {className: note === state.shown ? "on" : ""},
+    make("button", {type: "button", className: "link", onclick: () => show(note)}, title),
+    make("small", {}, day),
+    make("button", {type: "button", onclick: () => remove(note)}, "Delete"));
 }
 
 function render() { // only the list: the editor would lose its cursor
-  const wanted = $('#search').value.trim().toLowerCase();
+  const wanted = $("#search").value.trim().toLowerCase();
   const found = state.notes.filter(note => note.text.toLowerCase().includes(wanted));
-  $('#list').replaceChildren(...found.map(row));
-  if (!found.length) $('#list').append(make('li', {className: 'dim'}, wanted ? 'Nothing found.' : 'No notes yet.'));
+  $("#list").replaceChildren(...found.map(row));
+  if (!found.length) $("#list").append(make("li", {className: "dim"}, wanted ? "Nothing found." : "No notes yet."));
 }
 
-$('#new').onclick = () => show(null);
-$('#editor').oninput = write;
-$('#search').oninput = render;
+$("#new").onclick = () => {
+  $("#search").value = ""; // or the new note could be missing in the list
+  show(null);
+};
+$("#editor").oninput = write;
+$("#search").oninput = render;
 render();
 </${'script'}>
 </body>
 </html>`],
-    ['todo', /(?:^|[^\p{L}\d])(?:(?:cose|cosa|roba) da fare|to-?dos?(?:[- ]?lists?)?|to do(?: |-)?(?:lists?|app)|things to do(?! (?:in|at|near|around) (?!html|the browser)\p{L}+)|list[ae] (?:(?:di|delle|dei|degli|con|le|gli|i) )*(?:attivit[àa]|compiti|impegni|task|faccende|cose|obiettivi)|(?:gestione|gestire|gestore|elenco|organizzare|organizzazione|segnare|spuntare|tracciare) (?:(?:di|delle|dei|degli|le|i|gli|mie|miei) )*(?:attivit[àa]|compiti|impegni|task|faccende|abitudini)|promemoria|check ?-?lists?|list[ae] di controllo|task ?(?:lists?|managers?|trackers?|boards?|apps?)|tasks|kanban|reminders?|(?:habit|goal) trackers?|abitudini|list(?:a|as) de (?:(?:las|mis) )?(?:tareas|pendientes|cosas)|tareas|listes? (?:de|des) (?:tâches|choses)|tâches|aufgaben(?:liste|planer|verwaltung|listen)?|to-do-liste|erledigungsliste|listas? de (?:tarefas|afazeres)|tarefas|lembretes)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*|(?:cose|cosa) da (?:fare|vedere) (?:a|ad|in|durante) (?!html|casa|ufficio|giornata|un|una|javascript|css|settimana)\p{L}+|compiti di \p{L}+)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['todo', /(?:^|[^\p{L}\d])(?:(?:cose|cosa|roba) da fare|to-?dos?(?:[- ]?lists?)?|to do(?: |-)?(?:lists?|app)|things to do(?! (?:in|at|near|around) (?!html|the browser)\p{L}+)|list[ae] (?:(?:di|delle|dei|degli|con|le|gli|i) )*(?:attivit[àa]|compiti|impegni|task|faccende|cose|obiettivi)|(?:gestione|gestire|gestore|elenco|organizzare|organizzazione|segnare|spuntare|tracciare) (?:(?:di|delle|dei|degli|le|i|gli|mie|miei) )*(?:attivit[àa]|compiti|impegni|task|faccende|abitudini)|promemoria|organizzare (?:la |le |mia )*(?:giornat[ae]|settiman[ae])|check ?-?lists?|list[ae] di controllo|task ?(?:lists?|managers?|trackers?|boards?|apps?)|tasks|kanban|reminders?|(?:habit|goal) trackers?|abitudini|list(?:a|as) de (?:(?:las|mis) )?(?:tareas|pendientes|cosas)|tareas|listes? (?:de|des) (?:tâches|choses)|tâches|aufgaben(?:liste|planer|verwaltung|listen)?|to-do-liste|erledigungsliste|listas? de (?:tarefas|afazeres)|tarefas|lembretes)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*|(?:cose|cosa) da (?:fare|vedere) (?:a|ad|in|durante) (?!html|casa|ufficio|giornata|un|javascript|css|settimana|base|ordine|modo|cui|pagina|lavoro|scuola|gruppo|famiglia)\p{L}+|compiti di (?!casa|scuola|oggi|domani|gruppo|lavoro)\p{L}+)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8044,7 +8237,7 @@ render();
   </div>
 </main>
 <${'script'}>
-const state = {show: 'all', tasks: JSON.parse(localStorage.getItem('tasks') || '[]')}; // a task: {text, done}
+const state = {show: "all", tasks: JSON.parse(localStorage.getItem("tasks") || "[]")}; // a task: {text, done}
 
 const $ = selector => document.querySelector(selector);
 
@@ -8056,41 +8249,44 @@ function make(tag, about, ...inside) { // about: its properties, inside: texts a
 
 function change(tasks) { // every change of the tasks goes through here
   state.tasks = tasks;
-  localStorage.setItem('tasks', JSON.stringify(tasks));
+  localStorage.setItem("tasks", JSON.stringify(tasks));
   render();
 }
 
 function add() {
-  const text = $('#text').value.trim();
-  if (text) change([...state.tasks, {text, done: false}]);
-  $('#text').value = '';
-  $('#text').focus();
+  const text = $("#text").value.trim();
+  if (text) {
+    if (state.show === "done") state.show = "all"; // or the new task could not be seen
+    change([...state.tasks, {text, done: false}]);
+  }
+  $("#text").value = "";
+  $("#text").focus();
 }
 
 function row(task) {
   const toggle = () => change(state.tasks.map(other => other === task ? {...task, done: !task.done} : other));
   const remove = () => change(state.tasks.filter(other => other !== task));
-  return make('li', {className: task.done ? 'done' : ''},
-    make('label', {}, make('input', {type: 'checkbox', checked: task.done, onchange: toggle}), task.text),
-    make('button', {type: 'button', onclick: remove}, 'Delete'));
+  return make("li", {className: task.done ? "done" : ""},
+    make("label", {}, make("input", {type: "checkbox", checked: task.done, onchange: toggle}), task.text),
+    make("button", {type: "button", onclick: remove}, "Delete"));
 }
 
 function render() {
   const done = state.tasks.filter(task => task.done).length;
-  const shown = state.tasks.filter(task => state.show === 'all' || task.done === (state.show === 'done'));
-  $('#list').replaceChildren(...shown.map(row));
-  if (!shown.length) $('#list').append(make('li', {className: 'dim'}, 'Nothing here.'));
-  $('#count').textContent = state.tasks.length - done + ' to do, ' + done + ' done';
-  $('#clear').disabled = !done;
-  for (const tab of document.querySelectorAll('.tabs button')) tab.classList.toggle('on', tab.dataset.show === state.show);
+  const shown = state.tasks.filter(task => state.show === "all" || task.done === (state.show === "done"));
+  $("#list").replaceChildren(...shown.map(row));
+  if (!shown.length) $("#list").append(make("li", {className: "dim"}, "Nothing here."));
+  $("#count").textContent = state.tasks.length - done + " to do, " + done + " done";
+  $("#clear").disabled = !done;
+  for (const tab of document.querySelectorAll(".tabs button")) tab.classList.toggle("on", tab.dataset.show === state.show);
 }
 
-$('#add').onclick = add;
-$('#text').onkeydown = event => {
-  if (event.key === 'Enter') add();
+$("#add").onclick = add;
+$("#text").onkeydown = event => {
+  if (event.key === "Enter") add();
 };
-$('#clear').onclick = () => change(state.tasks.filter(task => !task.done));
-for (const tab of document.querySelectorAll('.tabs button')) tab.onclick = () => {
+$("#clear").onclick = () => change(state.tasks.filter(task => !task.done));
+for (const tab of document.querySelectorAll(".tabs button")) tab.onclick = () => {
   state.show = tab.dataset.show;
   render();
 };
@@ -8098,7 +8294,7 @@ render();
 </${'script'}>
 </body>
 </html>`],
-    ['loan', /(?:^|[^\p{L}\d])(?:mutu[oi]|prestit[oi]|ammortament[oi]|rat[ae] (?:mensil[ei]|del|dei|di)|interess[ei] (?:compost[oi]|semplic[ei]|bancari)|indice di massa corporea|bmi|imc|mancia|dividere (?:il |un )?conto|calcolator[ei] (?:(?:di|del|della|dello|per|dei|delle|degli|il|la|lo|i|gli|le|calcolare) |(?:dell|l)['’] ?)+\p{L}+|calcolat(?:ric|or)[ei] (?:(?:di|del|della|dello|per|dei|delle|degli|il|la|lo|i|gli|le|calcolare) |(?:dell|l)['’] ?)*(?:iva|percentual[ei]|scont[oi]|interess[ei]|età|bmi|tass[ae]|imposte|costi|prezz[oi]|margin[ei]|risparmi\w*|investiment[oi]|fabbisogno|calori[ae]|consum[oi]|medi[ae]|età|stipendi\w*|bollett[ae]|tfr|ferie|ore|date|giorni|carburante|benzina|area|aree|volum[ei]|mance|rate)|calcol(?:a|o|are|i|ano|ando|armi)(?! mentale| (?:(?:il|la|i|le|the|el|o|automaticamente|automatically) )*(?:total|somm|punteggi|subtotal|sum|score|punti|soma|suma|score))|(?:loan|mortgage|tip|bmi|percentage|interest|tax|vat|discount|age|calorie|salary|savings?|investment|grade|gpa|margin|profit|fuel|date|paint|retirement|repayment|payment) calculators?|loans?|mortgages?|compound interest|calculat(?:e|es|ing)(?! mentale| (?:(?:il|la|i|le|the|el|o|automaticamente|automatically) )*(?:total|somm|punteggi|subtotal|sum|score|punti|soma|suma|score))|(?:split|splitting) (?:the |a )?bill|bill splitter|préstamos?|hipoteca\p{L}*|propina|interés compuesto|calculadora (?:de|del|para) (?!bolsillo|escritorio|mesa|bolso|mão|html|javascript|niños|crianças)\p{L}+|calcul(?:ar|a|e|er|ez)(?! mentale| (?:(?:il|la|i|le|the|el|o|automaticamente|automatically) )*(?:total|somm|punteggi|subtotal|sum|score|punti|soma|suma|score))|emprunts?|prêts? (?:immobilier|bancaire|personnel)s?|pourboire|intérêts composés|calculat(?:rice|eur) (?:de|du|des|d['’]) ?(?!poche|bureau|base)\p{L}+|(?!taschen|um|einheiten|währungs|maß)\p{L}{2,}-?rechner|(?:kredit|darlehen|zins|zinses|trinkgeld|tilgungs?|hypothek)\p{L}*|berechn\p{L}*|ausrechn\p{L}*|empréstimos?|financiamentos?|gorjeta|juros compostos)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*|fogli[oa]? di calcolo|libr[oi]|bibliotec\p{L}*|library|books?|livres?|livros?|bücher)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['loan', /(?:^|[^\p{L}\d])(?:mutu[oi]|prestit[oi]|ammortament[oi]|rat[ae] (?:mensil[ei]|del|dei|di)|interess[ei] (?:compost[oi]|semplic[ei]|bancari)|indice di massa corporea|bmi|imc|mancia|dividere (?:il |un )?conto|calcolator[ei] (?:(?:di|del|della|dello|per|dei|delle|degli|il|la|lo|i|gli|le|calcolare) |(?:dell|l)['’] ?)+\p{L}+|calcolat(?:ric|or)[ei] (?:(?:di|del|della|dello|per|dei|delle|degli|il|la|lo|i|gli|le|calcolare) |(?:dell|l)['’] ?)*(?:iva|percentual[ei]|scont[oi]|interess[ei]|età|bmi|tass[ae]|imposte|costi|prezz[oi]|margin[ei]|risparmi\w*|investiment[oi]|fabbisogno|calori[ae]|consum[oi]|medi[ae]|età|stipendi\w*|bollett[ae]|tfr|ferie|ore|date|giorni|carburante|benzina|area|aree|volum[ei]|mance|rate)|calcol(?:a|o|are|ano|ando|armi)(?! mentale| (?:(?:il|la|i|le|the|el|o|automaticamente|automatically) )*(?:total|somm|punteggi|subtotal|sum|score|punti|soma|suma|score))|che calcoli(?! mentale| (?:(?:il|la|i|le|the|el|o|automaticamente|automatically) )*(?:total|somm|punteggi|subtotal|sum|score|punti|soma|suma|score))|scorpor\w+|(?:loan|mortgage|tip|bmi|percentage|interest|tax|vat|discount|age|calorie|salary|savings?|investment|grade|gpa|margin|profit|fuel|date|paint|retirement|repayment|payment) calculators?|loans?|mortgages?|compound interest|calculat(?:e|es|ing)(?! mentale| (?:(?:il|la|i|le|the|el|o|automaticamente|automatically) )*(?:total|somm|punteggi|subtotal|sum|score|punti|soma|suma|score))|(?:split|splitting) (?:the |a )?bill|bill splitter|préstamos?|hipoteca\p{L}*|propina|interés compuesto|calculadora (?:de|del|para) (?!bolsillo|escritorio|mesa|bolso|mão|html|javascript|niños|crianças)\p{L}+|calcul(?:ar|a|e|er|ez)(?! mentale| (?:(?:il|la|i|le|the|el|o|automaticamente|automatically) )*(?:total|somm|punteggi|subtotal|sum|score|punti|soma|suma|score))|emprunts?|prêts? (?:immobilier|bancaire|personnel)s?|pourboire|intérêts composés|calculat(?:rice|eur) (?:de|du|des|d['’]) ?(?!poche|bureau|base)\p{L}+|(?!taschen|um|einheiten|währungs|maß)\p{L}{2,}-?rechner|(?:kredit|darlehen|zins|zinses|trinkgeld|tilgungs?|hypothek)\p{L}*|berechn\p{L}*|ausrechn\p{L}*|empréstimos?|financiamentos?|gorjeta|juros compostos)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*|fogli[oa]? di calcolo|libr[oi]|bibliotec\p{L}*|library|books?|livres?|livros?|bücher)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8127,7 +8323,7 @@ render();
   </section>
 </main>
 <${'script'}>
-const money = new Intl.NumberFormat(document.documentElement.lang || 'en', {style: 'currency', currency: 'EUR'});
+const money = new Intl.NumberFormat(document.documentElement.lang || "en", {style: "currency", currency: "EUR"});
 
 const $ = selector => document.querySelector(selector);
 
@@ -8154,25 +8350,25 @@ function plan(amount, rate, months) { // a line for every year
 }
 
 function render() {
-  const [amount, percent, years] = ['#amount', '#percent', '#years'].map(selector => Number($(selector).value));
+  const [amount, percent, years] = ["#amount", "#percent", "#years"].map(selector => Number($(selector).value));
   const months = Math.round(years * 12);
   const rate = percent / 100 / 12;
   const valid = amount > 0 && percent >= 0 && months > 0 && months <= 600;
-  $('#message').textContent = valid ? '' : 'Write an amount above zero, the interest and up to 50 years.';
-  $('#result').hidden = !valid;
+  $("#message").textContent = valid ? "" : "Write an amount above zero, the interest and up to 50 years.";
+  $("#result").hidden = !valid;
   if (!valid) return;
   const payment = amount / worth(months, rate);
-  $('#payment').textContent = money.format(payment);
-  $('#summary').textContent = \`\${money.format(payment * months)} in all, \${money.format(payment * months - amount)} of it interest\`;
-  $('#plan').replaceChildren(...plan(amount, rate, months).map(row => make('tr', {}, ...row.map(text => make('td', {}, text)))));
+  $("#payment").textContent = money.format(payment);
+  $("#summary").textContent = \`\${money.format(payment * months)} in all, \${money.format(payment * months - amount)} of it interest\`;
+  $("#plan").replaceChildren(...plan(amount, rate, months).map(row => make("tr", {}, ...row.map(text => make("td", {}, text)))));
 }
 
-for (const input of document.querySelectorAll('input')) input.oninput = render;
+for (const input of document.querySelectorAll("input")) input.oninput = render;
 render();
 </${'script'}>
 </body>
 </html>`],
-    ['calculator', /(?:^|[^\p{L}\d])(?:calcolatric[ei]|calcolator[ei]|calculators?|calculadoras?|calculatrices?|calculettes?|taschenrechner\p{L}*|rechner)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*)(?![\p{L}\d])/iu, `<!DOCTYPE html>
+    ['calculator', /(?:^|[^\p{L}\d])(?:calcolatric[ei]|calcolator[ei]|(?:fare|svolgere|eseguire) (?:(?:i|dei|semplici) )*calcoli|calculators?|calculadoras?|calculatrices?|calculettes?|taschenrechner\p{L}*|rechner)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:list[ae] (?:della|per la|di) spesa|list[ae] (?:degli |di |dei )?acquisti|(?:cose|cosa|prodotti) da comprare|things to buy|shopping lists?|grocer\w*|lista de (?:la )?compras?|listes? de courses|einkaufs(?:liste|zettel)\p{L}*)(?![\p{L}\d])/iu, `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8187,9 +8383,9 @@ render();
   <div id="keys" class="grid" style="--n: 4"></div>
 </main>
 <${'script'}>
-const KEYS = ['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '-', '1', '2', '3', '+', '0', '.', '⌫', '='];
-const TYPED = {'*': '×', '/': '÷', ',': '.', Enter: '=', Escape: 'C', Backspace: '⌫'}; // keys of the keyboard with another name
-const state = {text: '', note: '', solved: false}; // solved: the text is a result, so the next digit begins a new one
+const KEYS = ["C", "(", ")", "÷", "7", "8", "9", "×", "4", "5", "6", "-", "1", "2", "3", "+", "0", ".", "⌫", "="];
+const TYPED = {"*": "×", x: "×", "/": "÷", ":": "÷", ",": ".", Enter: "=", Escape: "C", Backspace: "⌫"}; // keys of the keyboard with another name
+const state = {text: "", note: "", solved: false}; // solved: the text is a result, so the next digit begins a new one
 
 const $ = selector => document.querySelector(selector);
 
@@ -8198,35 +8394,35 @@ function calculate(text) {
   let at = 0;
   function sum() {
     let value = product();
-    while (text[at] === '+' || text[at] === '-') {
+    while (text[at] === "+" || text[at] === "-") {
       const sign = text[at++];
       const next = product();
-      value = sign === '+' ? value + next : value - next;
+      value = sign === "+" ? value + next : value - next;
     }
     return value;
   }
   function product() {
     let value = factor();
-    while (text[at] === '×' || text[at] === '÷') {
+    while (text[at] === "×" || text[at] === "÷") {
       const sign = text[at++];
       const next = factor();
-      value = sign === '×' ? value * next : value / next;
+      value = sign === "×" ? value * next : value / next;
     }
     return value;
   }
   function factor() { // a number, a sum in brackets, or a minus before one of them
-    if (text[at] === '-') {
+    if (text[at] === "-") {
       at++;
       return -factor();
     }
-    if (text[at] === '(') {
+    if (text[at] === "(") {
       at++;
       const value = sum();
-      return text[at++] === ')' ? value : NaN;
+      return text[at++] === ")" ? value : NaN;
     }
     const start = at;
-    while ('0123456789.'.includes(text[at])) at++;
-    return at > start ? Number(text.slice(start, at)) : NaN;
+    while ("0123456789.,".includes(text[at])) at++;
+    return at > start ? Number(text.slice(start, at).replace(",", ".")) : NaN;
   }
   const value = sum();
   return at === text.length ? value : NaN;
@@ -8235,35 +8431,36 @@ function calculate(text) {
 function solve() {
   const value = calculate(state.text);
   if (Number.isFinite(value)) {
-    state.note = state.text + ' =';
-    state.text = (value || 0).toLocaleString('en', {maximumSignificantDigits: 12, useGrouping: false}); // so 0.1+0.2 is 0.3
+    state.note = state.text + " =";
+    const rounded = Number(value.toFixed(10)) || 0; // so 0.1+0.2-0.3 is 0, and not a tiny number
+    state.text = rounded.toLocaleString("en", {maximumSignificantDigits: 14, useGrouping: false});
     state.solved = true;
-  } else state.note = 'This cannot be calculated.';
+  } else state.note = "This cannot be calculated.";
 }
 
 function press(key) {
-  if (state.solved && '0123456789.('.includes(key)) state.text = '';
+  if (state.solved && "0123456789.(".includes(key)) state.text = "";
   state.solved = false;
-  state.note = '';
-  if (key === 'C') state.text = '';
-  else if (key === '⌫') state.text = state.text.slice(0, -1);
-  else if (key !== '=') state.text += key;
+  state.note = "";
+  if (key === "C") state.text = "";
+  else if (key === "⌫") state.text = state.text.slice(0, -1);
+  else if (key !== "=") state.text += key;
   else if (state.text) solve();
   render();
 }
 
 function render() {
-  $('#display').textContent = state.text || '0';
-  $('#note').textContent = state.note || 'The keyboard works, too.';
+  $("#display").textContent = state.text || "0";
+  $("#note").textContent = state.note || "The keyboard works, too.";
 }
 
 for (const key of KEYS) {
-  const button = document.createElement('button');
-  button.type = 'button';
+  const button = document.createElement("button");
+  button.type = "button";
   button.textContent = key;
-  button.className = '÷×-+='.includes(key) ? 'on' : '';
+  button.className = "÷×-+=".includes(key) ? "on" : "";
   button.onclick = () => press(key);
-  $('#keys').append(button);
+  $("#keys").append(button);
 }
 document.onkeydown = event => {
   const key = TYPED[event.key] || event.key;
@@ -8299,9 +8496,9 @@ render();
   </div>
 </main>
 <${'script'}>
-const LANG = document.documentElement.lang || 'en'; // it gives the form of numbers and money
-const money = new Intl.NumberFormat(LANG, {style: 'currency', currency: 'EUR'});
-const state = {items: JSON.parse(localStorage.getItem('shopping') || '[]')}; // an item: {name, amount, price, done}
+const LANG = document.documentElement.lang || "en"; // it gives the form of numbers and money
+const money = new Intl.NumberFormat(LANG, {style: "currency", currency: "EUR"});
+const state = {items: JSON.parse(localStorage.getItem("shopping") || "[]")}; // an item: {name, amount, price, done}
 
 const $ = selector => document.querySelector(selector);
 
@@ -8313,45 +8510,45 @@ function make(tag, about, ...inside) { // about: its properties, inside: texts a
 
 function change(items) { // every change goes through here
   state.items = items;
-  localStorage.setItem('shopping', JSON.stringify(items));
+  localStorage.setItem("shopping", JSON.stringify(items));
   render();
 }
 
 function add() {
-  const item = {name: $('#name').value.trim(), amount: Number($('#amount').value), price: Number($('#price').value), done: false};
+  const item = {name: $("#name").value.trim(), amount: Number($("#amount").value), price: Number($("#price").value), done: false};
   const valid = item.name && item.amount > 0 && item.price >= 0;
-  $('#message').textContent = valid ? '' : 'Write what to buy, and an amount above zero.';
+  $("#message").textContent = valid ? "" : "Write what to buy, and an amount above zero.";
   if (!valid) return;
   change([...state.items, item]);
-  $('#name').value = '';
-  $('#amount').value = 1;
-  $('#price').value = '';
-  $('#name').focus();
+  $("#name").value = "";
+  $("#amount").value = 1;
+  $("#price").value = "";
+  $("#name").focus();
 }
 
 function row(item) {
   const toggle = () => change(state.items.map(other => other === item ? {...item, done: !item.done} : other));
   const remove = () => change(state.items.filter(other => other !== item));
-  return make('li', {className: item.done ? 'done' : ''},
-    make('label', {},
-      make('input', {type: 'checkbox', checked: item.done, onchange: toggle}),
-      make('div', {}, item.name, make('small', {}, item.amount.toLocaleString(LANG) + ' × ' + money.format(item.price)))),
-    make('b', {}, money.format(item.amount * item.price)),
-    make('button', {type: 'button', onclick: remove}, 'Delete'));
+  return make("li", {className: item.done ? "done" : ""},
+    make("label", {},
+      make("input", {type: "checkbox", checked: item.done, onchange: toggle}),
+      make("div", {}, item.name, make("small", {}, item.amount.toLocaleString(LANG) + " × " + money.format(item.price)))),
+    make("b", {}, money.format(item.amount * item.price)),
+    make("button", {type: "button", onclick: remove}, "Delete"));
 }
 
 function render() {
   const open = state.items.filter(item => !item.done).length;
   const sum = state.items.reduce((all, item) => all + item.amount * item.price, 0);
-  $('#list').replaceChildren(...state.items.map(row));
-  if (!state.items.length) $('#list').append(make('li', {className: 'dim'}, 'The list is empty.'));
-  $('#count').textContent = 'Still to buy: ' + open;
-  $('#sum').textContent = 'Sum: ' + money.format(sum);
+  $("#list").replaceChildren(...state.items.map(row));
+  if (!state.items.length) $("#list").append(make("li", {className: "dim"}, "The list is empty."));
+  $("#count").textContent = "Still to buy: " + open;
+  $("#sum").textContent = "Sum: " + money.format(sum);
 }
 
-$('#add').onclick = add;
-for (const input of document.querySelectorAll('input')) input.onkeydown = event => {
-  if (event.key === 'Enter') add();
+$("#add").onclick = add;
+for (const input of document.querySelectorAll("input")) input.onkeydown = event => {
+  if (event.key === "Enter") add();
 };
 render();
 </${'script'}>
@@ -8385,7 +8582,7 @@ Until now the library has been closed at weekends. [Who has decided this, and wh
 
 [First and last name], [position]
 [telephone] · [email] · [address of the website]`],
-    ['minutes', /(?:^|[^\p{L}\d])(?:verbal[ei]|(?:resocont[oi]|appunti|note|sintesi) (?:della|dell['’]|di una|di|dalla|per la) ?(?:nostra |ultima )?(?:riunion\w*|assemble\w*|meeting)|minutes(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:meeting|board|council|committee) (?:minutes|notes)|minutes (?:of|for|from) (?:(?:the|a|an|our|my|this|last|today['’]s|yesterday['’]s) (?:\S+ ){0,2}?)?(?:meetings?|assembl\w*|board|council|committee|session)|(?:actas?|minutas?) (?:de|del|para) (?:(?:la|una|nuestra) )?(?:reuni\p{L}*|asamblea|junta|sesi\p{L}*|consejo)|(?:comptes?[- ]rendus?|proc[eè]s[- ]verba(?:l|ux)|pv) (?:\S+ ){0,2}?(?:\p{L}+['’])?(?:r[eé]union|assembl[eé]e|conseil|s[eé]ance)s?|(?:Sitzungs|Besprechungs|Versammlungs|Ergebnis|Verlaufs|Meeting|Gespr[aä]chs)-?protokoll\p{L}*|Protokoll (?:\S+ ){0,3}?(?:\p{L}*(?:sitzung|besprechung|versammlung|konferenz)|Meetings?|Treffens?)|atas? (?:de|da|do|para) (?:(?:a|uma|nossa) )?(?:reuni\p{L}*|assembl\p{L}*|conselho|condom\p{L}*|sess\p{L}*))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:comunicazion\w*|espression\w*|form[ae]|temp[oi]|violenz\w*|aggression\w*|accord[oi]|linguaggi\w*|contratt[oi]|ordin[ei]|abus[oi]|promess[ae]|intelligenza|ragionamento|abilit\p{L}*|capacit\p{L}*|sistema|modo|scontr[oi]|lite|offes[ae]|aspett[oi]|test|memoria|non) verbal[ei]|verbal[ei] di (?:mult\w*|contravvenzion\w*|contestazion\w*)|mult[ae]|contravvenzion\w*|polizia|vigili|prefett\w*|giudice|ricors[oi]|autovelox|ztl|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Minutes of the meeting
+    ['minutes', /(?:^|[^\p{L}\d])(?:verbal[ei]|(?:resocont[oi]|appunti|note|sintesi|riassunt[oi]) (?:della|dell['’]|di una|di|dalla|per la) ?(?:nostra |ultima )?(?:riunion\w*|assemble\w*|meeting)|minutes(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:meeting|board|council|committee) (?:minutes|notes)|minutes (?:of|for|from) (?:(?:the|a|an|our|my|this|last|today['’]s|yesterday['’]s) (?:\S+ ){0,2}?)?(?:meetings?|assembl\w*|board|council|committee|session)|(?:actas?|minutas?) (?:de|del|para) (?:(?:la|una|nuestra) )?(?:reuni\p{L}*|asamblea|junta|sesi\p{L}*|consejo)|(?:comptes?[- ]rendus?|proc[eè]s[- ]verba(?:l|ux)|pv) (?:\S+ ){0,2}?(?:\p{L}+['’])?(?:r[eé]union|assembl[eé]e|conseil|s[eé]ance)s?|(?:Sitzungs|Besprechungs|Versammlungs|Ergebnis|Verlaufs|Meeting|Gespr[aä]chs)-?protokoll\p{L}*|Protokoll (?:\S+ ){0,3}?(?:\p{L}*(?:sitzung|besprechung|versammlung|konferenz)|Meetings?|Treffens?)|atas? (?:de|da|do|para) (?:(?:a|uma|nossa) )?(?:reuni\p{L}*|assembl\p{L}*|conselho|condom\p{L}*|sess\p{L}*))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:comunicazion\w*|espression\w*|form[ae]|temp[oi]|violenz\w*|aggression\w*|accord[oi]|linguaggi\w*|contratt[oi]|ordin[ei]|abus[oi]|promess[ae]|intelligenza|ragionamento|abilit\p{L}*|capacit\p{L}*|sistema|modo|scontr[oi]|lite|offes[ae]|aspett[oi]|test|memoria|non) verbal[ei]|verbal[ei] di (?:mult\w*|contravvenzion\w*|contestazion\w*)|mult[ae]|contravvenzion\w*|polizia|vigili|prefett\w*|giudice|ricors[oi]|autovelox|ztl|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Minutes of the meeting
 
 | | |
 |---|---|
@@ -8423,7 +8620,7 @@ As there is no other business, the chair closes the meeting. The next one is on 
 | | |
 |---|---|
 | **The chair**<br><br>Signature: ........................................ | **The secretary**<br><br>Signature: ........................................ |`],
-    ['notes', /(?:^|[^\p{L}\d])(?:appunti|dispens[ae] (?:(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per (?:il corso|la lezione|gli studenti|l['’]esame)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|universitari\w*|scolastic\w*)|schem[ai] in (?:pdf|word) (?:su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per)|schem[ai] (?:riassuntiv\w*|di (?:studio|ripasso|sintesi|matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per (?:studiare|ripassare|l['’](?:esame|interrogazione)|la verifica|il compito)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|(?:dei|delle|degli|con i|con le) (?:tempi|verbi|regole|formule|figure|complementi|declinazioni|coniugazioni))|riassunt[oi](?: \S+){0,8}? per (?:studiare|ripassare|la scuola|la verifica|l['’](?:esame|interrogazione|orale)|il compito|la maturit\p{L}*)|riassunt[oi] (?:(?:breve|completo|schematico|semplice) )?(?:(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|scolastic[oi]|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|de(?:l|i|lla|lle) (?:capitol\w*|lezion\w*))|mapp[ae] concettual[ei]|(?:sched[ae]|materiale|fogli[oi]) (?:di|per il) ripasso|ripasso (?:di|per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|formulari[oi] di|(?:study|lecture|revision|class|course|school|exam|maths?|mathematics|algebra|geometry|physics|chemistry|biology|science|history|geography|english|grammar|vocabulary|spelling|literature|latin|french|spanish|german|italian|philosophy|psychology|economics|anatomy|computer science) notes|notes (?:on|about)|notes for (?:the|my|an?) (?:\S+ )?(?:exam|test|lesson|class|course)|study guides?|revision (?:guides?|sheets?)|cheat ?sheets?|apuntes|esquemas? (?:de|para) (?:estudio|estudiar|repaso|matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a)|res[uú]men(?:es)? (?:para (?:el examen|estudiar|la escuela)|de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a))|gu[ií]a de estudio|mapas? conceptual(?:es)?|fiches? de (?:r[eé]visions?|cours|synth[eè]se)|notes de cours|r[eé]sum[eé]s? (?:de cours|pour (?:r[eé]viser|l['’]examen|le contr[oô]le))|cartes? mentales?|Lernzettel|Lernbl(?:att|ätter)|Mitschrift\p{L}*|Vorlesungsnotizen|Spickzettel|Lernzusammenfassung\p{L}*|Zusammenfassung (?:für (?:die|den|das) (?:Klausur|Prüfung|Test|Abitur|Schule)|zum Lernen)|apontamentos|resumos? (?:para (?:o exame|a prova|o teste|estudar)|de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia))|anota[cç][oõ]es de (?:aula|estudo)|mapas? conce(?:p|i)?tua(?:l|is))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:da|dai|dagli|con|sui|su|ai|usa\w*|in base a\w*|secondo|leggi|partendo da\w*) (?:(?:i|gli|questi|quegli|quei|miei|nostri|suoi|tuoi|alcuni|seguenti) ){0,3}appunti|blocco (?:appunti|note)|(?:con|desde|usa\w*|a partir de) (?:(?:los|estos|mis|unos) ){1,2}apuntes|notes on the meeting|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Photosynthesis
+    ['notes', /(?:^|[^\p{L}\d])(?:appunti|dispens[ae] (?:(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per (?:il corso|la lezione|gli studenti|l['’]esame)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|universitari\w*|scolastic\w*)|schem[ai] in (?:pdf|word) (?:su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per)|schem[ai] (?:riassuntiv\w*|di (?:studio|ripasso|sintesi|matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per (?:studiare|ripassare|l['’](?:esame|interrogazione)|la verifica|il compito)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|(?:dei|delle|degli|con i|con le) (?:tempi|verbi|regole|formule|figure|complementi|declinazioni|coniugazioni))|riassunt[oi](?: \S+){0,8}? per (?:studiare|ripassare|la scuola|la verifica|l['’](?:esame|interrogazione|orale)|il compito|la maturit\p{L}*)|riassunt[oi] (?:de(?:l|i|gli|llo|lla|lle)? |dell['’]|di )(?!(?:document|test|file|pdf|allegat|articol|contratt|riunion|assemble|relazion|e?-?mail|messagg|convers|chat|quest|seguent|att[oi]|bilanci|spes|attivit|progett|lavor|incontr|situazion)\w*)\p{L}+|riassunt[oi] (?:(?:breve|completo|schematico|semplice) )?(?:(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|scolastic[oi]|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|de(?:l|i|lla|lle) (?:capitol\w*|lezion\w*))|mapp[ae] concettual[ei]|(?:sched[ae]|materiale|fogli[oi]) (?:di|per il) ripasso|ripasso (?:di|per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|formulari[oi] di|(?:study|lecture|revision|class|course|school|exam|maths?|mathematics|algebra|geometry|physics|chemistry|biology|science|history|geography|english|grammar|vocabulary|spelling|literature|latin|french|spanish|german|italian|philosophy|psychology|economics|anatomy|computer science) notes|notes (?:on|about)|notes for (?:the|my|an?) (?:\S+ )?(?:exam|test|lesson|class|course)|study guides?|revision (?:guides?|sheets?)|cheat ?sheets?|apuntes|esquemas? (?:de|para) (?:estudio|estudiar|repaso|matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a)|res[uú]men(?:es)? (?:para (?:el examen|estudiar|la escuela)|de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a))|gu[ií]a de estudio|mapas? conceptual(?:es)?|fiches? de (?:r[eé]visions?|cours|synth[eè]se)|notes de cours|r[eé]sum[eé]s? (?:de cours|pour (?:r[eé]viser|l['’]examen|le contr[oô]le))|cartes? mentales?|Lernzettel|Lernbl(?:att|ätter)|Mitschrift\p{L}*|Vorlesungsnotizen|Spickzettel|Lernzusammenfassung\p{L}*|Zusammenfassung (?:für (?:die|den|das) (?:Klausur|Prüfung|Test|Abitur|Schule)|zum Lernen)|apontamentos|resumos? (?:para (?:o exame|a prova|o teste|estudar)|de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia))|anota[cç][oõ]es de (?:aula|estudo)|mapas? conce(?:p|i)?tua(?:l|is))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:da|dai|dagli|con|sui|su|ai|usa\w*|in base a\w*|secondo|leggi|partendo da\w*) (?:(?:i|gli|questi|quegli|quei|miei|nostri|suoi|tuoi|alcuni|seguenti) ){0,3}appunti|blocco (?:appunti|note)|(?:con|desde|usa\w*|a partir de) (?:(?:los|estos|mis|unos) ){1,2}apuntes|notes on the meeting|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Photosynthesis
 
 **In one sentence:** plants, algae and some bacteria use light to make sugar out of water and carbon dioxide, and give off oxygen.
 
@@ -8460,13 +8657,13 @@ $$6\\,\\mathrm{CO_2} + 6\\,\\mathrm{H_2O} \\rightarrow \\mathrm{C_6H_{12}O_6} + 
 1. Why do leaves look green?
 2. What does the Calvin cycle need from the light reactions?
 3. What happens to photosynthesis when the stomata are closed?`],
-    ['essay', /(?:^|[^\p{L}\d])(?:tem[ai] (?:argomentativ\w*|espositiv\w*|storic[oi]|(?:d['’]|di )attualit\p{L}*|(?:di|d['’]) ?(?:italiano|inglese|francese|spagnolo|tedesco|storia|filosofia)|in (?:italiano|inglese|francese|spagnolo|tedesco)|svolt[oi]|scolastic[oi]|di maturit\p{L}*|liber[oi]|dal titolo|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|per (?:la )?(?:scuola|maturit\p{L}*|prima|seconda|terza|quarta|quinta))|tema(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|(?:scriv\w*|fa(?:i|mmi|re|cci|rmi)|svolg\w*|compon\w*|serve|vorrei|voglio|dammi|prepar\w*|cre[ai]\w*|gener\w*)(?: (?:mi|un|il|questo|breve|bel|piccolo|lungo)){1,3} tema(?! (?:scuro|chiaro|grafic\w*|natalizi\w*|wordpress|per (?:wordpress|il sito|windows)))|test[oi] (?:argomentativ|espositiv)[oi]|saggi[oi] (?:brev[ei]|argomentativ\w*|critic[oi]|filosofic[oi]|storic[oi]|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|componiment[oi]|elaborat[oi] (?:scritt[oi]|di (?:italiano|maturit\p{L}*))|svolgimento (?:di un|del) tema|essays?|argumentative texts?|(?:school|written) compositions?|ensayos? (?:sobre|argumentativ\p{L}*|cr[ií]tic\p{L}*|filos[oó]fic\p{L}*|literari\p{L}*|escolar\p{L}*)|ensayo(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|mi) ensayo(?! (?:cl[ií]nico|general|de laboratorio))|redacci[oó]n(?:es)? (?:sobre|para|escolar\p{L}*)|textos? argumentativos?|dissertations? (?:sur|de (?:philo\p{L}*|fran[cç]ais|histoire)|philosophique)|r[eé]dactions? (?:sur|de fran[cç]ais|scolaire)|essais? (?:sur|argumentatif|litt[eé]raire|philosophique)|textes? argumentatifs?|\p{L}*Aufs(?:atz|ätze)\p{L}*|Erörterung\p{L}*|reda[cç](?:[aã]o|[oõ]es) (?:sobre|do enem|escolar|para)|ensaios? (?:sobre|argumentativ\p{L}*|cr[ií]tic\p{L}*|filos[oó]fic\p{L}*)|textos? (?:argumentativos?|dissertativ\p{L}*))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:a|in) tema|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Why we still read books
+    ['essay', /(?:^|[^\p{L}\d])(?:tem[ai] (?:argomentativ\w*|espositiv\w*|storic[oi]|(?:d['’]|di )?attualit\p{L}*|(?:(?:di|d['’]) ?)?(?:italiano|inglese|francese|spagnolo|tedesco|storia|filosofia)|in (?:italiano|inglese|francese|spagnolo|tedesco)|svolt[oi]|scolastic[oi]|di maturit\p{L}*|liber[oi]|dal titolo|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|per (?:la )?(?:scuola|maturit\p{L}*|prima|seconda|terza|quarta|quinta))|tema(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|(?:scriv\w*|fa(?:i|mmi|re|cci|rmi)|svolg\w*|compon\w*|serve|vorrei|voglio|dammi|prepar\w*|cre[ai]\w*|gener\w*)(?: (?:mi|un|il|questo|breve|bel|piccolo|lungo)){1,3} tema(?! (?:scuro|chiaro|grafic\w*|natalizi\w*|wordpress|per (?:wordpress|il sito|windows)))|test[oi] (?:argomentativ|espositiv)[oi]|saggi[oi] (?:brev[ei]|argomentativ\w*|critic[oi]|filosofic[oi]|storic[oi]|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|componiment[oi]|elaborat[oi] (?:scritt[oi]|di (?:italiano|maturit\p{L}*))|svolgimento (?:di un|del) tema|essays?|argumentative texts?|(?:school|written) compositions?|ensayos? (?:sobre|argumentativ\p{L}*|cr[ií]tic\p{L}*|filos[oó]fic\p{L}*|literari\p{L}*|escolar\p{L}*)|ensayo(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|mi) ensayo(?! (?:cl[ií]nico|general|de laboratorio))|redacci[oó]n(?:es)? (?:sobre|para|escolar\p{L}*)|textos? argumentativos?|dissertations? (?:sur|de (?:philo\p{L}*|fran[cç]ais|histoire)|philosophique)|r[eé]dactions? (?:sur|de fran[cç]ais|scolaire)|essais? (?:sur|argumentatif|litt[eé]raire|philosophique)|textes? argumentatifs?|\p{L}*Aufs(?:atz|ätze)\p{L}*|Erörterung\p{L}*|reda[cç](?:[aã]o|[oõ]es) (?:sobre|do enem|escolar|para)|ensaios? (?:sobre|argumentativ\p{L}*|cr[ií]tic\p{L}*|filos[oó]fic\p{L}*)|textos? (?:argumentativos?|dissertativ\p{L}*))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:a|in) tema|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Why we still read books
 
 *[First and last name], [class], [date]*
 
 > **Task:** In an age of films and short videos, does it still make sense to read books? Give your opinion, with reasons and examples.
 
-Anyone who takes a train today sees people looking at screens, and a book has become a rare sight. It is easy to conclude that reading belongs to the past. I think the opposite is true: just because our attention is torn into smaller and smaller pieces, we need books more than before.
+Anyone who takes a train today sees people looking at screens, and a book has become a rare sight. It is easy to conclude that reading belongs to the past. I think the opposite is true: precisely because our attention is torn into smaller and smaller pieces, we need books more than before.
 
 The first reason is attention itself. A video decides how fast it goes and when it ends. A reader sets the pace: we can stop at a sentence, go back, close the book and think. Whoever follows a story over three hundred pages trains a patience that is also needed to understand a law, a contract or another person.
 
@@ -8475,7 +8672,7 @@ Books also let us into the minds of others. A film shows a face from outside, wh
 It is true that books are not better at everything. A volcano is easier to understand in a film than in a description, and a short video explains in one minute how to change a tyre. Nobody has to give this up. The question is not whether to choose the screen or the page, but what each of them does well.
 
 So it does make sense to read: not out of duty, and not because people have always done it, but because some things come only with a book, such as time for a thought and a view from within. Ten pages in the evening are enough to begin with.`],
-    ['report', /(?:^|[^\p{L}\d])(?:relazion[ei](?! (?:(?:a|ad|al|allo|alla|ai|agli|alle|tra|fra|stabil[ei]|seri[ae]|sentimental[ei]|pubbliche|internazionali|sindacali|umane|sociali|diplomatiche|personal[ei]|interpersonal[ei]|familiar[ei]|tossic(?:a|he)|affettiv[ae]|di (?:coppia|amicizia|amore|parentela|causa|fiducia|cura|aiuto)|con (?:il mio|la mia|mio|mia|lui|lei))(?![\p{L}\d])|(?:all|d)['’]))|rapport[oi] (?:annual[ei]|mensil[ei]|settimanal[ei]|trimestral[ei]|final[ei]|tecnic[oi]|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|di (?:fine \w+|vendit\w*|attivit\p{L}*|gestione|ricerca|avanzamento|cantiere|intervento|servizio|incidente))|ricerc(?:a|he) (?:su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|scolastic\w*|per (?:la )?scuola)|(?:una|mia|breve) ricerca(?! di (?:lavoro|personale))|ricerca(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|tesin[ae]|approfondiment[oi] (?:su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|di)|analisi di mercato|dossier|reports?|(?:research|term) papers?|informe(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|el|mi|este|breve) informe|informes|informe (?:sobre|de|del|t[eé]cnico|anual|mensual|final|escolar)|trabajos? (?:escolar\p{L}*|de investigaci[oó]n|sobre|de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a))|reportes? (?:sobre|de|del|mensual|semanal|anual)|rapports? (?:sur|de (?:stage|recherche|laboratoire|fin|mission|projet|visite)|d['’](?:activit[eé]s?|analyse|[eé]tude|exp[eé]rience|incident)|annuels?|mensuels?|hebdomadaires?|techniques?|scientifiques?|final)|rapport(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|mon) rapport(?! (?:qualit[eé]|entre|avec))|expos[eé]s? (?:sur|de|d['’]\p{L}+)|comptes?[- ]rendus? (?:de (?:lecture|stage|tp|visite|sortie)|d['’]\p{L}+)|\p{L}*bericht(?:e|es|s)?|Referat(?:e|s)?|Facharbeit\p{L}*|Hausarbeit|Versuchsprotokoll\p{L}*|relat[oó]rios?|trabalhos? (?:escolar(?:es)?|de pesquisa|sobre|de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia))|pesquisas? (?:escolar(?:es)?|sobre|de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia)))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:expense|bug|crash|credit) reports?|report cards?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# The water cycle
+    ['report', /(?:^|[^\p{L}\d])(?:relazion[ei](?! (?:(?:a|ad|al|allo|alla|ai|agli|alle|tra|fra|stabil[ei]|seri[ae]|sentimental[ei]|pubbliche|internazionali|sindacali|umane|sociali|diplomatiche|personal[ei]|interpersonal[ei]|familiar[ei]|tossic(?:a|he)|affettiv[ae]|di (?:coppia|amicizia|amore|parentela|causa|fiducia|cura|aiuto)|con (?:il mio|la mia|mio|mia|lui|lei))(?![\p{L}\d])|(?:all|d)['’]))|rapport[oi] (?:annual[ei]|mensil[ei]|settimanal[ei]|trimestral[ei]|final[ei]|tecnic[oi]|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|di (?:fine \w+|vendit\w*|attivit\p{L}*|gestione|ricerca|avanzamento|cantiere|intervento|servizio|incidente))|ricerc(?:a|he) (?:su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|(?:(?:di|d['’]) ?)?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|scolastic\w*|storic\w*|geografic\w*|per (?:la )?scuola)|(?:una|mia|breve) ricerca(?! di (?:lavoro|personale))|ricerca(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|tesin[ae]|approfondiment[oi] (?:su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|di)|analisi di mercato|dossier|reports?|(?:research|term) papers?|informe(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|el|mi|este|breve) informe|informes|informe (?:sobre|de|del|t[eé]cnico|anual|mensual|final|escolar)|trabajos? (?:escolar\p{L}*|de investigaci[oó]n|sobre|de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a))|reportes? (?:sobre|de|del|mensual|semanal|anual)|rapports? (?:sur|de (?:stage|recherche|laboratoire|fin|mission|projet|visite)|d['’](?:activit[eé]s?|analyse|[eé]tude|exp[eé]rience|incident)|annuels?|mensuels?|hebdomadaires?|techniques?|scientifiques?|final)|rapport(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|mon) rapport(?! (?:qualit[eé]|entre|avec))|expos[eé]s? (?:sur|de|d['’]\p{L}+)|comptes?[- ]rendus? (?:de (?:lecture|stage|tp|visite|sortie)|d['’]\p{L}+)|\p{L}*bericht(?:e|es|s)?|Referat(?:e|s)?|Facharbeit\p{L}*|Hausarbeit|Versuchsprotokoll\p{L}*|relat[oó]rios?|trabalhos? (?:escolar(?:es)?|de pesquisa|sobre|de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia))|pesquisas? (?:escolar(?:es)?|sobre|de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia)))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:expense|bug|crash|credit) reports?|report cards?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# The water cycle
 
 *[First and last name], [class or department], [date]*
 
@@ -8513,13 +8710,13 @@ The amount of water on the Earth hardly changes. What changes is where it is, an
 ## Sources
 
 - [Author, title, year or address of the page]`],
-    ['proposal', /(?:^|[^\p{L}\d])(?:propost[ae] (?:(?:di|del|per (?:un|il)) )?(?:nostro |mio |nuovo )?progett\w*|propost[ae] progettual[ei]|propost[ae] di (?:sponsorizzazion\w*|finanziament\w*|ricerca|partnership)|(?:bozza|schema|scheda|presentazione) (?:di|del) progetto|progett[oi] (?:per (?:un |il )?bando|da presentare|di (?:ricerca|volontariato|servizio civile)|educativ[oi]|didattic[oi]|scolastic[oi])|(?:unit[aà]|modul[oi]) (?:didattic\w*|di apprendimento)|business ?plan|pian[oi] (?:d['’]impresa|aziendal[ei]|industrial[ei]|di (?:marketing|business|progetto|comunicazione))|stud[io]o? di fattibilit\p{L}*|(?:project|business|research|grant|funding|sponsorship|event) proposals?|proposals? for (?:a|the|our|my) (?:\S+ )?(?:project|garden|event|club|programme|program)|(?:business|project|marketing) plans?|feasibility stud(?:y|ies)|project charters?|propuestas? de (?:proyecto|investigaci[oó]n|patrocinio|negocio)|plan de (?:negocios?|empresa|marketing|proyecto)|proyecto (?:de investigaci[oó]n|educativo|escolar|social)|propositions? de projet|(?:dossier|fiche|pr[eé]sentation) de projet|projets? de (?:recherche|financement)|plan d['’]affaires|plan marketing|Projekt(?:vorschl[aä]g|antr[aä]g|skizze|pl[aä]n|konzept|beschreibung)\p{L}*|Business-?pl[aä]n\p{L}*|Gesch[aä]ftspl[aä]n\p{L}*|Förderantr[aä]g\p{L}*|propostas? de projec?to|projec?tos? de (?:pesquisa|investiga[cç][aã]o|extens[aã]o)|plano de (?:neg[oó]cios?|marketing|projec?to))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# A shared garden for the neighbourhood
+    ['proposal', /(?:^|[^\p{L}\d])(?:propost[ae] (?:(?:di|del|per (?:un|il)) )?(?:nostro |mio |nuovo )?progett\w*|propost[ae] progettual[ei]|propost[ae] di (?:sponsorizzazion\w*|finanziament\w*|ricerca|partnership)|(?:bozza|schema|scheda|presentazione) (?:di|del) progetto|progett[oi] (?:per (?:un |il )?bando|pon|pnrr|erasmus|da presentare|di (?:ricerca|volontariato|servizio civile)|educativ[oi]|didattic[oi]|scolastic[oi])|(?:unit[aà]|modul[oi]) (?:didattic\w*|di apprendimento)|business ?plan|pian[oi] (?:d['’]impresa|aziendal[ei]|industrial[ei]|di (?:marketing|business|progetto|comunicazione))|stud[io]o? di fattibilit\p{L}*|(?:project|business|research|grant|funding|sponsorship|event) proposals?|proposals? for (?:a|the|our|my) (?:\S+ )?(?:project|garden|event|club|programme|program)|(?:business|project|marketing) plans?|feasibility stud(?:y|ies)|project charters?|propuestas? de (?:proyecto|investigaci[oó]n|patrocinio|negocio)|plan de (?:negocios?|empresa|marketing|proyecto)|proyecto (?:de investigaci[oó]n|educativo|escolar|social)|propositions? de projet|(?:dossier|fiche|pr[eé]sentation) de projet|projets? de (?:recherche|financement)|plan d['’]affaires|plan marketing|Projekt(?:vorschl[aä]g|antr[aä]g|skizze|pl[aä]n|konzept|beschreibung)\p{L}*|Business-?pl[aä]n\p{L}*|Gesch[aä]ftspl[aä]n\p{L}*|Förderantr[aä]g\p{L}*|propostas? de projec?to|projec?tos? de (?:pesquisa|investiga[cç][aã]o|extens[aã]o)|plano de (?:neg[oó]cios?|marketing|projec?to))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# A shared garden for the neighbourhood
 
-**Project proposal** by [name or organisation], [town], [date]
+**Project proposal** by [name or organisation], [telephone or email], [town], [date]
 
 ## In short
 
-The unused ground at [place] becomes a garden that neighbours look after together. Within six months twenty families get a bed of their own, and school classes get a place to learn. For this we ask for the use of the ground and 4,800.00 €.
+The unused ground at [place] becomes a garden that neighbours look after together. Within six months twenty families get a bed of their own, and school classes get a place to learn. For this we ask for the use of the ground and [total] €.
 
 ## Why
 
@@ -8543,13 +8740,11 @@ Many families would like to grow vegetables but have no garden, and there are fe
 
 | Item | Amount |
 |---|---:|
-| Soil, wood and paths | 1,900.00 € |
-| Water, shed and tools | 2,300.00 € |
-| Seeds, plants and insurance | 600.00 € |
-| **Total** | **4,800.00 €** |
-
-**Contact:** [first and last name], [telephone], [email]`],
-    ['travel_plan', /(?:^|[^\p{L}\d])(?:itinerari[oi]|(?:programm[ai]|pian[oi]|organizzazione|planning|guid[ae]|tabella) (?:di|del|dei|per (?:il|un)) (?:nostro |mio )?viaggi?o?|(?:programm[ai]|pian[oi]|organizzazione) (?:dell[ae]|per (?:la|le|una)|di) (?:nostr[ae] |mi[ae] )?(?:vacanz[ae]|git[ae]|escursion[ei]|luna di miele)|(?:organizz\w*|pianific\w*|programma(?:mi|ci|re)?)(?: (?:mi|un|una|il|la|mio|mia|nostro|nostra|bel|breve)){1,3} (?:viaggio|vacanza|weekend|week-end|gita|fuga)|(?:viaggio|vacanza|tour|soggiorno|programma|fuga|giro) (?:di|per|da) (?:\d+|un|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|quindici|venti|qualche|pochi) (?:giorn[io]|nott[ei]|settiman[ae]) (?:a|ad|in|al|alle|tra|fra|nel\w*|sul\w*)|(?:weekend|week-end|fine settimana) (?:a|ad|in|al|alle|nel\w*|sul\w*)|cos[ae] (?:da )?(?:vedere|visitare) (?:a|ad|in|nel\w*)|cose da fare (?:a|ad|in|nel\w*)|(?:\d+|un|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|quindici|venti|qualche|pochi) (?:giorni|notti|settimane) (?:a|ad|in|nel\w*) (?:\S+ ){1,4}?(?:cos[ae] (?:da )?vedere|itinerario|tappe)|(?:viaggio|vacanz[ae]|tour|soggiorno|giro)(?: \S+){1,4}? (?:di|per) (?:\d+|un|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|quindici|venti|qualche|pochi) (?:giorn[io]|nott[ei]|settiman[ae])|(?:viaggio|vacanz[ae])(?: \S+){1,5}? programma|itinerar(?:y|ies)|(?:travel|trip|holiday|vacation) (?:plan(?:ner)?s?|guides?|programmes?|schedules?)|(?:plan|planning|organi[sz]e)(?: (?:me|us|a|an|my|our|the|short|long|nice|family|\d+[- ]day|weekend)){1,4} (?:trip|holiday|vacation|journey|getaway|city break)|\d+[- ]day (?:trip|tour|holiday|visit)|(?:\d+|two|three|four|five|six|seven|ten) days in (?!a |the |advance|total|hospital|which|writing|bed|prison|jail|court|school)\p{L}+|road ?trips?|what to see in|(?:plan|programa|gu[ií]a|organizaci[oó]n) (?:de|del|para (?:el|un)) viajes?|(?:planifica|organiza)\p{L}*(?: (?:me|un|mi|el|nuestro|una|unas|las)){1,2} (?:viaje|vacaciones|escapada)|viaje de (?:\d+|\p{L}+) (?:d[ií]as|semanas?)|qu[eé] ver en|itin[eé]raires?|(?:programme|plan|planning|guide|carnet) (?:de|du|d['’]un|pour un) voyage|(?:voyage|s[eé]jour|week-end) de (?:\d+|\p{L}+) jours|(?:organise|planifie)\p{L}*(?:[- ]moi)? (?:un|mon|notre|le) (?:voyage|s[eé]jour|week-end)|que (?:voir|visiter) [àa]|Reise(?:pl[aä]n|route|programm|führer|verlauf|ablauf)\p{L}*|Urlaubs(?:pl[aä]n|programm)\p{L}*|\p{L}*rundreise\p{L}*|(?:\d+|zwei|drei|vier|fünf|sechs|sieben|zehn) Tage in (?!der|die|den|einer|einem)\p{L}+|roteiros? (?:de (?:viage(?:m|ns)|f[eé]rias|\d+ dias|\p{L}+ dias)|tur[ií]sticos?|para (?:uma viagem|viajar))|itiner[aá]rios?|(?:plano|planejamento|programa|guia) de viagem|viagem de (?:\d+|\p{L}+) dias)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae]|autorizzazion\w*|deleg(?:a|he)|racconto|letters?|expens\w*|rimbors\w*|assicurazion\w*|contratt\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Three days in Rome
+| Soil, wood and paths | [amount] € |
+| Water, shed and tools | [amount] € |
+| Seeds, plants and insurance | [amount] € |
+| **Total** | **[total] €** |`],
+    ['travel_plan', /(?:^|[^\p{L}\d])(?:itinerari[oi]|(?:programm[ai]|pian[oi]|organizzazione|planning|guid[ae]|tabella) (?:(?:di|del|dei|per (?:il|un)) )?(?:nostro |mio )?viaggi?o?|(?:programm[ai]|pian[oi]|organizzazione) (?:dell[ae]|per (?:la|le|una)|di) (?:nostr[ae] |mi[ae] )?(?:vacanz[ae]|git[ae]|escursion[ei]|luna di miele)|(?:organizz\w*|pianific\w*|programma(?:mi|ci|re)?)(?: (?:mi|un|una|il|la|mio|mia|nostro|nostra|bel|breve)){1,3} (?:viaggio|vacanza|weekend|week-end|gita|fuga)|(?:viaggio|vacanza|tour|soggiorno|programma|fuga|giro) (?:di|per|da) (?:\d+|un|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|quindici|venti|qualche|pochi) (?:giorn[io]|nott[ei]|settiman[ae]) (?:a|ad|in|al|alle|tra|fra|nel\w*|sul\w*)|(?:weekend|week-end|fine settimana) (?:a|ad|in|al|alle|nel\w*|sul\w*)|cos[ae] (?:da )?(?:vedere|visitare) (?:a|ad|in|nel\w*)|cose da fare (?:a|ad|in|nel\w*)|(?:\d+|un|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|quindici|venti|qualche|pochi) (?:giorni|notti|settimane) (?:a|ad|in|nel\w*) (?:\S+ ){1,4}?(?:cos[ae] (?:da )?vedere|itinerario|tappe)|(?:viaggio|vacanz[ae]|tour|soggiorno|giro)(?: \S+){1,4}? (?:di|per|in) (?:\d+|un|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|quindici|venti|qualche|pochi) (?:giorn[io]|nott[ei]|settiman[ae])|(?:viaggio|vacanz[ae])(?: \S+){1,5}? programma|itinerar(?:y|ies)|(?:travel|trip|holiday|vacation) (?:plan(?:ner)?s?|guides?|programmes?|schedules?)|(?:plan|planning|organi[sz]e)(?: (?:me|us|a|an|my|our|the|short|long|nice|family|\d+[- ]day|weekend)){1,4} (?:trip|holiday|vacation|journey|getaway|city break)|\d+[- ]day (?:trip|tour|holiday|visit)|(?:\d+|two|three|four|five|six|seven|ten) days in (?!a |the |advance|total|hospital|which|writing|bed|prison|jail|court|school)\p{L}+|road ?trips?|what to see in|(?:plan|programa|gu[ií]a|organizaci[oó]n) (?:de|del|para (?:el|un)) viajes?|(?:planifica|organiza)\p{L}*(?: (?:me|un|mi|el|nuestro|una|unas|las)){1,2} (?:viaje|vacaciones|escapada)|viaje de (?:\d+|\p{L}+) (?:d[ií]as|semanas?)|qu[eé] ver en|itin[eé]raires?|(?:programme|plan|planning|guide|carnet) (?:de|du|d['’]un|pour un) voyage|(?:voyage|s[eé]jour|week-end) de (?:\d+|\p{L}+) jours|(?:organise|planifie)\p{L}*(?:[- ]moi)? (?:un|mon|notre|le) (?:voyage|s[eé]jour|week-end)|que (?:voir|visiter) [àa]|Reise(?:pl[aä]n|route|programm|führer|verlauf|ablauf)\p{L}*|Urlaubs(?:pl[aä]n|programm)\p{L}*|\p{L}*rundreise\p{L}*|(?:\d+|zwei|drei|vier|fünf|sechs|sieben|zehn) Tage in (?!der|die|den|einer|einem)\p{L}+|roteiros? (?:de (?:viage(?:m|ns)|f[eé]rias|\d+ dias|\p{L}+ dias)|tur[ií]sticos?|para (?:uma viagem|viajar))|itiner[aá]rios?|(?:plano|planejamento|programa|guia) de viagem|viagem de (?:\d+|\p{L}+) dias)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae]|autorizzazion\w*|deleg(?:a|he)|racconto|letters?|expens\w*|rimbors\w*|assicurazion\w*|contratt\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Three days in Rome
 
 **When:** from [date] to [date] · **Travellers:** [number]
 **Journey and hotel:** [train, flight or car, name and address of the hotel]
@@ -8588,7 +8783,7 @@ Many families would like to grow vegetables but have no garden, and there are fe
 | Journey and hotel | [amount] € |
 | Tickets and meals | [amount] € |
 | **Total** | **[amount] €** |`],
-    ['weekly_plan', /(?:^|[^\p{L}\d])(?:(?:pian[oi]|programm[ai]|programmazione|pianificazione|planning|planner|calendari[oi]|orari[oi]|agend[ae]|men[uùú]['’]?|diet[ae]|tabell[ae]|organizzazione|sched[ae]|schem[ai]|routine|turni) (?:\S+ ){0,3}?settimanal[ei]|(?:pian[oi]|programm[ai]|planning|planner|orari[oi]|agend[ae]|men[uùú]['’]?|tabell[ae]|organizzazione)(?: (?:della|di|per|la|questa|una|mia|nostra|prossima|tutta)){1,3} settimana(?! (?:a|ad|in|al|alle|allo|bianca|santa|di vacanz\w*)(?![\p{L}\d]))|pian[oi] (?:di (?:studio|allenamento|ripasso)|alimentar[ei]|dei pasti|delle pulizie)|programm[ai] di (?:studio|allenamento)|sched[ae] (?:in (?:pdf|word) )?(?:di allenamento|d['’]allenamento|palestra|per la palestra)|orari[oi] (?:in (?:pdf|word) )?(?:scolastic[oi]|delle lezioni|di lezione|della classe)|tabell[ae] (?:dei turni|delle pulizie|di marcia)|turni (?:di|delle) pulizi[ae]|week(?:ly)? (?:\S+ )?(?:plan(?:ner)?s?|schedules?|menus?|timetables?|calendars?|agendas?|organi[sz]ers?)|(?:meal|study|workout|training|cleaning|exercise|revision|diet) (?:plan(?:ner)?s?|schedules?|rota)|(?:plan|schedule|timetable|planner) (?:for|of) (?:the|my|this|next|a) week|(?:class|school) timetables?|(?:plan|programa|planificaci[oó]n|planificador|horario|agenda|men[uú]|calendario|rutina|dieta|organizador) (?:\S+ ){0,2}?semanal(?:es)?|plan de (?:estudio|entrenamiento|comidas|limpieza)|horario (?:escolar|de clases)|(?:plan|planning|programme|agenda|menus?|calendrier|organisation|routine) (?:\S+ ){0,2}?(?:hebdomadaires?|de la semaine)|emplois? du temps|plan(?:ning)? de r[eé]visions?|programme (?:d['’]entra[iî]nement|de musculation|de r[eé]visions?)|planning (?:des repas|de m[eé]nage|du m[eé]nage)|Wochen(?:pl[aä]n|kalender|übersicht)\p{L}*|(?:Stunden|Lern|Trainings|Putz|Speise|Essens|Ernährungs)pl[aä]n\p{L}*|(?:plano|programa|planejamento|planeamento|planejador|planner|agenda|hor[aá]rio|card[aá]pio|menu|ementa|calend[aá]rio|rotina|dieta) (?:\S+ ){0,2}?semana(?:l|is)|plano de (?:estudos?|treino|refei[cç][oõ]es)|cronograma (?:de estudos?|semanal)|hor[aá]rio escolar)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:contratt\w*|contrat\p{L}*|letter[ae]|dimission\w*|abbonament\w*|employment contracts?|letters?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Weekly plan
+    ['weekly_plan', /(?:^|[^\p{L}\d])(?:(?:pian[oi]|programm[ai]|programmazione|pianificazione|planning|planner|calendari[oi]|orari[oi]|agend[ae]|men[uùú]['’]?|diet[ae]|tabell[ae]|organizzazione|sched[ae]|schem[ai]|routine|turni) (?:\S+ ){0,3}?settimanal[ei]|(?:pian[oi]|programm[ai]|planning|planner|orari[oi]|agend[ae]|men[uùú]['’]?|tabell[ae]|organizzazione)(?: (?:della|di|per|la|questa|una|mia|nostra|prossima|tutta)){1,3} settimana(?! (?:a|ad|in(?! (?:un )?(?:pdf|word|docx?))|al|alle|allo|bianca|santa|di vacanz\w*)(?![\p{L}\d]))|pian[oi] (?:(?:di )?(?:studio|allenamento|ripasso)|alimentar[ei]|dei pasti|delle pulizie)|programm[ai] (?:di )?(?:studio|allenamento)|sched[ae] (?:in (?:pdf|word) )?(?:(?:di |d['’])?allenamento|(?:per la |da )?palestra)|orari[oi] (?:in (?:pdf|word) )?(?:scolastic[oi]|(?:delle |di )?lezion[ei]|(?:della )?classe)|tabell[ae] (?:(?:dei )?turni|(?:delle )?pulizie|di marcia)|turni (?:(?:di|delle) )?pulizi[ae]|week(?:ly)? (?:\S+ )?(?:plan(?:ner)?s?|schedules?|menus?|timetables?|calendars?|agendas?|organi[sz]ers?)|(?:meal|study|workout|training|cleaning|exercise|revision|diet) (?:plan(?:ner)?s?|schedules?|rota)|(?:plan|schedule|timetable|planner) (?:for|of) (?:the|my|this|next|a) week|(?:class|school) timetables?|(?:plan|programa|planificaci[oó]n|planificador|horario|agenda|men[uú]|calendario|rutina|dieta|organizador) (?:\S+ ){0,2}?semanal(?:es)?|plan de (?:estudio|entrenamiento|comidas|limpieza)|horario (?:escolar|de clases)|(?:plan|planning|programme|agenda|menus?|calendrier|organisation|routine) (?:\S+ ){0,2}?(?:hebdomadaires?|de la semaine)|emplois? du temps|plan(?:ning)? de r[eé]visions?|programme (?:d['’]entra[iî]nement|de musculation|de r[eé]visions?)|planning (?:des repas|de m[eé]nage|du m[eé]nage)|Wochen(?:pl[aä]n|kalender|übersicht)\p{L}*|(?:Stunden|Lern|Trainings|Putz|Speise|Essens|Ernährungs)pl[aä]n\p{L}*|(?:plano|programa|planejamento|planeamento|planejador|planner|agenda|hor[aá]rio|card[aá]pio|menu|ementa|calend[aá]rio|rotina|dieta) (?:\S+ ){0,2}?semana(?:l|is)|plano de (?:estudos?|treino|refei[cç][oõ]es)|cronograma (?:de estudos?|semanal)|hor[aá]rio escolar)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:contratt\w*|contrat\p{L}*|letter[ae]|dimission\w*|abbonament\w*|employment contracts?|letters?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Weekly plan
 
 **Week:** from [date] to [date]
 **Goals:** [first goal], [second goal], [third goal]
@@ -8613,7 +8808,7 @@ Many families would like to grow vegetables but have no garden, and there are fe
 
 **What went well:** ........................................
 **What I will change:** ........................................`],
-    ['test', /(?:^|[^\p{L}\d])(?:(?:verific(?:a|he)|compit[oi])(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|verific(?:a|he) (?:(?:scritt\w*|sommativ\w*|formativ\w*|final\w*|semplificat\w*|breve) )?(?:(?:di|d['’]|in) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|a risposta\w*|a crocette|scolastic\w*|con (?:(?:le|relative) )?(?:soluzion\w*|rispost\w*|domand\w*|eserciz\w*)|per (?:(?:la|le|una|i|gli|mia|mie|miei) ){0,2}(?:class[ei]|prim[ae]|second[ae]|terz[ae]|quart[ae]|quint[ae]|scuola|alunn\w*|student\w*|ragazz\w*|bambin\w*|medie|liceo)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)? (?:\S+ ){0,8}?(?:(?:class[ei]|prim[ae]|second[ae]|terz[ae]|quart[ae]|quint[ae]|scuola|alunn\w*|student\w*|ragazz\w*|bambin\w*|medie|liceo)|soluzion\w*|rispost\w*|domand\w*))|(?:prepar\w*|cre[ai]\w*|gener\w*|scriv\w*|fammi|fai|invent\w*|vorrei|voglio|serve)(?: (?:mi|una|la)){1,2} verifica(?! (?:de(?:i|l|lla|lle|gli|ll['’])|di (?:sicurezza|conformit\p{L}*)))|compit[oi] in classe|compit[oi] (?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|prov[ae] (?:scritt\w*|di verifica|strutturat\w*|invalsi|d['’]ingresso|d['’]esame|(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica))|test (?:in (?:pdf|word) )?(?:a risposta\w*|a crocette|a scelta multipla|(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica|ingresso|ammissione|livello)|scolastic\w*|con (?:le )?(?:soluzion\w*|rispost\w*|domand\w*)|per (?:(?:la|le|una|i|gli|mia|mie|miei) ){0,2}(?:class[ei]|prim[ae]|second[ae]|terz[ae]|quart[ae]|quint[ae]|scuola|alunn\w*|student\w*|ragazz\w*|bambin\w*|medie|liceo))|simulazion[ei] (?:d['’]esame|(?:di|della|del) (?:prova|test|esame|maturit\p{L}*))|sched[ae] (?:(?:di|con|d['’]) ?eserciz\w*|didattic\w*|operativ\w*)|eserciz[io]+ (?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|esercizi (?:\S+ ){0,10}?(?:soluzion\w*|svolti|risolti)|domande a (?:risposta\w*|crocette|scelta multipla)|quiz|(?:class|school|multiple[- ]choice|written|practice|mock|maths?|mathematics|algebra|geometry|physics|chemistry|biology|science|history|geography|english|grammar|vocabulary|spelling|literature|latin|french|spanish|german|italian|philosophy|psychology|economics|anatomy|computer science) (?:tests?|exams?|assessments?)|(?:tests?|exams?) (?:on|about|for|in) (?:\S+ ){0,8}?(?:answers?|solutions?|students?|pupils|class|grade|school)|(?:tests?|exams?|exercises|questions) with (?:the |an )?(?:answers?|solutions?|answer keys?)|answer keys?|(?:maths?|mathematics|algebra|geometry|physics|chemistry|biology|science|history|geography|english|grammar|vocabulary|spelling|literature|latin|french|spanish|german|italian|philosophy|psychology|economics|anatomy|computer science|exercise|practice|school|printable) worksheets?|worksheets? (?:for|on|about)|exam papers?|multiple[- ]choice questions?|quizzes|ex[aá]men(?:es)? (?:(?:de|en) (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a)|tipo test|con (?:soluciones|respuestas)|para (?:mis|los|la|el) (?:alumnos|clase|estudiantes))|(?:prueba|control) (?:escrit[ao]|de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a))|(?:fichas?|hojas?) de ejercicios|ejercicios (?:de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a)|con (?:soluciones|respuestas))|contr[oô]les? (?:de|d['’]|sur) ?(?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie)|interrogations? (?:[eé]crites?|de (?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie))|[eé]valuations? (?:de|d['’]|sur|en) ?(?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie)|examens? (?:(?:de|d['’]) ?(?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie)|blancs?)|fiches? d['’]exercices|exercices (?:corrig[eé]s|(?:de|d['’]) ?(?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie)|avec (?:corrig[eé]s?|solutions?|correction))|qcm|Klassenarbeit\p{L}*|Schulaufgabe\p{L}*|\p{L}*klausur(?:en)?|(?:Arbeits|Übungs)bl(?:att|ätter)\p{L}*|Lernkontrolle\p{L}*|(?:Vokabel|Mathe|Englisch|Deutsch|Geschichts|Einstufungs|Multiple-Choice-)-?tests?|(?:Übungs|Prüfungs)aufgaben|Test (?:für (?:die|meine) (?:Klasse|Schüler\p{L}*)|mit (?:Lösung|Antwort)\p{L}*)|provas? (?:(?:de|em) (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia)|escritas?|com (?:gabarito|respostas|solu[cç][oõ]es))|testes? (?:(?:de|em) (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia)|com (?:gabarito|respostas|solu[cç][oõ]es)|para (?:a turma|os alunos))|(?:fichas?|listas?|folhas?) de exerc[ií]cios|exerc[ií]cios (?:de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia)|com (?:gabarito|respostas|solu[cç][oõ]es))|gabarito)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:giustificazion\w*|letter[ae]|gravidanza|covid|software|unit tests?|letters?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Test: the solar system
+    ['test', /(?:^|[^\p{L}\d])(?:(?:verific(?:a|he)|compit[oi])(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|verific(?:a|he) (?:(?:scritt\w*|sommativ\w*|formativ\w*|final\w*|semplificat\w*|breve) )?(?:(?:(?:di|d['’]|in) ?)?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|a risposta\w*|a crocette|scolastic\w*|con (?:(?:le|relative) )?(?:soluzion\w*|rispost\w*|domand\w*|eserciz\w*)|per (?:(?:la|le|una|i|gli|mia|mie|miei) ){0,2}(?:class[ei]|prim[ae]|second[ae]|terz[ae]|quart[ae]|quint[ae]|scuola|alunn\w*|student\w*|ragazz\w*|bambin\w*|medie|liceo)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)? (?:\S+ ){0,8}?(?:(?:class[ei]|prim[ae]|second[ae]|terz[ae]|quart[ae]|quint[ae]|scuola|alunn\w*|student\w*|ragazz\w*|bambin\w*|medie|liceo)|soluzion\w*|rispost\w*|domand\w*))|(?:prepar\w*|cre[ai]\w*|gener\w*|scriv\w*|fammi|fai|invent\w*|vorrei|voglio|serve)(?: (?:mi|una|la)){1,2} verifica(?! (?:de(?:i|l|lla|lle|gli|ll['’])|di (?:sicurezza|conformit\p{L}*)))|compit[oi] in classe|compit[oi] (?:(?:di|d['’]) ?)?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|prov[ae] (?:scritt\w*|di verifica|strutturat\w*|invalsi|(?:d['’]|di )?ingresso|d['’]esame|(?:(?:di|d['’]) ?)?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica))|test (?:in (?:pdf|word) )?(?:a risposta\w*|a crocette|a scelta multipla|(?:(?:di|d['’]) ?)?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica|ingresso|ammissione|livello)|scolastic\w*|con (?:le )?(?:soluzion\w*|rispost\w*|domand\w*)|per (?:(?:la|le|una|i|gli|mia|mie|miei) ){0,2}(?:class[ei]|prim[ae]|second[ae]|terz[ae]|quart[ae]|quint[ae]|scuola|alunn\w*|student\w*|ragazz\w*|bambin\w*|medie|liceo)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)? (?:\S+ ){0,8}?(?:(?:class[ei]|prim[ae]|second[ae]|terz[ae]|quart[ae]|quint[ae]|scuola|alunn\w*|student\w*|ragazz\w*|bambin\w*|medie|liceo)|soluzion\w*|rispost\w*|domand\w*))|simulazion[ei] (?:d['’]esame|(?:di|della|del) (?:prova|test|esame|maturit\p{L}*))|sched[ae] (?:(?:di|con|d['’]) ?eserciz\w*|didattic\w*|operativ\w*)|eserciz[io]+ (?:(?:di|d['’]) ?)?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|esercizi (?:\S+ ){0,10}?(?:soluzion\w*|svolti|risolti)|domande a (?:risposta\w*|crocette|scelta multipla)|domande (?!frequenti|comuni)(?:\S+ ){0,10}?con (?:le )?(?:relative )?(?:rispost\w*|soluzion\w*)|quiz|(?:class|school|multiple[- ]choice|written|practice|mock|maths?|mathematics|algebra|geometry|physics|chemistry|biology|science|history|geography|english|grammar|vocabulary|spelling|literature|latin|french|spanish|german|italian|philosophy|psychology|economics|anatomy|computer science) (?:tests?|exams?|assessments?)|(?:tests?|exams?) (?:on|about|for|in) (?:\S+ ){0,8}?(?:answers?|solutions?|students?|pupils|class|grade|school)|(?:tests?|exams?|exercises|questions) with (?:the |an )?(?:answers?|solutions?|answer keys?)|answer keys?|(?:maths?|mathematics|algebra|geometry|physics|chemistry|biology|science|history|geography|english|grammar|vocabulary|spelling|literature|latin|french|spanish|german|italian|philosophy|psychology|economics|anatomy|computer science|exercise|practice|school|printable) worksheets?|worksheets? (?:for|on|about)|exam papers?|multiple[- ]choice questions?|quizzes|ex[aá]men(?:es)? (?:(?:de|en) (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a)|tipo test|con (?:soluciones|respuestas)|para (?:mis|los|la|el) (?:alumnos|clase|estudiantes))|(?:prueba|control) (?:escrit[ao]|de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a))|(?:fichas?|hojas?) de ejercicios|ejercicios (?:de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a)|con (?:soluciones|respuestas))|contr[oô]les? (?:de|d['’]|sur) ?(?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie)|interrogations? (?:[eé]crites?|de (?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie))|[eé]valuations? (?:de|d['’]|sur|en) ?(?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie)|examens? (?:(?:de|d['’]) ?(?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie)|blancs?)|fiches? d['’]exercices|exercices (?:corrig[eé]s|(?:de|d['’]) ?(?:maths?|math[eé]matiques|g[eé]om[eé]trie|physique|chimie|biologie|svt|sciences|histoire|g[eé]ographie|fran[cç]ais|grammaire|anglais|espagnol|allemand|latin|philosophie|philo|[eé]conomie)|avec (?:corrig[eé]s?|solutions?|correction))|qcm|Klassenarbeit\p{L}*|Schulaufgabe\p{L}*|\p{L}*klausur(?:en)?|(?:Arbeits|Übungs)bl(?:att|ätter)\p{L}*|Lernkontrolle\p{L}*|(?:Vokabel|Mathe|Englisch|Deutsch|Geschichts|Einstufungs|Multiple-Choice-)-?tests?|(?:Übungs|Prüfungs)aufgaben|Test (?:für (?:die|meine) (?:Klasse|Schüler\p{L}*)|mit (?:Lösung|Antwort)\p{L}*)|provas? (?:(?:de|em) (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia)|escritas?|com (?:gabarito|respostas|solu[cç][oõ]es))|testes? (?:(?:de|em) (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia)|com (?:gabarito|respostas|solu[cç][oõ]es)|para (?:a turma|os alunos))|(?:fichas?|listas?|folhas?) de exerc[ií]cios|exerc[ií]cios (?:de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia)|com (?:gabarito|respostas|solu[cç][oõ]es))|gabarito)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:giustificazion\w*|letter[ae]|gravidanza|covid|software|unit tests?|letters?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Test: the solar system
 **Name:** ........................................ **Class and date:** ..............................
 *Time: 40 minutes. Highest score: 20 points.*
 
@@ -8688,14 +8883,14 @@ A quick dish with few ingredients. The better the tomatoes, the better the sauce
 - **In advance:** the sauce keeps for 3 days in the fridge and for 3 months in the freezer.
 
 **Allergens:** gluten (spaghetti), milk (Parmesan)`],
-    ['checklist', /(?:^|[^\p{L}\d])(?:check[- ]?lists?|list[ae] di controllo|(?:list[ae]|elenc[oi]) (?:di|delle) cose da (?:fare|portare|mettere|comprare|preparare)|cos[ae] (?:da )?(?:portare|mettere (?:in valigia|nello zaino))|(?:list[ae]|elenco) (?:in (?:pdf|word) )?(?:della|per la|della mia) (?:spesa|valigia)|lista per (?:il trasloco|il campeggio|le vacanze)|to[- ]?do[- ]lists?|(?:packing|shopping|grocery|inspection) lists?|listas? de (?:verificaci[oó]n|control|comprobaci[oó]n|la compra|compras|tareas|cosas (?:que|para)|equipaje|chequeo)|listes? (?:de|des) (?:contr[oô]le|v[eé]rification|courses|t[aâ]ches|bagages|choses [àa] (?:faire|emporter|prendre))|(?:Check|Prüf|Pack|Einkaufs|Aufgaben|To-?do-?)listen?|Einkaufszettel|listas? de (?:verifica[cç][aã]o|compras|tarefas|controlo|controle|coisas (?:para|a)|bagagem))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Checklist: moving house
+    ['checklist', /(?:^|[^\p{L}\d])(?:check[- ]?lists?|list[ae] di controllo|(?:list[ae]|elenc[oi]) (?:di|delle) cose da (?:fare|portare|mettere|comprare|preparare)|cos[ae] (?:da )?(?:portare|mettere (?:in valigia|nello zaino))|(?:list[ae]|elenco) (?:in (?:pdf|word) )?(?:(?:della|per la|della mia) )?(?:spesa(?! (?:pubblic|sanitari)\w*)|valigia)|lista per (?:il trasloco|il campeggio|le vacanze)|to[- ]?do[- ]lists?|(?:packing|shopping|grocery|inspection) lists?|listas? de (?:verificaci[oó]n|control|comprobaci[oó]n|la compra|compras|tareas|cosas (?:que|para)|equipaje|chequeo)|listes? (?:de|des) (?:contr[oô]le|v[eé]rification|courses|t[aâ]ches|bagages|choses [àa] (?:faire|emporter|prendre))|(?:Check|Prüf|Pack|Einkaufs|Aufgaben|To-?do-?)listen?|Einkaufszettel|listas? de (?:verifica[cç][aã]o|compras|tarefas|controlo|controle|coisas (?:para|a)|bagagem))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Checklist: moving house
 
 **Day of the move:** [date]
 **New address:** [street and number, town]
 
-## Two months before
+## As early as possible
 
-- [ ] Give notice on the old home
+- [ ] Give notice on the old home: the contract says how many months before
 - [ ] Ask at least three removal companies for a price, or book a van
 - [ ] Decide what does not come along: sell it, give it away or recycle it
 
@@ -8721,7 +8916,7 @@ A quick dish with few ingredients. The better the tomatoes, the better the sauce
 - [ ] Register the new address with the town
 - [ ] Put the name on the bell and the letterbox
 - [ ] Get back the deposit`],
-    ['manual', /(?:^|[^\p{L}\d])(?:(?:manual[ei]|istruzioni)(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|manual[ei] (?:per|su come) \p{L}+|manual[ei] (?:(?:d['’]|di |per l['’])(?:uso|istruzion\w*|utilizzo|installazione|montaggio|manutenzione|servizio)|utente|dell['’]utente|operativ[oi]|tecnic[oi])|istruzioni (?:(?:d['’]|per l['’])(?:uso|utilizzo)|di (?:montaggio|installazione|utilizzo|uso|manutenzione)|per (?:il|la|lo|i|gli|le|l['’]\p{L}+|\p{L}+(?:are|ere|ire))|su come)|guid[ae] (?:(?:all['’]|d['’])(?:uso|utilizzo|installazione)|rapid[ae]|utente|per l['’]utente|passo (?:dopo |per )?passo)|librett[oi] (?:di|delle|d['’]) ?istruzioni|tutorial|procedur[ae] operativ\w*|(?:user|instruction|owner['’]?s?|operating|service|assembly) (?:manuals?|guides?|instructions?)|instructions? (?:for use|manuals?|booklets?|leaflets?)|instructions (?:on how to|for (?:using|assembling|installing))|(?:step[- ]by[- ]step|quick[- ]start|how[- ]to) (?:guides?|instructions?|manuals?)|tutorials?|operating procedures?|manual(?:es)? (?:de|del) (?:instrucciones|usuario|uso|montaje)|instrucciones (?:de (?:uso|montaje|instalaci[oó]n)|para)|gu[ií]a (?:de uso|r[aá]pida|paso a paso|del usuario)|tutorial(?:es)?|modes? d['’]emploi|notices? (?:d['’](?:utilisation|emploi)|de montage)|manuels? d['’](?:utilisation|instructions?)|guides? (?:d['’]utilisation|de l['’]utilisateur|de d[eé]marrage)|tutoriels?|\p{L}*anleitung(?:en)?|Gebrauchsanweisung\p{L}*|Benutzerhandb(?:uch|ücher)|manua(?:l|is) (?:de|do) (?:instru[cç][oõ]es|usu[aá]rio|utilizador|uso|utiliza[cç][aã]o)|instru[cç][oõ]es (?:de (?:uso|montagem|utiliza[cç][aã]o)|para)|guia (?:r[aá]pido|de uso|passo a passo))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Electric kettle: instructions for use
+    ['manual', /(?:^|[^\p{L}\d])(?:(?:manual[ei]|istruzioni)(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|manual[ei] (?:per|su come) \p{L}+|manual[ei] (?:(?:d['’]|di |per l['’])?(?:uso|istruzion\w*|utilizzo|installazione|montaggio|manutenzione|servizio)|utente|dell['’]utente|operativ[oi]|tecnic[oi])|istruzioni (?:(?:d['’]|per l['’]|di )?(?:uso|utilizzo|montaggio|installazione|manutenzione)|per (?:il|la|lo|i|gli|le|l['’]\p{L}+|\p{L}+(?:are|ere|ire))|su come)|guid[ae] (?:(?:all['’]|d['’])(?:uso|utilizzo|installazione)|rapid[ae]|utente|per l['’]utente|passo (?:dopo |per )?passo)|librett[oi] (?:di|delle|d['’]) ?istruzioni|tutorial|procedur[ae] operativ\w*|(?:user|instruction|owner['’]?s?|operating|service|assembly) (?:manuals?|guides?|instructions?)|instructions? (?:for use|manuals?|booklets?|leaflets?)|instructions (?:on how to|for (?:using|assembling|installing))|(?:step[- ]by[- ]step|quick[- ]start|how[- ]to) (?:guides?|instructions?|manuals?)|tutorials?|operating procedures?|manual(?:es)? (?:de|del) (?:instrucciones|usuario|uso|montaje)|instrucciones (?:de (?:uso|montaje|instalaci[oó]n)|para)|gu[ií]a (?:de uso|r[aá]pida|paso a paso|del usuario)|tutorial(?:es)?|modes? d['’]emploi|notices? (?:d['’](?:utilisation|emploi)|de montage)|manuels? d['’](?:utilisation|instructions?)|guides? (?:d['’]utilisation|de l['’]utilisateur|de d[eé]marrage)|tutoriels?|\p{L}*anleitung(?:en)?|Gebrauchsanweisung\p{L}*|Benutzerhandb(?:uch|ücher)|manua(?:l|is) (?:de|do) (?:instru[cç][oõ]es|usu[aá]rio|utilizador|uso|utiliza[cç][aã]o)|instru[cç][oõ]es (?:de (?:uso|montagem|utiliza[cç][aã]o)|para)|guia (?:r[aá]pido|de uso|passo a passo))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:lavor\w*|attivit\p{L}*|abilit\p{L}*|cambio) manual[ei]|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Electric kettle: instructions for use
 
 Read these instructions before you use the kettle for the first time, and keep them.
 
@@ -8756,7 +8951,7 @@ Pull the plug and let the kettle cool down. Wipe it with a damp cloth. Remove li
 |---|---|---|
 | It does not switch on | It does not stand on its base properly, or there is no power | Put it on the base again, try another socket |
 | It switches off too early | Limescale, or too little water | Remove the limescale, fill it above MIN |`],
-    ['cv', /(?:^|[^\p{L}\d])(?:curricul(?:um|a)|cv|europass|(?:my|a|your|new|professional|modern|one[- ]page|his|her|job|the|simple) r[eé]sum[eé]s?|r[eé]sum[eé]s? (?:for|template|as)|cvs|curr[ií]cul(?:os?|ums?)|hojas? de vida|Lebensl(?:auf|äufe)\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:una|la|questa|breve) lettera|letter[ae] (?:al|alla|all['’]\p{L}+|per|di|d['’]\p{L}+|con|motivazional\w*)|(?:cover(?:ing)?|motivation(?:al)?|application) letters?|cartas? de (?:presentaci[oó]n|motivaci[oó]n|apresenta[cç][aã]o|motiva[cç][aã]o)|lettres? de (?:motivation|candidature)|(?:Bewerbungs|Motivations)schreiben|Anschreiben|\d+ ?cv|curricul\w* (?:vertical\w*|d['’]istituto|di istituto|scolastic\w*|development|design)|(?:school|maths?|science|national|teaching|course|training) curricul\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# [First and last name]
+    ['cv', /(?:^|[^\p{L}\d])(?:curricul(?:um|a)|cv|europass|(?:my|a|your|new|professional|modern|one[- ]page|his|her|job|the|simple) r[eé]sum[eé]s?|r[eé]sum[eé]s? (?:for|template|as)|cvs|curr[ií]cul(?:os?|ums?)|hojas? de vida|Lebensl(?:auf|äufe)\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:una|la|questa|breve) lettera|letter[ae] (?:al|alla|all['’]\p{L}+|per|di|d['’]\p{L}+|con|motivazional\w*)|(?:cover(?:ing)?|motivation(?:al)?|application) letters?|cartas? de (?:presentaci[oó]n|motivaci[oó]n|apresenta[cç][aã]o|motiva[cç][aã]o)|lettres? de (?:motivation|candidature)|(?:Bewerbungs|Motivations)schreiben|Anschreiben|\d+ ?cv|curricul\w* (?:vertical\w*|d['’]istituto|di istituto|scolastic\w*|development|design)|(?:school|maths?|science|national|teaching|course|training) curricul\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# [First and last name]
 
 **[Job title]**
 [Town] · [telephone] · [email] · born on [date of birth]
@@ -8795,7 +8990,7 @@ Pull the plug and let the kettle cool down. Wipe it with a damp cloth. Remove li
 - **Driving licence:** [class]
 
 I consent to the processing of my personal data for the purpose of personnel selection, in accordance with Regulation (EU) 2016/679.`],
-    ['cover_letter', /(?:^|[^\p{L}\d])(?:letter[ae] (?:in (?:pdf|word) )?(?:(?:di|d['’]) ?(?:presentazion\w*|motivazion\w*|accompagnament\w*|candidatur\w*|autocandidatur\w*)|motivazional[ei])|letter[ae] (?:\S+ ){0,8}?(?:candidarmi|curriculum|cv|lavorare(?! (?:da|in smart|part|meno))|farmi assumere|assumermi|(?:posto|offerta|colloquio) di lavoro)|autocandidatur[ae]|candidatur[ae] (?:spontane[ae]|per (?:il|la|un|una)|come)|cover(?:ing)? letters?|motivation(?:al)? letters?|letters? of (?:motivation|application|interest)|application letters?|job applications?(?! forms?)|application for (?:a|the) (?:\S+ ){0,2}?(?:job|position|post)|cartas? de (?:presentaci[oó]n|motivaci[oó]n)|cartas? (?:para|de) (?:\S+ ){0,2}?(?:empleo|trabajo)|solicitud de (?:empleo|trabajo)|candidatura espont[aáâ]nea|lettres? de (?:motivation|candidature|pr[eé]sentation)|candidature spontan[eé]e|(?:Bewerbungs|Motivations)(?:schreiben|briefe?)|Anschreiben|\p{L}*bewerbung(?:en)?|cartas? de (?:apresenta[cç][aã]o|motiva[cç][aã]o|candidatura))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:licenziament\w*|Arbeitszeugnis|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
+    ['cover_letter', /(?:^|[^\p{L}\d])(?:(?:domand[ae]|richiest[ae]) (?:di )?(?:assunzione|lavoro|impiego)|letter[ae] (?:in (?:pdf|word) )?(?:(?:(?:di|d['’]) ?)?(?:presentazion\w*|motivazion\w*|accompagnament\w*|candidatur\w*|autocandidatur\w*)|motivazional[ei])|letter[ae] (?:\S+ ){0,8}?(?:candidarmi|curriculum|cv|lavorare(?! (?:da|in smart|part|meno))|farmi assumere|assumermi|(?:posto|offerta|colloquio) di lavoro)|autocandidatur[ae]|candidatur[ae] (?:spontane[ae]|per (?:il|la|un|uno|una)|come)|(?:e-?)?mail di (?:candidatura|presentazione)|cover(?:ing)? letters?|motivation(?:al)? letters?|letters? of (?:motivation|application|interest)|application letters?|job applications?(?! forms?)|application for (?:a|the) (?:\S+ ){0,2}?(?:job|position|post)|cartas? de (?:presentaci[oó]n|motivaci[oó]n)|cartas? (?:para|de) (?:\S+ ){0,2}?(?:empleo|trabajo)|solicitud de (?:empleo|trabajo)|candidatura espont[aáâ]nea|lettres? de (?:motivation|candidature|pr[eé]sentation)|candidature spontan[eé]e|(?:Bewerbungs|Motivations)(?:schreiben|briefe?)|Anschreiben|\p{L}*bewerbung(?:en)?|cartas? de (?:apresenta[cç][aã]o|motiva[cç][aã]o|candidatura))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:licenziament\w*|Arbeitszeugnis|presentazione (?:aziendal[ei]|(?:de(?:l|lla|llo|i|lle|gli)|di|dell['’]|un['’]|una?|nostr[aoie]|mi[ao]|nuov[aoie]| )*(?:aziend\w*|ditta|impresa|societ\p{L}*|studio|attivit\p{L}*|negozi\w*|prodott\w*|serviz\w*|associazion\w*|progett\w*))|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone]<br>[email] | **[Company]**<br>[name of the person, or personnel office]<br>[street and number]<br>[postcode and town] |
 
@@ -8818,7 +9013,7 @@ Yours sincerely,
 [First and last name]
 
 **Enclosed:** curriculum vitae`],
-    ['resignation', /(?:^|[^\p{L}\d])(?:dimission[ei]|dimetter(?:mi|e|si)|mi dimetto|licenziarmi|resignations?|letters? of resignation|resign from|(?:two|2)[- ]weeks?['’]? notice|cartas? de (?:dimisi[oó]n|renuncia)|dimisi[oó]n|renuncia (?:voluntaria|al? (?:trabajo|puesto|empleo|mi (?:trabajo|puesto|empleo)))|baja voluntaria|d[eé]missions?|d[eé]missionner|Eigenkündigung\p{L}*|Kündigung\p{L}* (?:\S+ ){0,3}?(?:Arbeits\p{L}*|Arbeitgeber\p{L}*|Jobs?|Stelle|Chef\p{L}*)|(?:Arbeits(?:vertrag|verhältnis|stelle)|Job|Stelle) (?:\S+ ){0,2}?kündig\p{L}*|(?:carta|pedido) de demiss[aã]o|pedir demiss[aã]o|demiss[aã]o)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:ospedal\w*|pazient[ei]|repart[oi]|h[oô]pital|h[oó]spital|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
+    ['resignation', /(?:^|[^\p{L}\d])(?:dimission[ei]|dimetter(?:mi|e|si)|mi dimetto|licenziarmi|resignations?|letters? of resignation|resign from|(?:two|2)[- ]weeks?['’]? notice|cartas? de (?:dimisi[oó]n|renuncia)|dimisi[oó]n|renuncia (?:voluntaria|al? (?:trabajo|puesto|empleo|mi (?:trabajo|puesto|empleo)))|baja voluntaria|d[eé]missions?|d[eé]missionner|Eigenkündigung\p{L}*|Kündigung\p{L}* (?:\S+ ){0,3}?(?:Arbeits\p{L}*|Arbeitgeber\p{L}*|Jobs?|Stelle|Chef\p{L}*)|(?:Arbeits(?:vertrag|verhältnis|stelle)|Job|Stelle) (?:\S+ ){0,2}?kündig\p{L}*|(?:carta|pedido) de demiss[aã]o|pedir demiss[aã]o|demiss[aã]o)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:ospedal\w*|pazient[ei]|repart[oi]|h[oô]pital|h[oó]spital|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone or email] | **[Company]**<br>[superior or personnel office]<br>[street and number]<br>[postcode and town] |
 
@@ -8830,7 +9025,7 @@ Dear [name],
 
 I hereby resign from my position as [job title], which I have held since [date of hiring] under a [permanent or fixed-term] contract.
 
-I will observe the period of notice of [number of days]. My last working day will be [date].
+I will observe the period of notice of [number of days]. My last working day will be [date]. [In Italy only: I have also sent the online form of the Ministry of Labour on (date).]
 
 Until then I will finish my current tasks and hand them over to the colleague you name. Please confirm that you have received this letter, and let me have the final pay slip and the documents that are due at the end of employment.
 
@@ -8845,7 +9040,7 @@ Yours sincerely,
 | | |
 |---|---|
 | **For the company, received on**<br>[date] | **Signature**<br>........................................ |`],
-    ['complaint', /(?:^|[^\p{L}\d])(?:reclam[oi]|reclamare|lamentel[ae]|contestazion[ei]|contestare|disservizi[oi]?|(?:richiest[ae]|domand[ae]|letter[ae]) (?:di|per (?:un|il)) rimborso(?! (?:delle |di )?spese)|rimborso (?:(?:di|del|per (?:il|un)) )?(?:vol[oi]|biglietto|treno|acquisto|ordine|pacco|prodotto|hotel|prenotazione)|complaints?|complain about|refund (?:requests?|letters?)|(?:request|ask) (?:for )?(?:a )?refund|reclamaci[oó]n(?:es)?|reclamos?|quejas?|r[eé]clamations?|lettres? de (?:plainte|r[eé]clamation)|demande de remboursement|Beschwerde(?:brief|briefe|schreiben)?|Reklamation\p{L}*|Mängel(?:rüge|anzeige)\p{L}*|reclama[cç](?:[aã]o|[oõ]es)|queixas?|pedido de reembolso)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:gestione|registro|ufficio|procedura) (?:(?:dei|delle|di) )?(?:reclami|lamentele)|complaints? (?:handling|procedures?|policy|management|log)|mult[ae]|verbal[ei]|contravvenzion\w*|disciplinar[ei]|cartell[ae] esattorial\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
+    ['complaint', /(?:^|[^\p{L}\d])(?:reclam[oi]|reclamare|lamentel[ae]|contestazion[ei]|contestare|disservizi[oi]?|(?:richiest[ae]|domand[ae]|letter[ae]) (?:(?:di|per (?:un|il)) )?rimborso(?! (?:delle |di )?spese)|rimborso (?:(?:di|del|per (?:il|un)) )?(?:vol[oi]|biglietto|treno|acquisto|ordine|pacco|prodotto|hotel|prenotazione)|complaints?|complain about|refund (?:requests?|letters?)|(?:request|ask) (?:for )?(?:a )?refund|reclamaci[oó]n(?:es)?|reclamos?|quejas?|r[eé]clamations?|lettres? de (?:plainte|r[eé]clamation)|demande de remboursement|Beschwerde(?:brief|briefe|schreiben)?|Reklamation\p{L}*|Mängel(?:rüge|anzeige)\p{L}*|reclama[cç](?:[aã]o|[oõ]es)|queixas?|pedido de reembolso)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:gestione|registro|ufficio|procedura) (?:(?:dei|delle|di) )?(?:reclami|lamentele)|rispo(?:st[ae]|nder[ei]|ndi) (?:a(?:l|i|lla|lle|gli)?|ad) (?:una? )?(?:reclam\w*|lamentel\w*|contestazion\w*)|complaints? (?:handling|procedures?|policy|management|log)|mult[ae]|verbal[ei]|contravvenzion\w*|disciplinar[ei]|cartell[ae] esattorial\w*|contestazion[ei] (?:studentesc\w*|giovanil\w*|operai\w*|del (?:19)?6\d)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone or email] | **[Company]**<br>Customer service<br>[street and number]<br>[postcode and town] |
 
@@ -8862,7 +9057,7 @@ On [date] I bought [product or service] from you for [amount] €. It is not as 
 
 I reported this on [date] [by telephone, by email or in the shop]. The answer was: [answer, or none].
 
-I therefore ask you to [repair it, replace it, or refund the price] free of charge within [number] days of receiving this letter. Otherwise I will take the steps that the law provides to protect my rights.
+I therefore ask you to [repair it free of charge, replace it, or refund the price] within [number] days of receiving this letter. Otherwise I will take the steps that the law provides to protect my rights.
 
 Please answer in writing to the address above.
 
@@ -8871,11 +9066,11 @@ Yours faithfully,
 [First and last name]
 
 **Enclosed:** copy of [receipt, invoice or contract], photos of [defect]`],
-    ['cancellation', /(?:^|[^\p{L}\d])(?:disdett[ae]|disdire|recesso (?:dal?|dalla|dall['’]\p{L}+|anticipato)|recedere (?:dal?|dalla|dall['’]\p{L}+)|(?:annullament[oi]|annullare|cancellazione|chiusura|cessazione|risoluzione) (?:\S+ ){0,2}?(?:\p{L}+['’])?(?:contratt[oi]|abbonament[oi]|polizz[ae]|conto(?! economico)|utenz[ae]|fornitura|assicurazion[ei]|iscrizion[ei])|cancell?(?:ation|ing|ed)?(?: \S+){0,4}? (?:contracts?|subscriptions?|memberships?|polic(?:y|ies)|accounts?|insurance|gym)|(?:contract|subscription|membership|account) cancell?ations?|cancell?ation letters?|letters? of cancell?ation|terminat(?:e|ion|ing)(?: \S+){0,3}? (?:contracts?|leases?|tenancy|agreements?|subscriptions?)|(?:baja|cancelaci[oó]n|rescisi[oó]n|cancelar|anular)(?: \S+){0,3}? (?:contrato|suscripci[oó]n|seguro|servicio|gimnasio|l[ií]nea|cuenta)|darme de baja|desistimiento|r[eé]sili(?:ation|er)s?|r[eé]tractation|\p{L}*kündigung\p{L}*|kündigen|Widerruf(?:sschreiben)?|(?:cancelamento|rescis[aã]o|cancelar|rescindir|den[uú]ncia)(?: \S+){0,3}? (?:contrato|assinatura|seguro|servi[cç]o|conta|plano|gin[aá]sio|academia))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:cancell?ation polic(?:y|ies)|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
+    ['cancellation', /(?:^|[^\p{L}\d])(?:disdett[ae]|disdire|(?:chiudere|disattivar[ei]|disattivazione|interrompere|terminare)(?: \S+){0,3}? (?:\p{L}+['’])?(?:conto|contratto|utenza|abbonamento|linea|fornitura)|recesso (?:dal?|dalla|dall['’]\p{L}+|anticipato|contratt\w*|abbonament\w*|affitto|locazione)|rescinder[ei]|rescission[ei]|recedere (?:dal?|dalla|dall['’]\p{L}+)|(?:annullament[oi]|annullare|cancellazione|chiusura|cessazione|risoluzione) (?:\S+ ){0,2}?(?:\p{L}+['’])?(?:contratt[oi]|abbonament[oi]|polizz[ae]|conto(?! economico)|utenz[ae]|fornitura|assicurazion[ei]|iscrizion[ei])|cancell?(?:ation|ing|ed)?(?: \S+){0,4}? (?:contracts?|subscriptions?|memberships?|polic(?:y|ies)|accounts?|insurance|gym)|(?:contract|subscription|membership|account) cancell?ations?|cancell?ation letters?|letters? of cancell?ation|terminat(?:e|ion|ing)(?: \S+){0,3}? (?:contracts?|leases?|tenancy|agreements?|subscriptions?)|(?:baja|cancelaci[oó]n|rescisi[oó]n|cancelar|anular)(?: \S+){0,3}? (?:contrato|suscripci[oó]n|seguro|servicio|gimnasio|l[ií]nea|cuenta)|darme de baja|desistimiento|r[eé]sili(?:ation|er)s?|r[eé]tractation|\p{L}*kündigung\p{L}*|kündigen|Widerruf(?:sschreiben)?|(?:cancelamento|rescis[aã]o|cancelar|rescindir|den[uú]ncia)(?: \S+){0,3}? (?:contrato|assinatura|seguro|servi[cç]o|conta|plano|gin[aá]sio|academia))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:cancell?ation polic(?:y|ies)|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone or email] | **[Company]**<br>Customer service<br>[street and number]<br>[postcode and town] |
 
-*By registered letter with acknowledgement of receipt, or by certified email*
+*[By registered letter with acknowledgement of receipt, or by certified email]*
 
 [Town], [date]
 
@@ -8896,14 +9091,14 @@ I ask you to:
 2. send me the final bill and pay back [deposit or amount paid in advance];
 3. tell me how to return [device or keys].
 
-From that day on, you may no longer debit my account.
+After the final bill you may no longer debit my account.
 
 Yours faithfully,
 <br>
 [First and last name]
 
 **Enclosed:** copy of my identity document`],
-    ['self_declaration', /(?:^|[^\p{L}\d])(?:auto-?certific\p{L}*|dichiarazion[ei] sostitutiv\w*|dichiarazion[ei] di (?:residenza|domicilio|ospitalit\p{L}*|convivenza|responsabilit\p{L}*|disoccupazione|atto notorio)|atto (?:notorio|di notoriet\p{L}*)|(?:dpr|d\.p\.r\.) ?(?:n\. ?)?445|self[- ]certification)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sick\w*|illness|sickness|nhs|ssl|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Declaration in lieu of a certificate
+    ['self_declaration', /(?:^|[^\p{L}\d])(?:auto[- ]?(?:certific|dichiarazion)\p{L}*|dichiarazion[ei] sostitutiv\w*|dichiarazion[ei] di (?:residenza|domicilio|ospitalit\p{L}*|convivenza|responsabilit\p{L}*|disoccupazione|atto notorio)|atto (?:notorio|di notoriet\p{L}*)|(?:dpr|d\.p\.r\.) ?(?:n\. ?)?445|self[- ]certification)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sick\w*|illness|sickness|nhs|ssl|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Declaration in lieu of a certificate
 
 *Self-certification under articles 46 and 47 of D.P.R. no. 445 of 28 December 2000*
 
@@ -8923,7 +9118,7 @@ I have been informed under article 13 of Regulation (EU) 2016/679 that my person
 Signature: ........................................
 
 **Enclosed:** copy of my identity document`],
-    ['authorisation', /(?:^|[^\p{L}\d])(?:deleg(?:a|he)|delegare|autorizzazion[ei] (?:al ritiro|a ritirare|de(?:l|i) genitor[ei]|(?:per la|alla) gita|all['’]uscita|scritta)|autorizz(?:o|are)(?: \S+){0,3}? a (?:ritirare|riscuotere|rappresentarmi|firmare)|procura (?:speciale|semplice)|powers? of attorney|letters? of authori[sz]ation|authori[sz]ation letters?|written authori[sz]ation|authori[sz]e(?: \S+){1,4}? to (?:collect|pick up|act|sign)|proxy (?:forms?|letters?)|permission slips?|cartas? (?:de autorizaci[oó]n|poder)|autorizaci[oó]n (?:para (?:recoger|retirar|viajar)|de (?:los padres|viaje|salida))|poder (?:simple|de representaci[oó]n)|procurations?|lettres? d['’]autorisation|autorisations? (?:parentales?|de sortie)|\p{L}*vollmacht(?:en)?|Bevollmächtigung\p{L}*|Einverständniserklärung\p{L}*|procura[cç](?:[aã]o|[oõ]es)|cartas? de autoriza[cç][aã]o|autoriza[cç][aã]o para (?:viagem|viajar|levantar|retirar|buscar))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:legge|decreto) delega|delegare (?:i|le|il|efficacemente|ai) ?\S*|leadership|(?:Vorsorge|General)vollmacht(?:en)?|(?:lasting|durable|medical) powers? of attorney|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Authorisation
+    ['authorisation', /(?:^|[^\p{L}\d])(?:deleg(?:a|he)|delegare|autorizzazion[ei] (?:(?:al |per il )?ritiro|a ritirare|(?:de(?:l|i) )?genitor[ei]|(?:(?:per la|alla) )?gita|(?:all['’])?uscita|scritta)|autorizz(?:o|are)(?: \S+){0,3}? a (?:ritirare|riscuotere|rappresentarmi|firmare)|procura (?:speciale|semplice)|powers? of attorney|letters? of authori[sz]ation|authori[sz]ation letters?|written authori[sz]ation|authori[sz]e(?: \S+){1,4}? to (?:collect|pick up|act|sign)|proxy (?:forms?|letters?)|permission slips?|cartas? (?:de autorizaci[oó]n|poder)|autorizaci[oó]n (?:para (?:recoger|retirar|viajar)|de (?:los padres|viaje|salida))|poder (?:simple|de representaci[oó]n)|procurations?|lettres? d['’]autorisation|autorisations? (?:parentales?|de sortie)|\p{L}*vollmacht(?:en)?|Bevollmächtigung\p{L}*|Einverständniserklärung\p{L}*|procura[cç](?:[aã]o|[oõ]es)|cartas? de autoriza[cç][aã]o|autoriza[cç][aã]o para (?:viagem|viajar|levantar|retirar|buscar))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:legge|decreto) delega|delegare (?:i|le|il|efficacemente|ai) ?\S*|leadership|(?:Vorsorge|General)vollmacht(?:en)?|(?:lasting|durable|medical) powers? of attorney|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Authorisation
 
 I, the undersigned **[first and last name]**, born in [place] on [date of birth], resident in [town], [street and number], tax code [tax code], identity document [kind and number],
 
@@ -8962,7 +9157,7 @@ Please tell us by [date] whether you are coming, with how many people, and if th
 We look forward to seeing you!
 
 [Names of the hosts]`],
-    ['form', /(?:^|[^\p{L}\d])(?:modul[oi](?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|modul[oi] (?:(?:di|d['’]|per (?:la|il|l['’]|le|gli|i)?) ?(?:iscri\w+|adesion\w*|richiest\w*|registrazion\w*|consens\w*|contatt\w*|prenotazion\w*|partecipazion\w*|raccolta|valutazion\w*|ordin\w*|domanda|presenz\w*|assenz\w*|ferie|permess\w*|rimbors\w*)|da (?:compilare|riempire|stampare|firmare)|compilabil[ei]|iscrizion\w*|richiest\w*|ferie|privacy)|sched[ae] (?:di|d['’]) ?(?:iscrizion\w*|adesion\w*|registrazion\w*|valutazion\w*)|liberatori[ae]|consens[oi] (?:informat[oi]|al trattamento|per (?:la|le|il) (?:privacy|foto|riprese))|questionari[oi]|sondaggi[oi]?|(?:registration|application|enrol?ment|sign[- ]?up|consent|order|booking|feedback|evaluation|request|intake|membership|entry|release|survey|permission) forms?|forms? to (?:fill|be filled)|fillable forms?|questionnaires?|surveys?|sign[- ]?up sheets?|formularios?|(?:fichas?|hojas?) de (?:inscripci[oó]n|registro|pedido)|cuestionarios?|encuestas?|formulaires?|(?:fiches?|bulletins?) (?:d['’](?:inscription|adh[eé]sion)|de renseignements)|bons? de commande|\p{L}*formular(?:e|en|s)?|Frageb(?:ogen|ögen)|Einwilligungserklärung\p{L}*|Anmeldebogen|formul[aá]rios?|fichas? de (?:inscri[cç][aã]o|cadastro|registo)|question[aá]rios?|inqu[eé]ritos?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae]|cover letters?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Registration form: [course or event]
+    ['form', /(?:^|[^\p{L}\d])(?:modul[oi](?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|modul[oi] (?:(?:(?:di|d['’]|per (?:la|il|l['’]|le|gli|i)?) ?)?(?:iscri\w+|adesion\w*|richiest\w*|registrazion\w*|consens\w*|contatt\w*|prenotazion\w*|partecipazion\w*|raccolta|valutazion\w*|ordin\w*|domanda|presenz\w*|assenz\w*|ferie|permess\w*|rimbors\w*)|da (?:compilare|riempire|stampare|firmare)|compilabil[ei]|privacy)|fogli[oi] (?:firm[ae]|(?:di |delle )?presenz[ae])|sched[ae] (?:(?:di|d['’]) ?)?(?:anagrafic\w*|iscrizion\w*|adesion\w*|registrazion\w*|valutazion\w*)|liberatori[ae]|consens[oi] (?:informat[oi]|al trattamento|per (?:la|le|il) (?:privacy|foto|riprese))|questionari[oi]|sondaggi[oi]?|(?:registration|application|enrol?ment|sign[- ]?up|consent|order|booking|feedback|evaluation|request|intake|membership|entry|release|survey|permission) forms?|forms? to (?:fill|be filled)|fillable forms?|questionnaires?|surveys?|sign[- ]?up sheets?|formularios?|(?:fichas?|hojas?) de (?:inscripci[oó]n|registro|pedido)|cuestionarios?|encuestas?|formulaires?|(?:fiches?|bulletins?) (?:d['’](?:inscription|adh[eé]sion)|de renseignements)|bons? de commande|\p{L}*formular(?:e|en|s)?|Frageb(?:ogen|ögen)|Einwilligungserklärung\p{L}*|Anmeldebogen|formul[aá]rios?|fichas? de (?:inscri[cç][aã]o|cadastro|registo)|question[aá]rios?|inqu[eé]ritos?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae]|cover letters?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Registration form: [course or event]
 
 *Please hand in this form by [date] at [place], or send it to [email].*
 
@@ -8971,6 +9166,7 @@ We look forward to seeing you!
 | First and last name | |
 | Date and place of birth | |
 | Address | |
+| Tax code | |
 | Telephone | |
 | Email | |
 
@@ -8993,7 +9189,7 @@ I agree that [organisation] uses my data for this registration only, in accordan
 | Place and date: ........................................ | Signature: ........................................ |
 
 *For minors a parent signs.*`],
-    ['letter', /(?:^|[^\p{L}\d])(?:letter[ae]|(?:una|la) raccomandata|raccomandat[ae] (?:a\/?r|a\.r\.|al|alla|all['’]\p{L}+|per (?:disdire|comunicare|chiedere|sollecitare)|con ricevuta)|diffid[ae]|messa in mora|sollecit[oi]|pec (?:a|al|alla|all['’]\p{L}+|per)|istanz[ae]|ricorso(?! (?:a|ad|ai|agli|alle) )|contestazion[ei] disciplinar[ei]|richiam[oi] (?:scritt[oi]|disciplinar[ei])|convocazion[ei]|espost[oi] (?:al|alla|ai|contro|per)|denunci[ae] (?:di (?:smarrimento|furto)|ai carabinieri|alla polizia|contro)|giustificazion[ei] (?:per|di|dell['’]assenza)|richiest[ae] (?:formal[ei]|scritt[ae]|(?:di|d['’]) ?(?:ferie|permesso|congedo|aspettativa|trasferimento|accesso|informazioni|appuntamento|aumento|chiarimenti|documenti|proroga|rateizzazione|preventiv[oi]|part[- ]time|rimborso spese|risarcimento|indennizzo))|domand[ae] di (?:ferie|permesso|ammissione|trasferimento|congedo|contributo|aspettativa|risarcimento)|carta intestata|letters?|payment reminders?|formal requests?|cartas? (?:formal(?:es)?|comercial(?:es)?|oficial(?:es)?|de (?:recomendaci[oó]n|solicitud|agradecimiento|despido|requerimiento|aviso|invitaci[oó]n)|al|a (?:la|los|las|mi|un|una)|para)|requerimiento de pago|solicitud (?:de|formal)|lettres?|courriers?|mises? en demeure|relances? de paiement|(?:einen|ein|der|den|diesen|formellen|formeller|offiziellen|offizieller|geschäftlichen|förmlichen|meinen) Brief|Briefe|Brief an|Geschäftsbrief\p{L}*|\p{L}*mahnung(?:en)?|Mahnschreiben|Zahlungserinnerung\p{L}*|Widerspruch|Einspruch|cartas? (?:forma(?:l|is)|comercia(?:l|is)|oficia(?:l|is)|de (?:recomenda[cç][aã]o|agradecimento|solicita[cç][aã]o|cobran[cç]a|advert[eê]ncia)|ao|à)|of[ií]cio|notifica[cç][aã]o extrajudicial)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae] (?:d['’]|di )amore|(?:in|a|laurea in|facolt\p{L}* di) lettere|lettere (?:grandi|maiuscole|minuscole|cubitali|dell['’]alfabeto|greche)|letter[ae] [b-df-hj-np-z]|letter[ae] (?:\S+ ){0,2}?(?:a|al|alla|ai|alle|per)(?: (?:il|la|un|una|un['’]|i|le|mio|mia|miei|mie|caro|cara)){0,3} ?(?:mamma|pap[aà]|madre|padre|nonn\w*|amic\w*|figli\w*|fratell\w*|sorell\w*|mogli\w*|marit\w*|fidanzat\w*|ragazz[oa]|babbo natale|befana|zi[oa]|cugin\w*|me stess\w*)|love letters?|letters of the alphabet|(?:capital|large|big|block|uppercase|lowercase|greek) letters|letters? to (?:santa|my (?:mum|mom|dad|mother|father|grand\w*|friend|wife|husband|son|daughter|girlfriend|boyfriend|brother|sister|younger|future))|letter[- ](?:size\w*|paper|format)|cartas? (?:de amor|a (?:mi|los) (?:madre|padre|abuel\p{L}*|amig\p{L}*|novi\p{L}*|espos\p{L}*|reyes))|lettres? (?:d['’]amour|de l['’]alphabet|majuscules|(?:au|à) (?:p[eè]re no[eë]l|m(?:a|on) (?:m[eè]re|p[eè]re|grand\p{L}*|ami\p{L}*|femme|mari|copain|copine)))|toutes lettres|Brief an (?:meine[nr]? )?(?:Oma|Opa|Mutter|Vater|Freund\p{L}*|Frau|Mann|Weihnachtsmann)|cartas? de amor|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
+    ['letter', /(?:^|[^\p{L}\d])(?:letter[ae]|(?:una|la) raccomandata|raccomandat[ae] (?:a\/?r|a\.r\.|al|alla|all['’]\p{L}+|per (?:disdire|comunicare|chiedere|sollecitare)|con ricevuta)|diffid[ae]|messa in mora|sollecit(?:[oi]|are|a)|rispo(?:st[ae]|nder[ei]|ndi) (?:a(?:l|i|lla|lle|gli)?|ad) (?:una? )?(?:reclam\w*|lamentel\w*|contestazion\w*|richiest\w*)|pec (?:a|al|alla|all['’]\p{L}+|per)|istanz[ae]|ricorso(?! (?:a|ad|ai|agli|alle) )|contestazion[ei] disciplinar[ei]|richiam[oi] (?:scritt[oi]|disciplinar[ei])|convocazion[ei]|espost[oi] (?:al|alla|ai|contro|per)|segnalazion[ei] (?:a(?:l|i|lla|gli)|all['’]\p{L}+)|denunci[ae] (?:(?:di )?(?:smarrimento|furto)|ai carabinieri|alla polizia|contro)|giustificazion[ei] (?:per|di|(?:dell['’])?assenz[ae]|ritard[oi])|richiest[ae] (?:formal[ei]|scritt[ae]|(?:(?:di|d['’]) ?)?(?:danni|ferie|permesso|congedo|aspettativa|trasferimento|accesso|autorizzazione|patrocinio|contributo|sopralluogo|intervento|colloquio|incontro|informazioni|appuntamento|aumento|chiarimenti|documenti|proroga|rateizzazione|preventiv[oi]|part[- ]time|rimborso spese|risarcimento|indennizzo))|domand[ae] (?:di )?(?:ferie|permesso|ammissione|trasferimento|congedo|contributo|aspettativa|risarcimento)|carta intestata|letters?|payment reminders?|formal requests?|cartas? (?:formal(?:es)?|comercial(?:es)?|oficial(?:es)?|de (?:recomendaci[oó]n|solicitud|agradecimiento|despido|requerimiento|aviso|invitaci[oó]n)|al|a (?:la|los|las|mi|un|una)|para)|requerimiento de pago|solicitud (?:de|formal)|lettres?|courriers?|mises? en demeure|relances? de paiement|(?:einen|ein|der|den|diesen|formellen|formeller|offiziellen|offizieller|geschäftlichen|förmlichen|meinen) Brief|Briefe|Brief an|Geschäftsbrief\p{L}*|\p{L}*mahnung(?:en)?|Mahnschreiben|Zahlungserinnerung\p{L}*|Widerspruch|Einspruch|cartas? (?:forma(?:l|is)|comercia(?:l|is)|oficia(?:l|is)|de (?:recomenda[cç][aã]o|agradecimento|solicita[cç][aã]o|cobran[cç]a|advert[eê]ncia)|ao|à)|of[ií]cio|notifica[cç][aã]o extrajudicial)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae] (?:d['’]|di )amore|(?:in|a|laurea in|facolt\p{L}* di) lettere|lettere (?:grandi|maiuscole|minuscole|cubitali|dell['’]alfabeto|greche)|letter[ae] (?:[b-df-hj-np-z]|scarlatta)|letter[ae] (?:\S+ ){0,2}?(?:a|al|alla|ai|alle|per)(?: (?:il|la|un|una|un['’]|i|le|mio|mia|miei|mie|caro|cara)){0,3} ?(?:mamma|pap[aà]|madre|padre|nonn\w*|amic\w*|figli\w*|fratell\w*|sorell\w*|mogli\w*|marit\w*|fidanzat\w*|ragazz[oa]|babbo natale|befana|zi[oa]|cugin\w*|me stess\w*)|love letters?|letters of the alphabet|(?:capital|large|big|block|uppercase|lowercase|greek) letters|letters? to (?:santa|my (?:mum|mom|dad|mother|father|grand\w*|friend|wife|husband|son|daughter|girlfriend|boyfriend|brother|sister|younger|future))|letter[- ](?:size\w*|paper|format)|cartas? (?:de amor|a (?:mi|los) (?:madre|padre|abuel\p{L}*|amig\p{L}*|novi\p{L}*|espos\p{L}*|reyes))|lettres? (?:d['’]amour|de l['’]alphabet|majuscules|(?:au|à) (?:p[eè]re no[eë]l|m(?:a|on) (?:m[eè]re|p[eè]re|grand\p{L}*|ami\p{L}*|femme|mari|copain|copine)))|toutes lettres|Brief an (?:meine[nr]? )?(?:Oma|Opa|Mutter|Vater|Freund\p{L}*|Frau|Mann|Weihnachtsmann)|cartas? de amor|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone or email] | **[Company, office or person]**<br>[department or person in charge]<br>[street and number]<br>[postcode and town] |
 
@@ -9016,11 +9212,11 @@ Yours faithfully,
 [First and last name]
 
 **Enclosed:** [documents]`],
-    ['receipt', /(?:^|[^\p{L}\d])(?:ricevut[ae] (?:per|da \d+|(?:(?:di|d['’]|del|dell['’])(?: ?(?:l['’]|il|la|un|una|lo|i|le))? ?(?:pagament\w*|versament\w*|affitt\w*|acquist\w*|cauzion\w*|caparr\w*|accont\w*|saldo|vendit\w*|denaro|deposit\w*|donazion\w*|consegna|lezion\w*|prestazion\w*|lavor\w*|canone|somm\w*))|(?:affitto|pagamento|acconto|caparra|cauzione|versamento)|fiscal\w*|non fiscal\w*|generic\w*)|(?:una|la|delle|mia|semplice|di) ricevut[ae](?! di ritorno)|ricevuta(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|quietanz[ae]\w*|(?:a|the|my|rent|payment|cash|sales|deposit|donation|simple|blank) receipts?|receipts? (?:for|template)|receipt(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|proof of payment|(?:un|el|mi|de|del|um|meu|do) recibo|recibos|recibo(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|recibo (?:de|por|para)|(?:comprobante|justificante|comprovante|comprovativo) de (?:pago|pagamento)|re[cç]u(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|le|mon) re[cç]u|re[cç]us? de paiement|quittances?|\p{L}*quittung(?:en)?|Empfangsbestätigung\p{L}*|Zahlungsbeleg\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Receipt no. [number]
+    ['receipt', /(?:^|[^\p{L}\d])(?:ricevut[ae] (?:per|da \d+|(?:(?:di|d['’]|del|dell['’])(?: ?(?:l['’]|il|la|un|una|lo|i|le))? ?)?(?:avvenut[oa] )?(?:(?:pagament\w*|versament\w*|affitt\w*|acquist\w*|cauzion\w*|caparr\w*|accont\w*|saldo|vendit\w*|denaro|deposit\w*|donazion\w*|consegna|lezion\w*|prestazion\w*|lavor\w*|canone|locazion\w*|compens\w*|somm\w*))|fiscal\w*|non fiscal\w*|generic\w*)|(?:una|la|delle|mia|semplice|di) ricevut[ae](?! di ritorno)|ricevuta(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|quietanz[ae]\w*|(?:a|the|my|rent|payment|cash|sales|deposit|donation|simple|blank) receipts?|receipts? (?:for|template)|receipt(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|proof of payment|(?:un|el|mi|de|del|um|meu|do) recibo|recibos|recibo(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|recibo (?:de|por|para)|(?:comprobante|justificante|comprovante|comprovativo) de (?:pago|pagamento)|re[cç]u(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|le|mon) re[cç]u|re[cç]us? de paiement|quittances?|\p{L}*quittung(?:en)?|Empfangsbestätigung\p{L}*|Zahlungsbeleg\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|^(?:(?:bozza|modello|fac-?simile) (?:di )?)?contratt[oi]|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Receipt no. [number]
 
 I, the undersigned **[first and last name]**, resident in [town], [street and number], tax code [tax code], declare that I have received
 
-**from:** [first and last name of the person who has paid]
+**from:** [first and last name of the person who has paid], tax code [tax code]
 **the sum of:** [amount] € ([amount in words])
 **for:** [reason: rent for a month, sale of a thing, deposit for a job]
 **by:** [cash, bank transfer or card] on [date]
@@ -9032,7 +9228,7 @@ This is [the whole sum due, or a part of it: what is left to pay].
 Signature: ........................................
 
 *[Revenue stamp, where the law requires one]*`],
-    ['quotation', /(?:^|[^\p{L}\d])(?:preventiv[oi]|(?:offert[ae]|propost[ae]) (?:commercial[ei]|economic(?:a|he))|offert[ae] (?:di prezzo|per (?:un|il|la) (?:client[ei]|lavoro|fornitura))|stim[ae] (?:dei|del) (?:cost[oi]|lavori)|(?:price|cost|sales|job|repair) quot(?:es?|ations?)|quotations?|quote(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|quotes? for (?:(?:a|the|my) )?(?:client|customer|job|work|painting|repair\w*|install\w*|cleaning|moving|building|renovat\w*|garden\w*|website)|(?:cost|price|job) estimates?|estimates? for (?:a|the|my) (?:\S+ )?(?:job|work|customer|client)|(?:commercial|sales) (?:offers?|proposals?)|presupuestos? (?:(?:de|para)(?: (?:un|el|una|la|mi))? (?:client\p{L}*|obras?|reformas?|trabajos?|reparaci[oó]n|pintar|pintura|instalaci[oó]n|servicios?))|cotizaci[oó]n(?:es)?|(?:oferta|propuesta) comercial|devis|(?:offre|proposition) commerciale|Kostenvoranschl[aä]g\p{L}*|Angebot(?:e|s|es)? (?:für|über|an|erstellen|schreiben)|Preisangebot\p{L}*|or[cç]amentos? (?:para|de (?:obras?|servi[cç]os?|reforma|pintura|trabalho|repara[cç][aã]o))|cota[cç][aã]o|proposta comercial)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:bilanci\w*|controll\w*|cont[oi]|sequestr\w*|concordat\w*|consens\w*|scopo|parere|avviso|budget) preventiv[oi]|(?:famous|inspirational|motivational) quot\w*|quot(?:es?|ations?) (?:from|by|about|marks?)|Angebot und Nachfrage|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Quotation no. [number]
+    ['quotation', /(?:^|[^\p{L}\d])(?:preventiv[oi]|quotazion[ei] (?:per|di) (?:(?:la|una|un|il) )?(?:fornitur\w*|lavor\w*|client\w*|serviz\w*|stampa|\d+)|(?:offert[ae]|propost[ae]) (?:commercial[ei]|economic(?:a|he))|offert[ae] (?:di prezzo|per (?:un|il|la) (?:client[ei]|lavoro|fornitura))|stim[ae] (?:dei|del) (?:cost[oi]|lavori)|(?:price|cost|sales|job|repair) quot(?:es?|ations?)|quotations?|quote(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|quotes? for (?:(?:a|the|my) )?(?:client|customer|job|work|painting|repair\w*|install\w*|cleaning|moving|building|renovat\w*|garden\w*|website)|(?:cost|price|job) estimates?|estimates? for (?:a|the|my) (?:\S+ )?(?:job|work|customer|client)|(?:commercial|sales) (?:offers?|proposals?)|presupuestos? (?:(?:de|para)(?: (?:un|el|una|la|mi))? (?:client\p{L}*|obras?|reformas?|trabajos?|reparaci[oó]n|pintar|pintura|instalaci[oó]n|servicios?))|cotizaci[oó]n(?:es)?|(?:oferta|propuesta) comercial|devis|(?:offre|proposition) commerciale|Kostenvoranschl[aä]g\p{L}*|Angebot(?:e|s|es)? (?:für|über|an|erstellen|schreiben)|Preisangebot\p{L}*|or[cç]amentos? (?:para|de (?:obras?|servi[cç]os?|reforma|pintura|trabalho|repara[cç][aã]o))|cota[cç][aã]o|proposta comercial)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:bilanci\w*|controll\w*|cont[oi]|sequestr\w*|concordat\w*|consens\w*|scopo|parere|avviso|budget) preventiv[oi]|(?:famous|inspirational|motivational) quot\w*|quot(?:es?|ations?) (?:from|by|about|marks?)|Angebot und Nachfrage|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|^(?:(?:bozza|modello|fac-?simile) (?:di )?)?contratt[oi]|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Quotation no. [number]
 
 | | |
 |---|---|
@@ -9045,12 +9241,12 @@ Thank you for your enquiry. For [the work in a few words] we offer you:
 
 | Description | Quantity | Price | Amount |
 |---|---:|---:|---:|
-| [work, in hours] | 12 | 35.00 € | 420.00 € |
-| [material] | 20 | 8.50 € | 170.00 € |
-| [transport] | 1 | 110.00 € | 110.00 € |
-| Net amount | | | 700.00 € |
-| VAT 22% | | | 154.00 € |
-| **Total** | | | **854.00 €** |
+| [work, in hours] | [number] | [price] € | [number × price] € |
+| [material] | [number] | [price] € | [number × price] € |
+| [transport] | 1 | [price] € | [price] € |
+| Taxable amount | | | [sum of the amounts] € |
+| VAT 22% | | | [22% of this sum] € |
+| **Total** | | | **[sum + VAT] €** |
 
 ## Conditions
 
@@ -9066,28 +9262,29 @@ I accept this quotation.
 | | |
 |---|---|
 | Place and date: ........................................ | Signature: ........................................ |`],
-    ['invoice', /(?:^|[^\p{L}\d])(?:fattur[ae]|parcell[ae]|not[ae] (?:di credito|pro ?forma)|documento di trasporto|ddt (?:per|di|merce)|boll[ae] di consegna|invoices?|pro ?forma|credit notes?|delivery notes?|bills? (?:for|to) (?:a|the|my) (?:client|customer)s?|facturas?|albar[aá]n(?:es)?|factures?|notes? d['’]honoraires|bons? de livraison|Rechnung(?:en|svorlage\p{L}*)?|Lieferschein\p{L}*|faturas?|notas? fisca(?:l|is))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:ottima|pregevole|buona|fine|pessima|splendida|alta|squisita|rara) fattura|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Invoice no. [number]
+    ['invoice', /(?:^|[^\p{L}\d])(?:fattur[ae]|parcell[ae]|not[ae] (?:di (?:credito|debito)|pro ?forma)|documento di trasporto|ddt (?:per|di|merce)|boll[ae] di consegna|invoices?|pro ?forma|credit notes?|delivery notes?|bills? (?:for|to) (?:a|the|my) (?:client|customer)s?|facturas?|albar[aá]n(?:es)?|factures?|notes? d['’]honoraires|bons? de livraison|Rechnung(?:en|svorlage\p{L}*)?|Lieferschein\p{L}*|faturas?|notas? fisca(?:l|is))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:ottima|pregevole|buona|fine|pessima|splendida|alta|squisita|rara) fattura|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|^(?:(?:bozza|modello|fac-?simile) (?:di )?)?contratt[oi]|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Invoice no. [number]
 
 | | |
 |---|---|
 | **[Name or company]**<br>[street and number]<br>[postcode and town]<br>VAT number [number] | **Customer**<br>[name or company]<br>[street and number]<br>[postcode and town]<br>VAT number or tax code [number] |
 
 **Date:** [date]
+**Delivered or done on:** [date]
 **To be paid by:** [date]
 
 | Description | Quantity | Price | Amount |
 |---|---:|---:|---:|
-| [first service or product] | 10 | 35.00 € | 350.00 € |
-| [second service or product] | 1 | 80.00 € | 80.00 € |
-| Net amount | | | 430.00 € |
-| VAT 22% | | | 94.60 € |
-| **Total** | | | **524.60 €** |
+| [first service or product] | [number] | [price] € | [number × price] € |
+| [second service or product] | [number] | [price] € | [number × price] € |
+| Taxable amount | | | [sum of the amounts] € |
+| VAT 22% | | | [22% of this sum] € |
+| **Total** | | | **[sum + VAT] €** |
 
 **Payment:** bank transfer to [holder of the account], IBAN [IBAN]
 **Reference:** invoice no. [number]
 
 Thank you for your order.`],
-    ['contract', /(?:^|[^\p{L}\d])(?:contratt[oi]|scrittur[ae] privat[ae]|accord[oi] (?:tra|fra|privat[oi]|scritt[oi]|di (?:riservatezza|collaborazione|vendita|convivenza|prestito))|comodato|compravendita|propost[ae] (?:d['’]|di )acquisto|preliminare di vendita|atto di vendita|contracts?|(?:rental|lease|loan|sales?|purchase|service|tenancy|partnership|confidentiality|non[- ]disclosure|freelance|written|private|roommate) agreements?|agreements? between|nda|bill of sale|contratos?|acuerdos? (?:de confidencialidad|entre|privado)|contrats?|compromis de vente|bail (?:de location|commercial|d['’]habitation|meubl[eé])|accords? de confidentialit[eé]|reconnaissance de dette|convention de stage|\p{L}*vertr(?:ag|äge|ags|ages)|Vereinbarung(?:en)?|acordos? (?:de confidencialidade|entre)|termo de compromisso)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:contratto sociale|contratt[oi] collettiv\w*|social contract|contrato social|contrat social|Gesellschaftsvertrag|Rousseau|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Private contract of sale
+    ['contract', /(?:^|[^\p{L}\d])(?:contratt[oi]|scrittur[ae] privat[ae]|accord[oi] (?:tra|fra|privat[oi]|scritt[oi]|di (?:riservatezza|collaborazione|vendita|convivenza|prestito))|comodato|compravendita|propost[ae] (?:d['’]|di )acquisto|preliminare di vendita|compromesso (?:di (?:vendita|acquisto)|per (?:l['’]|la |un |una )?(?:acquisto|vendita|compravendita))|patt[oi] di (?:riservatezza|non concorrenza)|atto di vendita|contracts?|(?:rental|lease|loan|sales?|purchase|service|tenancy|partnership|confidentiality|non[- ]disclosure|freelance|written|private|roommate) agreements?|agreements? between|nda|bill of sale|contratos?|acuerdos? (?:de confidencialidad|entre|privado)|contrats?|compromis de vente|bail (?:de location|commercial|d['’]habitation|meubl[eé])|accords? de confidentialit[eé]|reconnaissance de dette|convention de stage|\p{L}*vertr(?:ag|äge|ags|ages)|Vereinbarung(?:en)?|acordos? (?:de confidencialidade|entre)|termo de compromisso)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:contratto sociale|contratt[oi] collettiv\w*|social contract|contrato social|contrat social|Gesellschaftsvertrag|Rousseau|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Private contract of sale
 
 | | |
 |---|---|
@@ -9120,7 +9317,7 @@ Changes to this contract are valid only in writing. For all that is not said her
 | | |
 |---|---|
 | **The seller**<br><br>Signature: ........................................ | **The buyer**<br><br>Signature: ........................................ |`],
-    ['certificate', /(?:^|[^\p{L}\d])(?:attestat[oi]|certificat[oi] (?:in (?:pdf|word) )?(?:di (?:partecipazione|frequenza|merito|completamento|presenza|formazione)|d['’]onore|del corso)|diplom[ai] (?:di (?:merito|partecipazione|migliore?)|per (?:bambini|il|la)|scherzos[oi])|certificates? of (?:attendance|participation|completion|achievement|appreciation|merit|training)|(?:attendance|participation|training|course|award|achievement) certificates?|certificados? de (?:asistencia|participaci[oó]n|aprovechamiento|finalizaci[oó]n|curso)|diplomas? de (?:participaci[oó]n|honor|m[eé]rito)|attestations? de (?:pr[eé]sence|formation|participation|r[eé]ussite|suivi)|certificats? de (?:participation|pr[eé]sence|r[eé]ussite)|Teilnahme(?:bescheinigung|bestätigung|zertifikat)\p{L}*|(?:Sieger|Ehren|Teilnahme|Sport)?urkunden?|certificados? de (?:participa[cç][aã]o|presen[cç]a|conclus[aã]o|frequ[eê]ncia|forma[cç][aã]o)|diplomas? de (?:participa[cç][aã]o|honra))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:malattia|medic\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Certificate of attendance
+    ['certificate', /(?:^|[^\p{L}\d])(?:attestat[oi]|certificat[oi] (?:in (?:pdf|word) )?(?:di (?:partecipazione|frequenza|merito|completamento|presenza|formazione)|d['’]onore|del corso)|diplom[ai] (?:di (?:merito|partecipazione|migliore?)|per (?:bambini|il|la)|scherzos[oi])|certificates? of (?:attendance|participation|completion|achievement|appreciation|merit|training)|(?:attendance|participation|training|course|award|achievement) certificates?|certificados? de (?:asistencia|participaci[oó]n|aprovechamiento|finalizaci[oó]n|curso)|diplomas? de (?:participaci[oó]n|honor|m[eé]rito)|attestations? de (?:pr[eé]sence|formation|participation|r[eé]ussite|suivi)|certificats? de (?:participation|pr[eé]sence|r[eé]ussite)|Teilnahme(?:bescheinigung|bestätigung|zertifikat)\p{L}*|(?:Sieger|Ehren|Teilnahme|Sport)?urkunden?|certificados? de (?:participa[cç][aã]o|presen[cç]a|conclus[aã]o|frequ[eê]ncia|forma[cç][aã]o)|diplomas? de (?:participa[cç][aã]o|honra))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:malattia|medic\w*|energetic\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma|(?:^| )come (?:si (?:fa|scrive|compila|legge|calcola|ottiene)|funziona\w*|fare|creare|leggere|scrivere|compilare|ottenere|calcolare|delegare)|su come|cos['’]è|cosa sono|differenz[ae] tra|guida (?:a(?:l|lla|llo|i|gli|lle)?|all['’]\p{L}+|per|complet\w*|pratic\w*|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)| guida|(?:^| )consigli (?:per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|errori da evitare|how to|guide to|c[oó]mo hacer|comment faire|wie man)(?![\p{L}\d])/iu, `# Certificate of attendance
 
 [Organisation] certifies that
 
@@ -9139,7 +9336,7 @@ held in [place] from [date] to [date], for a total of [number] hours.
 | | |
 |---|---|
 | **The teacher**<br>[first and last name]<br><br>Signature: ........................................ | **For the organisation**<br>[first and last name, position]<br><br>Signature: ........................................ |`],
-    ['menu', /(?:^|[^\p{L}\d])(?:men[uùú]|cart[ae] dei (?:vini|cocktail|piatti|dolci)|list[ae] dei (?:vini|cocktail|piatti)|listin[oi](?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|listin[oi] (?:(?:dei|con i|con) )?prezzi|tariffari[oi]|menus|(?:price|wine|drinks?) lists?|men[uú]s|cartas? (?:del restaurante|de (?:vinos|postres|un restaurante))|listas? de precios|cartes? (?:du|de) restaurant|carte des (?:vins|boissons)|(?:liste|grille) (?:de|des) (?:prix|tarifs)|(?:Speise|Getränke|Wein|Menü)karten?|Men[uü]s?|Preislisten?|card[aá]pios?|ementas?|(?:listas?|tabelas?) de pre[cç]os)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:a tendina|di navigazione|a discesa|lateral[ei]|contestuale|start)|pian[oi] tariffari[oi]?|men[uùú] (?:principale|de(?:l|lla|ll['’]) ?(?:sito|programma|app|applicazione|software|gioco))|(?:drop[- ]?down|navigation|hamburger|main|start) menus?|menu bar|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# [Name of the restaurant]
+    ['menu', /(?:^|[^\p{L}\d])(?:men[uùú]|cart[ae] (?:dei (?:vini|cocktail|piatti|dolci)|del (?:ristorante|bar|locale)|della (?:pizzeria|trattoria))|list[ae] dei (?:vini|cocktail|piatti)|listin[oi](?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|listin[oi] (?:(?:dei|con i|con) )?prezzi|tariffari[oi]|menus|(?:price|wine|drinks?) lists?|men[uú]s|cartas? (?:del restaurante|de (?:vinos|postres|un restaurante))|listas? de precios|cartes? (?:du|de) restaurant|carte des (?:vins|boissons)|(?:liste|grille) (?:de|des) (?:prix|tarifs)|(?:Speise|Getränke|Wein|Menü)karten?|Men[uü]s?|Preislisten?|card[aá]pios?|ementas?|(?:listas?|tabelas?) de pre[cç]os)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:a tendina|di navigazione|a discesa|lateral[ei]|contestuale|start)|pian[oi] tariffari[oi]?|men[uùú] (?:principale|de(?:l|lla|ll['’]) ?(?:sito|programma|app|applicazione|software|gioco))|(?:drop[- ]?down|navigation|hamburger|main|start) menus?|menu bar (?:icons?|of|for|html|css|in (?:html|css))|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# [Name of the restaurant]
 
 *[The cooking of the house in a few words]*
 
@@ -9157,7 +9354,7 @@ held in [place] from [date] to [date], for a total of [number] hours.
 |---|---:|
 | **Grilled sea bream**<br>with lemon and fresh herbs | [price] € |
 | **Sliced beef**<br>with rocket and Parmesan | [price] € |
-| **Baked aubergines**<br>with tomato and mozzarella | [price] € |
+| **Baked aubergines with mozzarella** | [price] € |
 
 | Desserts | |
 |---|---:|
@@ -9170,8 +9367,7 @@ held in [place] from [date] to [date], for a total of [number] hours.
 | **House wine**, half a litre | [price] € |
 | **Coffee** | [price] € |
 
-Service: [amount] € for each person. For allergens please ask our staff.
-
+Service: [amount] € for each person. Made with frozen products: [dishes, or none]. Our staff will gladly show you the list of allergens.
 [Street and number, town] · [telephone] · open [days and hours]`],
     ['document', /(?:^|[^\p{L}\d])(?:[\p{L}\d]+)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:poesi[ae]|filastrocc\w*|raccont[oi]|romanz[oi]|favol[ae]|fiab[ae]|novell[ae]|canzon[ei]|sonett[oi]|haiku|dialog[oi]|copion[ei]|sceneggiatur[ae]|discors[oi]|preghier[ae]|barzellett[ae]|indovinell[oi]|letter[ae] (?:d['’]|di )amore|letter[ae] (?:a|al|alla|ai|alle|per) .{0,20}?(?:mamma|pap[aà]|madre|padre|nonn\w*|amic\w*|figli\w*|fratell\w*|sorell\w*|mogli\w*|marit\w*|fidanzat\w*|ragazz[oa]|babbo natale|befana|zi[oa]|cugin\w*|me stess\w*)|dichiarazion[ei] d['’]amore|augur[io]|stori[ae] (?:d['’]amore|di (?:paura|fantasia|fantasmi)|per bambini|brev[ei]|inventat[ae]|horror|della buonanotte)|poems?|poetry|nursery rhymes?|(?:short|bedtime|love|horror|children['’]s) stor(?:y|ies)|stor(?:y|ies) (?:about|for (?:kids|children))|novels?|fairy tales?|songs?|lyrics|screenplays?|dialogues?|speech(?:es)?|love letters?|prayers?|jokes?|poemas?|poes[ií]as?|cuentos?|novelas?|canci[oó]n(?:es)?|cartas? de amor|po[eè]mes?|(?:un|le) conte|(?:un|le) roman|chansons?|lettres? d['’]amour|Gedichte?|Märchen|Kurzgeschichten?|(?:einen|den) Roman|Lieder|Liebesbriefe?|(?:um|o) conto|contos (?:infantis|de fadas)|letra de m[uú]sica|can[cç][oõ]es|readme|changelog|quest[oa] (?:testo|risposta|conversazione|chat|messaggio|e?-?mail)|seguente testo|testo (?:seguente|(?:qui |che )?(?:sotto|segue))|(?:tua|ultima|precedente) risposta|cos[iì] com['’][eè]|parola per parola|trasforma(?:mi|lo|la|re)?|esporta(?:mi|lo|la|re)?|trascriv(?:i|ere)|this (?:text|answer|conversation|chat|message)|the (?:text below|following text)|(?:your|last|previous) (?:answer|reply)|word for word|transcribe|este texto|ce texte|cette conversation|diesen Text|wandle|umwandeln|^(?:[^\p{L}\d]*(?:ok(?:ay)?|va bene|bene|perfetto|grazie|s[iì]|allora|ora|adesso|poi|ed?|anche|tutto|puoi|potresti|riesci|mi|me|l[oaie]|ne|fai|fare|fa(?:mm|rm)\w*|farne|(?:crea|genera|prepara|scrivi|metti|salva|manda|esporta|passa)\w{0,4}|d[ae]mm\w*|darm\w*|voglio|vorrei|serve|un[oa]?|il|del|file|documento|formato|in|come|di|da|per (?:favore|piacere)|subito|pdf|word|docx?|scaric\w*|quest[oa]|quello|now|please|can|could|you|make|create|give|it|that|this|an?|the|as|to|into|put|save|export|document|format|and|thanks?|yes|i|want|need|download|ahora|haz\w*|en|el|archivo|por favor|dame\w*|ponlo|quiero|maintenant|fais|moi|fichier|mets|donne|svp|jetzt|mach\w*|mir|das|es|als|eine?|datei|dokument|bitte|gib|und|davon|daraus|agora|fa[zç]a?|isso|em|o|arquivo|ficheiro)(?![\p{L}\d]))+[^\p{L}\d]*$|^[^\p{L}]*(?:(?:ok|ora|adesso|bene|perfetto|grazie|e|poi|puoi|potresti)[ ,]+)*(?:famm|farm|damm|darm|mett|crea|prepara|scriv|salva|mand|esporta|passa)\w*?l[oaie]|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija)(?![\p{L}\d])/iu, `# Saving energy at home
 
@@ -9201,7 +9397,7 @@ In a European home, heating and hot water take about three quarters of the energ
 
 > Whoever starts with the heating saves more with one step than with ten small ones elsewhere.`]],
   sheet: [
-    ['offers', /(?:^|[^\p{L}\d])(?:(?:confront\w*|paragon\w*)[^.?!\n]{0,40}(?:preventiv[oi]|offert[ae]|prezz[oi]|fornitor[ie]|prodott[oi]|modell[oi]|tariff[ae]|telefon[oi]|cellular[ie]|smartphone|auto|macchin[ae]|computer|portatil[ie]|case|appartament[oi]|operator[ie]|gestor[ie]|assicurazion[ei]|polizz[ae]|mutui|banche|hotel|scuole|università|opzion[ei]|alternativ[ae])|(?:preventivi|offerte|prezzi|fornitori|prodotti|modelli|tariffe|polizze|opzioni)[^.?!\n]{0,25}(?:confront\w*|paragon\w*)|tabella comparativa|matrice (?:decisionale|di decisione)|pro e contro|compar(?!t)\p{L}*[^.?!\n]{0,40}(?:preventivi|offert[ae]|prezzi|fornitori|prodotti|modelli|tariffe|offers?|quot(?:es?|ations?)|prices?|suppliers?|vendors?|products?|models?|phones?|laptops?|cars?|plans|options|insurances?|houses|flats|apartments|hotels|schools)|compar(?!t)\p{L}*[^.?!\n]{0,40}(?:ofertas?|presupuestos?|precios?|proveedores|productos?|modelos?|coches|móviles|opciones|seguros|offres?|devis|prix|fournisseurs?|produits?|modèles?|voitures?|téléphones?|assurances?|orçamentos?|preços?|fornecedores|produtos?|carros|celulares|opções)|comparison (?:table|sheet|matrix|chart)|decision matrix|pros and cons|tabla comparativa|tableau comparatif|tabela comparativa|vergleichstabelle|vergleich\p{L}*[^.?!\n]{0,40}(?:angebot\p{L}*|preis\p{L}*|lieferant\p{L}*|produkt\p{L}*|modelle?n?|handys?|autos?|tarife?n?|versicherung\p{L}*|optionen)|(?:angebote?|preise?|lieferanten|produkte?|modelle?|handys|autos|tarife?|versicherungen)[^.?!\n]{0,25}vergleich\p{L}*|(?:angebots|preis|produkt|tarif|lieferanten)vergleich\p{L}*|nutzwertanalyse|entscheidungsmatrix)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:vendit[ae]|fatturat[oi]|spes[ae]|sales|revenue|expenses|ventas|gastos|ventes|dépenses|umsatz\p{L}*|umsätze|ausgaben|vendas|despesas)(?![\p{L}\d])/iu, `# Comparison of offers
+    ['offers', /(?:^|[^\p{L}\d])(?:(?:confront\w*|paragon\w*)[^.?!\n]{0,40}(?:preventiv[oi]|offert[ae]|prezz[oi]|fornitor[ie]|prodott[oi]|modell[oi]|tariff[ae]|telefon[oi]|cellular[ie]|smartphone|auto|macchin[ae]|computer|portatil[ie]|case|appartament[oi]|operator[ie]|gestor[ie]|assicurazion[ei]|polizz[ae]|mutui|banche|hotel|scuole|università|opzion[ei]|alternativ[ae])|(?:preventivi|offerte|prezzi|fornitori|prodotti|modelli|tariffe|polizze|opzioni)[^.?!\n]{0,45}(?:confront\w*|paragon\w*)|tabella comparativa|matrice (?:decisionale|di decisione)|pro e (?:i )?contro|(?:offert[ae]|preventiv[oi]|fornitor[ie]|modell[oi])[^.?!\n]{0,60}(?:conviene|convenga|migliore)|(?:valutare|valutazione|sceglier\w*|scelta|decidere)[^.?!\n]{0,40}(?:preventivi|offerte(?! di lavoro)|fornitor[ie]|modelli|alternative|opzioni|assicurazion[ei]|polizz[ae]|telefon[oi]|auto|macchin[ae]|computer|case|appartament[oi]|scuole|università)|compar(?!t)\p{L}*[^.?!\n]{0,40}(?:preventivi|offert[ae]|prezzi|fornitori|prodotti|modelli|tariffe|offers?|quot(?:es?|ations?)|prices?|suppliers?|vendors?|products?|models?|phones?|laptops?|cars?|plans|options|insurances?|houses|flats|apartments|hotels|schools)|compar(?!t)\p{L}*[^.?!\n]{0,40}(?:ofertas?|presupuestos?|precios?|proveedores|productos?|modelos?|coches|móviles|opciones|seguros|offres?|devis|prix|fournisseurs?|produits?|modèles?|voitures?|téléphones?|assurances?|orçamentos?|preços?|fornecedores|produtos?|carros|celulares|opções)|comparison (?:table|sheet|matrix|chart)|decision matrix|pros and cons|tabla comparativa|tableau comparatif|tabela comparativa|vergleichstabelle|vergleich\p{L}*[^.?!\n]{0,40}(?:angebot\p{L}*|preis\p{L}*|lieferant\p{L}*|produkt\p{L}*|modelle?n?|handys?|autos?|tarife?n?|versicherung\p{L}*|optionen)|(?:angebote?|preise?|lieferanten|produkte?|modelle?|handys|autos|tarife?|versicherungen)[^.?!\n]{0,25}vergleich\p{L}*|(?:angebots|preis|produkt|tarif|lieferanten)vergleich\p{L}*|nutzwertanalyse|entscheidungsmatrix)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:vendit[ae]|fatturat[oi]|spese|sales|revenue|expenses|ventas|gastos|ventes|dépenses|umsatz\p{L}*|umsätze|ausgaben|vendas|despesas)(?![\p{L}\d])/iu, `# Comparison of offers
 
 ## Offers
 
@@ -9221,7 +9417,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | Quality | 30 |
 | Service | 20 |
 | Total | =SUM(B2:B4) |`],
-    ['mortgage', /(?:^|[^\p{L}\d])(?:mutuo(?! (?:soccorso|accordo|consenso|rispetto|aiuto))|mutui|mortgages?|hipotec\p{L}*|hypothek\p{L}*|hypothèques?|(?:crédit|prêt)s? immobiliers?|baufinanzierung\p{L}*|immobilien(?:kredit|darlehen)\p{L}*|crédito (?:à )?habitação|financiamento (?:imobiliário|d[ao] (?:casa|apartamento|imóvel))|(?:prestit[oi]|finanziament[oi]|piano di ammortamento|ammortamento (?:alla francese|all['’]italiana)|loans?|repayment|préstamos?|prêts?|emprunts?|crédits?|kredite?s?|darlehen\p{L}*|empréstimos?|financiamentos?|amorti\p{L}*|tilgung\p{L}*)[^.?!\n]{0,70}(?:[3-9]|[1-9]\d)[ -](?:anni|years?|años|ans|jahren?|anos))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:mese per mese|rata per rata|month by month|mes a mes|mois par mois|monat für monat|mês a mês|libr[oi]|bibliotec\w*|cespit\w*|macchinar\w*|beni strumentali)(?![\p{L}\d])/iu, `# Mortgage by year
+    ['mortgage', /(?:^|[^\p{L}\d])(?:mutuo(?! (?:soccorso|accordo|consenso|rispetto|aiuto))|mutui|mortgages?|hipotec\p{L}*|hypothek\p{L}*|hypothèques?|(?:crédit|prêt)s? immobiliers?|baufinanzierung\p{L}*|immobilien(?:kredit|darlehen)\p{L}*|crédito (?:à )?habitação|financiamento (?:imobiliário|d[ao] (?:casa|apartamento|imóvel))|(?:prestit[oi]|finanziament[oi]|pian[oi] (?:di )?ammortamento|ammortamento (?:alla francese|all['’]italiana)|loans?|repayment|préstamos?|prêts?|emprunts?|crédits?|kredite?s?|darlehen\p{L}*|empréstimos?|financiamentos?|amorti\p{L}*|tilgung\p{L}*)[^.?!\n]{0,70}(?:[3-9]|[1-9]\d)[ -](?:anni|years?|años|ans|jahren?|anos))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:mese per mese|rata per rata|month by month|mes a mes|mois par mois|monat für monat|mês a mês|libr[oi]|bibliotec\w*|cespit\w*|macchinar\w*|beni strumentali)(?![\p{L}\d])/iu, `# Mortgage by year
 
 ## Loan
 
@@ -9231,27 +9427,28 @@ In a European home, heating and hot water take about three quarters of the energ
 | Interest per year | 3.6% |
 | Years | 10 |
 | Payment per month € | =IFERROR(ROUND(IF(B3=0,B2/(B4 * 12),B2 * B3/12/(1-(1+B3/12)^-(B4 * 12))),2),0) |
-| Interest of 12 months | =(1+B3/12)^12-1 |
-| Saved by paying every month € | =IF(B3=0,0,B5 * (B6/(B3/12)-12)) |
-| Interest in all € | =SUM('Plan'!C3:C99) |
-| Paid back in all € | =SUM('Plan'!B3:B99) |
+| Paid back in all € | =IF(B8>0,12 * B4 * B5,SUM('Plan'!B3:B99)) |
+| Interest in all € | =B6-B2 |
+| Years missing in the plan | =MAX(0,B4-MAX('Plan'!A2:A99)) |
+| Interest on 1 € in 12 months | =(1+B3/12)^12-1 |
+| Saved in a year by monthly payments € | =IF(B3=0,0,B5 * (B9/(B3/12)-12)) |
 
 ## Plan
 
 | Year | Payments € | Interest € | Repaid € | Still to pay € |
 |---|---|---|---|---|
 | 0 | | | | ='Loan'!B2 |
-| 1 | =C3+D3 | =IF(E2=0,0,ROUND(E2 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A3>='Loan'!B$4,E2,12 * 'Loan'!B$5-C3) | =ROUND(E2-D3,2) |
-| 2 | =C4+D4 | =IF(E3=0,0,ROUND(E3 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A4>='Loan'!B$4,E3,12 * 'Loan'!B$5-C4) | =ROUND(E3-D4,2) |
-| 3 | =C5+D5 | =IF(E4=0,0,ROUND(E4 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A5>='Loan'!B$4,E4,12 * 'Loan'!B$5-C5) | =ROUND(E4-D5,2) |
-| 4 | =C6+D6 | =IF(E5=0,0,ROUND(E5 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A6>='Loan'!B$4,E5,12 * 'Loan'!B$5-C6) | =ROUND(E5-D6,2) |
-| 5 | =C7+D7 | =IF(E6=0,0,ROUND(E6 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A7>='Loan'!B$4,E6,12 * 'Loan'!B$5-C7) | =ROUND(E6-D7,2) |
-| 6 | =C8+D8 | =IF(E7=0,0,ROUND(E7 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A8>='Loan'!B$4,E7,12 * 'Loan'!B$5-C8) | =ROUND(E7-D8,2) |
-| 7 | =C9+D9 | =IF(E8=0,0,ROUND(E8 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A9>='Loan'!B$4,E8,12 * 'Loan'!B$5-C9) | =ROUND(E8-D9,2) |
-| 8 | =C10+D10 | =IF(E9=0,0,ROUND(E9 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A10>='Loan'!B$4,E9,12 * 'Loan'!B$5-C10) | =ROUND(E9-D10,2) |
-| 9 | =C11+D11 | =IF(E10=0,0,ROUND(E10 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A11>='Loan'!B$4,E10,12 * 'Loan'!B$5-C11) | =ROUND(E10-D11,2) |
-| 10 | =C12+D12 | =IF(E11=0,0,ROUND(E11 * 'Loan'!B$6-'Loan'!B$7,2)) | =IF(A12>='Loan'!B$4,E11,12 * 'Loan'!B$5-C12) | =ROUND(E11-D12,2) |`],
-    ['loan', /(?:^|[^\p{L}\d])(?:prestit[oi]|rat[ae] (?:della |dell['’]|del )(?:macchina|auto|moto|prestito)|finanziament[oi] (?:auto|personal[ei]|della macchina|dell['’]auto|a rate|a tasso)|rat[ae][^.?!\n]{0,25}finanziament[oi]|finanziament[oi][^.?!\n]{0,40}(?:rat[ae]|interess[ei]|tasso|taeg|tan)|piano di (?:ammortamento|rientro)|ammortamento (?:alla francese|all['’]italiana|a rat[ae])|loans?|repayment (?:plan|schedule)|amorti[sz]ation|préstamos?|amortización|tabla de amortización|emprunts?|(?:un|mon|du|le) (?:prêt|crédit)|prêts? (?:bancaires?|personnels?|étudiants?|auto|à la consommation)|tableau d['’]amortissement|kredite?s?|kredit(?:rechner|plan|rate|raten|tilgung)\p{L}*|\p{L}+kredite?s?|darlehen\p{L}*|tilgungsplan\p{L}*|empréstimos?|amortização|mutuo(?! (?:soccorso|accordo|consenso|rispetto|aiuto))|mutui|mortgages?|hipotec\p{L}*|hypothek\p{L}*|hypothèques?|(?:crédit|prêt)s? immobiliers?|baufinanzierung\p{L}*|immobilien(?:kredit|darlehen)\p{L}*|crédito (?:à )?habitação|financiamento (?:imobiliário|d[ao] (?:casa|apartamento|imóvel)))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:giocator[ie]|calciator[ie]|players?|muse[oi]|loan ?words?|libr[oi]|bibliotec\w*|books?|library|libros|livres?|livros|bücher|attrezz\w*|cespit\w*|macchinar\w*|beni strumentali|depreciation)(?![\p{L}\d])/iu, `# Loan by month
+| 1 | =C3+D3 | =IF(E2=0,0,ROUND(E2 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A3>='Loan'!B$4,E2,12 * 'Loan'!B$5-C3) | =ROUND(E2-D3,2) |
+| 2 | =C4+D4 | =IF(E3=0,0,ROUND(E3 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A4>='Loan'!B$4,E3,12 * 'Loan'!B$5-C4) | =ROUND(E3-D4,2) |
+| 3 | =C5+D5 | =IF(E4=0,0,ROUND(E4 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A5>='Loan'!B$4,E4,12 * 'Loan'!B$5-C5) | =ROUND(E4-D5,2) |
+| 4 | =C6+D6 | =IF(E5=0,0,ROUND(E5 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A6>='Loan'!B$4,E5,12 * 'Loan'!B$5-C6) | =ROUND(E5-D6,2) |
+| 5 | =C7+D7 | =IF(E6=0,0,ROUND(E6 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A7>='Loan'!B$4,E6,12 * 'Loan'!B$5-C7) | =ROUND(E6-D7,2) |
+| 6 | =C8+D8 | =IF(E7=0,0,ROUND(E7 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A8>='Loan'!B$4,E7,12 * 'Loan'!B$5-C8) | =ROUND(E7-D8,2) |
+| 7 | =C9+D9 | =IF(E8=0,0,ROUND(E8 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A9>='Loan'!B$4,E8,12 * 'Loan'!B$5-C9) | =ROUND(E8-D9,2) |
+| 8 | =C10+D10 | =IF(E9=0,0,ROUND(E9 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A10>='Loan'!B$4,E9,12 * 'Loan'!B$5-C10) | =ROUND(E9-D10,2) |
+| 9 | =C11+D11 | =IF(E10=0,0,ROUND(E10 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A11>='Loan'!B$4,E10,12 * 'Loan'!B$5-C11) | =ROUND(E10-D11,2) |
+| 10 | =C12+D12 | =IF(E11=0,0,ROUND(E11 * 'Loan'!B$9-'Loan'!B$10,2)) | =IF(A12>='Loan'!B$4,E11,12 * 'Loan'!B$5-C12) | =ROUND(E11-D12,2) |`],
+    ['loan', /(?:^|[^\p{L}\d])(?:prestit[oi]|rat[ae] (?:della |dell['’]|del )(?:macchina|auto|moto|prestito)|finanziament[oi] (?:auto|personal[ei]|della macchina|dell['’]auto|a rate|a tasso)|rat[ae][^.?!\n]{0,25}finanziament[oi]|finanziament[oi][^.?!\n]{0,40}(?:rat[ae]|interess[ei]|tasso|taeg|tan|mesi)|pian[oi] (?:di )?(?:ammortamento|rientro)|ammortamento (?:alla francese|all['’]italiana|a rat[ae])|cessione del quinto|(?:soldi|euro) prestati|prestat[oi][^.?!\n]{0,25}(?:euro|soldi)|(?:compr\w*|pag\w*|acquist\w*)[^.?!\n]{0,40}a rate|in \d+ rate|rat[ae][^.?!\n]{0,40}(?:mesi|interessi|tasso)|pagament[oi] rateal[ei]|rateizz\w*|restitui\w*[^.?!\n]{0,40}(?:euro|€|soldi|rate)|loans?|repayment (?:plan|schedule)|amorti[sz]ation|préstamos?|amortización|tabla de amortización|emprunts?|(?:un|mon|du|le) (?:prêt|crédit)|prêts? (?:bancaires?|personnels?|étudiants?|auto|à la consommation)|tableau d['’]amortissement|kredite?s?|kredit(?:rechner|plan|rate|raten|tilgung)\p{L}*|\p{L}+kredite?s?|darlehen\p{L}*|tilgungsplan\p{L}*|empréstimos?|amortização|mutuo(?! (?:soccorso|accordo|consenso|rispetto|aiuto))|mutui|mortgages?|hipotec\p{L}*|hypothek\p{L}*|hypothèques?|(?:crédit|prêt)s? immobiliers?|baufinanzierung\p{L}*|immobilien(?:kredit|darlehen)\p{L}*|crédito (?:à )?habitação|financiamento (?:imobiliário|d[ao] (?:casa|apartamento|imóvel)))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:giocator[ie]|calciator[ie]|players?|muse[oi]|loan ?words?|libr[oi]|bibliotec\w*|books?|library|libros|livres?|livros|bücher|attrezz\w*|cespit\w*|macchinar\w*|beni strumentali|depreciation)(?![\p{L}\d])/iu, `# Loan by month
 
 ## Loan
 
@@ -9260,42 +9457,42 @@ In a European home, heating and hot water take about three quarters of the energ
 | Amount € | 6000 |
 | Interest per year | 5.4% |
 | Months | 12 |
-| Interest per month | =B3/12 |
-| Payment per month € | =IFERROR(ROUND(IF(B3=0,B2/B4,B2 * B5/(1-(1+B5)^-B4)),2),0) |
-| Interest in all € | =SUM('Plan'!C3:C999) |
-| Paid back in all € | =SUM('Plan'!B3:B999) |
+| Payment per month € | =IFERROR(ROUND(IF(B3=0,B2/B4,B2 * B3/12/(1-(1+B3/12)^-B4)),2),0) |
+| Paid back in all € | =IF(B8>0,B4 * B5,SUM('Plan'!B3:B999)) |
+| Interest in all € | =B6-B2 |
+| Months missing in the plan | =MAX(0,B4-MAX('Plan'!A2:A999)) |
 
 ## Plan
 
 | Month | Payment € | Interest € | Repaid € | Still to pay € |
 |---|---|---|---|---|
 | 0 | | | | ='Loan'!B2 |
-| 1 | =C3+D3 | =ROUND(E2 * 'Loan'!B$5,2) | =IF(A3>='Loan'!B$4,E2,'Loan'!B$6-C3) | =ROUND(E2-D3,2) |
-| 2 | =C4+D4 | =ROUND(E3 * 'Loan'!B$5,2) | =IF(A4>='Loan'!B$4,E3,'Loan'!B$6-C4) | =ROUND(E3-D4,2) |
-| 3 | =C5+D5 | =ROUND(E4 * 'Loan'!B$5,2) | =IF(A5>='Loan'!B$4,E4,'Loan'!B$6-C5) | =ROUND(E4-D5,2) |
-| 4 | =C6+D6 | =ROUND(E5 * 'Loan'!B$5,2) | =IF(A6>='Loan'!B$4,E5,'Loan'!B$6-C6) | =ROUND(E5-D6,2) |
-| 5 | =C7+D7 | =ROUND(E6 * 'Loan'!B$5,2) | =IF(A7>='Loan'!B$4,E6,'Loan'!B$6-C7) | =ROUND(E6-D7,2) |
-| 6 | =C8+D8 | =ROUND(E7 * 'Loan'!B$5,2) | =IF(A8>='Loan'!B$4,E7,'Loan'!B$6-C8) | =ROUND(E7-D8,2) |
-| 7 | =C9+D9 | =ROUND(E8 * 'Loan'!B$5,2) | =IF(A9>='Loan'!B$4,E8,'Loan'!B$6-C9) | =ROUND(E8-D9,2) |
-| 8 | =C10+D10 | =ROUND(E9 * 'Loan'!B$5,2) | =IF(A10>='Loan'!B$4,E9,'Loan'!B$6-C10) | =ROUND(E9-D10,2) |
-| 9 | =C11+D11 | =ROUND(E10 * 'Loan'!B$5,2) | =IF(A11>='Loan'!B$4,E10,'Loan'!B$6-C11) | =ROUND(E10-D11,2) |
-| 10 | =C12+D12 | =ROUND(E11 * 'Loan'!B$5,2) | =IF(A12>='Loan'!B$4,E11,'Loan'!B$6-C12) | =ROUND(E11-D12,2) |
-| 11 | =C13+D13 | =ROUND(E12 * 'Loan'!B$5,2) | =IF(A13>='Loan'!B$4,E12,'Loan'!B$6-C13) | =ROUND(E12-D13,2) |
-| 12 | =C14+D14 | =ROUND(E13 * 'Loan'!B$5,2) | =IF(A14>='Loan'!B$4,E13,'Loan'!B$6-C14) | =ROUND(E13-D14,2) |`],
-    ['party', /(?:^|[^\p{L}\d])(?:festa|feste di \w+|matrimoni[oi]|nozze|battesim[oi]|cresim[ae]|comunione(?! dei beni)|addio al (?:celibato|nubilato)|(?:il|del|al|un|suo|mio) compleanno|compleanno di|invitat[ie]|(?:organizz\w*|pianific\w*|budget|cost[oi]|spese|preventivo|ospiti)[^.?!\n]{0,40}event[oi]|event[oi][^.?!\n]{0,40}(?:budget|cost[oi]|spese|ospiti|catering)|(?:birthday|christmas|engagement|garden|dinner|farewell|surprise|graduation|our|my|a|the) part(?:y|ies)|party (?:plan\w*|budget|costs?|list|guests?)|weddings?|baby shower|guest ?lists?|list of guests|event (?:plan\w*|budget|costs?)|plan[^.?!\n]{0,25} event|fiestas?|bodas?|cumpleaños|bautizos?|comunión|invitados|fêtes?|mariages?|anniversaire|baptême|invités|partys?|\p{L}*feier|hochzeit\p{L}*|geburtstag|taufe|gästeliste\p{L}*|gäste|festas?|casamentos?|aniversário|batizado|convidados)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:giorni di festa|calendar\p{L}*|kalender\p{L}*|calendrier|jours de fête|días de fiesta|statistic\p{L}*|numero di matrimoni|political|election\w*|(?:dat[ae]|datas?|fechas?|dates?|lista) (?:del |di |de |d['’])(?:compleanno|cumpleaños|anniversaire|aniversário))(?![\p{L}\d])/iu, `# Birthday party 20 March 2027
+| 1 | =C3+D3 | =ROUND(E2 * 'Loan'!B$3/12,2) | =IF(A3>='Loan'!B$4,E2,'Loan'!B$5-C3) | =ROUND(E2-D3,2) |
+| 2 | =C4+D4 | =ROUND(E3 * 'Loan'!B$3/12,2) | =IF(A4>='Loan'!B$4,E3,'Loan'!B$5-C4) | =ROUND(E3-D4,2) |
+| 3 | =C5+D5 | =ROUND(E4 * 'Loan'!B$3/12,2) | =IF(A5>='Loan'!B$4,E4,'Loan'!B$5-C5) | =ROUND(E4-D5,2) |
+| 4 | =C6+D6 | =ROUND(E5 * 'Loan'!B$3/12,2) | =IF(A6>='Loan'!B$4,E5,'Loan'!B$5-C6) | =ROUND(E5-D6,2) |
+| 5 | =C7+D7 | =ROUND(E6 * 'Loan'!B$3/12,2) | =IF(A7>='Loan'!B$4,E6,'Loan'!B$5-C7) | =ROUND(E6-D7,2) |
+| 6 | =C8+D8 | =ROUND(E7 * 'Loan'!B$3/12,2) | =IF(A8>='Loan'!B$4,E7,'Loan'!B$5-C8) | =ROUND(E7-D8,2) |
+| 7 | =C9+D9 | =ROUND(E8 * 'Loan'!B$3/12,2) | =IF(A9>='Loan'!B$4,E8,'Loan'!B$5-C9) | =ROUND(E8-D9,2) |
+| 8 | =C10+D10 | =ROUND(E9 * 'Loan'!B$3/12,2) | =IF(A10>='Loan'!B$4,E9,'Loan'!B$5-C10) | =ROUND(E9-D10,2) |
+| 9 | =C11+D11 | =ROUND(E10 * 'Loan'!B$3/12,2) | =IF(A11>='Loan'!B$4,E10,'Loan'!B$5-C11) | =ROUND(E10-D11,2) |
+| 10 | =C12+D12 | =ROUND(E11 * 'Loan'!B$3/12,2) | =IF(A12>='Loan'!B$4,E11,'Loan'!B$5-C12) | =ROUND(E11-D12,2) |
+| 11 | =C13+D13 | =ROUND(E12 * 'Loan'!B$3/12,2) | =IF(A13>='Loan'!B$4,E12,'Loan'!B$5-C13) | =ROUND(E12-D13,2) |
+| 12 | =C14+D14 | =ROUND(E13 * 'Loan'!B$3/12,2) | =IF(A14>='Loan'!B$4,E13,'Loan'!B$5-C14) | =ROUND(E13-D14,2) |`],
+    ['party', /(?:^|[^\p{L}\d])(?:festa|feste di \w+|matrimoni[oi]|nozze|battesim[oi]|cresim[ae]|comunione(?! dei beni)|addio al (?:celibato|nubilato)|diciottesimo (?:di|del|della|compleanno)|(?:il|del|al|un|suo|mio|per|organizzare) compleanno|compleanno (?:di|bambin\w*|a sorpresa)|invitat[ie]|cen[ae] (?:aziendal[ei]|di (?:natale|classe|gala|capodanno|fine anno))|cenone|veglione|pranz[oi] (?:aziendal[ei]|di (?:natale|pasqua))|organizz\w*[^.?!\n]{0,15}capodanno|grigliata|rinfresco|(?:organizz\w*|pianific\w*|budget|cost[oi]|spese|preventivo|ospiti)[^.?!\n]{0,40}event[oi]|event[oi][^.?!\n]{0,40}(?:budget|cost[oi]|spese|ospiti|catering)|(?:birthday|christmas|engagement|garden|dinner|farewell|surprise|graduation|our|my|a|the) part(?:y|ies)|party (?:plan\w*|budget|costs?|list|guests?)|weddings?|baby shower|guest ?lists?|list of guests|event (?:plan\w*|budget|costs?)|plan[^.?!\n]{0,25} event|fiestas?|bodas?|cumpleaños|bautizos?|comunión|invitados|fêtes?|mariages?|anniversaire|baptême|invités|partys?|\p{L}*feier|hochzeit\p{L}*|geburtstag|taufe|gästeliste\p{L}*|gäste|festas?|casamentos?|aniversário|batizado|convidados)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:giorni di festa|calendar\p{L}*|kalender\p{L}*|calendrier|jours de fête|días de fiesta|statistic\p{L}*|numero di matrimoni|political|election\w*|(?:dat[ae]|datas?|fechas?|dates?|lista) (?:del |di |de |d['’])(?:compleanno|cumpleaños|anniversaire|aniversário))(?![\p{L}\d])/iu, `# Birthday party 20 March 2027
 
 ## Guests
 
 | Name | People | Answer | Coming | Note |
 |---|---|---|---|---|
-| Grandparents | 2 | yes | =IF(C2="yes",B2,0) | Need a lift |
-| Anna and Ben | 2 | yes | =IF(C3="yes",B3,0) | |
-| Carla with children | 3 | yes | =IF(C4="yes",B4,0) | One child, no nuts |
-| David | 1 | no | =IF(C5="yes",B5,0) | On a journey |
-| Elena and Frank | 2 | yes | =IF(C6="yes",B6,0) | Vegetarian |
-| Neighbours | 4 | open | =IF(C7="yes",B7,0) | Ask again |
-| Colleagues | 6 | yes | =IF(C8="yes",B8,0) | |
-| Greta | 1 | open | =IF(C9="yes",B9,0) | |
+| Grandparents | 2 | confirmed | =IF(C2="confirmed",B2,0) | Need a lift |
+| Anna and Ben | 2 | confirmed | =IF(C3="confirmed",B3,0) | |
+| Carla with children | 3 | confirmed | =IF(C4="confirmed",B4,0) | One child, no nuts |
+| David | 1 | declined | =IF(C5="confirmed",B5,0) | On a journey |
+| Elena and Frank | 2 | confirmed | =IF(C6="confirmed",B6,0) | Vegetarian |
+| Neighbours | 4 | open | =IF(C7="confirmed",B7,0) | Ask again |
+| Colleagues | 6 | confirmed | =IF(C8="confirmed",B8,0) | |
+| Greta | 1 | open | =IF(C9="confirmed",B9,0) | |
 
 ## Costs
 
@@ -9315,13 +9512,13 @@ In a European home, heating and hot water take about three quarters of the energ
 | Budget € | 800 |
 | People invited | =SUM('Guests'!B2:B99) |
 | People coming | =SUM('Guests'!D2:D99) |
-| No answer yet | =SUMIF('Guests'!C2:C99,"open",'Guests'!B2:B99) |
+| No answer yet | =B3-B4-SUMIF('Guests'!C2:C99,"declined",'Guests'!B2:B99) |
 | Costs in all € | =SUM('Costs'!D2:D99) |
 | Paid so far € | =SUM('Costs'!E2:E99) |
 | Still to be paid € | =B6-B7 |
 | Left of the budget € | =B2-B6 |
 | Costs per guest € | =IFERROR(ROUND(B6/B4,2),0) |`],
-    ['meals', /(?:^|[^\p{L}\d])(?:men[uùú] (?:settimanal\w*|della settimana|per la settimana|mensil\w*|scolastic\w*|della mensa)|pian[oi] (?:alimentar\w*|(?:dei )?pasti|nutrizional\w*|dietetic\w*)|pasti|diet[ae]|(?:list[ae]|elenco|nota) (?:della |per la |di )?spesa|list[ae] (?:del )?supermercato|spesa (?:settimanale|al supermercato|del supermercato)|(?:fare|per) la spesa|meal ?(?:plan|prep)\w*|weekly (?:menu|meals)|meals|diet(?: plan)?|(?:shopping|grocery|groceries) lists?|menú semanal|(?:plan de )?comidas|lista de (?:la )?compras?|lista del? (?:súper|supermercado|mercado)|menus? (?:de la semaine|hebdomadaires?)|repas|listes? (?:de|des) courses|régime alimentaire|(?:essens|speise|ernährungs|diät|mahlzeiten)pl[aä]n\p{L}*|einkaufs(?:liste|zettel)\p{L}*|mahlzeiten|cardápios?|refeições|plano alimentar|ementa)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:rimbors\w*|not[ae] spese|trasfert[ae]|buoni pasto|reimburs\w*|expenses|reisekosten\p{L}*|spesen\p{L}*|notes? de frais)(?![\p{L}\d])/iu, `# Meal plan for two people
+    ['meals', /(?:^|[^\p{L}\d])(?:men[uùú] (?:settimanal\w*|della settimana|per la settimana|mensil\w*|scolastic\w*|della mensa)|pian[oi] (?:alimentar\w*|(?:dei )?pasti|nutrizional\w*|dietetic\w*)|pasti|diet[ae]|(?:list[ae]|elenco|nota) (?:della |per la |di )?spesa|list[ae] (?:del )?supermercato|spesa (?:settimanale|al supermercato|del supermercato)|(?:fare|per) la spesa(?! (?:mensile|annua\w*|media|totale|pubblica|sanitaria))|cosa (?:mangiare|cucinare)|pranz[oi] (?:da portare|al sacco|settimanal[ei])|pranz[oi] e cen[ae]|meal ?(?:plan|prep)\w*|weekly (?:menu|meals)|meals|diet(?: plan)?|(?:shopping|grocery|groceries) lists?|menú semanal|(?:plan de )?comidas|lista de (?:la )?compras?|lista del? (?:súper|supermercado|mercado)|menus? (?:de la semaine|hebdomadaires?)|repas|listes? (?:de|des) courses|régime alimentaire|(?:essens|speise|ernährungs|diät|mahlzeiten)pl[aä]n\p{L}*|einkaufs(?:liste|zettel)\p{L}*|mahlzeiten|cardápios?|refeições|plano alimentar|ementa)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:rimbors\w*|not[ae] spese|trasfert[ae]|buoni pasto|reimburs\w*|expenses|reisekosten\p{L}*|spesen\p{L}*|notes? de frais)(?![\p{L}\d])/iu, `# Meal plan for two people
 
 ## Week
 
@@ -9354,7 +9551,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | Salad | heads | 3 | 0 | =MAX(0,C14-D14) | 1.40 | =ROUND(E14 * F14,2) |
 | Fruit | kg | 1 | 0.3 | =MAX(0,C15-D15) | 2.20 | =ROUND(E15 * F15,2) |
 | Total | | | | | | =SUM(G2:G15) |`],
-    ['bills', /(?:^|[^\p{L}\d])(?:abbonament[oi]|bollett[ae]|utenze|(?:spese|costi) fiss[ei]|domiciliazion[ei]|subscriptions?|(?:utility|household|monthly|phone|energy|electricity|gas|water|my|our) bills?|bills(?! of)|utilities|(?:recurring|fixed) (?:costs|expenses|payments)|suscripci(?:ón|ones)|(?:facturas|recibos) de (?:la )?(?:luz|agua|gas|teléfono|casa|electricidad)|recibos domiciliados|gastos fijos|abonnements?|factures d['’](?:électricité|énergie|eau)|(?:charges|dépenses) fixes|abos?|fixkosten|laufende kosten|(?:strom|gas|handy|telefon)rechnung\p{L}*|assinaturas? (?:mensa(?:l|is)|de streaming|digita(?:l|is))|minhas assinaturas|contas (?:de (?:luz|água|gás|telefone)|da casa|fixas|mensais)|(?:despesas|custos) fix[ao]s)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:client[ei]|soci|iscritt[ie]|tesserat[ie]|members|customers|subscribers|clientes|clients|membres|mitglieder\p{L}*|kunden\p{L}*|membros|variabil[ei]|pareggio|break[ -]?even)(?![\p{L}\d])/iu, `# Subscriptions and bills
+    ['bills', /(?:^|[^\p{L}\d])(?:abbonament[oi]|bollett[ae]|utenze|(?:spese|costi) fiss[ei]|domiciliazion[ei]|consumi (?:di casa|domestici|(?:di |della )?(?:luce|gas))|subscriptions?|(?:utility|household|monthly|phone|energy|electricity|gas|water|my|our) bills?|bills(?! of)|utilities|(?:recurring|fixed) (?:costs|expenses|payments)|suscripci(?:ón|ones)|(?:facturas|recibos) de (?:la )?(?:luz|agua|gas|teléfono|casa|electricidad)|recibos domiciliados|gastos fijos|abonnements?|factures d['’](?:électricité|énergie|eau)|(?:charges|dépenses) fixes|abos?|fixkosten|laufende kosten|(?:strom|gas|handy|telefon)rechnung\p{L}*|assinaturas? (?:mensa(?:l|is)|de streaming|digita(?:l|is))|minhas assinaturas|contas (?:de (?:luz|água|gás|telefone)|da casa|fixas|mensais)|(?:despesas|custos) fix[ao]s)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:client[ei]|soci|iscritt[ie]|tesserat[ie]|members|customers|subscribers|clientes|clients|membres|mitglieder\p{L}*|kunden\p{L}*|membros|variabil[ei]|pareggio|break[ -]?even)(?![\p{L}\d])/iu, `# Subscriptions and bills
 
 ## Bills
 
@@ -9382,7 +9579,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | Phone | =SUMIF('Bills'!B$2:B$99,A4,'Bills'!E$2:E$99) | =IFERROR(ROUND(100 * B4/B$2,1),0) |
 | Free time | =SUMIF('Bills'!B$2:B$99,A5,'Bills'!E$2:E$99) | =IFERROR(ROUND(100 * B5/B$2,1),0) |
 | Car | =SUMIF('Bills'!B$2:B$99,A6,'Bills'!E$2:E$99) | =IFERROR(ROUND(100 * B6/B$2,1),0) |`],
-    ['due', /(?:^|[^\p{L}\d])(?:scadenzari[oi]|fatture (?:emesse|ricevute|attive|passive|scadute|insolute|aperte|da (?:pagare|incassare|emettere|saldare)|non (?:pagate|saldate|incassate)|(?:dei |ai |di )?(?:clienti|fornitori)|cliente|fornitore)|(?:elenc\w*|registr\w*|list[ae]|riepilog\w*|gesti\w*|monitor\w*|controll\w*|tracci\w*|stato|archivi\w*)[^.?!\n]{0,15}fatture|pagamenti (?:in (?:scadenza|sospeso|ritardo)|da (?:fare|ricevere|incassare|effettuare)|(?:dei |ai |di )?(?:clienti|fornitori))|scadenz[ae] (?:dei |di |delle )?(?:pagament[oi]|fatture)|crediti (?:verso|da|dei) (?:i )?clienti|insolut[oi]|pagament[oi] (?:ricevut[oi]|effettuat[oi]|mensili)|(?:elenc\w*|registr\w*|gesti\w*|controll\w*|tracci\w*|tabella)[^.?!\n]{0,15}pagamenti|(?:gestione|registro|incasso) (?:degli )?affitti|affitti (?:incassati|da incassare)|(?:unpaid|outstanding|overdue|open|issued|sent|received) invoices|invoices? (?:register|track\w*|log|list|overview|ledger)|(?:list|register|overview|track|log)(?: of)?(?: my| all| the| our)? invoices|accounts (?:receivable|payable)|payments due|due payments|rent (?:tracker|roll)|(?:late|outstanding) payments|facturas (?:emitidas|recibidas|pendientes|impagadas|vencidas|por (?:cobrar|pagar))|(?:registro|control|listado?|seguimiento|gestión) de (?:las |mis )?facturas|cuentas por (?:cobrar|pagar)|(?:cobros|pagos) pendientes|factures (?:impayées|émises|reçues|clients|fournisseurs|à (?:payer|encaisser)|en (?:attente|retard))|(?:suivi|registre|liste|tableau) (?:de |des |de mes )factures|échéanciers?|offene[nr]? (?:rechnungen|posten)|(?:unbezahlte|fällige|überfällige)[nr]? rechnungen|rechnungs(?:liste|übersicht|eingang|ausgang|verwaltung)\p{L}*|(?:liste|übersicht) (?:der|aller|meiner) rechnungen|(?:faturas|notas fiscais) (?:emitidas|recebidas|em aberto|pendentes|vencidas|a (?:pagar|receber))|contas a (?:pagar|receber)|(?:controle|controlo|registr?o|lista) de (?:faturas|notas fiscais))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:proje\w*)(?![\p{L}\d])/iu, `# Invoices and payments 2027
+    ['due', /(?:^|[^\p{L}\d])(?:scadenzi?ari[oi]|fatture (?:emesse|ricevute|attive|passive|scadute|insolute|aperte|da (?:pagare|incassare|emettere|saldare)|non (?:pagate|saldate|incassate)|(?:dei |ai |di )?(?:clienti|fornitori)|cliente|fornitore)|(?:elenc\w*|registr\w*|list[ae]|riepilog\w*|gesti\w*|monitor\w*|controll\w*|tracci\w*|stato|archivi\w*)[^.?!\n]{0,15}fatture|fatture[^.?!\n]{0,40}(?:pagat[eo]|incassat[eo]|scadut[eo]|scadenz[ae]|in sospeso|arretrat[eo])|(?:pagare|saldare|incassare|pagamento|incasso) (?:le |delle )?(?:mie )?fatture|pagamenti (?:in (?:scadenza|sospeso|ritardo)|da (?:fare|ricevere|incassare|effettuare)|(?:dei |ai |di )?(?:clienti|fornitori))|scadenz[ae] (?:dei |di |delle )?(?:pagament[oi]|fatture)|crediti (?:verso|da|dei) (?:i )?clienti|insolut[oi]|pagament[oi] (?:ricevut[oi]|effettuat[oi]|mensili)|(?:elenc\w*|registr\w*|gesti\w*|controll\w*|tracci\w*|tabella)[^.?!\n]{0,15}pagamenti|(?:gestione|registro|incasso) (?:degli )?affitti|affitti (?:incassati|da incassare)|affitti[^.?!\n]{0,25}(?:inquilini|pagat[io])|chi (?:non )?ha (?:già |ancora )?pagato (?:e chi|la quota|le quote|l['’]affitto)|(?:crediti|debiti) e (?:crediti|debiti)|(?:unpaid|outstanding|overdue|open|issued|sent|received) invoices|invoices? (?:register|track\w*|log|list|overview|ledger)|(?:list|register|overview|track|log)(?: of)?(?: my| all| the| our)? invoices|accounts (?:receivable|payable)|payments due|due payments|rent (?:tracker|roll)|(?:late|outstanding) payments|facturas (?:emitidas|recibidas|pendientes|impagadas|vencidas|por (?:cobrar|pagar))|(?:registro|control|listado?|seguimiento|gestión) de (?:las |mis )?facturas|cuentas por (?:cobrar|pagar)|(?:cobros|pagos) pendientes|factures (?:impayées|émises|reçues|clients|fournisseurs|à (?:payer|encaisser)|en (?:attente|retard))|(?:suivi|registre|liste|tableau) (?:de |des |de mes )factures|échéanciers?|offene[nr]? (?:rechnungen|posten)|(?:unbezahlte|fällige|überfällige)[nr]? rechnungen|rechnungs(?:liste|übersicht|eingang|ausgang|verwaltung)\p{L}*|(?:liste|übersicht) (?:der|aller|meiner) rechnungen|(?:faturas|notas fiscais) (?:emitidas|recebidas|em aberto|pendentes|vencidas|a (?:pagar|receber))|contas a (?:pagar|receber)|(?:controle|controlo|registr?o|lista) de (?:faturas|notas fiscais))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:proje\w*)(?![\p{L}\d])/iu, `# Invoices and payments 2027
 
 ## Invoices
 
@@ -9414,7 +9611,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | Customer B | =SUMIF('Invoices'!C$2:C$999,A3,'Invoices'!F$2:F$999) | =SUMIF('Invoices'!C$2:C$999,A3,'Invoices'!I$2:I$999) |
 | Customer C | =SUMIF('Invoices'!C$2:C$999,A4,'Invoices'!F$2:F$999) | =SUMIF('Invoices'!C$2:C$999,A4,'Invoices'!I$2:I$999) |
 | Customer D | =SUMIF('Invoices'!C$2:C$999,A5,'Invoices'!F$2:F$999) | =SUMIF('Invoices'!C$2:C$999,A5,'Invoices'!I$2:I$999) |`],
-    ['training', /(?:^|[^\p{L}\d])(?:allenament[oi]|palestra|esercizi (?:fisici|a casa|a corpo libero)|massa muscolare|maratona|(?:piano|programma|tabella|preparazione)[^.?!\n]{0,25}(?:corsa|running|fitness|ciclismo|nuoto)|workouts?|training (?:plan|log|diary|program\w*|schedule)|(?:gym|fitness|exercise|running) (?:plan|log|routine|program\w*|schedule)|marathon|strength training|entrenamientos?|gimnasio|rutina de ejercicios?|maratón|entraînements?|musculation|programme (?:de )?(?:sport|sportif|fitness)|séances? de sport|trainings(?:plan|pläne|tagebuch|programm)\p{L}*|fitness(?:plan|programm)\p{L}*|krafttraining|laufplan|treinos?|musculação)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:film|socios|clientes|presenze|iscritt[ie]|client[ei]|soci|incass[oi]|dipendent[ie]|personale|turni|corsi|sicurezza|employees?|staff|safety|onboarding|members|mitarbeiter\p{L}*|empleados|salariés|funcionários)(?![\p{L}\d])/iu, `# Training plan for four weeks
+    ['training', /(?:^|[^\p{L}\d])(?:allena(?:ment[oi]|r\w*)|palestra|correre [^.?!\n]{0,25}(?:km|chilometri|settiman\w*|maratona|minuti)|squat|esercizi (?:fisici|a casa|a corpo libero|con i pesi|addominali|per (?:la schiena|le gambe|le braccia|gli addominali|dimagrire))|massa muscolare|maratona|(?:piano|programma|tabella|preparazione)[^.?!\n]{0,25}(?:corsa|running|fitness|ciclismo|nuoto)|workouts?|training (?:plan|log|diary|program\w*|schedule)|(?:gym|fitness|exercise|running) (?:plan|log|routine|program\w*|schedule)|marathon|strength training|entrenamientos?|gimnasio|rutina de ejercicios?|maratón|entraînements?|musculation|programme (?:de )?(?:sport|sportif|fitness)|séances? de sport|trainings(?:plan|pläne|tagebuch|programm)\p{L}*|fitness(?:plan|programm)\p{L}*|krafttraining|laufplan|treinos?|musculação)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:film|inventari\w*|magazzino|socios|clientes|presenze|iscritt[ie]|client[ei]|soci|incass[oi]|dipendent[ie]|personale|turni|corsi|sicurezza|employees?|staff|safety|onboarding|members|mitarbeiter\p{L}*|empleados|salariés|funcionários)(?![\p{L}\d])/iu, `# Training plan for four weeks
 
 ## Plan
 
@@ -9439,7 +9636,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | 2027-01-18 | 77.8 | =ROUND(B4-B$2,1) | 3 |
 | 2027-01-25 | 77.9 | =ROUND(B5-B$2,1) | 2 |
 | 2027-02-01 | 77.2 | =ROUND(B6-B$2,1) | 3 |`],
-    ['shifts', /(?:^|[^\p{L}\d])(?:turni|turnazion[ei]|turnist\w*|orari (?:de(?:i|gli|l) |di )(?:miei |mio |nostri )?(?:dipendenti|personale|camerieri|volontari|collaboratori|staff)|shifts|shift (?:plan\w*|schedule|rota|roster|calendar)|(?:staff|work|duty|weekly|nurses?) (?:rota|roster)|(?:staff|employee|work) schedule|schedule (?:for|of)[^.?!\n]{0,20}(?:employees|staff|workers)|turnos|cuadrantes?|horarios? (?:del personal|de (?:los |mis )?(?:empleados|trabajadores))|roulement(?! à)|planning (?:des? |du |d['’])?(?:équipes?|personnel|employés|salariés)|tours? de garde|horaires (?:du personnel|des employés)|(?:dienst|schicht|einsatz)pl[aä]n\p{L}*|schichten(?! der (?:erde|atmosphäre|haut))|escalas? (?:de (?:trabalho|serviço|turnos?|plantão|folgas?)|semana(?:l|is)|dos? funcionários))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:campionat[oi]|campeonatos?|torne[oi]s?|partit[ae]|gioc(?:o|hi)|qualificazion\w*)(?![\p{L}\d])/iu, `# Shifts from 4 to 10 January 2027
+    ['shifts', /(?:^|[^\p{L}\d])(?:turni|turnazion[ei]|turnist\w*|orari[oi]?(?: settimanal[ei]| mensil[ei])? (?:de(?:i|gli|l|lle) |di )(?:miei |mio |nostri )?(?:dipendenti|personale|camerieri|infermieri|commess[ei]|volontari|collaboratori|staff)|reperibilità|shifts|shift (?:plan\w*|schedule|rota|roster|calendar)|(?:staff|work|duty|weekly|nurses?) (?:rota|roster)|(?:staff|employee|work) schedule|schedule (?:for|of)[^.?!\n]{0,20}(?:employees|staff|workers)|turnos|cuadrantes?|horarios? (?:del personal|de (?:los |mis )?(?:empleados|trabajadores))|roulement(?! à)|planning (?:des? |du |d['’])?(?:équipes?|personnel|employés|salariés)|tours? de garde|horaires (?:du personnel|des employés)|(?:dienst|schicht|einsatz)pl[aä]n\p{L}*|schichten(?! der (?:erde|atmosphäre|haut))|escalas? (?:de (?:trabalho|serviço|turnos?|plantão|folgas?)|semana(?:l|is)|dos? funcionários))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:campionat[oi]|campeonatos?|torne[oi]s?|partit[ae]|gioc(?:o|hi)|qualificazion\w*)(?![\p{L}\d])/iu, `# Shifts from 4 to 10 January 2027
 
 ## Week
 
@@ -9464,7 +9661,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | A | Afternoon | 14:00 | 22:00 | 8 |
 | N | Night | 22:00 | 6:00 | 8 |
 | R | Rest | | | 0 |`],
-    ['hours', /(?:^|[^\p{L}\d])(?:ore (?:di lavoro|lavorat[ei]|lavorative|di straordinario|straordinari[eo]?|fatturabili|mensili|settimanali|giornaliere|dei dipendenti|del personale)|orari[oi] di lavoro|(?:gli|di|con|e|degli|miei) straordinari|timbratur[ae]|cartellin[oi]|fogl\w* (?:delle )?ore|(?:cont\w*|calcol\w*|registr\w*|segn\w*|tracci\w*) (?:le |delle |le mie )?ore|orario di entrata|paga oraria|presenze[^.?!\n]{0,60}(?:ore|orari[oi]|entrata|uscita)|time ?sheets?|work(?:ing)? hours|hours (?:worked|of work)|hours per (?:client|project|day|week)|my hours|overtime|time ?tracking|time ?cards?|horas (?:de trabajo|trabajadas|extras?|laborales)|mis horas|hoja de horas|control horario|registro (?:horario|de horas)|fichajes?|heures (?:de travail|travaillées|supplémentaires|effectuées)|mes heures|(?:feuille|relevé) d['’]heures|feuille de temps|pointage|arbeits(?:zeit|stunden)\p{L}*|stunden(?:zettel|nachweis|liste|erfassung|abrechnung)\p{L}*|überstunden\p{L}*|zeiterfassung\p{L}*|horas (?:de trabalho|trabalhadas)|folha de (?:horas|ponto)|controle de ponto|banco de horas|registo de horas)(?![\p{L}\d])/iu, null, `# Working hours January 2027
+    ['hours', /(?:^|[^\p{L}\d])(?:ore (?:di lavoro|lavorat[ei]|lavorative|di straordinario|straordinari[eo]?|fatturabili|mensili|settimanali|giornaliere|dei dipendenti|del personale)|orari[oi] di lavoro|(?:gli|di|con|e|degli|miei) straordinari|timbratur[ae]|cartellin[oi]|fogl\w* (?:delle )?ore|(?:cont\w*|calcol\w*|registr\w*|segn\w*|tracci\w*) (?:le |delle |le mie )?ore|ore (?:fatte|svolte|effettuate|(?:che )?(?:ho|ha|hanno|abbiamo) (?:lavorato|fatto))|(?:calcol\w*|ore|registro|foglio) straordinari|registro (?:degli )?orari[oi]?|orari[oi]?(?: di)? (?:entrata|ingresso)(?! (?:a|al|ai|alla|alle|agli|dei|degli) )|entrat[ae](?: e|,|\/)? ?uscit[ae] (?:de(?:i|l|gli) )?(?:dipendent\w*|personale|operai)|quando (?:entro|inizio|arrivo)[^.?!\n]{0,40}(?:esco|finisco)|(?:entrat\w*|uscit\w*|orari[oi]?|ore)[^.?!\n]{0,40}paus[ae]|paga oraria|presenze[^.?!\n]{0,60}(?:ore|orari[oi]|entrata|uscita)|time ?sheets?|work(?:ing)? hours|hours (?:worked|of work)|hours per (?:client|project|day|week)|my hours|overtime|time ?tracking|time ?cards?|horas (?:de trabajo|trabajadas|extras?|laborales)|mis horas|hoja de horas|control horario|registro (?:horario|de horas)|fichajes?|heures (?:de travail|travaillées|supplémentaires|effectuées)|mes heures|(?:feuille|relevé) d['’]heures|feuille de temps|pointage|arbeits(?:zeit|stunden)\p{L}*|stunden(?:zettel|nachweis|liste|erfassung|abrechnung)\p{L}*|überstunden\p{L}*|zeiterfassung\p{L}*|horas (?:de trabalho|trabalhadas)|folha de (?:horas|ponto)|controle de ponto|banco de horas|registo de horas)(?![\p{L}\d])/iu, null, `# Working hours January 2027
 
 ## Hours
 
@@ -9491,7 +9688,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | Pay for all hours € | =ROUND(B5 * B2,2) |
 | Extra for overtime € | =ROUND(B6 * B2 * B4,2) |
 | Total pay € | =B7+B8 |`],
-    ['attendance', /(?:^|[^\p{L}\d])(?:presenze|(?:foglio|registro|firm[ae]|lista) presenza|assenze|fare l['’]appello|(?:piano|pianificazione|calendario|gestione|richieste) (?:delle )?ferie|ferie (?:e permessi|(?:dei |del )?(?:dipendenti|personale))|attendance|absences|absence (?:tracker|record|log|list)|leave (?:tracker|planner)|(?:sick|annual) leave|asistencia(?! (?:técnica|sanitaria|social|médica))|ausencias|vacaciones (?:del personal|de (?:los )?empleados)|(?:feuille|liste|registre|tableau) de présences?|présences|absences|congés|anwesenheit\p{L}*|abwesenheit\p{L}*|urlaubs(?:plan|liste|übersicht)\p{L}*|presenças|(?:lista|folha|controle|registr?o) de presença|controle de faltas|faltas dos (?:alunos|funcionários)|férias dos funcionários)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:gol|giocator[ie]|serie a|nazionale)(?![\p{L}\d])/iu, `# Attendance February 2027
+    ['attendance', /(?:^|[^\p{L}\d])(?:presenze|(?:foglio|registro|firm[ae]|lista) (?:di )?presenza|assenze|fare l['’]appello|(?:pian[oi]|pianificazione|calendario|gestione|richiest[ae]) (?:delle |di )?ferie|ferie (?:e permessi|estive|natalizie|residue|maturate|aziendali|\d{4}|(?:dei |del )?(?:dipendenti|personale|colleghi))|attendance|absences|absence (?:tracker|record|log|list)|leave (?:tracker|planner)|(?:sick|annual) leave|asistencia(?! (?:técnica|sanitaria|social|médica))|ausencias|vacaciones (?:del personal|de (?:los )?empleados)|(?:feuille|liste|registre|tableau) de présences?|présences|absences|congés|anwesenheit\p{L}*|abwesenheit\p{L}*|urlaubs(?:plan|liste|übersicht)\p{L}*|presenças|(?:lista|folha|controle|registr?o) de presença|controle de faltas|faltas dos (?:alunos|funcionários)|férias dos funcionários)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:gol|giocator[ie]|serie a|nazionale|turistic\w*|turisti|spettator[ie]|spes[ae][^.?!\n]{0,15}ferie)(?![\p{L}\d])/iu, `# Attendance February 2027
 
 ## Attendance
 
@@ -9515,20 +9712,20 @@ In a European home, heating and hot water take about three quarters of the energ
 | L | Late |
 | A | Absent |
 | E | Excused |`],
-    ['grades', /(?:^|[^\p{L}\d])(?:voti|media (?:universitaria|scolastica)|pagell[ae]|libretto universitario|esami universitari|registro (?:docent[ei]|del (?:docente|professore)|di classe)|(?:verifiche|valutazion[ei]|compiti in classe)[^.?!\n]{0,40}(?:alunn[ie]|student[ie]|classe)|(?:alunn[ie]|student[ie]|classe)[^.?!\n]{0,40}(?:verifiche|valutazion[ei]|voto)|grades|grade ?book|report cards?|(?:student|pupil|class|exam) (?:marks|scores|results)|(?:students?|pupils?)[^.?!\n]{0,30}(?:marks|scores)|marks (?:of|for)|gpa|calificaciones|notas (?:escolares|medias)|media de (?:las |mis )?notas|boletín de notas|notas[^.?!\n]{0,25}(?:alumn\p{L}*|estudiantes|universidad|clase|asignaturas?|ex[aá]men\p{L}*|alunos?|turma|estudantes|disciplinas?|escolares|provas?)|boletim(?! (?:meteorológico|informativo|epidemiológico|de))|média (?:das |de )?notas|(?:notes|moyennes?)[^.?!\n]{0,25}(?:élèves?|étudiants?|classe|matières?|examens?)|bulletins? (?:scolaires?|de notes)|notes scolaires|moyenne (?:générale|scolaire|des notes)|noten|schulnoten|noten(?:liste|tabelle|übersicht|spiegel|durchschnitt|rechner)\p{L}*|zeugnis\p{L}*|klassenarbeiten?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:elezion\w*|elettor\w*|sondagg\w*|candidat[oi]|partit[oi]|votazion[ei]|film|serie tv|libri|vini|ristoranti|elections?|votes?|climbing|steel)(?![\p{L}\d])/iu, `# Grades of the class
+    ['grades', /(?:^|[^\p{L}\d])(?:voti|media (?:universitaria|scolastica|degli esami)|media ponderata[^.?!\n]{0,40}(?:esam[ei]|cfu|università)|esami (?:di |dell['’])?università|pagell[ae]|libretto universitario|esami universitari|registro (?:docent[ei]|del (?:docente|professore)|di classe)|(?:verifiche|valutazion[ei]|compiti in classe)[^.?!\n]{0,40}(?:alunn[ie]|student[ie]|classe)|(?:alunn[ie]|student[ie]|classe)[^.?!\n]{0,40}(?:verifiche|valutazion[ei]|voto)|grades|grade ?book|report cards?|(?:student|pupil|class|exam) (?:marks|scores|results)|(?:students?|pupils?)[^.?!\n]{0,30}(?:marks|scores)|marks (?:of|for)|gpa|calificaciones|notas (?:escolares|medias)|media de (?:las |mis )?notas|boletín de notas|notas[^.?!\n]{0,25}(?:alumn\p{L}*|estudiantes|universidad|clase|asignaturas?|ex[aá]men\p{L}*|alunos?|turma|estudantes|disciplinas?|escolares|provas?)|boletim(?! (?:meteorológico|informativo|epidemiológico|de))|média (?:das |de )?notas|(?:notes|moyennes?)[^.?!\n]{0,25}(?:élèves?|étudiants?|classe|matières?|examens?)|bulletins? (?:scolaires?|de notes)|notes scolaires|moyenne (?:générale|scolaire|des notes)|noten|schulnoten|noten(?:liste|tabelle|übersicht|spiegel|durchschnitt|rechner)\p{L}*|zeugnis\p{L}*|klassenarbeiten?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:elezion\w*|elettor\w*|sondagg\w*|candidat[oi]|partit[oi]|votazion[ei]|film|serie tv|libri|vini|ristoranti|elections?|votes?|climbing|steel)(?![\p{L}\d])/iu, `# Grades of the class
 
 ## Grades
 
 | Pupil | Language | Mathematics | History | Science | English | Average | Result |
 |---|---|---|---|---|---|---|---|
-| Anna B. | 8 | 7 | 7.5 | 8 | 9 | =IFERROR(ROUND(AVERAGE(B2:F2),2),0) | =IF(G2>=6,"Passed","To repeat") |
-| Ben C. | 6 | 5 | 6 | 5.5 | 6 | =IFERROR(ROUND(AVERAGE(B3:F3),2),0) | =IF(G3>=6,"Passed","To repeat") |
-| Carla D. | 7 | 8.5 | 7 | 8 | 7 | =IFERROR(ROUND(AVERAGE(B4:F4),2),0) | =IF(G4>=6,"Passed","To repeat") |
-| David E. | 5.5 | 6 | 5 | 6 | 7 | =IFERROR(ROUND(AVERAGE(B5:F5),2),0) | =IF(G5>=6,"Passed","To repeat") |
-| Elena F. | 9 | 9 | 8.5 | 9 | 10 | =IFERROR(ROUND(AVERAGE(B6:F6),2),0) | =IF(G6>=6,"Passed","To repeat") |
-| Frank G. | 6.5 | 4.5 | 6 | 5 | 6 | =IFERROR(ROUND(AVERAGE(B7:F7),2),0) | =IF(G7>=6,"Passed","To repeat") |
-| Greta H. | 7.5 | 7 | 8 | 6.5 | 8 | =IFERROR(ROUND(AVERAGE(B8:F8),2),0) | =IF(G8>=6,"Passed","To repeat") |
-| Hugo I. | 6 | 6.5 | 7 | 7 | 6 | =IFERROR(ROUND(AVERAGE(B9:F9),2),0) | =IF(G9>=6,"Passed","To repeat") |
+| Anna B. | 8 | 7 | 7.5 | 8 | 9 | =IF(COUNT(B2:F2)=0,"",ROUND(AVERAGE(B2:F2),2)) | =IF(G2="","",IF(G2>=6,"Sufficient","Insufficient")) |
+| Ben C. | 6 | 5 | 6 | 5.5 | 6 | =IF(COUNT(B3:F3)=0,"",ROUND(AVERAGE(B3:F3),2)) | =IF(G3="","",IF(G3>=6,"Sufficient","Insufficient")) |
+| Carla D. | 7 | 8.5 | 7 | 8 | 7 | =IF(COUNT(B4:F4)=0,"",ROUND(AVERAGE(B4:F4),2)) | =IF(G4="","",IF(G4>=6,"Sufficient","Insufficient")) |
+| David E. | 5.5 | 6 | 5 | 6 | 7 | =IF(COUNT(B5:F5)=0,"",ROUND(AVERAGE(B5:F5),2)) | =IF(G5="","",IF(G5>=6,"Sufficient","Insufficient")) |
+| Elena F. | 9 | 9 | 8.5 | 9 | 10 | =IF(COUNT(B6:F6)=0,"",ROUND(AVERAGE(B6:F6),2)) | =IF(G6="","",IF(G6>=6,"Sufficient","Insufficient")) |
+| Frank G. | 6.5 | 4.5 | 6 | 5 | 6 | =IF(COUNT(B7:F7)=0,"",ROUND(AVERAGE(B7:F7),2)) | =IF(G7="","",IF(G7>=6,"Sufficient","Insufficient")) |
+| Greta H. | 7.5 | 7 | 8 | 6.5 | 8 | =IF(COUNT(B8:F8)=0,"",ROUND(AVERAGE(B8:F8),2)) | =IF(G8="","",IF(G8>=6,"Sufficient","Insufficient")) |
+| Hugo I. | 6 | 6.5 | 7 | 7 | 6 | =IF(COUNT(B9:F9)=0,"",ROUND(AVERAGE(B9:F9),2)) | =IF(G9="","",IF(G9>=6,"Sufficient","Insufficient")) |
 
 ## Subjects
 
@@ -9539,7 +9736,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | History | =IFERROR(ROUND(AVERAGE('Grades'!D2:D99),2),0) | =MAX('Grades'!D2:D99) | =MIN('Grades'!D2:D99) | =COUNTIF('Grades'!D2:D99,"<6") |
 | Science | =IFERROR(ROUND(AVERAGE('Grades'!E2:E99),2),0) | =MAX('Grades'!E2:E99) | =MIN('Grades'!E2:E99) | =COUNTIF('Grades'!E2:E99,"<6") |
 | English | =IFERROR(ROUND(AVERAGE('Grades'!F2:F99),2),0) | =MAX('Grades'!F2:F99) | =MIN('Grades'!F2:F99) | =COUNTIF('Grades'!F2:F99,"<6") |`],
-    ['invoice', /(?:^|[^\p{L}\d])(?:fattur[ae]|preventiv[oi]|parcell[ae]|notul[ae]|ricevuta|pro ?forma|invoices?|quotations?|(?:price|cost|job|work) (?:quote|estimate)s?|quotes? (?:for|to) (?:a |an |my |the |our )?(?:client|customer|job|work|project|company)\w*|quote (?:template|sheet)|estimates? for (?:a |my |the )?(?:client|customer|job|work)|facturas?|presupuestos?|cotizaci(?:ón|ones)|albar(?:án|anes)|factures?|devis|notes? d['’]honoraires|rechnung(?:en|svorlage|sformular)?|angebot(?:e|s|svorlage)?(?! und nachfrage)|kostenvoranschl(?:ag|äge)\p{L}*|quittung(?:en)?|faturas?|orçamentos?|notas? fisca(?:l|is)|recibos?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:bilanci[oi] preventiv[oi]|(?:preventiv[oi]|consuntiv[oi]) e (?:preventiv[oi]|consuntiv[oi])|presupuestos? (?:familiar|mensual|personal|doméstico|anual|semanal|del hogar|de (?:la )?casa|del mes|de gastos|de marketing|de viaje|de la empresa|público|del (?:ayuntamiento|estado|viaje|proyecto))|orçamentos? (?:familiar|mensal|pessoal|doméstico|anual|da casa|do mês|de despesas|de marketing|de viagem|da empresa|do projeto|público))(?![\p{L}\d])/iu, `# Invoice 2027-014
+    ['invoice', /(?:^|[^\p{L}\d])(?:fattur[ae]|preventiv[oi]|parcell[ae]|notul[ae]|ricevuta|pro ?forma|ddt|document[oi] di trasporto|boll[ae] di (?:consegna|trasporto|accompagnamento)|not[ae] di credito|offert[ae] commercial[ei]|offert[ae] (?:per|a) (?:un |il |i )?client[ei]|comput[oi] metric[oi]|ordin[ei] (?:di |d['’])acquisto|invoices?|quotations?|(?:price|cost|job|work) (?:quote|estimate)s?|quotes? (?:for|to) (?:a |an |my |the |our )?(?:client|customer|job|work|project|company)\w*|quote (?:template|sheet)|estimates? for (?:a |my |the )?(?:client|customer|job|work)|facturas?|presupuestos?|cotizaci(?:ón|ones)|albar(?:án|anes)|factures?|devis|notes? d['’]honoraires|rechnung(?:en|svorlage|sformular)?|angebot(?:e|s|svorlage)?(?! und nachfrage)|kostenvoranschl(?:ag|äge)\p{L}*|quittung(?:en)?|faturas?|orçamentos?|notas? fisca(?:l|is)|recibos?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:bilanci[oi] preventiv[oi]|(?:preventiv[oi]|consuntiv[oi]) e (?:preventiv[oi]|consuntiv[oi])|presupuestos? (?:familiar|mensual|personal|doméstico|anual|semanal|del hogar|de (?:la )?casa|del mes|de gastos|de marketing|de viaje|de la empresa|público|del (?:ayuntamiento|estado|viaje|proyecto))|orçamentos? (?:familiar|mensal|pessoal|doméstico|anual|da casa|do mês|de despesas|de marketing|de viagem|da empresa|do projeto|público))(?![\p{L}\d])/iu, `# Invoice 2027-014
 
 ## Invoice
 
@@ -9551,10 +9748,11 @@ In a European home, heating and hot water take about three quarters of the energ
 | Repair of plaster | 6.5 | hours | 36.00 | =ROUND(B5 * D5,2) |
 | Paint and material | 1 | set | 240.00 | =ROUND(B6 * D6,2) |
 | Disposal | 1 | trip | 45.00 | =ROUND(B7 * D7,2) |
-| Net amount | | | | =SUM(E2:E7) |
-| Discount | 5% | | | =-ROUND(E8 * B9,2) |
-| VAT | 22% | | | =ROUND((E8+E9) * B10,2) |
-| Total to pay | | | | =SUM(E8:E10) |
+| Sum of the items | | | | =SUM(E2:E7) |
+| Discount | 5% | | | =ROUND(-E8 * B9,2) |
+| Taxable amount | | | | =E8+E9 |
+| VAT | 22% | | | =ROUND(E10 * B11,2) |
+| Total to pay | | | | =E10+E11 |
 
 ## Details
 
@@ -9567,7 +9765,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | To | [name, address and tax number of the customer] |
 | Subject | Painting of a flat |
 | Payment | Bank transfer to [IBAN] |`],
-    ['stock', /(?:^|[^\p{L}\d])(?:magazzin[oi]|inventari\p{L}*|scort[ae]|giacenz[ae]|rimanenz[ae]|carico e scarico|riordin[oi]|stock(?! (?:market|price|portfolio|exchange|option|trading|split|return|invest)\w*)|inventor(?:y|ies)|warehouse|almac(?:én|enes)|existencias|mercanc[ií]as?|(?:gestion|suivi|état|niveau) (?:de |des )?stocks|inventaires?|entrepôt|lager(?:bestand|bestände|liste|verwaltung|buchhaltung)?(?! beers?)|waren(?:bestand|wirtschaft|eingang)\p{L}*|inventur\p{L}*|inventarliste\p{L}*|bestands(?:liste|führung|übersicht)\p{L}*|estoques?|armazém|inventários?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:data ?warehouse|borsa|dividend\w*|portafoglio|portfolio|trading|shares|etf|aktien\p{L}*|acciones|bourse|ações)(?![\p{L}\d])/iu, `# Shop stock
+    ['stock', /(?:^|[^\p{L}\d])(?:magazzin[oi]|inventari\p{L}*|scort[ae]|giacenz[ae]|rimanenz[ae]|carico e scarico|riordin[oi]|riordinare (?:i |le |la )?(?:prodotti|merc[ei]|scorte|articoli)|(?:entrat[ae]|uscit[ae]|moviment[oi]|arriv[oi]) (?:di |della |delle )?merc[ei]|merc[ei] in (?:entrata|uscita|arrivo)|(?:in|nel|nella) (?:dispensa|frigo|frigorifero|freezer|congelatore|cantina)|stock(?! (?:market|price|portfolio|exchange|option|trading|split|return|invest)\w*)|inventor(?:y|ies)|warehouse|almac(?:én|enes)|existencias|mercanc[ií]as?|(?:gestion|suivi|état|niveau) (?:de |des )?stocks|inventaires?|entrepôt|lager(?:bestand|bestände|liste|verwaltung|buchhaltung)?(?! beers?)|waren(?:bestand|wirtschaft|eingang)\p{L}*|inventur\p{L}*|inventarliste\p{L}*|bestands(?:liste|führung|übersicht)\p{L}*|estoques?|armazém|inventários?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:data ?warehouse|borsa|dividend\w*|portafoglio|portfolio|trading|shares|etf|aktien\p{L}*|acciones|bourse|ações)(?![\p{L}\d])/iu, `# Shop stock
 
 ## Stock
 
@@ -9594,7 +9792,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | 2027-01-12 | Pencil | -45 | Sale |
 | 2027-01-14 | Glue | -2 | Damaged |
 | 2027-01-15 | Scissors | -5 | Sale |`],
-    ['project', /(?:^|[^\p{L}\d])(?:gantt|cronoprogramm\w*|(?:pian[oi]|pianific\w*|gestion\w*|gestire|fasi|attività|scadenz[ae]|avanzamento|stato|monitor\w*|organizz\w*|planning|roadmap)[^.?!\n]{0,25}progett[oi]|progett[oi][^.?!\n]{0,50}(?:attività|scadenz[ae]|responsabil[ie]|fasi|task|milestone|tempistiche)|(?:list[ae]|elenco) (?:delle |dei |di )?(?:attività|compiti|cose da fare|task)|cose da fare|pian[oi] (?:delle attività|di lavoro|d['’]azione)|tabella di marcia|project (?:plan\w*|management|track\w*|schedule|timeline)|milestones?|roadmap|action plan|tasks?|to-do(?: list)?|to ?do lists?|(?:plan\p{L}*|gestión|seguimiento)[^.?!\n]{0,25}proyectos?|cronogramas?|tareas|(?:plan\p{L}*|gestion|suivi)[^.?!\n]{0,25}projets?|tâches|rétroplanning|projekt(?:plan|pläne|planung|management|übersicht|zeitplan|verwaltung)\p{L}*|aufgaben(?:liste|planung|übersicht|verwaltung)|(?:meine|offene|alle) aufgaben|zeitpl[aä]ne?|meilensteine?|(?:plan\p{L}*|gestão|gerenciamento|acompanhamento)[^.?!\n]{0,25}projec?tos?|tarefas)(?![\p{L}\d])/iu, null, `# Project plan: new website
+    ['project', /(?:^|[^\p{L}\d])(?:gantt|cronoprogramm\w*|(?:pian[oi]|pianific\w*|gestion\w*|gestire|fasi|attività|scadenz[ae]|avanzamento|stato|monitor\w*|organizz\w*|planning|roadmap)[^.?!\n]{0,25}progett[oi]|progett[oi][^.?!\n]{0,50}(?:attività|scadenz[ae]|responsabil[ie]|fasi|task|milestone|tempistiche)|attività[^.?!\n]{0,25}(?:responsabil[ie]|scadenz[ae])|(?:list[ae]|elenco) (?:delle |dei |di )?(?:attività|compiti|cose da fare|task)|cose da fare|attività da (?:fare|svolgere|completare)|pian[oi] (?:delle attività|di lavoro|d['’]azione)|tabella di marcia|project (?:plan\w*|management|track\w*|schedule|timeline)|milestones?|roadmap|action plan|tasks?|to-do(?: list)?|to ?do lists?|(?:plan\p{L}*|gestión|seguimiento)[^.?!\n]{0,25}proyectos?|cronogramas?|tareas|(?:plan\p{L}*|gestion|suivi)[^.?!\n]{0,25}projets?|tâches|rétroplanning|projekt(?:plan|pläne|planung|management|übersicht|zeitplan|verwaltung)\p{L}*|aufgaben(?:liste|planung|übersicht|verwaltung)|(?:meine|offene|alle) aufgaben|zeitpl[aä]ne?|meilensteine?|(?:plan\p{L}*|gestão|gerenciamento|acompanhamento)[^.?!\n]{0,25}projec?tos?|tarefas)(?![\p{L}\d])/iu, null, `# Project plan: new website
 
 ## Plan
 
@@ -9625,7 +9823,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | Anna | =COUNTIF('Plan'!B$2:B$99,A2) | =SUMIF('Plan'!B$2:B$99,A2,'Plan'!E$2:E$99) |
 | Ben | =COUNTIF('Plan'!B$2:B$99,A3) | =SUMIF('Plan'!B$2:B$99,A3,'Plan'!E$2:E$99) |
 | Carla | =COUNTIF('Plan'!B$2:B$99,A4) | =SUMIF('Plan'!B$2:B$99,A4,'Plan'!E$2:E$99) |`],
-    ['budget', /(?:^|[^\p{L}\d])(?:budget|bilanci[oi](?! (?:idrico|energetico|termico|sociale|di massa))|economia domestica|finanze (?:personali|familiari|di casa)|conti (?:di|della) casa|pian[oi] (?:delle |di )?spes[ae]|pian[oi] (?:finanziari[oi]|economic[oi]|di risparmio)|risparmi\w*(?! energetic\w*)|conto economico|ristrutturazion[ei]|budgets?|personal finances?|(?:household|family|business) (?:finances|accounts)|my finances|financial plan|savings (?:plan|goal|account)|my savings|profit (?:and|&) loss|business plan|presupuestos?|economía doméstica|finanzas (?:personales|familiares)|cuentas de (?:la )?casa|ahorros?|cuenta de resultados|compte de résultat|épargne|comptes (?:de la maison|du ménage|personnels)|finances personnelles|budget\p{L}*|haushalts(?:buch|plan|budget|kasse)\p{L}*|finanz(?:plan|übersicht)\p{L}*|sparplan\p{L}*|poupança|orçamentos?|finanças (?:pessoais|familiares|da casa))(?![\p{L}\d])/iu, null, `# Household budget January 2027
+    ['budget', /(?:^|[^\p{L}\d])(?:budget|bilanci[oi](?! (?:idrico|energetico|termico|sociale|di massa))|economia domestica|(?:mie |nostre )?finanze (?:personali|familiari|di casa|della famiglia)|(?:mie|nostre) finanze|(?:gesti\w*|organizz\w*) (?:i |i miei |i nostri )?soldi|conti (?:di|della) casa|pian[oi] (?:delle |di )?spes[ae]|pian[oi] (?:finanziari[oi]|economic[oi]|di risparmio)|risparmi\w*(?! energetic\w*)|conto economico|ristrutturazion[ei]|(?:posso|possiamo|potrei|potremmo) spendere|budgets?|personal finances?|(?:household|family|business) (?:finances|accounts)|my finances|financial plan|savings (?:plan|goal|account)|my savings|profit (?:and|&) loss|business plan|presupuestos?|economía doméstica|finanzas (?:personales|familiares)|cuentas de (?:la )?casa|ahorros?|cuenta de resultados|compte de résultat|épargne|comptes (?:de la maison|du ménage|personnels)|finances personnelles|budget\p{L}*|haushalts(?:buch|plan|budget|kasse)\p{L}*|finanz(?:plan|übersicht)\p{L}*|sparplan\p{L}*|poupança|orçamentos?|finanças (?:pessoais|familiares|da casa))(?![\p{L}\d])/iu, null, `# Household budget January 2027
 
 ## Expenses
 
@@ -9661,32 +9859,31 @@ In a European home, heating and hot water take about three quarters of the energ
 | Expenses | ='Expenses'!B12 | ='Expenses'!C12 |
 | Rest | =B2-B3 | =C2-C3 |
 | Expenses in % of income | =IFERROR(ROUND(100 * B3/B2,1),0) | =IFERROR(ROUND(100 * C3/C2,1),0) |`],
-    ['cashbook', /(?:^|[^\p{L}\d])(?:entrat[ae] (?:e|ed|\/) (?:le )?(?:uscit[ae]|spese|costi)|(?:uscite|spese) e(?:d)? (?:le )?entrate|entrate[\/-]uscite|(?:incassi|vendite|guadagni|ricavi) e (?:spese|uscite|costi|pagamenti|acquisti)|prima nota|(?:libro|registro|movimenti|chiusur[ae]|fondo|flusso|flussi) (?:di |della )?cassa|piccola cassa|contabilità|movimenti (?:bancari|del conto)|soldi (?:che )?(?:entrano|in entrata)|cash ?(?:book|flow|journal)|petty cash|(?:income|earnings) and (?:expenses?|expenditures?|outgoings)|expenses? and income|bookkeeping|ledger|running balance|bank transactions|ingresos y (?:gastos|egresos)|gastos e ingresos|(?:libro|flujo) de caja|caja chica|contabilidad|movimientos bancarios|(?:recettes|revenus) et (?:les )?dépenses|dépenses et (?:les )?(?:recettes|revenus)|entrées et sorties|(?:livre|journal) de caisse|trésorerie|comptabilité|einnahmen und ausgaben|ausgaben und einnahmen|einnahmen-?(?:ausgaben|überschuss)\p{L}*|kassenb(?:uch|ericht)\p{L}*|liquidität\p{L}*|buchhaltung\p{L}*|buchführung|(?:entradas|receitas) e (?:saídas|despesas)|despesas e receitas|(?:fluxo|livro) (?:de )?caixa|contabilidade)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:pareggio|break[ -]?even)(?![\p{L}\d])/iu, `# Income and expenses 2027
+    ['cashbook', /(?:^|[^\p{L}\d])(?:entrat[ae](?:,| e| ed| ?\/| ?-)? ?(?:le )?(?:uscit[ae]|spese|costi)|(?:uscite|spese)(?:,| e| ed)? (?:le )?entrate|(?:incassi|vendite|guadagni|ricavi) e (?:spese|uscite|costi|pagamenti|acquisti)|prima nota|(?:libro|registro|movimenti|chiusur[ae]|fondo|flusso|flussi) (?:di |della )?cassa|piccola cassa|cassa (?:giornaliera|contanti|comune|del (?:negozio|bar))|contabilità|movimenti (?:bancari|(?:del |di |sul )?conto)|(?:il|mio|nostro|sul|del|al|un|movimenti) conto corrente|conto corrente (?:con|familiare|cointestato|personale)|estratt[oi] conto|soldi (?:che )?(?:entrano|in entrata)|quanto entra[^.?!\n]{0,25} esce|cash ?(?:book|flow|journal)|petty cash|(?:income|earnings) and (?:expenses?|expenditures?|outgoings)|expenses? and income|bookkeeping|ledger|running balance|bank transactions|ingresos y (?:gastos|egresos)|gastos e ingresos|(?:libro|flujo) de caja|caja chica|contabilidad|movimientos bancarios|(?:recettes|revenus) et (?:les )?dépenses|dépenses et (?:les )?(?:recettes|revenus)|entrées et sorties|(?:livre|journal) de caisse|trésorerie|comptabilité|einnahmen und ausgaben|ausgaben und einnahmen|einnahmen-?(?:ausgaben|überschuss)\p{L}*|kassenb(?:uch|ericht)\p{L}*|liquidität\p{L}*|buchhaltung\p{L}*|buchführung|(?:entradas|receitas) e (?:saídas|despesas)|despesas e receitas|(?:fluxo|livro) (?:de )?caixa|contabilidade)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:pareggio|break[ -]?even)(?![\p{L}\d])/iu, `# Income and expenses 2027
 
 ## Movements
 
 | Date | Description | Category | In € | Out € | Balance € |
 |---|---|---|---|---|---|
-| 2027-01-01 | Balance at the start | Start | 1250.00 | | =ROUND(SUM(D$2:D2)-SUM(E$2:E2),2) |
-| 2027-01-04 | Sales of the week | Sales | 640.00 | | =ROUND(SUM(D$2:D3)-SUM(E$2:E3),2) |
-| 2027-01-05 | Rent of the shop | Rent | | 550.00 | =ROUND(SUM(D$2:D4)-SUM(E$2:E4),2) |
-| 2027-01-08 | Order of goods | Goods | | 310.50 | =ROUND(SUM(D$2:D5)-SUM(E$2:E5),2) |
-| 2027-01-11 | Sales of the week | Sales | 715.00 | | =ROUND(SUM(D$2:D6)-SUM(E$2:E6),2) |
-| 2027-01-14 | Electricity bill | Energy | | 96.40 | =ROUND(SUM(D$2:D7)-SUM(E$2:E7),2) |
-| 2027-01-18 | Sales of the week | Sales | 580.00 | | =ROUND(SUM(D$2:D8)-SUM(E$2:E8),2) |
-| 2027-01-28 | Order of goods | Goods | | 284.90 | =ROUND(SUM(D$2:D9)-SUM(E$2:E9),2) |
+| 2027-01-01 | Balance at the start | | | | 1250.00 |
+| 2027-01-04 | Sales of the week | Sales | 640.00 | | =ROUND(F$2+SUM(D$3:D3)-SUM(E$3:E3),2) |
+| 2027-01-05 | Rent of the shop | Rent | | 550.00 | =ROUND(F$2+SUM(D$3:D4)-SUM(E$3:E4),2) |
+| 2027-01-08 | Order of goods | Goods | | 310.50 | =ROUND(F$2+SUM(D$3:D5)-SUM(E$3:E5),2) |
+| 2027-01-11 | Sales of the week | Sales | 715.00 | | =ROUND(F$2+SUM(D$3:D6)-SUM(E$3:E6),2) |
+| 2027-01-14 | Electricity bill | Energy | | 96.40 | =ROUND(F$2+SUM(D$3:D7)-SUM(E$3:E7),2) |
+| 2027-01-18 | Sales of the week | Sales | 580.00 | | =ROUND(F$2+SUM(D$3:D8)-SUM(E$3:E8),2) |
+| 2027-01-28 | Order of goods | Goods | | 284.90 | =ROUND(F$2+SUM(D$3:D9)-SUM(E$3:E9),2) |
 
 ## Categories
 
 | Category | In € | Out € | Result € |
 |---|---|---|---|
 | All | =SUM('Movements'!D2:D999) | =SUM('Movements'!E2:E999) | =ROUND(B2-C2,2) |
-| Start | =SUMIF('Movements'!C$2:C$999,A3,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A3,'Movements'!E$2:E$999) | =ROUND(B3-C3,2) |
-| Sales | =SUMIF('Movements'!C$2:C$999,A4,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A4,'Movements'!E$2:E$999) | =ROUND(B4-C4,2) |
-| Rent | =SUMIF('Movements'!C$2:C$999,A5,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A5,'Movements'!E$2:E$999) | =ROUND(B5-C5,2) |
-| Goods | =SUMIF('Movements'!C$2:C$999,A6,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A6,'Movements'!E$2:E$999) | =ROUND(B6-C6,2) |
-| Energy | =SUMIF('Movements'!C$2:C$999,A7,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A7,'Movements'!E$2:E$999) | =ROUND(B7-C7,2) |`],
-    ['sales', /(?:^|[^\p{L}\d])(?:vendit[ae]|fatturat[oi]|incass[oi]|ricav[oi]|corrispettiv[oi]|provvigion[ei]|sales|revenues?|(?:annual|monthly|company) turnover|turnover (?:by|per)|ventas?|facturación|ventes?|chiffres? d['’]affaires|umsatz\p{L}*|umsätze\p{L}*|verkäufe|verkaufs(?:zahlen|liste|übersicht|statistik|bericht)\p{L}*|absatzzahlen|vendas?|faturamento|faturação)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sales tax|pareggio|break[ -]?even|prezz[oi] di vendita|listin[oi]|in vendita|selling price|for sale|on sale|precio de venta|en venta|prix de vente|en vente|preço de venda|à venda)(?![\p{L}\d])/iu, `# Sales 2027
+| Sales | =SUMIF('Movements'!C$2:C$999,A3,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A3,'Movements'!E$2:E$999) | =ROUND(B3-C3,2) |
+| Rent | =SUMIF('Movements'!C$2:C$999,A4,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A4,'Movements'!E$2:E$999) | =ROUND(B4-C4,2) |
+| Goods | =SUMIF('Movements'!C$2:C$999,A5,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A5,'Movements'!E$2:E$999) | =ROUND(B5-C5,2) |
+| Energy | =SUMIF('Movements'!C$2:C$999,A6,'Movements'!D$2:D$999) | =SUMIF('Movements'!C$2:C$999,A6,'Movements'!E$2:E$999) | =ROUND(B6-C6,2) |`],
+    ['sales', /(?:^|[^\p{L}\d])(?:vendit[ae]|venduto (?:per|del (?:mese|giorno|negozio|bar))|fatturat[oi]|incass[oi]|ricav[oi]|corrispettiv[oi]|provvigion[ei]|sales|revenues?|(?:annual|monthly|company) turnover|turnover (?:by|per)|ventas?|facturación|ventes?|chiffres? d['’]affaires|umsatz\p{L}*|umsätze\p{L}*|verkäufe|verkaufs(?:zahlen|liste|übersicht|statistik|bericht)\p{L}*|absatzzahlen|vendas?|faturamento|faturação)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sales tax|pareggio|break[ -]?even|prezz[oi] di vendita|listin[oi]|in vendita|selling price|for sale|on sale|precio de venta|en venta|prix de vente|en vente|preço de venda|à venda)(?![\p{L}\d])/iu, `# Sales 2027
 
 ## Months
 
@@ -9713,7 +9910,7 @@ In a European home, heating and hot water take about three quarters of the energ
 | Shop | =SUM('Months'!B2:B13) | =IFERROR(ROUND(100 * B2/'Months'!E$14,1),0) | =IFERROR(ROUND(AVERAGE('Months'!B2:B13),2),0) | =MAX('Months'!B2:B13) |
 | Online | =SUM('Months'!C2:C13) | =IFERROR(ROUND(100 * B3/'Months'!E$14,1),0) | =IFERROR(ROUND(AVERAGE('Months'!C2:C13),2),0) | =MAX('Months'!C2:C13) |
 | Market | =SUM('Months'!D2:D13) | =IFERROR(ROUND(100 * B4/'Months'!E$14,1),0) | =IFERROR(ROUND(AVERAGE('Months'!D2:D13),2),0) | =MAX('Months'!D2:D13) |`],
-    ['expenses', /(?:^|[^\p{L}\d])(?:spes[ae]|spendo|spendiamo|ho speso|scontrin[oi]|rimbors[oi]|trasfert[ae]|costi (?:mensili|del mese|sostenuti|per categoria)|uscite mensili|expenses?|expenditures?|spending|(?:i|we) spen[dt]|receipts|reimbursements?|gastos?|reembolsos?|dépenses?|(?:notes? de )?frais (?:de|du|professionnels|mensuels|kilométriques)|notes? de frais|remboursements?|ausgaben\p{L}*(?! de[rs] (?:zeitschrift|zeitung|magazins|buches))|spesen\p{L}*|reisekosten\p{L}*|kosten(?:übersicht|aufstellung)|despesas?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:spesa (?:pubblica|sanitaria|militare|energetica)|partit[ae]|campionat[oi]|squadr[ae]|government|countries|condomin\w*|millesim\w*|coinquilin\w*|divid\w*|roommates?|split)(?![\p{L}\d])/iu, `# Expense log 2027
+    ['expenses', /(?:^|[^\p{L}\d])(?:spes[ae]|spendo|spendiamo|ho speso|scontrin[oi]|rimbors[oi]|trasfert[ae]|costi (?:mensili|del mese|sostenuti|per categoria|del (?:cane|gatto)|della (?:macchina|casa|vacanza)|dell['’]auto|dei figli)|uscite mensili|expenses?|expenditures?|spending|(?:i|we) spen[dt]|receipts|reimbursements?|gastos?|reembolsos?|dépenses?|(?:notes? de )?frais (?:de|du|professionnels|mensuels|kilométriques)|notes? de frais|remboursements?|ausgaben\p{L}*(?! de[rs] (?:zeitschrift|zeitung|magazins|buches))|spesen\p{L}*|reisekosten\p{L}*|kosten(?:übersicht|aufstellung)|despesas?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:spesa (?:pubblica|sanitaria|militare|energetica)|partit[ae]|campionat[oi]|squadr[ae]|government|countries|condomin\w*|millesim\w*|coinquilin\w*|divid\w*[^.?!\n]{0,40}(?:tra|fra)|roommates?|split (?:between|with|among)|splitting)(?![\p{L}\d])/iu, `# Expense log 2027
 
 ## Expenses
 
@@ -9757,22 +9954,22 @@ In a European home, heating and hot water take about three quarters of the energ
 | 2027-01-28 | Customer E | Shelf | 1 | 75.00 | =ROUND(D8 * E8,2) |
 | Total | | | =SUM(D2:D8) | | =SUM(F2:F8) |`]],
   deck: [
-    ['talk-thesis', /(?:^|[^\p{L}\d])(?:tesi di (?:laurea|dottorato|master|diploma|specializzazione|ricerca)|(?:mia|sua|per la|discussione (?:della|di)) tesi|(?:discussione di|esame di|seduta di) laurea|elaborato finale|risultati (?:di |del|dell['’]|della )(?:un |una |uno |mia |mio | )?(?:ricerca|studio|esperimento|indagine|sondaggio)|(?:my|master['’]?s?|bachelor['’]?s?|phd|doctoral|final) thesis|thesis defen[cs]e|dissertation|(?:my|our) (?:study|research|experiment)|mi tesis|tesis (?:doctoral|de (?:grado|máster|licenciatura))|tfg|tfm|trabajo (?:de )?fin de (?:grado|máster)|(?:ma|sa) thèse|thèse de (?:doctorat|master)|soutenance|mémoire de (?:master|fin d['’]études|licence|recherche)|mon mémoire|(?:bachelor|master|diplom|doktor|abschluss|seminar|fach)arbeit\p{L}*|kolloquium|minha tese|tese de (?:mestrado|doutorado|doutoramento|licenciatura)|tcc|monografia|trabalho de conclusão|dissertação)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:luter[oa]?|luther)(?![\p{L}\d])/iu, `# Does a short walk help us to concentrate?
+    ['talk-thesis', /(?:^|[^\p{L}\d])(?:tesi (?:triennale|magistrale|specialistica|sperimentale|universitaria|in \w+)|discut\w* (?:la |una )?(?:mia )?tesi|discussione tesi|(?:slide|slides|powerpoint|presentazione) (?:per la |della |di |per )?tesi|mi laureo|(?:mia|alla|per la) laurea|progetto di ricerca|tesi di (?:laurea|dottorato|master|diploma|specializzazione|ricerca)|(?:mia|sua|per la|discussione (?:della|di)) tesi|(?:discussione di|esame di|seduta di) laurea|elaborato finale|risultati (?:di|del|dell['’]|della|d['’]) ?(?:un |una |uno |un['’]|mia |mio |nostra |nostro )?(?:ricerca|studio|esperimento|indagine|sondaggio)|(?:my|master['’]?s?|bachelor['’]?s?|phd|doctoral|final) thesis|thesis defen[cs]e|dissertation|(?:my|our) (?:study|research|experiment)|mi tesis|tesis (?:doctoral|de (?:grado|máster|licenciatura))|tfg|tfm|trabajo (?:de )?fin de (?:grado|máster)|(?:ma|sa) thèse|thèse de (?:doctorat|master)|soutenance|mémoire de (?:master|fin d['’]études|licence|recherche)|mon mémoire|(?:bachelor|master|diplom|doktor|abschluss|seminar|fach)arbeit\p{L}*|kolloquium|minha tese|tese de (?:mestrado|doutorado|doutoramento|licenciatura)|tcc|monografia|trabalho de conclusão|dissertação)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:luter[oa]?|luther)(?![\p{L}\d])/iu, `# Does a short walk help us to concentrate?
 
 Thesis of [name], supervised by [name], [university], [date]
 
-## Attention falls long before the working day ends
+## Attention drops within the first hour
 
-- Students sit for most of the day [source]
-- After some 45 minutes they make more mistakes [source]
+- Students sit for most of the day [?]
+- After some 45 minutes they make more mistakes [?]
 - Many spend their breaks at the screen as well
 - Movement could be a simple remedy
 
 ## The question: are ten minutes of walking enough?
 
-- Earlier studies looked at half an hour and more [source]
-- Short breaks in daily work are hardly examined [source]
-- My guess: after a walk people make fewer mistakes
+- Earlier studies looked at half an hour and more [?]
+- Short breaks in daily work are hardly examined [?]
+- My hypothesis: after a walk people make fewer mistakes
 
 ## 40 people did the same test twice
 
@@ -9809,7 +10006,7 @@ Average of 20 people in each group [your results]
 - The next step is a test over a whole day
 
 Thank you. What would you like to know?`],
-    ['talk-pitch', /(?:^|[^\p{L}\d])(?:pitch(?: deck)?|start-?up|business ?(?:plan|idea|model|case)|idea (?:di (?:business|impresa)|imprenditoriale)|investitor[ie]|(?:modello|piano) (?:di business|aziendale)|finanziator[ie]|raccolta fondi|crowdfunding|idea (?:per|di) (?:una |un['’])app|investors?|venture capital|fund ?raising|seed round|inversores|plan de negocios?|(?:idea|modelo) de negocio|investisseurs|idée (?:d['’]entreprise|de business)|levée de fonds|plan d['’]affaires|geschäfts(?:idee|modell|plan)\p{L}*|investoren|gründungsidee|investidores|plano de negócios?|(?:ideia|modelo) de negócio)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sound|music|football|cricket|suono|musica)(?![\p{L}\d])/iu, `# Boxes that come back
+    ['talk-pitch', /(?:^|[^\p{L}\d])(?:pitch(?: deck)?|start-?up|business ?(?:plan|idea|model|case)|(?:idea|progetto) (?:di (?:business|impresa)|imprenditoriale)|(?:chied\w*|otten\w*|cerc\w*|richiest[ae] di) (?:un |il )?(?:finanziament[oi]|prestito (?:in|alla) banca)|aprire (?:un|una|il mio|la mia) (?:bar|negozio|ristorante|pizzeria|attività|agriturismo|b&b|palestra|agenzia|azienda|locale|impresa)|(?:per|a|al) (?:un |il )?bando|investitor[ie]|(?:modello|piano) (?:di business|aziendale)|finanziator[ie]|raccolta fondi|crowdfunding|idea (?:per|di) (?:una |un['’])app|investors?|venture capital|fund ?raising|seed round|inversores|plan de negocios?|(?:idea|modelo) de negocio|investisseurs|idée (?:d['’]entreprise|de business)|levée de fonds|plan d['’]affaires|geschäfts(?:idee|modell|plan)\p{L}*|investoren|gründungsidee|investidores|plano de negócios?|(?:ideia|modelo) de negócio)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sound|music|football|cricket|suono|musica|(?:sulle|delle|about|sobre las|sur les) start-?ups?|start-?ups? (?:italiane|europee|di successo))(?![\p{L}\d])/iu, `# Boxes that come back
 
 Reusable packaging for online shops
 
@@ -9817,7 +10014,7 @@ Reusable packaging for online shops
 
 - Online shops buy a new box for every order
 - Customers throw it away after a few minutes
-- Cardboard has become a third more expensive [source]
+- Cardboard has become a third more expensive [?]
 - Shops look for a way out that costs no time
 
 ## Our box makes the journey forty times
@@ -9847,9 +10044,9 @@ The shop pays 0.75 €: it saves 0.15 € and we earn 0.15 €.
 ## Small online shops are our first customers
 
 - They send 100 to 2,000 parcels a month
-- Their customers ask for less waste [source]
+- Their customers ask for less waste [?]
 - They cannot build a system of their own
-- 12 shops are testing our box today
+- [number] shops are testing our box today
 
 ## Others sell boxes, we sell journeys
 
@@ -9858,6 +10055,8 @@ The shop pays 0.75 €: it saves 0.15 € and we earn 0.15 €.
 - We: one box for all shops, paid by journey
 
 ## In the third year we earn money
+
+Our estimate [your numbers]
 
 | | Year 1 | Year 2 | Year 3 |
 |---|---:|---:|---:|
@@ -9878,11 +10077,13 @@ The shop pays 0.75 €: it saves 0.15 € and we earn 0.15 €.
 - Test our box with your own orders for four weeks
 - You pay only the journeys
 - [name], [phone], [email]`],
-    ['talk-status', /(?:^|[^\p{L}\d])(?:risultati (?:del|di|dell['’]) ?(?:primo |secondo |terzo |quarto |ultimo )?(?:trimestre|semestre|mese|anno|vendita|vendite|progetto|q[1-4])|risultati (?:aziendali|economici|trimestral[ei]|semestral[ei]|annual[ei]|mensil[ei]|finanziari|di vendita)|(?:primo|secondo|terzo|quarto|ultimo|questo|scorso) (?:trimestre|semestre)|trimestral[ei]|semestral[ei]|stato (?:di )?avanzamento|avanzamento (?:lavori|progetto|dei lavori|del progetto|delle attività)|riunion[ei] (?:di (?:lavoro|team|reparto|fine anno)|aziendal[ei]|del team|mensile|settimanale)|stato (?:del|dei|di) (?:nostro |nostri |mio )?(?:progett[oi]|lavori)|fare il punto|punto della situazione|report (?:mensile|annuale|settimanale|vendite|di progetto|delle vendite)|relazione annuale|andamento (?:del(?:le|l['’])? ?)?(?:vendite|progetto|azienda|trimestre|anno|mese)|kpi|bilancio (?:di fine anno|annuale|dell['’]anno)|quarterly|(?:first|second|third|fourth|last|this|next) quarter|q[1-4]|(?:sales|annual|monthly|yearly|financial|business) (?:results|report|review|figures)|status (?:report|update|meeting)|project (?:status|update|progress|review)|progress report|year in review|resultados (?:del|de) (?:primer |segundo |tercer |cuarto |último )?(?:trimestre|semestre|año|mes|ventas)|trimestre|estado del proyecto|informe (?:mensual|trimestral|anual|de avance)|avance del proyecto|résultats (?:du (?:trimestre|semestre|mois|projet)|de l['’]année|trimestriels|annuels|commerciaux|financiers)|état d['’]avancement|avancement|rapport (?:mensuel|trimestriel|annuel)|bilan (?:annuel|trimestriel|de l['’]année|du (?:trimestre|semestre|projet))|quartal\p{L}*|(?:projekt|zwischen|status)(?:stand|status|bericht)\p{L}*|(?:monats|jahres|halbjahres)(?:bericht|ergebnis|abschluss|rückblick)\p{L}*|geschäftszahlen|resultados (?:do|da|de) (?:primeiro |segundo |terceiro |quarto |último )?(?:trimestre|semestre|ano|mês|vendas)|andamento do projeto|relatório (?:mensal|trimestral|anual))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:gravidanz\w*|pregnan\w*|embarazo|grossesse|schwanger\p{L}*|gravidez)(?![\p{L}\d])/iu, `# Results of the first quarter 2027
+    ['talk-status', /(?:^|[^\p{L}\d])(?:risultati (?:(?:del|di|dell['’]) ?)?20\d\d|(?:dati|numeri) (?:di |delle |del )?(?:vendit[ae]|fatturato|mese|trimestre)|(?:nostro|mio) fatturato|fatturato (?:del |di |dell['’])?(?:20\d\d|mese|trimestre|semestre|anno|primo|secondo)|aggiornament[oi] (?:sul|sui|del) (?:nostro |mio )?progett[oi]|risultati (?:del |della |di )(?:nostro |nostra |mio |mia )?(?:reparto|team|ufficio|negozio|squadra di vendita)|risultati (?:del|di|dell['’]) ?(?:primo |secondo |terzo |quarto |ultimo )?(?:trimestre|semestre|mese|anno|vendita|vendite|progetto|q[1-4])|risultati (?:aziendali|economici|trimestral[ei]|semestral[ei]|annual[ei]|mensil[ei]|finanziari|di vendita)|(?:primo|secondo|terzo|quarto|ultimo|questo|scorso) (?:trimestre|semestre)|trimestral[ei]|semestral[ei]|stato (?:di )?avanzamento|avanzamento (?:lavori|progetto|dei lavori|del progetto|delle attività)|riunion[ei] (?:(?:di |del |delle |con i )?(?:lavoro|team|reparto|fine anno|vendit[ae]|commerciale|personale|direzione|progetto|clienti)|aziendal[ei]|mensile|settimanale|trimestrale|annuale)|stato (?:del|dei|di) (?:nostro |nostri |mio )?(?:progett[oi]|lavori)|fare il punto|punto della situazione|report (?:mensile|annuale|settimanale|vendite|di progetto|delle vendite)|relazione annuale|andamento (?:del(?:le|l['’])? ?)?(?:vendite|progetto|azienda|trimestre|anno|mese)|kpi|bilancio (?:di fine anno|annuale|dell['’]anno)|quarterly|(?:first|second|third|fourth|last|this|next) quarter|q[1-4]|(?:sales|annual|monthly|yearly|financial|business) (?:results|report|review|figures)|status (?:report|update|meeting)|project (?:status|update|progress|review)|progress report|year in review|resultados (?:del|de) (?:primer |segundo |tercer |cuarto |último )?(?:trimestre|semestre|año|mes|ventas)|trimestre|estado del proyecto|informe (?:mensual|trimestral|anual|de avance)|avance del proyecto|résultats (?:du (?:trimestre|semestre|mois|projet)|de l['’]année|trimestriels|annuels|commerciaux|financiers)|état d['’]avancement|avancement|rapport (?:mensuel|trimestriel|annuel)|bilan (?:annuel|trimestriel|de l['’]année|du (?:trimestre|semestre|projet))|quartal\p{L}*|(?:projekt|zwischen|status)(?:stand|status|bericht)\p{L}*|(?:monats|jahres|halbjahres)(?:bericht|ergebnis|abschluss|rückblick)\p{L}*|geschäftszahlen|resultados (?:do|da|de) (?:primeiro |segundo |terceiro |quarto |último )?(?:trimestre|semestre|ano|mês|vendas)|andamento do projeto|relatório (?:mensal|trimestral|anual))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:gravidanz\w*|pregnan\w*|embarazo|grossesse|schwanger\p{L}*|gravidez)(?![\p{L}\d])/iu, `# Results of the first quarter 2027
 
 Where we stand and what we have to decide today
 
 ## Sales are 4% above the plan
+
+January to March [your numbers]
 
 | | Plan | Real | Difference |
 |---|---:|---:|---:|
@@ -9928,18 +10129,17 @@ Where we stand and what we have to decide today
 ## We need two decisions today
 
 - Do we change to the cheaper freight company?
-- Do we rent the extra space until June?
-- The rent comes to 3,600 € by then
+- Do we rent the extra space until June, for 3,600 €?
 
 With two clear answers we can start tomorrow.`],
-    ['talk-lesson', /(?:^|[^\p{L}\d])(?:lezion[ei]|(?:un|il|mio|nostro|al|per il|per un|mini) corso (?:di|su|per|sul\w*|online|base)|corso di (?:formazione|aggiornamento|base)|formazione (?:aziendale|professionale|interna|obbligatoria|del personale|dei dipendenti|sulla sicurezza|per (?:i|gli|il|nuovi)|su\w*)|sicurezza sul lavoro|insegna\w*|workshop|tutorial|onboarding|laboratorio (?:didattico|per)|istruzioni per|lessons?|(?:a|my|our|the|online) (?:course|class) (?:on|about|for|in)|trainings?|teach\w*|how to|(?:una|mi|la) (?:clase|lección) (?:sobre|de|para)|lecciones|(?:un|mi|el) curso (?:de|sobre|para)|formación (?:sobre|para|interna|continua|del? (?:los )?(?:empleados|personal))|taller (?:sobre|para)|capacitación|leçons?|(?:un|mon|le|notre) cours (?:de|sur|d['’])|(?:une|la|notre) formation (?:sur|pour|à|aux?|en|interne|continue)|atelier|tutoriel|unterricht\p{L}*|schulung\p{L}*|lektion\p{L}*|kurs (?:über|für|zu|zum|zur|in)|(?:uma|minha|a) aula (?:sobre|de|para)|aulas|(?:um|meu|o) curso (?:de|sobre|para)|treinamento|formação (?:para|sobre|interna|profissional|de (?:funcionários|equipes|professores))|oficina de)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:lezion[ei] (?:della storia|di vita))(?![\p{L}\d])/iu, `# Emails that get an answer
+    ['talk-lesson', /(?:^|[^\p{L}\d])(?:lezion[ei]|(?:un|il|mio|nostro|al|per il|per un|mini) corso (?:di|su|per|sul\w*|online|base)|corso di (?:formazione|aggiornamento|base)|corso (?:sulla |di )?(?:sicurezza|antincendio|primo soccorso|haccp)|cors[oi] (?:base|avanzat[oi]|introduttiv[oi]|online|pratic[oi]|intensiv[oi])|spiegare (?:come|(?:ai |agli |alle )(?:miei |nuovi |nostri )?(?:dipendenti|colleghi|clienti|alunni|studenti|genitori|volontari))|neoassunti|nuovi (?:assunti|colleghi|dipendenti)|webinar|formazione (?:aziendale|professionale|interna|obbligatoria|(?:del |dei |di )?(?:personale|dipendenti|lavoratori|colleghi|volontari)|per (?:i|gli|il|nuovi)|su\w*)|sicurezza sul lavoro|insegna\w*|workshop|tutorial|onboarding|laboratorio (?:didattico|per)|istruzioni per|lessons?|(?:a|my|our|the|online) (?:course|class) (?:on|about|for|in)|trainings?|teach\w*|how to|(?:una|mi|la) (?:clase|lección) (?:sobre|de|para)|lecciones|(?:un|mi|el) curso (?:de|sobre|para)|formación (?:sobre|para|interna|continua|del? (?:los )?(?:empleados|personal))|taller (?:sobre|para)|capacitación|leçons?|(?:un|mon|le|notre) cours (?:de|sur|d['’])|(?:une|la|notre) formation (?:sur|pour|à|aux?|en|interne|continue)|atelier|tutoriel|unterricht\p{L}*|schulung\p{L}*|lektion\p{L}*|kurs (?:über|für|zu|zum|zur|in)|(?:uma|minha|a) aula (?:sobre|de|para)|aulas|(?:um|meu|o) curso (?:de|sobre|para)|treinamento|formação (?:para|sobre|interna|profissional|de (?:funcionários|equipes|professores))|oficina de)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:lezion[ei] (?:della storia|di vita))(?![\p{L}\d])/iu, `# Emails that get an answer
 
 A training in 30 minutes
 
 ## After this training you can do three things
 
 - Write a subject that says what you want
-- Put your request into the first two sentences
+- Put your request into the first sentence
 - Check an email in one minute before you send it
 
 ## Many emails fail because the request is hidden
@@ -9997,7 +10197,7 @@ A training in 30 minutes
 - Take the last email that nobody has answered
 - Write it anew with the four points
 - Tell us next week what has changed`],
-    ['talk-company', /(?:^|[^\p{L}\d])(?:azienda|aziendale|chi siamo|(?:mia|nostra) società|società (?:srl|spa|di (?:consulenza|servizi|software))|(?:mi[ao]|nostr[aeio]|un[ao]?|quest[ao]) (?:nuov[ao] )?(?:impresa|ditta|attività|associazione|cooperativa|cantina|agenzia|palestra|pizzeria|fattoria|negozio|ristorante|bar|hotel|albergo|agriturismo|b&b|locale|studio|salone|prodotto|servizio|marchio|app|squadra|scuola|servizi|prodotti)|lancio (?:del|di un)[^.?!\n]{0,15} ?prodotto|agriturismo|turistic\w*|offerta (?:formativa|commerciale)|(?:my|our|a) (?:new |small )?(?:company|business(?! (?:trip|cycle|letter|ethics|english))|shop|store|restaurant|hotel|farm|agency|product|services?|brand|charity|club|products)|the company|company (?:profile|presentation|overview|introduction)|product (?:launch|presentation|demo|overview)|corporate (?:presentation|profile|overview)|about us|who we are|tourist \w+|(?:mi|nuestra|una|la) (?:empresa|tienda|marca|granja|agencia|asociación)|(?:mi|nuestro|un) (?:nuevo )?(?:negocio|restaurante|hotel|producto|servicio)|quiénes somos|lanzamiento de[^.?!\n]{0,25}producto|corporativa|(?:mon|ma|notre) société|(?:mon|ma|notre|une|un) (?:nouveau |nouvelle )?(?:entreprise|boutique|agence|association|marque|ferme|restaurant|hôtel|produit|magasin|commerce|service)|d['’]entreprise|qui sommes-nous|lancement [^.?!\n]{0,25}produit|(?:mein|unser|ein)\p{L}* (?:neues |neue |neuer )?(?:unternehmen|firma|betrieb|geschäft|laden|restaurant|hotel|hof|produkt|verein|marke)|(?:unternehmens|firmen|produkt)(?:präsentation|vorstellung|profil|einführung)\p{L}*|über uns|wer wir sind|(?:minha|nossa|uma) (?:nova )?(?:empresa|loja|marca|fazenda|agência|associação)|a empresa|(?:meu|nosso|um) (?:novo )?(?:negócio|restaurante|hotel|produto|serviço)|quem somos|institucional|lançamento de[^.?!\n]{0,25}produto)(?![\p{L}\d])/iu, null, `# Holidays among olive trees
+    ['talk-company', /(?:^|[^\p{L}\d])(?:azienda|aziendale|chi siamo|(?:mia|nostra) società|società (?:srl|spa|di (?:consulenza|servizi|software))|(?:mi[ao]|nostr[aeio]|un[ao]?|quest[ao]) (?:nuov[ao] )?(?:impresa|ditta|attività|associazione|cooperativa|cantina|agenzia|palestra|pizzeria|fattoria|negozio|ristorante|bar|hotel|albergo|agriturismo|b&b|locale|studio|salone|prodotto|servizio|marchio|app|squadra|scuola|servizi|prodotti)|lancio (?:del|di un)[^.?!\n]{0,15} ?prodotto|lancio (?:del|della|di un|di una) (?:nuov[oa]|mi[oa]|nostr[oa])|(?:presentazione (?:del |di un |dei nostri )?|nuovo |nuovi )prodott[oi](?! (?:interno|scalare|vettoriale|cartesiano))|prodotto nuovo|agriturismo|turistic\w*|per (?:i )?turisti|offerta (?:formativa|commerciale)|(?:my|our|a) (?:new |small )?(?:company|business(?! (?:trip|cycle|letter|ethics|english))|shop|store|restaurant|hotel|farm|agency|product|services?|brand|charity|club|products)|the company|company (?:profile|presentation|overview|introduction)|product (?:launch|presentation|demo|overview)|corporate (?:presentation|profile|overview)|about us|who we are|tourist \w+|(?:mi|nuestra|una|la) (?:empresa|tienda|marca|granja|agencia|asociación)|(?:mi|nuestro|un) (?:nuevo )?(?:negocio|restaurante|hotel|producto|servicio)|quiénes somos|lanzamiento de[^.?!\n]{0,25}producto|corporativa|(?:mon|ma|notre) société|(?:mon|ma|notre|une|un) (?:nouveau |nouvelle )?(?:entreprise|boutique|agence|association|marque|ferme|restaurant|hôtel|produit|magasin|commerce|service)|d['’]entreprise|qui sommes-nous|lancement [^.?!\n]{0,25}produit|(?:mein|unser|ein)\p{L}* (?:neues |neue |neuer )?(?:unternehmen|firma|betrieb|geschäft|laden|restaurant|hotel|hof|produkt|verein|marke)|(?:unternehmens|firmen|produkt)(?:präsentation|vorstellung|profil|einführung)\p{L}*|über uns|wer wir sind|(?:minha|nossa|uma) (?:nova )?(?:empresa|loja|marca|fazenda|agência|associação)|a empresa|(?:meu|nosso|um) (?:novo )?(?:negócio|restaurante|hotel|produto|serviço)|quem somos|institucional|lançamento de[^.?!\n]{0,25}produto)(?![\p{L}\d])/iu, null, `# Holidays among olive trees
 
 Our farm, its rooms and its kitchen
 
@@ -10015,7 +10215,7 @@ Our farm, its rooms and its kitchen
 - Walkers and cyclists who start at the door
 - Groups of up to 14 people who take the whole house
 
-## Every room looks onto the hills
+## A night with breakfast costs from 95 €
 
 | Room | People | Night with breakfast € |
 |---|---:|---:|
@@ -10046,9 +10246,10 @@ Our farm, its rooms and its kitchen
 | Summer | Beach and evening markets | Dinner under the trees |
 | Autumn | Cycling and wine cellars | Olive harvest |
 
-## Four of ten guests come back
+## Many guests come back
 
-- On average they stay five nights [source]
+- Four of ten have been here before [your numbers]
+- On average they stay five nights [your numbers]
 - They praise the quiet and the breakfast
 - Many bring friends the next time
 
@@ -10073,7 +10274,7 @@ Where it comes from and what it does to us
 ## It was probably born in a giant collision
 
 - About 4.5 billion years ago the Earth was young and hot
-- A body as large as Mars hit it [source]
+- A body as large as Mars hit it [?]
 - Rock flew into space and became the Moon
 - That is why Moon rock is so similar to ours
 
@@ -10100,10 +10301,10 @@ Where it comes from and what it does to us
 
 ## Twelve people have walked on it
 
-- Six landings took place between 1969 and 1972
+- Six crews landed between 1969 and 1972
 - The astronauts brought back 382 kg of rock and soil
 - Scientists still find something new in it
-- The next goal is ice near the south pole [source]
+- The next goal is ice near the south pole [?]
 
 ## Three things to remember
 
@@ -10124,9 +10325,9 @@ const exemplary = (kind, text, lang, as) => { // the same for a document, a tabl
 ${known[3]}
 ~~~
 
-${{paper: `Its subject and its contents are only an example. What you know about the subject of the user you write yourself, concretely and only if you are sure of it. What only the user can know and has not said, such as names, addresses, numbers, dates and prices, stays a gap in square brackets with two or three words on what belongs there, as above: never invent it.${name && lang !== 'en' ? ` Numbers as people write them there: ${(1234.5).toLocaleString(lang, {minimumFractionDigits: 2})}.` : ''}`,
-    sheet: `Its rows are only an example. Put what the user has said in their place, and if that is nothing, five to ten plausible rows that show how it is meant. Every formula names the right columns and rows: the first row below the names is row 2.`,
-    deck: `Its subject is only an example. Every title says in a few words what its slide shows, every point has at most twelve words. As many slides as the user wants, else seven to nine. Only facts that you are sure of. Behind a number or a statement that somebody should look up before the talk stands [?]: the user gets the slides without these marks, and a list of what they stood behind.`}[kind]} Today is ${day()}.`;
+${{paper: `Its subject and its contents are only an example. What you know about the subject of the user you write yourself, concretely and only if you are sure of it. What only the user can know and has not said, such as names, addresses, numbers, dates and prices, stays a gap in square brackets with two or three words on what belongs there, as above: never invent it. If the user has said quantities and prices, calculate every amount, the tax and the total, and write the numbers in place of these gaps. A gap that begins with "In Italy only" stays away in other countries.${name && lang !== 'en' ? ` Numbers as people write them there: ${(1234.5).toLocaleString(lang, {minimumFractionDigits: 2})}.` : ''}`,
+    sheet: `Its rows are only an example. Put what the user has said in their place, and if that is nothing, five to ten plausible rows that show how it is meant. Whatever can be calculated is a formula, and it names the right columns and rows: the first row below the names is row 2. With more rows than above, the references to the total move, too. A word in quotes inside a formula is exactly the word in the cells. A plan has a row for every month or year that is asked for.`,
+    deck: `Its subject is only an example. Every title says in a few words what its slide shows, every point has at most twelve words. As many slides as the user wants, else seven to nine. Only facts that you are sure of. A number that only the user can know, such as their sales, is a gap in square brackets with two words on what belongs there. Behind a number or a statement that somebody should look up before the talk stands [?]: the user gets the slides without these marks, and a list of what they stood behind.`}[kind]} Today is ${day()}.`;
 };
 const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
 const formal = text => ORDER.test(text) && !HOW.test(text) && !/\?\s*$/.test(text.replace(BEGS, '')) && FORMAL.test(sampled('paper', text)?.[0] || '');
@@ -10743,12 +10944,15 @@ const PYTHONIC = (() => { // Pyodide needs a browser that is not older than this
     return false;
   }
 })();
+const uncooked = files => { // the bytes of those that are more than their text
+  let left = INTACT;
+  return Promise.all(files.filter(f => intact.has(f) && (left -= intact.get(f).size) >= 0).map(async f => ({name: f.name, bytes: await intact.get(f).arrayBuffer()})));
+};
 const execute = async (code, files = [], signal, before = [], python = false, more = {}) => { // more: {played, seconds, grows} -> {output, error, files, charts, tables, lost, odd, failed, ms, python, asks}
   if (!python) return launch(code, files, signal, before, null, [], more);
   try {
     if (!PYTHONIC) throw new Error('this computer is too old for it');
-    let left = INTACT;
-    const raw = await Promise.all(files.filter(f => intact.has(f) && (left -= intact.get(f).size) >= 0).map(async f => ({name: f.name, bytes: await intact.get(f).arrayBuffer()})));
+    const raw = await uncooked(files);
     return launch(code, files, signal, before, await Promise.race([serpent(), new Promise((_, no) => signal?.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError'))))]), raw, more);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
@@ -10765,11 +10969,11 @@ const stage = () => { // a frame for a program
 };
 const SPARE = 120; // seconds that a frame waits for the next answer
 const poised = async files => { // Python begins while the user thinks about an answer, so that the program goes on at once
-  const python = await serpent(), box = stage(), it = {box, ready: false}, hear = e => {
+  const [python, raw] = await Promise.all([serpent(), uncooked(files)]), box = stage(), it = {box, ready: false}, hear = e => {
     if (e.source !== box.contentWindow || e.data !== 'ready') return;
     removeEventListener('message', hear);
     it.ready = true;
-    box.contentWindow.postMessage({files: unboxed(files), python}, '*');
+    box.contentWindow.postMessage({files: unboxed(files), raw, python}, '*');
   };
   addEventListener('message', hear);
   setTimeout(() => it.used || box.remove(), SPARE * 1000);
@@ -10794,7 +10998,7 @@ const launch = (code, files, signal, before, python, raw = [], more = {}) => new
         return [];
       }
     });
-    done({output: String(output).trimEnd(), ...(r?.asks === true && {asks: true}), ...(error && {error: String(error).slice(0, 1000)}), ...(Array.isArray(odd) && odd.length && {odd: odd.slice(0, 5).map(x => String(x).slice(0, 300))}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? ''})), charts, tables, lost: unmatched(String(output), Array.isArray(lost) ? lost : [], unboxed(files).map(f => f.name)), failed: (Array.isArray(failed) ? failed : []).slice(0, 12).map(x => [0, 1].map(i => String(x?.[i] ?? '').slice(0, 200))), ms: +ms || 0, python: !!python});
+    done({output: String(output).trimEnd(), ...(r?.asks === true && {asks: true}), ...(error && {error: String(error).slice(0, 1000)}), ...(Array.isArray(odd) && odd.length && {odd: odd.slice(0, 5).map(x => String(x).slice(0, 300))}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? '', ...(python && f?.name !== filename(f?.name) && {own: String(f?.name)})})), charts, tables, lost: unmatched(String(output), Array.isArray(lost) ? lost : [], unboxed(files).map(f => f.name)), failed: (Array.isArray(failed) ? failed : []).slice(0, 12).map(x => [0, 1].map(i => String(x?.[i] ?? '').slice(0, 200))), ms: +ms || 0, python: !!python});
   };
   let hints = null, result = null, partial = '';
   const seconds = more.seconds || PATIENCE, tired = () => end({output: partial, error: `the program was stopped after ${seconds} seconds`});
