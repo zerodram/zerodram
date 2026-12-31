@@ -12313,20 +12313,199 @@ const sober = (x, up) => !settings.emoji && ![personal(), ...path(x, up).filter(
 const TONGUES = /alfabet|alphabet|cirillic|cyrillic|ideogra|kanji|hanzi|hiragana|katakana|hangul|cines|giappones|corean|mandarin|russ[oaie]\b|ucrain|bulgar|serb|arab|persian|ebraic|hindi|thailand|armen|georgian|tibet|chinese|japanese|korean|russian|ukrain|hebrew|thai\b|lingu[ae]|language|tradu[cz]|translat|etimolog|etymolog|unicode/i;
 const latin = (x, up) => ![personal(), ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => TONGUES.test(s)); // nobody speaks of other scripts: then one of their letters is a slip, unless the model is sure of it
 // Compressed models sometimes go on in English in the middle of an Italian sentence, about once in a thousand words. These words are held back when
-// nobody has written English. None of them is a word of the other languages here, but some look like German ones.
-const STRAYS = `able about according across after again against almost along already although always among another any anyway around because become becomes been
-  before began behind being below between beyond both brought called came cannot could despite did does doing during each either enough especially
-  every everything few following found further gave given goes gone had have having her here herself himself his how however including indeed
-  instead into its itself just kept knew known largely least likely many meanwhile might moreover most much neither never nevertheless not nothing
-  often other otherwise our ours own particularly perhaps quite rather really remained same saw seemed several she should since something
-  sometimes soon still such taken than that their theirs them themselves then there thereby therefore these they this those though through
-  throughout thus together too took toward towards unless until unlike upon used using very went were what whatever when whenever where whereas
-  whether which while who whole whom whose why with within without would yet you your`.split(/\s+/), OTHERS = {de: 'after her most not such these'};
+// nobody has written English. No word of the other languages here begins with one of them, and none is said in English there, too, like team or budget.
+const STRAYS = `about according across again against almost along already although among another any anyway around because become becomes been before began behind below
+  between beyond both brought called came cannot could despite did does doing during each either enough especially every everything following found further
+  gave given goes gone had have having her here herself himself his how however including indeed instead into its itself kept knew known largely least likely
+  many meanwhile might moreover most much neither never nevertheless not nothing often other otherwise our ours own particularly perhaps quite rather really
+  remained same saw seemed several she should since something sometimes such taken than that their theirs them themselves then there thereby therefore these
+  they this those though through throughout thus together too took toward towards unless until unlike upon used using very went were what when whenever where
+  whereas whether which while who whole whom whose why with within without would yet you your`.split(/\s+/);
+const SLIPS = `abandoned abilities ability above abroad absolutely acceleration accepted accepting accepts accessed accessing accessories accidentally accommodate
+  accompanied accompany accompanying accomplish accomplished accordance accordingly accuracy accurately accused achieve achieved achievements achieving
+  acknowledge acknowledged acquired acted activated actively activists activities activity actors actress actually adapted added adding address addressed
+  addresses addressing adds adjusted adjustment adjustments administer admitted adopted adults advance advances advantage advantages advertisement advice
+  advise advised adviser advocate advocates affected affecting affiliates afford affordable afraid afternoon afterwards agency agree agreed agrees ahead aimed
+  aims aircraft airline algorithms aligned alike alive allegations alleged allegedly allocated allow allowed allowing allows alongside altered altogether
+  amazing ambitious amended amendment amongst amount amounts analysts analyze analyzed ancient angry animals animated anniversary announce announced
+  announcement annoying annually anonymous answer answered answers anticipated anxiety anybody anymore anyone anything anytime anywhere apparently appealing
+  appeals appear appearance appearances appeared appearing appears appliances applicant applicants applied applies apply applying appointed appointment
+  appreciate appreciated approach approached approaches approaching approve approved approximately arbitrary argued arguing armed army arranged arrested
+  arriving aside asking asks asleep assault assembled assessed assigned assignment assignments assists associated assumed assuming assumption assumptions
+  assured asylum athlete athletes athletic atmosphere attached attachments attacked attacker attacking attacks attempt attempted attempting attempts
+  attendance attended attending attracted attributed auction authenticate author authorities authorization authorized authors automated automatically
+  available average avoid avoided avoiding awake awarded aware awesome awful awkward backed backwards badly bags baking bankrupt banned barely barriers
+  basement basically bathroom battery battles bearing bearings beaten beating beautiful beautifully became becoming bedrooms beds beginning begins begun
+  behaviors beings beliefs believe believed believes believing belong belonging belongs beloved beneath beside besides betray betting bigger biggest
+  biological biology birds birth blame bleeding blessed blocked blocking blood boards boats bolt bombs bones bonuses borders bored boring borrow bother bottle
+  bottles bought bound boundaries boundary bounding bounds brains brake breathing breed briefly bright brightness brilliant bringing brings broader broke
+  broken browsing bullets bunch buried burned burning cached calculated calculation calculations calculator caller campaign campaigns canceled cancelled
+  capabilities capability capacity captured careful carefully caring carried carries carrying castle categories category caught caused causing cease ceiling
+  celebrated celebrating celebration cells century ceremony certainly certificates chains challenged championship changed changing chapter chapters
+  characteristic characteristics characterized characters charged charming chase cheaper checked chemicals chemistry chick child childhood children choices
+  choose choosing cigaret circles circumstances cited cities citing citizenship civilian civilians claimed claiming clarity classical classified cleanup
+  cleared clearly clicked clicking climb clinical closed closely closest clothes clothing clouds coastal coconut collapse collapsed colleagues collected
+  collecting colored colorful colors columns combinations combined combining comfortable commentary commented comments committed committee commonly companies
+  compared comparing comparison compatibility compelling competing competition compiled complain complained complaints completed completely completing
+  complexity complicated comply components composed compounds comprehensive compressed computed concerned concerning concerns concluded conditional
+  conditioning conducted conducting configured confirmed conflicts confused confusing conjunction connected connectivity connects conscious consciousness
+  consequence consequences conservatives considerably consideration considered considering considers consistency consistently consisting consists conspiracy
+  constantly constitute constitutional constraint constraints constructed consumed consumers consuming consumption contacted contained containing contains
+  continually continued continuing continuous continuously contrary contributed contributing contributors controlled controversy convenience conventional
+  converting converts convey convicted convinced cook cooked coordinates copied copying correctly correlation corresponding costly costs council counsel
+  counted counters counties counting countless counts county coupled courtesy covered covering crashed created creating creation creativity creatures
+  credentials criminals criteria criticized critics crops crossed crushed crusher crushers crushing crying crystal curious currency current currently custody
+  customers customized cuts cylinder dairy damaged damaging dangerous darkness dated daughter daughters days dealing dear deaths debris debt decided deciding
+  decisions declaration declarations declared declined decoded decoration decrease decreased dedicated deemed deeper deeply defaults defeat defeated defendant
+  defending deferred defined defining definitely definitions degree degrees delayed deleted deleting delicious delight delighted demanded demanding demands
+  democracy demonstrate demonstrated demonstrates denied density deny departments departure depending depends deployed deposits depth deputy derived described
+  describing deserve deserves designated designing desired desires destroyed destroying detailed detected detention determined determining devastating
+  developed developing developments devoted diagnosed diameter diamond dictionary dietary difference differences differently difficult difficulties difficulty
+  directed directly directors disability disabled disagree disappear disappeared disappoint disappointed discharge disconnect discover discovered discussed
+  discusses discussing disease diseases dishes dismiss dismissed disorder disorders displayed displaying disposal disposed disposing distinguish distress
+  disturbing divided doctors documentary documented dominated donated donor donors doors doubled doubt dough dozens dramatically drawer drawing drawn draws
+  drew dried dropped dropping drove drugs drunk dumb duration duties dying dynamics dysfunction earlier earliest earn earned earning ease easier easiest
+  easily eat eaten ecosystem edges edited educated effectively effectiveness effects efficiency efficiently eight elapsed elder elderly elected electrical
+  electricity elevated elevation eligible eliminated elsewhere emergency emerging emphasis employed employees employers employment empower empty enable
+  enabled enables enabling encoded encounter encountered encounters encouraged encouraging encrypted encryption ended endorse enemies enforce enforcement
+  engaged engaging engineers enhance enhanced enhancement enjoyable enjoyed enjoying enjoys enormous ensure ensures ensuring entered entering entertaining
+  entire entirely entitled entries environmental episodes equally equals equation equipped errors escaped essentially establish established establishing
+  estimated estimates ethical evaluate evaluated evening eventually everybody everyday everyone everywhere evil evolved exactly examination examined example
+  examples exceed exceeded exceptional exchanges excited excitement exciting exclude excluded exclusively executable executed executing execution executives
+  exercises exhibit existed existing exists expanded expanding expectations expected expecting expects expensive experienced experiencing expired explain
+  explained explaining explains explanation explicitly exploring exposed expressed extending extends extent extracted extraordinary extremely eyes fabulous
+  faced facilities facing factories facts faculty failed failing failures fairly faith falling families famous farms fascinating fear fears featured featuring
+  feeding feel feels feet females fence fever fewer fields fifth fights figured filed filing filled filling filtered filtering finally finding findings
+  finished finishes firearms fired fires firing firmly firms fits flavors flaw flee flesh flew flexibility flight flights flour flower flowers focused focuses
+  focusing followed foods fool forced forget forgot forgotten formatted formed formerly forming foster fought founded fourth freed freely frequencies
+  frequency frequently fresh friendship fright frustrated frustrating fulfill fully functionality functioning functions funded furnished furniture gained
+  gaining galaxy garlic gather gathered gathering gauge generally generating generous gently geometry gesture getting gives giving glance globally glory going
+  goods gorgeous gotten governed governing governments governor grabbed gradually graduated grammar granted grasp grateful gravity great greater greatly grew
+  grocery groups grow growing grown grows guarantee guaranteed guess guests guided guilt guilty gulp handed handful handled handlers handles hanging happened
+  happiness harassment hardly harmful harmony harsh hatred headed heads heal hear heard hearing heated heavily heel heels height helmet helped helpful helping
+  helps hence hereby hiding hierarchy highest highlighted highly hill hills hire hired hiring historical hitting holders holds holes holidays honestly hood
+  hoped hopefully hopes hoping horses hotels hours household households huge humanity humans hundred hundreds hungry husband hypothesis identical identified
+  identify identifying ideology ignored ignoring illness imagined immediately implementation implemented implementing implements implied implies imply
+  importantly imported imposed impressed impressive imprison improve improved improvement improvements improving included incorporated increase increased
+  increases increasing increasingly incredible incredibly independence independently indexed indicated indicates indicating individually individuals industry
+  inequality infected influenced influential ingredient ingredients inherit inherited initialization initialize initialized initially initiated injured injury
+  inserted insisted inspired inspiring installed installing instantly insurance intake integrated intended interested interesting interests interference
+  intermediate internally interpreted intervals interviewed introduced introducing inventory invested investigated investigating investigators invited invoice
+  invoke invoked involved involvement involving islands isolated issued iteration iterations jail jewelry joined joining joke jokes journalists judge judges
+  judgment juice jumped jurisdiction justified justify keen keep keys kicked killed killing kingdom knee knees knife knocked labeled laboratory lacking landed
+  languages larger largest lately laugh laughed laughing launched launching laundry lawmakers laws lawsuit lawyer lawyers laying leading leap lear learned
+  leather leave leaves leaving left legally legendary legislation legitimate lemon length lengths lengthy lesson lessons lets letters letting liability liable
+  licensed licenses lifted lighter lightly lightning lights lightweight liked likelihood lined lines linked linking lips listed listened lists literally
+  literary little lived loaded loads locally locals located locked logged logical longest looked looking losing losses loud loving lowest luck lying machinery
+  magical mainly maintain maintained maintaining maintains majority makes managed managing mandatory manner manually manufactured manufacturers mapped marked
+  markets marriage married marry masks matched matters mattress meals meaning meaningful means meant meantime measure measured measurement measurements
+  measures measuring mechanical mechanics mechanisms medication medications meet meets melt member memories mentally mentioned merely merged methods metrics
+  midfield midst milliseconds mills minds ministry missed mistake mistakes modified modify moisture molecules monetary month monthly months mortality mortgage
+  mostly mothers motivated motorcycle movement movements moving multiply mush musicians myself mysterious namely names nasty nationwide naturally nearby
+  nearest nearly neat necessarily necessary necessity needed needing needle needs negotiations neighbor neighborhood neighborhoods neighbors nervous newer
+  newest newly newspaper newspapers nicely nodes nominee normalized normally nose notably noted noticed notified notify noting novels nowhere number numerous
+  nuts obesity observed obtain obtained obtaining obvious obviously occasionally occupied occur occurred occurring occurs odd odds offered offering offerings
+  officers officially officials oils older oldest ones only opacity opened openly operated operates operating opponents opportunities opportunity opposed
+  opposing optimization optimized ordered ordering ordinary organization organizations organized organizing originally origins others ought ourselves outbreak
+  outdoors outlined outside outstanding overcome overlook overnight overseas overwhelming overwrite owned owns packed packets painful paired parliament parsed
+  partially participated participating particle particles partly passed passengers paths paused paying payment payments peaceful peak peers people peoples
+  perceived percentage perfectly performed performs periods peripheral permanently permits permitted personality personalized personally persons
+  pharmaceutical pharmacy phenomenon philosophy photographer photographs physically physician physics picked picks pieces pills placing planets planned
+  platforms pleasant pleased pleasure pled plenty pockets pointed pointing politicians politics polls poorly popularity populate populated portray positioned
+  possibilities possibility possibly potatoes potentially pound pounds poverty powder powered powerful practical practically praise precious precisely
+  predicted prediction predictions preference preferences preferred pregnancy preliminary premises preparation prepared preparing prescribed presentation
+  presented presenting presents preserved presidency presidential pretty prevented preventing prevents previous previously priced primarily primary principle
+  principles printed priorities priority prisoners prize probability probably procedures proceed proceedings proceeds processed produced producing
+  professionals profound prohibited projected projects promised promising promoted promoting promotional prompted properly property proposal proposals
+  proposed proprietary prosecution prosecutors protecting protective protesters protocols provide provided provides providing psychological psychology
+  publicly published pulled pulling punish punishment purchase purchased purchases purchasing purely purple purpose purposes pursuant pursue pursuing pushed
+  pushing putting qualified qualify qualities quantities quantity quarters questioned questioning quickly quietly quoted raise raised raises randomly ranks
+  rapidly rarely rated reached reaches reaching reaction reactions readable readily reads realized reason reasonable reasonably reasons rebuild recalled
+  receipt receive received receives receiving recently recipe recipes recipients recognize recognized recommend recommendation recommendations recommended
+  recorded recover recovered recursive redistribute reduced reducing reduction reference referenced references referred referring refers reflected reflection
+  reflects reforms refused regarded regarding regardless regions registered regularly regulated regulatory reign reject rejected related relating
+  relationships relatively relaxing released releasing reliability reliable religious rely remain remaining remains remark remarkable remarks remember
+  remembered reminded reminds removal removing rename renamed rendered renew renown repairs repeat repeated repeatedly replaced replacing replied reported
+  reportedly representation representative representatives represented representing represents requested requesting required requires requiring rescue
+  researcher researchers reservation reserved residential residents resistance resize respected respectively respondents responding responds responsibilities
+  responsible restoration restore restored restricted resulted resulting results retain retained retired retreat retrieve retrieved returned returning returns
+  reveal revealed revealing reveals reversed reviewed reviewing revised revolutionary rhetoric ridiculous rights rising risks roads rolled rooms roughly
+  rounded rows rubber ruled ruling rumors rushed sacred safely satisfied satisfy saved saves saying says scaled scales scared scary scenarios scenes scheme
+  schemes scholars scholarship scientists scored screaming screw seal sealed seam searched searches searching seasons seat seats secondary secretary sectors
+  secure secured seeds seeing seeks seemingly seems seized selected selecting sells sending sensitivity sentenced separated separately sequence sequences
+  serialized serious seriously served serving settle settled settlement seventh severity sew shade shaft shall shame shape shaped shapes sharp shed sheep
+  sheer shelter shifted shifting shine ship shipped ships shocked shoe shoes shorter shortly showed showing shown shrink shy sides sigh significance
+  significantly signing signs silly similarly simply simultaneously singing sits situated sixth skilled slices slight slightly slope slower slowly smaller
+  smallest smell smiled societies soil soldier soldiers solely solved somebody somehow someone somewhat somewhere sooner sophisticated sorted sought sounded
+  spacious speaks specialists specialized specially species specifically specification specifications specified specifies specify spectacular speculation
+  spells sphere spoke spoken spokes spokesman spokesperson spokeswoman spotted spouse spreading stainless stairs started stated statements states stating
+  statistical stayed staying stays stead steal stepped stood stopped straightforward stranger straw strengthen stressed strictly strong stronger strongest
+  strongly struck structured struggle struggled struggles struggling studied stunning styled subjects sublicense subsection subsequently substantially
+  subtitle subtle subtract succeed succeeded successful successfully suddenly suffer suffered suffering suggested suggesting suggests suitable suited suits
+  supplements supplied suppliers supportive supposed supposedly surely surgical surprised surprising surprisingly surrounded survived survivors suspected
+  suspicious sustain sustainable sustained switched sword synchronized synthetic systems tactics taking talented talked targeted taught taxpayers teach
+  teacher teachers teaches teaching teammates tears technical technically technological teeth telephone temperatures temporarily tempt tendency terminated
+  termination terms territory tested testimony theft theoretical theories thereof thesis thick thickness thin thinks third thirty thorough thoroughly thou
+  thought thoughts thousand thousands threatened threatening threats three threshold threw throat throwing thrown throws timed timely tired titled titles
+  tobacco tomorrow tongue tooth totally touched touching tough tourists tournament tow towns traded trades trafficking tragedy trailing trails trained
+  trajectory transferred transformed transforms translate translated transmitted transparency trapped traveled traveling travels treat treated treating treats
+  trees tremendous tribe tricky troops truly trying tuned turning twelve twenty twice typed typical typically ugly ultimately unable uncertainty unclear
+  uncomfortable underlying underneath understand understanding understands understood unemployment unexpected unfold unfolding unfortunate unfortunately
+  united unity universities university unknown unlikely unlock unnecessary unpack unprecedented unsafe unset unused unusual upcoming upgraded upset urged
+  useful useless usually utilized utter validated validates validity valley valuable valued varied variety various vary varying vectors vegetables vehicle
+  vehicles velocity vendors verification verified verify vertices vessels veterans victims victory viewed viewing violated virtually virtue visibility visited
+  visitor visitors visits voices volunteers voted voters wages wait waited walked want wanted wanting wants warned warranty watched waves ways weak weaken
+  weakness wealthy weapon weapons weather weigh weird welcomed weld wheat wheels wherever whilst whites wholes wholesale widely widespread width wife willing
+  winning wiring wisdom wise wishes withdraw withdrawal witness witnessed witnesses woman women wondered wonderful wondering wooden worked workplace works
+  worlds worn worried worry worse worthy wounded wounds wrapped wrist writes written wrong wrote years yesterday younger yours yourself youth`.split(/\s+/);
+const OTHERS = {it: `abnormal absence absent absolute absorb absurd abuse academic accept acceptable accessible accidents accommodation activation activist actor acts actual
+  adapt adaptation addiction addition additional adjacent administration administrative administrator admission admit adventures adverse affect affects affirm
+  agencies ages agreement agreements agricultural agriculture aid algorithm align alliance allies alphabet also alternatives angle apartment apartments
+  applicable appoint architecture argue argument arguments arise arms arrangement arrangements arrive arrives article articles asked aspect aspects assertion
+  assistance association associations attorney attorneys attract attraction attractive audiences authentic barrier begin behalf belief beneficial better
+  billions bizarre blank bodies born breaks bring brothers calculate calls candidates capable causes caution centre centuries certain certification challenges
+  changes chemical chose chosen cigarettes circular circulation clear closer coalition coast collaboration collect collective combination comes communicate
+  compatible compensation complaint complex composition computation compute concentration concentrations concepts conclusions condition conditions conduct
+  configurations confirm confirmation conflict congressional connections conservation considerable constants constitution construct construction consultation
+  contain contemporary contents continues contribution contributions controversial conversation conversations converted conviction cooperation corners
+  corporations correct correction correspond corresponds corrupt corruption countries couple couples courage course courts crimes cruel cultures cycles
+  damages deals decay decline defend defended defensive define defines definition delays demonstration depart dependent describe descriptions desperate
+  destination destinations destroy destruction determination determine determines develop diagnosis dimensions directive discretion discrimination discussions
+  dish distances distinct distinction distribute distribution districts doctrine documentation documents dominant donation donations doses dramatic draw
+  dressed durable dust earth effective efforts elect electoral embrace emerged emissions emotion emotions employ encourage enemy engage enjoy entrance
+  entrepreneur entrepreneurs equipment essential evaluation evolution exact examine except excess excessive exclusive excuse execute exercise exhaust exist
+  existence expand expect expectation expend expenses experiment experimental experiments experts expire expires exploration explore explosion explosive
+  expression expressions extend extensions extensive exterior external factors faster feelings finds finishing flavor flexible forces formation forth fraction
+  freedom fruits frustration fundamental gain gains generations gets giant grain grounds halt happen happens harm harvest healthy heaven held hide higher
+  historic homes honest hope horizontal horrible hospitals hostile houses hunger hurt identification identifier ignore imagination imagine immigrants
+  immigration impacts implications importance inactive incidents incorrect independent indication indirect industries inevitable infection infections
+  inflation influence influences initiative initiatives injuries inspection inspiration inspire installation instances institution institutional institutions
+  instructions instruments intact intellectual intention interaction interactions international interpretation intersect intersection intervention interviews
+  introduction invention investigation investigations investments invisible invitation isolation join judicial keeps kind kinds levels lies limitation
+  limitations listen literature lives longer looks lost loyal magnitude maintenance manipulation manufacture manufacturer marks massive materials maximize may
+  meat mechanism meditation memorable migrants migration military millions mines minimize ministers minutes missiles missions mixed modification modifications
+  molecular motivation mountains moved muscles mutation mutations myth named nation nations navigation nerve neurons nights noble nobody notable notice
+  objective objectives obligation obligations observation observations observe observer obstacle obstacles occasions occurrence offense offices operation
+  operational operations opinions opposite opposition optimal optimize organize orientation overall pain paragraph parents participant participants
+  participation particular parts passage passenger passes patience patrol peace penalties perception permit perspective phases photograph phrase phrases
+  physical place placed places plain plans police political pollution population populations portion portions positions possible potential powers predict
+  prepare prescription presence preserve pressure priest principal prints prison problems processes productivity profitable progression promises promote
+  proper proportion prospective prospects protect proteins protests proud provisions publication publications puts questions radiation ranges rational realize
+  rear recycling reflect refuge regard region registration regret regulation regulations relation relatives relevant relies remind remove removed removes
+  repair replace replacement replies represent reproduce republic resign resolved resources respect respective respond restrict restriction restrictions
+  retire retirement revenues revolution rough runs sacrifice safer said sanctions seconds secrets sections securities see seek seem seen send sentence
+  sentences separation sessions sick signals silence simpler simulation singular sisters situation situations sky solution solutions speak spirits stable
+  stages starting starts stolen straight structural structure structures students subject subsequent substance substances substantial substitute suggestions
+  supplies suppress sure surface surfaces surveillance survive suspect suspects suspended suspension symptoms takes talking taste taxes technique technologies
+  tells tends till tires today told tourism tourist tradition traditional traditions trains transmission transparent transportation tried tries trouble
+  troubles trusted turns unfair usage uses utilize vacation values variants variation variations viable vibrant villages violation violations violence visible
+  vulnerable walks walls warn watch weeks wheel wider will won year`.split(/\s+/)}, HOMELY = {de: ['her', 'most', 'not', 'such', 'these']}; // more of them in one language, and those that are at home there
 const avoided = (x, up) => {
   const said = path(x, up).filter(o => o.role === 'user' && !o.hidden).map(o => o.text), read = [...said, ...books(x, up).map(f => sections(f).slice(0, 30).map(p => p[1]).join('\n').slice(0, 20000))], speaks = tongue(said.join('\n'), 'en');
   if (speaks === 'en' || [personal(), ...said].some(s => TONGUES.test(s) || /ingl[eéê]s|english|englisch|anglais/i.test(s)) || path(x, up).some(o => o.found)) return [];
-  const words = new Set(read.flatMap(s => s.toLowerCase().split(/[^a-z]+/))), free = new Set(OTHERS[speaks]?.split(' '));
-  return ['the', 'and', 'of', 'with'].some(w => words.has(w)) ? [] : STRAYS.filter(w => !words.has(w) && !free.has(w));
+  const words = new Set(read.flatMap(s => s.toLowerCase().split(/[^a-z]+/))), free = l => l.filter(w => !words.has(w) && !HOMELY[speaks]?.includes(w)), little = free(STRAYS);
+  if (['the', 'and', 'of', 'with'].some(w => words.has(w))) return [];
+  return [...little, ...little.map(w => w[0].toUpperCase() + w.slice(1)), ...free(SLIPS), ...free(OTHERS[speaks] || [])]; // a sentence may begin with a name, but not with However
 };
 async function* replies(r) { // what comes line by line
   const from = r.body.pipeThrough(new TextDecoderStream()).getReader();

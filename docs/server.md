@@ -128,6 +128,10 @@ it is, "write a letter ..." or "make a game ...", so the model has read that lon
 other, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the internet. If you pause at its end, the model reads the last word and all that stands before an answer,
 and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model has read since then is put aside.
 
+What many questions begin with is read only once: what the page tells every model about writing, the kit for games, what makes a good letter. The state of the model after it stays on the disk, about 40 MB for Qwen4, at most 48 of
+them, and the next question of this kind finds it there, also tomorrow. Your question is not in it. Instructions of your own are, if you have written some in [your profile](#your-profile), but only on a server that is yours alone, as the
+app starts it. A temporary chat leaves none. The switch for [readings](#read-once) turns this off as well, and *delete all* deletes it.
+
 **What concerns the whole text is done bit by bit**: a summary with 8,000 tokens of the text at a time, a translation with 2,500. The first part begins at once,
 and the others follow by themselves. A short summary ("in five points") or a quiz cannot be divided like that. If more than 10,000 tokens are left, the model gets what it has read
 and the passages that together say most about the rest: each of them brings words that come up again and again and that the others do not have. That is 5,000 tokens for the whole
@@ -383,13 +387,13 @@ To remove ZeroDRAM, delete these. A Mac keeps some small files for every app bes
 | `reread` | `false`: a chat that goes on with another `reasoning_effort` is not read again. The first tokens tell some models whether they shall think, so without this field all of the chat is new to them. With it they keep the first tokens that the chat was read with, if at least 4,000 tokens more are known then. The chat page sends it |
 | `min_p` | 0 to 1, usually 0: a token needs at least this share of the best one's chance, both without the temperature. The chat uses .1, which no sentence misses, and which keeps out most words that begin wrongly |
 | `steady` | 0 to 1, usually 0: inside of a word or a number that has begun, a piece needs at least this share of the best one's chance. Between the words nothing changes. In 16 Italian texts of Qwen4 35B, .5 changed a choice inside a word five times: once it made *clacson* of *clissoni*, once *deflusione* of *deflusso*. So the chat does not use it |
-| `avoid` | up to 1000 words in small letters, for example English ones when somebody writes Italian: they come only where the model is nearly certain of them (.8 of all chances), and freely in programs, names, quotations and titles |
+| `avoid` | up to 5000 words, for example English ones when somebody writes Italian: they come only where the model is nearly certain of them (.8 of all chances), and freely in programs, names, quotations and titles. A sentence may begin with a name: with a capital letter there only those are held back that are in the list like this, such as `However` |
 | `foreign` | `false`: letters of a script that the messages do not have, for example a Chinese word in an English sentence, come only where the model is sure of them: if such letters have more than half of all chances together |
 | `content` of a message | a text, or a list of `{"type": "text", "text": "…"}` and `{"type": "image_url", "image_url": {"url": "data:image/png;base64,…"}}`, for a model that sees. With `"detail": "low"` in `image_url` the picture has at most 256 tokens. Instead of the data the address can be a name from `POST /see`. Addresses in the internet are refused |
 | `stream_options.include_progress` | while a prompt is read: pieces with `"progress": {"done": 512, "total": 2048}` in tokens |
 | `stream_options.include_usage` | the last piece has `usage`, and `zerodram` with the time to the first token and in total, passes, experts used and read, and bytes read. `round: true`: the answer kept repeating itself and was ended for that, with `finish_reason` `length` |
 | `user` | only requests with the same value use each other's cache |
-| `store` | `false`: what is read for this request does not stay on the disk |
+| `store` | `false`: what is read for this request does not stay on the disk. `"always"`, only together with `max_tokens: 0`: these messages are what many conversations begin with, and nothing in them is about somebody. So the state after them stays on the disk however short they are, from 96 tokens on, and is there for every `user`. At most 48 of them are kept, and those that nobody has needed for longest go first |
 | `mode` | `code` for a conversation about code, `chat` for the others: the engine remembers the experts of each apart and keeps those of the last one in memory, see `POST /engine/mode`. Without it nothing changes |
 
 And there is the engine itself:
@@ -410,7 +414,7 @@ And there is the engine itself:
 | `GET /update` | is there a newer version of the program, as far as is known? `version`, `newest`, `newer`, `state` (empty, `loading`, `ready` or `placed`), `done` of `bytes`, `error`, and `obstacle` if it cannot be exchanged from here. This asks nobody |
 | `POST /update` | `{"do": "look"}` asks GitHub for the newest version, `load` downloads, checks and tries it, `stop` ends that, and `place` puts it in the place of this one. Then the program starts again by itself, unless another one has started it (`again`). [More](terminal.md#newer-versions) |
 | `POST /read/first` | `{"read": "…", "pages": [12, 13]}`: these pages are needed before the others |
-| `POST /engine/hasten` | `{"id": "chatcmpl-…"}`: the answer with this id, which is being written, ends its thoughts with the next line or sentence, and its text begins |
+| `POST /engine/hasten` | `{"id": "chatcmpl-…"}`: the answer with this id, which is being written, ends its thoughts with the next line or sentence, and its text begins. If its prompt is still being read, that goes on with all the speed that there is, because somebody is waiting for it |
 | `POST /engine/readings` | deletes the readings of a chat and what was recognised in its files, `{"user": "…"}`, or all, `{"all": true}` |
 | `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it, and with `"known": true` how many of these it has read already |
 | `GET /engine/experts` | one byte for each expert, layer by layer. The highest bit: in memory. The others: how many passes used it, modulo 128 |

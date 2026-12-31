@@ -500,7 +500,8 @@ class Page(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_words_of_another_language(self):
-        """English words are held back where somebody has written another language, and nobody speaks of English or has written some."""
+        """English words are held back where somebody has written another language, and nobody speaks of English or has written some. Not those that
+        are said there, too."""
         italian, others = 'Racconta la storia di Roma per una scuola', ['Erzähle mir die Geschichte der Stadt', 'Cuéntame la historia de España para una clase', 'Raconte la vie des abeilles et les fleurs', 'Conte a história do Brasil para uma escola']
         free = [['Tell me the story of Rome'], ['Write a poem'], ['ok'], [italian + ' in inglese'], ['Traduci questa frase per me'], [italian, 'Who was the king of Rome?'], [italian + ': The fall of Rome']]
         held = [[italian], [italian, 'ora più lungo'], [italian + ' con many esempi']]
@@ -508,10 +509,18 @@ class Page(unittest.TestCase):
         out = self.run_script(AVOIDED, [[x] for x in free + held + [[s] for s in others]] + more, True)
         self.assertEqual(out[:len(free)], [[]] * len(free))
         first, again, less, de, es, fr, pt, *rest = out[len(free):]
-        self.assertGreater(len(first), 150)
-        self.assertEqual([again, sorted(set(first) - set(less)), rest], [first, ['many'], [[], [], [], first]])
-        self.assertEqual([sorted(set(first) - set(x)) for x in (de, es, fr, pt)], [['after', 'her', 'most', 'not', 'such', 'these'], [], [], []])
-        self.assertFalse({'come', 'me', 'so', 'no', 'in', 'a', 'i', 'e', 'per', 'on', 'son', 'as', 'or', 'die', 'also', 'war', 'for', 'he', 'can', 'must', 'the', 'and', 'of', 'like', 'one', 'under', 'made', 'was', 'will', 'has', 'some'} & set(first))
+        self.assertGreater(len(first), 3000)
+        self.assertEqual([again, sorted(set(first) - set(less)), rest], [first, ['Many', 'many'], [[], [], [], first]])
+        self.assertEqual([es, fr], [pt, pt])
+        self.assertGreater(len(set(first) - set(pt)), 500)  # some are at home in one of the languages, or a word of it begins like them
+        self.assertFalse({'population', 'institutions', 'will'} & set(pt))
+        self.assertEqual(sorted(set(pt) - set(de)), ['Her', 'Most', 'Not', 'Such', 'These', 'her', 'most', 'not', 'such', 'these'])
+        self.assertLessEqual({'became', 'becoming', 'However', 'however', 'gradually', 'population', 'institutions', 'throughout'}, set(first))
+        self.assertFalse({'Population', 'Became'} & set(first))  # a name, or a title
+        self.assertFalse({'come', 'me', 'so', 'no', 'in', 'a', 'i', 'e', 'per', 'on', 'son', 'as', 'or', 'die', 'war', 'for', 'he', 'can', 'must', 'the', 'and', 'of', 'like', 'one', 'under', 'made', 'was', 'has', 'some'} & set(first))
+        said = 'team budget query data lake quality analysis marketing meeting file link mouse feedback deadline workout snack smartphone learning working thinking experience writing give paint boat sake sense shelf ready breaking weekly loans size cooling'
+        self.assertEqual(set(said.split()) & set(first), set())  # people say these in other languages, too, or a word begins with them: wasabi, giveaway, paintball
+        self.assertEqual([len(x) for x in (first, pt)], [len(set(x)) for x in (first, pt)])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_long_files(self):

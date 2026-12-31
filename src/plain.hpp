@@ -15,8 +15,9 @@ public:
     bool letters = false;  // letters of a script that is new in the conversation, too, if the model is not sure of them. Models that
                            // know many languages sometimes draw one of them in the middle of a sentence
 
-    std::vector<std::string> words; // sorted, small letters: words of another language. Models that know many languages sometimes go on in one of
-                                    // them in the middle of a sentence. In plain sentences they come only if the model is nearly certain
+    std::vector<std::string> words; // sorted: words of another language. Models that know many languages sometimes go on in one of them in the middle
+                                    // of a sentence. In plain sentences they come only if the model is nearly certain. With a capital letter at the
+                                    // beginning of a sentence, where a name may stand, only those that are here with it
     std::string past;               // what the answer goes on with, if it does
 
     double steady = 0; // inside of words and numbers another piece than the best one needs so much of its chance. What is rarer there is no other
@@ -45,9 +46,8 @@ public:
         const bool space = next.starts_with(' ');
         const std::string_view near = before.empty() ? past : before;
         if (next.size() < 3 || (!space && !near.empty() && !std::strchr(" \n", near.back()))) return false;
-        std::string word(next.substr(space));
+        const std::string word(next.substr(space));
         const bool capital = word[0] >= 'A' && word[0] <= 'Z';
-        if (capital) word[0] = char(word[0] + 32);
         if (!listed(word)) return false;
         const auto count = [](std::string_view text, std::string_view x) {
             size_t n = 0;

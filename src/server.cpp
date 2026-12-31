@@ -1222,7 +1222,7 @@ private:
         o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
         o.plain.steady = number(j, "steady", 0, 0, 1);
         if (const Json* v = j.get("avoid"); v && v->type != Json::NONE) {
-            if (v->type != Json::LIST || v->list.size() > 1000) throw Refusal{400, "avoid must be a list of up to 1000 words"};
+            if (v->type != Json::LIST || v->list.size() > 5000) throw Refusal{400, "avoid must be a list of up to 5000 words"};
             for (const Json& x : v->list) {
                 if (x.type != Json::TEXT || x.text.empty() || x.text.size() > 64) throw Refusal{400, "avoid must be a list of words"};
                 o.plain.words.push_back(x.text);

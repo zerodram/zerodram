@@ -801,8 +801,20 @@ class Exchange(unittest.TestCase):
             self.assertGreater(some(past), 1, past)
         for k in dict(temperature=0), dict(temperature=.5, seed=1):  # it is certain
             self.assertEqual(answer(count=6, **k), 'xyabc ' + words[0])
-        for bad in 'the', [1], [''], ['x' * 65], ['x'] * 1001:
+        for bad in 'the', [1], [''], ['x' * 65], ['x'] * 5001:
             self.assertEqual(Server.call(dict(messages=talk, avoid=bad))[0], 400)
+        # A sentence may begin with a name: with a capital letter only those are held back that are in the list like this.
+        names = [w.capitalize() for w in words]
+        synthetic.harmonic(self.dir / 'n.zdram', np.random.default_rng(1), more=[*'abc', *(' ' + w for w in names)])
+        self.change(model='n.zdram')
+
+        def named(past, avoid, first=True):
+            out = [answer(past, temperature=2, top_k=1000, top_p=1, seed=seed, avoid=avoid).split('c')[0] for seed in range(40)]
+            return sum(any((x.find(' ' + w) == 0) if first else ' ' + w in x for w in names) for x in out)
+        for past in 'He said this.', 'x!', '1.':
+            self.assertGreater(named(past, words, False), 1, past)
+            self.assertEqual(named(past, names), 0, past)
+        self.assertGreater(sum(named(past, names, False) for past in ('He said', 'x y and', 'one of')), 2)  # and in the middle of a sentence it is one
 
     def test_experts(self):
         about = self.change(model='c.zdram')['model']
