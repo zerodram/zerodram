@@ -756,7 +756,7 @@ class Exchange(unittest.TestCase):
         subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++20', '-I', Path(__file__).resolve().parents[1] / 'src', self.dir / 'letters.cpp', '-o', self.dir / 'letters'], check=True)
         for cases, wanted in (half, '0.5 1'), (nearly, '0.97 1'), (begun, '0 1'):
             text = ''.join(x.replace('|', '=') + '|' for case in cases for x in case)
-            out = subprocess.run([self.dir / 'letters'], input=text.encode(), capture_output=True, check=True).stdout.decode().split('\n')[:-1]
+            out = subprocess.run([self.dir / 'letters'], input=text.encode(), capture_output=True, check=True).stdout.decode().splitlines()
             self.assertEqual(list(zip(cases, out)), [(case, wanted) for case in cases])
 
     def test_steady(self):

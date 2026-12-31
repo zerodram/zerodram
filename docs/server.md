@@ -223,6 +223,10 @@ can reach the server (`--host`), it opens none.
 * **Branches.** Another answer or an edited question starts a new branch, and the old one stays. The engine keeps what both have in common.
 * **Reading ahead.** As soon as a file is there, or somebody begins to write, the model reads the file and the chat. So the answer to a document
   of 4,116 tokens began after 0.3 seconds instead of 13.6 (Qwen3-30B-A3B, MacBook Air M4), because writing the question took longer than reading.
+* **A finished text is read once more.** Small and compressed models invent a word now and then, or take an English one, above all in other languages than English. When an answer in Italian, French, German, Spanish or Portuguese is
+  ready, the page asks the dictionary of your system which words it does not know (`POST /read/words`), and the model which word each of them should have been. It changes a word only if the dictionary has the new one. In Italian it also puts articles and
+  prepositions right that the next word does not allow ("un studio", "del uomo"). *Words corrected* below the answer names each pair. Programs, formulas, addresses, names, quotations, poems and words that you have used stay, and so does a
+  text of which the dictionary knows too little, such as one in a dialect. A question that waits comes first. The words do not leave your computer. [What it finds](results.md#words-that-do-not-exist).
 * An answer can be as long as the conversation has room. In your profile, under *Answers*, you can set a longest length. An answer that has reached it, or that was stopped, can go on.
 * **Messages wait in line.** What is sent while an answer is being written waits below it and goes to the model afterwards.
 * Thoughts of models that always think, such as gpt-oss, are folded above the answer, and they are brief. *Answer now* ends them, and the model writes with what it has thought so far. Since 4.0.7 nobody turns thoughts on for
@@ -401,7 +405,7 @@ And there is the engine itself:
 | address | meaning |
 | --- | --- |
 | `GET /health` | memory, sessions and work of the engine. In `memory`, `process` is what the process takes now, `besides` how much of the weight file it holds on top of the limit while nobody else needs that memory ([how](large.md)), and `returned` what the engine has given back of its buffer because other programs needed it |
-| `GET /engine` | the same, with the model and the settings. `context`: the longest conversation in tokens, `longest`: the longest that the model and the memory allow |
+| `GET /engine` | the same, with the model and the settings. `context`: the longest conversation in tokens, `longest`: the longest that the model and the memory allow, `alone`: it was started with `--tied`, so it belongs to one program |
 | `POST /engine` | changes any of `model` (a file of the folder), `memory` in bytes (0: automatic), `prefer`, `skip`, `threads`, `context`, `power` (`full`, `auto`, `cool`). The answer is that of `GET /engine` |
 | `GET /engine/models` | the weight files in the folder |
 | `GET /library` | the models that can be downloaded, the folder, its free space, and how far the downloads are. `copy`: this is a lighter copy with so many bytes, and `kinds` is what it is for |

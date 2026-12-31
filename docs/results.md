@@ -476,6 +476,42 @@ Qwen4 35B with a limit of 6 GB, at a temperature of 0.6 ([mac-writing-v4.1.0.jso
   found misspelled words in both, the same ones where the texts were the same. Where the texts parted inside a word, `steady` once made *clacson* of
   *clissoni* and once *deflusione* of *deflusso*. So the chat does not use it.
 
+## Writing in 4.1.1
+
+Swift Qwen4 35B with a limit of 8 GB on a MacBook Air M4 with 16 GB, nothing else running. The texts that are asked for are Italian.
+
+### From Enter to the first word
+
+`foresee()` and the functions around it in `src/page.inc`, run in Node.js with the engine behind them: six questions are typed with 6 letters per second, and the time counts from Enter to
+the first word. Two runs with the page of 4.1.0 and three with the one of 4.1.1, on the same engine ([mac-enter-v4.1.1.jsonl](../results/raw/mac-enter-v4.1.1.jsonl)). The model was open. The last two columns: the whole question is pasted and sent at once.
+
+| question | 4.1.0 | 4.1.1 | pasted, 4.1.0 | pasted, 4.1.1 |
+| --- | --- | --- | --- | --- |
+| how photosynthesis works | 2.5 to 2.6 s | **0.2 to 0.3 s** | 2.4 s | 0.5 s |
+| and at night? (the same chat) | 0.2 s | 0.2 s | 0.3 s | 0.3 s |
+| a letter to leave a gym | 2.2 to 2.5 s | **0.2 to 0.3 s** | 2.4 s | 1.2 s |
+| the game Snake with three lives | 1.5 to 1.6 s | **0.2 to 0.3 s** | 1.6 s | 0.5 s |
+| an invoice in Excel | 2.4 to 2.5 s | **0.2 s** | 2.5 s | 1.2 s |
+| 22 % of 1,250 euros | 2.4 s | **0.3 s** | 2.4 s | 0.5 s |
+
+* In 4.1.0 the model read the question while it was typed, but what the app tells it to do with it stood behind the question, so that came only after Enter: 210 to 550 tokens. Now it stands before the question and is read as soon as the first words
+  say what is wanted.
+* For the game the model now reads 1,397 tokens instead of 488, the kit and an example, and still begins six times sooner.
+
+### Words that do not exist
+
+A compressed model now and then writes a word that no dictionary has, or an English one. In answers of this model we took 90 words that the dictionary of macOS did not know, with their sentences: 38 are right (*tilacoidi*, *cloroplasti*), 52 are not. The model saw its own sentence
+again and was asked what the word should be ([mac-words-v4.1.1.jsonl](../results/raw/mac-words-v4.1.1.jsonl)):
+
+| | kept | mended | changed into something else |
+| --- | --- | --- | --- |
+| 38 right words | 35 | | 3 |
+| 52 wrong words | 11 | 35 | 6 |
+
+* The chat takes a proposal only if the dictionary knows it. The proposals of the dictionary itself did not help: with them in the question the model mended 31.
+* The rule for Italian articles and prepositions ("un studio" becomes "uno studio", "nell'753" becomes "nel 753") changed 6 places in 1.5 million words of texts that come with macOS, and all six were mistakes there.
+* Both only find what is wrong as a word. A wrong date, a wrong name or a real word in the wrong place stays.
+
 ## Large models
 
 Qwen3-30B-A3B-Instruct-2507 by Alibaba: 30.5 billion parameters, 48 layers with 128 experts each, of which a token asks 8. The original
