@@ -2416,7 +2416,7 @@ const question = (x, up, typed, own, parts) => {
     return {...rest, ...(web && LOOKUP.test(text.replace(/\bsit[oi] internet\b/gi, '')) && {web})};
   };
   if (once && (paged || builds(text, x.code))) {
-    const kind = paged ? GAMING.test(before) ? 'play' : KITTED.test(before) ? 'page' : 'tool' : playful(text) ? 'play' : toolish(text) || gadget(text, x.code) ? 'tool' : 'page';
+    const kind = paged ? GAMING.test(before) ? 'play' : KITTED.test(before) ? 'page' : 'tool' : playful(text) ? 'play' : toolish(text) || gadget(text, x.code) || famed(text, true) ? 'tool' : 'page';
     return {...unsought(), site: true, ...(kind !== 'page' && {trial: kind === 'play' || playful(text) || paged && /<title>[^<]*(?:gioco|game|snake|tetris)/i.test(before) ? 'game' : 'tool'}), order: [kind === 'play' ? PLAY(text, tongue(text, ''), paged) : kind === 'tool' ? TOOL(text, tongue(text, ''), paged && (TOOLED.test(before) || 'bare')) : PAGE, paged && REPAGE].filter(Boolean).join('\n\n')};
   }
   const coded = before && fenced(before).findLast(p => /^[\w+#]+$/.test(p.language) && !/^(?:text|txt|bash|sh|shell|json|csv|console|output)$/i.test(p.language)), same = coded && SNAKY.test(coded.language);
@@ -3388,10 +3388,23 @@ const THEREIN = /\b(?:per|for|su|sul|sull['’]|sull[ao]|sulle|sui|sugli|di|del|
 const GAME = /(?:^|[^\p{L}])((?:video)?gioc(?:o|hi|hino|hetto)|games?|spiel|jeu|juego|jogo)(?!\p{L})/iu; // "crea il gioco del serpente": to be played here, unless another place is named
 const GAMES = /(?:^|[^\p{L}\d])(?:snake|serpente|serpentone|tetris|pong|pac-?man|memory|tic[- ]?tac[- ]?toe|tris|campo minato|minesweeper|breakout|arkanoid|flappy|forza (?:4|quattro)|connect (?:4|four)|sudoku|2048|impiccato|hangman|space invaders|asteroids|frogger|labirinto|maze|browser|web|online|canvas|javascript|js|html5?)(?![\p{L}\d])/iu;
 const ELSEWHERE = /\b(?:python|pygame|java|kotlin|swift|rust|lua|unity|godot|unreal|roblox|scratch|excel|powerpoint|terminal\w*|console|arduino|da tavolo|di carte|di ruolo|di società|board|card|role[- ]playing)\b|c\+\+|c#/i;
-const PARTIES = /\b(?:invent\w*|ide[ae]s?|fest[ae]|compleann\w*|party|birthday|aperto|giardino|outdoors?|spiaggia|squadr\w*|teams?|classe|grupp\w*|palestra|da fare)\b/i; // a game for people in a room
+const PARTIES = /\b(?:invent\w*|ide[ae]s?|fest[ae]|compleann\w*|party|birthday|aperto|giardino|outdoors?|spiaggia|squadr\w*|teams?|classe|grupp\w*|palestra|da fare|aperitiv\w*|alcolic\w*|drinking|ice ?breaker\w*|rompighiaccio|in famiglia|persone|people|material\w*|carta e penna|matit\w*|pencils?|senza (?:pc|computer|schermo)|prestigio|a premi|con me|with me|insieme|together|parole(?! (?:crociat|nascost|intrecciat))|words with)\b/i; // a game for people in a room, or with words
+const BUILDING = /(?:^|[^\p{L}])(?:cre[aio]\p{L}*|f(?:ai|am+i|are|aresti|ate|acci)|gener\p{L}*|svilupp\p{L}*|programm\p{L}*|realizz\p{L}*|costrui\p{L}*|progett\p{L}*|scriv\p{L}*|make|create|build|write|code|develop|design|generate|program|erstell\p{L}*|programmier\p{L}*|bau\p{L}*|crée\p{L}*|développ\p{L}*|haz\p{L}*|desarroll\p{L}*|faça|desenvolv\p{L}*)(?!\p{L})/iu;
+// Games that everybody knows by name need no word "game": "crea tetris", "fammi giocare a pacman". Only little may stand before the name, "un tris di primi" is none.
+const RENOWNED = new RegExp(`^\\W*(?:(?:ciao|hey|ehi|ok|allora|dai|ora|adesso|per favore|please|hi|hello|now),?\\s+)*(?:(?:(?:mi|ci|me l[oa])\\s+)?(?:puoi|potresti|riesci a|sai|can you|could you|would you|i want(?: you)? to|i['’]d like to|i want|let['’]?s|vorrei|voglio|vogliamo|mi serve|posso|possiamo)\\s+)*(${''
+  }(?:mi\\s+)?(?:cre[aio]\\p{L}*|f(?:ai|am+i|are|aresti|ate|acci)|gener\\p{L}*|svilupp\\p{L}*|programm\\p{L}*|realizz\\p{L}*|costrui\\p{L}*|scriv\\p{L}*|dam+i|make|create|build|write|code|develop|generate|program|give me|erstell\\p{L}*|crée\\p{L}*|fais|haz\\p{L}*|cria\\p{L}*|faça)\\s+)?(giocare\\s+|giochiamo\\s+|play\\s+)?${''
+  }(?:(?:una?|il|lo|la|i|gli|the|an?|me|mio|mia|my|classic[oa]?|semplic[ei]|simple|piccol[oa]|small|bel|bell[oa]|nuov[oa]|new|versione|version|clone|copia|specie|partita|di|del|dello|della|degli|of|a|al|agli|alla|tipo|come|like|stile)\\s+|un['’]|l['’]|(?:all|dell)['’])*${''
+  }(snake|tetris|pac-?man|flappy(?: bird)?|pong|arkanoid|breakout|(?:space )?invaders|asteroids|frogger|crossy road|campo minato|minesweeper|prato fiorito|2048|sudoku|forza ?(?:4|quattro)|connect ?(?:4|four)|tic[- ]?tac[- ]?toe|battaglia navale|battle ?ships?|candy crush|angry birds|fruit ninja|doodle jump|geometry dash|subway surfers|bubble shooter|super mario(?: bros)?|memory(?! card)|tris|impiccato|hangman|scacchi|chess|dama|black ?jack|solitario|solitaire|biliardo|billiards?|bowling|slot machine|simon says)(?![\\p{L}\\d]|\\s+(?:di|of)\\b)`, 'iu');
+const famed = (text, code) => { // code: there the name alone is enough
+  const m = RENOWNED.exec(text);
+  return !!m && (!!m[1] || !!m[2] || code === true || /\b(?:contro|against|vs|html|browser|canvas|javascript|online|web)\b/i.test(text)) && !/[^ ]\?\s*\S|\b(?:stamp\w*|print\w*|regole|rules|storia|history|strateg\w*|trucch\w*|tips)\b/i.test(text) && !HOW.test(text) && !ELSEWHERE.test(text) && !SPOKEN.test(text);
+};
+const SPOKEN = /\b(?:java|kotlin|swift|rust|php|ruby|perl|matlab|bash|c|r)\b(?!\+)(?!['’])/i; // another language than that of a page
+const NAMELY = /^\W*(?:(?:un|il|lo|the|an?)\s+)?(?:(?:mini|video)?gioc(?:o|hino|hetto)|(?:video ?)?game|spiel|jeu|juego|jogo)\s+(?:dell['’]|(?:di|del|dello|dei|degli|delle|della|con|tipo|stile|like|of|with|where|dove|in cui|html|web|mit|de|du|von)(?=\s|$))(?![^.\n]*\s(?:è|era|is|was)\s(?!un|a\b))|^[^.?!\n]{3,40}? (?:game|spiel)\W*$/iu; // "gioco di scacchi contro il computer"
 const plays = (text, code) => { // code: in a chat for programs every game is one
   const m = GAME.exec(text), before = m && text.slice(0, m.index + m[0].length - m[1].length), verb = m && Math.max(...[ORDER, DEVELOPS].map(r => before.search(r)));
-  return !!m && verb >= 0 && before.length - verb < 60 && !HOW.test(text) && (code === true || /video/i.test(m[1]) || GAMES.test(text) || KNOWN.some(([r]) => r.test(text)) && !PARTIES.test(text)) && !ELSEWHERE.test(text) && !THEREIN.test(before.slice(verb));
+  return !!m && verb >= 0 && before.length - verb < 60 && !HOW.test(text) && (code === true || /video/i.test(m[1]) || GAMES.test(text) || (KNOWN.some(([r]) => r.test(text)) || BUILDING.test(before)) && !PARTIES.test(text)) && !ELSEWHERE.test(text) && !THEREIN.test(before.slice(verb)) ||
+    text.length < 140 && !/\?/.test(text) && NAMELY.test(text) && (code === true || GAMES.test(text) || KNOWN.some(([r]) => r.test(text))) && !PARTIES.test(text) && !ELSEWHERE.test(text) && !HOW.test(text) && !BREAKS.test(text) || famed(text, code);
 };
 // "una calcolatrice in html", "a timer as a web page": whatever it is, it shall be a page. Then it is most often something that works, and else one of a few things to look at.
 const WITHIN = /\b(?:in|into|nel|as|come|con|with|using|usando|als|im|en|dans|em|no)\s+(?:(?:un['’]?|un[ao]|il|the|an?|one|ein\w*|une?|uma?|singl[eo]|singol[oa]|unic[oa]|sol[oa]|semplic[ei]|simple)\s+)*(?:html5?|browser|(?:(?:pagina|página|page|file|fichier|datei|ar[cq]\w*ivo) )(?:web|html5?)|(?:web|html) ?(?:page|file|seite|app)|web ?app|app web)(?![\p{L}\d])/iu;
@@ -3575,6 +3588,73 @@ game.play({
   draw(g) {
     g.box(WIDTH, 0, 5, 20, 'light');
     for (const c of [...rest, ...places(piece), ...places({...next, x: 11, y: 2})]) g.cell(c.x, c.y, c.colour);
+  },
+});`],
+  [/(?:^|[^\p{L}\d])(?:biliard\w*|billiards?|snooker|8 ?-?ball|eight ?-?ball|stecca|boccette|billar|billard|bilhar)(?![\p{L}\d])/iu, `const COLOURS = ['gold', 'blue', 'red', 'purple', 'orange', 'pink', 'gray', 'teal', 'navy', 'lime'];
+const POCKETS = [{x: 1, y: 1}, {x: 12, y: .7}, {x: 23, y: 1}, {x: 1, y: 12}, {x: 12, y: 12.3}, {x: 23, y: 12}];
+let white, balls, strokes; // x and y of a ball are its middle, it is one cell wide
+const still = () => [white, ...balls].every(ball => ball.vx === 0 && ball.vy === 0);
+const collide = (a, b) => {
+  const far = Math.hypot(b.x - a.x, b.y - a.y);
+  if (far >= 1 || far === 0) return;
+  const x = (b.x - a.x) / far, y = (b.y - a.y) / far, apart = (1 - far) / 2, v = (a.vx - b.vx) * x + (a.vy - b.vy) * y;
+  a.x -= x * apart;
+  a.y -= y * apart;
+  b.x += x * apart;
+  b.y += y * apart;
+  if (v <= 0) return; // they move away from each other already
+  a.vx -= v * x;
+  a.vy -= v * y;
+  b.vx += v * x;
+  b.vy += v * y;
+};
+game.play({
+  title: 'Billiards',
+  help: 'Aim with the mouse and click to strike the white ball. The farther away the mouse is, the harder the stroke. Sink all ten balls with as few strokes as you can. The white one must stay on the table.',
+  cols: 24, rows: 13, speed: 60, grid: false,
+  start() {
+    game.lives = 3;
+    strokes = 0;
+    white = {x: 6, y: 6.5, vx: 0, vy: 0};
+    balls = [];
+    for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) balls.push({x: 15 + row * .9, y: 6.5 + (i - row / 2) * 1.05, vx: 0, vy: 0, colour: COLOURS[balls.length]});
+  },
+  tap() {
+    if (!still()) return;
+    const x = game.pointer.x - white.x, y = game.pointer.y - white.y, far = Math.hypot(x, y) || 1, force = Math.min(.8, far * .07);
+    white.vx = x / far * force;
+    white.vy = y / far * force;
+    strokes++;
+  },
+  step() {
+    const all = [white, ...balls];
+    for (const ball of all) {
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+      if (ball.x < 1.2 || ball.x > 22.8) ball.vx = -ball.vx;
+      if (ball.y < 1.2 || ball.y > 11.8) ball.vy = -ball.vy;
+      ball.x = Math.max(1.2, Math.min(22.8, ball.x));
+      ball.y = Math.max(1.2, Math.min(11.8, ball.y));
+      ball.vx *= .985;
+      ball.vy *= .985;
+      if (Math.hypot(ball.vx, ball.vy) < .004) ball.vx = ball.vy = 0;
+    }
+    all.forEach((a, i) => all.slice(i + 1).forEach(b => collide(a, b)));
+    const sunk = ball => POCKETS.some(hole => Math.hypot(ball.x - hole.x, ball.y - hole.y) < .8);
+    game.score += balls.filter(sunk).length;
+    balls = balls.filter(ball => !sunk(ball));
+    if (balls.length === 0) return game.win('All balls with ' + strokes + ' strokes');
+    if (!sunk(white)) return;
+    white = {x: 6, y: 6.5, vx: 0, vy: 0};
+    if (--game.lives === 0) game.over('The white ball went in three times.');
+  },
+  draw(g) {
+    g.box(0, 0, game.cols, game.rows, 'brown');
+    g.box(.7, .7, 22.6, 11.6, '#2f7d55');
+    for (const hole of POCKETS) g.ball(hole.x - .65, hole.y - .65, 'black', 1.3);
+    if (still()) g.line(white.x, white.y, game.pointer.x, game.pointer.y, '#ffffff80', .08);
+    for (const ball of balls) g.ball(ball.x - .5, ball.y - .5, ball.colour);
+    g.ball(white.x - .5, white.y - .5, 'white');
   },
 });`],
   [/(?:^|[^\p{L}\d])(?:angry ?birds|uccell\w+ arrabbiat\w*|fionda|sling ?shot|catapult\w*|cannon\w*|worms|basket(?:ball)?|pallacanestro|canestr\w*|golf|carr[oi] armat[oi])(?![\p{L}\d])/iu, `const FROM = {x: 2, y: 10}, FALL = .008;
@@ -5033,7 +5113,7 @@ What there is. All places are cells, {x: 0, y: 0} is at the top left:
 ${known ? '' : 'Write all the rules of the game, the way people know it, with a goal, an end and something that gets harder. '}${name ? `The title, the help and every other text that is to be seen are in ${name}, and so is <html lang="${lang}">.` : 'The title, the help and every other text that is to be seen are in the language of the user.'}`;
 };
 const PUZZLES = /\b(?:quiz\w*|impiccat\w*|hangman|cruciverb\w*|crosswords?|parol[ae]|words?|domand\w*|trivia|indovin\w*|avventur\w* testual\w*|text adventure|wordle)\b/i; // they live from texts
-const playful = text => GAME.test(text.replace(SUBJECT, ' ')) && !PUZZLES.test(text) && !ELSEWHERE.test(text);
+const playful = text => (GAME.test(text.replace(SUBJECT, ' ')) || famed(text, true)) && !PUZZLES.test(text) && !ELSEWHERE.test(text);
 const TOOLISH = /\b(?:gioc\w*|games?|web ?app|app|applicazion[ei]|application|calcol\w*|calculator|orologi\w*|clock|timer|cronometr\w*|to-?do|lista della spesa|quiz|convertitor\w*|converter|simula\w*|anima[zt]\w*|canvas|snake|tetris|editor|dashboard|kanban|player|pomodoro|interattiv\w*|interactive|spiel|jeu|juego|jogo|generatore|generator|metronom\w*|(?:page|pagina|html|app)[^.?!]{0,20}? (?:(?:per|che|to|that|which) (?:divid|calcol|convert|cont(?:are|a)\b|gest|simul|gener|mescol|misur|tener|tien|annot|segn|split|comput|count|track|manag|shuffl|measur)\w*))\b/i;
 const SUBJECT = /(?:\b(?:per|for|su|about|di|of|del|dell[ao]|sul|sull[ao]|für|pour|para)\b|\b(?:dell|sull|all)(?=['’]))\s*(?:(?:un['’]|una?|la|il|lo|l['’]|['’]|the|an?|my|our|ein\w*|une?|uma?|mi[oa]|nostr[oa]|nuov[oa]|new)\s*)*(?:web ?app|app|gioco|game|quiz|player|editor|spiel|jeu|juego|jogo)\b/gi;
 const toolish = text => TOOLISH.test(text.replace(SUBJECT, ' ')) || aspage(text) && !SHEET.test(text); // not a site about an app
@@ -5334,7 +5414,7 @@ const SAMPLES = { // [name, words, but not these, an example that has been tried
 import random
 
 WORDS = ["garden", "window", "bridge", "castle", "winter", "planet", "guitar"]   # small letters without accents
-FIGURE = "O|/\\\\/\\\\"   # head, body, arms and legs: one more part with every mistake
+FIGURE = "O|--||"   # head, body, arms and legs: one more part with every mistake
 
 
 def drawing(mistakes):
@@ -5644,7 +5724,7 @@ def main():
             break
         with_signs = input(f"Also signs such as {SIGNS} (y/n)? ").strip().lower().startswith("y")
         for number in range(1, 6):
-            print(f"{number}  {make_password(length, with_signs)}")
+            print(f"{number}  {make_password(length, with_signs=with_signs)}")
     print("Goodbye!")
 
 
@@ -5807,7 +5887,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['library', /(?:^|[^\p{L}\d])(?:sqlite\d?|data[ -]?base|bas[ei] (?:di dati|de datos|de donn[eé]es|de dados)|banca dati|datenbank\p{L}*|bibliotec(?:a|he)|prestit[oi] (?:\S+ ){0,2}(?:\p{L}+['’])?libri|(?:gestion|gesti(?:re|sc)|catalog|archivi|collezion|raccolt)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?libr(?:i|eria)|libreria (?:di casa|personale|domestica)|library (?:management|system|catalog(?:ue)?|app|database|books?|members?)|(?:school|city|public|home|book|personal) library|for (?:a|the|my|our) (?:\w+ )?library|(?:lend|borrow|manag|catalog|collect)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?books?|book (?:collection|catalog(?:ue)?|lending|tracker|management)|(?:pr[eé]stamo|empr[eé]stimo|pr[eê]t|emprunt)s? (?:de|des) (?:libros|livros|livres)|gestion (?:de |d['’]une |de la |des )(?:\S+ ){0,1}(?:\p{L}+['’])?(?:biblioth[eè]que|livres)|biblioth[eè]que (?:scolaire|municipale|personnelle)|(?:bibliotheks|b(?:u|ü|ue)ch(?:er)?)verwaltung|b(?:ü|ue)cherei|b(?:ü|ue)cher (?:verwalten|ausleihen|verleihen))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:usando|usar|utiliz\p{L}*|usa|con|com|sin|sem|importa\p{L}*) (?:\S+ ){0,2}(?:\p{L}+['’])?biblioteca|biblioteca (?:est[aá]ndar|padr[aã]o|standard|externa|random|math))(?![\p{L}\d])/iu, `"""A small library: books and who has borrowed them, in the SQLite database library.db."""
+    ['library', /(?:^|[^\p{L}\d])(?:sqlite\d?|data[ -]?base|bas[ei] (?:di dati|de datos|de donn[eé]es|de dados)|banca dati|datenbank\p{L}*|bibliotec(?:a|he)|prestit[oi] (?:\S+ ){0,2}(?:\p{L}+['’])?libri|(?:gestion|gesti(?:re|sc)|catalog|archivi|collezion|raccolt)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?libr(?:i|eria)|libreria (?:di casa|personale|domestica)|library (?:management|system|catalog(?:ue)?|app|database|books?|members?)|(?:school|city|public|home|book|personal) library|for (?:a|the|my|our) (?:\w+ )?library|(?:lend|borrow|manag|catalog|collect)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?books?|book (?:collection|catalog(?:ue)?|lending|tracker|management)|(?:pr[eé]stamo|empr[eé]stimo|pr[eê]t|emprunt)s? (?:de|des) (?:libros|livros|livres)|gestion (?:de |d['’]une |de la |des )(?:\S+ ){0,1}(?:\p{L}+['’])?(?:biblioth[eè]que|livres)|biblioth[eè]que (?:scolaire|municipale|personnelle)|(?:bibliotheks|b(?:u|ü|ue)ch(?:er)?)verwaltung|b(?:ü|ue)cherei|b(?:ü|ue)cher (?:verwalten|ausleihen|verleihen))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:senza|without|no|sin|sans|ohne|sem) (?:\S+ ){0,1}(?:\p{L}+['’])?(?:data ?base|sqlite|datenbank)|(?:usando|usar|utiliz\p{L}*|usa|con|com|sin|sem|importa\p{L}*) (?:\S+ ){0,2}(?:\p{L}+['’])?biblioteca|biblioteca (?:est[aá]ndar|padr[aã]o|standard|externa|random|math))(?![\p{L}\d])/iu, `"""A small library: books and who has borrowed them, in the SQLite database library.db."""
 import sqlite3
 
 
@@ -5861,6 +5941,7 @@ def main():
             print("It is back." if give_back(db, number) else "This book was not lent.")
         else:
             print("Please write a number from 0 to 4.")
+    db.close()
     print("Goodbye!")
 
 
@@ -5907,7 +5988,7 @@ def to_amount(text):
 def main():
     account = Account()
     while True:
-        choice = input(f"Balance {account.balance():.2f}   1 Deposit  2 Withdraw  3 Statement  0 End: ").strip()
+        choice = input(f"Balance {account.balance():.2f} | 1 Deposit  2 Withdraw  3 Statement  0 End: ").strip()
         if choice in ("", "0", "q"):
             break
         try:
@@ -6222,7 +6303,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['grades', /(?:^|[^\p{L}\d])(?:vot[oi] (?:\S+ ){0,4}(?:\p{L}+['’])?(?:student\w*|alunn\w*|class[ei]|csv|file)|medi[ae] (?:\S+ ){0,4}(?:\p{L}+['’])?(?:student[ei]|studenti|alunn[oi]|class[ei])|(?:student\w*|alunn\w*|csv|file) (?:\S+ ){0,6}(?:\p{L}+['’])?vot[oi]|pagell\w*|registro (?:di classe|elettronico|(?:dei )?voti|scolastico)|grades? (?:\S+ ){0,5}(?:\p{L}+['’])?(?:students?|class|csv|file)|(?:students?|csv|file) (?:\S+ ){0,6}(?:\p{L}+['’])?(?:grades?|marks)|grade ?book|report cards?|calificaciones|notas (?:\S+ ){0,4}(?:\p{L}+['’])?(?:alumnos|estudiantes|clase|csv|archivo|alunos|estudantes|turma|arquivo)|(?:alumnos|estudiantes|alunos|estudantes|csv) (?:\S+ ){0,6}(?:\p{L}+['’])?notas|boletim|notes (?:\S+ ){0,4}(?:\p{L}+['’])?(?:[eé]l[eè]ves|[eé]tudiants|classe|csv|fichier)|(?:[eé]l[eè]ves|[eé]tudiants|csv) (?:\S+ ){0,6}(?:\p{L}+['’])?notes|bulletins? (?:de notes|scolaires?)|noten (?:\S+ ){0,4}(?:\p{L}+['’])?(?:sch(?:ü|ue)ler\p{L}*|studenten|klasse|csv|datei)|(?:sch(?:ü|ue)ler\p{L}*|studenten|csv) (?:\S+ ){0,6}(?:\p{L}+['’])?noten|noten(?:durchschnitt|verwaltung|spiegel))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:elezion\w*|votazion\w*|candidat\w*|elections?|(?:una|la|a|une|una|uma|eine) (?:classe?|clase|klasse) (?:studente?|student|alunno|estudiante|aluno|[eé]tudiant)|student class|class for (?:\S+ ){0,2}(?:\p{L}+['’])?students?|classe per (?:\S+ ){0,2}(?:\p{L}+['’])?student\w*|notes? app)(?![\p{L}\d])/iu, `"""Reads the grades of grades.csv and prints the average of every student and of all."""
+    ['grades', /(?:^|[^\p{L}\d])(?:vot[oi] (?:\S+ ){0,4}(?:\p{L}+['’])?(?:student\w*|alunn\w*|class[ei]|csv|file)|medi[ae] (?:\S+ ){0,4}(?:\p{L}+['’])?(?:student[ei]|studenti|alunn[oi]|class[ei])|(?:student\w*|alunn\w*|csv|file) (?:\S+ ){0,6}(?:\p{L}+['’])?vot[oi]|pagell\w*|registro (?:di classe|elettronico|(?:dei )?voti|scolastico)|grades? (?:\S+ ){0,5}(?:\p{L}+['’])?(?:students?|class|csv|file)|(?:students?|csv|file) (?:\S+ ){0,6}(?:\p{L}+['’])?(?:grades?|marks)|grade ?book|report cards?|calificaciones|notas (?:\S+ ){0,4}(?:\p{L}+['’])?(?:alumnos|estudiantes|clase|csv|archivo|alunos|estudantes|turma|arquivo)|(?:alumnos|estudiantes|alunos|estudantes|csv) (?:\S+ ){0,6}(?:\p{L}+['’])?notas|boletim|notes (?:\S+ ){0,4}(?:\p{L}+['’])?(?:[eé]l[eè]ves|[eé]tudiants|classe|csv|fichier)|(?:[eé]l[eè]ves|[eé]tudiants|csv) (?:\S+ ){0,6}(?:\p{L}+['’])?notes|bulletins? (?:de notes|scolaires?)|noten (?:\S+ ){0,4}(?:\p{L}+['’])?(?:sch(?:ü|ue)ler\p{L}*|studenten|klasse|csv|datei)|(?:sch(?:ü|ue)ler\p{L}*|studenten|csv) (?:\S+ ){0,6}(?:\p{L}+['’])?noten|noten(?:durchschnitt|verwaltung|spiegel))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:elezion\w*|votazion\w*|candidat\w*|elections?|(?:una|la|a|une|una|uma|eine) (?:classe?|clase|klasse) (?:studente?|student|alunno|estudiante|aluno|[eé]tudiant)|student class|class for (?:\S+ ){0,2}(?:\p{L}+['’])?students?|classe per (?:\S+ ){0,2}(?:\p{L}+['’])?student\w*|notes? app|gesti(?:one|re|sce|sci)|manag\w*|men[uù]|chied\w*|inseri\w*|asks?|enter\w*)(?![\p{L}\d])/iu, `"""Reads the grades of grades.csv and prints the average of every student and of all."""
 import csv
 from pathlib import Path
 from statistics import mean
@@ -6491,7 +6572,7 @@ def main():
 
 if __name__ == "__main__":
     main()`],
-    ['average', /(?:^|[^\p{L}\d])(?:medi[ae] (?:aritmetic[ae]|ponderat[ae]|(?:\S+ ){0,1}(?:\p{L}+['’])?vot[oi]|(?:\S+ ){0,4}(?:\p{L}+['’])?(?:numeri|valori))|calcol\w* (?:\S+ ){0,1}(?:\p{L}+['’])?media|massimo(?:,| e) (?:il )?minimo|minimo(?:,| e) (?:il )?massimo|(?:somm|chied|inseri|legg)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:numeri|valori)|(?:pi[uù] (?:grande|piccolo)|maggiore|minore) (?:\S+ ){0,3}(?:\p{L}+['’])?numeri|(?:numer[oi]|valor[ei]) (?:pi[uù] (?:grande|piccolo|alto|basso)|maggiore|minore)|gpa|averages?(?: calculator| of (?:\S+ ){0,4}(?:\p{L}+['’])?(?:numbers?|grades?|marks?|values?))?|(?:largest|biggest|smallest|highest|lowest) (?:\S+ ){0,3}(?:\p{L}+['’])?numbers?|sum of (?:\S+ ){0,3}(?:\p{L}+['’])?numbers|(?:min|max)(?:imum)? and (?:min|max)(?:imum)?|promedios?|media aritm[eé]tica|m[aá]ximo y (?:el )?m[ií]nimo|moyennes?|maximum et (?:le )?minimum|\p{L}*durchschnitt\p{L}*|mittelwerte?s?|m[eé]dia (?:aritm[eé]tica|d[eao]s? (?:\S+ ){0,3}(?:\p{L}+['’])?(?:n[uú]meros|notas|valores))|calcul\p{L}* (?:a )?m[eé]dia|maior e (?:o )?menor)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:prim[io]|pari|dispari|fibonacci|fattorial\w*|casual[ei]|da 1 a|from 1 to|primes?|even|odd|random|mobile|moving|velocit[aà])(?![\p{L}\d])/iu, `"""Asks for numbers one after the other and shows their sum, average, smallest and largest."""
+    ['average', /(?:^|[^\p{L}\d])(?:medi[ae] (?:aritmetic[ae]|ponderat[ae]|(?:\S+ ){0,1}(?:\p{L}+['’])?vot[oi]|(?:\S+ ){0,4}(?:\p{L}+['’])?(?:numeri|valori))|calcol\w* (?:\S+ ){0,1}(?:\p{L}+['’])?media|massimo(?:,| e) (?:il )?minimo|minimo(?:,| e) (?:il )?massimo|(?:somm|chied|inseri|legg)\w* (?:\S+ ){0,3}(?:\p{L}+['’])?(?:numeri|valori)|(?:pi[uù] (?:grande|piccolo)|maggiore|minore) (?:\S+ ){0,3}(?:\p{L}+['’])?numeri|(?:numer[oi]|valor[ei]) (?:pi[uù] (?:grande|piccolo|alto|basso)|maggiore|minore)|gpa|averages?(?: calculator| of (?:\S+ ){0,4}(?:\p{L}+['’])?(?:numbers?|grades?|marks?|values?))?|(?:largest|biggest|smallest|highest|lowest) (?:\S+ ){0,3}(?:\p{L}+['’])?numbers?|sum of (?:\S+ ){0,3}(?:\p{L}+['’])?numbers|(?:min|max)(?:imum)? and (?:min|max)(?:imum)?|promedios?|media aritm[eé]tica|m[aá]ximo y (?:el )?m[ií]nimo|moyennes?|maximum et (?:le )?minimum|\p{L}*durchschnitt\p{L}*|mittelwerte?s?|m[eé]dia (?:aritm[eé]tica|d[eao]s? (?:\S+ ){0,3}(?:\p{L}+['’])?(?:n[uú]meros|notas|valores))|calcul\p{L}* (?:a )?m[eé]dia|maior e (?:o )?menor)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:prim[io]|pari|dispari|fibonacci|fattorial\w*|casual[ei]|da 1 a|from 1 to|primes?|even|odd|random|mobile|moving|velocit[aà]|gesti(?:one|re|sce|sci)|manag\w*)(?![\p{L}\d])/iu, `"""Asks for numbers one after the other and shows their sum, average, smallest and largest."""
 
 
 def to_number(text):
@@ -6640,7 +6721,7 @@ def main():
             show(entries)
             position = input("Which line (Enter to go back)? ").strip()
             if position in [str(n) for n in range(1, len(entries) + 1)]:
-                entries.pop(int(position) - 1)
+                print(f"Deleted: {entries.pop(int(position) - 1)['name']}")
             elif position:
                 print("There is no such line.")
         else:
@@ -8326,7 +8407,7 @@ As there is no other business, the chair closes the meeting. The next one is on 
 
 | | |
 |---|---|
-| **The chair**<br><br>Signature: ........................................ | **The secretary**<br><br>Signature: ........................................ |`, 'docx pdf'],
+| **The chair**<br><br>Signature: ........................................ | **The secretary**<br><br>Signature: ........................................ |`],
     ['notes', /(?:^|[^\p{L}\d])(?:appunti|dispens[ae] (?:(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per (?:il corso|la lezione|gli studenti|l['’]esame)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|universitari\w*|scolastic\w*)|schem[ai] in (?:pdf|word) (?:su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per)|schem[ai] (?:riassuntiv\w*|di (?:studio|ripasso|sintesi|matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|per (?:studiare|ripassare|l['’](?:esame|interrogazione)|la verifica|il compito)|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|(?:dei|delle|degli|con i|con le) (?:tempi|verbi|regole|formule|figure|complementi|declinazioni|coniugazioni))|riassunt[oi](?: \S+){0,8}? per (?:studiare|ripassare|la scuola|la verifica|l['’](?:esame|interrogazione|orale)|il compito|la maturit\p{L}*)|riassunt[oi] (?:(?:breve|completo|schematico|semplice) )?(?:(?:di|d['’]) ?(?:matematica|algebra|geometria|aritmetica|statistica|fisica|chimica|biologia|scienze|storia|geografia|geostoria|italiano|grammatica|letteratura|antologia|epica|latino|greco|inglese|francese|spagnolo|tedesco|filosofia|psicologia|pedagogia|sociologia|economia|diritto|informatica|tecnologia|arte|musica|religione|anatomia|astronomia|ecologia|educazione civica)|scolastic[oi]|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?|de(?:l|i|lla|lle) (?:capitol\w*|lezion\w*))|mapp[ae] concettual[ei]|(?:sched[ae]|materiale|fogli[oi]) (?:di|per il) ripasso|ripasso (?:di|per|su(?:l|lla|llo|i|gli|lle|ll['’]\p{L}+)?)|formulari[oi] di|(?:study|lecture|revision|class|course|school|exam|maths?|mathematics|algebra|geometry|physics|chemistry|biology|science|history|geography|english|grammar|vocabulary|spelling|literature|latin|french|spanish|german|italian|philosophy|psychology|economics|anatomy|computer science) notes|notes (?:on|about)|notes for (?:the|my|an?) (?:\S+ )?(?:exam|test|lesson|class|course)|study guides?|revision (?:guides?|sheets?)|cheat ?sheets?|apuntes|esquemas? (?:de|para) (?:estudio|estudiar|repaso|matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a)|res[uú]men(?:es)? (?:para (?:el examen|estudiar|la escuela)|de (?:matem[aá]ticas?|[aá]lgebra|geometr[ií]a|f[ií]sica|qu[ií]mica|biolog[ií]a|ciencias|historia|geograf[ií]a|lengua|gram[aá]tica|literatura|ingl[eé]s|franc[eé]s|alem[aá]n|filosof[ií]a|econom[ií]a))|gu[ií]a de estudio|mapas? conceptual(?:es)?|fiches? de (?:r[eé]visions?|cours|synth[eè]se)|notes de cours|r[eé]sum[eé]s? (?:de cours|pour (?:r[eé]viser|l['’]examen|le contr[oô]le))|cartes? mentales?|Lernzettel|Lernbl(?:att|ätter)|Mitschrift\p{L}*|Vorlesungsnotizen|Spickzettel|Lernzusammenfassung\p{L}*|Zusammenfassung (?:für (?:die|den|das) (?:Klausur|Prüfung|Test|Abitur|Schule)|zum Lernen)|apontamentos|resumos? (?:para (?:o exame|a prova|o teste|estudar)|de (?:matem[aá]tica|[aá]lgebra|geometria|f[ií]sica|qu[ií]mica|biologia|ci[eê]ncias|hist[oó]ria|geografia|portugu[eê]s|gram[aá]tica|literatura|ingl[eê]s|franc[eê]s|espanhol|filosofia|economia))|anota[cç][oõ]es de (?:aula|estudo)|mapas? conce(?:p|i)?tua(?:l|is))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:da|dai|dagli|con|sui|su|ai|usa\w*|in base a\w*|secondo|leggi|partendo da\w*) (?:(?:i|gli|questi|quegli|quei|miei|nostri|suoi|tuoi|alcuni|seguenti) ){0,3}appunti|blocco (?:appunti|note)|(?:con|desde|usa\w*|a partir de) (?:(?:los|estos|mis|unos) ){1,2}apuntes|notes on the meeting|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Photosynthesis
 
 **In one sentence:** plants, algae and some bacteria use light to make sugar out of water and carbon dioxide, and give off oxygen.
@@ -8561,7 +8642,7 @@ Many families would like to grow vegetables but have no garden, and there are fe
 | 5 | False: Jupiter, Uranus and Neptune have rings, too | 2 |
 | 6 | The axis of the Earth is tilted, so in the course of a year now one half of the Earth, now the other gets more sunlight | 5 |
 | 7 | A star makes its own light, a planet moves around a star and reflects its light | 5 |
-| **Total** | | **20** |`, 'docx pdf'],
+| **Total** | | **20** |`],
     ['recipe', /(?:^|[^\p{L}\d])(?:ricett(?:a|e)|ricettari[oi]|recipes?|cook ?books?|recetas?|recetarios?|recettes?|(?:Koch|Back)?Rezept(?:e|es|en|s)?|Rezeptb(?:uch|ücher)|Kochb(?:uch|ücher)|receitas? (?:de|do|da|para|com|f[aá]cil|f[aá]ceis|culin[aá]rias?))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:ricett[ae] (?:bianc[ah]e?|ross[ae]|elettronic\w*|dematerializzat\w*|ripetibil\w*|del successo|della felicit\p{L}*)|medic\w*|farmac\w*|recipe for (?:success|disaster)|m[eé]dic\p{L}*|(?:ordonnance|d[eé]penses) et (?:les )?recettes|recettes et (?:les )?d[eé]penses|Arzt|ärztlich\p{L}*|receita federal|receitas e despesas|despesas e receitas|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Spaghetti with tomato and basil
 
 **Serves:** 4 · **Preparation:** 10 minutes · **Cooking:** 25 minutes · **Difficulty:** easy
@@ -8721,7 +8802,7 @@ Yours sincerely,
 <br>
 [First and last name]
 
-**Enclosed:** curriculum vitae`, 'docx pdf'],
+**Enclosed:** curriculum vitae`],
     ['resignation', /(?:^|[^\p{L}\d])(?:dimission[ei]|dimetter(?:mi|e|si)|mi dimetto|licenziarmi|resignations?|letters? of resignation|resign from|(?:two|2)[- ]weeks?['’]? notice|cartas? de (?:dimisi[oó]n|renuncia)|dimisi[oó]n|renuncia (?:voluntaria|al? (?:trabajo|puesto|empleo|mi (?:trabajo|puesto|empleo)))|baja voluntaria|d[eé]missions?|d[eé]missionner|Eigenkündigung\p{L}*|Kündigung\p{L}* (?:\S+ ){0,3}?(?:Arbeits\p{L}*|Arbeitgeber\p{L}*|Jobs?|Stelle|Chef\p{L}*)|(?:Arbeits(?:vertrag|verhältnis|stelle)|Job|Stelle) (?:\S+ ){0,2}?kündig\p{L}*|(?:carta|pedido) de demiss[aã]o|pedir demiss[aã]o|demiss[aã]o)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:ospedal\w*|pazient[ei]|repart[oi]|h[oô]pital|h[oó]spital|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone or email] | **[Company]**<br>[superior or personnel office]<br>[street and number]<br>[postcode and town] |
@@ -8748,7 +8829,7 @@ Yours sincerely,
 
 | | |
 |---|---|
-| **For the company, received on**<br>[date] | **Signature**<br>........................................ |`, 'docx pdf'],
+| **For the company, received on**<br>[date] | **Signature**<br>........................................ |`],
     ['complaint', /(?:^|[^\p{L}\d])(?:reclam[oi]|reclamare|lamentel[ae]|contestazion[ei]|contestare|disservizi[oi]?|(?:richiest[ae]|domand[ae]|letter[ae]) (?:di|per (?:un|il)) rimborso(?! (?:delle |di )?spese)|rimborso (?:(?:di|del|per (?:il|un)) )?(?:vol[oi]|biglietto|treno|acquisto|ordine|pacco|prodotto|hotel|prenotazione)|complaints?|complain about|refund (?:requests?|letters?)|(?:request|ask) (?:for )?(?:a )?refund|reclamaci[oó]n(?:es)?|reclamos?|quejas?|r[eé]clamations?|lettres? de (?:plainte|r[eé]clamation)|demande de remboursement|Beschwerde(?:brief|briefe|schreiben)?|Reklamation\p{L}*|Mängel(?:rüge|anzeige)\p{L}*|reclama[cç](?:[aã]o|[oõ]es)|queixas?|pedido de reembolso)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:gestione|registro|ufficio|procedura) (?:(?:dei|delle|di) )?(?:reclami|lamentele)|complaints? (?:handling|procedures?|policy|management|log)|mult[ae]|verbal[ei]|contravvenzion\w*|disciplinar[ei]|cartell[ae] esattorial\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone or email] | **[Company]**<br>Customer service<br>[street and number]<br>[postcode and town] |
@@ -8774,7 +8855,7 @@ Yours faithfully,
 <br>
 [First and last name]
 
-**Enclosed:** copy of [receipt, invoice or contract], photos of [defect]`, 'docx pdf'],
+**Enclosed:** copy of [receipt, invoice or contract], photos of [defect]`],
     ['cancellation', /(?:^|[^\p{L}\d])(?:disdett[ae]|disdire|recesso (?:dal?|dalla|dall['’]\p{L}+|anticipato)|recedere (?:dal?|dalla|dall['’]\p{L}+)|(?:annullament[oi]|annullare|cancellazione|chiusura|cessazione|risoluzione) (?:\S+ ){0,2}?(?:\p{L}+['’])?(?:contratt[oi]|abbonament[oi]|polizz[ae]|conto(?! economico)|utenz[ae]|fornitura|assicurazion[ei]|iscrizion[ei])|cancell?(?:ation|ing|ed)?(?: \S+){0,4}? (?:contracts?|subscriptions?|memberships?|polic(?:y|ies)|accounts?|insurance|gym)|(?:contract|subscription|membership|account) cancell?ations?|cancell?ation letters?|letters? of cancell?ation|terminat(?:e|ion|ing)(?: \S+){0,3}? (?:contracts?|leases?|tenancy|agreements?|subscriptions?)|(?:baja|cancelaci[oó]n|rescisi[oó]n|cancelar|anular)(?: \S+){0,3}? (?:contrato|suscripci[oó]n|seguro|servicio|gimnasio|l[ií]nea|cuenta)|darme de baja|desistimiento|r[eé]sili(?:ation|er)s?|r[eé]tractation|\p{L}*kündigung\p{L}*|kündigen|Widerruf(?:sschreiben)?|(?:cancelamento|rescis[aã]o|cancelar|rescindir|den[uú]ncia)(?: \S+){0,3}? (?:contrato|assinatura|seguro|servi[cç]o|conta|plano|gin[aá]sio|academia))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:cancell?ation polic(?:y|ies)|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone or email] | **[Company]**<br>Customer service<br>[street and number]<br>[postcode and town] |
@@ -8806,7 +8887,7 @@ Yours faithfully,
 <br>
 [First and last name]
 
-**Enclosed:** copy of my identity document`, 'docx pdf'],
+**Enclosed:** copy of my identity document`],
     ['self_declaration', /(?:^|[^\p{L}\d])(?:auto-?certific\p{L}*|dichiarazion[ei] sostitutiv\w*|dichiarazion[ei] di (?:residenza|domicilio|ospitalit\p{L}*|convivenza|responsabilit\p{L}*|disoccupazione|atto notorio)|atto (?:notorio|di notoriet\p{L}*)|(?:dpr|d\.p\.r\.) ?(?:n\. ?)?445|self[- ]certification)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:sick\w*|illness|sickness|nhs|ssl|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Declaration in lieu of a certificate
 
 *Self-certification under articles 46 and 47 of D.P.R. no. 445 of 28 December 2000*
@@ -8826,7 +8907,7 @@ I have been informed under article 13 of Regulation (EU) 2016/679 that my person
 
 Signature: ........................................
 
-**Enclosed:** copy of my identity document`, 'docx pdf'],
+**Enclosed:** copy of my identity document`],
     ['authorisation', /(?:^|[^\p{L}\d])(?:deleg(?:a|he)|delegare|autorizzazion[ei] (?:al ritiro|a ritirare|de(?:l|i) genitor[ei]|(?:per la|alla) gita|all['’]uscita|scritta)|autorizz(?:o|are)(?: \S+){0,3}? a (?:ritirare|riscuotere|rappresentarmi|firmare)|procura (?:speciale|semplice)|powers? of attorney|letters? of authori[sz]ation|authori[sz]ation letters?|written authori[sz]ation|authori[sz]e(?: \S+){1,4}? to (?:collect|pick up|act|sign)|proxy (?:forms?|letters?)|permission slips?|cartas? (?:de autorizaci[oó]n|poder)|autorizaci[oó]n (?:para (?:recoger|retirar|viajar)|de (?:los padres|viaje|salida))|poder (?:simple|de representaci[oó]n)|procurations?|lettres? d['’]autorisation|autorisations? (?:parentales?|de sortie)|\p{L}*vollmacht(?:en)?|Bevollmächtigung\p{L}*|Einverständniserklärung\p{L}*|procura[cç](?:[aã]o|[oõ]es)|cartas? de autoriza[cç][aã]o|autoriza[cç][aã]o para (?:viagem|viajar|levantar|retirar|buscar))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:legge|decreto) delega|delegare (?:i|le|il|efficacemente|ai) ?\S*|leadership|(?:Vorsorge|General)vollmacht(?:en)?|(?:lasting|durable|medical) powers? of attorney|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Authorisation
 
 I, the undersigned **[first and last name]**, born in [place] on [date of birth], resident in [town], [street and number], tax code [tax code], identity document [kind and number],
@@ -8845,7 +8926,7 @@ This authorisation is valid [only for this errand, or until which date].
 |---|---|
 | **The person who authorises**<br><br>Signature: ........................................ | **The person who is authorised**<br><br>Signature: ........................................ |
 
-**Enclosed:** copies of both identity documents`, 'docx pdf'],
+**Enclosed:** copies of both identity documents`],
     ['invitation', /(?:^|[^\p{L}\d])(?:invit[oi]|partecipazion[ei] (?:(?:di|per il|al|del) )?(?:nozze|matrimonio)|locandin[ae]|volantin[oi](?: \S+){0,3}? (?:\p{L}+['’])?(?:fest[ae]|event[oi]|concert[oi]|sagr[ae]|torne[oi]|serat[ae]|inaugurazion[ei]|spettacol[oi])|invitations?|(?:party|birthday|wedding|event) invites?|save[- ]the[- ]dates?|invitaci[oó]n(?:es)?|faire-part|cartons? d['’]invitation|Einladung(?:en|skarten?|stext)?|convites?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae] (?:di|d['’]) ?invito|(?:la|vi|ti|li|le|io|tu) invit[oi]|invito (?:tutt[ie]|chiunque|i|gli|le|a \p{L}+(?:ar|er|ir)(?:e|si|mi|ci|l[aoie]))|visto|visa|ambasciata|consolato|letters? of invitation|invitation (?:letters?|to tender)|cartas? de invitaci[oó]n|visado|lettres? d['’]invitation|Visum|Einladungsschreiben|cartas?[- ]convite|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# You are invited: [occasion]
 
 Dear [name],
@@ -8865,12 +8946,12 @@ Please tell us by [date] whether you are coming, with how many people, and if th
 
 We look forward to seeing you!
 
-[Names of the hosts]`, 'docx pdf'],
+[Names of the hosts]`],
     ['form', /(?:^|[^\p{L}\d])(?:modul[oi](?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|modul[oi] (?:(?:di|d['’]|per (?:la|il|l['’]|le|gli|i)?) ?(?:iscri\w+|adesion\w*|richiest\w*|registrazion\w*|consens\w*|contatt\w*|prenotazion\w*|partecipazion\w*|raccolta|valutazion\w*|ordin\w*|domanda|presenz\w*|assenz\w*|ferie|permess\w*|rimbors\w*)|da (?:compilare|riempire|stampare|firmare)|compilabil[ei]|iscrizion\w*|richiest\w*|ferie|privacy)|sched[ae] (?:di|d['’]) ?(?:iscrizion\w*|adesion\w*|registrazion\w*|valutazion\w*)|liberatori[ae]|consens[oi] (?:informat[oi]|al trattamento|per (?:la|le|il) (?:privacy|foto|riprese))|questionari[oi]|sondaggi[oi]?|(?:registration|application|enrol?ment|sign[- ]?up|consent|order|booking|feedback|evaluation|request|intake|membership|entry|release|survey|permission) forms?|forms? to (?:fill|be filled)|fillable forms?|questionnaires?|surveys?|sign[- ]?up sheets?|formularios?|(?:fichas?|hojas?) de (?:inscripci[oó]n|registro|pedido)|cuestionarios?|encuestas?|formulaires?|(?:fiches?|bulletins?) (?:d['’](?:inscription|adh[eé]sion)|de renseignements)|bons? de commande|\p{L}*formular(?:e|en|s)?|Frageb(?:ogen|ögen)|Einwilligungserklärung\p{L}*|Anmeldebogen|formul[aá]rios?|fichas? de (?:inscri[cç][aã]o|cadastro|registo)|question[aá]rios?|inqu[eé]ritos?)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae]|cover letters?|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Registration form: [course or event]
 
 *Please hand in this form by [date] at [place], or send it to [email].*
 
-| Personal data | |
+| Personal data | Please write in capital letters |
 |---|---|
 | First and last name | |
 | Date and place of birth | |
@@ -8896,7 +8977,7 @@ I agree that [organisation] uses my data for this registration only, in accordan
 |---|---|
 | Place and date: ........................................ | Signature: ........................................ |
 
-*For minors a parent signs.*`, 'docx pdf'],
+*For minors a parent signs.*`],
     ['letter', /(?:^|[^\p{L}\d])(?:letter[ae]|(?:una|la) raccomandata|raccomandat[ae] (?:a\/?r|a\.r\.|al|alla|all['’]\p{L}+|per (?:disdire|comunicare|chiedere|sollecitare)|con ricevuta)|diffid[ae]|messa in mora|sollecit[oi]|pec (?:a|al|alla|all['’]\p{L}+|per)|istanz[ae]|ricorso(?! (?:a|ad|ai|agli|alle) )|contestazion[ei] disciplinar[ei]|richiam[oi] (?:scritt[oi]|disciplinar[ei])|convocazion[ei]|espost[oi] (?:al|alla|ai|contro|per)|denunci[ae] (?:di (?:smarrimento|furto)|ai carabinieri|alla polizia|contro)|giustificazion[ei] (?:per|di|dell['’]assenza)|richiest[ae] (?:formal[ei]|scritt[ae]|(?:di|d['’]) ?(?:ferie|permesso|congedo|aspettativa|trasferimento|accesso|informazioni|appuntamento|aumento|chiarimenti|documenti|proroga|rateizzazione|preventiv[oi]|part[- ]time|rimborso spese|risarcimento|indennizzo))|domand[ae] di (?:ferie|permesso|ammissione|trasferimento|congedo|contributo|aspettativa|risarcimento)|carta intestata|letters?|payment reminders?|formal requests?|cartas? (?:formal(?:es)?|comercial(?:es)?|oficial(?:es)?|de (?:recomendaci[oó]n|solicitud|agradecimiento|despido|requerimiento|aviso|invitaci[oó]n)|al|a (?:la|los|las|mi|un|una)|para)|requerimiento de pago|solicitud (?:de|formal)|lettres?|courriers?|mises? en demeure|relances? de paiement|(?:einen|ein|der|den|diesen|formellen|formeller|offiziellen|offizieller|geschäftlichen|förmlichen|meinen) Brief|Briefe|Brief an|Geschäftsbrief\p{L}*|\p{L}*mahnung(?:en)?|Mahnschreiben|Zahlungserinnerung\p{L}*|Widerspruch|Einspruch|cartas? (?:forma(?:l|is)|comercia(?:l|is)|oficia(?:l|is)|de (?:recomenda[cç][aã]o|agradecimento|solicita[cç][aã]o|cobran[cç]a|advert[eê]ncia)|ao|à)|of[ií]cio|notifica[cç][aã]o extrajudicial)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:letter[ae] (?:d['’]|di )amore|(?:in|a|laurea in|facolt\p{L}* di) lettere|lettere (?:grandi|maiuscole|minuscole|cubitali|dell['’]alfabeto|greche)|letter[ae] [b-df-hj-np-z]|letter[ae] (?:\S+ ){0,2}?(?:a|al|alla|ai|alle|per)(?: (?:il|la|un|una|un['’]|i|le|mio|mia|miei|mie|caro|cara)){0,3} ?(?:mamma|pap[aà]|madre|padre|nonn\w*|amic\w*|figli\w*|fratell\w*|sorell\w*|mogli\w*|marit\w*|fidanzat\w*|ragazz[oa]|babbo natale|befana|zi[oa]|cugin\w*|me stess\w*)|love letters?|letters of the alphabet|(?:capital|large|big|block|uppercase|lowercase|greek) letters|letters? to (?:santa|my (?:mum|mom|dad|mother|father|grand\w*|friend|wife|husband|son|daughter|girlfriend|boyfriend|brother|sister|younger|future))|letter[- ](?:size\w*|paper|format)|cartas? (?:de amor|a (?:mi|los) (?:madre|padre|abuel\p{L}*|amig\p{L}*|novi\p{L}*|espos\p{L}*|reyes))|lettres? (?:d['’]amour|de l['’]alphabet|majuscules|(?:au|à) (?:p[eè]re no[eë]l|m(?:a|on) (?:m[eè]re|p[eè]re|grand\p{L}*|ami\p{L}*|femme|mari|copain|copine)))|toutes lettres|Brief an (?:meine[nr]? )?(?:Oma|Opa|Mutter|Vater|Freund\p{L}*|Frau|Mann|Weihnachtsmann)|cartas? de amor|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `| | |
 |---|---|
 | **[First and last name]**<br>[street and number]<br>[postcode and town]<br>[telephone or email] | **[Company, office or person]**<br>[department or person in charge]<br>[street and number]<br>[postcode and town] |
@@ -8919,7 +9000,7 @@ Yours faithfully,
 <br>
 [First and last name]
 
-**Enclosed:** [documents]`, 'docx pdf'],
+**Enclosed:** [documents]`],
     ['receipt', /(?:^|[^\p{L}\d])(?:ricevut[ae] (?:per|da \d+|(?:(?:di|d['’]|del|dell['’])(?: ?(?:l['’]|il|la|un|una|lo|i|le))? ?(?:pagament\w*|versament\w*|affitt\w*|acquist\w*|cauzion\w*|caparr\w*|accont\w*|saldo|vendit\w*|denaro|deposit\w*|donazion\w*|consegna|lezion\w*|prestazion\w*|lavor\w*|canone|somm\w*))|(?:affitto|pagamento|acconto|caparra|cauzione|versamento)|fiscal\w*|non fiscal\w*|generic\w*)|(?:una|la|delle|mia|semplice|di) ricevut[ae](?! di ritorno)|ricevuta(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|quietanz[ae]\w*|(?:a|the|my|rent|payment|cash|sales|deposit|donation|simple|blank) receipts?|receipts? (?:for|template)|receipt(?=\s*(?:$|[,.;:!]|(?:in|as|en|als|em|formato)? ?(?:word|pdf|docx?)(?![\p{L}\d])))|proof of payment|(?:un|el|mi|de|del|um|meu|do) recibo|recibos|recibo(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|recibo (?:de|por|para)|(?:comprobante|justificante|comprovante|comprovativo) de (?:pago|pagamento)|re[cç]u(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|(?:un|le|mon) re[cç]u|re[cç]us? de paiement|quittances?|\p{L}*quittung(?:en)?|Empfangsbestätigung\p{L}*|Zahlungsbeleg\p{L}*)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Receipt no. [number]
 
 I, the undersigned **[first and last name]**, resident in [town], [street and number], tax code [tax code], declare that I have received
@@ -8935,7 +9016,7 @@ This is [the whole sum due, or a part of it: what is left to pay].
 
 Signature: ........................................
 
-*[Revenue stamp, where the law requires one]*`, 'docx pdf'],
+*[Revenue stamp, where the law requires one]*`],
     ['quotation', /(?:^|[^\p{L}\d])(?:preventiv[oi]|(?:offert[ae]|propost[ae]) (?:commercial[ei]|economic(?:a|he))|offert[ae] (?:di prezzo|per (?:un|il|la) (?:client[ei]|lavoro|fornitura))|stim[ae] (?:dei|del) (?:cost[oi]|lavori)|(?:price|cost|sales|job|repair) quot(?:es?|ations?)|quotations?|quote(?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|quotes? for (?:(?:a|the|my) )?(?:client|customer|job|work|painting|repair\w*|install\w*|cleaning|moving|building|renovat\w*|garden\w*|website)|(?:cost|price|job) estimates?|estimates? for (?:a|the|my) (?:\S+ )?(?:job|work|customer|client)|(?:commercial|sales) (?:offers?|proposals?)|presupuestos? (?:(?:de|para)(?: (?:un|el|una|la|mi))? (?:client\p{L}*|obras?|reformas?|trabajos?|reparaci[oó]n|pintar|pintura|instalaci[oó]n|servicios?))|cotizaci[oó]n(?:es)?|(?:oferta|propuesta) comercial|devis|(?:offre|proposition) commerciale|Kostenvoranschl[aä]g\p{L}*|Angebot(?:e|s|es)? (?:für|über|an|erstellen|schreiben)|Preisangebot\p{L}*|or[cç]amentos? (?:para|de (?:obras?|servi[cç]os?|reforma|pintura|trabalho|repara[cç][aã]o))|cota[cç][aã]o|proposta comercial)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:bilanci\w*|controll\w*|cont[oi]|sequestr\w*|concordat\w*|consens\w*|scopo|parere|avviso|budget) preventiv[oi]|(?:famous|inspirational|motivational) quot\w*|quot(?:es?|ations?) (?:from|by|about|marks?)|Angebot und Nachfrage|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Quotation no. [number]
 
 | | |
@@ -8969,7 +9050,7 @@ I accept this quotation.
 
 | | |
 |---|---|
-| Place and date: ........................................ | Signature: ........................................ |`, 'docx pdf'],
+| Place and date: ........................................ | Signature: ........................................ |`],
     ['invoice', /(?:^|[^\p{L}\d])(?:fattur[ae]|parcell[ae]|not[ae] (?:di credito|pro ?forma)|documento di trasporto|ddt (?:per|di|merce)|boll[ae] di consegna|invoices?|pro ?forma|credit notes?|delivery notes?|bills? (?:for|to) (?:a|the|my) (?:client|customer)s?|facturas?|albar[aá]n(?:es)?|factures?|notes? d['’]honoraires|bons? de livraison|Rechnung(?:en|svorlage\p{L}*)?|Lieferschein\p{L}*|faturas?|notas? fisca(?:l|is))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:ottima|pregevole|buona|fine|pessima|splendida|alta|squisita|rara) fattura|(?:fa(?:i|mmi|re|cci|rmi)|scriv\w*|cre[ai]\w*|prepar\w*|redig\w*|gener\w*|serve|vorrei|voglio|dammi|compil\w*|make|write|create|draft|prepare|need|want)(?: (?:me|mi|un|uno|una|il|la|a|an|the|bozza di|modello di|semplice|breve|draft|simple|short)){1,4} (?:\S+ )?(?:contratt[oi]|scrittura privata|contract|agreement)|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Invoice no. [number]
 
 | | |
@@ -8990,7 +9071,7 @@ I accept this quotation.
 **Payment:** bank transfer to [holder of the account], IBAN [IBAN]
 **Reference:** invoice no. [number]
 
-Thank you for your order.`, 'docx pdf'],
+Thank you for your order.`],
     ['contract', /(?:^|[^\p{L}\d])(?:contratt[oi]|scrittur[ae] privat[ae]|accord[oi] (?:tra|fra|privat[oi]|scritt[oi]|di (?:riservatezza|collaborazione|vendita|convivenza|prestito))|comodato|compravendita|propost[ae] (?:d['’]|di )acquisto|preliminare di vendita|atto di vendita|contracts?|(?:rental|lease|loan|sales?|purchase|service|tenancy|partnership|confidentiality|non[- ]disclosure|freelance|written|private|roommate) agreements?|agreements? between|nda|bill of sale|contratos?|acuerdos? (?:de confidencialidad|entre|privado)|contrats?|compromis de vente|bail (?:de location|commercial|d['’]habitation|meubl[eé])|accords? de confidentialit[eé]|reconnaissance de dette|convention de stage|\p{L}*vertr(?:ag|äge|ags|ages)|Vereinbarung(?:en)?|acordos? (?:de confidencialidade|entre)|termo de compromisso)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:contratto sociale|contratt[oi] collettiv\w*|social contract|contrato social|contrat social|Gesellschaftsvertrag|Rousseau|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Private contract of sale
 
 | | |
@@ -9023,7 +9104,7 @@ Changes to this contract are valid only in writing. For all that is not said her
 
 | | |
 |---|---|
-| **The seller**<br><br>Signature: ........................................ | **The buyer**<br><br>Signature: ........................................ |`, 'docx pdf'],
+| **The seller**<br><br>Signature: ........................................ | **The buyer**<br><br>Signature: ........................................ |`],
     ['certificate', /(?:^|[^\p{L}\d])(?:attestat[oi]|certificat[oi] (?:in (?:pdf|word) )?(?:di (?:partecipazione|frequenza|merito|completamento|presenza|formazione)|d['’]onore|del corso)|diplom[ai] (?:di (?:merito|partecipazione|migliore?)|per (?:bambini|il|la)|scherzos[oi])|certificates? of (?:attendance|participation|completion|achievement|appreciation|merit|training)|(?:attendance|participation|training|course|award|achievement) certificates?|certificados? de (?:asistencia|participaci[oó]n|aprovechamiento|finalizaci[oó]n|curso)|diplomas? de (?:participaci[oó]n|honor|m[eé]rito)|attestations? de (?:pr[eé]sence|formation|participation|r[eé]ussite|suivi)|certificats? de (?:participation|pr[eé]sence|r[eé]ussite)|Teilnahme(?:bescheinigung|bestätigung|zertifikat)\p{L}*|(?:Sieger|Ehren|Teilnahme|Sport)?urkunden?|certificados? de (?:participa[cç][aã]o|presen[cç]a|conclus[aã]o|frequ[eê]ncia|forma[cç][aã]o)|diplomas? de (?:participa[cç][aã]o|honra))(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:malattia|medic\w*|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# Certificate of attendance
 
 [Organisation] certifies that
@@ -9042,7 +9123,7 @@ held in [place] from [date] to [date], for a total of [number] hours.
 
 | | |
 |---|---|
-| **The teacher**<br>[first and last name]<br><br>Signature: ........................................ | **For the organisation**<br>[first and last name, position]<br><br>Signature: ........................................ |`, 'docx pdf'],
+| **The teacher**<br>[first and last name]<br><br>Signature: ........................................ | **For the organisation**<br>[first and last name, position]<br><br>Signature: ........................................ |`],
     ['menu', /(?:^|[^\p{L}\d])(?:men[uùú]|cart[ae] dei (?:vini|cocktail|piatti|dolci)|list[ae] dei (?:vini|cocktail|piatti)|listin[oi](?= (?:in|as|en|als|em|formato) (?:un )?(?:word|pdf|docx?)(?![\p{L}\d]))|listin[oi] (?:(?:dei|con i|con) )?prezzi|tariffari[oi]|menus|(?:price|wine|drinks?) lists?|men[uú]s|cartas? (?:del restaurante|de (?:vinos|postres|un restaurante))|listas? de precios|cartes? (?:du|de) restaurant|carte des (?:vins|boissons)|(?:liste|grille) (?:de|des) (?:prix|tarifs)|(?:Speise|Getränke|Wein|Menü)karten?|Men[uü]s?|Preislisten?|card[aá]pios?|ementas?|(?:listas?|tabelas?) de pre[cç]os)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:(?:a tendina|di navigazione|a discesa|lateral[ei]|contestuale|start)|pian[oi] tariffari[oi]?|men[uùú] (?:principale|de(?:l|lla|ll['’]) ?(?:sito|programma|app|applicazione|software|gioco))|(?:drop[- ]?down|navigation|hamburger|main|start) menus?|menu bar|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija|riassumi\w{0,3}|spiega(?:mi|ci)|(?:analizza|controlla) quest\w+|(?:summari[sz]e|explain) (?:this|my|to me)|resume (?:este|esta|el|la)|expl[ií]came|r[eé]sume (?:ce|cette|le|la|les)|explique[- ]moi|fasse? .{0,60}zusammen|erkläre?|resuma)(?![\p{L}\d])/iu, `# [Name of the restaurant]
 
 *[The cooking of the house in a few words]*
@@ -9077,7 +9158,7 @@ held in [place] from [date] to [date], for a total of [number] hours.
 Service: [amount] € for each person. For allergens please ask our staff.
 
 [Street and number, town] · [telephone] · open [days and hours]`],
-    ['document', /(?:^|[^\p{L}\d])(?:[\p{L}\d]+)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:poesi[ae]|filastrocc\w*|raccont[oi]|romanz[oi]|favol[ae]|fiab[ae]|novell[ae]|canzon[ei]|sonett[oi]|haiku|dialog[oi]|copion[ei]|sceneggiatur[ae]|discors[oi]|preghier[ae]|barzellett[ae]|indovinell[oi]|letter[ae] (?:d['’]|di )amore|letter[ae] (?:a|al|alla|ai|alle|per) .{0,20}?(?:mamma|pap[aà]|madre|padre|nonn\w*|amic\w*|figli\w*|fratell\w*|sorell\w*|mogli\w*|marit\w*|fidanzat\w*|ragazz[oa]|babbo natale|befana|zi[oa]|cugin\w*|me stess\w*)|dichiarazion[ei] d['’]amore|augur[io]|stori[ae] (?:d['’]amore|di (?:paura|fantasia|fantasmi)|per bambini|brev[ei]|inventat[ae]|horror|della buonanotte)|poems?|poetry|nursery rhymes?|(?:short|bedtime|love|horror|children['’]s) stor(?:y|ies)|stor(?:y|ies) (?:about|for (?:kids|children))|novels?|fairy tales?|songs?|lyrics|screenplays?|dialogues?|speech(?:es)?|love letters?|prayers?|jokes?|poemas?|poes[ií]as?|cuentos?|novelas?|canci[oó]n(?:es)?|cartas? de amor|po[eè]mes?|(?:un|le) conte|(?:un|le) roman|chansons?|lettres? d['’]amour|Gedichte?|Märchen|Kurzgeschichten?|(?:einen|den) Roman|Lieder|Liebesbriefe?|(?:um|o) conto|contos (?:infantis|de fadas)|letra de m[uú]sica|can[cç][oõ]es|readme|changelog|quest[oa] (?:testo|risposta|conversazione|chat|messaggio|e?-?mail)|seguente testo|testo (?:seguente|(?:qui |che )?(?:sotto|segue))|(?:tua|ultima|precedente) risposta|cos[iì] com['’][eè]|parola per parola|trasforma(?:mi|lo|la|re)?|esporta(?:mi|lo|la|re)?|trascriv(?:i|ere)|this (?:text|answer|conversation|chat|message)|the (?:text below|following text)|(?:your|last|previous) (?:answer|reply)|word for word|transcribe|este texto|ce texte|cette conversation|diesen Text|wandle|umwandeln|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija)(?![\p{L}\d])/iu, `# Saving energy at home
+    ['document', /(?:^|[^\p{L}\d])(?:[\p{L}\d]+)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:poesi[ae]|filastrocc\w*|raccont[oi]|romanz[oi]|favol[ae]|fiab[ae]|novell[ae]|canzon[ei]|sonett[oi]|haiku|dialog[oi]|copion[ei]|sceneggiatur[ae]|discors[oi]|preghier[ae]|barzellett[ae]|indovinell[oi]|letter[ae] (?:d['’]|di )amore|letter[ae] (?:a|al|alla|ai|alle|per) .{0,20}?(?:mamma|pap[aà]|madre|padre|nonn\w*|amic\w*|figli\w*|fratell\w*|sorell\w*|mogli\w*|marit\w*|fidanzat\w*|ragazz[oa]|babbo natale|befana|zi[oa]|cugin\w*|me stess\w*)|dichiarazion[ei] d['’]amore|augur[io]|stori[ae] (?:d['’]amore|di (?:paura|fantasia|fantasmi)|per bambini|brev[ei]|inventat[ae]|horror|della buonanotte)|poems?|poetry|nursery rhymes?|(?:short|bedtime|love|horror|children['’]s) stor(?:y|ies)|stor(?:y|ies) (?:about|for (?:kids|children))|novels?|fairy tales?|songs?|lyrics|screenplays?|dialogues?|speech(?:es)?|love letters?|prayers?|jokes?|poemas?|poes[ií]as?|cuentos?|novelas?|canci[oó]n(?:es)?|cartas? de amor|po[eè]mes?|(?:un|le) conte|(?:un|le) roman|chansons?|lettres? d['’]amour|Gedichte?|Märchen|Kurzgeschichten?|(?:einen|den) Roman|Lieder|Liebesbriefe?|(?:um|o) conto|contos (?:infantis|de fadas)|letra de m[uú]sica|can[cç][oõ]es|readme|changelog|quest[oa] (?:testo|risposta|conversazione|chat|messaggio|e?-?mail)|seguente testo|testo (?:seguente|(?:qui |che )?(?:sotto|segue))|(?:tua|ultima|precedente) risposta|cos[iì] com['’][eè]|parola per parola|trasforma(?:mi|lo|la|re)?|esporta(?:mi|lo|la|re)?|trascriv(?:i|ere)|this (?:text|answer|conversation|chat|message)|the (?:text below|following text)|(?:your|last|previous) (?:answer|reply)|word for word|transcribe|este texto|ce texte|cette conversation|diesen Text|wandle|umwandeln|^(?:[^\p{L}\d]*(?:ok(?:ay)?|va bene|bene|perfetto|grazie|s[iì]|allora|ora|adesso|poi|ed?|anche|tutto|puoi|potresti|riesci|mi|me|l[oaie]|ne|fai|fare|fa(?:mm|rm)\w*|farne|(?:crea|genera|prepara|scrivi|metti|salva|manda|esporta|passa)\w{0,4}|d[ae]mm\w*|darm\w*|voglio|vorrei|serve|un[oa]?|il|del|file|documento|formato|in|come|di|da|per (?:favore|piacere)|subito|pdf|word|docx?|scaric\w*|quest[oa]|quello|now|please|can|could|you|make|create|give|it|that|this|an?|the|as|to|into|put|save|export|document|format|and|thanks?|yes|i|want|need|download|ahora|haz\w*|en|el|archivo|por favor|dame\w*|ponlo|quiero|maintenant|fais|moi|fichier|mets|donne|svp|jetzt|mach\w*|mir|das|es|als|eine?|datei|dokument|bitte|gib|und|davon|daraus|agora|fa[zç]a?|isso|em|o|arquivo|ficheiro)(?![\p{L}\d]))+[^\p{L}\d]*$|^[^\p{L}]*(?:(?:ok|ora|adesso|bene|perfetto|grazie|e|poi|puoi|potresti)[ ,]+)*(?:famm|farm|damm|darm|mett|crea|prepara|scriv|salva|mand|esporta|passa)\w*?l[oaie]|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija)(?![\p{L}\d])/iu, `# Saving energy at home
 
 In a European home, heating and hot water take about three quarters of the energy, so this is where saving begins. This guide shows what helps most and what to do first.
 

@@ -667,6 +667,30 @@ class Page(unittest.TestCase):
         self.assertEqual(plain, [None] * len(changes + others))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_games_by_name(self):
+        """Who asks for a game gets one that can be played at once, however it is asked for: by its name alone, without a verb, of any kind, and in both kinds of chats. Games for a table or a party, rules, stories, programs in Python and what only sounds like a game are something else."""
+        games = '''crea tetris|fammi pacman|gioco di scacchi contro il computer|crea un gioco di biliardo|crea snake|fai un tetris|fammi un campo minato|crea un sudoku|crea il gioco del 15|crea un gioco|fammi un gioco|voglio giocare a tetris|giochiamo a scacchi|fammi giocare a snake
+            puoi creare tetris?|mi fai tetris?|crea una versione di space invaders|crea un clone di flappy bird|crea forza 4|fammi tris|crea il tris|crea un gioco di bowling|crea un gioco per imparare le tabelline|crea un gioco di matematica per bambini|fammi un gioco di cucina|crea un gioco sul sistema solare
+            gioco del serpente|gioco di macchine|videogioco di calcio|un gioco con una navicella che spara|crea un gioco dove una gallina deve attraversare la strada|crea un gioco di pesca|make tetris|create a chess game|build pac-man|write a pong game|make me a game|snake game|chess game against the computer
+            crea l'impiccato|crea il gioco dell'impiccato|gioco dell'impiccato|crea 2048|mi crei un gioco?|crea un giochino per mia figlia|crea un gioco per il mio nipotino|scrivi un gioco|sviluppa un gioco di guerra|crea un gioco di natale|crea un gioco con gli animali|crea battaglia navale|play tetris|voglio un videogioco
+            crea blackjack|crea un gioco di logica|fammi un gioco dove devo prendere le monete|crea un gioco di salti|realizza un gioco a livelli|crea un gioco tipo candy crush|programma un gioco|crea un gioco di cavalli|crea un gioco di dinosauri|crea un gioco bellissimo|crea un gioco in cui un gatto salta
+            crea la dama|fammi una partita a scacchi contro il computer|crea un gioco di memoria|crea un quiz game|crea un gioco a quiz sulla storia|crea un gioco di parole crociate|gioco dove il giocatore è un gatto che salta|gioco con le macchine|crea un puzzle game|crea un gioco di Super Mario|scacchi contro il computer|tetris in html|fammi un gioco a cui giocare in due|mi puoi fare un gioco di tennis?'''
+        others = '''inventa un gioco per bambini|crea un gioco da tavolo sulle macchine|crea un gioco a squadre con una gara di salti|scrivi le regole del gioco del tris|gioco a tennis ogni domenica|crea un gioco di carte per la festa|gioco di parole|scrivi un gioco di parole su Roma|come si gioca a scacchi?
+            fammi un tris di primi|crea una dama di compagnia|mi piace giocare a tetris|chi ha inventato tetris?|vorrei imparare a giocare a scacchi|spiegami il gioco degli scacchi|scrivi un articolo sul gioco del Tetris|crea un gioco di prestigio|facciamo un gioco|fai un gioco con me|dammi un gioco da fare in macchina
+            crea una storia su un gioco|crea il nome del gioco|crea un personaggio per il mio gioco|consigliami dei giochi|crea una lista di giochi per pc|qual è il miglior gioco di scacchi?|le regole di forza 4|storia di tetris|crea snake in python|crea tetris in java|crea il gioco del serpente in python|quando è uscito pacman?
+            gioco di ruolo|crea un gioco di ruolo|crea un sudoku da stampare|crea un gioco di squadra per la palestra|crea un gioco rompighiaccio|write a review of a game|what game should I play?|giochi olimpici|il gioco del calcio è nato in Inghilterra|gioco d'azzardo: quali rischi?|fammi una ricetta|scacchi
+            crea una torta a forma di tetris|dama|scrivi una poesia sul gioco|crea un gioco per 20 persone|dimmi tutto su pacman|parlami di tetris|gioco con mio figlio ogni sera|gioco a calcio da dieci anni|il gioco degli scacchi è molto antico|ho perso una partita a scacchi|sudoku: come si risolve?|crea un corso di scacchi|crea un torneo di scacchi per la scuola|crea un volantino per il torneo di tetris|fammi un pdf sul gioco degli scacchi|crea un gioco in python|scrivi snake in pygame|crea una presentazione su tetris'''
+        games, others = ([s.strip() for line in v.split('\n') for s in line.split('|')] for v in (games, others))
+        script = """
+          engine = {settings: {context: 32768}, model: {file: 'a'}};
+          {
+          const kind = (s, code) => { const q = question(fresh(false, code), 0, s, []); return !!q.site && ['game', 'tool'].includes(q.trial); };
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => [kind(s, false), kind(s, true)])));
+          }"""
+        found = self.run_script(script, games + others, True)
+        for s, (chat, code) in zip(games, found): self.assertTrue(chat and code, s)
+        for s, (chat, code) in zip(others, found[len(games):]): self.assertFalse(chat, s)
+
     def test_sites(self):
         """Somebody who wants a site gets a page in one piece, without programs and a search beside it. Somebody who asks about sites, or wants a text for one, does not."""
         sites = '''crea un sito web curato moderno minimal e carino per una pasticceria|Crea un sito web|fammi una landing page per la mia palestra|mi fai un sito per il mio bar?|sviluppa un sito internet per un dietista
