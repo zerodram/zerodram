@@ -667,6 +667,14 @@ class Page(unittest.TestCase):
         self.assertEqual(plain, [None] * len(changes + others))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_tables_that_have_to_be_calculated(self):
+        """A table with many rows, dates or prime numbers comes from a program, the others from an example with formulas."""
+        wanted = {'crea un excel con 500 numeri casuali': 'program', 'fammi un csv con le date di tutti i lunedì del 2027': 'program', 'crea un excel con il calendario 2027': 'program', 'crea un excel con i primi 100 numeri primi': 'program', 'an excel with all days of march, please make it': 'program',
+                  'crea un excel con le spese': 'model', 'crea un excel con i turni di marzo': 'model', 'fammi un excel con il budget mensile': 'model', 'make an excel for my invoices': 'model', 'crea un pdf con il calendario delle lezioni': 'model'}
+        found = self.run_script("""engine = {settings: {context: 32768}, model: {file: 'a'}};
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => { const q = question(fresh(), 0, s, []); return q.wants && q.code ? 'program' : q.make ? 'model' : ''; })));""", list(wanted), True)
+        self.assertEqual(dict(zip(wanted, found)), wanted)
+
     def test_a_file_is_called_after_its_subject(self):
         """A table without a heading gets the subject of the request as its name, not the whole request."""
         names = {'genra un excel con le spese del mese': 'Spese del mese', "puoi farmi un excel con l'inventario del negozio?": 'Inventario del negozio', 'fammi un excel per gestire le ore di lavoro': 'Gestire le ore di lavoro', 'crea una tabella excel con i turni di marzo': 'Turni di marzo',

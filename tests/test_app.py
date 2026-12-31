@@ -517,7 +517,7 @@ call = async (path, body, ...more) => {
   return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\n\n`).join('') + 'data: [DONE]\n\n');
 };
 engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
-$('text').value = 'Make an Excel file with the costs of two months';
+$('text').value = 'Make an Excel file with the costs of two months and 200 random numbers';
 send();
 for (let quiet = 0, begin = performance.now(); quiet < 10 && performance.now() - begin < 20000; await new Promise(r => setTimeout(r, 30))) quiet = asked.length >= 3 && !live.size ? quiet + 1 : 0;
 const seen = () => [...document.querySelectorAll('.outcome > *')].map(e => [e.making, e.hidden]), cells = () => [...document.querySelectorAll('.outcome > :not([hidden]) .sheet td')].map(e => e.textContent);
