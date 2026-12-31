@@ -63,15 +63,17 @@ def named(tokens, merges, names, start=0, end=0, system='', frames=(), rules=1, 
     messages of a chat like that of Qwen. system: the message in front of a chat without one. frames, for other chats: the
     nine or ten texts that src/text.hpp describes. rules: how a text is split, 1: like Qwen, 2: like DeepSeek, 3: like Qwen 4, where
     a merge can use later tokens, and None instead of a merge is a token for one whole word, 4: like gpt-oss, also with others:
-    more pairs of strings that make a token, 5: like MiniCPM 5."""
+    more pairs of strings that make a token, 5: like MiniCPM 5. With 3, () instead of a merge is a token that no merge makes and that the
+    original never writes, as in Qwen 3.5 to 3.8: it is made of itself twice, so it never comes out of a text."""
     byte, number = characters(), {t: i for i, t in enumerate(tokens)}
     singles = len(tokens) - len(merges)
     words = [t for t, m in zip(tokens[singles:], merges) if m is None]
     need(rules in (3, 4) or not words, 'a token without a merge')
     need(0 < singles <= 256 and all(len(t) == 1 and t in byte for t in tokens[:singles]), 'single bytes must come first')
-    need(all(m is None or m[0] + m[1] == t for m, t in zip(merges, tokens[singles:])), 'merges must be numbered by rank')
+    need(rules == 3 or () not in merges, 'a token that is never written')
+    need(all(m is None or m == () or m[0] + m[1] == t for m, t in zip(merges, tokens[singles:])), 'merges must be numbered by rank')
     place = {t: i for i, t in enumerate(words)}
-    pairs = np.array([[0xFFFFFFFF, place[t]] if m is None else [number[m[0]], number[m[1]]]
+    pairs = np.array([[0xFFFFFFFF, place[t]] if m is None else [number[t]] * 2 if m == () else [number[m[0]], number[m[1]]]
                       for m, t in zip(merges, tokens[singles:])], '<u4').reshape(-1, 2)
     need(rules in (3, 4) or (pairs.max(1) < np.arange(singles, len(tokens))).all(), 'a merge uses later tokens')
     first = names[0][0]
@@ -279,26 +281,33 @@ def from_minicpm(path, config=None):
                  rules=5), new
 
 
-def from_json(path, config=None):
-    """tokenizer.json and tokenizer_config.json of the Hugging Face release."""
+def from_json(path, config=None, values=None):
+    """tokenizer.json and tokenizer_config.json of the Hugging Face release. values: more for the chat template, like reasoning_effort."""
     path = Path(path)
     data = json.loads(path.read_text())
     config = json.loads(Path(config or path.with_name('tokenizer_config.json')).read_text())
     model, steps = data['model'], (data.get('pre_tokenizer') or {}).get('pretokenizers', [])
     composed, pattern = (data.get('normalizer') or {}).get('type') == 'NFC', steps[0].get('pattern') if steps else None
     if composed or pattern == {'Regex': QWEN4}:
-        need(model['type'] == 'BPE' and len(steps) == 2 and pattern == {'Regex': QWEN if composed else QWEN4} and
+        # Qwen 2 and 3 compose and split with QWEN. Qwen 4 splits with QWEN4, where marks are letters, and has whole words. Qwen 3.5 to 3.8 compose
+        # and split with QWEN4, with the usual merges: the engine splits them like Qwen 4, which is the same for text that is composed already.
+        marks = pattern == {'Regex': QWEN4}
+        need(model['type'] == 'BPE' and len(steps) == 2 and pattern in ({'Regex': QWEN}, {'Regex': QWEN4}) and
              steps[1]['type'] == 'ByteLevel' and not steps[1]['add_prefix_space'], 'expected the pattern of Qwen 2 or 4')
         merges = [tuple(x) if isinstance(x, list) else tuple(x.split(' ')) for x in model['merges']]
         tokens = [None] * len(model['vocab'])
         for s, i in model['vocab'].items():
             tokens[i] = s
-        if not composed:  # some tokens are whole words that no merge makes
-            need(model.get('ignore_merges') and len({a + b for a, b in merges}) == len(merges), 'expected whole words first')
+        singles = sum(len(t) == 1 for t in tokens)
+        if not composed or marks and len(merges) < len(tokens) - singles:
+            # Some tokens are made by no merge. With ignore_merges they are whole words, as in Qwen 4. Without it the original never writes them:
+            # Qwen 3.8 has 201 such words.
+            words = model.get('ignore_merges')
+            need((words or composed) and len({a + b for a, b in merges}) == len(merges), 'expected whole words first')
             ranks = [model['vocab'][a + b] for a, b in merges]
             need(ranks == sorted(ranks), 'merges must be numbered by rank')
             made = dict(zip(ranks, merges))
-            merges = [made.get(i) for i in range(sum(len(t) == 1 for t in tokens), len(tokens))]
+            merges = [made.get(i, None if words else ()) for i in range(singles, len(tokens))]
         names = sorted((a['id'], a['content'], a['special']) for a in data['added_tokens'])
         number = {name: i for i, name, _ in names}
         template = config.get('chat_template') or ''
@@ -307,12 +316,12 @@ def from_json(path, config=None):
         if '<think>' in template or '<｜Assistant｜>' in template:
             known = {k: x if isinstance(x, str) else x['content'] for k, x in config.items()
                      if k.endswith('_token') and isinstance(x, (str, dict))}
-            texts, system = around(template, known)
-            return named(tokens, merges, names, system=system, frames=texts, rules=1 if composed else 3)
+            texts, system = around(template, known | (values or {}))
+            return named(tokens, merges, names, system=system, frames=texts, rules=3 if marks else 1)
         need(composed, 'only a chat with thoughts is known for Qwen 4')
         chat = re.search(r"<\|im_start\|>system\\n(You are .*?)<\|im_end\|>", template)
         need('im_start' in template, 'only the chat format of Qwen is known')
-        return named(tokens, merges, names, number['<|im_start|>'], number['<|im_end|>'], chat[1] if chat else '')
+        return named(tokens, merges, names, number['<|im_start|>'], number['<|im_end|>'], chat[1] if chat else '', rules=3 if marks else 1)
     need(model['type'] == 'BPE' and not data.get('normalizer') and [s['type'] for s in steps] == ['Digits', 'ByteLevel']
          and steps[0]['individual_digits'] and not steps[1]['add_prefix_space'],
          'expected byte-level BPE with single digits')

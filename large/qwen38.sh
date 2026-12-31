@@ -22,16 +22,36 @@ python3 -c 'import transformers.models.qwen3_5' 2> /dev/null || pip install -q -
 for k in 1 2 3 4 5 6; do hf auth whoami > /dev/null 2>&1 && break; timeout 290 hf auth login < /dev/null || true; done
 hf auth whoami > /dev/null 2>&1 || { echo "nobody has let this machine in"; exit 1; }
 
-keep() {  # files and folders of W as they are now, in KEEP. A folder loses there the states that it no longer has.
-  local f s more; for f in "$@"; do
-    s=$(mktemp -d $W/keep.XXXX); cp -rl $W/$f $s/; more=(); [ -d $s/$f ] && more=(--exclude '*.tmp' --delete 'state-*')
-    b=$(date +%s); for k in 1 2 3 4; do
-      if hf upload $KEEP $s/$f q38/$f --private "${more[@]}" > $W/keep.log 2>&1; then step "kept: $f, $(($(date +%s) - b)) s"; break; fi
-      echo "could not keep $f"; tail -3 $W/keep.log; sleep 60
-    done; rm -rf $s
+keep() {  # files and folders of W as they are now, in KEEP
+  local f s x b; for f in "$@"; do
+    s=$(mktemp -d $W/keep.XXXX); b=$(date +%s)
+    if [ -d $W/$f ]; then
+      # A folder in two steps: first all but its state, then the state alone, in one commit that also takes away the older states. A large upload
+      # is made of several commits, and the state must never be one whose files are missing.
+      mkdir -p $s/a $s/b
+      for x in $W/$f/*; do [ -e $x ] || continue; case ${x##*/} in *.tmp) ;; state*|whole.pickle) cp -rl $x $s/b/ ;; *) cp -rl $x $s/a/ ;; esac; done
+      for k in 1 2 3 4; do
+        if hf upload $KEEP $s/a q38/$f --private > $W/keep.log 2>&1 &&
+           { [ -z "$(ls $s/b)" ] || hf upload $KEEP $s/b q38/$f --private --delete 'state-*' >> $W/keep.log 2>&1; }; then
+          step "kept: $f, $(($(date +%s) - b)) s"; break
+        fi
+        echo "could not keep $f"; tail -3 $W/keep.log; sleep 60
+      done
+    else
+      cp -l $W/$f $s/
+      for k in 1 2 3 4; do
+        if hf upload $KEEP $s/$f q38/$f --private > $W/keep.log 2>&1; then step "kept: $f, $(($(date +%s) - b)) s"; break; fi
+        echo "could not keep $f"; tail -3 $W/keep.log; sleep 60
+      done
+    fi
+    rm -rf $s
   done
 }
-step "what is kept"; hf download $KEEP --include "q38/*" --local-dir $ROOT/w > /dev/null 2>&1 || echo "nothing is kept yet"; ls $W
+step "what is kept"  # only a place that does not exist means nothing; any other trouble stops here, or the work kept would be done again and lost
+if python3 -c 'import sys, huggingface_hub as h; sys.exit(0 if h.HfApi().repo_exists(sys.argv[1]) else 3)' $KEEP; then
+  rm -rf $ROOT/k; hf download $KEEP --include "q38/*" --local-dir $ROOT/k > /dev/null; [ ! -d $ROOT/k/q38 ] || cp -rl $ROOT/k/q38/. $W/
+elif [ $? = 3 ]; then echo "nothing is kept yet"; else echo "cannot see what is kept"; exit 1; fi
+ls $W
 
 step "library and test"  # the engine runs on the processors here; the tests show that compressor and engine agree on a small model
 (cd $Z && NVCC=none ./build.sh $B > $W/build.log 2>&1) || { tail -20 $W/build.log; exit 1; }

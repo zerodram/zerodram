@@ -525,14 +525,17 @@ def compare(net, X, Y, first, second, ids, kinds, own):
     whose kind begins with `public` only the tokens 256 to 510 count, as in the comparisons of GGUF files with llama.cpp."""
     sums = {}
     for r, kind in enumerate(kinds):
-        t = slice(r * net.T, (r + 1) * net.T)
-        p, q = (net.scores(net.unit(Z[t].to(dev).float()) * last, head).log_softmax(-1) for Z, (head, last) in ((X, first), (Y, second)))
         at = torch.arange(256, 511, device=dev) if kind.startswith('public') else torch.as_tensor(np.flatnonzero(own[r][1:]), device=dev)
         if not len(at):
             continue
-        after, p, q = ids[r, at + 1, None], p[at], q[at]
-        v = (p.exp() * (p - q)).sum(-1), -p.gather(1, after)[:, 0], -q.gather(1, after)[:, 0], (p.argmax(-1) == q.argmax(-1)).float()
-        sums.setdefault(kind, []).append([x.mean().item() for x in v])
+        v = torch.zeros(4, dtype=torch.float64, device=dev)
+        for a in chunks(len(at), 256):  # the scores for all tokens at 256 places at a time: for a whole text they would not fit in the memory of the card
+            k, after = r * net.T + at[a], ids[r, at[a] + 1, None]
+            p, q = (net.scores(net.unit(Z[k.to(Z.device)].to(dev).float()) * last, head).log_softmax(-1) for Z, (head, last) in ((X, first), (Y, second)))
+            v += torch.stack([(p.exp() * (p - q)).sum(-1).sum(), -p.gather(1, after).sum(), -q.gather(1, after).sum(),
+                              (p.argmax(-1) == q.argmax(-1)).float().sum()]).double()
+            del p, q
+        sums.setdefault(kind, []).append((v / len(at)).tolist())
     for name, some in ('all others', [k for k in sums if not k.startswith('public')]), ('all public', [k for k in sums if k.startswith('public')]):
         if some:
             sums[name] = [np.mean(sums[k], 0) for k in some]  # every kind counts the same
@@ -601,7 +604,7 @@ def run(source, train, test, kinds, own, o):
         f'{(bits + first.bits + second.bits) / 8e9:.3f} GB, {time.time() - start:.0f} s')
     if o.keep:
         torch.save(dict(want=X[samples:], got=Y[samples:].cpu(), resid=resid.cpu(), ids=ids[len(train):].cpu(), kinds=kinds), o.keep)
-    X, Y = X[samples:].to(dev), Y[samples:].clone()
+    X, Y, L, x, y = X[samples:].to(dev), Y[samples:].clone(), None, None, None
     head = source(HEAD).to(dev)[:, resid].to(HALF)
     compare(net, X, Y, (head, last), (second.table(HALF), again), ids[len(train):], kinds, own)
 
@@ -626,7 +629,8 @@ def join(source, o):
         for name in 'tokenizer.json', 'tokenizer_config.json', 'chat_template.jinja':
             with open(os.path.join(folder, name), 'wb') as f:
                 f.write(source.read(name))
-        text = from_json(folder, source.config)
+        # With its default effort the template puts an instruction into the system message, which the texts of a file cannot say. 'medium' adds none.
+        text = from_json(os.path.join(folder, 'tokenizer.json'), values=dict(reasoning_effort='medium'))
     kinds = m.pop('kinds')
     # Its attentions see the whole text, so their index reaches as far as the conversation. There are no experts.
     dense = dict(keys=m.pop('keys'), twins=m.pop('twins'), asks=m.pop('asks'), reach=o.positions, looks=[k == 'full_attention' for k in kinds])
