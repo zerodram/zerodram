@@ -1299,6 +1299,13 @@ int zd_ease(zd_model* m, int64_t bytes) {
     });
 }
 
+int zd_mode(zd_model* m, int kind) {
+    return guard([&] {
+        need(m && (kind == ZD_CHAT || kind == ZD_CODE), "invalid arguments");
+        if (m->store) m->store->lean(kind == ZD_CODE ? zd::Habits::CODE : zd::Habits::CHAT);
+    });
+}
+
 int zd_prefer(zd_model* m, float margin) {
     return guard([&] {
         need(m && m->h.experts, "only models with experts can prefer some");

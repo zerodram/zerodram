@@ -244,6 +244,14 @@ main.empty #hint { position: absolute; inset: auto 0 0; }
   justify-content: center; gap: 14px; text-wrap: balance; }
 #start .logo { width: 28px; height: 28px; }
 #start p { margin: 10px 0 0; }
+#start p.coding { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 12px; border: 1px solid var(--line); border-radius: 14px; color: var(--dim); font-size: 14px; text-align: left; }
+#start p.coding .i { flex: none; }
+#coder { white-space: nowrap; }
+@media (max-width: 560px) { #kind > span { display: none; } }
+#start p.coding .i, #kind .i { width: 15px; height: 15px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--dim); white-space: nowrap; }
+.entry .tag { margin-left: auto; font-size: 11px; }
+.talk > button .i { width: 14px; height: 14px; margin: 0 6px -2px 0; color: var(--dim); }
 #start .spin { --s: 54px; display: grid; margin: 0 auto 24px; }
 .say { display: grid; justify-content: center; }
 .say span { grid-area: 1 / 1; animation: say 10.5s infinite both; }
@@ -465,6 +473,8 @@ dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(1
 // ------------------------------------------------------------------------------------------------------------- language
 const WORDS = {
   en: {
+    coder: 'ZeroDRAM Code', coding: 'Made only for code: for other questions a normal chat is better', codeonly: 'Only for code',
+    codehello: 'What shall we build?', codeideas: [['Script', 'Write a Python script that renames the files of a folder with the date in front'], ['Project', 'Make a small Python project with main.py, utils.py and README.md and give it to me as a zip'], ['Test', 'Write a function that checks whether a word is a palindrome, with tests, and try it'], ['Explain', 'Explain with an example the difference between a list and a tuple in Python']],
     chats: 'Chats', new: 'New chat', find: 'Search chats', today: 'Today', week: 'Last 7 days', older: 'Older', rename: 'Rename',
     remove: 'Delete', export: 'Save as Markdown', look: 'Light or dark', wipe: 'Delete all chats', shelf: 'Texts that have been read, on the disk', shelve: 'Long texts that have been read stay on the disk, so they open at once', empty: 'Empty', side: 'Chat list', motor: 'Engine',
     temporary: 'Temporary chat: it is not kept', write: 'Write a message', send: 'Send', stop: 'Stop', broken: 'This document cannot be opened.', locked: 'A password is needed to open this file.', attach: 'Add files',
@@ -570,6 +580,8 @@ const WORDS = {
     saveas: 'Save as', savefile: 'Save the file', toend: 'Go to the end', showall: 'Show all', lesser: 'Show less', unlimit: 'Go on without a limit', chart: 'Chart', remainder: 'Others', tab: 'Sheet'
   },
   it: {
+    coder: 'ZeroDRAM Code', coding: 'Ottimizzato solo per il codice: per le altre domande è meglio una chat normale', codeonly: 'Solo codice',
+    codehello: 'Cosa costruiamo?', codeideas: [['Script', 'Scrivi uno script Python che rinomina i file di una cartella mettendo la data davanti'], ['Progetto', 'Crea un piccolo progetto Python con main.py, utils.py e README.md e dammelo in uno zip'], ['Test', 'Scrivi una funzione che controlla se una parola è palindroma, con dei test, e provala'], ['Spiega', 'Spiegami con un esempio la differenza tra una lista e una tupla in Python']],
     chats: 'Conversazioni', new: 'Nuova chat', find: 'Cerca nelle chat', today: 'Oggi', week: 'Ultimi 7 giorni', older: 'Prima', rename: 'Rinomina',
     remove: 'Elimina', export: 'Salva in Markdown', look: 'Chiaro o scuro', wipe: 'Elimina tutte le chat', shelf: 'Testi già letti, sul disco', shelve: 'I testi lunghi già letti restano sul disco, così si riaprono subito', empty: 'Svuota', side: 'Elenco delle chat', motor: 'Motore',
     temporary: 'Chat temporanea: non viene conservata', write: 'Scrivi un messaggio', send: 'Invia', stop: 'Ferma', broken: 'Non riesco ad aprire questo documento.', locked: 'Per aprire questo file serve una password.', attach: 'Aggiungi file',
@@ -1772,7 +1784,15 @@ async function call(path, body, signal, more) { // more: headers
   return r;
 }
 // Long texts that the engine has read stay in files. They go with their chat.
-const whose = x => ({user: x.id, store: settings.shelf && !x.temporary});
+const whose = x => ({user: x.id, store: settings.shelf && !x.temporary, mode: x.code ? 'code' : 'chat'});
+// ZeroDRAM Code: the engine keeps the experts that code uses in memory, and brings them while somebody writes. The answers are
+// the same as in a chat, they only come sooner.
+let leaning = '';
+const lean = x => {
+  const mode = (x.code ? 'code' : 'chat') + ' ' + engine?.model?.file;
+  if (engine?.model && mode !== leaning) (leaning = mode, call('/engine/mode', {mode: x.code ? 'code' : 'chat'}).catch(() => leaning = ''));
+};
+const CODING = 'This conversation is in ZeroDRAM Code, the part of ZeroDRAM for programming. Give complete programs that work, say in a few words how they work, and try them when you can. A question that has nothing to do with code gets a short answer, and a word that a normal chat is better for it.';
 const forget = what => call('/engine/readings', what).then(poll, () => {}); // a server for others does not allow it
 const failure = ({message, code}) => Object.assign(new Error(message), {code});
 const reason = e => e.name === 'TypeError' ? t('offline') : e.code === 'context_length_exceeded' ? t('full') : e.message; // TypeError: nobody answers
@@ -1860,7 +1880,7 @@ const write = x => {
     picture.arrayBuffer().then(bytes => frame(id, {type: picture.type, bytes}));
   }
 };
-const fresh = temporary => ({id: crypto.randomUUID?.() || String(Math.random()).slice(2), title: '', time: Date.now(), nodes: {}, count: 0, at: 0, temporary: !!temporary});
+const fresh = (temporary, code) => ({id: crypto.randomUUID?.() || String(Math.random()).slice(2), title: '', time: Date.now(), nodes: {}, count: 0, at: 0, temporary: !!temporary, ...(code && {code: true})});
 const put = (x, up, role, more) => {
   const id = ++x.count;
   x.nodes[id] = {id, up, role, text: '', ...more};
@@ -3687,7 +3707,7 @@ function surfing(box, trail, f, me) { // a small dropdown above an answer: what 
 
 const history = (x, up) => {
   const {brief, way} = rest(x, up), most = (engine?.settings?.context || Infinity) - 2048;
-  const system = [personal(), brief && `${BEFORE}\n\n<summary>\n${brief.text}\n</summary>`].filter(Boolean).join('\n\n');
+  const system = [personal(), x.code && CODING, brief && `${BEFORE}\n\n<summary>\n${brief.text}\n</summary>`].filter(Boolean).join('\n\n');
   let size = total(x, up);
   return [...(system ? [{role: 'system', content: system}] : []), ...way.map((o, i) => {
     const gone = size > most && (o.parts ? o.parts.every(p => p.best || p.earlier || p.keys) : o.found) && i < way.length - 1; // the oldest passages make room
@@ -4432,6 +4452,8 @@ function draw() {
   shown.clear();
   $('main').className = shop ? 'models' : way.length ? '' : 'empty';
   $('shop').classList.toggle('now', shop);
+  $('kind').hidden = shop || !talk.code;
+  $('coder').classList.toggle('now', !shop && !!talk.code && !path(talk).length);
   if (shop) log.replaceChildren(shelves());
   else if (!way.length) log.replaceChildren(welcome());
   else {
@@ -4478,7 +4500,9 @@ function welcome() {
     if (m?.weights > 2e10) say.push(t('lazy'), t('slow'));
     return h('div', {id: 'start', role: 'status'}, spin(), h('h1', {}, file ? t('opens', title(file)) + '…' : 'ZeroDRAM'), h('p', {class: 'say small num'}, say.map(x => h('span', {}, x))));
   }
-  const box = h('div', {id: 'start'}, h('h1', {}, logo(), WORDS[LANG].greet[hour < 5 || hour > 17 ? 2 : hour > 12 ? 1 : 0] + (settings.personal && settings.name.trim() ? ', ' + settings.name.trim() : '')), h('p', {class: 'small num', id: 'state'}));
+  const box = talk.code ? h('div', {id: 'start'}, h('h1', {}, logo(), t('codehello')), h('p', {class: 'coding'}, icon('code'), t('coding')), h('p', {class: 'small num', id: 'state'}))
+    : h('div', {id: 'start'}, h('h1', {}, logo(), WORDS[LANG].greet[hour < 5 || hour > 17 ? 2 : hour > 12 ? 1 : 0] + (settings.personal && settings.name.trim() ? ', ' + settings.name.trim() : '')), h('p', {class: 'small num', id: 'state'}));
+  inspire();
   compare(box);
   return box;
 }
@@ -4702,6 +4726,7 @@ function select(x) {
   talk = x;
   view = 'talk';
   down = true;
+  lean(x);
   if (innerWidth <= WIDE.side) layout({side: false});
   draw();
   list();
@@ -4714,7 +4739,7 @@ function list() {
     if (word && !x.title.toLowerCase().includes(word) && !Object.values(x.nodes).some(n => n.text.toLowerCase().includes(word))) continue;
     const g = x.time >= midnight ? 'today' : now - x.time < 6048e5 ? 'week' : 'older';
     if (g !== group) out.push(h('h2', {}, t(group = g)));
-    const name = h('button', {type: 'button', title: x.title, onclick: () => select(x), ondblclick: () => rename(x, name)}, x.title);
+    const name = h('button', {type: 'button', title: x.code ? `${x.title} · ${t('coder')}` : x.title, onclick: () => select(x), ondblclick: () => rename(x, name)}, ...(x.code ? [icon('code')] : []), x.title);
     out.push(h('div', {class: 'talk' + (x === talk && !shopping() ? ' now' : '')}, name, tool('edit', t('rename'), () => rename(x, name)), tool('save', t('export'), () => save(x)), tool('bin', t('remove'), () => {
       writing(x).forEach(n => live.get(n).stop.abort());
       if (pressing?.talk === x) pressing.stop.abort();
@@ -4781,6 +4806,7 @@ async function poll() {
     poll.version = e.version;
     noticed();
     if (e.model) {
+      if (talk) lean(talk); // a model that has just opened: the experts of this chat come
       const time = performance.now(), w = e.work, same = mark && w.tokens >= mark.tokens;
       if (!same || time - mark.time > 100) { // two answers at almost the same time say nothing about the speed
         if (same) {
@@ -5881,16 +5907,22 @@ if (app) {
 const flip = name => () => layout({[name]: !open[name]});
 $('side').setAttribute('aria-label', t('chats'));
 $('side').append(h('header', {}, logo(), h('b', {class: 'grow'}, 'ZeroDRAM'), tool('menu', t('side'), flip('side'))),
-  h('button', {id: 'new', type: 'button', class: 'entry', onclick: () => select(fresh())}, icon('add'), t('new')), h('button', {id: 'shop', type: 'button', class: 'entry', onclick: () => go('models')}, icon('shelf'), t('models'), h('span', {id: 'loading', class: 'num'})), h('input', {id: 'find', type: 'search', placeholder: t('find'), 'aria-label': t('find'), oninput: list}), h('div', {id: 'talks'}),
+  h('button', {id: 'new', type: 'button', class: 'entry', onclick: () => select(fresh())}, icon('add'), t('new')), h('button', {id: 'coder', type: 'button', class: 'entry', title: t('coding'), onclick: () => select(fresh(false, true))}, icon('code'), t('coder'), h('span', {class: 'tag small'}, t('codeonly'))), h('button', {id: 'shop', type: 'button', class: 'entry', onclick: () => go('models')}, icon('shelf'), t('models'), h('span', {id: 'loading', class: 'num'})), h('input', {id: 'find', type: 'search', placeholder: t('find'), 'aria-label': t('find'), oninput: list}), h('div', {id: 'talks'}),
   h('div', {id: 'release', hidden: true}), h('footer', {}, h('button', {type: 'button', id: 'me', title: t('profile'), onclick: () => centre()}), tool('sun', t('look'), () => look(true)), h('button', {type: 'button', class: 'small num', id: 'version', title: t('lookup'), onclick: renewal})));
-$('bar').append(tool('menu', t('side'), flip('side'), {id: 'sider'}), h('span', {id: 'title', class: 'grow'}), tool('ghost', t('temporary'), () => select(fresh(!talk.temporary)), {id: 'ghost'}),
+$('bar').append(tool('menu', t('side'), flip('side'), {id: 'sider'}), h('span', {id: 'title', class: 'grow'}), h('span', {id: 'kind', class: 'tag small', title: t('coding'), hidden: true}, icon('code'), h('span', {}, t('codeonly'))), tool('ghost', t('temporary'), () => select(fresh(!talk.temporary, talk.code)), {id: 'ghost'}),
   h('button', {id: 'used', type: 'button', class: 'num', title: t('motor'), onclick: flip('engine')}, icon('chip'), h('span')));
-$('ideas').append(...WORDS[LANG].ideas.map(([name, s]) => h('button', {type: 'button', title: s, onclick: () => {
-  $('text').value = s;
-  size();
-  $('text').focus();
-  buttons();
-}}, name)));
+let inspired = null;
+function inspire() { // the ideas of an empty chat, for code in ZeroDRAM Code
+  if (inspired === !!talk?.code) return;
+  inspired = !!talk?.code;
+  $('ideas').replaceChildren(...WORDS[LANG][inspired ? 'codeideas' : 'ideas'].map(([name, s]) => h('button', {type: 'button', title: s, onclick: () => {
+    $('text').value = s;
+    size();
+    $('text').focus();
+    buttons();
+  }}, name)));
+}
+inspire();
 const picker = h('input', {type: 'file', multiple: true, hidden: true, onchange: () => {
   take(picker.files);
   picker.value = '';

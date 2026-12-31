@@ -128,6 +128,11 @@ public:
     // the experts in the file, [layers][experts].
     void map(uint8_t* out) const;
 
+    // Code and chats take other experts, see Habits. When a conversation of the other kind begins, what was used before counts
+    // no more, and the readers bring those that the new kind uses most into memory when nothing else is to be read, instead of
+    // those that it needs least. The results are the same: only what is in memory changes. Without habits it does nothing.
+    void lean(int kind);
+
     // Who borrows memory: conversations, the views of temporary files, and the rows of a long pass. Everybody leaves the
     // parts of those that follow here, so the rows always get theirs.
     enum Who { TALKS, VIEWS, ROWS };
@@ -305,6 +310,7 @@ private:
     std::vector<float> rate; // how many rows of such a pass take an expert, for every row of it
     std::vector<int> usual; // all experts, those with the most uses for their size first
     size_t filled = 0;      // so many of them have been looked at. All: there is no more room
+    bool leaning = false;   // they may take the place of those that are worth less, see lean()
     int filling = 0;        // so many readers take care of them or of `wanted`: during a pass one, so another one is free for it
     mutable std::mutex lock;
     std::condition_variable work, done;

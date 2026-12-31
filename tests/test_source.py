@@ -270,6 +270,27 @@ class Source(unittest.TestCase):
                 self.assertTrue(same(m.session(99).append(ids), want))
             self.assertEqual((known(), len(uses.read_bytes())), (60, len(good)))
 
+    def test_code(self):
+        """Code and chats keep their uses apart. A change brings the experts of the other kind into memory, and the results stay."""
+        path, ids = self.models / 'c.zdram', tokens(3, 60)
+        os.link(self.folder / 'large', path)
+        known = lambda f: np.fromfile(f, '<f8', 1, offset=24)[0]
+        with zd.Model(path, 2, zd.LEARN, 1) as m:
+            want = m.session(99).append(ids)
+            m.mode(zd.CODE)
+            code = m.session(99).append(ids)
+            m.mode(zd.CODE)
+            m.mode(zd.CHAT)
+            chat = m.session(99).append(ids)
+            with self.assertRaises(zd.Error):
+                m.mode(2)
+        self.assertTrue(same(code, want) and same(chat, want))
+        self.assertEqual([round(known(self.models / f'c.zdram{x}')) for x in ('.uses', '.code.uses')], [120, 60])
+        with zd.Model(path, 2, zd.LEARN, 1) as m:  # it remembers what code took
+            m.mode(zd.CODE)
+            self.assertTrue(same(m.session(99).append(ids), want))
+        self.assertAlmostEqual(known(self.models / 'c.zdram.code.uses'), 120, delta=1)
+
     def test_local(self):
         """Without the network the best ones of the experts that are there are asked, and nothing else changes."""
         ids = tokens(5, 120)

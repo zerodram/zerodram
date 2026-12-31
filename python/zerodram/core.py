@@ -10,6 +10,7 @@ from typing import NamedTuple
 import numpy as np
 
 NEON, SCALAR, FAULT, DISK, LOCAL, LEARN = 1, 2, 4, 8, 16, 32  # flags of Model
+CHAT, CODE = 0, 1  # see Model.mode
 
 
 class Error(RuntimeError):
@@ -35,7 +36,7 @@ class Lane(C.Structure):
 # The functions of include/zerodram.h without zd_: result, then arguments.
 # p pointer, i int, l int64, f float, d double, s string, - nothing
 FUNCTIONS = dict(
-    error='s', open='psiil', open_gpu='psiilil', close='-p', skip='ipf', prefer='ipf', rough='ipf', info='ipp', tier='sp', names='ippp',
+    error='s', open='psiil', open_gpu='psiilil', close='-p', skip='ipf', prefer='ipf', rough='ipf', mode='ipi', info='ipp', tier='sp', names='ippp',
     note='sp', stats='ipp', moved='lp', helped='lp', session_open='ppi', session_close='-p', fork='pp', length='ip', size='lp',
     filed='lp', truncate='ipi', append='ippiipp', append_states='ippiippip', run='ipi', run_tree='ippi', run_states='ipppi',
     scout='pspil', keep='ippi', select='ippiiipp', scores='ippip', guess='ipplipp', export_kv='ipiip', encode='lpslipl', decode='lpplpl',
@@ -117,6 +118,12 @@ class Model:
             message = last_error()
             self.close()
             raise Error(message)
+
+    def mode(self, kind):
+        """CHAT or CODE: they take other experts, which are remembered apart with LEARN. After a change those that the new kind
+        uses most come into memory when nothing else is read. The results are the same."""
+        if self.dll.zd_mode(self.h, kind):
+            raise Error(last_error())
 
     def _opened(self, handle):
         self.h = handle

@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define ZD_VERSION "4.0.7"
+#define ZD_VERSION "4.0.8"
 
 typedef struct zd_model zd_model;
 typedef struct zd_session zd_session;
@@ -58,6 +58,12 @@ int zd_skip(zd_model*, float least);
    ones of the others take their place. The results depend on what is in memory at the moment: the same text can give others
    the next time. 0: always the best experts. This, zd_skip and zd_rough are the only options that change results. */
 int zd_prefer(zd_model*, float margin);
+
+/* Code takes other experts than chats. With ZD_LEARN the uses of each kind are remembered apart, in FILE.code.uses for code, and
+   after a change of kind the experts that it uses most come into memory when nothing else is read, instead of those that it needs
+   least. The results are the same, it is only faster. ZD_CHAT at first. Any time, also while a call works. */
+enum { ZD_CHAT = 0, ZD_CODE = 1 };
+int zd_mode(zd_model*, int kind);
 
 /* For models whose experts are packed (storage 1), with a memory limit: an expert with a smaller share in the result for a token
    is read without the last bit of its weights, a third less, if it is not in memory. Not in passes with more than eight tokens.

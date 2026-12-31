@@ -97,8 +97,7 @@ Store::~Store() {
 }
 
 void Store::plan(const int* expert, const int* rows, int count, const uint8_t* rough) {
-    if (habits)
-        for (int i = 0; i < count; i++) habits->add(expert[i], rows ? float(rows[i]) : 1.f);
+    if (habits) habits->add(expert, rows, count);
     if (!buffer.n) {
         std::lock_guard<std::mutex> g(lock);
         for (int i = 0; i < count; i++) {
@@ -421,6 +420,28 @@ bool Store::yield(Clock::time_point now, const Neighbours& others) {
 // used. They hardly get smaller, and it takes longer to unpack them than to read them again. So the buffer gives some back
 // when this happens. After a quiet time it grows again in small steps, up to the limit. Called with the lock. A pass relies on
 // fit(), so as long as there is one the buffer only grows, and what the system wants waits for its end.
+void Store::lean(int kind) {
+    if (!habits) return;
+    std::lock_guard<std::mutex> g(lock);
+    if (habits->chosen() == kind) return;
+    habits->choose(kind);
+    if (!buffer.n) return; // the system keeps what it wants
+    // As at the start, see the constructor, but with what this kind uses.
+    std::vector<float> worth(entry.size());
+    use.reset();
+    for (size_t i = 0; i < entry.size(); i++) {
+        const float r = habits->share(int(i), files[i].usual());
+        rate[i] = r;
+        worth[i] = r / float(entry[i].size);
+        use.add(int(i), FIRST * r);
+    }
+    std::stable_sort(usual.begin(), usual.end(), [&](int a, int b) { return worth[size_t(a)] > worth[size_t(b)]; });
+    next_worst.clear();
+    filled = 0;
+    leaning = true;
+    work.notify_all();
+}
+
 void Store::breathe() {
     const auto now = Store::now();
     if (now < look && (busy || now < glance)) return;
@@ -1028,9 +1049,10 @@ bool Store::next(int& id, bool& extra) {
             filled--;
             break;
         }
-        if (reserve(id, NOBODY)) return ++filling, extra = true;
+        if (reserve(id, leaning ? LATER : NOBODY)) return ++filling, extra = true;
         filled = usual.size();
     }
+    if (filled >= usual.size()) leaning = false;
     return false;
 }
 

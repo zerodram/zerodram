@@ -665,6 +665,25 @@ class Page(unittest.TestCase):
         self.assertTrue(every.endswith('\n\nNiente aglio.'))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_code(self):
+        """ZeroDRAM Code: its chats say so to the model, and to the engine, which keeps the experts of code in memory."""
+        out = self.run_script("""
+          (async () => {
+          const posted = [];
+          globalThis.fetch = async (path, o) => (posted.push([path, JSON.parse(o.body)]), new Response('{}'));
+          engine = {settings: {context: 4096}, model: {file: 'a'}};
+          const code = fresh(false, true), chat = fresh(), system = x => history(x, x.at).filter(m => m.role === 'system').map(m => m.content).join();
+          for (const x of [code, chat]) put(x, x.at, 'user', {text: 'Ciao'});
+          lean(code), lean(code), lean(chat), lean(chat), engine.model.file = 'b', lean(chat);
+          await new Promise(done => setTimeout(done, 20));
+          console.log(JSON.stringify({kinds: [code.code, 'code' in chat], modes: [whose(code).mode, whose(chat).mode], systems: [system(code), system(chat)], posted}));
+          })();""", None, True)
+        self.assertEqual((out['kinds'], out['modes']), ([True, False], ['code', 'chat']))
+        self.assertIn('ZeroDRAM Code', out['systems'][0])
+        self.assertNotIn('ZeroDRAM Code', out['systems'][1])
+        self.assertEqual(out['posted'], [['/engine/mode', dict(mode=m)] for m in ('code', 'chat', 'chat')])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_a_page_that_grows(self):
         """A page is shown while it is written: its frame gets every part of it once, cut where a line ends, and in the end all of it."""
         head = '<!DOCTYPE html>\n<html lang="it">\n<head>\n<title>Bar &amp; Co</title>\n<style>\n:root { --a: #c98a6b; --b: #e7b3a1; }\nh1 {\n  color: var(--a);\n}\n</style>\n</head>\n'

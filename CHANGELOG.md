@@ -3,6 +3,14 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.0.8
+
+* **ZeroDRAM Code**, below *New chat*: a place only for programming, marked *Only for code* everywhere. The engine keeps the experts
+  that code uses on your computer in memory, and brings them while you write the question, in place of those that only chats use. It
+  learns them in a file of their own next to the model. The model still takes every expert it wants, so what is in memory does not change
+  the answers (at *precise*): they only come sooner when memory is short. For other questions a normal chat is better.
+* `mode: "code"` in a request, and `POST /engine/mode`, do the same for other programs. `zd_mode()` in the library.
+
 ## 4.0.7
 
 * **No more programs without an end.** When a program of the model failed, for example a calculator that waits for `input()`, the model wrote it again and again, up to eight times. Now it stops at the second time that the same

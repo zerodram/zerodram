@@ -202,6 +202,11 @@ can reach the server (`--host`), it opens none.
   not good at that. The file that you save or copy has all of it inside and needs nothing else. Games and tools get a style by the model.
 * **Preview.** Such a page, other HTML and pictures in SVG run in a frame without a network, without the conversations and without access to the rest of the page. If a page wants pictures or fonts from the internet, drawings
   in its colours and fonts of your computer stand in for them. A line below names where they would come from, and loads them if you click on it. [Files](#documents) have a preview, too.
+* **ZeroDRAM Code.** Below *New chat* in the list is a place only for programming. Its chats are marked *Only for code*, the model is told
+  that the chat is about code, and the engine keeps the experts in memory that code uses on this computer. They have a file of their own
+  next to the model (`.code.uses`), and when you open such a chat they come into memory while you write, in place of the experts that only
+  chats use. The model still takes every expert that it wants, so with the slider at *precise* what is in memory never changes an answer:
+  it only changes how much has to be read from the disk. For other questions a normal chat is better. Models without experts are the same in both.
 * **Several answers at once.** ×2 to ×4 answers to the same question share every pass over the weights and the memory of the question, so
   they take much less time than one after another. The arrows below an answer show them.
 * **Branches.** Another answer or an edited question starts a new branch, and the old one stays. The engine keeps what both have in common.
@@ -368,6 +373,7 @@ To remove ZeroDRAM, delete these. A Mac keeps some small files for every app bes
 | `stream_options.include_usage` | the last piece has `usage`, and `zerodram` with the time to the first token and in total, passes, experts used and read, and bytes read. `round: true`: the answer kept repeating itself and was ended for that, with `finish_reason` `length` |
 | `user` | only requests with the same value use each other's cache |
 | `store` | `false`: what is read for this request does not stay on the disk |
+| `mode` | `code` for a conversation about code, `chat` for the others: the engine remembers the experts of each apart and keeps those of the last one in memory, see `POST /engine/mode`. Without it nothing changes |
 
 And there is the engine itself:
 
@@ -391,6 +397,7 @@ And there is the engine itself:
 | `POST /engine/readings` | deletes the readings of a chat and what was recognised in its files, `{"user": "…"}`, or all, `{"all": true}` |
 | `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it, and with `"known": true` how many of these it has read already |
 | `GET /engine/experts` | one byte for each expert, layer by layer. The highest bit: in memory. The others: how many passes used it, modulo 128 |
+| `POST /engine/mode` | `{"mode": "code"}` or `{"mode": "chat"}`: a conversation of this kind begins, so the experts that it uses most come into memory while nothing else is read. The answers stay the same |
 
 A change ends the answers that are being written, because the model is opened again. If that fails, for example with a damaged file, the
 model from before comes back and the reply says why.

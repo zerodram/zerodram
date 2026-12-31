@@ -723,9 +723,9 @@ private:
 #endif
         const bool tokens = at == "/engine/tokens", see = at == "/see";
         if (at == "/" || view || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/engine/hasten" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" || at == "/update" ||
-            (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see) && !post))
+            (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see || at == "/engine/mode") && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
-        if (!chat && !text && !tokens && !see && at != "/health" && at != "/v1/models" && at != "/engine/experts")
+        if (!chat && !text && !tokens && !see && at != "/health" && at != "/v1/models" && at != "/engine/experts" && at != "/engine/mode")
             throw Refusal{404, "unknown address"};
         const Json j = post && !see ? body(r) : Json();
         const std::shared_ptr<Host> h = house.get();
@@ -739,6 +739,12 @@ private:
             std::string o(size_t(m.h.layers * (m.h.experts + m.shared)), '\0');
             if (h->model->store) h->model->store->map(reinterpret_cast<uint8_t*>(o.data()));
             return line.reply(200, "application/octet-stream", o, keep);
+        }
+        if (at == "/engine/mode") { // a conversation about code begins, or another one: its experts can come while somebody writes
+            const int k = kind(j);
+            if (k < 0) throw Refusal{400, "mode must be chat or code"};
+            if (zd_mode(h->model.get(), k)) throw Refusal{400, zd_error()};
+            return json("{}");
         }
         if (tokens) return json(count(*h, j));
         if (see) {
@@ -820,6 +826,14 @@ private:
                 }
         }
         return talk;
+    }
+
+    // "mode": "code" for a conversation about code and "chat" for the others, see zd_mode. -1: it is not said.
+    static int kind(const Json& j) {
+        const Json* v = j.get("mode");
+        if (!v) return -1;
+        if (v->type != Json::TEXT || (v->text != "code" && v->text != "chat")) throw Refusal{400, "mode must be chat or code"};
+        return v->text == "code" ? ZD_CODE : ZD_CHAT;
     }
 
     static bool thinks(const Json& j) {
@@ -1197,6 +1211,7 @@ private:
         int64_t before[12], after[12];
         zd_stats(m, before);
         const int64_t moved = zd_moved(m);
+        if (const int k = kind(j); k >= 0) zd_mode(m, k); // see /engine/mode
         const auto a = scheduler.ask(std::move(prompt), o, user && user->type == Json::TEXT ? user->text : "");
 
         const std::string id = (chat ? "chatcmpl-" : "cmpl-") + identity();

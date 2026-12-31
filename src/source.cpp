@@ -462,7 +462,7 @@ void Source::study() {
     item.resize(size_t(count));
     std::vector<int> place(item.size());
     std::vector<float> worth(item.size());
-    const Habits habits(path, bytes, item.size());
+    const Habits habits(path, bytes, item.size(), true);
     const float usual = Habits::USUAL + std::min(habits.known(), MOST);
     for (size_t i = 0; i < item.size(); i++) {
         Item& x = item[i];
