@@ -1070,12 +1070,14 @@ for (const [name, , , text] of SAMPLES.sheet) {
 }
 const files = {};
 for (const [kind, ends] of [['paper', 'docx'], ['sheet', 'xlsx'], ['deck', 'pptx']]) for (const [name, , , text] of SAMPLES[kind]) files[kind + ' ' + name] = (await produce(ends, text)).size;
+for (const [lang, all] of Object.entries(NATIVE)) for (const [name, text] of Object.entries(all)) files[lang + ' ' + name] = SAMPLES.paper.some(([n]) => n === name) ? (await produce('docx', text)).size : 0;
 return JSON.stringify([out, files]);""")
         for name, sheets in got[0].items():
             with self.subTest(name):
                 self.assertGreater(min(map(len, sheets)), 1)
                 self.assertEqual([c for rows in sheets for r in rows for c in r if re.search(r'^#|^=|NaN|undefined|Infinity|^null$', c)], [])
         self.assertEqual([k for k, size in got[1].items() if size < 2000], [])
+        self.assertGreater(len([k for k in got[1] if k.startswith('it ')]), 20)
 
     @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
     def test_python_from_blocks_above(self):

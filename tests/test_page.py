@@ -1483,6 +1483,17 @@ class Page(unittest.TestCase):
         self.assertEqual(dict(zip(runs, asking)), {k: 3 if v == 1 else v for k, v in runs.items()})  # nobody can type for a program that the model starts
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_a_paper_and_nothing_else(self):
+        head = '| | |\n|---|---|\n| **[Name]**<br>[town] | **[Shop]**<br>[town] |'
+        letter = f'{head}\n\n[Town], 1 January 2027\n\n**Subject: resignation**\n\nDear [name],\n\nI leave on 15 February.\n\nYours sincerely,\n<br>\n[Name]'
+        cases = [(f'The names go into the gaps.\n\n~~~markdown\n{letter}\n~~~\n\nFill in the fields in square brackets.', letter), (f'~~~md\n{letter}\n~~~', letter), (f'```markdown\n{letter}\n```', letter),
+                 (f'Every morning at seven you open the shop, and now it is time to say goodbye.\n\n{letter}', letter), (f'**Registered letter**\n\n{letter}', f'**Registered letter**\n\n{letter}'), (f'Milan, 1 January 2027.\n\n{letter}', f'Milan, 1 January 2027.\n\n{letter}')]
+        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => manuscript(s))));", [s for s, _ in cases], True), [right for _, right in cases])
+        # while it grows, and the words around it
+        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => [unfenced(s, 'docx'), rimmed(s, 'docx')])));", ['Here:\n\n~~~markdown\n# A', 'Here:\n\n~~~markdown\n# A\n~~~\n\nBye.', '~~~markdown\n# A\n~~'], True),
+                         [['# A', ['Here:', '']], ['# A', ['Here:', 'Bye.']], ['# A', ['', '']]])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_examples(self):
         """A program, a tool, a document, a table or slides begin with a tried example of the same kind. Every one of them is right itself."""
         asked = {'crea un pdf con la fattura per un sito web': 'invoice', 'fammi un curriculum in pdf': 'cv', 'scrivi una lettera di dimissioni in word': 'resignation', 'crea un pdf con un contratto di affitto': 'contract', 'scrivi una lettera di dimissioni': 'resignation',
@@ -1494,13 +1505,25 @@ class Page(unittest.TestCase):
           engine = {settings: {context: 32768}, model: {file: 'a'}};
           {
           const asked = JSON.parse(require('fs').readFileSync(0)), whole = 'x '.repeat(3e4);
-          const which = text => { const x = fresh(), q = question(x, x.at, text, []); return Object.values(SAMPLES).flat().find(([, , , s]) => (q.order || '').includes(s))?.[0] || ''; };
+          const which = text => { const x = fresh(), q = question(x, x.at, text, []); return Object.values(SAMPLES).flat().find(([k, , , s]) => (q.order || '').includes(s) || NATIVE.it[k] && (q.order || '').includes(NATIVE.it[k]))?.[0] || ''; };
           const began = performance.now();
           for (const kind in SAMPLES) sampled(kind, 'crea un programma ' + whole);
           const took = performance.now() - began;
           console.log(JSON.stringify([asked.map(which), Object.fromEntries(Object.entries(SAMPLES).map(([k, all]) => [k, all.map(([name, words, not, text]) => [name, text])])), took]));
           }""", list(asked), True)
         self.assertEqual(dict(zip(asked, found)), asked)
+        # A paper in Italian begins with an Italian one. Where there is none, every word is to be translated
+        which = {'mi fai una fattura per tre ore di lavoro?': (True, False), 'write me an invoice in Italian': (True, False), 'fammi una fattura in italiano': (True, False), 'fammi una fattura in inglese': (False, False), 'make an invoice for three hours of work': (False, False),
+                 'erstelle eine Rechnung für drei Stunden Arbeit': (False, True), 'fammi una fattura in olandese': (False, True), 'crea un excel con una fattura': (False, True)}
+        orders = self.run_script("""engine = {settings: {context: 32768}, model: {file: 'a'}};
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(text => { const x = fresh(); return question(x, x.at, text, []).order || ''; })));""", list(which), True)
+        self.assertEqual({q: ('# Fattura n. [numero]' in o, 'Not a word of it stays in English' in o) for q, o in zip(which, orders)}, which)
+        # The day of the week of a date that is named: the last one and the next one, where the year stays open
+        named = self.run_script("""Date = class extends Date { constructor(...a) { a.length ? super(...a) : super(2027, 0, 1, 15, 30); } };
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => weekdays(s).split(': a day')[0].trim())));""",
+          ['festa del 20 giugno', 'il pacco ordinato il 3 dicembre', 'chiuso dal 3 al 5 agosto 2027', 'on June 20th, 2027', 'am 3. März', 'il 1° gennaio', 'a letter of 4 July 1776', 'il 31 febbraio', '3,5 marzo', 'marzo', ''], True)
+        self.assertEqual(named, ['June 20, 2026 was a Saturday, June 20, 2027 is a Sunday', 'December 3, 2026 was a Thursday, December 3, 2027 is a Friday', 'August 3, 2027 is a Tuesday, August 5, 2027 is a Thursday', 'June 20, 2027 is a Sunday', 'March 3, 2027 is a Wednesday',
+                                 'January 1, 2027 is a Friday', '', '', '', '', ''])
         self.assertLess(long, 3000)  # milliseconds, also on a busy computer
         self.assertEqual([len(samples[k]) > n for k, n in (('python', 20), ('tool', 15), ('paper', 25), ('sheet', 15), ('deck', 5))], [True] * 5)
         for kind, all in samples.items():

@@ -3821,8 +3821,8 @@ const parcel = (name, content) => h('button', {type: 'button', class: 'file made
 // What belongs into the file: nothing of the programs, and no words around it.
 const manuscript = s => {
   s = unrun(s).trim();
-  s = /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n([\s\S]*?)\n``` *(?:\n+[^\n]{0,300})?$/.exec(s)?.[1] || s;
-  const at = s.search(/^# /m), own = at > 0 && at < 400 && !/^#|\||```|\S *\n *\S/m.test(s.slice(0, at)) ? s.slice(at) : s;
+  s = /^(?:[^\n]{0,300}\n+)?(```|~~~)(?:markdown|md) *\n([\s\S]*?)\n\1 *(?:\n+[^\n]{0,300})?$/.exec(s)?.[2] || s;
+  const at = s.search(/^(?:# |\|[ |]*\|\n\|[-:| ]*\|\n\| *\*\*)/m), led = s.slice(0, at), own = at > 0 && at < 400 && !/^#|\||```|\S *\n *\S/m.test(led) && (s[at] === '#' || /(?:\S+\s+){7}[^\n]*[.:!…]\s*$/.test(led)) ? s.slice(at) : s; // a letter begins with who writes to whom, and not with a sentence
   let bare = own.replace(OPENING, '').replace(CLOSING, (m, dot, at, all) => itsown(all.slice(0, at), m) ? m : dot || ''), gaps = o => o.search(GAP) >= 0;
   bare = bare.replace(/^([^\n]{1,300})\n+(?:-{3,} *\n+)?/, (m, l, at, all) => BLANKS.test(l) && gaps(all.slice(m.length)) ? '' : m).replace(/\n+(?:-{3,} *\n+)?([^\n]{1,300})$/, (m, l, at, all) => BLANKS.test(l) && gaps(all.slice(0, at)) ? '' : m);
   bare = bare.replace(/\n+(?:-{3,} *\n+)?([^\n]{1,300})$/, (m, l, at, all) => LEAVES.test(l) && !FRIENDLY.test(all.slice(0, at).replace(GAP, ' ')) ? '' : m);
@@ -3858,12 +3858,12 @@ const DOUBTS = /[ \t]*\[(?:\?|sources?|fonti?|quellen?|fuentes?|citation needed)
 const unmarked = (s, kind) => kind === 'pptx' ? s.replace(DOUBTS, '') : s;
 const doubtful = s => s.split('\n').filter(x => x.search(DOUBTS) >= 0).map(x => x.replace(DOUBTS, '').replace(/^\s*(?:#+|[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
 const rimmed = (s, kind) => { // what stands before and behind such a block
-  const begins = kind && /^(?:([^\n]{0,300})\n+)?```(?:markdown|md) *\n/.exec(s);
-  return [begins?.[1] || '', begins && /\n``` *\n+([^\n]{1,300})$/.exec(s.slice(begins[0].length))?.[1] || ''];
+  const begins = kind && /^(?:([^\n]{0,300})\n+)?(?:```|~~~)(?:markdown|md) *\n/.exec(s);
+  return [begins?.[1] || '', begins && /\n(?:```|~~~) *\n+([^\n]{1,300})$/.exec(s.slice(begins[0].length))?.[1] || ''];
 };
 const unfenced = (s, kind) => { // some models write a whole file as a block of code. Then it is shown as what it is, also while it grows
-  const begins = kind && /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n/.exec(s);
-  return begins ? s.slice(begins[0].length).replace(/\n`{1,3} *(?:\n+[^\n]{0,300})?$/, '') : s;
+  const begins = kind && /^(?:[^\n]{0,300}\n+)?(?:```|~~~)(?:markdown|md) *\n/.exec(s);
+  return begins ? s.slice(begins[0].length).replace(/\n(?:`{1,3}|~{1,3}) *(?:\n+[^\n]{0,300})?$/, '') : s;
 };
 // "Create an excel with the expenses of the month" -> "Expenses of the month"
 const BIDS = /^\W*(?:(?:ciao|hey|ehi|ok|allora|per favore|please|puoi|potresti|riesci a|vorrei|voglio|mi serv(?:e|irebbe)|ho bisogno di|can you|could you|i (?:want|need)|i['’]d like)[\s,]+)*(?:(?:mi\s+)?(?:cre[aio]\p{L}*|f(?:ai|are|am+i|ate|acci|arm\p{L}*)|gener\p{L}*|prepar\p{L}*|scriv\p{L}*|realizz\p{L}*|produ[cr]\p{L}*|dam+i|make|create|write|generate|prepare|build|give me)\s+)?(?:(?:mi|me|un[ao]?|il|lo|la|dei|delle|an?|the|some|nuov[oa]|new|bel|bella|semplice|simple)\s+)*(?:(?:file|documento|document|foglio|tabella|table|sheet|spreadsheet|presentazione|presentation|slides?)\s+(?:di\s+|in\s+)?)*(?:(?:excel|xlsx?|word|docx?|pdf|csv|power ?point|pptx?|calcolo|testo|text|file|sheet|document|table)\s+)*(?:con|di|del(?:l[oa])?|dei|degli|delle|per|su(?:l(?:l[oaei])?|i|gli)?|with|of|for|about|on)\s+(?:(?:il|lo|la|i|gli|le|un[ao]?|the|an?|my|mi[oea]|miei)\s+|l['’]\s*)*/iu;
@@ -11376,6 +11376,579 @@ Where it comes from and what it does to us
 - We have only just begun to explore it
 
 Thank you. What would you like to know?`]]};
+// Papers with a form of their own, as people write them there. From an example in English a model takes over "Invoice no." and "Taxable amount", too.
+const NATIVE = {it: {
+  letter: `| | |
+|---|---|
+| **[Nome e cognome]**<br>[via e numero civico]<br>[CAP e città]<br>[telefono o email] | **[Azienda, ufficio o persona]**<br>[reparto o referente]<br>[via e numero civico]<br>[CAP e città] |
+
+[Città], [data]
+
+**Oggetto: [la questione in poche parole]**
+
+Spettabile [azienda o ufficio],
+
+vi scrivo a proposito di [la questione, con il numero della pratica, del contratto o della fattura].
+
+[Che cosa è successo, in ordine di tempo: chi, che cosa, quando.]
+
+Vi chiedo quindi di [che cosa va fatto] entro il [data].
+
+Per qualsiasi domanda potete contattarmi al [telefono o email]. Vi ringrazio per l'attenzione.
+
+Distinti saluti,
+<br>
+[Nome e cognome]
+
+**Allegati:** [documenti]`,
+  resignation: `| | |
+|---|---|
+| **[Nome e cognome]**<br>[via e numero civico]<br>[CAP e città]<br>[telefono o email] | **[Azienda]**<br>[responsabile o ufficio del personale]<br>[via e numero civico]<br>[CAP e città] |
+
+[Città], [data]
+
+**Oggetto: dimissioni volontarie**
+
+Gentile [nome],
+
+con la presente comunico le mie dimissioni dal ruolo di [mansione], che ricopro dal [data di assunzione] con contratto a tempo [indeterminato o determinato].
+
+Rispetterò il periodo di preavviso di [numero] giorni: il mio ultimo giorno di lavoro sarà il [data]. Le dimissioni sono state trasmesse anche per via telematica, sul portale del Ministero del Lavoro, il [data].
+
+Fino ad allora porterò a termine i lavori in corso e passerò le consegne a chi mi indicherete. Vi chiedo di confermare di aver ricevuto questa lettera e di farmi avere l'ultima busta paga e i documenti dovuti alla fine del rapporto di lavoro.
+
+Vi ringrazio per il tempo in cui abbiamo lavorato insieme.
+
+Distinti saluti,
+<br>
+[Nome e cognome]
+
+---
+
+| | |
+|---|---|
+| **Per l'azienda, ricevuta il**<br>[data] | **Firma**<br>........................................ |`,
+  complaint: `| | |
+|---|---|
+| **[Nome e cognome]**<br>[via e numero civico]<br>[CAP e città]<br>[telefono o email] | **[Azienda]**<br>Servizio clienti<br>[via e numero civico]<br>[CAP e città] |
+
+[Città], [data]
+
+**Oggetto: reclamo per [prodotto o servizio], [numero dell'ordine, del contratto o della fattura]**
+
+Spettabile [azienda],
+
+il [data] ho acquistato da voi [prodotto o servizio] al prezzo di [importo] €. Non corrisponde a quanto pattuito:
+
+- [primo difetto o problema, e da quando]
+- [secondo difetto o problema]
+
+Ho segnalato il problema il [data] [per telefono, per email o in negozio]. La risposta è stata: [risposta, oppure nessuna].
+
+Vi chiedo quindi di [ripararlo gratuitamente, sostituirlo o rimborsarmi il prezzo] entro [numero] giorni dal ricevimento di questa lettera. In caso contrario farò valere i miei diritti nei modi previsti dalla legge.
+
+Vi prego di rispondere per iscritto all'indirizzo indicato sopra.
+
+Distinti saluti,
+<br>
+[Nome e cognome]
+
+**Allegati:** copia di [scontrino, fattura o contratto], foto di [difetto]`,
+  cancellation: `| | |
+|---|---|
+| **[Nome e cognome]**<br>[via e numero civico]<br>[CAP e città]<br>[telefono o email] | **[Azienda]**<br>Servizio clienti<br>[via e numero civico]<br>[CAP e città] |
+
+*[Con raccomandata con ricevuta di ritorno, oppure via PEC]*
+
+[Città], [data]
+
+**Oggetto: disdetta del contratto n. [numero]**
+
+Spettabile [azienda],
+
+con la presente disdico il seguente contratto a partire dal [data] o, se non fosse possibile, dalla prima data utile:
+
+**Contratto:** [telefono, luce, assicurazione, palestra o altro]
+**Codice cliente:** [numero]
+**Intestatario:** [nome e cognome], codice fiscale [codice fiscale]
+**Indirizzo del servizio:** [via e numero civico, città]
+
+Vi chiedo di:
+
+1. confermarmi per iscritto che avete ricevuto questa lettera e in quale giorno finisce il contratto;
+2. inviarmi la fattura finale e restituirmi [deposito cauzionale o importo pagato in anticipo];
+3. indicarmi come restituire [apparecchio o chiavi].
+
+Dopo la fattura finale non siete più autorizzati ad addebitare importi sul mio conto.
+
+Distinti saluti,
+<br>
+[Nome e cognome]
+
+**Allegati:** copia del mio documento d'identità`,
+  self_declaration: `# Dichiarazione sostitutiva di certificazione
+
+*Ai sensi degli articoli 46 e 47 del D.P.R. 28 dicembre 2000, n. 445*
+
+Il/La sottoscritto/a **[nome e cognome]**, nato/a a [luogo] il [data di nascita], residente a [città], [via e numero civico], codice fiscale [codice fiscale],
+
+consapevole che le dichiarazioni false sono punite ai sensi dell'articolo 76 del D.P.R. 445/2000 e che i benefici ottenuti con esse si perdono ai sensi dell'articolo 75,
+
+**dichiara sotto la propria responsabilità**
+
+- di essere residente a [città], [via e numero civico], dal [data];
+- [che cos'altro va dichiarato: stato di famiglia, titolo di studio, occupazione, reddito].
+
+Dichiara di essere stato/a informato/a, ai sensi dell'articolo 13 del Regolamento (UE) 2016/679, che i dati personali sono trattati solo per il procedimento per il quale viene resa questa dichiarazione.
+
+[Città], [data]
+
+Firma: ........................................
+
+**Allegati:** copia del documento d'identità`,
+  authorisation: `# Delega
+
+Il/La sottoscritto/a **[nome e cognome]**, nato/a a [luogo] il [data di nascita], residente a [città], [via e numero civico], codice fiscale [codice fiscale], documento d'identità [tipo e numero],
+
+**delega**
+
+**[nome e cognome della persona delegata]**, nato/a a [luogo] il [data di nascita], residente a [città], [via e numero civico], documento d'identità [tipo e numero],
+
+a recarsi in sua vece presso [ufficio, banca, scuola o negozio] e a [che cosa va fatto: ritirare un documento, consegnare una domanda, ritirare un pacco].
+
+La presente delega è valida [solo per questa occasione, oppure fino a quale data].
+
+[Città], [data]
+
+| | |
+|---|---|
+| **Chi delega**<br><br>Firma: ........................................ | **La persona delegata**<br><br>Firma: ........................................ |
+
+**Allegati:** copia dei documenti d'identità di entrambi`,
+  cv: `# [Nome e cognome]
+
+**[Professione]**
+[Città] · [telefono] · [email] · nato/a il [data di nascita]
+
+## Profilo
+
+[Professione] con [numero] anni di esperienza in [settore]. [Che cosa sai fare meglio, in una frase.] [Che cosa cerchi.]
+
+## Esperienze di lavoro
+
+### [Ruolo], [azienda], [città]
+
+*[Mese e anno] – oggi*
+
+- [Compito principale, con un numero: clienti al giorno, persone nel gruppo]
+- [Secondo compito]
+- [Un risultato: che cosa è migliorato]
+
+### [Ruolo precedente], [azienda], [città]
+
+*[Mese e anno] – [mese e anno]*
+
+- [Compito principale]
+- [Secondo compito]
+
+## Istruzione e formazione
+
+- **[Anno]:** [titolo di studio], [scuola, città]
+- **[Anno]:** [corso o attestato], [scuola, città]
+
+## Competenze
+
+- **Lingue:** [prima lingua] (madrelingua), [seconda lingua] ([da A1 a C2])
+- **Nel lavoro:** [che cosa serve per questo lavoro]
+- **Informatica:** [programmi]
+- **Patente:** [categoria]
+
+Autorizzo il trattamento dei miei dati personali ai fini della selezione del personale, ai sensi del Regolamento (UE) 2016/679.`,
+  cover_letter: `| | |
+|---|---|
+| **[Nome e cognome]**<br>[via e numero civico]<br>[CAP e città]<br>[telefono]<br>[email] | **[Azienda]**<br>[nome della persona, oppure ufficio del personale]<br>[via e numero civico]<br>[CAP e città] |
+
+[Città], [data]
+
+**Oggetto: candidatura per la posizione di [ruolo]**
+
+Gentile [nome, oppure Ufficio del personale],
+
+mi candido per la posizione di [ruolo] che avete pubblicato [dove hai visto l'annuncio].
+
+Da [numero] anni lavoro come [professione] presso [azienda], dove [compito principale]. [Un risultato, con un numero.] Vorrei portare questa esperienza nella vostra azienda.
+
+Di [azienda] mi attira [qualcosa che questa azienda fa o in cui crede]. Per questa posizione porto anche [competenza richiesta nell'annuncio] e [seconda competenza].
+
+Potrei iniziare dal [data] e sarei felice di conoscervi in un colloquio. Allego il mio curriculum.
+
+Cordiali saluti,
+<br>
+[Nome e cognome]
+
+**Allegati:** curriculum vitae`,
+  invoice: `# Fattura n. [numero]
+
+| | |
+|---|---|
+| **[Nome o azienda]**<br>[via e numero civico]<br>[CAP e città]<br>P. IVA [numero] | **Cliente**<br>[nome o azienda]<br>[via e numero civico]<br>[CAP e città]<br>P. IVA o codice fiscale [numero] |
+
+**Data:** [data]
+**Data della consegna o della prestazione:** [data]
+**Da pagare entro il:** [data]
+
+| Descrizione | Quantità | Prezzo | Importo |
+|---|---:|---:|---:|
+| [primo servizio o prodotto] | [numero] | [prezzo] € | [quantità × prezzo] € |
+| [secondo servizio o prodotto] | [numero] | [prezzo] € | [quantità × prezzo] € |
+| Imponibile | | | [somma degli importi] € |
+| IVA 22% | | | [22% di questa somma] € |
+| **Totale** | | | **[somma + IVA] €** |
+
+**Pagamento:** bonifico a [intestatario del conto], IBAN [IBAN]
+**Causale:** fattura n. [numero]
+
+Grazie per la fiducia.`,
+  quotation: `# Preventivo n. [numero]
+
+| | |
+|---|---|
+| **[Nome o azienda]**<br>[via e numero civico]<br>[CAP e città]<br>[telefono o email]<br>P. IVA [numero] | **Cliente**<br>[nome o azienda]<br>[via e numero civico]<br>[CAP e città]<br>[telefono o email] |
+
+**Data:** [data]
+**Valido fino al:** [data]
+
+Grazie per la richiesta. Per [il lavoro in poche parole] vi proponiamo:
+
+| Descrizione | Quantità | Prezzo | Importo |
+|---|---:|---:|---:|
+| [lavoro, in ore] | [numero] | [prezzo] € | [quantità × prezzo] € |
+| [materiale] | [numero] | [prezzo] € | [quantità × prezzo] € |
+| [trasporto] | 1 | [prezzo] € | [prezzo] € |
+| Imponibile | | | [somma degli importi] € |
+| IVA 22% | | | [22% di questa somma] € |
+| **Totale** | | | **[somma + IVA] €** |
+
+## Condizioni
+
+- **Compreso:** [che cosa comprende il prezzo]
+- **Non compreso:** [che cosa si paga a parte]
+- **Tempi:** [numero] giorni lavorativi dal [data]
+- **Pagamento:** [percentuale]% all'ordine, il resto a lavoro finito
+
+## Accettazione
+
+Accetto questo preventivo.
+
+| | |
+|---|---|
+| Luogo e data: ........................................ | Firma: ........................................ |`,
+  receipt: `# Ricevuta n. [numero]
+
+Il/La sottoscritto/a **[nome e cognome]**, residente a [città], [via e numero civico], codice fiscale [codice fiscale], dichiara di aver ricevuto
+
+**da:** [nome e cognome di chi ha pagato], codice fiscale [codice fiscale]
+**la somma di:** [importo] € ([importo in lettere])
+**per:** [motivo: affitto di un mese, vendita di un oggetto, acconto per un lavoro]
+**con:** [contanti, bonifico o carta] il [data]
+
+Questa somma è [tutto l'importo dovuto, oppure una parte: quanto resta da pagare].
+
+[Città], [data]
+
+Firma: ........................................
+
+*[Marca da bollo da 2 €, se l'importo supera 77,47 € e non c'è l'IVA]*`,
+  contract: `# Contratto di compravendita tra privati
+
+| | |
+|---|---|
+| **Il venditore**<br>[nome e cognome]<br>nato/a a [luogo] il [data di nascita]<br>residente a [città], [via e numero civico]<br>codice fiscale [codice fiscale] | **L'acquirente**<br>[nome e cognome]<br>nato/a a [luogo] il [data di nascita]<br>residente a [città], [via e numero civico]<br>codice fiscale [codice fiscale] |
+
+Le due parti concordano quanto segue.
+
+## 1. Oggetto
+
+Il venditore vende all'acquirente [la cosa, con marca, modello, anno e numero di serie].
+
+## 2. Prezzo
+
+Il prezzo è di [importo] € ([importo in lettere]). L'acquirente lo paga il [data] [in contanti o con bonifico].
+
+## 3. Consegna
+
+Il venditore consegna la cosa il [data] a [luogo], insieme a [documenti, chiavi o accessori].
+
+## 4. Stato della cosa
+
+L'acquirente ha visto la cosa e la accetta così com'è. Il venditore dichiara che è di sua proprietà, che nessun altro vi ha diritti e che i difetti noti sono tutti questi: [difetti, oppure nessuno].
+
+## 5. Disposizioni finali
+
+Le modifiche a questo contratto valgono solo se fatte per iscritto. Per tutto ciò che qui non è previsto si applica la legge [italiana]. Il contratto è redatto in due copie, una per ciascuna parte.
+
+[Città], [data]
+
+| | |
+|---|---|
+| **Il venditore**<br><br>Firma: ........................................ | **L'acquirente**<br><br>Firma: ........................................ |`,
+  certificate: `# Attestato di partecipazione
+
+[Organizzazione] certifica che
+
+## [Nome e cognome]
+
+nato/a a [luogo] il [data di nascita], ha frequentato il corso
+
+## [Titolo del corso]
+
+che si è svolto a [luogo] dal [data] al [data], per un totale di [numero] ore.
+
+**Contenuti del corso:** [primo argomento], [secondo argomento], [terzo argomento]
+
+[Città], [data]
+
+| | |
+|---|---|
+| **Il/La docente**<br>[nome e cognome]<br><br>Firma: ........................................ | **Per l'organizzazione**<br>[nome e cognome, ruolo]<br><br>Firma: ........................................ |`,
+  minutes: `# Verbale della riunione
+
+| | |
+|---|---|
+| **[Associazione, azienda, classe o condominio]**<br>[data], dalle [ora] alle [ora]<br>[luogo, o collegamento] | **Presidente:** [nome e cognome]<br>**Segretario:** [nome e cognome]<br>**Presenti:** [nomi]<br>**Assenti:** [nomi] |
+
+Il presidente constata che la riunione è stata convocata regolarmente e che è presente il numero legale, e la dichiara aperta.
+
+## Ordine del giorno
+
+1. [Primo punto]
+2. [Secondo punto]
+3. Varie ed eventuali
+
+## 1. [Primo punto]
+
+[Chi ha riferito che cosa, e le opinioni principali, in due o tre frasi.]
+
+**Decisione:** [che cosa è stato deciso]. Favorevoli: [numero], contrari: [numero], astenuti: [numero].
+
+## 2. [Secondo punto]
+
+[Chi ha riferito che cosa, e le opinioni principali, in due o tre frasi.]
+
+**Decisione:** [che cosa è stato deciso]. Favorevoli: [numero], contrari: [numero], astenuti: [numero].
+
+## Compiti
+
+| Che cosa | Chi | Entro quando |
+|---|---|---|
+| [compito] | [nome] | [data] |
+| [compito] | [nome] | [data] |
+
+Non essendoci altro da discutere, il presidente chiude la riunione. La prossima è il [data].
+
+| | |
+|---|---|
+| **Il presidente**<br><br>Firma: ........................................ | **Il segretario**<br><br>Firma: ........................................ |`,
+  notice: `# Avviso: [di che cosa si tratta]
+
+**A:** [chi deve leggerlo, per esempio tutti i condòmini o tutti i clienti]
+**Da:** [nome o ufficio]
+**Data:** [data]
+
+**[Giorno e data], dalle [ora] alle [ora]**, [che cosa succede e dove].
+
+## Che cosa cambia per voi
+
+- [primo cambiamento]
+- [secondo cambiamento]
+
+## Che cosa vi chiediamo
+
+- [che cosa fare o evitare, ed entro quando]
+
+Per qualsiasi domanda potete chiamare [nome] al [telefono] o scrivere a [email].
+
+Grazie per la comprensione.
+
+[Nome e funzione]`,
+  flyer: `# [Nome dell'evento o dell'offerta]
+
+**[Una frase breve che dice che cosa si trova e perché vale la pena venire]**
+
+## [Giorno e data], dalle [ora]
+
+**[Nome del luogo], [via e numero civico, città]**
+
+- **[Ora]:** [primo momento da non perdere]
+- **[Ora]:** [secondo momento da non perdere]
+- **Per tutto il giorno:** [che cosa c'è sempre, come cibo, musica o giochi per bambini]
+
+**Ingresso:** [libero, oppure il prezzo]
+
+[Che cosa succede se piove, oppure fino a quando vale l'offerta]
+
+*Informazioni e prenotazioni: [telefono], [sito o pagina]*`,
+  invitation: `# Un invito per te: [occasione]
+
+Ciao [nome],
+
+festeggiamo [occasione] e ci farebbe piacere averti con noi.
+
+**Quando:** [giorno e data], alle [ora]
+**Dove:** [nome del luogo], [via e numero civico, città]
+
+## Programma
+
+- **[Ora]:** aperitivo di benvenuto
+- **[Ora]:** cena
+- **[Ora]:** torta e musica
+
+Facci sapere entro il [data] se vieni, in quanti siete e se c'è qualcosa che non mangiate: [telefono o email].
+
+Ti aspettiamo!
+
+[Nomi di chi invita]`,
+  press_release: `# [Che cosa succede, in una frase: "La biblioteca comunale apre anche la domenica"]
+
+**Comunicato stampa**, [città], [data]
+
+*Dal [data] si possono prendere libri in prestito e studiare anche la domenica pomeriggio*
+
+Dal [data] la biblioteca di [via e numero civico] sarà aperta ogni domenica dalle 14 alle 19. Si potranno prendere e restituire libri, leggere i giornali e usare le sale studio, tutto gratuitamente. Il nuovo orario comincia con una giornata aperta a tutta la città.
+
+Finora la biblioteca restava chiusa nel fine settimana. [Chi lo ha deciso e perché, in una o due frasi.]
+
+> «[Che cosa ne dice una persona responsabile, con parole sue]», dichiara [nome e cognome], [ruolo].
+
+## In breve
+
+- **Che cosa:** apertura domenicale dalle 14 alle 19
+- **Da quando:** [data]
+- **Dove:** [via e numero civico, città]
+- **Ingresso:** libero
+
+## La biblioteca
+
+[Due o tre frasi: da quando esiste, che cosa offre, quante persone la usano.]
+
+## Contatti per la stampa
+
+[Nome e cognome], [ruolo]
+[telefono] · [email] · [indirizzo del sito]`,
+  brochure: `# [Nome dell'azienda, del luogo o dell'offerta]
+
+**[Che cosa fate e per chi, in una frase]**
+
+## Chi siamo
+
+[Due o tre frasi: da quando esistete, chi c'è dietro e che cosa vi sta a cuore.]
+
+## Che cosa offriamo
+
+- **[Primo servizio o prodotto]:** [che cosa ne ricava il cliente, in una riga]
+- **[Secondo servizio o prodotto]:** [che cosa ne ricava il cliente, in una riga]
+- **[Terzo servizio o prodotto]:** [che cosa ne ricava il cliente, in una riga]
+
+## Come funziona
+
+1. **Ci contatti.** Per telefono, per email o di persona.
+2. **Ti consigliamo.** Sai quanto costa e quanto tempo serve prima di decidere.
+3. **Facciamo il lavoro.** Una persona ti segue dall'inizio alla fine.
+
+## Prezzi
+
+| Servizio | Prezzo |
+|---|---:|
+| [primo servizio] | [prezzo] € |
+| [secondo servizio] | [prezzo] € |
+| [terzo servizio] | [prezzo] € |
+
+## Dove siamo
+
+[Via e numero civico, città]
+Orari: [giorni e ore]
+Telefono: [telefono]
+Email: [email]`,
+  rules: `# Regolamento di [luogo, palestra, associazione o condominio]
+
+*Approvato da [chi lo ha deciso] il [data], in vigore dal [data].*
+
+## 1. A chi si applica
+
+1. Questo regolamento vale per chiunque usi [il luogo]: [soci, residenti, ospiti o personale].
+2. Chi entra lo accetta. È esposto in [luogo dove si può leggere].
+
+## 2. Accesso e orari
+
+1. [Il luogo] è aperto [giorni e ore].
+2. I minori di [età] anni entrano solo accompagnati da un adulto.
+
+## 3. Uso dei locali e delle attrezzature
+
+1. Locali e attrezzature si usano solo per il loro scopo e si lasciano puliti e in ordine.
+2. Chi nota un danno lo segnala subito a [persona responsabile].
+3. Chi causa un danno paga la riparazione.
+
+## 4. Convivenza
+
+1. Ognuno si comporta con educazione e rispetto per gli altri.
+2. Dalle [ora] alle [ora] si osserva il silenzio.
+3. Nei locali chiusi è vietato fumare.
+
+## 5. Sicurezza
+
+1. Le vie di fuga e gli estintori restano liberi.
+2. In caso di emergenza si seguono le istruzioni di [persona responsabile] e si chiama il 112.
+
+## 6. Se qualcuno non rispetta le regole
+
+1. La prima volta [persona responsabile] fa un richiamo a voce, la seconda volta per iscritto.
+2. Dopo il secondo richiamo [chi decide] può escludere la persona fino a [durata], dopo averla ascoltata.
+
+## 7. Modifiche
+
+Le modifiche sono decise da [chi decide] e comunicate almeno [numero] giorni prima che entrino in vigore.
+
+[Luogo], [data]
+
+| | |
+|---|---|
+| [nome e ruolo]: ........................................ | [nome e ruolo]: ........................................ |`,
+  form: `# Modulo di iscrizione: [corso o evento]
+
+*Da consegnare entro il [data] presso [luogo], oppure da inviare a [email].*
+
+| Dati personali | Scrivere in stampatello |
+|---|---|
+| Nome e cognome | |
+| Luogo e data di nascita | |
+| Indirizzo | |
+| Codice fiscale | |
+| Telefono | |
+| Email | |
+
+## Desidero iscrivermi a
+
+- [ ] [prima scelta, con il prezzo]
+- [ ] [seconda scelta, con il prezzo]
+
+## Pagamento
+
+- [ ] in contanti al momento dell'iscrizione
+- [ ] con bonifico sull'IBAN [IBAN], causale: [causale]
+
+## Consenso
+
+Acconsento all'uso dei miei dati da parte di [organizzazione] solo per questa iscrizione, ai sensi del Regolamento (UE) 2016/679.
+
+| | |
+|---|---|
+| Luogo e data: ........................................ | Firma: ........................................ |
+
+*Per i minori firma un genitore.*`}};
+const ABROAD = Object.entries({en: 'ingles[ei]|english|englisch|anglais|inglés|inglês', it: 'italian[oa]?|italienisch|italien', de: 'tedesc[oa]|german|deutsch|allemand|alemán|alemão', fr: 'frances[ei]|french|französisch|français|francés|francês', es: 'spagnol[oa]|spanish|spanisch|espagnol|español|espanhol', pt: 'portoghes[ei]|portuguese|portugiesisch|portugais|portugués|português',
+  other: 'olandese|dutch|russ[oa]|russian|cinese|chinese|arab[oa]|arabic|rumen[oa]|romanian|polacc[oa]|polish|albanese|albanian|ucrain[oa]|ukrainian|giapponese|japanese|grec[oa]|greek|turc[oa]|turkish|latin[oa]?'}).map(([k, v]) => [k, new RegExp(`(?:^|[^\\p{L}])(?:in|into|to|auf|en|em|nach) (?:lingua )?(?:${v})(?!\\p{L})`, 'iu')]);
+const aimed = (text, lang) => ABROAD.find(([, r]) => r.test(text))?.[0] || lang; // the language that somebody names, else their own
 // A document about something that one can know, and not a guide, a plan or a list: it is told in paragraphs.
 const TOPIC = /(?:^|[^\p{L}])(?:document[oi]?|documents?|pdf|docx?|word|file|test[oi]|texts?|capitol[oi]|chapters?|panoramic[ae]|overview|dokumente?|documentos?|fichier|archivo|datei)(?![\p{L}])[^.?!\n]{0,40}?(?:^|[^\p{L}])(?:su|sul|sull[aeo]|sugli|sui|sull['’]\p{L}+|about|on|over|über|sur|sobre|riguardo|con la storia|(?:che|that|which|qui|que|das|die) (?:spieg|parl|raccont|descriv|tratt|explain|tell|describ|expliqu|erklär)\p{L}*|(?:della|di) storia)(?![\p{L}])/iu;
 const HANDY = /(?:^|[^\p{L}])(?:guid[ae]|consigl\p{L}*|istruzion\p{L}*|tutorial|come|how to|tips|manual\p{L}*|procedur\p{L}*|passo|steps?|list\p{L}*|elenc\p{L}*|tabell\p{L}*|tables?|sched[ae]|punti|bullet|pro e contro|vantaggi|programm\p{L}*|pian[oi]|plans?|regol\p{L}*|rules|faq|domand\p{L}*|questions?|quiz|prodott[oi]|products?|aziend\p{L}*|company|progett[oi]|projects?|propost\p{L}*|spes[ae]|costi|mi[oae]i?|nostr[oaie]|my|our|excel|word su|usare|using)(?![\p{L}])/iu;
@@ -11383,17 +11956,31 @@ const sampled = (kind, text, as) => { // as: the kind of the file
   const s = text.length > 800 ? text.slice(0, 600) + '\n' + text.slice(-200) : text, hit = SAMPLES[kind].find(([, words, not]) => words.test(s) && !not?.test(s)); // what somebody wants stands at its beginning or at its end
   return hit && !(hit[0] === 'document' && TOPIC.test(s) && !HANDY.test(s)) && (!as || !hit[4] || hit[4].includes(as)) ? hit : null; // about a subject a model writes better without an example
 };
+// "The party on June 20": a model guesses which day of the week that is. [the word for the month, which month]
+const CALENDAR = Object.keys(LANGUAGES).flatMap(l => Array.from({length: 12}, (_, m) => [new Date(2024, m, 1).toLocaleDateString(l, {month: 'long'}).toLowerCase(), m])).filter(([w]) => w.length > 2);
+const weekdays = text => { // of the days that a text names
+  const names = [...new Set(CALENDAR.map(([w]) => w))].join('|'), now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), all = new Map();
+  for (const [, first, a, b, y, c, d, z] of text.slice(0, 4000).matchAll(new RegExp(`(?:^|[^\\p{L}\\d.,])(?:(?:(\\d{1,2})[.°º]?\\s?(?:-|–|e|ed|al|all['’]|to|and|bis|und|au|et|y|a|até)\\s?(?:il |l['’])?)?(\\d{1,2})(?:[.°º]|st|nd|rd|th|er)?\\s{1,3}(?:(?:de|di|of)\\s)?(${names})(?:,?\\s(?:(?:de|del)\\s)?(\\d{4}))?|(${names})\\s(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s(\\d{4}))?)(?![\\p{L}\\d])`, 'giu'))) {
+    const month = CALENDAR.find(([w]) => w === (b || c).toLowerCase())[1], said = +(y || z), year = today.getFullYear();
+    if (said && Math.abs(said - year) > 3) continue;
+    for (const day of [first, a || d].filter(Boolean).map(Number)) {
+      const some = (said ? [said] : [year - 1, year, year + 1]).map(y => new Date(y, month, day)).filter(w => w.getDate() === day), next = some.find(w => said || w >= today), last = some.findLast(w => w < today && today - w < 200 * 864e5);
+      for (const w of [!said && last, next].filter(Boolean)) all.set(w.getTime(), `${w.toLocaleDateString('en', {day: 'numeric', month: 'long', year: 'numeric'})} ${w < today ? 'was' : 'is'} a ${w.toLocaleDateString('en', {weekday: 'long'})}`);
+    }
+  }
+  return all.size && all.size <= 8 ? ` ${[...all].sort(([a], [b]) => a - b).map(([, s]) => s).join(', ')}: a day of the week beside a date has to be the right one.` : '';
+};
 const exemplary = (kind, text, lang, as) => { // the same for a document, a table or slides
-  const known = sampled(kind, text, as), name = LANGUAGES[lang];
+  const known = sampled(kind, text, as), name = LANGUAGES[lang], to = aimed(text.slice(0, 2000), lang), own = kind === 'paper' && known && NATIVE[to]?.[known[0]];
   return known && `This is a good one of its kind. Take over how it is built and about how long it is, ${name ? `in ${name}, or in the language that the user names` : 'in the language of the user'}, with what the user wants:
 
 ~~~markdown
-${known[3]}
+${own || known[3]}
 ~~~
-
+${own || !to || to === 'en' ? '' : '\nIt is in English only because it is an example. Not a word of it stays in English: translate its title, its labels, the names of its columns and its last line, too.\n'}
 ${{paper: `Its subject and its contents are only an example. What you know about the subject of the user you write yourself, concretely and only if you are sure of it. What only the user can know and has not said, such as names, addresses, numbers, dates and prices, stays a gap in square brackets with two or three words on what belongs there, as above: never invent it. If the user has said quantities and prices, calculate every amount, the tax and the total, and write the numbers in place of these gaps. A gap that begins with "In Italy only" stays away in other countries.${name && lang !== 'en' ? ` Numbers as people write them there: ${(1234.5).toLocaleString(lang, {minimumFractionDigits: 2})}.` : ''}`,
     sheet: `Its rows are only an example. Put what the user has said in their place, and if that is nothing, five to ten plausible rows that show how it is meant. Whatever can be calculated is a formula, and it names the right columns and rows: the first row below the names is row 2. With more rows than above, the references to the total move, too. A word in quotes inside a formula is exactly the word in the cells. A plan has a row for every month or year that is asked for.`,
-    deck: `Its subject is only an example. Every title says in a few words what its slide shows, every point has at most twelve words. As many slides as the user wants, else seven to nine. Only facts that you are sure of. A number that only the user can know, such as their sales, is a gap in square brackets with two words on what belongs there. Behind a number or a statement that somebody should look up before the talk stands [?]: the user gets the slides without these marks, and a list of what they stood behind.`}[kind]} Today is ${day()}.`;
+    deck: `Its subject is only an example. Every title says in a few words what its slide shows, every point has at most twelve words. As many slides as the user wants, else seven to nine. Only facts that you are sure of. A number that only the user can know, such as their sales, is a gap in square brackets with two words on what belongs there. Behind a number or a statement that somebody should look up before the talk stands [?]: the user gets the slides without these marks, and a list of what they stood behind.`}[kind]} Today is ${day()}.${weekdays(text)}`;
 };
 const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form|flyer|brochure|notice|rules|press_release|invitation)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
 const ABOUTIT = /(?:^|[^\p{L}])(?:(?:come|cosa|quando|quanto|perch[eé]|how|what|when|why) (?:si|va|vanno|ci|dev|serv|contien|posso|scriv|compil|fa|fare|funzion|mett|to|do|does|should|is|are|can)\p{L}*|consigl\p{L}*|suggeriment\p{L}*|ide[ae]|parer[ei]|opinion[ei]|dritt[ae]|trucch[oi]|domand[ae]|titol[oi]|error[ei]|differenz[ae]|advice|tips?|ideas?|hints?|feedback|questions?|titles?|mistakes?|programm(?:a|ino)|software|script|tool|strumento|generator[ei]?|gestional[ei]|programs?)(?!\p{L})/iu;
