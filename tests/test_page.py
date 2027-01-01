@@ -1488,9 +1488,11 @@ class Page(unittest.TestCase):
         none = dict(files=[], charts=[], tables=[])
         notice = 'NOTICE TO ALL RESIDENTS\n\nThere will be no water on 14 February from 9 to 13.'
         cases = [[f'text = """\n{notice}\n"""\nprint(text)', dict(none, output=notice), ''], ['print("The solution is the knight on the left")', dict(none, output='The solution is the knight on the left'), 'Who lies?'],
-                 ['print("The sum is", 2 + 2, "and nothing else")', dict(none, output='The sum is 4 and nothing else'), 'How much is it?'], ['print(6 * 7)', dict(none, output='42'), 'How much is it?'], ['print("ok, this is a long line of text")', dict(none, output='ok, this is a long line of text', error='NameError'), '']]
+                 ['print("The sum is", 2 + 2, "and nothing else")', dict(none, output='The sum is 4 and nothing else'), 'How much is it?'], ['print(6 * 7)', dict(none, output='42'), 'How much is it?'], ['print("ok, this is a long line of text")', dict(none, output='ok, this is a long line of text', error='NameError'), ''],
+                 ['for name in ["Anna sits on the left side", "Anna sits on the right side"]:\n    if "left" in name: # one of two\n        print(name)', dict(none, output='Anna sits on the left side', python=True), 'Where is Anna?'],
+                 ["# if it's so\nprint('The solution is if and only if it holds')", dict(none, output='The solution is if and only if it holds', python=True), 'What holds?']]
         got = self.run_script("""console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([code, r, asked]) => { const recites = recited(code, r); return [recites, report(r, {lang: 'English', asked, recites})]; })));""", cases, True)
-        self.assertEqual([recites for recites, _ in got], [True, True, False, False, False])
+        self.assertEqual([recites for recites, _ in got], [True, True, False, False, False, False, True])
         self.assertIn('Write this text as your answer now', got[0][1])
         self.assertNotIn('do not repeat', got[0][1])
         self.assertIn('Write another complete ```run block that finds the result out', got[1][1])
@@ -1516,6 +1518,8 @@ class Page(unittest.TestCase):
         cases = [(f'The names go into the gaps.\n\n~~~markdown\n{letter}\n~~~\n\nFill in the fields in square brackets.', letter), (f'~~~md\n{letter}\n~~~', letter), (f'```markdown\n{letter}\n```', letter),
                  ('What is missing: ' + 'the number of days. ' * 18 + f'\n\n~~~markdown\n{letter}\n~~~\n\nFill in the gaps.\n\nGood luck.', letter), (f'<example>\n{letter}\n</example>', letter), ('I have added the interest. ' * 20 + f'\n\n---\n\n# Contract\n\nOne.', '# Contract\n\nOne.'),
                  ('# CV\n\n- [Tasks, such as: serving [number] tables]\n- [Town]', '# CV\n\n- [Tasks, such as: serving number tables]\n- [Town]'), ('# Code\n\n`[first [second] third]` and [a link [1]](x)', '# Code\n\n`[first [second] third]` and [a link [1]](x)'), ('# Links\n\n[see [chapter]](https://a.org)', '# Links\n\n[see [chapter]](https://a.org)'),
+                 ('# To collect\n\nAt [the office, such as "Post office of [town]" or "branch [name]"] on [date].</br>[Name]', '# To collect\n\nAt [the office, such as "Post office of town" or "branch name"] on [date].<br>[Name]'),
+                 ('# Signed\n\n| | |\n|---|---|\n| [Date] | [Name] |\n</br>\n\nIt holds from tomorrow on.', '# Signed\n\n| | |\n|---|---|\n| [Date] | [Name] |\n\nIt holds from tomorrow on.'),
                  (f'Every morning at seven you open the shop, and now it is time to say goodbye.\n\n{letter}', letter), (f'**Registered letter**\n\n{letter}', f'**Registered letter**\n\n{letter}'), (f'Milan, 1 January 2027.\n\n{letter}', f'Milan, 1 January 2027.\n\n{letter}')]
         self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => manuscript(s))));", [s for s, _ in cases], True), [right for _, right in cases])
         # while it grows, and the words around it

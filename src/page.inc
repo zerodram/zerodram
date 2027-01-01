@@ -3773,8 +3773,11 @@ const slides = (box, list) => { // as deck() writes them. Those that stay the sa
 };
 // A document has gaps for what only the user knows, such as [date] or [first and last name]. They are filled in where they stand, and the file gets what was typed.
 const GAP = /\[(?![ xX?]\]|\^)(?=[^\]\n]*\p{L})([^[\]\n]{2,160})\](?!\()/gu;
+// A gap inside of a gap is one: "[tasks, such as: serving [number] tables]". And some models end a <br> with </br>.
+const ungapped = s => s.includes('`') ? s : s.replace(/\[(?=\p{L})(?:[^[\]\n]|\[\p{L}[^[\]\n]{0,80}\](?!\()){3,400}\](?!\()/gu, m => `[${m.slice(1, -1).replace(/[[\]]/g, '')}]`).replace(/^[ \t]*<\/br>[ \t]*(?:\n|$)/gm, '').replace(/<\/br>/g, '<br>');
 const filledin = (s, typed) => { // typed: {the number of a gap: what stands there now}
   if (!typed) return s;
+  s = ungapped(s);
   let k = -1;
   const bare = s.replace(/```[\s\S]*?```|`[^`\n]*`/g, m => '\0'.repeat(m.length)), from = s.indexOf(manuscript(s).slice(0, 80)); // a program has none, and those in the words above the sheet do not count: "Compila i campi tra [parentesi quadre]"
   return s.replace(GAP, (m, _, at) => at >= from && bare[at] === '[' && typed[++k] ? typed[k].replace(/[\\`*_[\]|~$<>]/g, '\\$&') : m);
@@ -3821,7 +3824,7 @@ const parcel = (name, content) => h('button', {type: 'button', class: 'file made
 // What belongs into the file: nothing of the programs, and no words around it.
 const manuscript = s => {
   s = unrun(s).trim();
-  if (!s.includes('`')) s = s.replace(/\[(\p{L}[^[\]\n]{3,200})\[(\p{L}[^[\]\n]{1,80})\](?!\()([^[\]\n]{0,200})\](?!\()/gu, '[$1$2$3]'); // a gap inside of a gap: "[tasks, such as: serving [number] tables]"
+  s = ungapped(s);
   s = /^(?:[^\n]{0,500}\n+){0,2}?(```|~~~)(?:markdown|md) *\n([\s\S]*?)\n\1 *(?:\n+[^\n]{0,500}){0,2}$/.exec(s)?.[2] || s;
   s = s.replace(/^<example> *\n|\n<\/example> *$/gm, '');
   const at = s.search(/^(?:# |\|[ |]*\|\n\|[-:| ]*\|\n\| *\*\*)/m), led = s.slice(0, at), own = at > 0 && at < (s.split(/^# /m).length === 2 ? 700 : 400) && !/^#|\||```|\S *\n *\S/m.test(led) && (s[at] === '#' || /(?:\S+\s+){7}[^\n]*[.:!…]\s*$/.test(led)) ? s.slice(at) : s; // a letter begins with who writes to whom, and not with a sentence
@@ -12824,9 +12827,12 @@ const misses = failed => { // those that nearly fit say the most
 // What the model is told about it. lost: how one of the files is written in which the program has found nothing. lang: the language of the question.
 const THEIRS = 'This program waits for somebody to type, so it is a program for the user: it is in your answer as an ordinary ```python block, and nothing has run. If you want, try its functions once with a few example values in a ```run python block that uses no input(). Else finish the answer, and say in a few words how to run the program.';
 // A program that prints only what stands in it already has calculated nothing: a model has written a text in this way, or a result that it only supposes.
+// One that decides between several sentences has calculated, so what it says outside of its strings and remarks counts.
+const QUOTES = /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`]*`/.source;
 const recited = (code, r) => {
   const all = (r.output || '').split('\n').map(s => s.trim()).filter(s => s.length > 3);
-  return !r.error && !!code && all.join(' ').length > 20 && !r.files.length && !r.charts.length && !r.tables.length && all.every(s => code.includes(s));
+  return !r.error && !!code && all.join(' ').length > 20 && !r.files.length && !r.charts.length && !r.tables.length && all.every(s => code.includes(s))
+    && !/\b(?:if|while|assert|max|min|sorted|sort|next|filter|find|any|all|every|some|switch|try)\b|\?/.test(code.replace(new RegExp(QUOTES + (r.python ? '|#.*' : '|//.*'), 'g'), ''));
 };
 const report = (r, o = {}) => !r.theirs ? reported(r, o) : [o.last ? 'No more programs can run for this question. Finish the answer with what you know now, and say in a few words how to run the program.' : THEIRS,
   `The user does not see this message. ${o.lang ? `Write in ${o.lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].join('\n\n');
@@ -14123,7 +14129,7 @@ function proceed(x, up, n) { // with what the program has printed
   const apiece = own.reads && !lost ? all.filter(f => r.lost?.includes(f.name) && f.list?.length).slice(0, 3) : [];
   if (must) Object.assign(r, {files: [], charts: [], tables: []}); // the next program makes them again
   const chart = !last && !wants && plots(own.text) && !chain(x, n).some(o => o.ran?.charts.length);
-  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, same: same && !hollow(r), wants, chart, lost, apiece, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text, recites: recited(code(n), r) && (!own.must || count < 3)}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || (r.odd || fruitless(r) && !r.theirs) && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
+  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, same: same && !hollow(r), wants, chart, lost, apiece, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text, recites: recited(code(n), r) && !x.code && !making(own.text) && !executes(own.text) && (!own.must || count < 3)}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || (r.odd || fruitless(r) && !r.theirs) && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
   if (at !== n.id) (x.at = at, talk === x && draw()); // somebody looks at another version
 }
 const RESULTS = {it: 'Il risultato', en: 'The result', de: 'Das Ergebnis', fr: 'Le résultat', es: 'El resultado', pt: 'O resultado'};
