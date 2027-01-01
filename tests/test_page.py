@@ -981,7 +981,7 @@ class Page(unittest.TestCase):
                 dammi 5 trucchi per excel|mi serve aiuto con excel|a cosa serve un file csv?|explain vlookup in excel|dove trovo il file scaricato?|mi spieghi come fare un grafico in excel?|come si fa un grafico a torta in excel?
                 scrivi la formula per calcolare la media in excel|voglio scaricare word gratis|mi serve una lettera di presentazione per un lavoro da cameriere|posso creare un sito gratis?|insegnami a fare un sito
                 vorrei vendere il mio pianoforte|write a game review|scrivi uno script per un video di tiktok|una presentazione di me stesso per un colloquio"""),
-            ('', 'pptx', "devo fare una presentazione sulla fotosintesi, me la fai?|I need a powerpoint about dogs|slide su Napoleone|delle slide su Parigi|devo portare 10 slide su Pompei"),
+            ('', 'pptx', "devo fare una presentazione sulla fotosintesi, me la fai?|I need a powerpoint about dogs|slide su Napoleone|per la scuola una presentazione sulle api|delle slide su Parigi|devo portare 10 slide su Pompei"),
             ('', 'docx', "devo consegnare una relazione su Pirandello in word, me la scrivi?|la ricerca su Garibaldi in word|mi fai una lettera di presentazione in word?"),
             ('', 'xlsx', 'le spese di casa in excel con i totali|I want an excel sheet with my expenses|i would like an excel file with my workouts|crea una tabella delle spese con le formule in excel'),
             ('', 'pdf', 'can i have a pdf with the rules of chess?|è possibile avere un pdf con le regole del gioco?'),
