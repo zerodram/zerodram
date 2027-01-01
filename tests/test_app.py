@@ -888,7 +888,7 @@ const quick = call; // an answer stops in the middle until go() is called
 let go, wait = new Promise(f => go = f), slow = 0;
 call = async (path, body, signal, ...more) => {
   if (path === '/see') return {json: async () => ({name: 'one', fine: false})};
-  if (path.startsWith('/read') && slow) await soon(slow);
+  if (path.startsWith('/read') && slow) await slow;
   if (path !== '/v1/chat/completions' || !body.stream || body.max_tokens === 0) return quick(path, body, signal, ...more);
   const r = (await quick(path, body, signal, ...more)).body.getReader(), first = await r.read();
   return {body: new ReadableStream({async start(c) {
@@ -923,14 +923,17 @@ out.whole = await disk();
 select(fresh());
 $('ghost').click();
 engine.settings.eyes = false; // then the words in a photo are read, and that takes its time
-slow = 600;
+let ready; // not before the chat is gone, however busy this computer is
+slow = new Promise(f => ready = f);
 take([await photo('work.png')]);
 await soon(60);
 const count = out.asked.length;
 type('What is my homework?');
 await soon(60);
 $('new').click();
-await soon(1500);
+await soon(60);
+ready();
+await soon(900);
 out.left = [out.asked.length - count, $('text').value, files.map(f => f.name)];
 return JSON.stringify(out);""")
         self.assertEqual(got['waiting'], dict(nodes=[['One day it was winter. ', True]], waits=[['What is in the photo?', 1]], photos=1))

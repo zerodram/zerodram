@@ -11800,7 +11800,7 @@ festeggiamo [occasione] e ci farebbe piacere averti con noi.
 
 ## Programma
 
-- **[Ora]:** aperitivo di benvenuto
+- **[Ora]:** accoglienza e aperitivo
 - **[Ora]:** cena
 - **[Ora]:** torta e musica
 
