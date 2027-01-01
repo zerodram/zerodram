@@ -944,7 +944,7 @@ const slow = Math.round(25e6 / Math.max(.5, time(1e6))); // 25 ms for every pict
 const out = [await trial(page(slow, ''), true), await trial(page(10, 'while (x > 0) went++;'), true)], before = probe;
 probe = {toString: () => `(...all) => { const later = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...more) => later(f, 1500, ...more); (${before})(...all); }`}; // nobody sees the window: its timers come late, and all at once
 out.push(await trial(page(10, ''), true));
-probe = {toString: () => `(...all) => { const add = window.addEventListener.bind(window); window.addEventListener = (type, ...more) => type === 'load' || add(type, ...more); (${before})(...all); }`}; // and a page that never says that it is there
+probe = {toString: () => `(...all) => { window.addEventListener = (type, ...more) => type === 'load' ? delete window.addEventListener : EventTarget.prototype.addEventListener.call(window, type, ...more); (${before})(...all); }`}; // and a page that never says that it is there
 out.push(await trial(page(10, ''), true));
 return JSON.stringify(out);""")
         self.assertEqual(got[0], {'problems': [], 'errors': []})
