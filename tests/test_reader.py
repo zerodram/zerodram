@@ -300,8 +300,8 @@ class Reader(unittest.TestCase):
         self.assertEqual(sorted(unknown), ['hoouse', 'qxzzyt'])
         self.assertIn('house', unknown['hoouse'])
         self.assertEqual(json.loads(ask([])[1]), dict(unknown=[]))
-        status, text = ask(['città', 'perché', 'quaratadue', "dell'acqua", 'però'], 'it')
-        if status == 200: self.assertEqual([w[0] for w in json.loads(text)['unknown']], ['quaratadue'])
+        status, text = ask(['città', 'perché', 'quaratadue', "dell'acqua", 'però', "un'altra", "dell'aquua"], 'it')
+        if status == 200: self.assertEqual([w[0] for w in json.loads(text)['unknown']], ['quaratadue', "dell'aquua"])
         else: self.assertIn(b'no dictionary', text)
 
     def test_wrong_files(self):

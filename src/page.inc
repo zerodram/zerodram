@@ -12679,8 +12679,9 @@ async function respell(x, up, n, me, signal) {
       const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `A spelling checker does not know these words of a text in ${LANGUAGES[speaks]}. Some of them are right: technical terms, rare words, names. Others are slips: words that do not exist, or words of another language. Give for each the word that belongs in its place in ${LANGUAGES[speaks]}, in the form that its sentence needs. A word that is right stays as it is.\n\n${
         some.map((w, k) => `${k + 1}. ${w}: "${near(w)}"`).join('\n')}\n\nAnswer with one line for each and nothing else, like this:\n1. word → word`}], max_tokens: 40 + 24 * some.length, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.signal);
       const said = [...(await r.json()).choices[0].message.content.matchAll(/^\s*(\d+)\.\s*.*?(?:→|->)\s*["“«*]*(\p{L}[\p{L}\p{M} '’-]{0,40}?)["”».*]*\s*$/gmu)].map(m => [some[m[1] - 1], m[2].replace(/’/g, "'").trim()]).filter(([w, to]) => w && (speaks === 'de' ? to !== w : to.toLowerCase() !== w.toLowerCase()) && to.split(' ').length < 4 && (!named(w) || alone(w) || similar(w, to)));
-      const wrong = said.length ? await lookup([...new Set(said.flatMap(([, to]) => to.split(/[ '-]+/).filter(v => v.length > 1)))]) : new Map();
-      for (const [w, to] of said) if (!to.split(/[ '-]+/).some(v => wrong.has(v))) done.push([w, to]);
+      const parts = to => to.replace(/\p{L}+'(?=\p{L})/gu, '').split(/[ '-]+/).filter(v => v.length > 1); // not every dictionary knows the dell of dell'isola
+      const wrong = said.length ? await lookup([...new Set(said.flatMap(([, to]) => parts(to)))]) : new Map();
+      for (const [w, to] of said) if (!parts(to).some(v => wrong.has(v))) done.push([w, to]);
     }
   } catch (e) {
     if (/dictionary|without a reader/.test(e.message)) wordless.add(speaks); // there is none
