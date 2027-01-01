@@ -1149,7 +1149,7 @@ class Page(unittest.TestCase):
                 devo fare la fattura entro quanti giorni|scrivi una frase per il volantino|contratto a termine quanto dura|fattura elettronica|voglio disdire il contratto con tim come faccio|mi hanno mandato una fattura che non ho chiesto, cosa devo fare
                 scrivi le lettere della parola CASA al contrario|metti in ordine alfabetico le lettere di COMPUTER|scrivi una parola con 7 lettere|scrivi la lettera A in corsivo|write the letters of the word BANANA"""),
             ('', 'pdf, docx', """fammi una fattura|fammi una fattura per 3 ore di consulenza a 50 euro|scrivi una lettera di dimissioni|crea il mio curriculum|mi serve un contratto di affitto|mi serve una lettera di presentazione per un lavoro da cameriere
-                scrivi una lettera al consiglio d'istituto|crea un volantino per la festa di paese|scrivi il verbale dell'assemblea di condominio|write a cover letter|make an invoice
+                scrivi una lettera al consiglio d'istituto|crea un volantino per la festa di paese|avviso ai condomini: il 14 febbraio manca l'acqua dalle 9 alle 13|notice to all residents: no water on Friday|scrivi il verbale dell'assemblea di condominio|write a cover letter|make an invoice
                 lettera di dimissioni|volantino per smarrimento gatto|disdetta contratto di affitto|curriculum|devo dare le dimissioni, scrivi la lettera|facciamo un volantino|fammi un preventivo x un sito web|Kannst du mir einen Lebenslauf schreiben?|escreva uma carta de apresentação
                 ho perso il lavoro fammi un curriculum|per la mia pizzeria crea un volantino|con questi dati fammi una fattura: Rossi, 3 ore, 150 euro|mi serve una fattura, mi aiuti?|grazie ora fammi una fattura|- fammi un curriculum|buongiorno, mi faresti un curriculum?
                 mi fai una fattura?|ciao! puoi farmi un curriculum?|scusa, mi prepari una lettera per disdire la palestra?|mi aiuti a scrivere un curriculum?|could you write me a cover letter?|Kannst du mir eine Rechnung schreiben?|écris une lettre de motivation|puedes hacerme una factura?"""), # papers with a form that everybody expects
@@ -1483,16 +1483,30 @@ class Page(unittest.TestCase):
         self.assertEqual(dict(zip(runs, asking)), {k: 3 if v == 1 else v for k, v in runs.items()})  # nobody can type for a program that the model starts
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_a_program_that_calculates_nothing(self):
+        """A model that writes a text into a program and prints it has to write it as its answer, since nobody reads it there. And a result that only stood in the program is none."""
+        none = dict(files=[], charts=[], tables=[])
+        notice = 'NOTICE TO ALL RESIDENTS\n\nThere will be no water on 14 February from 9 to 13.'
+        cases = [[f'text = """\n{notice}\n"""\nprint(text)', dict(none, output=notice), ''], ['print("The solution is the knight on the left")', dict(none, output='The solution is the knight on the left'), 'Who lies?'],
+                 ['print("The sum is", 2 + 2, "and nothing else")', dict(none, output='The sum is 4 and nothing else'), 'How much is it?'], ['print(6 * 7)', dict(none, output='42'), 'How much is it?'], ['print("ok, this is a long line of text")', dict(none, output='ok, this is a long line of text', error='NameError'), '']]
+        got = self.run_script("""console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([code, r, asked]) => { const recites = recited(code, r); return [recites, report(r, {lang: 'English', asked, recites})]; })));""", cases, True)
+        self.assertEqual([recites for recites, _ in got], [True, True, False, False, False])
+        self.assertIn('Write this text as your answer now', got[0][1])
+        self.assertNotIn('do not repeat', got[0][1])
+        self.assertIn('Write another complete ```run block that finds the result out', got[1][1])
+        self.assertNotIn('calculated nothing', got[2][1] + got[3][1] + got[4][1])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_how_much_chance(self):
         """A program that solves a problem, and what follows from it, leave little to chance. Everything else is as the user has set it."""
         got = self.run_script("""const x = fresh(), ids = {};
-          for (const [k, more] of Object.entries({talk: {}, may: {code: true}, must: {code: true, must: true}, page: {trial: 'game'}, table: {make: 'xlsx'}})) ids[k] = put(x, x.at, 'user', {text: 'How many?', ...more}).id;
+          for (const [k, more] of Object.entries({talk: {}, may: {code: true}, must: {code: true, must: true}, page: {trial: 'game'}, table: {make: 'xlsx'}, paper: {make: 'pdf', text: 'mi fai una fattura?'}, tale: {make: 'pdf', text: 'scrivi un racconto in pdf'}})) ids[k] = put(x, x.at, 'user', {text: 'How many?', ...more}).id;
           ids.after = put(x, put(x, ids.must, 'assistant', {text: 'A program', ran: {output: '1', files: [], charts: [], tables: []}}).id, 'user', {hidden: true, text: 'It has printed 1.'}).id;
           ids.chapter = put(x, put(x, ids.talk, 'assistant', {text: 'One.'}).id, 'user', {hidden: true, text: 'Go on.'}).id;
           const look = () => Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, chance(x, id)])), usual = look();
           settings.temperature = .1;
           console.log(JSON.stringify([usual, look()]));""", None, True)
-        self.assertEqual(got[0], {'talk': .6, 'may': .6, 'must': .2, 'after': .2, 'chapter': .6, 'page': .2, 'table': .3})
+        self.assertEqual(got[0], {'talk': .6, 'may': .6, 'must': .2, 'after': .2, 'chapter': .6, 'page': .2, 'table': .3, 'paper': .3, 'tale': .6})
         self.assertEqual(set(got[1].values()), {.1})
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
