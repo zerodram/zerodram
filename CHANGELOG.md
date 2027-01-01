@@ -29,7 +29,7 @@ format with a message.
 * **Fewer English words in other languages.** The list of words that come only if the model is nearly certain of them has grown from a few hundred to 3,200 for Italian and 2,500 for German, French, Spanish and Portuguese.
 * **Letters, essays, speeches and other texts** are recognised as such, 17 kinds, and the model gets such a request as it is, without what stood beside it until now about programs and files. We compared eight ways of telling it how to write, on 128 texts: the less it is told,
   the better it writes ([results](docs/results.md#with-and-without-advice)). Only a speech is told to leave gaps.
-* **Word, Excel and PowerPoint files that open everywhere.** Their main parts had carried a wrong name for their type since 4.0.0: the preview of macOS did not open an Excel file at all, and an office program may call such a file damaged. They have the names of
+* **Word, Excel and PowerPoint files as the standard wants them.** Their main parts had carried a wrong name for their type since 4.0.0: the preview of macOS did not open an Excel file at all, and an office program may call such a file damaged. They have the names of
   the standard now. A formula with a slip, which makes a whole workbook unreadable, stays a text, and 31 more Italian functions have their English name in the file. What does not fit on a slide goes on on the next one.
 * **PDF files** have page numbers and their own title, a row of a table is no longer cut in two between pages, and the columns are as wide as what stands in them, so a date or a tax code stays in one piece. Lines to sign keep their length, and small
   numbers as in CO₂ stand close. Several photos become one PDF.

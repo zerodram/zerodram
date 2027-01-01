@@ -1,6 +1,8 @@
 """Long texts that have been read stay on the disk. The answers after them are the same in another conversation and in another
 program, and what a conversation has left there goes with it."""
 import contextlib
+import json
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -215,6 +217,25 @@ class Shelf(unittest.TestCase):
                 self.assertEqual(size(ask), alone)
             with self.server('long', cache, *options) as ask:
                 self.assertGreater(ask(begin + 'Why?', store=False)[1], 1000)
+
+    def test_a_chat_deleted_while_it_is_answered(self):
+        """Nothing of it comes to the disk afterwards, neither if the answer is ended first, as the page does it, nor if it goes on."""
+        text = self.long('compact', 2600) + '?'
+        with tempfile.TemporaryDirectory() as cache, self.server('compact', cache, '--tied') as ask:
+            for ends in True, False:
+                body = json.dumps(dict(prompt=text, max_tokens=300, temperature=1, seed=3, user='chat', stream=True)).encode()
+                with socket.create_connection(('127.0.0.1', ask.server.port)) as s:
+                    s.sendall(b'POST /v1/completions HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: %d\r\n\r\n' % len(body) + body)
+                    got = b''
+                    while got.count(b'data: ') < 5: got += s.recv(4096)
+                    if ends: s.close()
+                    ask.server.json(dict(user='chat'), '/engine/readings')
+                    while not ends and s.recv(4096): pass
+                ask('Hi.', store=False)  # then what came before is finished
+                self.assertEqual([p.name for p in Path(cache).iterdir()], [], ends)
+            ask(text, user='chat')  # the next answer in a chat with this name stays
+            ask('Hi.', store=False)
+            self.assertEqual(len(list(Path(cache).iterdir())), 1)
 
     def test_beginnings_are_few(self):
         """So many of them stay, those that were used last, and the texts of conversations are none of them."""
