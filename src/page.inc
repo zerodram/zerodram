@@ -11971,12 +11971,19 @@ const weekdays = text => { // of the days that a text names
   }
   return all.size && all.size <= 8 ? ` ${[...all].sort(([a], [b]) => a - b).map(([, s]) => s).join(', ')}: a day of the week beside a date has to be the right one.` : '';
 };
+// The usual tax on a sale and the money of where somebody lives: an invoice in German with 22 % is a wrong one. Where nobody can say it, the rate stays a gap.
+const TAXES = {IT: 22, DE: 19, AT: 20, FR: 20, BE: 21, ES: 21, PT: 23, GB: 20, IE: 23, NL: 21, LU: 17, US: 0}, MONEYS = {US: '$', CA: '$', AU: '$', NZ: '$', GB: '£'};
+const localized = (text, lang, kind) => {
+  const where = /-([A-Z]{2})$/.exec(navigator.language)?.[1] || {it: 'IT', de: 'DE', fr: 'FR', es: 'ES', pt: 'PT'}[lang || LANG], rate = TAXES[where] ?? (kind === 'sheet' ? 0 : null);
+  return (rate === 22 ? text : text.replace(/\b(VAT|IVA)( \| | )22%/g, (m, name, gap) => `${where === 'US' ? 'Tax' : name}${gap}${rate ?? (name === 'IVA' ? '[aliquota]' : '[rate]')}%`)
+    .replace(/\[22% (of this sum|di questa somma)\]/g, (m, of) => rate === null ? `[${of[0] === 'o' ? 'tax on this sum' : 'IVA su questa somma'}]` : `[${rate}% ${of}]`)).replace(/€/g, MONEYS[where] || '€');
+};
 const exemplary = (kind, text, lang, as) => { // the same for a document, a table or slides
   const known = sampled(kind, text, as), name = LANGUAGES[lang], to = aimed(text.slice(0, 2000), lang), own = kind === 'paper' && known && NATIVE[to]?.[known[0]];
   return known && `This is a good one of its kind. Take over how it is built and about how long it is, ${name ? `in ${name}, or in the language that the user names` : 'in the language of the user'}, with what the user wants:
 
 <example>
-${own || known[3]}
+${localized(own || known[3], lang, kind)}
 </example>
 ${own || !to || to === 'en' ? '' : '\nIt is in English only because it is an example. Not a word of it stays in English: translate its title, its labels, the names of its columns and its last line, too.\n'}
 ${{paper: `Its subject and its contents are only an example. What you know about the subject of the user you write yourself, concretely and only if you are sure of it. What only the user can know and has not said, such as names, addresses, numbers, dates and prices, stays a gap in square brackets with two or three words on what belongs there, as above: never invent it. A letter, an invoice or another paper of today bears the date of today. If the user has said quantities and prices, calculate every amount, the tax and the total, and write the numbers in place of these gaps. A gap that begins with "In Italy only" stays away in other countries.${name && lang !== 'en' ? ` Numbers as people write them there: ${(1234.5).toLocaleString(lang, {minimumFractionDigits: 2})}.` : ''}`,

@@ -1519,7 +1519,7 @@ class Page(unittest.TestCase):
           engine = {settings: {context: 32768}, model: {file: 'a'}};
           {
           const asked = JSON.parse(require('fs').readFileSync(0)), whole = 'x '.repeat(3e4);
-          const which = text => { const x = fresh(), q = question(x, x.at, text, []); return Object.values(SAMPLES).flat().find(([k, , , s]) => (q.order || '').includes(s) || NATIVE.it[k] && (q.order || '').includes(NATIVE.it[k]))?.[0] || ''; };
+          const which = text => { const x = fresh(), q = question(x, x.at, text, []); return Object.entries(SAMPLES).flatMap(([kind, all]) => all.map(([k, , , s]) => [k, s, kind])).find(([k, s, kind]) => (q.order || '').includes(localized(s, tongue(text, ''), kind)) || (q.order || '').includes(s) || NATIVE.it[k] && (q.order || '').includes(NATIVE.it[k]))?.[0] || ''; };
           const began = performance.now();
           for (const kind in SAMPLES) sampled(kind, 'crea un programma ' + whole);
           const took = performance.now() - began;
@@ -1532,6 +1532,13 @@ class Page(unittest.TestCase):
         orders = self.run_script("""engine = {settings: {context: 32768}, model: {file: 'a'}};
           console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(text => { const x = fresh(); return question(x, x.at, text, []).order || ''; })));""", list(which), True)
         self.assertEqual({q: ('# Fattura n. [numero]' in o, 'Not a word of it stays in English' in o) for q, o in zip(which, orders)}, which)
+        # The tax and the money of where somebody lives, else of where people speak so, else a gap
+        bills = self.run_script("""const [a, b] = ['paper', 'sheet'].map(kind => SAMPLES[kind].find(([k]) => k === 'invoice')[3]), look = s => [/^\\| (?:VAT|IVA|Tax)\\b.*/m.exec(s)[0], s.includes('€')];
+          console.log(JSON.stringify([['en', 'de'], ['it-IT', 'de'], ['en-GB', 'en'], ['en-US', 'en'], ['da-DK', 'en'], ['it-IT', 'it'], ['it-CH', 'it']].map(([where, lang]) => { navigator.language = where; return [...look(localized(lang === 'it' ? NATIVE.it.invoice : a, lang)), look(localized(b, lang, 'sheet'))[0]]; })));""", None, True)
+        self.assertEqual(bills, [['| VAT 19% | | | [19% of this sum] € |', True, '| VAT | 19% | | | =ROUND(E10 * B11,2) |'], ['| VAT 22% | | | [22% of this sum] € |', True, '| VAT | 22% | | | =ROUND(E10 * B11,2) |'],
+                                 ['| VAT 20% | | | [20% of this sum] £ |', False, '| VAT | 20% | | | =ROUND(E10 * B11,2) |'], ['| Tax 0% | | | [0% of this sum] $ |', False, '| Tax | 0% | | | =ROUND(E10 * B11,2) |'],
+                                 ['| VAT [rate]% | | | [tax on this sum] € |', True, '| VAT | 0% | | | =ROUND(E10 * B11,2) |'], ['| IVA 22% | | | [22% di questa somma] € |', True, '| VAT | 22% | | | =ROUND(E10 * B11,2) |'],
+                                 ['| IVA [aliquota]% | | | [IVA su questa somma] € |', True, '| VAT | 0% | | | =ROUND(E10 * B11,2) |']])
         # The day of the week of a date that is named: the last one and the next one, where the year stays open
         named = self.run_script("""Date = class extends Date { constructor(...a) { a.length ? super(...a) : super(2027, 0, 1, 15, 30); } };
           console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => weekdays(s).split(': a day')[0].trim())));""",
