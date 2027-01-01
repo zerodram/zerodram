@@ -760,8 +760,10 @@ class Engine(Tools):
                 return [work() for _ in range(20)][-1]
             whole = rests(1 << 40)
             tell(-size // 10)
-            less = work()  # one look
-            self.assertAlmostEqual(whole - less, .1, delta=.03)
+            began = time.monotonic()
+            less = work()  # one look, or as many more as a slow computer has time for meanwhile
+            self.assertGreater(whole - less, .07)
+            self.assertLess(whole - less, .13 + (time.monotonic() - began) // .1 * .1)
             tell(1 << 40)
             self.assertEqual(work(), less)  # it waits for some seconds
             press(0, 3100)

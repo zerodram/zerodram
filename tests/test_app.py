@@ -459,7 +459,7 @@ call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
   if (body.max_tokens === 0) return new Response('data: [DONE]\\n\\n'); // it only reads ahead
   asked.push(body.messages.map(m => m.content));
-  return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
+  return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}\\n\\ndata: [DONE]\\n\\n');
 };
 engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
 take(%s.map(([name, text]) => new File([text], name)));
@@ -1202,6 +1202,33 @@ const gone = !down;
 tall(), log.onscroll();
 return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got, [True] * 5)
+
+    def test_a_program_that_prints_the_same_again(self):
+        """What has been printed twice is the result. No more programs run then, and an answer that holds another one is led to the result."""
+        question = json.dumps('How many moves does it take, at least, to get six litres with a jug of nine and one of five litres?')
+        said = ['```run\nprint("Moves: " + (2 + 6));\n```', 'The word is wrong. I correct it:\n\n```run\nprint("Moves: " + (4 + 4));\n```', 'The word is still wrong. I correct it:\n\n```run\nprint("Moves: " + 8);\n```\n', ' is 8 moves.']
+        got = self.script(LINES % (json.dumps(said), '[]', question))
+        self.assertEqual([(n[1], (n[2] or {}).get('output')) for n in got['path'] if n[0] == 'assistant'], [(said[0], 'Moves: 8'), (said[1], 'Moves: 8'), ('The result is 8 moves.', None)])
+        self.assertIn('It has printed this before, so this is the result, and it counts. No more programs can run for this question', got['asked'][2])
+        self.assertNotIn('printed this before', got['asked'][1])
+        # the same empty result may come twice, for the search may still be wrong
+        said = ['```run\nprint("Moves: " + 1 / 0);\n```'.replace('1 / 0', '-Infinity'), *['```run\nprint("Moves: " + %s);\n```' % x for x in ('-1 / 0', '8')], 'It takes 8 moves.']
+        got = self.script(LINES % (json.dumps(said), '[]', question))
+        self.assertEqual([(n[2] or {}).get('output') for n in got['path'] if n[0] == 'assistant'], ['Moves: -Infinity'] * 2 + ['Moves: 8', None])
+        self.assertIn('So it has found nothing.', got['asked'][1])
+        self.assertNotIn('found nothing', got['asked'][3])
+
+    def test_an_answer_without_what_was_calculated(self):
+        """If none of the numbers of a program is in the answer, but others that nobody knows, it is written once more. Once: a second time it stays."""
+        question = json.dumps('How many grams are 3.5 moles of water, if one mole has 18.015 grams?')
+        said = ['```run\nprint(3.5 * 18.015);\n```', 'They are 61.5 g.', 'They are 63.05 g.']
+        got = self.script(LINES % (json.dumps(said), '[]', question))
+        self.assertEqual([n[1] for n in got['path'] if n[0] == 'assistant'], [said[0], said[2]])
+        self.assertIn('Your first answer has been thrown away. It says 61.5, which no program has printed', got['asked'][2])
+        got = self.script(LINES % (json.dumps(said[:2] + ['They are 60 g.']), '[]', question))
+        self.assertEqual(([n[1] for n in got['path'] if n[0] == 'assistant'][-1], len(got['asked'])), ('They are 60 g.', 3))
+        got = self.script(LINES % (json.dumps([said[0], 'They are about 63 g, for 3.5 times 18 are 63.']), '[]', question))
+        self.assertEqual(len(got['asked']), 2)
 
     def test_a_program_that_is_only_shown(self):
         """If it is to find the answer, it runs, and what the model has made up is never there. In a chat about programs it is an example."""

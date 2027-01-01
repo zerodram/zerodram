@@ -515,6 +515,18 @@ class Page(unittest.TestCase):
         return json.loads(r.stdout)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_numbers_that_no_program_has_printed(self):
+        """An answer that says nothing of what was calculated, but something else. Whoever rounds, or writes another unit, says it."""
+        question = 'A test finds 95% of the sick, and 4% of the healthy are positive. 0.8% are sick.'
+        cases = [[['0.8197838'], question, 'It is 81.98%.'], [['0.8197838'], question, 'It is 82 percent.'], [['0.8197838'], question, 'It is 3.2%.'], [['0.8197838'], question, 'It is certain.'], [['5400'], '', 'It takes 90 minutes.'],
+                 [['1250000.5'], '', 'Sono 1.250.000,50 €'], [['1250000.5'], '', 'Ce sont 1 250 000,5 €'], [['1250000.5'], '', 'Sono 1.520.000,50 €'], [['8'], '', 'It takes 19 moves.'], [['95 and 4'], question, 'It is 17.5%.'],
+                 [['45.596'], '12,0 g di H2', 'Da 12,0 g di H2 si formano 51,007 g di NH3.'], [['45.596'], '12,0 g di H2', 'Da 12,0 g di H2 si formano 45,6 g di NH3, e non 60,8.'], [['165 561 396'], '', 'È 165, e al contrario 561.'],
+                 [['Anna', '3'], '', 'Anna ha 47 anni.'], [['17.25'], '', '```\n17.25\n```\n\nIt is 19.']]
+        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(x => disregards(...x))));", cases, True), ['', '', '3.2', '', '', '', '', '1.520.000,50', '', '', '51,007', '', '', '', '19'])
+        found = ['8', 'Moves: 8', 'inf', 'Moves: inf minutes', '[]', 'Solutions: []\nNone', 'Informazioni: nessuna', 'Nessuna soluzione trovata', 'None of 12', '8\nNone', 'infine', 'x = 3\ny = None']
+        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(output => hollow({output, files: [], charts: [], tables: []}))));", found, True), [False, False, True, True, True, True, False, True, False, False, False, False])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_emojis(self):
         """Answers have none, unless somebody asks for them."""
         without = ['Hi!', 'Answer without emojis, please', 'rispondi senza emoji', 'Non usare troppe emoji', "Don't use any emoji.", 'smile at the camera']
