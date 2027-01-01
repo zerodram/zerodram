@@ -3827,7 +3827,7 @@ const manuscript = s => {
 };
 // "Ecco la lettera:" before it and "Se vuoi, posso adattarla" after it: words of the model to the user, which nobody wants in a file.
 const OPENING = /^(?:[*_]*(?:(?:certo|certamente|assolutamente|ok|va bene|perfetto|volentieri|fatto|sure|certainly|of course)(?!\p{L})[!.,]*(?: *(?=\n)| ))?(?:(?:ecco(?:ti)?|di seguito|qui sotto|(?:ti )?ho (?:preparato|(?:ri)?scritto|creato)|here(?:['’]s| is| are)|below is)(?!\p{L})[^\n:]{0,160}[^\p{L}\n:](?:document[oi]?|letter[ae]?|e?-?mail|riassunto|sintesi|tabella|testo|relazione|tema|tesina|saggio|ricerca|presentazione|versione|bozza|esempio|curriculum|invito|articolo|guida|preventivo|contratto|verbale|modello|file|discorso|racconto|poesia|schema|traduzione|summary|draft|version|text|essay|report|example|table|invitation|speech|story)(?!\p{L})[^\n:]{0,120}:|(?:ecco(?: a te| qui)?|here(?:['’]s| is)) (?:il|la|una?|the|your|an?) (?:documento|lettera|riassunto|tabella|testo|relazione|tema|presentazione|document|letter|summary)(?!\p{L})[^\n:]{0,80}[.!]|(?:ecco(?:l[oaie]| qui| qua| fatto)?|here (?:you go|it is))[:.!])?[*_]* *\n+)+(?:-{3,} *\n+)?/iu;
-const CLOSING = /(?:\n+(?:-{3,} *\n+)?[*_]*(?:[^\n]{0,80}! )?|([.!?]) (?=se |if ))(?:(?:nota|note|n\.?b\.?)[:*_\s]+)?(?:(?:(?:ricorda(?:ti)?|non dimenticare|assicurati) di |sostituisci |inserisci |compila )(?=[^\n]*(?:(?:dati|parti|campi|nomi) [^\n]*parentesi|parentesi quadre|segnaposto))|(?:(?:remember|make sure) to|(?:please )?replace) (?=[^\n]*(?:brackets|placeholder))|(?:se (?:vuoi|desideri|preferisci|hai (?:bisogno|domande|dubbi|altr\p{L}+)|(?:ti )?serv\p{L}+)(?=[^\n]*(?:posso|potrei|fam+(?:i|elo) sapere|dimm(?:i|elo)|chiedi(?:mi|mel[oa]| pure)|sono qui))|(?:fammi sapere|dimmi)(?: pure)? se (?:vuoi|devo|posso|preferisci|desideri|hai (?:bisogno|altr\p{L}+|domande)|ti serv|va bene)|(?:fammi sapere|dimmi) pure[.!]? *$|posso (?:anche )?(?!\p{L}+mi |aggiungere che)(?=adatt|aggiung|modific|prepar|render|accorc|allung|tradur)|spero (?:che )?(?:ti |vi )(?:sia|possa)|spero (?:che )?(?:sia|possa)|spero che (?:questa |questo |la |il )(?:lettera|documento|testo|relazione|file) |vuoi che (?:l[oaie] |ne |ti |io )*(?=[^\n]*\?[*_]*\s*$)|(?:ti serve|vuoi) una versione (?=[^\n]*\?[*_]*\s*$)|let me know if (?:you(?:['’]d| would)? (?:want|need|like|have)|i should)|if you(?:['’]d| would)? (?:want|need|like|have)(?=[^\n]*(?:i can|i could|let me know|feel free))|would you like (?:me to|a )(?=[^\n]*\?[*_]*\s*$)|i hope this|feel free)(?=[^\n]*(?:modific|adatt|aggiung|personalizz|version|tono|dettagl|sezion|document|lettera|testo|cambi|formato|integr|approfond|accorci|allung|utile|aiut|esempi|tradu|formal|brev|lung|(?:serv\p{L}+|bisogno di) altr| di altr[oa]|inserisc|cos[iì]|adjust|chang|edit|add|version|tone|help|section|custom|shorter|longer|format|else|domand|informazion|quiz|schema|riassunt|mappa|ripass|spieg|continu|question|chiedi(?:mi)? pure[.!]? *$)))[^\n]{0,300}\s*$/iu;
+const CLOSING = /(?:\n+(?:-{3,} *\n+)?[*_]*(?:[^\n]{0,80}! )?|([.!?]) (?=se |if ))(?:(?:nota|note|n\.?b\.?)[:*_\s]+)?(?:(?:(?:ricorda(?:ti)?|non dimenticare|assicurati) di |sostituisci |inserisci |compila )(?=[^\n]*(?:(?:dati|parti|campi|nomi) [^\n]*parentesi|parentesi quadre|segnaposto))|(?:(?:remember|make sure) to|(?:please )?replace) (?=[^\n]*(?:brackets|placeholder))|(?:se (?:vuoi|desideri|preferisci|hai (?:bisogno|domande|dubbi|altr\p{L}+)|(?:ti )?serv\p{L}+)(?=[^\n]*(?:posso|potrei|fam+(?:i|elo) sapere|dimm(?:i|elo)|chiedi(?:mi|mel[oa]| pure)|sono qui))|(?:fammi sapere|dimmi)(?: pure)? se (?:vuoi|devo|posso|preferisci|desideri|hai (?:bisogno|altr\p{L}+|domande)|ti serv|va bene)|(?:fammi sapere|dimmi) pure[.!]? *$|posso (?:anche )?(?!\p{L}+mi |aggiungere che)(?=adatt|aggiung|modific|prepar|render|accorc|allung|tradur)|spero (?:che )?(?:ti |vi )(?:sia|possa)|spero (?:che )?(?:sia|possa)|spero che (?:questa |questo |la |il )(?:lettera|documento|testo|relazione|file) |vuoi che (?:l[oaie] |ne |ti |io )*(?=[^\n]*\?[*_]*\s*$)|(?:ti serve|vuoi) una versione (?=[^\n]*\?[*_]*\s*$)|let me know if (?:you(?:['’]d| would)? (?:want|need|like|have)|i should)|if you(?:['’]d| would)? (?:want|need|like|have)(?=[^\n]*(?:i can|i could|let me know|feel free))|would you like (?:me to|a )(?=[^\n]*\?[*_]*\s*$)|i hope this|feel free)(?=[^\n]*(?:modific|adatt|aggiung|personalizz|version|tono|dettagl|sezion|document|lettera|testo|cambi|formato|integr|approfond|accorci|allung|utile|aiut|esempi|tradu|formal|brev|lung|(?:serv\p{L}+|bisogno di) altr| di altr[oa]|inserisc|cos[iì]|adapt|tailor|translat|expand|adjust|chang|edit|add|version|tone|help|section|custom|shorter|longer|format|else|domand|informazion|quiz|schema|riassunt|mappa|ripass|spieg|continu|question|chiedi(?:mi)? pure[.!]? *$)))[^\n]{0,300}\s*$/iu;
 // In slides a model marks with [?] what somebody has to look up. The file comes without the marks, and a list below it says what they stood behind.
 const DOUBTS = /[ \t]*\[(?:\?|sources?|fonti?|quellen?|fuentes?|citation needed)\]/gi;
 const unmarked = (s, kind) => kind === 'pptx' ? s.replace(DOUBTS, '') : s;
@@ -3853,7 +3853,15 @@ const headed = (text, x, n) => { // its heading, what a letter is about, or what
     const rest = ORDER.test(mended(s)) && s.length < 200 ? wishless(mended(s)) : '';
     return rest.length > 2 ? rest[0].toUpperCase() + rest.slice(1) : '';
   }).find(Boolean);
-  return worded(h('p', {}, inline(title || made || x.title || t('file')))).replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 60).trim();
+  return worded(h('p', {}, inline(unbracketed(title || made || x.title || t('file'))))).replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 60).trim();
+};
+const DANGLING = /[\s,:;.\/(–-]+(?:(?:n|nr|no|num|numero|number|del(?:la)?|d[iael]|al?|per|con|tra|fra|il|la|lo|ed?|of|for|to|by|the|and|between|from|dated|data)[.°]?)?$/iu;
+const unbracketed = s => { // "Invoice no. [number]" becomes "Invoice", as long as nobody has filled in the field
+  const at = s.search(GAP);
+  if (at < 0) return s;
+  let bare = s.slice(0, at);
+  for (let old = ''; old !== bare;) bare = (old = bare).replace(DANGLING, '');
+  return bare.replace(/[*_]+$/, '').length > 2 ? bare.replace(/[*_]+$/, '') : s;
 };
 
 // Does somebody want a file, and which one? "in Word", "un foglio Excel", "slides about". But not "riassumi il PDF", which is there already.
@@ -13809,7 +13817,7 @@ function message(x, n) {
   const work = h('span', {class: 'busy small', role: 'status'}, spin(), h('span')), speak = tool('voice', t('aloud'), () => aloud(body, speak));
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
   const form = up && asker(x, n)?.make; // the kind of file that this answer is
-  let state = '', details = null, touched = false, warning = null, result = null, prints = null, sheet = null, inside = null, crew = null, sign = '', surf = null, doubts = null, gaps = null;
+  let state = '', details = null, touched = false, warning = null, result = null, prints = null, sheet = null, greeting = null, farewell = null, inside = null, crew = null, sign = '', surf = null, doubts = null, gaps = null;
   const fields = () => { // what the user has to fill in, in a document or a letter
     const text = manuscript(wording(x, n, true)), leaf = up && !form && asker(x, n)?.leaf, size = (leaf || /^(?:docx|pdf|md|txt)$/.test(form)) && !n.problem && chain(x, n).length === 1 ? gapped(text) : 0;
     const all = size ? lacuna(body, n, size, () => {
@@ -13874,7 +13882,17 @@ function message(x, n) {
     if (goes && faulty(n) && surpassed(x, n)) { // a better one follows
       if (state !== 'old') body.replaceChildren(h('details', {class: 'code ran', ontoggle: e => e.target.open && !e.target.querySelector('code').firstChild && tint(e.target.querySelector('code'), pageof(n.text) || fenced(n.text).at(-1)?.text || '', n.tried.program ? 'py' : 'html')},
         h('summary', {}, icon('code'), h('span', {class: 'grow'}, t('mended'))), h('div', {class: 'print'}, h('p', {class: 'problem'}, flaw(n.tried))), h('div', {class: 'body'}, h('pre', {}, h('code')))));
-    } else render(body, text, !!me);
+    } else {
+      // A paper shows what its file holds. What the model says to the user before and after it stands above and below the sheet.
+      const pure = form && !me && !goes && !n.problem && /^(?:docx|pdf|md|txt)$/.test(form) && !/^```run\b/m.test(text) ? manuscript(text) : text, from = text.indexOf(pure.slice(0, 80)), to = text.lastIndexOf(pure.slice(-80)) + pure.slice(-80).length;
+      render(body, pure, !!me);
+      [greeting, farewell].forEach(e => e?.remove());
+      [greeting, farewell] = (pure === text || from < 0 || to < from ? ['', ''] : [text.slice(0, from), text.slice(to)]).map(s => {
+        const own = s.trim() && h('div', {class: 'text'});
+        if (own) render(own, s.trim());
+        return own || null;
+      });
+    }
     if (form && me && now === 'text' && (sheet || /^(#{1,3} \S.*|\|.*\|.*)\n/m.test(text) && !text.includes('```run'))) paged(text, 0);
     if (me?.book) {
       crew ||= staff(me);
@@ -13908,6 +13926,8 @@ function message(x, n) {
       if (n.respelt) facts.push(t('respelt', number(n.respelt.length)));
       if (n.anew) facts.push(t('reworked'));
       if (form && !goes && !n.problem && n.text) paged(manuscript(wording(x, n)), 1);
+      if (sheet && greeting) sheet.before(greeting);
+      if (sheet && farewell) sheet.after(farewell);
       fields();
       if (up?.copied === 'photos' && !prints && !n.problem) {
         const all = up.files.filter(f => f.photo), name = filename(`${t('photos')}.pdf`), more = all.map(f => {

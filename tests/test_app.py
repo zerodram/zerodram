@@ -1346,6 +1346,18 @@ return JSON.stringify(out);""")
             document = z.read('word/document.xml').decode()
         self.assertEqual([len(re.findall(p, document)) for p in ('<w:pageBreakBefore/>', '☐</w:t></w:r><w:r><w:tab/>', '☑</w:t></w:r><w:r><w:tab/>', '<w:numPr>', 'Verdi')], [1, 1, 1, 0, 1])
 
+    def test_a_sheet_shows_what_its_file_holds(self):
+        """What the model says to the user stands above and below the sheet, and is not in the file. The file is not named after a field that is still empty."""
+        got = self.script(r"""talk = fresh(true);
+const text = 'Fill in the fields in square brackets.\n\n# Invoice no. [number]\n\nThree hours for [name].\n\nIf you want, I can adapt the text.';
+const n = put(talk, put(talk, talk.at, 'user', {text: 'An invoice as a PDF', make: 'pdf'}).id, 'assistant', {text}), bare = put(talk, put(talk, talk.at, 'user', {text: 'A note as a PDF', make: 'pdf'}).id, 'assistant', {text: '# Note\n\nBack soon.'});
+draw();
+draw();
+const see = n => { const sheet = shown.get(n).box.querySelector('figure.paged'); return [sheet.previousElementSibling.textContent, sheet.querySelector('figcaption b').textContent, sheet.querySelector('.leaf').innerText.trim().split(/\s*\n+/), sheet.nextElementSibling.textContent, manuscript(wording(talk, n))]; };
+return JSON.stringify([see(n), see(bare), shown.get(n).box.querySelectorAll('.text').length]);""")
+        self.assertEqual(got[0], ['Fill in the fields in square brackets.', 'Invoice.pdf', ['Invoice no.', 'Three hours for .'], 'If you want, I can adapt the text.', '# Invoice no. [number]\n\nThree hours for [name].'])
+        self.assertEqual(got[1][1:3] + got[1][4:] + [got[2]], ['Note.pdf', ['Note', 'Back soon.'], '# Note\n\nBack soon.', 3])
+
     def test_a_heading_stays_with_its_text(self):
         """On paper a heading and the beginning of what follows are one piece: of a list the first point, and the list goes on counting. Nothing gets lost."""
         text = '# One\n\n## Two\n\nA.\n\n## Three\n\n1. a\n2. b\n3. c\n\n### Four\n\n- x\n- y\n- z\n\n## Five\n\n| a |\n|---|\n' + '| 1 |\n' * 12 + '\n# Six\n\nEnd.'
