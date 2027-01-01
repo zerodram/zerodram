@@ -98,8 +98,11 @@ int unknown(NSData* data, NSString* language) {
     NSString* const text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     if (!one || !text) return refuse(@"there is no dictionary of this language");
     c.automaticallyIdentifiesLanguages = NO;
+    const auto known = [&](NSString* w) { return [c checkSpellingOfString:w startingAt:0 language:one wrap:NO inSpellDocumentWithTag:0 wordCount:nullptr].length == 0; };
+    // The service with the dictionary starts with the first question, and as long as it does not answer every word counts as right.
+    for (int i = 0; i < 60 && known(@"qwzxkvj"); i++) std::this_thread::sleep_for(std::chrono::milliseconds(50));
     for (NSString* const w in [text componentsSeparatedByString:@"\n"])
-        if (w.length && [c checkSpellingOfString:w startingAt:0 language:one wrap:NO inSpellDocumentWithTag:0 wordCount:nullptr].length) {
+        if (w.length && !known(w)) {
             fputs(w.UTF8String, out);
             NSArray<NSString*>* const others = [c guessesForWordRange:NSMakeRange(0, w.length) inString:w language:one inSpellDocumentWithTag:0];
             for (NSUInteger i = 0; i < MIN(others.count, 5u); i++) fprintf(out, "\t%s", others[i].UTF8String);
