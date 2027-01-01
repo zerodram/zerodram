@@ -1483,6 +1483,19 @@ class Page(unittest.TestCase):
         self.assertEqual(dict(zip(runs, asking)), {k: 3 if v == 1 else v for k, v in runs.items()})  # nobody can type for a program that the model starts
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_how_much_chance(self):
+        """A program that solves a problem, and what follows from it, leave little to chance. Everything else is as the user has set it."""
+        got = self.run_script("""const x = fresh(), ids = {};
+          for (const [k, more] of Object.entries({talk: {}, may: {code: true}, must: {code: true, must: true}, page: {trial: 'game'}, table: {make: 'xlsx'}})) ids[k] = put(x, x.at, 'user', {text: 'How many?', ...more}).id;
+          ids.after = put(x, put(x, ids.must, 'assistant', {text: 'A program', ran: {output: '1', files: [], charts: [], tables: []}}).id, 'user', {hidden: true, text: 'It has printed 1.'}).id;
+          ids.chapter = put(x, put(x, ids.talk, 'assistant', {text: 'One.'}).id, 'user', {hidden: true, text: 'Go on.'}).id;
+          const look = () => Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, chance(x, id)])), usual = look();
+          settings.temperature = .1;
+          console.log(JSON.stringify([usual, look()]));""", None, True)
+        self.assertEqual(got[0], {'talk': .6, 'may': .6, 'must': .2, 'after': .2, 'chapter': .6, 'page': .2, 'table': .3})
+        self.assertEqual(set(got[1].values()), {.1})
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_a_paper_and_nothing_else(self):
         head = '| | |\n|---|---|\n| **[Name]**<br>[town] | **[Shop]**<br>[town] |'
         letter = f'{head}\n\n[Town], 1 January 2027\n\n**Subject: resignation**\n\nDear [name],\n\nI leave on 15 February.\n\nYours sincerely,\n<br>\n[Name]'

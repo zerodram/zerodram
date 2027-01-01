@@ -2516,7 +2516,7 @@ const weigh = own => own.reduce((n, f) => n + sized(f), 0);
 const spare = (x, up) => engine.settings.context - (settings.press ? Math.min(4500, total(x, up)) : total(x, up)) - Math.min(4096, .25 * engine.settings.context); // room for files. Old messages may be compressed
 const lengthy = (x, up, own) => weigh(own) > Math.min(spare(x, up), own.every(f => f.whole) ? 1 / 0 : AHEAD);
 const books = (x, up) => [...new Set(path(x, up).flatMap(o => o.files || []))];
-const chance = (x, up) => Math.min(settings.temperature, x.nodes[up]?.trial ? .2 : !settings.think && books(x, up).some(sees) || /xlsx|csv/.test(x.nodes[up]?.make) ? .3 : 9); // what a picture shows is no matter of chance, nor is a program: one wrong sign in two thousand, and it does not start
+const chance = (x, up) => Math.min(settings.temperature, x.nodes[up]?.trial || x.nodes[up]?.must || x.nodes[up]?.hidden && x.nodes[x.nodes[up].up]?.ran ? .2 : !settings.think && books(x, up).some(sees) || /xlsx|csv/.test(x.nodes[up]?.make) ? .3 : 9); // what a picture shows is no matter of chance, nor is a program: one wrong sign in two thousand, and it does not start. A program that solves a problem, and the answer from its result, are right more often, too
 const seen = (x, up, more = []) => { // file -> the passages of it that the model has in the conversation
   const out = new Map(), add = p => {
     const f = p.file || p, ids = p.file ? own(p) : p.ids || !p.keys && !p.earlier && passages(f).map(i => i.id);
