@@ -1002,7 +1002,7 @@ class Page(unittest.TestCase):
         self.assertEqual(got[:len(whole)], whole)
         self.assertEqual([x for x, g in zip(before + after, got[len(whole):]) if g != paper], [])
         # what somebody types into the fields lands where it was typed, also if the words above the sheet have brackets
-        filled = self.run_script("console.log(JSON.stringify(filledin(require('fs').readFileSync(0, 'utf8').slice(1, -1).replaceAll('\\\\n', '\\n'), {0: 'Anna Verdi', 3: '1 marzo'})));", f'Compila i campi tra [parentesi quadre].\n\n{paper}', 'files')
+        filled = self.run_script("console.log(JSON.stringify(filledin({filled: {0: 'Anna Verdi', 3: '1 marzo'}, joined: true}, require('fs').readFileSync(0, 'utf8').slice(1, -1).replaceAll('\\\\n', '\\n'))));", f'Compila i campi tra [parentesi quadre].\n\n{paper}', 'files')
         self.assertIn('Anna Verdi\n[Indirizzo]', filled)
         self.assertIn('dimissioni dal 1 marzo', filled)
         self.assertIn('tra [parentesi quadre]', filled)
@@ -1203,7 +1203,7 @@ class Page(unittest.TestCase):
         three = f'**index.html**\n{F}html\n<!DOCTYPE html>\n<html><head><link rel="stylesheet" href="style.css"></head><body><p>x</p><script src="script.js"></script></body></html>\n{F}\n**style.css**\n{F}css\np {{ color: red; }}\n{F}\n**script.js**\n{F}js\nconst a = "$&";\n{F}\n'
         slips = [(f'Ecco:\n{site}\nBuon lavoro.', 'html'), (f'Ecco la pagina: {F}html\n{site}\n{F}', 'html'), (f'{F}\n{site}\n{F}', 'html'), (f'{F}xml\n{site}\n{F}', 'html'), (f'{F}javascript\n{site}\n{F}', 'html'), (f'{F}text\n{site}', 'html'),
                  (f'{F}\nnome = input("Nome? ")\nprint(nome)\n{F}', 'python'), (f'{F}text\nimport math\nprint(math.pi)\n{F}', 'python'), (f'Ecco: {F}python\nprint(1)\n{F}', 'python')]
-        repairs = re.search(r'const bareframe = .*?\n(?=const faulty = )', page(), re.S)[0]
+        repairs = re.search(r'const bareframe = .*?\n(?=function correct\()', page(), re.S)[0]
         out = self.run_script(repairs + """console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => { const text = united(reframed(bareframe(s))); return [text, fenced(text).map(p => p.language), pageof(text)]; })));""", same + [s for s, _ in slips] + [three], True)
         for text, (got, *_) in zip(same, out): self.assertEqual(got, text)
         for (text, want), (got, languages, whole) in zip(slips, out[len(same):]):
@@ -1224,7 +1224,7 @@ class Page(unittest.TestCase):
         whole = '<!DOCTYPE html>\n<html><head><link rel="stylesheet" href="style.css"></head><body><p>a</p><script src="script.js"></script></body></html>'
         three = '**index.html**\n\n' + block('html', whole) + '\n\n**style.css**\n\n' + block('css', 'p { color: red }') + '\n\n**script.js**\n\n' + block('javascript', 'const a = 1;') + '\n\nSalva i tre file nella stessa cartella.'
         bare = 'Ecco il programma:\n\nimport random\nn = random.randint(1, 9)\nwhile True:\n    x = int(input("Numero? "))\n    if x == n:\n        break\nprint("Bravo")\n\nBuon divertimento!'
-        repairs = re.search(r'const bareframe = .*?\n(?=const faulty = )', page(), re.S)[0]
+        repairs = re.search(r'const bareframe = .*?\n(?=function correct\()', page(), re.S)[0]
         out = self.run_script(repairs + """console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => { const text = united(reframed(bareframe(s))); return [text, fenced(text).map(p => p.language), pageof(text)]; })));""",
                               [pieces, server, three, bare, 'Ieri sono andato al mare.\n\nEra bello.'], True)
         self.assertEqual([out[0][0], out[1][0], out[4][0]], [pieces, server, 'Ieri sono andato al mare.\n\nEra bello.'])
@@ -1490,9 +1490,10 @@ class Page(unittest.TestCase):
         cases = [[f'text = """\n{notice}\n"""\nprint(text)', dict(none, output=notice), ''], ['print("The solution is the knight on the left")', dict(none, output='The solution is the knight on the left'), 'Who lies?'],
                  ['print("The sum is", 2 + 2, "and nothing else")', dict(none, output='The sum is 4 and nothing else'), 'How much is it?'], ['print(6 * 7)', dict(none, output='42'), 'How much is it?'], ['print("ok, this is a long line of text")', dict(none, output='ok, this is a long line of text', error='NameError'), ''],
                  ['for name in ["Anna sits on the left side", "Anna sits on the right side"]:\n    if "left" in name: # one of two\n        print(name)', dict(none, output='Anna sits on the left side', python=True), 'Where is Anna?'],
-                 ["# if it's so\nprint('The solution is if and only if it holds')", dict(none, output='The solution is if and only if it holds', python=True), 'What holds?']]
-        got = self.run_script("""console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([code, r, asked]) => { const recites = recited(code, r); return [recites, report(r, {lang: 'English', asked, recites})]; })));""", cases, True)
-        self.assertEqual([recites for recites, _ in got], [True, True, False, False, False, False, True])
+                 ["# if it's so\nprint('The solution is if and only if it holds')", dict(none, output='The solution is if and only if it holds', python=True), 'What holds?'],
+                 ["print('=' * 40)\nprint('Durante l\\'attesa il pullman non parte')", dict(none, output='=' * 40 + "\nDurante l'attesa il pullman non parte", python=True), ''], ["print('The number of lines in the file is:')\nprint(readText(fileNames[0]).split('\\n').length)", dict(none, output='The number of lines in the file is:\n48'), 'How many lines has this file?']]
+        got = self.run_script("""console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([code, r, asked]) => { const recites = recited(code, r); return [recites, report(r, {lang: 'English', asked, recites, sought: !!asked})]; })));""", cases, True)
+        self.assertEqual([recites for recites, _ in got], [True, True, False, False, False, False, True, True, False])
         self.assertIn('Write this text as your answer now', got[0][1])
         self.assertNotIn('do not repeat', got[0][1])
         self.assertIn('Write another complete ```run block that finds the result out', got[1][1])
@@ -1521,10 +1522,28 @@ class Page(unittest.TestCase):
                  ('# To collect\n\nAt [the office, such as "Post office of [town]" or "branch [name]"] on [date].</br>[Name]', '# To collect\n\nAt [the office, such as "Post office of town" or "branch name"] on [date].<br>[Name]'),
                  ('# Signed\n\n| | |\n|---|---|\n| [Date] | [Name] |\n</br>\n\nIt holds from tomorrow on.', '# Signed\n\n| | |\n|---|---|\n| [Date] | [Name] |\n\nIt holds from tomorrow on.'),
                  (f'Every morning at seven you open the shop, and now it is time to say goodbye.\n\n{letter}', letter), (f'**Registered letter**\n\n{letter}', f'**Registered letter**\n\n{letter}'), (f'Milan, 1 January 2027.\n\n{letter}', f'Milan, 1 January 2027.\n\n{letter}')]
-        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => manuscript(s))));", [s for s, _ in cases], True), [right for _, right in cases])
+        program = '# Word counter\n\nIt counts words.\n\n## Start\n\n```bash\nnpm start\n```'
+        guide = '# A guide to Markdown\n\nMarkdown is a simple way to give a text a form.\n\n```markdown\n# Title\n**bold**\n```\n\nThe sign makes a title.\n\n## Lists\n\n```markdown\n- bread\n- milk\n```\n\nEvery line with a dash is an item.'
+        facts = 'Mont Blanc is the highest mountain of the Alps, and it stands on the border between Italy and France. These are the facts:\n\n| | |\n|---|---|\n| **Height** | 4,806 m |\n| **First climbed** | 8 August 1786 |\n\nThe usual way from Italy begins in Val Veny.'
+        first = 'Dear Sir or Madam,\n\nmy name is Mark Black, and I would like to work as a waiter in your restaurant. ' + 'I have served tables for six years. ' * 4 + '\n\nYours faithfully,\n\nMark Black'
+        long = "[Describe what has happened, for example: on [date] my account was charged with [amount] € for a service that I have never asked for, although I had cancelled it on [date] and nobody has answered]"
+        more = [(f'```markdown\n{program}\n\nThen open the page.\n```', f'{program}\n\nThen open the page.'), (f'~~~markdown\n{program}\n\nThen open the page.\n~~~\n\nHave fun.', f'{program}\n\nThen open the page.'), (f'```markdown\n{program}\n```', program), *((s, s) for s in (program, guide, facts, f'# Complaint\n\n{long}')),
+                (f'{first}\n\n# Mark Black\n\nWaiter\n\n## Work\n\n- [Place]', f'{first}\n\n# Mark Black\n\nWaiter\n\n## Work\n\n- [Place]'), ('# Jacobi\n\n$[A, [B, C]] + [B, [C, A]] = 0$ and [a gap [in] a gap]', '# Jacobi\n\n$[A, [B, C]] + [B, [C, A]] = 0$ and [a gap in a gap]'),
+                (f'Here is the letter:\n\n```markdown\n{head}\n\nDear', f'{head}\n\nDear'), (f'Here is the letter:\n\n<example>\n{letter}\n</example>\n', letter), ('The gaps are between `[ ]`:\n\n# CV of [Name]\n\n- [Tasks, such as: serving [number] tables with [people]]\n- [Years]', '# CV of [Name]\n\n- [Tasks, such as: serving number tables with people]\n- [Years]'),
+                (f'{letter}'.replace('\n<br>\n', '\n</br>\n'), letter.replace('\n<br>\n', '\n')), ('**AGREEMENT**\n\nAnna lends Mark her bicycle until 3 May, and he gives it back clean and in one piece.\n\nRead and signed.\n\n| | |\n|---|---|\n| **Anna** | **Mark** |\n| ........ | ........ |',) * 2]
+        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => manuscript(s))));", [s for s, _ in cases + more], True), [right for _, right in cases + more])
         # while it grows, and the words around it
-        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => [unfenced(s, 'docx'), rimmed(s, 'docx')])));", ['Here:\n\n~~~markdown\n# A', 'Here:\n\n~~~markdown\n# A\n~~~\n\nBye.', '~~~markdown\n# A\n~~'], True),
-                         [['# A', ['Here:', '']], ['# A', ['Here:', 'Bye.']], ['# A', ['', '']]])
+        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => [unfenced(s, 'docx'), rimmed(s, 'docx')])));", ['Here:\n\n~~~markdown\n# A', 'Here:\n\n~~~markdown\n# A\n~~~\n\nBye.', '~~~markdown\n# A\n~~', f'```md\n{program}\n\nThen', f'{guide}', '# A\n\n- one'], True),
+                         [['# A', ['Here:', '']], ['# A', ['Here:', 'Bye.']], ['# A', ['', '']], [f'{program}\n\nThen', ['', '']], [guide, ['', '']], ['# A\n\n- one', ['', '']]])
+        # what somebody has typed stands where the gap was, in the file and for the model. In an older chat nested gaps were filled in one by one, and a file of the user stays as it is
+        typed = self.run_script("""{
+          const x = fresh(), cv = '# CV\\n\\n- [Tasks: serving [number] tables]\\n- [Town]', F = '```', look = n => [paperwork(x, n), history(x, n.id).at(-1).content, unfilled(x, n)];
+          const first = put(x, x.at, 'user', {text: 'my CV', make: 'pdf'}), other = put(x, x.at, 'user', {text: 'as a PDF', make: 'pdf', copied: 'file'}), add = (text, more) => put(x, first.id, 'assistant', {text, ...more});
+          console.log(JSON.stringify([add(F + 'markdown\\n' + cv + '\\n' + F, {filled: {0: 'I cook', 1: 'Rome'}, joined: true}), add(cv, {filled: {0: '12', 1: 'Rome'}}), add(cv, {}), put(x, other.id, 'assistant', {text: 'Title\\n\\n' + cv, told: 'The file is there.'})].map(look)));
+        }""", None, True)
+        paper = '# CV\n\n- [Tasks: serving [number] tables]\n- [Town]'
+        merged = paper.replace('[number]', 'number')
+        self.assertEqual(typed, [['# CV\n\n- I cook\n- Rome'] * 2 + [merged], [paper.replace('[number]', '12').replace('[Town]', 'Rome')] * 2 + [paper], [merged, paper, merged], [f'Title\n\n{paper}', 'The file is there.', f'Title\n\n{paper}']])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_examples(self):
@@ -1547,23 +1566,32 @@ class Page(unittest.TestCase):
         self.assertEqual(dict(zip(asked, found)), asked)
         # A paper in Italian begins with an Italian one. Where there is none, every word is to be translated
         which = {'mi fai una fattura per tre ore di lavoro?': (True, False), 'write me an invoice in Italian': (True, False), 'fammi una fattura in italiano': (True, False), 'fammi una fattura in inglese': (False, False), 'make an invoice for three hours of work': (False, False),
-                 'erstelle eine Rechnung für drei Stunden Arbeit': (False, True), 'fammi una fattura in olandese': (False, True), 'crea un excel con una fattura': (False, True)}
+                 'erstelle eine Rechnung für drei Stunden Arbeit': (False, True), 'fammi una fattura in olandese': (False, True), 'crea un excel con una fattura': (False, True), 'fattura': (True, False), 'preventivo ristrutturazione bagno 3000 euro': (False, False), 'invoice': (False, False)}
         orders = self.run_script("""engine = {settings: {context: 32768}, model: {file: 'a'}};
           console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(text => { const x = fresh(); return question(x, x.at, text, []).order || ''; })));""", list(which), True)
         self.assertEqual({q: ('# Fattura n. [numero]' in o, 'Not a word of it stays in English' in o) for q, o in zip(which, orders)}, which)
-        # The tax and the money of where somebody lives, else of where people speak so, else a gap
+        # What somebody speaks, or to whom a letter goes, is not the language of the paper
+        speaks = {("Write me a CV: I'm a nurse with 10 years of experience, fluent in Spanish.", 'en'): 'en', ('Write a letter to German customers about the new prices', 'en'): 'en', ('Fammi un curriculum: mi chiamo Marco Rossi, diploma di ragioneria, livello B2 in inglese, patente B', 'it'): 'it',
+                  ('volantino per lezioni di conversazione in inglese', 'it'): 'it', ('attestato per un corso in lingua inglese', 'it'): 'it', ('Lebenslauf mit guten Kenntnissen in Englisch und Spanisch', 'de'): 'de', ('mon CV, niveau B2 en anglais', 'fr'): 'fr', ('fammi una fattura in inglese', 'it'): 'en',
+                  ('una lettera in tedesco per un cliente', 'it'): 'de', ('il mio curriculum in inglese, con conoscenze in tedesco e francese', 'it'): 'en', ('a letter in French to my landlord', 'en'): 'fr'}
+        self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([s, l]) => aimed(s, l))));", list(speaks), True), list(speaks.values()))
+        # A file that is changed gets the day of the week of a date, too
+        self.assertIn('June 20, 2027 is a Sunday', self.run_script("console.log(JSON.stringify(noted(fresh(), '', [], 'pdf', false, null, false, true, 'metti la data: 20 giugno 2027 alle 16')));", None, True))
+        # The tax and the money of where somebody lives, else of where people speak so, else a gap. Many use a computer in English who do not live there
         bills = self.run_script("""const [a, b] = ['paper', 'sheet'].map(kind => SAMPLES[kind].find(([k]) => k === 'invoice')[3]), look = s => [/^\\| (?:VAT|IVA|Tax)\\b.*/m.exec(s)[0], s.includes('€')];
-          console.log(JSON.stringify([['en', 'de'], ['it-IT', 'de'], ['en-GB', 'en'], ['en-US', 'en'], ['da-DK', 'en'], ['it-IT', 'it'], ['it-CH', 'it']].map(([where, lang]) => { navigator.language = where; return [...look(localized(lang === 'it' ? NATIVE.it.invoice : a, lang)), look(localized(b, lang, 'sheet'))[0]]; })));""", None, True)
+          console.log(JSON.stringify([['en', 'de'], ['it-IT', 'de'], ['en-GB', 'en'], ['en-US', 'en'], ['da-DK', 'en'], ['it-IT', 'it'], ['it-CH', 'it'], ['en-US', 'it']].map(([where, lang]) => { navigator.language = where; return [...look(localized(lang === 'it' ? NATIVE.it.invoice : a, lang)), look(localized(b, lang, 'sheet'))[0]]; })));""", None, True)
         self.assertEqual(bills, [['| VAT 19% | | | [19% of this sum] € |', True, '| VAT | 19% | | | =ROUND(E10 * B11,2) |'], ['| VAT 22% | | | [22% of this sum] € |', True, '| VAT | 22% | | | =ROUND(E10 * B11,2) |'],
-                                 ['| VAT 20% | | | [20% of this sum] £ |', False, '| VAT | 20% | | | =ROUND(E10 * B11,2) |'], ['| Tax 0% | | | [0% of this sum] $ |', False, '| Tax | 0% | | | =ROUND(E10 * B11,2) |'],
+                                 ['| VAT 20% | | | £[20% of this sum] |', False, '| VAT | 20% | | | =ROUND(E10 * B11,2) |'], ['| Tax 0% | | | $[0% of this sum] |', False, '| Tax | 0% | | | =ROUND(E10 * B11,2) |'],
                                  ['| VAT [rate]% | | | [tax on this sum] € |', True, '| VAT | 0% | | | =ROUND(E10 * B11,2) |'], ['| IVA 22% | | | [22% di questa somma] € |', True, '| VAT | 22% | | | =ROUND(E10 * B11,2) |'],
-                                 ['| IVA [aliquota]% | | | [IVA su questa somma] € |', True, '| VAT | 0% | | | =ROUND(E10 * B11,2) |']])
+                                 ['| IVA [aliquota]% | | | [IVA su questa somma] CHF |', False, '| VAT | 0% | | | =ROUND(E10 * B11,2) |'], ['| IVA 22% | | | [22% di questa somma] € |', True, '| VAT | 22% | | | =ROUND(E10 * B11,2) |']])
+        rules = self.run_script("""console.log(JSON.stringify(['it-IT', 'en-US', 'it-CH'].map(where => { navigator.language = where; return ['invoice', 'receipt', 'resignation'].map(k => /Sistema di Interscambio|Marca da bollo|Ministero del Lavoro/.test(localized(NATIVE.it[k], 'it', 'paper'))); })));""", None, True)
+        self.assertEqual(rules, [[True] * 3, [True] * 3, [False] * 3])
         # The day of the week of a date that is named: the last one and the next one, where the year stays open
         named = self.run_script("""Date = class extends Date { constructor(...a) { a.length ? super(...a) : super(2027, 0, 1, 15, 30); } };
           console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => weekdays(s).split(': a day')[0].trim())));""",
-          ['festa del 20 giugno', 'il pacco ordinato il 3 dicembre', 'chiuso dal 3 al 5 agosto 2027', 'on June 20th, 2027', 'am 3. März', 'il 1° gennaio', 'a letter of 4 July 1776', 'il 31 febbraio', '3,5 marzo', 'marzo', ''], True)
-        self.assertEqual(named, ['June 20, 2026 was a Saturday, June 20, 2027 is a Sunday', 'December 3, 2026 was a Thursday, December 3, 2027 is a Friday', 'August 3, 2027 is a Tuesday, August 5, 2027 is a Thursday', 'June 20, 2027 is a Sunday', 'March 3, 2027 is a Wednesday',
-                                 'January 1, 2027 is a Friday', '', '', '', '', ''])
+          ['festa del 20 giugno', 'il pacco ordinato il 3 dicembre', 'chiuso dal 3 al 5 agosto 2027', 'on June 20th, 2027', 'am 3. März', 'il 1° gennaio', 'a letter of 4 July 1776', 'il 31 febbraio', '3,5 marzo', 'marzo', '', 'il 15/03/2027 manca l\'acqua', '4/5/2027', 'am 13.5.2027', 'on 31/31/2027'], True)
+        self.assertEqual(named, ['June 20, 2026 was a Saturday, June 20, 2027 is a Sunday', 'December 3, 2026 was a Thursday, December 3, 2027 is a Friday', 'August 3, 2027 is a Tuesday, August 5, 2027 is a Thursday', 'June 20, 2027 is a Sunday', 'March 3, 2026 was a Tuesday, March 3, 2027 is a Wednesday',
+                                 'January 1, 2026 was a Thursday, January 1, 2027 is a Friday', '', '', '', '', '', 'March 15, 2027 is a Monday', 'May 4, 2027 is a Tuesday', 'May 13, 2027 is a Thursday', ''])
         self.assertLess(long, 3000)  # milliseconds, also on a busy computer
         self.assertEqual([len(samples[k]) > n for k, n in (('python', 20), ('tool', 15), ('paper', 25), ('sheet', 15), ('deck', 5))], [True] * 5)
         for kind, all in samples.items():

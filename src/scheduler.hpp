@@ -36,6 +36,7 @@ struct Options {
     bool guess = true; // false: one pass per token
     int thoughts = 0;  // most tokens of the thoughts, 0: no limit. Then the answer begins at the end of the line
     bool settle = false; // and they end as soon as the answer does not change any more, see Scheduler::attempt
+    std::vector<std::pair<std::string, double>> blocks; // inside of a code block with this name the temperature is at most so high
     Plain plain;       // what the answer shall not have
     bool keep = true;           // a long text may stay in a file, see shelf.hpp
     bool always = false;        // a short one, too: many requests begin with it, and it belongs to no conversation
@@ -81,6 +82,8 @@ private:
     int mused = 0;       // and these have so many tokens
     int told = 0;        // tokens of what comes after them
     size_t spoken = 0;   // where the answer begins in the text
+    Fence fence;         // the code block that it is in
+    double warm = 0;     // the temperature outside of them
     // Beside long thoughts a short answer is written now and then: what would it be if they ended here?
     std::shared_ptr<Answer> trial; // the one that is being written
     std::weak_ptr<Answer> of;      // this one is a trial for that one
@@ -89,6 +92,7 @@ private:
     std::string would;             // what that was
 
     int left() const; // so many tokens may come before its trial is over
+    void heed(std::string_view s); // this was written, and now the temperature may be another one
     int32_t quit = 0;
     std::atomic<bool> haste{false};
     std::atomic<int> fed{0};

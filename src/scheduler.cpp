@@ -208,6 +208,8 @@ std::shared_ptr<Answer> Scheduler::ask(std::vector<int64_t> prompt, Options o, s
     a->musing = m->text.musing(prompt);
     a->tokens = std::move(prompt);
     a->o = std::move(o);
+    a->warm = a->o.temperature;
+    a->heed(a->o.plain.past);
     if (!limits.alone) a->owner = owner;
     a->name = std::move(owner);
     a->start = now();
@@ -1216,6 +1218,15 @@ bool circles(const std::vector<int64_t>& t, int count, int least, int share) {
 }
 } // namespace
 
+// The temperature depends on nothing but the text, so the same answer comes whatever was guessed before.
+void Answer::heed(std::string_view s) {
+    if (o.blocks.empty()) return;
+    fence.add(s);
+    o.temperature = warm;
+    for (const auto& [kind, most] : o.blocks)
+        if (fence.open() && fence.name == kind) o.temperature = std::min(o.temperature, most);
+}
+
 void Scheduler::add(Seat& s, int64_t t) {
     Answer& a = *s.answer;
     if (!a.numbers.written++) {
@@ -1241,6 +1252,7 @@ void Scheduler::add(Seat& s, int64_t t) {
         const bool was = a.musing;
         a.musing = m->text.musing(a.musing, t, a.place);
         if (was && !a.musing) a.spoken = a.text.size();
+        if (!a.musing) a.heed(std::string_view(a.text).substr(std::max(before, a.spoken)));
         (a.musing ? a.mused : a.told)++;
         if (a.musing) {
             if ((!a.o.thoughts || a.mused < a.o.thoughts) && (a.haste.load(std::memory_order_relaxed) || circles(s.tokens, a.mused, 200, 3))) a.o.thoughts = a.mused;

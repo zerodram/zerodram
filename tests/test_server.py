@@ -8,6 +8,7 @@ import itertools
 import json
 import mmap
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -825,6 +826,53 @@ class Exchange(unittest.TestCase):
         self.assertEqual((answers('x', steady=.999), answers('x', steady=0)), (out, answers('x')))
         for bad in 2, -1, 'x':
             self.assertEqual(Server.call(dict(messages=talk, steady=bad))[0], 400)
+
+    def test_block_temperature(self):
+        """Inside of code blocks of one kind there is less chance, and nowhere else. The text is as if somebody had changed the temperature at the end of every line that begins
+        or ends such a block, whatever the engine has guessed."""
+        talk, drawn, other = [dict(role='user', content='hi')], [0, 0], 0
+        number = synthetic.harmonic(self.dir / 't.zdram', np.random.default_rng(1), more=[' ', '\n', '```', 'run', '`', *'abcdefg', '\n```', 'sh', '\n  ````\n', '\n```run\n', *'hijk', '```\n'], round='text')
+        words = {i for x, i in number.items() if not x.startswith('<|')}  # every other token ends the answer
+        self.change(model='t.zdram')
+
+        def inside(text):
+            marks, name = 0, ''
+            for line in text.split('\n')[:-1]:
+                found = re.fullmatch(r' *(`{3,}) *([^ `]*)([^`]*)', line)
+                if found and not marks:
+                    marks, name = len(found[1]), found[2]
+                elif found and len(found[1]) >= marks and not (found[2] + found[3]).strip():
+                    marks = 0
+            return marks > 0 and name == 'run'
+
+        def expected(m, past, seed, calm):
+            ids = np.concatenate([m.chat(talk), m.encode(past)]).tolist()
+            first = len(ids)
+            with m.session(first + 128) as s:
+                h = s.append(ids)
+                while len(ids) < first + 120:
+                    calmer = calm and inside(past + m.decode(ids[first:]))
+                    drawn[bool(calmer)] += 1
+                    ids.append(pick(m, h, len(ids), min(1.1, calm) if calmer else 1.1, seed, 1000, 1))
+                    if ids[-1] not in words:
+                        return m.decode(ids[first:-1])
+                    h = s.append(ids[-1:])
+            return m.decode(ids[first:])
+        with zd.Model(self.dir / 't.zdram') as m:
+            for past in 'x', '```run\na', '```run', '```sh\na', '````run\n```\n', '```run\na\n```\n', 'x ```run\na', '  ```  run python\n':
+                for seed in range(12):
+                    for calm in .05, 1.9:
+                        got = json.loads(Server.call(dict(messages=[*talk, dict(role='assistant', content=past)], continue_final_message=True, max_tokens=120, temperature=1.1, top_k=1000, top_p=1, seed=seed,
+                                                          block_temperature={'run': calm, 'other': .1}))[1])['choices'][0]['message']['content']
+                        with self.subTest(past=past, seed=seed, calm=calm):
+                            self.assertEqual(got, expected(m, past, seed, calm))
+                            other += got != expected(m, past, seed, None)
+                            if calm > 1.1:
+                                self.assertEqual(got, expected(m, past, seed, None))
+        self.assertGreater(min(drawn), 500)
+        self.assertGreater(other, 20)
+        for bad in 2, [1], {'run': 3}, {'run': 'x'}, {str(i): 1 for i in range(17)}:
+            self.assertEqual(Server.call(dict(messages=talk, max_tokens=1, block_temperature=bad))[0], 400)
 
     def test_avoided_words(self):
         """Words of another language come only if the model is nearly certain, but in programs, names, quotations and titles they are free."""

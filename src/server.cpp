@@ -1254,6 +1254,10 @@ private:
         if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
         o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
         o.plain.steady = number(j, "steady", 0, 0, 1);
+        if (const Json* v = j.get("block_temperature")) {
+            if (v->type != Json::MAP || v->keys.size() > 16) throw Refusal{400, "block_temperature must be a map of up to 16 names and numbers"};
+            for (const std::string& name : v->keys) o.blocks.emplace_back(name, std::max(.01, number(*v, name.c_str(), 2, 0, 2))); // above 0, see Share::greedy
+        }
         if (const Json* v = j.get("avoid"); v && v->type != Json::NONE) {
             if (v->type != Json::LIST || v->list.size() > 5000) throw Refusal{400, "avoid must be a list of up to 5000 words"};
             for (const Json& x : v->list) {

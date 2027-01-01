@@ -1241,6 +1241,33 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(([n[1] for n in got['path'] if n[0] == 'assistant'][-1], len(got['asked'])), (said[1], 3))
         self.assertNotIn('thrown away', got['path'][-2][1])
 
+    def test_a_program_that_only_prints_a_text(self):
+        """What the model has written into a program is its answer, if the user wants a text. If the user wants to know something, it is none, and a right answer after it stays. Programs that somebody asks about are left alone, and every program is written with little chance."""
+        cases = [["Traduci in inglese: durante l'attesa il pullman non parte", ["```run\nprint('The bus doesn\\'t leave while people are waiting.');\n```", "The bus doesn't leave while people are waiting."]],
+                 ['fammi il programma della festa di sabato: alle 16 arrivo, alle 18 torta', ["```run\nprint('Alle 16 arrivano tutti, alle 18 si taglia la torta.');\n```", 'Alle 16 arrivano tutti, alle 18 si taglia la torta.']],
+                 ['Quanti numeri di quattro cifre hanno tutte le cifre diverse e sono divisibili per 5?', ["```run\nprint('I numeri di quattro cifre cercati sono 1008.');\n```", '```run\nlet n = 0;\nfor (let i = 1000; i < 10000; i++) if (new Set(String(i)).size === 4 && i % 5 === 0) n++;\nprint(n);\n```', 'Sono 952.']],
+                 ["Cosa stampa questo programma e perché?\n\n```js\nprint('Ciao a tutti quanti voi');\n```", ["```run\nprint('Ciao a tutti quanti voi');\n```", 'Stampa il saluto.']]]
+        got = self.script(ANSWERS % '[]' + """const inner = call, heat = [], rows = [];
+call = async (path, body, ...more) => { if (path === '/v1/chat/completions' && body.max_tokens !== 0) heat.push(body.block_temperature?.run); return inner(path, body, ...more); };
+for (const [ask, given] of %s) {
+  const y = fresh();
+  talks.set(y.id, y), talk = y, draw();
+  answers.splice(0, answers.length, ...given), out.asked = [];
+  submit(y, {text: ask, own: [], at: y.at, parts: []});
+  for (let quiet = 0, end = performance.now() + 9e3; quiet < 3 && performance.now() < end; await new Promise(r => setTimeout(r, 30))) quiet = out.asked.length >= given.length && !live.size ? quiet + 1 : 0;
+  rows.push([out.asked.slice(1), y.nodes[y.at].text]);
+}
+return JSON.stringify([rows, [...new Set(heat)]]);""" % json.dumps(cases))
+        (bus, feast, count, about), heat = got
+        self.assertEqual([r[-1] for r in (bus, feast, count, about)], [c[1][-1] for c in cases])
+        for told, _ in (bus, feast):
+            self.assertIn('Write this text as your answer now', told[0])
+        self.assertIn('The text stays in its language.', bus[0][0])
+        self.assertIn('Write another complete ```run block that finds the result out', count[0][0])
+        self.assertEqual(len(count[0]), 2)
+        self.assertNotIn('calculated nothing', about[0][0])
+        self.assertEqual(heat, [.2])
+
     def test_a_program_that_is_only_shown(self):
         """If it is to find the answer, it runs, and what the model has made up is never there. In a chat about programs it is an example."""
         said = ['We try all.\n\n```python\nprint(6 * 7)\n```\n\nIt prints 41, so it is 41.', 'It is 42.']
@@ -1391,6 +1418,26 @@ return JSON.stringify(out);""")
         self.assertEqual(got[4], [got[0], ['Save', 'Word']])
         self.assertEqual(got[5], [False, 'Of course! What is your name, and who is the customer?', ['Here is the contract.', 'Contract.pdf'], 2, ['I have taken mean prices.', 'Quotation.pdf', ['Quotation', 'Three doors.'], 'Check the tax.']])
         self.assertEqual([got[6][0], 'Fill in' in got[6][1], 'adapt' in got[6][1]], ['Invoice no. [number]\n\nThree hours for [name].', False, False])
+
+    def test_a_paper_is_drawn_once(self):
+        """Signs that go away move nothing below the sheet. A gap inside of a gap is one field, in a mail as well. What comes from a file of the user keeps all its words and brackets."""
+        got = self.script(r"""talk = fresh(true);
+const say = (ask, text, more) => put(talk, put(talk, talk.at, 'user', ask).id, 'assistant', {text, ...more}), box = n => shown.get(n).box;
+const head = '| | |\n|---|---|\n| **[Nome]**<br>[città] | **Alfa S.r.l.**<br>Ufficio personale |', letter = say({text: 'scrivimi una lettera di dimissioni in pdf', make: 'pdf'}, head + '\n\nGentile signora,\n\ncon la presente rassegno le dimissioni.\n\nDistinti saluti,\n\n</br>\nAnna Verdi');
+const mail = say({text: 'scrivimi una mail per la scuola', leaf: true}, '<example>\nGentile [nome],\n\nsarò assente per [motivo, ad esempio: una visita medica il [data]].\n\n[Firma]\n</example>');
+const file = say({text: 'in pdf', make: 'pdf'}, 'Tesi di laurea\n\nAnna Verdi\n\n# Capitolo 1\n\nUn testo [con una nota [di due righe]].', {told: 'Il file è pronto.'});
+draw();
+draw();
+const count = (s, what) => s.split(what).length - 1, seen = box(letter).innerText, fields = [...box(mail).querySelectorAll('.gap')];
+const type = (e, s) => { e.focus(); e.textContent = s; e.dispatchEvent(new InputEvent('input', {bubbles: true})); e.blur(); };
+const first = fields.map(e => e.dataset.name);
+type(fields[1], 'una visita il 3 maggio');
+return JSON.stringify([count(seen, 'Anna Verdi'), count(seen, 'Distinti saluti'), box(letter).querySelector('figure.paged .leaf').innerText.trim().endsWith('Anna Verdi'), first, box(mail).innerText.includes('example'), history(talk, talk.at).find(m => m.content.startsWith('Gentile') || m.content.includes('sarò assente')).content, box(file).querySelector('figure.paged .leaf').innerText.trim().split(/\s*\n+/).slice(0, 3), paperwork(talk, file) === file.text]);""")
+        self.assertEqual(got[:4], [1, 1, True, ['nome', 'motivo, ad esempio: una visita medica il data', 'Firma']])
+        self.assertFalse(got[4])
+        self.assertIn('sarò assente per una visita il 3 maggio.', got[5])
+        self.assertEqual(got[6], ['Tesi di laurea', 'Anna Verdi', 'Capitolo 1'])
+        self.assertTrue(got[7])
 
     def test_a_heading_stays_with_its_text(self):
         """On paper a heading and the beginning of what follows are one piece: of a list the first point, and the list goes on counting. Nothing gets lost."""

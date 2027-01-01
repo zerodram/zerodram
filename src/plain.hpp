@@ -9,6 +9,38 @@
 #include <vector>
 
 namespace zd {
+// Follows a text while it is being written: is it inside of a code block, and of which kind?
+class Fence {
+public:
+    std::string name; // of the open block
+
+    bool open() const { return marks > 0; }
+
+    void add(std::string_view s) {
+        for (char c : s) {
+            if (c != '\n') {
+                if (line.size() < 200) line += c; // the rest of a longer one changes nothing
+                continue;
+            }
+            const size_t from = std::min(line.find_first_not_of(' '), line.size()), to = std::min(line.find_first_not_of('`', from), line.size());
+            const int count = int(to - from);
+            if (open() && count >= marks && line.find_first_not_of(" \r", to) == line.npos) {
+                marks = 0;
+                name.clear();
+            } else if (!open() && count >= 3 && line.find('`', to) == line.npos) {
+                marks = count;
+                const size_t begin = std::min(line.find_first_not_of(' ', to), line.size());
+                name = line.substr(begin, line.find_first_of(" \r", begin) - begin);
+            }
+            line.clear();
+        }
+    }
+
+private:
+    std::string line; // that has no end yet
+    int marks = 0;    // so many began the block
+};
+
 class Plain {
 public:
     bool pictures = false; // emojis are left out
