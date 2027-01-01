@@ -966,6 +966,7 @@ return JSON.stringify([out, files]);""")
                 self.assertEqual([c for rows in sheets for r in rows for c in r if re.search(r'^#|^=|NaN|undefined|Infinity|^null$', c)], [])
         self.assertEqual([k for k, size in got[1].items() if size < 2000], [])
 
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
     def test_python_from_blocks_above(self):
         """The button Run of a block that uses a function of a block above it in the same answer runs that block first, silently, as in a notebook,
         also for a program that asks. A name that no block makes still gives its error."""

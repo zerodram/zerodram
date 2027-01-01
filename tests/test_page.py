@@ -688,7 +688,7 @@ class Page(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_kinds_of_texts(self):
-        """Who wants a letter, a story or an essay gets what makes a good one of its kind, before the words, and not how programs work. Questions and programs about such texts do not."""
+        """A letter, a story or an essay is written without a word about programs, and without advice, which made them worse. Only a speech has gaps, and a text that is there is only corrected. Questions and programs about such texts are none."""
         kinds = dict(
             mail="scrivi una mail al professore per chiedere di spostare l'esame|mi scrivi una mail di scuse al cliente?|scrivi il testo di una mail per i clienti|write an email to my landlord because the heating is broken|rispondi a questa mail: Buongiorno, la stanza è libera?",
             story='scrivi un racconto breve su un faro|write a short story about a lighthouse keeper|racconta una storia di pirati', tale='scrivi una favola con un lupo e una bambina|inventa una storia della buonanotte per mia figlia',
@@ -705,15 +705,15 @@ class Page(unittest.TestCase):
           engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
           console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => {
             const x = fresh(), q = question(x, 0, s, []), n = put(x, 0, 'user', q);
-            return [GENRES.find(g => (q.order || '').includes(g[2]))?.[0] || 'none', !!q.code, said(n).endsWith(s) || !q.order];
+            return [genre(s)?.[0] || 'none', !!q.code, said(n).endsWith(s) || !q.order, !!q.order, !!q.leaf];
           })));"""
         out = iter(self.run_script(script, [s for v in kinds.values() for s in v], True))
         for kind, sentences in kinds.items():
             for s in sentences:
                 with self.subTest(s):
-                    got, code, last = next(out)
+                    got, code, last, told, leaf = next(out)
                     self.assertEqual((got, last), (kind, True))
-                    if kind != 'none': self.assertFalse(code)
+                    if kind != 'none': self.assertEqual((code, told, leaf), (False, kind in ('speech', 'rewrite'), kind in ('mail', 'speech', 'post', 'message', 'personal', 'review', 'bio', 'text')))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_a_text_is_read_again(self):
@@ -724,7 +724,7 @@ class Page(unittest.TestCase):
           const lines = new Map(), paint = () => {};
           (async () => {
             const all = [];
-            for (const {ask, text, unknown = [], says = '', code, none, first, own, waits, stops} of JSON.parse(require('fs').readFileSync(0))) {
+            for (const {ask, text, unknown = [], foreign = [], says = '', code, none, first, own, waits, stops} of JSON.parse(require('fs').readFileSync(0))) {
               const x = fresh(false, code), up = put(x, x.at, 'user', question(x, x.at, ask, [])), n = put(x, up.id, 'assistant', {text, model: 'a'}), me = {}, asked = [], stop = new AbortController();
               if (first) wordless.clear();
               engine.model.thoughts = own ? 'own' : 'choice';
@@ -734,7 +734,7 @@ class Page(unittest.TestCase):
                 asked.push(path === '/read/words' ? [j.language, j.words] : j.messages[0].content);
                 if (stops && path !== '/read/words') me.respells.abort();
                 signal.throwIfAborted();
-                if (path === '/read/words') return none ? {ok: false, status: 400, json: async () => ({error: {message: 'there is no dictionary of this language'}})} : {ok: true, json: async () => ({unknown: j.words.filter(w => unknown.includes(w)).map(w => [w])})};
+                if (path === '/read/words') return none ? {ok: false, status: 400, json: async () => ({error: {message: 'there is no dictionary of this language'}})} : {ok: true, json: async () => ({unknown: j.words.filter(w => j.language === 'it' ? unknown.includes(w) : !foreign.includes(w)).map(w => [w])})};
                 return {ok: true, json: async () => ({choices: [{message: {content: says}}]})};
               };
               live.set(n, me);
@@ -756,7 +756,12 @@ class Page(unittest.TestCase):
             dict(ask=ask, text='Gli dei stanchi guardavano il mare, e i dei stolti guardavano il cielo che era sopra di loro.'),
             dict(ask=ask, text='Il vecchio disse: «Ho quaratadue anni e un stivale solo.» Poi guardò il mare, e non disse più niente.', unknown=['quaratadue'], says='1. quaratadue → quarantadue'),
             dict(ask='commenta il primo canto di Dante', text='Il canto comincia così: «Nel mezzo del cammin di nostra vita», e la frase dice subito tutto del viaggio.', unknown=['cammin'], says='1. cammin → cammino'),
-            dict(ask='write a story about a lighthouse', text='The lamp of the lighthouse was quaratadue and the sea was calm in the night of the storm.', unknown=['quaratadue'], says='1. quaratadue → forty-two')]
+            dict(ask='write a story about a lighthouse', text='The lamp of the lighthouse was quaratadue and the sea was calm in the night of the storm.', unknown=['quaratadue'], says='1. quaratadue → forty-two'),
+            dict(ask="scrivi un tema sull'amicizia", text='Per Aristote l\'amicizia è una cosa rara. Explanation non ce n\'è, e quel Something si spegne senza Explanation. Odoacro e Segus non la conoscevano, l\'American Cancer Society e la NATO nemmeno. Il Consoleato e Augustolo sono lontani.',
+                 unknown='Aristote Explanation Something Odoacro Segus Cancer NATO Consoleato Augustolo'.split(), foreign=['explanation', 'something', 'cancer'],
+                 says='1. Aristote → virtù\n2. Explanation → spiegazione\n3. Something → qualcosa\n4. Consoleato → Consolato\n5. Augustolo → Augusto'),
+            dict(ask=ask, text='Nel VIII secolo i Latini e Etruschi, e Elvira, stavano vicini(anche troppo vicini) fino a allora. Il lato a attraversa il campo, la serie A arriva, è stato/a aggiunto il XII secolo dal XI. Ti promesso che il giuramento della Pallata resta.'),
+            dict(ask=ask, text='Cara [nome della sorella], ti vedo[un aggettivo] e a alta voce lo dico, e edera e email restano come sono, e ecco tutto.')]
         out = self.run_script(script, jobs, True)
         mended = text.replace('la beam', 'la luce').replace('La beam', 'La luce').replace('quaratadue', 'quarantadue')
         self.assertEqual(out[0][:2], [mended, [['beam', 'luce'], ['quaratadue', 'quarantadue']]])
@@ -775,7 +780,15 @@ class Page(unittest.TestCase):
         self.assertEqual(out[12][0], 'Uno studio del 2012 dice che nel 753 lo stato degli schiavi era quello di uno straniero. Anche gli studenti, nell\'800, sull\'isolato: una prigione, un altro uomo, l\'11 e l\'8 marzo. Dopo i venti c\'era una scadenza.')
         self.assertEqual(out[12][1][:3], [['Un studio', 'Uno studio'], ["nell'753", 'nel 753'], ['il stato', 'lo stato']])
         self.assertEqual(out[15][0], 'Il vecchio disse: «Ho quarantadue anni e uno stivale solo.» Poi guardò il mare, e non disse più niente.')  # in a story quotations are its own
-        self.assertEqual([r[:2] for r in out[13:15] + out[16:]], [[r['text'], []] for r in jobs[13:15] + jobs[16:]])  # what the user asks about stays, and gods, Dante and English
+        self.assertEqual([r[:2] for r in out[13:15] + out[16:18]], [[r['text'], []] for r in jobs[13:15] + jobs[16:18]])  # what the user asks about stays, and gods, Dante and English
+        # With a capital letter only foreign words, and long ones that are changed a little: a name is not exchanged for another one. Old names have their list.
+        self.assertEqual(out[18][0], "Per Aristotele l'amicizia è una cosa rara. Spiegazione non ce n'è, e quel qualcosa si spegne senza spiegazione. Odoacro e Segus non la conoscevano, l'American Cancer Society e la NATO nemmeno. Il Consolato e Augustolo sono lontani.")
+        self.assertEqual(re.findall(r'^\d+\. (\w+):', out[18][2][3], re.M), ['Aristote', 'Explanation', 'Something', 'Consoleato', 'Augustolo'])
+        self.assertNotIn('NATO', out[18][2][0][1])
+        self.assertEqual([q[0] for q in out[18][2][:3]], ['it', 'en', 'fr'])
+        self.assertEqual(out[19][0], "Nell'VIII secolo i Latini ed Etruschi, ed Elvira, stavano vicini (anche troppo vicini) fino ad allora. Il lato a attraversa il campo, la serie A arriva, è stato/a aggiunto il XII secolo dall'XI. Ti prometto che il giuramento della Pallacorda resta.")
+        self.assertEqual(out[20][0], 'Cara [nome della sorella], ti vedo [un aggettivo] e ad alta voce lo dico, e edera e email restano come sono, ed ecco tutto.')
+        self.assertEqual(out[20][1], [['a alta', 'ad alta'], ['e ecco', 'ed ecco']])  # a space is no word
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_widths_of_columns(self):
@@ -1059,7 +1072,7 @@ class Page(unittest.TestCase):
         asked = {'crea un pdf con la fattura per un sito web': 'invoice', 'fammi un curriculum in pdf': 'cv', 'scrivi una lettera di dimissioni in word': 'resignation', 'crea un pdf con un contratto di affitto': 'contract', 'scrivi una lettera di dimissioni': 'resignation',
                  'fammi una delega per ritirare un pacco': 'authorisation', "scrivi una lettera d'amore a Giulia": '', 'come si scrive una lettera di dimissioni?': '', 'scrivi una poesia sul mare': '', 'crea un pdf con una poesia': '', 'spiegami cosa è un contratto': '',
                  'crea un excel per le spese di casa': 'expenses', 'crea un file excel per gestire il magazzino': 'stock', 'crea un excel con 500 numeri casuali': '', 'crea una presentazione powerpoint sui vulcani': 'talk-subject', 'fammi un powerpoint per la mia tesi di laurea': 'talk-thesis',
-                 'crea un pdf sulla seconda guerra mondiale': 'subject', 'scrivi un documento sulla storia di Roma': 'subject', 'crea un pdf con consigli per dormire meglio': 'document', "scrivi un comunicato stampa per l'apertura di una libreria": 'press_release', 'scrivi un racconto in word': '', 'crea una calcolatrice': 'calculator', 'fammi un timer': 'countdown', 'mi serve un convertitore di valute': 'converter', "crea un'app per le spese": 'expenses', 'crea una calcolatrice in python': 'calculator',
+                 'crea un pdf sulla seconda guerra mondiale': '', 'scrivi un documento sulla storia di Roma': '', 'crea un pdf con consigli per dormire meglio': 'document', "scrivi un comunicato stampa per l'apertura di una libreria": 'press_release', 'scrivi un racconto in word': '', 'crea una calcolatrice': 'calculator', 'fammi un timer': 'countdown', 'mi serve un convertitore di valute': 'converter', "crea un'app per le spese": 'expenses', 'crea una calcolatrice in python': 'calculator',
                  'fammi una rubrica in python': 'address_book', 'crea snake in python': 'moving_game', 'programma python per gestire i contatti': 'address_book', 'crea un programma python per catalogare i miei libri': 'library', 'crea un quiz in python': 'quiz', 'create an invoice as a PDF': 'invoice', 'write a python program that manages my contacts': 'address_book', 'make a stopwatch': 'stopwatch'}
         found, samples, long = self.run_script("""
           engine = {settings: {context: 32768}, model: {file: 'a'}};

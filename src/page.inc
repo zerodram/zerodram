@@ -2546,7 +2546,7 @@ const questioned = (x, up, typed, own, parts) => {
   const page = had && PAGED.test(had.text), perhaps = once && !own.length && had && !before && (page || fenced(had.text).some(p => SNAKY.test(p.language))) && path(x, up).slice(-5).includes(had) && maybe(text);
   if (perhaps) return {...unsought(), ...(page && {site: true}), ...((!page || !KITTED.test(had.text)) && {trial: !page ? 'program' : GAMING.test(had.text) ? 'game' : 'tool'}), order: page ? PERHAPS('page', 'html', ', from <!DOCTYPE html> to </html>', ' Its link to game.js, tool.css or kit.css stays: that is there.') : PERHAPS('program', 'python', '', '')};
   const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, long = engine?.model && !must && !wants && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), leaf = !kind && !must && !long && once && !own.length && !x.code && formal(text), pen = !kind && !leaf && !must && !long && once && !x.code && !own.some(tabular) && genre(text), order = [!settings.web && engine?.model && !engine.fixed && LINKED.test(text) && OUTSIDE, leaf && [LEAF, exemplary('paper', text, tongue(text, ''))].join('\n\n'), pen && HAND(pen, tongue(text, '')), make && make !== 'pptx' && own.some(f => f.picture) && NOPICTURES, text && own.some(f => /\.pdf$/i.test(f.name)) && (JOINS.test(text) && /pdf|file|document/i.test(text) || CUTS.test(text)) && UNJOINED, /docx|pdf|md/.test(make) && others.some(k => /xlsx|csv/.test(k)) && TABLETOO, noted(x, up, own, make, code && !leaf && !pen, wants, reads && tongue(text, 'en'), again, !long && text)].filter(Boolean).join('\n\n'); // wants: a table that the program itself makes
-  return {...asked(x, up, typed, own, parts), ...(make && {make, ...(others.length && {also: others})}), ...(code && !leaf && !pen && {code}), ...((must || wants) && {must: true}), ...((leaf || pen && !pen[3] && pen[0] !== 'rewrite') && {leaf: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
+  return {...asked(x, up, typed, own, parts), ...(make && {make, ...(others.length && {also: others})}), ...(code && !leaf && !pen && {code}), ...((must || wants) && {must: true}), ...((leaf || pen && !pen[2] && pen[0] !== 'rewrite') && {leaf: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
 const extended = (x, up, text, make, again) => { // see volume(). A long document that shall be different stays one
   if (make ? !/docx|pdf|md/.test(make) : !WRITTEN.test(text) || HOW.test(text) || /\?\s*$/.test(text) && !BEGS.test(text)) return null;
@@ -10196,33 +10196,6 @@ held in [place] from [date] to [date], for a total of [number] hours.
 
 Service: [amount] € for each person. Made with frozen products: [dishes, or none]. Our staff will gladly show you the list of allergens.
 [Street and number, town] · [telephone] · open [days and hours]`],
-    ['subject', /(?!)/, null, `# How the potato came to Europe
-
-For two hundred years Europeans had the potato and did not eat it. They grew it in botanical gardens, gave it to their pigs and suspected it of spreading disease. That it became the daily food of half a continent has less to do with taste than with hunger, war and a few stubborn people.
-
-## A plant from the mountains
-
-The potato comes from the Andes, from the high country between Peru and Bolivia, where people were growing it at least seven thousand years ago. Maize does not ripen at that height, but potatoes do, and the farmers found a way to keep them for years: they let them freeze at night, trod out the water by day and dried what was left in the sun. When the Spaniards conquered the empire of the Incas in the 1530s, this dried potato fed its armies.
-
-Spanish ships brought the plant across the ocean around 1570. From then on it travelled from garden to garden, as a curiosity with pretty flowers.
-
-## Why nobody wanted it
-
-The distrust had its reasons. The potato belongs to the same family as deadly nightshade, its leaves and berries are poisonous, and the Bible does not mention it. The first plants were also used to the short days near the equator and formed their tubers only late in autumn, so that the harvest in the north was small. It took generations of selection until they grew well in a long northern summer.
-
-## Hunger decides
-
-What changed people's minds was arithmetic. A field of potatoes feeds at least twice as many people as the same field of rye, and soldiers who empty a barn seldom dig up a field. In 1756 Frederick the Great ordered his officials in Prussia to have potatoes planted everywhere. In France the pharmacist Antoine Parmentier, who had lived on them as a prisoner of war in Prussia, praised them for years until the king let him plant a field at the gates of Paris. By 1800 they were ordinary food from Ireland to Poland.
-
-## The price of a single crop
-
-Around 1840 about three million people in Ireland ate hardly anything else. In 1845 a mould from America reached their fields and turned the tubers into a black mass within days, and the harvest failed for several years. About one million people died, and more than a million left the country.
-
-The disaster showed what the success had hidden. Almost all Irish fields held the same variety, and what killed one plant killed them all. Breeders have gone back to the wild potatoes of America since then, to give the cultivated ones a resistance that they lack.
-
-## What remains
-
-Today potatoes grow in more than a hundred countries, and China and India harvest over a third of them. After rice, wheat and maize, the plant that Europe refused for two centuries is one of the foods that mankind can least do without.`],
     ['document', /(?:^|[^\p{L}\d])(?:[\p{L}\d]+)(?![\p{L}\d])/iu, /(?:^|[^\p{L}\d])(?:poesi[ae]|filastrocc\w*|raccont[oi]|romanz[oi]|favol[ae]|fiab[ae]|novell[ae]|canzon[ei]|sonett[oi]|haiku|dialog[oi]|copion[ei]|sceneggiatur[ae]|discors[oi]|preghier[ae]|barzellett[ae]|indovinell[oi]|letter[ae] (?:d['’]|di )amore|letter[ae] (?:a|al|alla|ai|alle|per) .{0,20}?(?:mamma|pap[aà]|madre|padre|nonn\w*|amic\w*|figli\w*|fratell\w*|sorell\w*|mogli\w*|marit\w*|fidanzat\w*|ragazz[oa]|babbo natale|befana|zi[oa]|cugin\w*|me stess\w*)|dichiarazion[ei] d['’]amore|augur[io]|stori[ae] (?:d['’]amore|di (?:paura|fantasia|fantasmi)|per bambini|brev[ei]|inventat[ae]|horror|della buonanotte)|poems?|poetry|nursery rhymes?|(?:short|bedtime|love|horror|children['’]s) stor(?:y|ies)|stor(?:y|ies) (?:about|for (?:kids|children))|novels?|fairy tales?|songs?|lyrics|screenplays?|dialogues?|speech(?:es)?|love letters?|prayers?|jokes?|poemas?|poes[ií]as?|cuentos?|novelas?|canci[oó]n(?:es)?|cartas? de amor|po[eè]mes?|(?:un|le) conte|(?:un|le) roman|chansons?|lettres? d['’]amour|Gedichte?|Märchen|Kurzgeschichten?|(?:einen|den) Roman|Lieder|Liebesbriefe?|(?:um|o) conto|contos (?:infantis|de fadas)|letra de m[uú]sica|can[cç][oõ]es|readme|changelog|quest[oa] (?:testo|risposta|conversazione|chat|messaggio|e?-?mail)|seguente testo|testo (?:seguente|(?:qui |che )?(?:sotto|segue))|(?:tua|ultima|precedente) risposta|cos[iì] com['’][eè]|parola per parola|trasforma(?:mi|lo|la|re)?|esporta(?:mi|lo|la|re)?|trascriv(?:i|ere)|this (?:text|answer|conversation|chat|message)|the (?:text below|following text)|(?:your|last|previous) (?:answer|reply)|word for word|transcribe|este texto|ce texte|cette conversation|diesen Text|wandle|umwandeln|^(?:[^\p{L}\d]*(?:ok(?:ay)?|va bene|bene|perfetto|grazie|s[iì]|allora|ora|adesso|poi|ed?|anche|tutto|puoi|potresti|riesci|mi|me|l[oaie]|ne|fai|fare|fa(?:mm|rm)\w*|farne|(?:crea|genera|prepara|scrivi|metti|salva|manda|esporta|passa)\w{0,4}|d[ae]mm\w*|darm\w*|voglio|vorrei|serve|un[oa]?|il|del|file|documento|formato|in|come|di|da|per (?:favore|piacere)|subito|pdf|word|docx?|scaric\w*|quest[oa]|quello|now|please|can|could|you|make|create|give|it|that|this|an?|the|as|to|into|put|save|export|document|format|and|thanks?|yes|i|want|need|download|ahora|haz\w*|en|el|archivo|por favor|dame\w*|ponlo|quiero|maintenant|fais|moi|fichier|mets|donne|svp|jetzt|mach\w*|mir|das|es|als|eine?|datei|dokument|bitte|gib|und|davon|daraus|agora|fa[zç]a?|isso|em|o|arquivo|ficheiro)(?![\p{L}\d]))+[^\p{L}\d]*$|^[^\p{L}]*(?:(?:ok|ora|adesso|bene|perfetto|grazie|e|poi|puoi|potresti)[ ,]+)*(?:famm|farm|damm|darm|mett|crea|prepara|scriv|salva|mand|esporta|passa)\w*?l[oaie]|traduci\w{0,3}|tradurre|converti\w{0,3}|correggi\w{0,3}|(?:mett\w*|salva\w*|impagina\w*) quest\w+|(?:pdf|word) d[ia] quest\w+|translate|convert|proofread|correct (?:this|my|the)|(?:put|save) this|(?:pdf|word) (?:of|from) this|traduce|traducir|convierte|corrige|traduis|traduire|convertis|übersetze?n?|korrigiere|traduza|traduzir|converta|corrija)(?![\p{L}\d])/iu, `# Saving energy at home
 
 In a European home, heating and hot water take about three quarters of the energy, so this is where saving begins. This guide shows what helps most and what to do first.
@@ -11172,8 +11145,7 @@ const TOPIC = /(?:^|[^\p{L}])(?:document[oi]?|documents?|pdf|docx?|word|file|tes
 const HANDY = /(?:^|[^\p{L}])(?:guid[ae]|consigl\p{L}*|istruzion\p{L}*|tutorial|come|how to|tips|manual\p{L}*|procedur\p{L}*|passo|steps?|list\p{L}*|elenc\p{L}*|tabell\p{L}*|tables?|sched[ae]|punti|bullet|pro e contro|vantaggi|programm\p{L}*|pian[oi]|plans?|regol\p{L}*|rules|faq|domand\p{L}*|questions?|quiz|prodott[oi]|products?|aziend\p{L}*|company|progett[oi]|projects?|propost\p{L}*|spes[ae]|costi|mi[oae]i?|nostr[oaie]|my|our|excel|word su|usare|using)(?![\p{L}])/iu;
 const sampled = (kind, text, as) => { // as: the kind of the file
   const s = text.length > 800 ? text.slice(0, 600) + '\n' + text.slice(-200) : text, hit = SAMPLES[kind].find(([, words, not]) => words.test(s) && !not?.test(s)); // what somebody wants stands at its beginning or at its end
-  const one = hit?.[0] === 'document' && TOPIC.test(s) && !HANDY.test(s) ? SAMPLES[kind].find(([name]) => name === 'subject') : hit;
-  return one && (!as || !one[4] || one[4].includes(as)) ? one : null;
+  return hit && !(hit[0] === 'document' && TOPIC.test(s) && !HANDY.test(s)) && (!as || !hit[4] || hit[4].includes(as)) ? hit : null; // about a subject a model writes better without an example
 };
 const exemplary = (kind, text, lang, as) => { // the same for a document, a table or slides
   const known = sampled(kind, text, as), name = LANGUAGES[lang];
@@ -11190,39 +11162,37 @@ ${{paper: `Its subject and its contents are only an example. What you know about
 const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form|flyer|brochure|notice|rules|press_release|invitation)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
 const formal = text => ORDER.test(text) && !HOW.test(text) && !/\?\s*$/.test(text.replace(BEGS, '')) && FORMAL.test(sampled('paper', text)?.[0] || '');
 const LEAF = `The user can save your answer as a Word document or a PDF with one click. So write the document itself, complete, in Markdown. Before it at most one short sentence, and after it at most one on what has to be filled in.`;
-// A mail, an essay, a story: what a good one of its kind has. Without it a model writes what it has read most often. bare: it needs no gaps, since nothing in it has to be true.
+// A mail, an essay, a story: a text to read, to copy or to keep, which needs no programs. bare: it has no gaps, since nothing in it has to be true.
 const PENS = '(?:fa(?:i|mmi|cci|rmi|re)?|cre\\p{L}*|(?:ri)?scriv\\p{L}*|prepar\\p{L}*|gener\\p{L}*|elabor\\p{L}*|redig\\p{L}*|compon\\p{L}*|realizz\\p{L}*|invent\\p{L}*|abbozz\\p{L}*|butta(?:mi)? giù|racconta(?:mi|ci)?|rispond\\p{L}*|(?:mi |ci )?serv(?:e|ono|irebbe)|vorrei|voglio|dammi|ho bisogno di|reply|answer|write|draft|compose|create|make|give me|i need|i want|schreib\\p{L}*|écri\\p{L}*|rédig\\p{L}*|escrib\\p{L}*|escrev\\p{L}*)';
 const penning = nouns => new RegExp(`(?:^|[^\\p{L}])${PENS}(?:[ ,]+(?:un[ao]? |il |a |the |l['’])?(?:bozza|testo|inizio|esempio|modello|draft|beginning|example) (?:di|per|of|for|d['’](?=\\p{L})))?(?:[ ,]+(?:per favore|(?!(?:che|per|su\\p{L}*|con|d[ie]|d[ae]l\\p{L}*|dei|degli|all?\\p{L}{0,2}|in|nel\\p{L}*|da|which|that|for|about|on|with|of|to|from|my help|programm\\p{L}*|funzion\\p{L}*|functions?|quer(?:y|ies)|scripts?|codice|code|sito|app|gioco|help|\\p{L}+(?:[aei]re|rre|ando|endo))(?![\\p{L}]))[\\p{L}\\d]+))*?[ ,]+(?:[\\p{L}]+['’])?(?:${nouns})(?![\\p{L}])`, 'iu');
 const GENRES = [
-  ['rewrite', /(?:^|[^\p{L}])(?:riscriv\p{L}*|riformul\p{L}*|rielabor\p{L}*|parafras\p{L}*|miglior\p{L}*|perfezion\p{L}*|sistem[ai]\p{L}*|rend\p{L}* (?:più |meglio |migliore )|rewrite|rephrase|reword|improve|polish|umformulier\p{L}*|reformul\p{L}*)[^:\n]{0,80}(?::|\n)\s*\S[\s\S]{20,}/iu, `The user wants this text to be written better. Write only the new text, without a word before or after it. It says the same, in the same person and tense, and nothing is added to it. Repair grammar, spelling and punctuation, say once what stands there twice, put exact verbs in the place of fillers, join what belongs together, and let long and short sentences take turns. It still sounds like the one who wrote it.`],
-  ['mail', penning('e-?mails?|mails?|pec|correo|courriel'), `This is an e-mail. Its first line is the subject in at most eight words, behind the word for it in bold. Then a greeting that fits this person. The first sentence says what is wanted, the next two or three why, and what the other one only has to accept or to answer. At most 120 words. Polite without servility: no long excuses, nobody takes the liberty of anything, nobody is thanked for their patience.`],
-  ['tale', penning('fiab[ae]|favol[ae]|filastrocc\\p{L}*|stori[ae] (?:della buonanotte|per (?:bambin|bimb|mi[ao] figli|mi[ao] nipot)\\p{L}*)|fairy ?tales?|bedtime story|märchen|conte de fées'), `This is a tale to read aloud to a child. Somebody small has one wish, tries three times, and each time something comes back word for word, so that the child can say it along. Short sentences, things that one can touch, a danger that is not too great, people and animals who speak. It ends with a smile and without a moral: the child has understood it. A title of two to five words. 400 to 700 words.`, 'bare'],
-  ['story', penning("raccont[oi]|raccontin[oi]|novell[ae]|storiell[ae]|(?:un['’]?altra|una|delle|due|tre|qualche)(?: (?!breve)\\p{L}+)? stori[ae](?! (?:della buonanotte|per (?:bambin|bimb|mi[ao] figli|mi[ao] nipot)))|una breve storia(?! d(?:i|el|ella|ello|ei|elle|ell['’]) ?(?!un))|short stor(?:y|ies)|stor(?:y|ies)|kurzgeschichten?|geschichten?|nouvelles?|cuentos?|contos?"), `This is a short story. Somebody wants something, and something stands in the way. Show it in two or three scenes with a place, things and gestures, and explain nothing that one can see. A gesture stands in the place of the name of a feeling. People speak, briefly and past each other, as people do. Begin in the middle of things. The end is a picture or a sentence that changes how one sees the beginning, no moral and no dream. Names and things that belong to that place and time. A title of one to four words. 600 to 900 words.`, 'bare'],
-  ['poem', penning('poesi[ae]|poema|sonett[oi]|haiku|poems?|sonnets?|gedichte?|poèmes?'), `This is a poem. It stays with one thing that can be seen, heard or touched, and says through it what it means, without naming the feeling. No word that stands in every poem about this subject, no comparison that one has heard before. Short lines, which break where one takes a breath. Rhymes only if the user wants them. 10 to 18 lines below a title, unless its form wants another number, and nothing after them.`, 'bare'],
-  ['speech', penning('discors[oi]|brindisi|orazion[ei]|speech(?:es)?|toasts?|eulogy|rede|discours|discurso'), `This is a speech to be read aloud in two to three minutes: 280 to 380 words, short sentences, simple words. It greets those who are there, tells one small episode, says one thing that is true only of these people, and ends with a sentence after which all raise their glasses or clap. The episode is something that only the user knows: unless they have told it, a gap says what fits there, such as [an episode from when you were children]. No quotation, no definition of love or friendship, and nobody is gathered here today.`],
-  ['post', penning('post|didascali[ae]|caption|tweet|thread|storia instagram|annunci[oi] (?:per|su|di) (?:instagram|facebook|linkedin|i social)'), `This is a post for social media. Its first line makes people stop: something concrete, no greeting and no question. Then 40 to 90 words in short paragraphs, and at the end one thing to do. At most four hashtags that people really search for.`],
-  ['message', penning("messaggi[oi](?! (?:di |d['’])?(?:error|sistem|log|benvenut))|messaggin[oi]|sms|whatsapp|auguri|bigliett(?:o|ino) (?:di|per|d)|condoglianze|(?:text )?messages?|greetings?|birthday card|nachricht|mensaje|mensagem"), `This is a short message as people really send them: two to four sentences, without a subject. It says something that fits only this person and this moment. Where the user has not told it, a gap says what belongs there. No proverb, no quotation, no row of good wishes.`],
-  ['personal', penning("letter[ae] (?:d['’] ?amore|d['’] ?amicizia|d['’] ?addio|di (?:scuse|ringraziamento|perdono|addio)|(?:a|per) (?:un[ao']? |il |la |i |le |l['’]|mi[ao] |mio |mia |al |alla |ai )*(?:amic|mamma|madre|papà|padre|nonn|figli|fidanzat|ragazz|marit|moglie|sorell|fratell|babbo natale))\\p{L}*|love letters?|letter to my (?:mum|mom|mother|dad|father|friend|wife|husband|son|daughter|grand\\p{L}+)|liebesbriefe?|lettre d['’]amour|carta de amor"), `This is a personal letter. It speaks to one person as one speaks to them across a table, and begins in the middle, with one memory or one thing that only the two of them know: a gap, unless the user has told it. Then what has never been said, in simple words. No comparison with stars, sun, sea or fire, nobody is everything to anybody. 120 to 220 words.`],
-  ['article', penning('articol[oi]|blog ?post|post (?:per|di|del|sul) (?:il |un |mio )*blog|articles?|artikel|artículos?|artigos?|newsletter|editoriale'), `This is an article for people who stop reading when it gets boring. Its title says what they will know afterwards, without a colon and without a superlative. It begins with a scene, a fact or a mistake that many make. Every section has one thought, and an example with a person, a place or an hour in it. Headings only in a text of more than 500 words, three to five, each of them a statement. It ends with something that one can do today. 500 to 800 words.`, 'bare'],
-  ['essay', penning("tem[ai]|test[oi] (?:argomentativ[oi]|espositiv[oi]|descrittiv[oi]|narrativ[oi])|sagg[io]o? (?:brev[ei]|su|sul\\p{L}*|di)|sagg(?:io|i)|componiment[oi]|composizion[ei]|riflession[ei]|essays?|compositions?|aufsatz|dissertation|rédaction|ensayos?|redacción|redação"), `This is a composition. It begins with something that one can see, a situation in a few sentences, not with a definition and not with the history of mankind. From there comes the thought that it defends. Then four or five paragraphs without headings, each with one thought, its reason and an example from life or from a book that you know well; one of them takes the best objection seriously. The last one does not sum up, it goes a step further. 500 to 700 words, in the language of somebody of that age who writes well.`, 'bare'],
-  ['study', penning("relazion[ei] (?:su\\p{L}*|di (?:scienz|stori|geograf|chimic|biolog|fisic|italian|tecnolog)\\p{L}*)|ricerc(?:a|he|hina) (?:su\\p{L}*|di|per)|tesin[ae]|approfondiment[oi]|reports? (?:on|about)|referat|exposés? sur"), `This is a text to learn from. A title, then two or three sentences on what it is about and why it is worth knowing. Then four to six sections with short headings, in whole sentences that build on each other: what it is, how it comes about step by step, what follows from it, with the names, dates and numbers that you are sure of and one example from daily life. A technical term is explained where it first stands. No list where sentences do. 600 to 900 words, in the language of the class or of the readers that the user names.`, 'bare'],
-  ['summary', penning("riassunt[oi]|sintesi(?! (?:prote|cloro|chimic|organic|ma?teri))|sunto|summar(?:y|ies)|zusammenfassung|résumés?|resumen|resumo"), `This is a summary. Its first sentence says what it is about and what came of it. Then the steps in their order, each with its reason, with the names and dates that you are sure of. Whole sentences in three to six paragraphs, no table of dates. 250 to 400 words, unless the user wants another length. Of a text that is here only what stands there, in about a quarter of its length.`, 'bare'],
-  ['product', penning("descrizion[ei] (?:del |di un |per il |per un |dei |di )?(?:prodott[oi]|articol[oi]|oggett[oi])|descrizion[ei] (?:per|di) (?:vend\\p{L}*|vinted|subito|ebay|etsy|amazon|airbnb)|annunci[oi]|product descriptions?|listings?|produktbeschreibung"), `This is a text that sells. Its first sentence says what it is and what one has from it every day. Then three or four sentences on how it is made and how it feels, and a short list with what one wants to know before buying: material, size, weight, state, price. No superlatives, and nothing about it that the user has not said.`],
-  ['review', penning('recension[ei]|reviews?|rezension|critiques?|reseñas?'), `This is a review. The judgement stands in its first sentence. Then two or three things that one has seen, tasted or used, with details, one that was not good, and for whom it is right. Only the user knows what they have experienced: gaps say what belongs there. 80 to 150 words.`],
-  ['bio', penning("bio|biografi[ae] (?:per|di me|mia|personale|professionale)|(?:presentazione|descrizione) (?:di me|personale|professionale)|chi sono|about me|profil[oi] (?:linkedin|professional[ei])|summary (?:for|per) linkedin"), `These are a few lines about a person. The first sentence says what they do and for whom. Then what they have done, with numbers and names, and one thing that one remembers. Nobody is passionate, dynamic or a team player. 60 to 120 words, in the first person unless the user wants it otherwise.`],
-  ['text', penning("(?:introduzion[ei]|conclusion[ei]|premess[ae]|prefazion[ei]|paragraf[oi]|capitol[oi]|test[oi](?! (?:dell[ae] |di (?:una |un )?|per (?:una |la )?)?canzon)|pagin[ae]|introductions?|conclusions?|paragraphs?|texts?|einleitung|introducción|introdução)(?! (?:web|html|internet|excel|word))"), `This is a text for readers. It begins with the thing itself, not with words about the text. One thought follows from the other, each with its reason and an example. An introduction says which question the text answers, why it matters, and how it goes on; a conclusion says what one knows now and did not know before. Paragraphs without headings, 200 to 400 words.`],
+  ['rewrite', /(?:^|[^\p{L}])(?:riscriv\p{L}*|riformul\p{L}*|rielabor\p{L}*|parafras\p{L}*|miglior\p{L}*|perfezion\p{L}*|sistem[ai]\p{L}*|rend\p{L}* (?:più |meglio |migliore )|rewrite|rephrase|reword|improve|polish|umformulier\p{L}*|reformul\p{L}*)[^:\n]{0,80}(?::|\n)\s*\S[\s\S]{20,}/iu],
+  ['mail', penning('e-?mails?|mails?|pec|correo|courriel')],
+  ['tale', penning('fiab[ae]|favol[ae]|filastrocc\\p{L}*|stori[ae] (?:della buonanotte|per (?:bambin|bimb|mi[ao] figli|mi[ao] nipot)\\p{L}*)|fairy ?tales?|bedtime story|märchen|conte de fées'), 'bare'],
+  ['story', penning("raccont[oi]|raccontin[oi]|novell[ae]|storiell[ae]|(?:un['’]?altra|una|delle|due|tre|qualche)(?: (?!breve)\\p{L}+)? stori[ae](?! (?:della buonanotte|per (?:bambin|bimb|mi[ao] figli|mi[ao] nipot)))|una breve storia(?! d(?:i|el|ella|ello|ei|elle|ell['’]) ?(?!un))|short stor(?:y|ies)|stor(?:y|ies)|kurzgeschichten?|geschichten?|nouvelles?|cuentos?|contos?"), 'bare'],
+  ['poem', penning('poesi[ae]|poema|sonett[oi]|haiku|poems?|sonnets?|gedichte?|poèmes?'), 'bare'],
+  ['speech', penning('discors[oi]|brindisi|orazion[ei]|speech(?:es)?|toasts?|eulogy|rede|discours|discurso')],
+  ['post', penning('post|didascali[ae]|caption|tweet|thread|storia instagram|annunci[oi] (?:per|su|di) (?:instagram|facebook|linkedin|i social)')],
+  ['message', penning("messaggi[oi](?! (?:di |d['’])?(?:error|sistem|log|benvenut))|messaggin[oi]|sms|whatsapp|auguri|bigliett(?:o|ino) (?:di|per|d)|condoglianze|(?:text )?messages?|greetings?|birthday card|nachricht|mensaje|mensagem")],
+  ['personal', penning("letter[ae] (?:d['’] ?amore|d['’] ?amicizia|d['’] ?addio|di (?:scuse|ringraziamento|perdono|addio)|(?:a|per) (?:un[ao']? |il |la |i |le |l['’]|mi[ao] |mio |mia |al |alla |ai )*(?:amic|mamma|madre|papà|padre|nonn|figli|fidanzat|ragazz|marit|moglie|sorell|fratell|babbo natale))\\p{L}*|love letters?|letter to my (?:mum|mom|mother|dad|father|friend|wife|husband|son|daughter|grand\\p{L}+)|liebesbriefe?|lettre d['’]amour|carta de amor")],
+  ['article', penning('articol[oi]|blog ?post|post (?:per|di|del|sul) (?:il |un |mio )*blog|articles?|artikel|artículos?|artigos?|newsletter|editoriale'), 'bare'],
+  ['essay', penning("tem[ai]|test[oi] (?:argomentativ[oi]|espositiv[oi]|descrittiv[oi]|narrativ[oi])|sagg[io]o? (?:brev[ei]|su|sul\\p{L}*|di)|sagg(?:io|i)|componiment[oi]|composizion[ei]|riflession[ei]|essays?|compositions?|aufsatz|dissertation|rédaction|ensayos?|redacción|redação"), 'bare'],
+  ['study', penning("relazion[ei] (?:su\\p{L}*|di (?:scienz|stori|geograf|chimic|biolog|fisic|italian|tecnolog)\\p{L}*)|ricerc(?:a|he|hina) (?:su\\p{L}*|di|per)|tesin[ae]|approfondiment[oi]|reports? (?:on|about)|referat|exposés? sur"), 'bare'],
+  ['summary', penning("riassunt[oi]|sintesi(?! (?:prote|cloro|chimic|organic|ma?teri))|sunto|summar(?:y|ies)|zusammenfassung|résumés?|resumen|resumo"), 'bare'],
+  ['product', penning("descrizion[ei] (?:del |di un |per il |per un |dei |di )?(?:prodott[oi]|articol[oi]|oggett[oi])|descrizion[ei] (?:per|di) (?:vend\\p{L}*|vinted|subito|ebay|etsy|amazon|airbnb)|annunci[oi]|product descriptions?|listings?|produktbeschreibung")],
+  ['review', penning('recension[ei]|reviews?|rezension|critiques?|reseñas?')],
+  ['bio', penning("bio|biografi[ae] (?:per|di me|mia|personale|professionale)|(?:presentazione|descrizione) (?:di me|personale|professionale)|chi sono|about me|profil[oi] (?:linkedin|professional[ei])|summary (?:for|per) linkedin")],
+  ['text', penning("(?:introduzion[ei]|conclusion[ei]|premess[ae]|prefazion[ei]|paragraf[oi]|capitol[oi]|test[oi](?! (?:dell[ae] |di (?:una |un )?|per (?:una |la )?)?canzon)|pagin[ae]|introductions?|conclusions?|paragraphs?|texts?|einleitung|introducción|introdução)(?! (?:web|html|internet|excel|word))")],
 ];
 const genre = text => { // the one that is named first: "un riassunto della storia di Roma" is a summary
   if (HOW.test(text) || inquires(text) || /\?\s*$/.test(text.split(/[:\n]/)[0]) && !BEGS.test(text)) return null; // a text that is given with it may end with a question
   const all = GENRES.map(g => [g, g[1].exec(text)]).filter(([, m]) => m).map(([g, m]) => [g, g[0] === 'rewrite' ? 0 : m.index + m[0].length + 1e4 * (g[0] === 'text')]);
   return all.sort((a, b) => a[1] - b[1])[0]?.[0] || null;
 };
-const HAND = ([kind, , craft, bare], lang, file) => {
-  const name = LANGUAGES[lang];
-  return kind === 'rewrite' ? craft : `${craft} If the user says how long it shall be, or how, that counts.
-
-Write nothing but the text itself, without a word before it.${bare ? '' : ' What only the user can know and has not said, such as names, dates, places, prices or the reason, stays a gap in square brackets with two or three words on what belongs there: never invent it.' + (file ? '' : ' After the text at most one sentence: what has to be filled in.')} Write ${name ? `in ${name}, ` : ''}as somebody writes who has grown up with this language, not as one translates. Concrete things in the place of big words, facts and quotations only if you are sure of them. No stock phrases such as "in today's world", no "not only this, but also that", no rows of three, no exclamation marks, no bold words in the text.${bare ? '' : ` Today is ${day()}.`}`;
-};
+// Two of them are told how. For the others eight ways were compared, and the judges did not know which text came from which: a small model writes best when nobody
+// tells it about style, see docs/results.md.
+const HAND = ([kind], lang) => kind === 'rewrite' ? `The user wants this text to be written better. Write only the new text, without a word before or after it. It says the same, in the same person and tense, and nothing is added to it. Repair grammar, spelling and punctuation, say once what stands there twice, put exact verbs in the place of fillers, join what belongs together, and let long and short sentences take turns. It still sounds like the one who wrote it.`
+  : kind === 'speech' ? `Write nothing but the text itself, ${LANGUAGES[lang] ? `in ${LANGUAGES[lang]}, ` : ''}as people speak and write every day: common words, short main clauses, at most one comparison in the whole text. If you are not sure that a word exists, take a simpler one${lang === 'en' ? '' : ', and none from English'}. No quotations. What only the user can know, such as names, dates, reasons or memories, stays a gap in square brackets, at most four of them, each named in two or three words: never invent it. If the user says how long it shall be, or how, that counts.` : '';
 const fenced = text => { // the blocks of code in it
   const lines = text.split('\n'), out = [];
   for (let i = 0; i < lines.length; i++) {
@@ -12026,7 +11996,7 @@ const beginning = f => `readText(${JSON.stringify(f.name)}) begins with ${JSON.s
 const noted = (x, up, own, make, code, wants, reads, again, text) => { // reads: a program has to go through all files. The language of the question
   const way = rest(x, up).way, told = way.some(o => o.order?.includes('```run')), all = unboxed(told && !reads ? own : [...new Set([...books(x, up), ...own])]), tables = all.filter(f => tabular(f) && f.list.length), texts = all.filter(f => !tabular(f) && f.list.some(([, s]) => s.trim()));
   const paper = /docx|pdf|md/.test(make) && !again && text, pen = paper && /^(?:document)?$/.test(sampled('paper', text, make)?.[0] || '') && genre(text); // the example of a document with headings and tables is none for a story
-  const shown = pen ? HAND(pen, tongue(text, ''), true) : make && !again && text && /docx|pdf|md|xlsx|pptx/.test(make) && exemplary(make === 'xlsx' ? 'sheet' : make === 'pptx' ? 'deck' : 'paper', text, tongue(text, ''), make);
+  const shown = pen ? HAND(pen, tongue(text, '')) : make && !again && text && /docx|pdf|md|xlsx|pptx/.test(make) && exemplary(make === 'xlsx' ? 'sheet' : make === 'pptx' ? 'deck' : 'paper', text, tongue(text, ''), make);
   return [make && MADE.replace(/\{(\d)\}/g, (_, i) => shown && ORDERS[make][i] === AS ? 'the document itself, complete, in Markdown' : ORDERS[make][i]), make && again && AGAIN, shown, code && !told && TOOLS, code && tables.slice(0, 4).map(shape).join('\n'), reads && READS, reads && [all.length > 1 && `There are ${all.length} files.`, ...texts.slice(0, 2).map(beginning), reads !== 'en' && `Write titles and the names of columns in ${LANGUAGES[reads]}.`].filter(Boolean).join('\n'), wants && `The user wants ${ORDERS[wants][0]}: the program has to give it with saveFile.`].filter(Boolean).join('\n\n');
 };
 const pictured = c => { // a chart in the page
@@ -12509,13 +12479,19 @@ const avoided = (x, up) => {
 };
 // What is no prose: programs, formulas, addresses, names of files, quotations. It becomes blanks, so that every place stays where it is.
 const prosaic = (text, literal) => (literal ? text.replace(/«[^»\n]{1,500}»|“[^”\n]{1,500}”|„[^“\n]{1,500}“|"[^"\n]{1,500}"/g, s => ' '.repeat(s.length)) : text).replace(/^ *(`{3,}|~{3,})[\s\S]*?(?:^ *\1.*$|$(?![\s\S]))|`[^`\n]*`|\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|(?:https?:\/\/|www\.)[^\s|]+|[^\s|]+@[^\s|]+|<[^>\n]*>|\| *=[^|\n]*|%\w+|^ *>.*|\b[\w-]+\.[a-z]\w{1,4}\b/gm, s => ' '.repeat(s.length));
-// The small words of Italian take the form that the next word asks for: uno studio, degli schiavi, all'isolato, nel 753. Small models get it wrong now and then.
+// The small words of Italian take the form that the next word asks for: uno studio, degli schiavi, all'isolato, nel 753, ed era, nell'VIII secolo. Small models get it wrong
+// now and then.
 const FITS = {
   hard: {un: 'uno', il: 'lo', del: 'dello', al: 'allo', dal: 'dallo', nel: 'nello', sul: 'sullo', quel: 'quello', bel: 'bello', i: 'gli', dei: 'degli', ai: 'agli', nei: 'negli', sui: 'sugli', quei: 'quegli', bei: 'begli', nessun: 'nessuno', ciascun: 'ciascuno', alcun: 'alcuno'},
   soft: {dello: 'del', allo: 'al', nello: 'nel', sullo: 'sul', degli: 'dei', agli: 'ai', negli: 'nei', sugli: 'sui'},
   vowel: {il: "l'", del: "dell'", al: "all'", dal: "dall'", nel: "nell'", sul: "sull'", quel: "quell'", bel: "bell'", i: 'gli ', dei: 'degli ', ai: 'agli ', nei: 'negli ', sui: 'sugli ', quei: 'quegli ', bei: 'begli '},
   whole: {l: 'il ', dell: 'del ', all: 'al ', dall: 'dal ', nell: 'nel ', sull: 'sul '}};
-const CLUSTER = /^(?:s[bcdfghklmnpqrtvwz]|z|gn|ps[aeiou]|x)/, SINGLE = /^(?:[bcdfglmnpqrtvs][aeiouàèéìòù]|[bcdfgpt][rl][aeiouàèéìòù])/, EIGHTY = /^(?:8|11|8\d|8\d\d)$/;
+const CLUSTER = /^(?:s[bcdfghklmnpqrtvwz]|z|gn|ps[aeiou]|x)/, SINGLE = /^(?:[bcdfglmnpqrtvs][aeiouàèéìòù]|[bcdfgpt][rl][aeiouàèéìòù])/, EIGHTY = /^(?:8|11|8\d|8\d\d)$/, LETTERED = /^(?:coefficient[ei]|lat[oi]|punt[oi]|vettor[ei]|variabil[ei]|parametr[oi]|costant[ei]|rett[ae]|termin[ei]|letter[ae]|vitamin[ae]|grupp[oi]|tip[oi]|class[ei]|serie|pian[oi]|cas[oi]|opzion[ei]|soluzion[ei]|rispost[ae]|numer[oi]|bas[ei]|esponent[ei]|valor[ei]|angol[oi]|insiem[ei]|allegat[oi]|part[ei]|sezion[ei]|fas[ei]|modell[oi]|epatite|categori[ae]|scal[ae]|squadr[ae]|formul[ae]|vocal[ei]|not[ae])$/; // what may have a or e as its name
+const CALLED = new Map(`Aristotele: Aristote Aristotle, Platone: Platon Plato, Socrate: Socrates, Omero: Homère, Virgilio: Virgile, Ovidio: Ovide, Cicerone: Cicéron, Seneca: Sénèque, Epicuro: Épicure Epicurus, Epitteto: Épictète Epictetus, Plutarco: Plutarque
+  Plutarch, Erodoto: Hérodote Herodotus, Tucidide: Thucydide Thucydides, Sofocle: Sophocle Sophocles, Euripide: Euripides, Eschilo: Eschyle Aeschylus, Pitagora: Pythagore Pythagoras, Archimede: Archimède Archimedes, Ippocrate: Hippocrate Hippocrates,
+  Tolomeo: Ptolémée Ptolemy, Copernico: Copernic Copernicus, Romolo: Romulus Romulo, Adriano: Hadrien Hadrian Hadriano, Traiano: Trajan, Gallieno: Gallien Gallienus, Diocleziano: Dioclétien Diocletian, Giustiniano: Justinien Justinian, Termidoro: Termidor
+  Thermidor, Carlo Magno: Charlemagne, Costituente: Constituante`.split(/,\s+/).flatMap(l => l.split(': ')[1].split(/\s+/).map(w => [w, l.split(': ')[0]]))); // names of old times that models leave as they are in French or English
+const ALWAYS = [[/(?:giuramento|promessa|sala) della pall(?:ata|acotta)(?!\p{L})/giu, s => s.replace(/\S+$/, 'Pallacorda')], [/(?:^|[^\p{L}])[TtVv]i promesso(?= (?:che|di|d['’]|il|la|lo|le|i|gli|un)(?!\p{L}))/gu, s => s.replace('promesso', 'prometto')]]; // never right
 const agreed = (text, literal) => { // [place, length, what belongs there]
   const s = prosaic(text, literal), all = [...s.matchAll(/[\p{L}\d]+/gu)], out = [], gods = /\bd[eè]i (?:greci|romani|pagani|egizi|antichi)|(?:gli|degli|agli|di|due|altri|molti) d[eè]i(?!\p{L})|divinit|mitolog|pante/iu.test(s);
   all.forEach((m, k) => {
@@ -12523,7 +12499,11 @@ const agreed = (text, literal) => { // [place, length, what belongs there]
     if (!next || /[\p{L}\d'’*_-]/u.test(s[from - 1] || ' ') || a.length > 1 && a === a.toUpperCase()) return;
     const gap = s.slice(end, next.index), b = next[0], to = b.toLowerCase(), upper = a[0] !== low[0], many = /^(?:i|dei|ai|nei|sui|quei|bei)$/.test(low), figure = parseInt(b, 10) >= 0;
     const put = word => { out.push([from, next.index - from, upper ? word[0].toUpperCase() + word.slice(1) : word]); };
-    if (gap === ' ' && !figure) {
+    if (gap === ' ' && /^(?:VIII|XI)$/.test(b)) { // ottavo, undicesimo
+      if (FITS.vowel[low] && !many && !/^(?:quel|bel)$/.test(low)) put(FITS.vowel[low]);
+    } else if (gap === ' ' && /^[ae]$/.test(low)) {
+      if (s[from - 1] !== '/' && !LETTERED.test(last || '') && !(upper && /[\p{L}\d,;]\s*$/u.test(s.slice(Math.max(0, from - 4), from))) && (low === 'e' ? to === 'è' || /^e(?![daiy]|cc$|tc$|mail$|book$)\p{L}{2}/u.test(to) : /^a(?!d|lfa$|n[dy]$|ir$)\p{L}{2}/u.test(b))) put(low + 'd ');
+    } else if (gap === ' ' && !figure) {
       if (/^\p{Lu}{2}/u.test(b) || to.length < 3 || upper && /^\p{Lu}/u.test(b) && /^(?:al|del|dal|bel|nello|dei)$/.test(low) || low === 'dei' && gods || low === 'al' && last === 'et') return;
       if (many && !/i$/.test(to) && !/[^aeiouàèéìòù]$/.test(to) || low === 'i' && /^(?:non|per|con|in)$/.test(to)) return; // i may be the name of a number: "i scorre", "i assume"
       const she = /(?:[^m]a|t[àa]|[zs]ione|trice|enza)$/.test(to) && !/(?:ista|eta|iatra|sosia|cida|iarca)$/.test(to);
@@ -12539,6 +12519,10 @@ const agreed = (text, literal) => { // [place, length, what belongs there]
       else if (gap.length > 1 && /^[aeiouàèéìòùh]./.test(to) && /^(?:l|un|dell|all|dall|nell|sull|quell|d|c)$/.test(low)) put(low + gap[0]);
     }
   });
+  for (const m of all) if (CALLED.has(m[0]) && !/[*_]$/.test(s.slice(Math.max(0, m.index - 1), m.index))) out.push([m.index, m[0].length, CALLED.get(m[0])]);
+  for (const [found, to] of ALWAYS) for (const m of s.matchAll(found)) out.push([m.index, m[0].length, to(m[0])]);
+  for (const m of s.matchAll(/(\p{Ll}{3})\((?=\p{Ll}[\p{L}'’]* )/gu)) out.push([m.index + 3, 0, ' ']);
+  if (/(?:^|\s)\[\p{L}/u.test(s)) for (const m of s.matchAll(/(\p{L}{2})\[(?=\p{L}[\p{L} '’/:,]*\])/gu)) out.push([m.index + 2, 0, ' ']); // a gap to fill in
   return out;
 };
 const replaced = (text, all) => { // all: [place, length, what belongs there]
@@ -12550,26 +12534,37 @@ const replaced = (text, all) => { // all: [place, length, what belongs there]
 // What it proposes counts only if the dictionary has it. Technical terms are in no dictionary, so whatever the model leaves as it is stays.
 const GRAMMAR = /grammati|grammair|gramátic|ortogra|orthogra|rechtschreib|apostrof|apostroph|elision|determinativ|dialet|dialekt|dialect|slang|gergo|jerga|rimario|poesi[ae]|poem|poès|gedicht|sonett|terzin|canzon|lyrics|parol[ae] inventat|\bsi (?:dice|scrive)\b/i;
 const wordless = new Set(); // languages without a dictionary
+const similar = (a, b) => { // Consoleato and Consolato: less than every fifth letter is different. A name is not exchanged for another one
+  let row = Array.from({length: b.length + 1}, (_, k) => k);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let k = 1; k <= b.length; k++) next.push(Math.min(row[k] + 1, next[k - 1] + 1, row[k - 1] + (a[i - 1].toLowerCase() !== b[k - 1].toLowerCase())));
+    row = next;
+  }
+  return row.at(-1) < a.length / 5;
+};
 const TALKS = /^(?:mail|tale|story|speech|post|message|personal|product|review|bio)$/; // what they quote is their own, a school essay may quote Dante
 async function respell(x, up, n, me, signal) {
-  const speaks = tongue(n.text, ''), said = path(x, up.id).filter(o => o.role === 'user' && !o.hidden).map(o => o.text || '');
+  const speaks = tongue(n.text, ''), asked = path(x, up.id).filter(o => o.role === 'user' && !o.hidden).map(o => o.text || '');
   const quoted = !TALKS.test(genre(up.text || '')?.[0]);
-  if (!OTHERS[speaks] || x.code || up.site || up.trial || n.ran || n.text.length < 60 || [personal(), ...said].some(s => TONGUES.test(s) || GRAMMAR.test(s) || /ingl[eéê]s|english|englisch|anglais/i.test(s)) || GRAMMAR.test(n.text)) return;
-  const read = [...said, ...books(x, up.id).map(f => sections(f).slice(0, 30).map(p => p[1]).join('\n').slice(0, 20000)), ...path(x, up.id).flatMap(o => o.found?.sources.map(s => s.text) || [])].join('\n').toLowerCase(), theirs = new Set(read.match(/[\p{L}\p{M}]+/gu)), done = [], own = new AbortController();
+  if (!OTHERS[speaks] || x.code || up.site || up.trial || n.ran || n.text.length < 60 || [personal(), ...asked].some(s => TONGUES.test(s) || GRAMMAR.test(s) || /ingl[eéê]s|english|englisch|anglais/i.test(s)) || GRAMMAR.test(n.text)) return;
+  const read = [...asked, ...books(x, up.id).map(f => sections(f).slice(0, 30).map(p => p[1]).join('\n').slice(0, 20000)), ...path(x, up.id).flatMap(o => o.found?.sources.map(s => s.text) || [])].join('\n').toLowerCase(), theirs = new Set(read.match(/[\p{L}\p{M}]+/gu)), done = [], own = new AbortController(), foreign = new Set([...STRAYS, ...SLIPS, ...OTHERS[speaks]]), named = w => w !== w.toLowerCase();
   signal.addEventListener('abort', () => own.abort());
-  const lookup = async words => new Map((await (await call('/read/words', {language: speaks, words}, own.signal)).json()).unknown.map(([w, ...others]) => [w, others]));
-  const places = () => { // the words in small letters that nobody has written before: neither a name nor the beginning of a sentence
+  const lookup = async (words, language = speaks) => new Map((await (await call('/read/words', {language, words}, own.signal)).json()).unknown.map(([w, ...others]) => [w, others]));
+  const places = () => { // the words that nobody has written before. What is written in capitals is an abbreviation, and in German every noun has one: nobody knows all of them
     const s = prosaic(n.text, quoted), all = new Map();
     for (const m of s.matchAll(/[\p{L}\p{M}]{3,40}/gu)) {
       const w = m[0], before = s.slice(0, m.index).slice(-2), after = s.slice(m.index + w.length, m.index + w.length + 3);
-      if (w !== w.toLowerCase() || theirs.has(w) || /[\p{L}\p{M}\d_@#/\\-]$/u.test(before) || /^[\p{L}\p{M}\d_@/\\'’-]/u.test(after) || w.length < 6 && /^\. ?[^\s\p{Lu}]/u.test(after) || /(?:^|[^*])\*$|_$/.test(before) && /^(?:\*(?!\*)|_)/.test(after)) continue;
+      if ((speaks === 'de' ? w !== w.toLowerCase() : w.slice(1) === w.slice(1).toUpperCase()) || theirs.has(w.toLowerCase()) || /[\p{L}\p{M}\d_@#/\\-]$/u.test(before) || /^[\p{L}\p{M}\d_@/\\'’-]/u.test(after) || w.length < 6 && /^\. ?[^\s\p{Lu}]/u.test(after) || /(?:^|[^*])\*$|_$/.test(before) && /^(?:\*(?!\*)|_)/.test(after)) continue;
       all.set(w, [...(all.get(w) || []), m.index]);
     }
     return all;
   };
   if (engine?.reader && engine.model.thoughts !== 'own' && !wordless.has(speaks) && !((settings.rates?.[n.model] ?? 9) < 4) && !lines.get(x)?.length) try {
-    const all = places(), odd = all.size ? [...(await lookup([...all.keys()])).keys()].filter(w => all.has(w)) : [];
-    if (odd.length > Math.max(4, .04 * n.text.split(/\s+/).length)) return; // a dialect, or a language that this program does not know
+    const all = places(), found = all.size ? [...(await lookup([...all.keys()])).keys()].filter(w => all.has(w)) : [], names = speaks === 'de' ? [] : found.filter(named).map(w => w.toLowerCase());
+    if (found.filter(w => !named(w)).length > Math.max(4, .04 * n.text.split(/\s+/).length)) return; // a dialect, or a language that this program does not know
+    if (names.length) for (const l of ['en', 'fr']) await lookup(names, l).then(unknown => names.forEach(w => unknown.has(w) || l === speaks || foreign.add(w)), () => {}); // there may be no dictionary of that language
+    const alone = w => foreign.has(w.toLowerCase()) && !/\p{Lu}[\p{L}'’-]* $/u.test(n.text.slice(Math.max(0, all.get(w)[0] - 30), all.get(w)[0])) && !/^ \p{Lu}/u.test(n.text.slice(all.get(w)[0] + w.length)), odd = found.filter(w => !named(w) || alone(w) || w.length > 7);
     for (let i = 0; i < Math.min(odd.length, 72); i += 24) {
       const some = odd.slice(i, i + 24);
       me.respells = own; // a message of the user ends it, see send()
@@ -12580,18 +12575,18 @@ async function respell(x, up, n, me, signal) {
       };
       const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `A spelling checker does not know these words of a text in ${LANGUAGES[speaks]}. Some of them are right: technical terms, rare words, names. Others are slips: words that do not exist, or words of another language. Give for each the word that belongs in its place in ${LANGUAGES[speaks]}, in the form that its sentence needs. A word that is right stays as it is.\n\n${
         some.map((w, k) => `${k + 1}. ${w}: "${near(w)}"`).join('\n')}\n\nAnswer with one line for each and nothing else, like this:\n1. word → word`}], max_tokens: 40 + 24 * some.length, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.signal);
-      const named = [...(await r.json()).choices[0].message.content.matchAll(/^\s*(\d+)\.\s*.*?(?:→|->)\s*["“«*]*(\p{L}[\p{L}\p{M} '’-]{0,40}?)["”».*]*\s*$/gmu)].map(m => [some[m[1] - 1], m[2].replace(/’/g, "'").trim()]).filter(([w, to]) => w && to.toLowerCase() !== w && to.split(' ').length < 4 || speaks === 'de' && w && to !== w);
-      const wrong = named.length ? await lookup([...new Set(named.flatMap(([, to]) => to.split(/[ '-]+/).filter(v => v.length > 1)))]) : new Map();
-      for (const [w, to] of named) if (!to.split(/[ '-]+/).some(v => wrong.has(v))) done.push([w, to]);
+      const said = [...(await r.json()).choices[0].message.content.matchAll(/^\s*(\d+)\.\s*.*?(?:→|->)\s*["“«*]*(\p{L}[\p{L}\p{M} '’-]{0,40}?)["”».*]*\s*$/gmu)].map(m => [some[m[1] - 1], m[2].replace(/’/g, "'").trim()]).filter(([w, to]) => w && (speaks === 'de' ? to !== w : to.toLowerCase() !== w.toLowerCase()) && to.split(' ').length < 4 && (!named(w) || alone(w) || similar(w, to)));
+      const wrong = said.length ? await lookup([...new Set(said.flatMap(([, to]) => to.split(/[ '-]+/).filter(v => v.length > 1)))]) : new Map();
+      for (const [w, to] of said) if (!to.split(/[ '-]+/).some(v => wrong.has(v))) done.push([w, to]);
     }
   } catch (e) {
     if (e.name !== 'AbortError') wordless.add(speaks); // there is none, or the engine is gone
   }
   const now = places();
-  n.text = replaced(n.text, done.flatMap(([w, to]) => (now.get(w) || []).map(at => [at, w.length, to])));
+  n.text = replaced(n.text, done.flatMap(([w, to]) => (now.get(w) || []).map(at => [at, w.length, w[0] !== w[0].toLowerCase() && /(?:^|[.!?:…«“"])[\s*#-]*$/.test(n.text.slice(Math.max(0, at - 8), at)) ? to[0].toUpperCase() + to.slice(1) : to])));
   if (speaks === 'it') {
-    const after = ([at, size]) => /^[\p{L}\d]+/u.exec(n.text.slice(at + size))?.[0] || '', small = agreed(n.text, quoted).filter(m => !read.includes((n.text.slice(m[0], m[0] + m[1]) + after(m)).toLowerCase()));
-    done.push(...small.map(m => [n.text.slice(m[0], m[0] + m[1]) + after(m), m[2] + after(m)]));
+    const after = ([at, size]) => /^[\p{L}\d]+/u.exec(n.text.slice(at + size))?.[0] || '', small = agreed(n.text, quoted).filter(m => !m[1] || !read.includes((n.text.slice(m[0], m[0] + m[1]) + after(m)).toLowerCase()));
+    done.push(...small.filter(m => m[1]).map(m => [n.text.slice(m[0], m[0] + m[1]) + after(m), m[2] + after(m)].map(s => s.trim())));
     n.text = replaced(n.text, small);
   }
   if (done.length) n.respelt = [...(n.respelt || []), ...done];

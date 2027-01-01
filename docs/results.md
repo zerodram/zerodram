@@ -509,8 +509,30 @@ again and was asked what the word should be ([mac-words-v4.1.1.jsonl](../results
 | 52 wrong words | 11 | 35 | 6 |
 
 * The chat takes a proposal only if the dictionary knows it. The proposals of the dictionary itself did not help: with them in the question the model mended 31.
-* The rule for Italian articles and prepositions ("un studio" becomes "uno studio", "nell'753" becomes "nel 753") changed 6 places in 1.5 million words of texts that come with macOS, and all six were mistakes there.
-* Both only find what is wrong as a word. A wrong date, a wrong name or a real word in the wrong place stays.
+* The rules for small words of Italian ("un studio" becomes "uno studio", "nell'753" becomes "nel 753", "e economico" becomes "ed economico") changed 8 places in 1.5 million words of texts that come with macOS, and every time they were right.
+* Of the words with a capital letter it asks only about foreign ones, such as *Explanation* in the middle of an Italian sentence, and about long ones, where less than every fifth letter may change. When it was asked about all of them, it changed
+  *Romolo Augustolo* to *Romolo Augusto*. Names such as *Aristote*, which it took for Italian, have a list.
+* All this only finds what is wrong as a word. A wrong date, a wrong name or a real word in the wrong place stays.
+
+### With and without advice
+
+Does a small model write better when it is told how to write a letter, an essay or a story? We tried eight ways on eight requests in Italian with two seeds each, 128 texts in all. Three judges, instances of a large language model and not people, read them in different orders, did not know which
+text came from which way, put the texts of each request in an order and gave grades from 0 to 10 ([mac-texts-v4.1.1.jsonl](../results/raw/mac-texts-v4.1.1.jsonl)). The way of 4.1.0 was in both rounds.
+
+| what stood beside the request | first round: grade, best text | second round: grade, best text |
+| --- | --- | --- |
+| how programs and files work here, as in 4.1.0 | **5.3**, 23 times | 5.1, 12 times |
+| long advice for the kind of text | 4.0, 6 | |
+| the same in Italian | 4.3, 3 | |
+| long advice, and "only words that exist in Italian" | 4.7, 16 | |
+| one sentence for the kind and a few rules | | 4.7, 4 |
+| the few rules alone | | 5.3, 12 |
+| nothing | | **5.5**, 12 |
+| nothing, and temperature 0.25 | | 5.2, 8 |
+
+* The more advice, the worse the language: the model carries the wording of the advice into the text, or avoids a plain word and invents another one. So a request for a text now goes to the model as it is. Only a speech gets the few rules, 5.4 against 4.6 without them,
+  since it needs gaps for names and memories.
+* The texts of a compact model are still far from those of somebody who writes well. Per 1,000 words the judges found about ten slips of language, and in texts about history several wrong dates or names. Read them before you send them.
 
 ## Large models
 
