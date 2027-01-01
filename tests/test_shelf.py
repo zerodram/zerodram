@@ -5,6 +5,7 @@ import json
 import random
 import socket
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -53,6 +54,16 @@ class Shelf(unittest.TestCase):
             process.terminate()
             log = process.communicate(timeout=20)[1].decode()
             self.assertEqual(process.returncode, 0, log[-4000:])
+
+    @contextlib.contextmanager
+    def begun(self, ask, **k):
+        """An answer of which the first words are there."""
+        body = json.dumps(dict(max_tokens=300, temperature=1, seed=3, stream=True) | k).encode()
+        with socket.create_connection(('127.0.0.1', ask.server.port)) as s:
+            s.sendall(b'POST /v1/completions HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: %d\r\n\r\n' % len(body) + body)
+            got = b''
+            while got.count(b'data: ') < 5: got += s.recv(4096)
+            yield s
 
     def long(self, kind, count=2600):
         with zd.Model(Path(self.folder.name) / f'{kind}.zdram', 1) as m:
@@ -225,11 +236,7 @@ class Shelf(unittest.TestCase):
         text = self.long('compact', 2600) + '?'
         with tempfile.TemporaryDirectory() as cache, self.server('compact', cache, '--tied') as ask:
             for ends in True, False:
-                body = json.dumps(dict(prompt=text, max_tokens=300, temperature=1, seed=3, user='chat', stream=True)).encode()
-                with socket.create_connection(('127.0.0.1', ask.server.port)) as s:
-                    s.sendall(b'POST /v1/completions HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: %d\r\n\r\n' % len(body) + body)
-                    got = b''
-                    while got.count(b'data: ') < 5: got += s.recv(4096)
+                with self.begun(ask, prompt=text, user='chat') as s:
                     if ends: s.close()
                     ask.server.json(dict(user='chat'), '/engine/readings')
                     while not ends and s.recv(4096): pass
@@ -238,6 +245,63 @@ class Shelf(unittest.TestCase):
             ask(text, user='chat')  # the next answer in a chat with this name stays
             ask('Hi.', store=False)
             self.assertEqual(len(list(Path(cache).iterdir())), 1)
+
+    def test_a_stopped_answer(self):
+        """Who stops an answer about a long text, or closes the program while it is written, does not wait for the text again the next day."""
+        for kind in 'large', 'hybrid':
+            with self.subTest(kind), tempfile.TemporaryDirectory() as cache:
+                text = self.long(kind)
+                with self.server(kind, cache) as ask:
+                    with self.begun(ask, prompt=text + 'Why?', user='chat'): pass
+                    ask('Hi.', store=False)
+                with self.server(kind, cache) as ask:
+                    self.assertGreaterEqual(ask(text + 'And now?', user='chat')[1], LEAST)
+
+    def test_what_another_chat_needs_is_kept_again(self):
+        """Two chats begin with the same long text. When the first one is deleted, the second one still has all of it the next day."""
+        for kind in 'large', 'hybrid', 'long':
+            with self.subTest(kind), tempfile.TemporaryDirectory() as cache, zd.Model(Path(self.folder.name) / f'{kind}.zdram', 1, 0, 1) as m:
+                options = '--memory', str(m.stats()['least'] // 1_000_000 + 60), '--tied'
+                text = self.long(kind, 400) + '\n\n' + self.long(kind, 2700) + 'What is it?'
+                with self.server(kind, cache, *options) as ask:
+                    ask(self.long(kind, 400) + '\n\n', max_tokens=0, store='always')
+                    ask(text[:-11] + 'Why?', user='first')
+                    text += ask(text, user='second')[0] + '\n' + self.long(kind, 100)
+                    ask.server.json(dict(user='first'), '/engine/readings')
+                    ask(text + 'And now?', user='second')
+                with self.server(kind, cache, *options, '--readings', '0') as ask:
+                    want = ask(text + 'Really?')[0]
+                with self.server(kind, cache, *options) as ask:
+                    answer, known = ask(text + 'Really?', user='second')
+                    self.assertEqual(answer, want)
+                    self.assertGreater(known, LEAST)
+
+    def test_ordinary_chats_are_not_kept(self):
+        """A long text that was read at once is, and not a chat of many short messages, even if it begins with the same words."""
+        for kind in 'compact', 'large':
+            with self.subTest(kind), tempfile.TemporaryDirectory() as cache, self.server(kind, cache, '--tied') as ask:
+                ask(self.long(kind) + 'Why?', user='long')
+                chat = LINE
+                for _ in range(20):
+                    chat += self.long(kind, 110) + '\n'
+                    chat += ask(chat, user='chat')[0] + '\n'
+                ask('Hi.', store=False)
+                self.assertEqual(len([p for p in Path(cache).iterdir() if p.name.endswith('.read')]), 1)
+
+    def test_empty_while_something_is_read(self):
+        """Nothing that began before all readings were deleted comes back, and what is read afterwards stays."""
+        for kind in 'large', 'hybrid':
+            with self.subTest(kind), tempfile.TemporaryDirectory() as cache, self.server(kind, cache, '--tied') as ask, ThreadPoolExecutor(1) as pool:
+                for i, wait in enumerate((.01, .03, .06, .1, .15, .2, .3)):
+                    reads = pool.submit(ask, f'{i}. ' + self.long(kind, 1500), max_tokens=0, store='always')
+                    time.sleep(wait)
+                    ask.server.json(dict(all=True), '/engine/readings')
+                    reads.result()
+                    ask('Hi.', store=False)
+                    self.assertEqual([p.name for p in Path(cache).iterdir()], [], wait)
+                ask(self.long(kind, 1500), max_tokens=0, store='always')
+                ask('Hi.', store=False)
+                self.assertGreater(len(list(Path(cache).iterdir())), 0)
 
     def test_several_at_once_with_little_memory(self):
         """Whoever finds no room waits for the others. What one that waits has from a file can be in the way of the one that goes on: then it is read again."""

@@ -375,6 +375,10 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
         if (const size_t few = who ? 2 : 1; place.size() > few) place.erase(place.begin(), place.end() - ptrdiff_t(few));
         const int all = place.empty() ? 0 : place.back();
         if (all < (who ? LEAST : BRIEF) || since > all) return true;
+        if (who) { // an answer is stopped when its chat is deleted: then nothing has to be written
+            std::lock_guard<std::mutex> g(gate);
+            if (std::max(gone[known_as(*who)], gone[""]) > start) return true;
+        }
         for (const Text& t : text)
             if ((who || t.who == nobody()) && int(t.token.size()) >= all && std::equal(token.begin(), token.begin() + all, t.token.begin()) && until(t, all) == all && !access(t.path.c_str(), F_OK)) return true;
         if (!s.past) place.clear();
@@ -476,7 +480,12 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
         }
         {
             std::lock_guard<std::mutex> g(gate);
-            need(!who || std::max(gone[t.who], gone[""]) <= start, "deleted"); // while the answer was written
+            if (who && std::max(gone[t.who], gone[""]) > start) { // while the answer was written
+                for (const auto& f : other.file) // what only this text needs. A conversation that has it open can still read it
+                    if (!f->kept) unlink(f->path.c_str());
+                fail("deleted");
+            }
+            need(who || gone[""] <= start, "deleted"); // while the instructions were read
             need(!rename(path.c_str(), t.path.c_str()), "no file");
         }
         for (const auto& f : other.file) f->kept = true;

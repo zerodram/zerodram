@@ -361,7 +361,7 @@ void Scheduler::admit() {
         // What was kept for the conversation that this one goes on from may have been deleted with it.
         const size_t kept = best ? std::min(best->saved, same) : 0, left = shelf && kept ? size_t(shelf->find(a->tokens, limits.alone ? nullptr : &a->name).tokens) : 0;
         const size_t saved = copy ? same : std::min(kept, left);
-        const bool owes = best && (best->owes || saved < kept);
+        const bool owes = best && (best->owes || saved + size_t(Shelf::LEAST) <= kept); // a file ends some tokens before what was read, and two chats may have only a few in common
         // Go on in the same session if little of it would be lost. Otherwise copy the common beginning: both share its
         // memory.
         if (best && !best->answer && !brief && (best->fed - same <= 64 || (!room && old == best)))
@@ -1390,11 +1390,11 @@ void Scheduler::finish(Seat& s, Answer::State state, const char* error) {
     const int read = std::min(int(s.fed), a->numbers.prompt);
     if (!shelf || state == Answer::FAILED) return;
     if (a->o.always) { // The last token of what is only read is not computed
-        if (read + 1 >= a->numbers.prompt && read <= 4 * Shelf::LEAST) shelf->keep(*s.session, s.tokens, read, 0, nullptr);
+        if (read + 1 >= a->numbers.prompt && read <= 4 * Shelf::LEAST) shelf->keep(*s.session, s.tokens, read, 0, nullptr, a->start);
         return;
     }
     s.owes |= read - a->numbers.reused >= Shelf::LEAST;
-    if (!a->o.keep || !s.owes || state == Answer::CANCELLED || int(s.fed) < a->numbers.prompt || read - int(s.saved) < Shelf::LEAST) return; // stopped: perhaps its chat is being deleted. The next answer keeps it
+    if (!a->o.keep || !s.owes || int(s.fed) < a->numbers.prompt || read - int(s.saved) < Shelf::LEAST) return;
     if (!shelf->keep(*s.session, s.tokens, read, int(s.saved), &a->name, a->start)) return;
     s.saved = size_t(read);
     s.owes = false;
