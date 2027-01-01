@@ -3821,6 +3821,7 @@ const parcel = (name, content) => h('button', {type: 'button', class: 'file made
 // What belongs into the file: nothing of the programs, and no words around it.
 const manuscript = s => {
   s = unrun(s).trim();
+  if (!s.includes('`')) s = s.replace(/\[(\p{L}[^[\]\n]{3,200})\[(\p{L}[^[\]\n]{1,80})\](?!\()([^[\]\n]{0,200})\](?!\()/gu, '[$1$2$3]'); // a gap inside of a gap: "[tasks, such as: serving [number] tables]"
   s = /^(?:[^\n]{0,500}\n+){0,2}?(```|~~~)(?:markdown|md) *\n([\s\S]*?)\n\1 *(?:\n+[^\n]{0,500}){0,2}$/.exec(s)?.[2] || s;
   s = s.replace(/^<example> *\n|\n<\/example> *$/gm, '');
   const at = s.search(/^(?:# |\|[ |]*\|\n\|[-:| ]*\|\n\| *\*\*)/m), led = s.slice(0, at), own = at > 0 && at < (s.split(/^# /m).length === 2 ? 700 : 400) && !/^#|\||```|\S *\n *\S/m.test(led) && (s[at] === '#' || /(?:\S+\s+){7}[^\n]*[.:!…]\s*$/.test(led)) ? s.slice(at) : s; // a letter begins with who writes to whom, and not with a sentence
