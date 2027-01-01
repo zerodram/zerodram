@@ -366,9 +366,15 @@ void Scheduler::admit() {
             s->aid = aid;
             s->aided = aided;
             s->session = copy ? copy : zd_session_open(m, limits.context);
+            s->whose.clear();
         }
         const bool ok = s->session && !zd_truncate(s->session, int(same));
         if (ok) s->session->mark = int(a->tokens.size());
+        // Its records go into a file that is deleted with this conversation and with no other.
+        if (const std::string whose = a->o.always ? "\n\n" : a->name + "\n"; s->whose != whose) {
+            if (ok && s->session->past) s->session->past->apart();
+            s->whose = whose;
+        }
         s->owner = a->owner;
         s->saved = saved;
         s->owes = owes;
@@ -843,7 +849,7 @@ void Scheduler::pass() {
         }
     if (writers.empty() && readers.empty()) return;
     const double began = now();
-    Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->o.limit; }));
+    Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && (s->answer->o.limit || s->answer->haste); }));
     const size_t D = size_t(m->h.dim);
     std::vector<int64_t> feed;
     std::vector<Share> piece;

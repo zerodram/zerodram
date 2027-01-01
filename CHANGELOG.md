@@ -38,7 +38,8 @@ format with a message.
 * **Repaired after we had used it like a stranger for a day**, 56 things in all. The most important ones: an answer is saved every three seconds while it is written, so closing the window loses nothing; *Copy* gives formatted text to Word and
   Mail; a link in your message, or "search the internet", counts although the globe is off; a program without an end no longer stops the app; when you ask for a change in a page or a program, the first version stays until a whole new one is
   there; a second message about a file gives a new file, and another task after a game or a program is not taken for a change of it; "summarise chapter 3" reads all of it; the search finds words without their accents and in every script; a chat is not deleted without a question; a question that you ask while the model
-  is still being opened waits for it; the fields for a new name of a chat and for the place of a file of weights take letters, every key was lost there until now.
+  is still being opened waits for it; the fields for a new name of a chat and for the place of a file of weights take letters, every key was lost there until now; what a
+  deleted chat had left on the disk goes with it in every case.
 
 ## 4.1.0
 

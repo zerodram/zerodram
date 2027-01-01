@@ -153,7 +153,7 @@ private:
     // One conversation.
     struct Seat {
         zd_session* session = nullptr;
-        std::string owner;
+        std::string owner, whose;       // whose: of which conversation its last text was
         std::vector<int64_t> tokens;
         size_t fed = 0;                 // so many tokens are in the cache
         size_t saved = 0;               // so many are in a file, see shelf.hpp

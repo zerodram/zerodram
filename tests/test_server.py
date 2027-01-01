@@ -64,7 +64,7 @@ class Server(unittest.TestCase):
             s.bind(('127.0.0.1', 0))
             cls.port = s.getsockname()[1]
         options = [cls.model if o == 'itself' else o for o in cls.options]
-        p = subprocess.Popen([PROGRAM, 'serve', cls.model, '--port', str(cls.port), '--threads', '2', *options, *args],
+        p = subprocess.Popen([PROGRAM, 'serve', cls.model, '--port', str(cls.port), '--threads', '2', *options, *args], stdin=subprocess.PIPE if '--tied' in args else None,  # it ends with this pipe
                              stderr=subprocess.PIPE, env=dict(os.environ, **env or {}))
         for _ in range(400):
             try:

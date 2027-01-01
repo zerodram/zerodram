@@ -12808,7 +12808,8 @@ async function count(x, at = x.at) {
 // it is read once and never again, however short it is. Nothing that belongs to a chat may be in it, nor what only one of several users has written.
 const pinned = new Set(), pinning = messages => engine.model?.file + JSON.stringify(messages);
 const common = (x, up) => settings.shelf && !x.temporary && !path(x, up).length && (!personal() || engine.settings.alone);
-const pins = (x, up) => common(x, up.up) && led(up) && said(up).startsWith(led(up)) ? [...history(x, up.up, up.text), {role: 'user', content: led(up)}] : null; // before this question
+const undated = lead => lead.replace(/ Today is [^()]*\)\n\nThe user writes:\n\n$/, ''); // tomorrow only what comes before the date is the same
+const pins = (x, up) => common(x, up.up) && led(up) && said(up).startsWith(led(up)) ? [...history(x, up.up, up.text), {role: 'user', content: undated(led(up))}] : null; // before this question
 async function pin(x, up, me, n) { // unless it was read while the question was written
   const messages = pins(x, up);
   if (!messages || pinned.has(pinning(messages))) return;
@@ -12919,14 +12920,14 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
     }
   }
   if (run.stop.signal.aborted || !parts.length && me.read && !draft && !lead) return;
-  if (lead && !me.parts.length && common(x, up) && !pinned.has(pinning([...before, {role: 'user', content: lead}]))) (draft = '', run.ends = false);
+  if (lead && !me.parts.length && common(x, up) && !pinned.has(pinning([...before, {role: 'user', content: undated(lead)}]))) (draft = '', run.ends = false);
   run.parts = [...me.parts, ...parts];
   run.draft = draft || (lead === undefined ? me.draft : '');
   const past = me.read ? 0 : total(x, up); // the chat, if it is not in the memory any more
   run.size = past + load(parts) + tokens(draft) + tokens(lead || '');
   const far = total(x, up) + load(run.parts), shelve = !draft && !lead && (!run.block || run.last || far - (me.shelved || 0) > 6e4); // nobody wants to wait for so much a second time
   await visible(x, up, false, run.stop.signal);
-  const talked = () => [...history(x, up, text), {role: 'user', content: papers(run.parts, !draft && !lead) + (run.lead || '') + draft}], pins_ = !draft && !run.parts.length && common(x, up);
+  const talked = () => [...history(x, up, text), {role: 'user', content: papers(run.parts, !draft && !lead) + (pins_ ? undated(run.lead || '') : run.lead || '') + draft}], pins_ = !draft && !run.parts.length && common(x, up);
   run.text = JSON.stringify(talked());
   if (parts.length || draft || lead || long(talked())) {
     tell();

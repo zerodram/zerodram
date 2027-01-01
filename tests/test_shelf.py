@@ -195,6 +195,27 @@ class Shelf(unittest.TestCase):
                     ask.server.json(dict(all=True), '/engine/readings')
                     self.assertEqual(files(ask), [])
 
+    def test_a_deleted_chat_leaves_nothing(self):
+        """Chats go on from a beginning that stays. Their records are in files of their own, which go with them, and the beginning is still known."""
+        begin, texts = self.long('long', 1250) + '\n\n', [self.long('long', 9000) + '?', 'Other. ' + self.long('long', 9000) + '?']
+        with tempfile.TemporaryDirectory() as cache, zd.Model(Path(self.folder.name) / 'long.zdram', 1, 0, 1) as m:
+            options = '--memory', str(m.stats()['least'] // 1_000_000 + 40), '--tied'  # as the app starts it: all chats are those of one person
+
+            def size(ask):
+                ask('Hi.', store=False)  # then the file of the request before is finished
+                return sum(p.stat().st_size for p in Path(cache).iterdir())
+            with self.server('long', cache, *options) as ask:
+                ask(begin, max_tokens=0, store='always')
+                alone = size(ask)
+                for i, text in enumerate(texts):
+                    ask(begin + text, user=f'chat {i}')
+                self.assertGreater(size(ask), 5 * alone)
+                for i in range(len(texts)):
+                    ask.server.json(dict(user=f'chat {i}'), '/engine/readings')
+                self.assertEqual(size(ask), alone)
+            with self.server('long', cache, *options) as ask:
+                self.assertGreater(ask(begin + 'Why?', store=False)[1], 1000)
+
     def test_beginnings_are_few(self):
         """So many of them stay, those that were used last, and the texts of conversations are none of them."""
         begin = self.long('compact', 200)

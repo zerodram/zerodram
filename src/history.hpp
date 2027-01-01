@@ -90,6 +90,7 @@ struct History {
     virtual void load(int number, const uint8_t* from) = 0;
     virtual void thin(Store*, Pool&) {}
     virtual void begun() {}
+    virtual void apart() {} // what comes now belongs to another conversation: it goes into another file
 };
 
 struct HistoryShape {

@@ -744,6 +744,26 @@ class Page(unittest.TestCase):
         self.assertIn('or in the language that the user names', told)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_kept_beginnings_have_no_date(self):
+        """What a question begins with stays on the disk, and tomorrow it is still the same: the date comes after it."""
+        asked = 'crea un pdf sui vulcani|fammi un cv|scrivi una lettera al padrone di casa|crea una fattura in excel|crea una presentazione su roma|scrivi una mail al professore|crea il gioco snake|chi era Dante?|write a letter to my landlord'.split('|')
+        script = r"""
+            {
+              const Now = Date, texts = JSON.parse(require('fs').readFileSync(0)), at = (...when) => { const t = Now.UTC(...when); globalThis.Date = class extends Now { constructor(...a) { a.length ? super(...a) : super(t); } static now() { return t; } }; };
+              engine = {settings: {context: 65536, alone: true}, model: {file: 'swift-qwen4-35b.zdram', thoughts: 'choice'}};
+              const two = [[2027, 0, 1, 9], [2027, 1, 14, 9]].map(d => (at(...d), texts.map(text => { const x = fresh(), up = put(x, x.at, 'user', question(x, x.at, text, [], [])); return [JSON.stringify(pins(x, up)), said(up)]; })));
+              console.log(JSON.stringify(texts.map((_, i) => [two[0][i][0], two[1][i][0], two[0][i][1] === two[1][i][1]])));
+            }
+        """
+        dated = 0
+        for text, (one, other, same) in zip(asked, self.run_script(script, asked, 'writing')):
+            self.assertEqual(one, other, text)
+            self.assertGreater(len(one), 300, text)
+            self.assertNotIn('Today is', one, text)
+            dated += not same
+        self.assertGreater(dated, 3)  # letters and files are told what day it is
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_small_words_that_are_right(self):
         """Names, kings, numbers, letters of mathematics and the nei of the skin are no mistakes."""
         right = ["""Nello guardò il cane e sorrise. Nonno Nello camminava piano.""", 'I nei irregolari e asimmetrici vanno mostrati al medico.', "Intorno all'8000 a.C. nacque l'agricoltura.", 'Kim Jong Un sta al governo.', 'Carlo I Stuart fu giustiziato.', 'Ti manda un sms.',
@@ -1811,8 +1831,8 @@ console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: ty
             if o['asked']:
                 reads, hurried = o['asked']  # somebody waits
                 self.assertEqual((reads['most'], reads['open'], reads['store'], hurried, o['done']), (0, True, 'always', 'r1', 5))
-                self.assertTrue(reads['texts'][-1][1].endswith('The user writes:\n\n'))
-                self.assertNotIn('crea ', reads['texts'][-1][1])
+                self.assertEqual(reads['texts'][-1][1].endswith('The user writes:\n\n'), o is not out[7])  # an invoice is told the day, and that is not kept
+                self.assertNotRegex(reads['texts'][-1][1], 'crea |Today is')
         self.assertEqual([[role for role, _ in out[i]['asked'][0]['texts']] for i in (0, 5)], [['user'], ['system', 'user']])
         self.assertIn('Call me Al.', out[5]['asked'][0]['texts'][0][1])
 

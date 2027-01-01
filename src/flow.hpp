@@ -130,6 +130,7 @@ struct Flow : History {
         return (shape->attic ? here() * shape->attic->body : 0) + sheet.size() * shape->sheet + (mark.size() + bool(state.data)) * shape->state + (open ? shape->open : 0);
     }
     size_t filed() const override { return shape->attic ? (block.size() - here()) * shape->attic->body : 0; }
+    void apart() override { file = nullptr; }
     size_t here() const { // records in memory
         size_t n = 0;
         for (size_t b = size_t(gone) * Attic::EACH; b < block.size(); b++) n += bool(block[b]->here);
