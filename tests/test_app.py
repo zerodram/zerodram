@@ -920,6 +920,31 @@ return JSON.stringify(out);""")
         for name, result in got.items():
             with self.subTest(name): self.assertEqual(result, {'problems': [], 'errors': []})
 
+    def test_a_slow_computer(self):
+        """A game in which every picture takes long is no game with an endless loop, and a loop that never ends is still found."""
+        got = self.script(r"""const page = (slow, more) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title></head><body><canvas id="c" width="300" height="300"></canvas><${'script'}>
+const c = document.getElementById('c').getContext('2d');
+let x = 150, went = 0;
+addEventListener('keydown', e => {
+  x += e.key === 'ArrowLeft' ? -9 : 9;
+  ${more}
+});
+function draw() {
+  for (let i = 0; i < ${slow}; i++) went += Math.sqrt(i);
+  c.clearRect(0, 0, 300, 300);
+  c.fillStyle = 'red';
+  c.fillRect((x + 3000) % 300, 100, 20, 20);
+  requestAnimationFrame(draw);
+}
+draw();
+</${'script'}></body></html>`;
+const time = n => { const from = performance.now(); let sum = 0; for (let i = 0; i < n; i++) sum += Math.sqrt(i); return [performance.now() - from, sum][0]; };
+time(1e6);
+const slow = Math.round(25e6 / Math.max(.5, time(1e6))); // 25 ms for every picture, and there are some hundred
+return JSON.stringify([await trial(page(slow, ''), true), await trial(page(10, 'while (x > 0) went++;'), true)]);""")
+        self.assertEqual(got[0], {'problems': [], 'errors': []})
+        self.assertEqual(['A loop in it never ends' in e['text'] for e in got[1]['errors']], [True])
+
     def test_a_game_is_seen_whatever_its_colours(self):
         """White on the light field and black on the dark one get another colour or an edge, but not on something else. And every function of a game may draw."""
         got = self.script("""gamekit();
@@ -1132,7 +1157,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertIn('Something is wrong. costs.xlsx: the column "Rent" is undefined in 2 of 2 rows. costs.xlsx: the column "All" is NaN in 2 of 2 rows. ', got['told'])
         self.assertIn('Correct the program', got['told'])
         self.assertEqual(got['forced'], '```run\n')
-        both = [['charts: Costs', False], ['files: costs.xlsx', False]]
+        both = [['charts: Costs', False], ['files: costs.xlsx', False], ['files: costs.xlsx', False]]  # below the file stands that the chart is not in it
         self.assertEqual(got['seen'], [[x, True] for x, _ in both] + both)
         self.assertEqual(got['cells'], ['Month', 'Rent', 'All', 'May', '500', '800', 'June', '500', '820.5'])
         self.assertEqual([got['again'], got['last']], [[got['seen'], got['cells']], 'Here it is.'])
@@ -1189,7 +1214,7 @@ annex([...box.children])?.classList.add('annex');
 coupled(box);
 return JSON.stringify({same: box.textContent === before, all: [...box.children].map(e => [e.className, e.localName, [...e.children].map(c => c.localName).join(' '), e.start])});""" % json.dumps(text))
         self.assertTrue(got['same'])
-        self.assertEqual(got['all'], [['coupled', 'div', 'h1 h2 p', None], ['coupled', 'div', 'h2 ol', None], ['', 'ol', 'li li', 2], ['coupled', 'div', 'h3 ul', None], ['', 'ul', 'li li', None], ['', 'h2', '', None], ['scroll', 'div', 'table', None], ['coupled annex', 'div', 'h1 p', None]])
+        self.assertEqual(got['all'], [['coupled', 'div', 'h1 h2 p', None], ['coupled', 'div', 'h2 ol', None], ['', 'ol', 'li li', 2], ['coupled', 'div', 'h3 ul', None], ['', 'ul', 'li li', None], ['coupled', 'div', 'h2 div', None], ['scroll', 'div', 'table', None], ['coupled annex', 'div', 'h1 p', None]])  # of a long table the first rows
 
     def test_whole_file(self):
         with tempfile.TemporaryDirectory() as d:

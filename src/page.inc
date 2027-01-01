@@ -5979,6 +5979,7 @@ function probe(game, own, at, stack) { // at: the line of the page where it stan
     constructor(...all) { all.length ? super(...all) : super(EPOCH + clock); }
     static now() { return EPOCH + clock; }
   };
+  const rest = () => window.turn_?.rest();
   const run = async ms => {
     const end = clock + ms;
     for (let n = 0; n < 4000 && real.now() - began < 5000; n++) {
@@ -5987,6 +5988,7 @@ function probe(game, own, at, stack) { // at: the line of the page where it stan
       if (!job || job.at > end) break;
       clock = Math.max(clock, job.at);
       job.every ? job.at = clock + job.every : jobs.delete(first);
+      rest();
       try {
         job.args ? job.f(...job.args) : job.f(clock);
       } catch (e) {
@@ -5996,6 +5998,7 @@ function probe(game, own, at, stack) { // at: the line of the page where it stan
       await null;
     }
     clock = Math.max(clock, end);
+    rest();
   };
   // who listens to what
   const {addEventListener: add_, removeEventListener: remove_} = EventTarget.prototype, safe = new WeakMap();

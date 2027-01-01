@@ -378,6 +378,7 @@ constexpr std::string_view VIEW_HTML = R"(<!doctype html><meta charset="utf-8"><
     }
   };
   turn_.most = 8000; // milliseconds
+  turn_.rest = () => since = 0; // a trial shows many pictures one after the other, and each of them has this time, also on a slow computer
   let told = null;
   window.alert = text => { // such a frame has no dialogs, so what they would say is written on the page for a while
     told?.remove();

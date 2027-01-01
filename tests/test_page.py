@@ -142,7 +142,8 @@ let typed = 0;
 # A question that the model reads while it is still being written.
 WRITTEN = r'''
 (async () => {
-  const words = JSON.parse(require('fs').readFileSync(0)), asked = [], out = {asked}, pause = ms => new Promise(f => setTimeout(f, ms));
+  const words = JSON.parse(require('fs').readFileSync(0)), asked = [], out = {asked};
+  let pause;
   globalThis.remember = () => {};
   globalThis.fetch = async (path, o) => {
     const b = JSON.parse(o.body);
@@ -151,7 +152,23 @@ WRITTEN = r'''
   };
   engine = {settings: {context: 65536}, model: {file: 'a', thoughts: 'choice'}};
   talk = fresh();
-  await new Response('').text(); // node loads this part now, and that can take longer than a pause between two words
+  await new Response('').text(); // node loads this part now
+  // A clock of its own: on a slow computer the real one shows a pause where there is none.
+  let time = Date.now(), count = 0;
+  const jobs = new Map(), rest = async () => { for (let i = 0; i < 12; i++) await new Promise(f => setImmediate(f)); };
+  Date.now = performance.now = () => time;
+  globalThis.setTimeout = (f, ms = 0, ...all) => (jobs.set(++count, {at: time + ms, go: () => f(...all)}), count);
+  globalThis.clearTimeout = id => void jobs.delete(id);
+  pause = async ms => {
+    for (const end = time + ms;;) {
+      await rest();
+      const [id, job] = [...jobs].sort((a, b) => a[1].at - b[1].at)[0] || [];
+      if (!job || job.at > end) return time = end;
+      jobs.delete(id);
+      time = Math.max(time, job.at);
+      job.go();
+    }
+  };
   const type = async text => {
     for (const letter of text) {
       box.value += letter;
