@@ -806,8 +806,8 @@ call = async (path, body, ...more) => {
   }})};
 };
 await poised([]).then(p => p.end()); // its files are here
-const ask = async text => {
-  const up = put(x, x.at, 'user', {text, code: true});
+const ask = async (text, files) => {
+  const up = put(x, x.at, 'user', {text, code: true, files});
   x.at = up.id;
   await answer(x, up, true);
 };
@@ -823,11 +823,20 @@ out.left.push(nest.all.size);
 await ask('And in JavaScript?');
 await still();
 out.left.push(nest.all.size);
+const paper = {name: 'a.txt', list: [['', 'words']], ready: true}, reading = {}; // the program needs all of this file, which is still being read
+reading.end = new Promise(done => setTimeout(() => done(reading.ready = true), 2000));
+arriving.set(paper, reading);
+bits.push(['```run python\\n', 'print(1)\\n', '```'], ['One.'], ['```run python\\n', 'print(2)\\n', '```'], ['Two.']);
+await ask('What is in it?', [paper]);
+await still();
+await ask('And then?');
+await still();
 return JSON.stringify(out);""", python=True)
         self.assertEqual(got['ran'][:2], [None, '42'])
         self.assertEqual(got['seen'][0][:5], [0, 0, 1, 1, 1])  # from the line on that names it
         self.assertEqual(got['seen'][2][:1], [1])
         self.assertEqual(got['seen'][3][:2], [0, 0])
+        self.assertEqual((got['seen'][5], got['seen'][7][:1]), ([0, 0, 0], [1]))  # not while a file is being read, but as soon as it is there
         self.assertEqual(got['left'], [0, 0, 0])
 
     @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')

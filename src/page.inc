@@ -14136,7 +14136,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     const way = {...whose(x), temperature: chance(x, up.id), block_temperature: {run: .2}, top_p: settings.top_p, top_k: settings.top_k, thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && up.trial !== 'game' && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), min_p: settings.min_p, ...seed, ...effort(up)};
     const prepare = () => { // Python begins while the model still writes the program, so that it runs at once
       const all = books(x, up.id);
-      if (!me.python && up.code && PYTHONS.test(n.text) && !all.some(f => arriving.get(f)?.ready === false)) me.python = poised(all).catch(e => ({fails: e}));
+      if (!me.python && up.code && PYTHONS.test(n.text) && !all.some(f => arriving.has(f) && !arriving.get(f).ready)) me.python = poised(all).catch(e => ({fails: e}));
     };
     const perform = async program => {
       n.text = n.text.slice(0, program.index + program[0].length);
