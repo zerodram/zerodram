@@ -900,7 +900,7 @@ class Page(unittest.TestCase):
     def test_formulas_that_excel_can_read(self):
         """A single formula with a slip makes a whole file unreadable: it is a text then. Names of functions are English in the file, and texts in a formula stay as they are."""
         cells = {'=SOMMA(B2:B3) €': None, '=SOMMA(B2:B3': None, '=B2×C2': None, '=> vedi nota': None, r'=B2\*C2': 'B2*C2', '=CERCA.VERT(A2;A2:B3;2;FALSO)': 'VLOOKUP(A2,A2:B3,2,FALSE)', '=SE(VAL.VUOTO(B2);"";B2)': 'IF(ISBLANK(B2),"",B2)',
-                 '=SE(B2>=2;"sì; certo";"no")': 'IF(B2>=2,"sì; certo","no")', '=TESTO(B2;"0,00 €")': 'TEXT(B2,"0,00 €")', "=SUM('My costs'!B2:B3)*1,5": "SUM('My costs'!B2:B3)*1.5"}
+                 '=SE(B2>=2;"sì; certo";"no")': 'IF(B2>=2,"sì; certo","no")', '=TESTO(B2;"0,00 €")': 'TEXT(B2,"0,00 €")', '=somma(B2:B3)': 'SUM(B2:B3)', '=WENN(B2>3;FALSCH;WAHR)': 'IF(B2>3,FALSE,TRUE)', '=SE.NON.DISP(B2;"vero; o falso")': '_xlfn.IFNA(B2,"vero; o falso")', "=SUM('My costs'!B2:B3)*1,5": "SUM('My costs'!B2:B3)*1.5"}
         x = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
         book = self.made('| Cosa | B | C |\n|---|---:|---:|\n' + '\n'.join(f'| {c} | 3 | 4 |' for c in cells), 'xlsx')
         got = [c.findtext(x + 'f') for c in book['xl/worksheets/sheet1.xml'].iter(x + 'c') if re.fullmatch(r'A\d+', c.get('r'))][1:]
@@ -952,32 +952,43 @@ class Page(unittest.TestCase):
                 dammi la formula di excel per la media ponderata|dammi la formula excel per la media|scrivi una formula in excel che somma la colonna A|write an excel formula that counts empty cells
                 chi ha inventato la calcolatrice?|chi ha creato il gioco Tetris?|quanto costa creare un'app?|voglio creare un sito, cosa mi serve?|ho creato un sito, come lo pubblico?|vorrei comprare un timer da cucina
                 is it possible to create an app for free?|sto scrivendo un programma in python, cos'è una lista?|scrivi un programma C che calcola il fattoriale di un numero|write a C program that prints prime numbers
-                scrivi un programma cpp che stampa ciao|scrivi un programma in visual basic per la media|scrivi un programma Go che legge un file|scrivi un programma in java che calcola la media"""),
+                scrivi un programma cpp che stampa ciao|scrivi un programma in visual basic per la media|scrivi un programma Go che legge un file|scrivi un programma in java che calcola la media
+                dammi 5 trucchi per excel|mi serve aiuto con excel|a cosa serve un file csv?|explain vlookup in excel|dove trovo il file scaricato?|mi spieghi come fare un grafico in excel?|come si fa un grafico a torta in excel?
+                scrivi la formula per calcolare la media in excel|voglio scaricare word gratis|mi serve una lettera di presentazione per un lavoro da cameriere|posso creare un sito gratis?|insegnami a fare un sito
+                vorrei vendere il mio pianoforte|write a game review|scrivi uno script per un video di tiktok|una presentazione di me stesso per un colloquio"""),
+            ('', 'pptx', "devo fare una presentazione sulla fotosintesi, me la fai?|I need a powerpoint about dogs|slide su Napoleone|delle slide su Parigi|devo portare 10 slide su Pompei"),
+            ('', 'docx', "devo consegnare una relazione su Pirandello in word, me la scrivi?|la ricerca su Garibaldi in word|mi fai una lettera di presentazione in word?"),
+            ('', 'xlsx', 'le spese di casa in excel con i totali|I want an excel sheet with my expenses|i would like an excel file with my workouts|crea una tabella delle spese con le formule in excel'),
+            ('', 'pdf', 'can i have a pdf with the rules of chess?|è possibile avere un pdf con le regole del gioco?'),
+            ('', 'tool', "make a drawing app|devo comprare un'auto, crea una calcolatrice per la rata"), ('', 'site', 'ho scritto un libro, fammi un sito per venderlo'),
             ('', 'pptx', '10 slide su Garibaldi|mi servono delle slide su Garibaldi'), ('', 'pdf', 'tema su Garibaldi pdf'), ('', 'docx', 'scrivi un tema su Garibaldi (word)'),
             ('', 'docx, pdf', 'scrivi una relazione sui vulcani in word e in pdf'), ('', 'program for xlsx', 'crea un file excel con le spese e un grafico a torta'),
             ('code', '-', 'scrivi un programma in linguaggio C che ordina un array|scrivi una funzione C per il massimo|scrivi un programma in prolog|scrivi un programma rust che legge un file'),
-            ('words', 'docx as it is', 'me lo fai in word?|dammi il file|salvalo in word'), ('words', 'pdf as it is', 'in pdf|adesso in pdf|mandami il pdf|save it as a pdf'),
+            ('words', 'docx as it is', 'me lo fai in word?|dammi il file|salvalo in word|mettilo in word così lo stampo|generami il word|ok mettilo in word'), ('words', 'pdf as it is', 'in pdf|adesso in pdf|mandami il pdf|save it as a pdf|fanne un pdf'),
+            ('words', 'docx', 'mettilo in una tabella in word|mettilo in word ma più corto'), ('thanks', 'docx as it is', 'me lo fai in word?'), ('year', 'docx', 'ok mettila in word'), ('hello', '-', 'fammi un pdf'), ('okay', 'docx anew', 'aggiungi una conclusione'),
             ('letter', 'docx anew', 'mi chiamo Marco Rossi, abito in via Roma 1 a Milano e lavoro alla Fiat|rendila più formale|togli la data'), ('letter', '-', 'grazie|quanto preavviso devo dare?|è legale?'),
             ('sheet', 'xlsx anew', 'metti anche la traduzione|altri 20|ordinali in ordine alfabetico|aggiungi una colonna con la data'), ('sheet', '-', 'quante righe ha?|grazie mille'),
             ('slides', 'pptx anew', 'più slide|fallo in inglese|metti una slide sulla Gioconda'), ('slides', '-', 'when was he born?|chi era Leonardo?'),
             ('game', 'game anew', 'metti la musica|più veloce|fallo più difficile|voglio lo sfondo nero|non mi piace|si è bloccato|vedo solo una pagina bianca|bigger buttons|nothing happens|non parte nemmeno|il serpente non si muove'),
-            ('game', '-', 'grazie|bello!|come funziona il codice?|chi ha inventato snake?|che linguaggio hai usato?'),
+            ('game', '-', 'grazie|bello!|come funziona il codice?|chi ha inventato snake?|che linguaggio hai usato?|mettilo sul mio telefono|357 * 812'), ('game', 'program', 'fallo in python|scrivi un programma che calcola la media'),
+            ('game', 'tool', "crea un'app che calcola la media dei voti"), ('game', 'game', 'metti al plurale: il gatto nero|il computer è lento, cosa posso fare'), ('program', 'program', 'scrivi un programma che ordina una lista'), ('program', 'program for zip', 'mettilo in uno zip'),
             ('tool', 'tool anew', 'aggiungi la radice quadrata|i tasti sono troppo piccoli|il tasto uguale non funziona|falla blu'), ('tool', '-', 'ok grazie|quanto fa 3 per 4?'),
-            ('program', 'program anew', 'aggiungi il cognome|non funziona|mi dà errore|fallo in inglese'), ('program', '-', 'cosa fa la prima riga?|grazie')]
+            ('program', 'program anew', 'aggiungi il cognome|non funziona|mi dà errore|fallo in inglese'), ('program', '-', 'cosa fa la prima riga?|grazie|fallo in java')]
         told = [(after, want, s.strip()) for after, want, v in told for line in v.split('\n') for s in line.split('|')]
         out = self.run_script(r"""
           engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
-          const F = '`'.repeat(3), page = (title, link, body) => `Ecco.\n\n${F}html\n<!DOCTYPE html>\n<html lang="it"><head><title>${title}</title>${link}</head><body>${body}</body></html>\n${F}\n`, had = {
+          const F = '`'.repeat(3), page = (title, link, body) => `Ecco.\n\n${F}html\n<!DOCTYPE html>\n<html lang="it"><head><title>${title}</title>${link}</head><body>${body}</body></html>\n${F}\n`, talk_ = ['parlami di Garibaldi', 'Giuseppe Garibaldi nacque a Nizza nel 1807. Da giovane navigò nel Mediterraneo e nel mar Nero, poi dovette lasciare il Piemonte.\n\nCombatté in Sudamerica, dove conobbe Anita. Nel 1860 guidò i Mille da Quarto fino a Napoli e consegnò il Sud a Vittorio Emanuele II.\n\nMorì a Caprera nel 1882, dopo una vita di battaglie e di coltivazioni.'], resign = '# Dimissioni volontarie\n\n[Nome e cognome]\n\nCon la presente comunico le mie dimissioni.', had = {
             game: ['fammi il gioco del serpente', page('Snake', '<script src="game.js"></' + 'script>', "<script>game.play({title: 'Snake', step() {}, draw(g) {}});</" + 'script>')],
             tool: ['fammi una calcolatrice', page('Calcolatrice', '<link rel="stylesheet" href="tool.css">', '<main><button>1</button></main>')],
             program: ['fai un programma in python che saluta', `Ecco.\n\n${F}python\nnome = input("Nome? ")\nprint("Ciao", nome)\n${F}\nPuoi cambiarlo.`],
             letter: ['scrivi una lettera di dimissioni in word', '# Dimissioni volontarie\n\n[Nome e cognome]\n\nCon la presente comunico le mie dimissioni.'],
             sheet: ['crea un excel con i verbi irregolari inglesi', '## Verbi irregolari\n\n| Verbo | Passato |\n|---|---|\n| go | went |\n| see | saw |'],
             slides: ['fammi una presentazione su Leonardo', '# Leonardo\n\n---\n\n## La vita\n\n- 1452'],
-            words: ['parlami di Garibaldi', 'Giuseppe Garibaldi nacque a Nizza nel 1807.\n\nCombatté in Sudamerica e guidò i Mille.']};
+            words: talk_, thanks: [...talk_, 'grazie', 'Prego! Se hai bisogno di altro, sono qui.'], year: [...talk_, 'in che anno è morto?', 'È morto nel 1882, a Caprera.'], hello: ['ciao', 'Ciao! Come posso aiutarti oggi?'],
+            okay: ['scrivi una lettera di dimissioni', resign, 'ok mettila in word', resign]};
           console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([after, , s]) => {
             const x = fresh(false, after === 'code');
-            if (had[after]) { const [ask, text] = had[after], up = put(x, x.at, 'user', question(x, x.at, ask, [])); put(x, up.id, 'assistant', {text}); }
+            for (let i = 0, all = had[after] || []; i < all.length; i += 2) { const up = put(x, x.at, 'user', question(x, x.at, all[i], [])); put(x, up.id, 'assistant', {text: all[i + 1]}); }
             const q = question(x, x.at, s, []), kind = q.trial || q.site && 'site' || [q.make, ...(q.also || [])].filter(Boolean).join(', ') || q.wants && 'program for ' + q.wants;
             return kind ? kind + (q.copied ? ' as it is' : /This is about the (page|program) that you have|Write all of it anew/.test(q.order || '') ? ' anew' : '') : '-';
           })));""", told, True)
@@ -1003,6 +1014,48 @@ class Page(unittest.TestCase):
         self.assertEqual(languages, ['html'])
         for part in '<style>\np { color: red; }\n</style>', '<script>\nconst a = "$&";\n</script>', '<p>x</p>': self.assertIn(part, whole)
         self.assertNotRegex(text, r'style\.css|script\.js')
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_pieces_of_a_page(self):
+        """An example in three pieces stays as it is, and so does a server with a page in a text. A whole page in three files is one page, and the words below it do not land in it. A program without any marks gets them."""
+        F = '`' * 3; block = lambda kind, text: f'{F}{kind}\n{text}\n{F}'
+        pieces = 'HTML:\n\n' + block('html', '<button id="b">Premi</button>') + '\n\nCSS:\n\n' + block('css', 'button { color: red; }') + '\n\nJS:\n\n' + block('javascript', 'b.onclick = () => {};')
+        server = block('javascript', "const express = require('express');\napp.get('/', (q, r) => r.send(`<!DOCTYPE html>\n<html><body><h1>Ciao</h1></body></html>`));\napp.listen(3000);")
+        whole = '<!DOCTYPE html>\n<html><head><link rel="stylesheet" href="style.css"></head><body><p>a</p><script src="script.js"></script></body></html>'
+        three = '**index.html**\n\n' + block('html', whole) + '\n\n**style.css**\n\n' + block('css', 'p { color: red }') + '\n\n**script.js**\n\n' + block('javascript', 'const a = 1;') + '\n\nSalva i tre file nella stessa cartella.'
+        bare = 'Ecco il programma:\n\nimport random\nn = random.randint(1, 9)\nwhile True:\n    x = int(input("Numero? "))\n    if x == n:\n        break\nprint("Bravo")\n\nBuon divertimento!'
+        repairs = re.search(r'const bareframe = .*?\n(?=const faulty = )', page(), re.S)[0]
+        out = self.run_script(repairs + """console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => { const text = united(reframed(bareframe(s))); return [text, fenced(text).map(p => p.language), pageof(text)]; })));""",
+                              [pieces, server, three, bare, 'Ieri sono andato al mare.\n\nEra bello.'], True)
+        self.assertEqual([out[0][0], out[1][0], out[4][0]], [pieces, server, 'Ieri sono andato al mare.\n\nEra bello.'])
+        text, languages, site = out[2]
+        self.assertEqual(languages, ['html'])
+        self.assertTrue(site.rstrip().endswith('</html>') and 'color: red' in site and 'const a = 1;' in site, site)
+        self.assertTrue(text.endswith('Salva i tre file nella stessa cartella.'), text)
+        self.assertEqual(out[3][1], ['python'])
+        self.assertTrue(out[3][0].startswith('Ecco il programma:') and out[3][0].endswith('Buon divertimento!'), out[3][0])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_bars_in_a_table(self):
+        """The operator || tears no row of a table apart, in the head, in the rows, with and without the marks of a program."""
+        tables = {'| a | b | `a || b` | `a && b` |\n|---|---|---|---|\n| vero | falso | vero | falso |': [['a', 'b', 'a || b', 'a && b'], ['vero', 'falso', 'vero', 'falso']],
+                  '| Operatore | Nome |\n|---|---|\n| || | OR logico |\n| `||` | `if (a || b)` |\n| a | b |': [['Operatore', 'Nome'], ['||', 'OR logico'], ['||', 'if (a || b)'], ['a', 'b']]}
+        out = self.run_script("""const all = (x, tag) => (x.children || []).flatMap(c => c.localName === tag ? [c] : all(c, tag));
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => blocks(s.split('\\n')).map(x => x[1]()).flatMap(m => all({children: [m]}, 'tr')).map(r => [...r.children].map(c => c.textContent)))));""", list(tables), 'files')
+        self.assertEqual(out, list(tables.values()))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_a_chapter_by_its_number(self):
+        """All of the chapter that is asked for reaches the model, however its number is written, also if the book has a list of its chapters at the beginning."""
+        asked = ['riassumi il capitolo 3', 'riassumi il terzo capitolo', 'riassumi il capitolo III', 'riassumi il cap 3', 'fammi 10 domande sul capitolo tre in word']
+        out = self.run_script("""const names = ['', 'Le premesse', 'I moti', 'La prima guerra', 'Il governo'], part = (k, i) => `[${k}-${i}] ` + 'Il testo del paragrafo parla di molte cose e continua con parole comuni di ogni giorno. '.repeat(6);
+          const text = 'Indice\\n\\n' + [1, 2, 3, 4].map(k => `Capitolo ${k}: ${names[k]} ........ ${k * 10}`).join('\\n') + '\\n\\n' + [1, 2, 3, 4].map(k => `Capitolo ${k}: ${names[k]}\\n\\n` + Array.from({length: 12}, (_, i) => part(k, i + 1)).join('\\n\\n')).join('\\n\\n');
+          call = async () => ({json: async () => ({choices: [{message: {content: 'capitolo, testo'}}]})});
+          engine = {settings: {context: 8192, eyes: false}, model: {file: 'a', thoughts: 'choice'}};
+          (async () => { const got = [];
+            for (const q of JSON.parse(require('fs').readFileSync(0))) { const x = fresh(), n = put(x, 0, 'user', question(x, 0, q, [{name: 'libro.txt', text, pages: 1, list: [['', text]], ready: true, whole: false}])); await seek(x, n, new AbortController().signal); got.push(new Set(said(n).match(/\\[3-\\d+\\]/g)).size); }
+            console.log(JSON.stringify(got)); })();""", asked, True)
+        self.assertEqual(out, [12] * len(asked))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_words_around_a_document(self):
