@@ -124,9 +124,10 @@ answer in an English document. The line below the question says how many passage
 a reading: a question about everything that is *not* in a file needs the whole text. *Read all of it* gives it to the model, if the conversation has room for it.
 
 **It reads the question, too, while you write it.** First comes what the model is told for such a question: what makes a good letter, the example of an invoice, the kit for a game. The first words already say which of them
-it is, "write a letter ..." or "make a game ...", so the model has read that long before the question is complete, and it reads something else as soon as the words say something else. Then it reads the question, one word after the
-other, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the internet. If you pause at its end, the model reads the last word and all that stands before an answer,
-and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model has read since then is put aside.
+it is, "write a letter ..." or "make a game ...", so the model has read that long before the question is complete, and it reads something else as soon as the words say something else. Then it reads the question, some words at a
+time, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the internet. If you pause at its end, the model reads the last words and all that stands before an answer,
+and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model has read since then is put aside. On a Mac all of this runs with the low clock of the cores, which takes half of the energy, and
+with all of the power from the moment in which you press Enter.
 
 What many questions begin with is read only once: what the page tells every model about writing, the kit for games, what makes a good letter. The state of the model after it stays on the disk, about 40 MB for Qwen4, at most 48 of
 them, and the next question of this kind finds it there, also tomorrow. Your question is not in it. Instructions of your own are, if you have written some in [your profile](#your-profile), but only on a server that is yours alone, as the
@@ -199,7 +200,8 @@ can reach the server (`--host`), it opens none.
 * **Power.** On a Mac with an Apple chip the panel also sets how much power the engine draws: *full*, *cool*, or *automatic* as in the app
   on a notebook. The engine asks the sensors of the chip for its temperature, and uses as many fast and slow cores as keep it at about 58 °C
   (automatic) or 52 °C (cool). Automatic gives the first ten seconds of an answer all of the power, as long as no place in the chip has more than 75 °C.
-  So a short answer is fast, a long one does not heat the computer, and there are no pauses. The answers are the same.
+  So a short answer is fast, a long one does not heat the computer, and there are no pauses. What nobody waits for never gets all of it: what is read while you write,
+  the second look at the words of an answer, the notes about old messages. The answers are the same.
   [What it changes](results.md#power-and-heat).
 * **Sites.** "Make a site for my bakery" gives a whole page, and you watch it grow while the model writes. It looks as in a browser window on a computer, only smaller; buttons show it whole on a tablet (820 × 1180) or a telephone (390 × 844), in a frame like theirs, with its size and how much it is reduced below. On a telephone the page fills the width. Further buttons show it large, as
   code, or save it. Say what you want to be different, and the whole page is written anew. The model gets an instruction of its own for this, in place of the one for programs and of a search on the internet, unless you ask for one.
@@ -393,6 +395,7 @@ To remove ZeroDRAM, delete these. A Mac keeps some small files for every app bes
 | `min_p` | 0 to 1, usually 0: a token needs at least this share of the best one's chance, both without the temperature. The chat uses .1, which no sentence misses, and which keeps out most words that begin wrongly |
 | `steady` | 0 to 1, usually 0: inside of a word or a number that has begun, a piece needs at least this share of the best one's chance. Between the words nothing changes. In 16 Italian texts of Qwen4 35B, .5 changed a choice inside a word five times: once it made *clacson* of *clissoni*, once *deflusione* of *deflusso*. So the chat does not use it |
 | `block_temperature` | a map like `{"run": 0.2}`: inside of code blocks with this name the temperature is at most this one, but at least 0.01. An answer may choose its words with some chance, but a program that calculates something is better without. The chat sends it with every question |
+| `calm` | `true`: nobody waits for this answer. With automatic power on a Mac it never gets more than the low clock of the cores: about half of the energy and twice the time. `POST /engine/hasten` ends that. The text is the same |
 | `avoid` | up to 5000 words, for example English ones when somebody writes Italian: they come only where the model is nearly certain of them (.8 of all chances), and freely in programs, names, quotations and titles. A sentence may begin with a name: with a capital letter there only those are held back that are in the list like this, such as `However` |
 | `foreign` | `false`: letters of a script that the messages do not have, for example a Chinese word in an English sentence, come only where the model is sure of them: if such letters have more than half of all chances together |
 | `content` of a message | a text, or a list of `{"type": "text", "text": "…"}` and `{"type": "image_url", "image_url": {"url": "data:image/png;base64,…"}}`, for a model that sees. With `"detail": "low"` in `image_url` the picture has at most 256 tokens. Instead of the data the address can be a name from `POST /see`. Addresses in the internet are refused |

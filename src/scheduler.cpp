@@ -323,7 +323,7 @@ void Scheduler::admit() {
         }
         // Another request reads exactly what this one begins with, and ends there. Nothing of that is computed twice.
         if (soon) {
-            if (a->o.limit) Power::hurry(10);
+            if (a->pressing()) Power::hurry(10);
             turn++;
             continue;
         }
@@ -336,7 +336,7 @@ void Scheduler::admit() {
             queue.erase(queue.begin() + turn);
         }
         a->numbers.wait = now() - a->start;
-        if (a->o.limit) Power::hurry(10);
+        if (a->pressing()) Power::hurry(10);
         Seat* s = nullptr;
         // A file has more of a long text.
         zd_session* copy = nullptr;
@@ -359,7 +359,6 @@ void Scheduler::admit() {
                 best = nullptr;
             }
         }
-        if (a->tokens.size() - same <= size_t(LONG)) Power::hurry(5); // a few words: somebody is writing, and will wait for the answer soon
         // What was kept for the conversation that this one goes on from may have been deleted with it.
         const size_t kept = best ? std::min(best->saved, same) : 0, left = shelf && kept ? size_t(shelf->find(a->tokens, limits.alone ? nullptr : &a->name).tokens) : 0;
         const size_t saved = copy ? same : std::min(kept, left);
@@ -878,7 +877,7 @@ void Scheduler::pass() {
         }
     if (writers.empty() && readers.empty()) return;
     const double began = now();
-    Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && (s->answer->o.limit || s->answer->haste); }));
+    Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->pressing(); }));
     const size_t D = size_t(m->h.dim);
     std::vector<int64_t> feed;
     std::vector<Share> piece;
@@ -1231,7 +1230,7 @@ void Scheduler::add(Seat& s, int64_t t) {
     Answer& a = *s.answer;
     if (!a.numbers.written++) {
         a.numbers.first = now() - a.start;
-        Power::hurry(5);
+        if (a.pressing()) Power::hurry(5);
     }
     const size_t before = a.text.size();
     const bool end = !m->text.next(t, a.place, a.text);

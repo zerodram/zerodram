@@ -153,6 +153,8 @@ void Power::steer() {
     if (!g) return;
     const double past = since(last.load(std::memory_order_relaxed)), all = joules() / cores();
     const bool gentle = m == ZD_COOL || told(), other = m != before.load(std::memory_order_relaxed);
+    const bool ahead = m == ZD_AUTO && later.load(std::memory_order_relaxed), aided = neural.load(std::memory_order_relaxed);
+    const double top = gentle || (ahead && !aided) ? TOP - 1 : TOP;
     if (past >= 1) {
         rested = true;
         heard = answers.load(std::memory_order_relaxed); // an answer from before the pause says nothing
@@ -173,15 +175,15 @@ void Power::steer() {
         level = m == ZD_COOL ? LOW : TOP;
         away = AWAY;
         heat = 0;
-    } else if (m == ZD_AUTO && !gentle && !spent && now < full) {
+    } else if (m == ZD_AUTO && !gentle && !spent && now < full && top == TOP) {
         level = TOP;
     } else if (!all) { // the energy is unknown. In a lower class the system decides
-        level = gentle ? TOP - 1 : TOP;
+        level = top;
     } else {
-        const double watts = (all - used) / past, top = gentle ? TOP - 1 : TOP;
+        const double watts = (all - used) / past;
         double may, free; // free: so much of the room for heat is left
         if (t > 0) {
-            const double left = (gentle ? COOL : later.load(std::memory_order_relaxed) ? AHEAD : WARM) + (neural.load(std::memory_order_relaxed) ? NEURAL : 0) - warmth;
+            const double left = (gentle ? COOL : ahead ? AHEAD : WARM) + (aided ? NEURAL : 0) - warmth;
             if (past < 1 && (left < 0 || level < top)) away = std::clamp(away + DRIFT * left * past, LEAST, MOST);
             may = std::clamp(away + SLOPE * left, gentle ? LEAST / 2 : LEAST, MOST);
             free = left / 10;
@@ -193,7 +195,7 @@ void Power::steer() {
         }
         // After a pause there is nothing to learn from the power.
         if (past < 1) level = std::clamp(level + GAIN * (may - watts) * past, 0., top);
-        if (rested && (news || t <= 0) && !gentle && free > .5) level = TOP;
+        if (rested && (news || t <= 0) && !gentle && free > .5) level = top;
     }
     if (news || t <= 0) rested = false;
     before.store(m, std::memory_order_relaxed);

@@ -41,6 +41,7 @@ struct Options {
     bool keep = true;           // a long text may stay in a file, see shelf.hpp
     bool always = false;        // a short one, too: many requests begin with it, and it belongs to no conversation
     bool look = false;          // nothing is read: only how much of the prompt is known already
+    bool calm = false;          // nobody waits for this answer, see Power::ahead
 };
 
 class Answer {
@@ -72,6 +73,7 @@ public:
 
 private:
     friend class Scheduler;
+    bool pressing() const { return (o.limit && !o.calm) || haste.load(std::memory_order_relaxed); } // somebody waits for it
     std::vector<int64_t> tokens;
     Sights sights; // its pictures stay as long as it needs them
     Options o;

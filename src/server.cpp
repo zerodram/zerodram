@@ -1249,6 +1249,7 @@ private:
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
         o.settle = yes(j.get("settle"));
+        o.calm = yes(j.get("calm"));
         o.keep = !store || store->type != Json::BOOL || store->yes;
         o.always = !o.limit && store && store->type == Json::TEXT && store->text == "always";
         if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;

@@ -265,6 +265,7 @@ void Store::clear(int tokens, bool more) {
     steady.fade(tokens);
     polite = false;
     packed = -1;
+    ended = now(); // the pause is over, so the buffer may grow
     breathe();
     busy = true;
     if (crowd || std::any_of(plate.begin(), plate.end(), [](const Plate& a) { return a.there != a.needed; })) work.notify_all();
@@ -448,6 +449,10 @@ void Store::breathe() {
     const Neighbours others = grand() || pretended() ? neighbours() : Neighbours{};
     if (yield(now, others) || now < look) return;
     look = now + STEP;
+    // After some minutes the others get a part of it before they need it. Later the system would have to pack some of theirs first. What is used most
+    // stays, and the rest comes back while somebody writes the next question.
+    if (const size_t half = std::max(stays(TALKS), mine() / 2); !busy && now - ended > LONG && (grand() || pretended()) && std::min(all, used) > half)
+        return shrink(half);
     if (base && others.known && !exhausted()) return balance(now, others);
     if (!base && !view && others.known && settle(now, others)) return;
     const auto [last, then, size] = std::tuple(seen, since, before);
@@ -474,7 +479,7 @@ void Store::breathe() {
         return;
     }
     const size_t goal = mine();
-    const bool wider = away && (all < goal || (may >= goal && (base || view || !others.known))); // else it holds more of what it has
+    const bool wider = away && !quiet(now) && (all < goal || (may >= goal && (base || view || !others.known))); // else it holds more of what it has
     if (!wider && may >= goal) return;
     // Memory that nobody uses can be taken soon. If there is none, the system finds old pages of files, as long as it is not
     // hurried.
@@ -503,7 +508,7 @@ void Store::grow(size_t n) {
 // nobody uses, and leaves as soon as less of that is there than other programs should find. True: this has just happened.
 bool Store::settle(Clock::time_point now, const Neighbours& others) {
     const int64_t pledge = int64_t(all - std::min(all, used)) * PAGE, room = others.room - pledge; // the readers are about to take this
-    if (away && room >= std::min<int64_t>(64 << 20, int64_t(away) * PAGE) && now - calm > REST) return grow(size_t(room / PAGE)), true;
+    if (away && !quiet(now) && room >= std::min<int64_t>(64 << 20, int64_t(away) * PAGE) && now - calm > REST) return grow(size_t(room / PAGE)), true;
     if (room >= 0 || busy || all <= mine()) return false;
     shrink(std::max(mine(), all - std::min(all, size_t(-room / PAGE + 1))));
     calm = now;
@@ -528,7 +533,7 @@ void Store::balance(Clock::time_point now, const Neighbours& others) {
     may = std::min(ours, size_t(std::max<int64_t>(int64_t(held) + others.calm / PAGE, 0)));
     if (held > firmly()) work.notify_one(); // see loosen()
     const int64_t pledge = int64_t(all - std::min(all, used)) * PAGE, room = others.room - pledge; // the readers are about to take this
-    if (away && room >= std::min<int64_t>(64 << 20, int64_t(away) * PAGE)) return grow(size_t(room / PAGE));
+    if (away && !quiet(now) && room >= std::min<int64_t>(64 << 20, int64_t(away) * PAGE)) return grow(size_t(room / PAGE));
     // Somebody waits for a model that was just opened.
     const double more = (std::max(strain, now - born < std::chrono::seconds(20) ? 1e9 : 0.) - 4 * theirs) * k / 2;
     const size_t step = (all + away) / 24 + 1, some = std::min(step, size_t(std::fabs(more)) / size_t(PAGE));

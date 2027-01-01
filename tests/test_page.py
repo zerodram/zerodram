@@ -2083,8 +2083,8 @@ console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: ty
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_a_question_while_it_is_written(self):
-        """The model reads what it has to do, then the finished words. After a pause it reads all of them and what comes before an answer. Nothing twice."""
-        words = ['What does a lighthouse', ' keeper do in winter?']
+        """The model reads what it has to do, then the finished words, some at a time. After a pause it reads all of them and what comes before an answer. Nothing twice."""
+        words = ['What does a lighthouse keeper do in the long nights of a winter in which the sea is frozen and no ship comes by', ' and nobody brings the newspaper?']
         out = self.run_script(WRITTEN, words, 'writing')
         lead = out['asked'][0][0][0]  # with nothing written yet
         self.assertTrue(lead.endswith('The user writes:\n\n'), lead)
@@ -2093,7 +2093,9 @@ console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: ty
         self.assertTrue(all(len(m) == 1 and most == 0 for m, most, *_ in asked), asked)
         self.assertEqual([store for *_, store in asked], ['always'] + [False] * (len(asked) - 1))  # what many questions begin with stays, their words do not
         self.assertEqual(texts[0], '')
-        self.assertGreater(out['typed'], 1)
+        typed = texts[:out['typed']]
+        self.assertGreater(len(typed), 2)
+        self.assertGreater(min(len(b) - len(a) for a, b in zip(typed, typed[1:])), 40)  # a pass for some words takes little more energy than one for a single word
         for text, (_, _, open, _) in zip(texts, asked):
             if open and text:  # its last word is complete
                 self.assertRegex(' '.join(words).replace('  ', ' ') + ' ', '^' + re.escape(text) + r'\s')

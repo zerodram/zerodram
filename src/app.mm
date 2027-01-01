@@ -256,7 +256,7 @@ int icon(NSString* folder) {
 - (void)show {
     [view.configuration.userContentController removeAllUserScripts];
     NSString* s = [NSString stringWithFormat:@"if (location.origin === '%@') sessionStorage.setItem('key', '%@');", address, key];
-    if (self.picture) s = [s stringByAppendingString:@"Object.defineProperty(document, 'hidden', {get: () => false});"]; // no window
+    if (self.picture) s = [s stringByAppendingString:@"Object.defineProperty(document, 'hidden', {get: () => false}); document.hasFocus = () => true;"]; // no window
     if (asked) s = [s stringByAppendingFormat:@"window.asked = %@;", quoted(asked.path)];
     asked = nil;
     there = false;

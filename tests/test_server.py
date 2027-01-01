@@ -8,6 +8,7 @@ import itertools
 import json
 import mmap
 import os
+import platform
 import re
 import shutil
 import socket
@@ -628,6 +629,33 @@ class Exchange(unittest.TestCase):
         reader.join()
         self.assertGreater(got['usage']['prompt_tokens_details']['cached_tokens'], early[0]['usage']['prompt_tokens'] - 20)
         self.assertEqual(got['choices'], ask(text + TEXT[0], user='calm')['choices'])
+
+    @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64', 'only there the engine chooses how much power it needs')
+    def test_calm(self):
+        """Somebody waits for an answer, but not for one that says so: that never gets all of the power. The text is the same."""
+        write_model(self.dir / 'slow.zdram', positions=8192, idle=20)  # more layers that change no result
+        self.addCleanup(self.change, power=Server.get('/engine')['settings']['power'])
+        self.change(model='slow.zdram', context=8000, power='auto')
+
+        def ask(**more):
+            """The answer, and the last thing that the engine has said about its power meanwhile: is it lower?"""
+            body = dict(messages=[dict(role='user', content='Once more: ' * 200)], temperature=2, top_k=1000, top_p=1, seed=7, max_tokens=6000, user=str(time.monotonic())) | more
+            got, low = [], []
+            t = threading.Thread(target=lambda: got.append(Server.json(body)))
+            t.start()
+            while t.is_alive():
+                now = Server.get('/engine')
+                if now['sessions']['active']:
+                    low.append(now['settings']['cool'])
+                time.sleep(.02)
+            t.join()
+            return got[0]['choices'], low
+        text, normal = ask()
+        if len(normal) < 12 or normal[-1]:
+            self.skipTest('the computer is too fast, hot, or saves energy')
+        same, calm = ask(calm=True)
+        self.assertEqual(same, text)
+        self.assertEqual((calm[-1], ask()[1][-1]), (True, False))
 
     def test_same_beginning(self):
         """The first tokens say whether the model shall think. A long chat that goes on in the other way can keep them."""

@@ -289,8 +289,8 @@ main.empty #hint { position: absolute; inset: auto 0 0; }
 #model svg.i { width: 13px; height: 13px; }
 #room .ring { flex: none; width: 17px; height: 17px; transform: rotate(-90deg); }
 #room circle { fill: none; stroke: var(--cell); stroke-width: 3.2; } #room circle + circle { stroke: var(--accent); transition: stroke-dasharray .4s; }
-#room.works .ring { animation: turn 1.6s linear infinite; }
-@keyframes turn { to { transform: rotate(270deg); } }
+#room.works .ring { animation: ring 1.6s linear infinite; }
+@keyframes ring { to { transform: rotate(270deg); } }
 .space { padding: 10px 12px 12px; display: grid; gap: 12px; font-size: 14px; }
 .space header { display: flex; align-items: baseline; gap: 10px; } .space header b { flex: 1; font-size: 14.5px; }
 .space .stack { position: relative; display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--cell); }
@@ -1098,7 +1098,7 @@ function tint(box, code, language) {
   for (let e; (e = box.children[k]) && e.whole && code.startsWith(e.whole, from); k++) from += e.whole.length;
   while (box.children.length > k) box.lastChild.remove();
   const rest = code.slice(from);
-  if (rest.length > 4000) for (const m of [...(PLAIN.test(language) ? [] : rest.matchAll(coloured(language))), {index: rest.length, 0: ''}]) {
+  if (rest.length > 1000) for (const m of [...(PLAIN.test(language) ? [] : rest.matchAll(coloured(language))), {index: rest.length, 0: ''}]) {
     const line = rest.lastIndexOf('\n', m.index - 1) + 1;
     if (line > at) end = line;
     at = m.index + m[0].length;
@@ -2732,7 +2732,7 @@ async function synonyms(x, n, all, least, signal, me) { // least: fewer words ar
     at.guess?.stop.abort();
     const last = path(x, n.up).filter(o => o.role === 'user' && !o.hidden).at(-1)?.text, own = at.guess = {words, stop: new AbortController()};
     own.more = call('/v1/chat/completions', {messages: [{role: 'user', content: `A text begins like this:\n"""\n${entire(all[0]).slice(0, 600)}\n"""\n\n${last ? `A question about it was: ${last.slice(0, 300)}\n\nThe next question` : 'A question about it'
-      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.stop.signal)
+      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, calm: !!me, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.stop.signal)
       .then(async r => ' ' + (await r.json()).choices[0].message.content).catch(() => {
         if (at.guess === own) at.guess = null;
         return '';
@@ -13573,7 +13573,7 @@ async function respell(x, up, n, me, signal) {
         return n.text.slice(from, to).replace(from && n.text[from - 1] !== '\n' ? /^\S*\s/ : /^/, '').replace(to < n.text.length && n.text[to] !== '\n' ? /\s\S*$/ : /$/, '').replace(/[*"]/g, '');
       };
       const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `A spelling checker does not know these words of a text in ${LANGUAGES[speaks]}. Some of them are right: technical terms, rare words, names. Others are slips: words that do not exist, or words of another language. Give for each the word that belongs in its place in ${LANGUAGES[speaks]}, in the form that its sentence needs. A word that is right stays as it is.\n\n${
-        some.map((w, k) => `${k + 1}. ${w}: "${near(w)}"`).join('\n')}\n\nAnswer with one line for each and nothing else, like this:\n1. word → word`}], max_tokens: 40 + 24 * some.length, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.signal);
+        some.map((w, k) => `${k + 1}. ${w}: "${near(w)}"`).join('\n')}\n\nAnswer with one line for each and nothing else, like this:\n1. word → word`}], max_tokens: 40 + 24 * some.length, temperature: 0, calm: !asker(x, n)?.make, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.signal);
       const said = [...(await r.json()).choices[0].message.content.matchAll(/^\s*(\d+)\.\s*.*?(?:→|->)\s*["“«*]*(\p{L}[\p{L}\p{M} '’-]{0,40}?)["”».*]*\s*$/gmu)].map(m => [some[m[1] - 1], m[2].replace(/’/g, "'").trim()]).filter(([w, to]) => w && (speaks === 'de' ? to !== w : to.toLowerCase() !== w.toLowerCase()) && to.split(' ').length < 4 && (!named(w) || alone(w) || similar(w, to)));
       const parts = to => to.replace(/\p{L}+'(?=\p{L})/gu, '').split(/[ '-]+/).filter(v => v.length > 1); // not every dictionary knows the dell of dell'isola
       const wrong = said.length ? await lookup([...new Set(said.flatMap(([, to]) => parts(to)))]) : new Map();
@@ -13625,9 +13625,15 @@ async function* events(r) { // the pieces of a stream
 let pressing = null; // {talk, stop, words, end}
 const crowded = (x, up, more = 0) => total(x, up) + more + Math.min(1500, engine.settings.context / 4) > engine.settings.context;
 const pressable = (x, up = x.at) => !!engine?.model && border(rest(x, up).way, engine.settings.context) > 0;
-function press(x, up = x.at) { // resolves to whether there is less to read now
-  if (pressing) return pressing.end;
-  const me = pressing = {talk: x, stop: new AbortController(), words: 0};
+function press(x, up = x.at, calm = false) { // resolves to whether there is less to read now. calm: nobody waits for it
+  if (pressing) {
+    if (!calm) pressing.rush();
+    return pressing.end;
+  }
+  const me = pressing = {talk: x, stop: new AbortController(), words: 0, calm, rush() {
+    me.calm = false;
+    if (me.name) call('/engine/hasten', {id: me.name}).catch(() => {});
+  }};
   early?.run?.stop.abort();
   me.end = (async () => {
     const most = engine.settings.context;
@@ -13639,12 +13645,13 @@ function press(x, up = x.at) { // resolves to whether there is less to read now
       const i = whole ? done && before < .5 * most ? 0 : border(way, most) : way.findLastIndex(o => o.role === 'assistant' && total(x, o.id) + space <= most) + 1, cut = way[i - 1];
       if (!cut) return done;
       const at = whole ? up : cut.id, words = Math.round(Math.max(150, Math.min(900, total(x, at) / 10)));
-      const own = new AbortController();
+      const own = new AbortController(), slow = me.calm;
       me.stop.signal.addEventListener('abort', () => own.abort());
       const r = await remembered(x, at, own.signal, () => call('/v1/chat/completions', {messages: [...history(x, at), {role: 'user', content: BRIEF.replace('{0}', words)}], max_tokens: Math.floor(most - total(x, at) - task),
-        temperature: 0, stream: true, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none', reread: false})}, own.signal));
+        temperature: 0, stream: true, calm: slow, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none', reread: false})}, own.signal));
       let text = '';
       for await (const j of events(r)) {
+        if (me.name !== j.id) (me.name = j.id, slow && !me.calm && me.rush());
         text += j.choices?.[0]?.delta?.content || '';
         me.words = text.split(/\s+/).length;
         if (text.length > 24 * words) { // it does not find an end
@@ -13684,7 +13691,7 @@ function press(x, up = x.at) { // resolves to whether there is less to read now
   return me.end;
 }
 const vainly = new WeakMap(), tired = x => Date.now() - (vainly.get(x) || 0) < 6e5; // when it has not worked
-const tend = x => settings.press && !live.size && !pressing && engine?.model && Date.now() - (x.unpressed || 0) > 6e5 && total(x, x.at) > settings.press * engine.settings.context && pressable(x) && press(x);
+const tend = x => settings.press && !live.size && !pressing && engine?.model && Date.now() - (x.unpressed || 0) > 6e5 && total(x, x.at) > settings.press * engine.settings.context && pressable(x) && press(x, x.at, true);
 
 // How many tokens the texts of a conversation have, and all of it. counted: the last result.
 let counted = {};
@@ -13739,6 +13746,7 @@ const hurried = text => { // the words of a question that is being written, if t
 let typed = 0, pace = 150; // when the last letter came, and the usual time between two, in ms
 const quiet = () => Math.min(900, Math.max(300, 2.5 * pace)); // after so long a question may be complete
 const TINY = 600; // letters that the model reads at once anyway
+const BUNDLE = 40; // and so many that somebody types are read together: one pass for some words takes little more energy than one for a single word
 const long = messages => JSON.stringify(messages).length > TINY || messages.some(m => area(m.content));
 const along = run => run?.progress ? Math.max(0, Math.min(1, 1 - (run.progress.total - run.progress.done) / Math.max(1, run.size))) : 0; // how much of what is new, 0 to 1
 function foresee() {
@@ -13759,7 +13767,7 @@ function foresee() {
     return;
   }
   if (me.over) return;
-  if (settings.press && !tired(talk) && crowded(talk, talk.at, Math.min(AHEAD, weigh(mine), .5 * engine.settings.context)) && pressable(talk)) return press(talk);
+  if (settings.press && !tired(talk) && crowded(talk, talk.at, Math.min(AHEAD, weigh(mine), .5 * engine.settings.context)) && pressable(talk)) return press(talk, talk.at, true);
   const now = me.run = {stop: new AbortController(), parts: me.parts};
   now.end = ahead(me, now, mine).catch(e => me.over = !now.stop.signal.aborted).finally(() => {
     me.run = null;
@@ -13811,7 +13819,7 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
     if (next && !next.open && !q.copied && !q.program) {
       const same = next.lead === (me.lead || ''), known = same && me.draft && now.startsWith(me.draft) ? me.draft.length : 0;
       if (!same) lead = next.lead;
-      if (!q.web && (now.length - known > (late ? 600 : 0) || ends && now && me.ends !== now)) draft = now;
+      if (!q.web && (now.length - known > (late ? 600 : BUNDLE) || ends && now && me.ends !== now)) draft = now;
       if (!same || draft) run.lead = next.lead;
       run.ends = ends && draft;
     }
@@ -14195,9 +14203,11 @@ function rewrite(x, up, n, odd) { // the same answer once more, and the model he
   answer(x, up, true, n);
 }
 function preserve(x, n, me) { // the program may be closed at any moment: then the chat has what was written so far, and "Go on"
-  if (performance.now() - (me.kept || 0) < 3000 || !n.text && !n.book) return;
-  me.kept = performance.now();
+  const now = performance.now();
+  if (now - (me.kept || 0) < (me.pause || 3000) || !n.text && !n.book) return;
   write(x);
+  me.kept = performance.now();
+  me.pause = Math.max(3000, Math.min(30000, 300 * (me.kept - now))); // a chat with large files takes a while, and less often is enough then
 }
 // Small slips around a right page or program: no marks around it, marks in the middle of a line, or another language or none behind them.
 const bareframe = text => {
@@ -14404,14 +14414,16 @@ const toend = () => {
   far();
 };
 // The words come in groups, one for every pass of the engine, and now and then one is late. Here they flow evenly, about a tenth of a second behind.
-// Thirty pictures per second are enough for the eye, and two if somebody reads further up.
+// Thirty pictures per second are enough for the eye, eight while another program is in front, and two if somebody reads further up.
 let painted = 0;
 function paint(n) {
   if (!due.size) requestAnimationFrame(tick);
   due.add(n);
 }
 function tick(time) {
-  if (time - painted < (away ? 500 : 25)) return requestAnimationFrame(tick);
+  const left = painted + (away ? 500 : document.hasFocus() ? 25 : 125) - time;
+  if (left > 50) return setTimeout(() => requestAnimationFrame(tick), left - 20);
+  if (left > 0) return requestAnimationFrame(tick);
   painted = time;
   const now = [...due];
   due.clear();
@@ -16070,7 +16082,7 @@ function meter() { // how much of the longest conversation is used
   room.hidden = !engine?.model || !talk || !path(talk).length;
   if (room.hidden) return;
   const parts = shares(talk), used = Object.values(parts).reduce((a, b) => a + b), share = Math.min(100, used / all * 100);
-  room.querySelector('circle + circle').setAttribute('stroke-dasharray', `${Math.max(2, share)} 100`);
+  room.querySelector('circle + circle').setAttribute('stroke-dasharray', `${Math.round(Math.max(2, share))} 100`); // else it moves all the time
   room.lastChild.textContent = number(share) + '%';
   room.title = `${t('space')}: ${number(used)} / ${number(all)}`;
   room.classList.toggle('works', pressing?.talk === talk);

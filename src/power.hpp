@@ -23,10 +23,10 @@
 // faster. If the sensors tell nothing there is an account of the heat: what this process draws goes in, what a case gives
 // away goes out, and as long as there is room more power is allowed.
 //
-// ZD_AUTO also asks who waits. Nobody does for a text that is read ahead: that stays a little cooler. For the first words of an
-// answer somebody does, so for some seconds all of the power is allowed, up to a higher temperature. In that time the chip gets
-// warm, but not the computer. While the neural engine works, the hottest place is there, and the cores cannot change that: the same
-// text takes the same energy at every step, and with a lower one only more time. So the temperature may be higher then.
+// ZD_AUTO also asks who waits. Nobody does for a text that is read ahead: that stays a little cooler, and never gets more than the low
+// clock. For the first words of an answer somebody does, so for some seconds all of the power is allowed, up to a higher temperature.
+// In that time the chip gets warm, but not the computer. While the neural engine works, the hottest place is there, and the cores cannot
+// change that: the same text takes the same energy at every step, and with a lower one only more time. So everything is allowed then.
 #pragma once
 #include <algorithm>
 #include <atomic>
