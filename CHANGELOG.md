@@ -10,7 +10,8 @@ format with a message.
   once goes back to the model, up to twice. @@GAMES@@ The name of the game is enough, with or without the word "game".
 * **Programs and tools that are tried as well.** The same for programs in Python and for small tools such as a timer or a converter: the model begins with one of 25 programs and 18 tools that work, and the app runs the new one by itself,
   also with wrong answers typed in. What is still wrong stands below the answer, with a button for another attempt. Programs are written with little chance, because a single wrong sign is enough to stop one.
-* **Files again, and good ones.** "Create a pdf ..." with a slip in it, or with words such as *Python* or *code*, was taken for something else and gave only text. Now it gives the file, called after its subject. For letters, CVs, invoices,
+* **Files again, and good ones.** "Create a pdf ..." with a slip in it, or with words such as *Python* or *code*, was taken for something else and gave only text. Now it gives the file, called after its subject, and so do "I need a powerpoint about dogs" and "the
+  costs of the house in excel", while a question about Excel or Word gets its answer and no file. For letters, CVs, invoices,
   contracts, flyers, budgets, slides and 50 more kinds the model begins with a good example, and its formulas name the right cells. Tables with every day of a month or with hundreds of numbers come from a program, which calculates them.
   In an Excel file the result of a formula looks like what it is made of, euros with cents and days as dates, a CSV file has the results, and in a PDF a heading no longer stands alone at the end of a page.
 * **Gaps to fill in.** What only you know, such as names, dates and prices, is not invented any more: it stays a gap. Type it into the document right in the chat, and the PDF or the Word file has it. Below slides a list says what
@@ -35,7 +36,7 @@ format with a message.
 * **No foreign letters in the middle of a sentence.** Qwen sometimes slipped a Chinese word into an Italian answer. Letters of another script now come only if you, or a file, have used them.
 * **Repaired after we had used it like a stranger for a day**, 56 things in all. The most important ones: an answer is saved every three seconds while it is written, so closing the window loses nothing; *Copy* gives formatted text to Word and
   Mail; a link in your message, or "search the internet", counts although the globe is off; a program without an end no longer stops the app; when you ask for a change in a page or a program, the first version stays until a whole new one is
-  there; a second message about a file gives a new file; "summarise chapter 3" reads all of it; the search finds words without their accents and in every script; a chat is not deleted without a question; a question that you ask while the model
+  there; a second message about a file gives a new file, and another task after a game or a program is not taken for a change of it; "summarise chapter 3" reads all of it; the search finds words without their accents and in every script; a chat is not deleted without a question; a question that you ask while the model
   is still being opened waits for it.
 
 ## 4.1.0
