@@ -1354,9 +1354,27 @@ const n = put(talk, put(talk, talk.at, 'user', {text: 'An invoice as a PDF', mak
 draw();
 draw();
 const see = n => { const sheet = shown.get(n).box.querySelector('figure.paged'); return [sheet.previousElementSibling.textContent, sheet.querySelector('figcaption b').textContent, sheet.querySelector('.leaf').innerText.trim().split(/\s*\n+/), sheet.nextElementSibling.textContent, manuscript(wording(talk, n))]; };
-return JSON.stringify([see(n), see(bare), shown.get(n).box.querySelectorAll('.text').length]);""")
+const out = [see(n), see(bare), shown.get(n).box.querySelectorAll('.text').length];
+// while it is written, the words before it stand above the sheet as well. Copy takes the sheet, without the words around it
+const up = put(talk, talk.at, 'user', question(talk, talk.at, 'Make an invoice for three hours at 50 euros', [])), late = put(talk, up.id, 'assistant', {text: text.slice(0, text.indexOf('If you'))}), me = {seen: late.text.length, text: late.text.length, begun: 0};
+live.set(late, me);
+draw();
+shown.get(late).update();
+const sheet = shown.get(late).box.querySelector('figure.paged');
+out.push([up.make, up.also, sheet?.previousElementSibling.textContent, sheet?.querySelector('.leaf').innerText.trim().split(/\s*\n+/)]);
+live.delete(late);
+late.text = text;
+draw();
+shown.get(late).update();
+out.push([see(late), [...shown.get(late).box.querySelectorAll('figcaption .take')].map(b => b.textContent)]);
+copy = (s, button, more) => out.push([s, more]);
+shown.get(late).box.querySelector('[title="' + t('copy') + '"]').click();
+return JSON.stringify(out);""")
         self.assertEqual(got[0], ['Fill in the fields in square brackets.', 'Invoice.pdf', ['Invoice no.', 'Three hours for .'], 'If you want, I can adapt the text.', '# Invoice no. [number]\n\nThree hours for [name].'])
         self.assertEqual(got[1][1:3] + got[1][4:] + [got[2]], ['Note.pdf', ['Note', 'Back soon.'], '# Note\n\nBack soon.', 3])
+        self.assertEqual(got[3], ['pdf', ['docx'], 'Fill in the fields in square brackets.', ['Invoice no. [number]', 'Three hours for [name].']])
+        self.assertEqual(got[4], [got[0], ['Save', 'Word']])
+        self.assertEqual([got[5][0], 'Fill in' in got[5][1], 'adapt' in got[5][1]], ['Invoice no. [number]\n\nThree hours for [name].', False, False])
 
     def test_a_heading_stays_with_its_text(self):
         """On paper a heading and the beginning of what follows are one piece: of a list the first point, and the list goes on counting. Nothing gets lost."""

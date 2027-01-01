@@ -1069,8 +1069,13 @@ class Page(unittest.TestCase):
                 is it possible to create an app for free?|sto scrivendo un programma in python, cos'è una lista?|scrivi un programma C che calcola il fattoriale di un numero|write a C program that prints prime numbers
                 scrivi un programma cpp che stampa ciao|scrivi un programma in visual basic per la media|scrivi un programma Go che legge un file|scrivi un programma in java che calcola la media
                 dammi 5 trucchi per excel|mi serve aiuto con excel|a cosa serve un file csv?|explain vlookup in excel|dove trovo il file scaricato?|mi spieghi come fare un grafico in excel?|come si fa un grafico a torta in excel?
-                scrivi la formula per calcolare la media in excel|voglio scaricare word gratis|mi serve una lettera di presentazione per un lavoro da cameriere|posso creare un sito gratis?|insegnami a fare un sito
-                vorrei vendere il mio pianoforte|write a game review|scrivi uno script per un video di tiktok|una presentazione di me stesso per un colloquio"""),
+                scrivi la formula per calcolare la media in excel|voglio scaricare word gratis|posso creare un sito gratis?|insegnami a fare un sito
+                vorrei vendere il mio pianoforte|write a game review|scrivi uno script per un video di tiktok|una presentazione di me stesso per un colloquio
+                come si scrive un curriculum?|cos'è una fattura?|ho ricevuto una fattura sbagliata|dammi un consiglio per il mio curriculum|scrivi una mail al capo|scrivi una lettera d'amore|dammi 5 idee per un volantino|correggi questa lettera: gentile signore"""),
+            ('', 'pdf, docx', """fammi una fattura|fammi una fattura per 3 ore di consulenza a 50 euro|scrivi una lettera di dimissioni|crea il mio curriculum|mi serve un contratto di affitto|mi serve una lettera di presentazione per un lavoro da cameriere
+                scrivi una lettera al consiglio d'istituto|crea un volantino per la festa di paese|scrivi il verbale dell'assemblea di condominio|write a cover letter|make an invoice"""), # papers with a form that everybody expects
+            ('', 'program', "crea un programma che fa le fatture|make a program that creates invoices|crea un programma che manda gli inviti"), ('', 'tool', 'crea un generatore di fatture|crea un software per i preventivi|make an invoice generator'), ('', 'site', 'crea una brochure in html'),
+            ('invoice', 'pdf, docx anew', 'cambia il prezzo in 60 euro|aggiungi una riga per il sopralluogo'), ('invoice', 'docx as it is', 'mandamela in word'), ('invoice', '-', 'grazie|quando va pagata?'),
             ('', 'pptx', "devo fare una presentazione sulla fotosintesi, me la fai?|I need a powerpoint about dogs|slide su Napoleone|per la scuola una presentazione sulle api|delle slide su Parigi|devo portare 10 slide su Pompei"),
             ('', 'docx', "devo consegnare una relazione su Pirandello in word, me la scrivi?|la ricerca su Garibaldi in word|mi fai una lettera di presentazione in word?"),
             ('', 'xlsx', 'le spese di casa in excel con i totali|I want an excel sheet with my expenses|i would like an excel file with my workouts|crea una tabella delle spese con le formule in excel'),
@@ -1096,6 +1101,7 @@ class Page(unittest.TestCase):
             game: ['fammi il gioco del serpente', page('Snake', '<script src="game.js"></' + 'script>', "<script>game.play({title: 'Snake', step() {}, draw(g) {}});</" + 'script>')],
             tool: ['fammi una calcolatrice', page('Calcolatrice', '<link rel="stylesheet" href="tool.css">', '<main><button>1</button></main>')],
             program: ['fai un programma in python che saluta', `Ecco.\n\n${F}python\nnome = input("Nome? ")\nprint("Ciao", nome)\n${F}\nPuoi cambiarlo.`],
+            invoice: ['fammi una fattura per 3 ore di consulenza a 50 euro', '# Fattura n. 12\n\n| Voce | Importo |\n|---|---|\n| Consulenza, 3 ore | 150 € |'],
             letter: ['scrivi una lettera di dimissioni in word', '# Dimissioni volontarie\n\n[Nome e cognome]\n\nCon la presente comunico le mie dimissioni.'],
             sheet: ['crea un excel con i verbi irregolari inglesi', '## Verbi irregolari\n\n| Verbo | Passato |\n|---|---|\n| go | went |\n| see | saw |'],
             slides: ['fammi una presentazione su Leonardo', '# Leonardo\n\n---\n\n## La vita\n\n- 1452'],

@@ -2597,7 +2597,7 @@ const solid = (x, o, q = o.role === 'assistant' && asker(x, o)?.text || '') => o
 const questioned = (x, up, typed, own, parts) => {
   const text = mended(typed), way = path(x, up), last = text && way.findLast(o => o.role === 'user' && !o.hidden && (o.make || o.wants || !THANKS.test(o.text))), latest = way.findLast(o => o.role === 'assistant' && o.text && (solid(x, o) || !THANKS.test(asker(x, o)?.text || ''))), words = unrun(latest?.text || ''), plain = !/^ *(?:`{3}|~{3})(?!md|markdown|csv)/m.test(words); // plain: no program and no page
   const again = !own.length && last && (PIECE.test(text) && [last.make, last.wants].includes(wished(text)) || (!wished(text) || ITS.test(text)) && changes(text)) && (last.make || last.wants); // a file that was made here shall be another one
-  const sought = typed === t('reread') && last?.make || (own.length === 1 && MERE.test(text) || !own.length && plain && ASFILE.test(text)) && lastly(text) || wished(text) || own.length && own.every(f => f.picture) && JOINS.test(text) && /\bpdf\b/i.test(text) && 'pdf' || plain && hinted(text, own, last?.make) || again || last?.blank && text.length < 1500 && !/^\W*(?:no|niente|nulla|lascia\p{L}*|nothing|never mind)(?!\p{L})/iu.test(text) && !HOW.test(text) && last.blank || null, [kind, others] = also(text, sought);
+  const sought = typed === t('reread') && last?.make || (own.length === 1 && MERE.test(text) || !own.length && plain && ASFILE.test(text)) && lastly(text) || wished(text) || own.length && own.every(f => f.picture) && JOINS.test(text) && /\bpdf\b/i.test(text) && 'pdf' || plain && hinted(text, own, last?.make) || again || last?.blank && text.length < 1500 && !/^\W*(?:no|niente|nulla|lascia\p{L}*|nothing|never mind)(?!\p{L})/iu.test(text) && !HOW.test(text) && last.blank || null, [kind, theirs] = also(text, sought), others = theirs.length || !again || kind !== again ? theirs : last.also || [];
   if (kind && !own.length && !latest && ASFILE.test(text)) return {...asked(x, up, typed, own, parts), blank: kind, order: BLANK(kind)}; // "fammi un pdf"
   const flat = /^(xlsx|csv)$/.test(kind), [file] = own, copied = !kind || kind === 'pptx' || again || CODED.test(insects(text)) ? null : !own.length ? latest && solid(x, latest) && plain && (!/\b(?:tabell|table)/i.test(text) || /^\s*\|.*\|/m.test(latest.text)) && !latest.cut && !latest.halt && !latest.problem && ASFILE.test(text) && (!flat || /^\s*\|.*\|\s*$/m.test(words)) && 'last'
     : own.every(f => f.picture) && (kind === 'pdf' || kind === 'docx' && PASTED.test(text)) && !DECIPHERS.test(text.replace(/((?:foto|immagin|scansion)\p{L}*) d\p{L}{1,4} \p{L}+/giu, '$1')) ? 'photos' : own.length === 1 && !file.picture && !sees(file) && MERE.test(text) && flat === tabular(file) && !gridded(file) && 'file';
@@ -2617,7 +2617,7 @@ const questioned = (x, up, typed, own, parts) => {
   const page = had && PAGED.test(had.text), perhaps = once && !own.length && had && !before && (page || fenced(had.text).some(p => SNAKY.test(p.language))) && path(x, up).slice(-5).includes(had) && (likely || maybe(text));
   if (perhaps) return {...asked(x, up, typed, own, parts), ...(page && {site: true}), ...((!page || !KITTED.test(had.text)) && {trial: !page ? 'program' : GAMING.test(had.text) ? 'game' : 'tool'}), order: page ? PERHAPS('page', 'html', ', from <!DOCTYPE html> to </html>', ' Its link to game.js, tool.css or kit.css stays: that is there.') : PERHAPS('program', 'python', '', '')};
   const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, long = engine?.model && !must && !wants && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), leaf = !kind && !must && !long && once && !own.length && !x.code && formal(text), pen = !kind && !leaf && !must && !long && once && !x.code && !own.some(tabular) && !(text.match(/\d+(?:[.,]\d+)*/g)?.length > 1 && /total|quant[oi]|calcol|medi[ae]\b|somm[ae]|percentual|\biva\b|\bdevo\b|ognuno|a testa|spes[ae]|how much|average|\bvat\b/i.test(text)) && genre(text), order = [!settings.web && engine?.model && !engine.fixed && LINKED.test(text) && OUTSIDE, leaf && [LEAF, exemplary('paper', text, tongue(text, ''))].join('\n\n'), pen && HAND(pen, tongue(text, '')), make && make !== 'pptx' && own.some(f => f.picture) && NOPICTURES, text && own.some(f => /\.pdf$/i.test(f.name)) && (JOINS.test(text) && /pdf|file|document/i.test(text) || CUTS.test(text)) && UNJOINED, /docx|pdf|md/.test(make) && others.some(k => /xlsx|csv/.test(k)) && TABLETOO, noted(x, up, own, make, code && !leaf && !pen, wants, reads && tongue(text, 'en'), again, !long && text)].filter(Boolean).join('\n\n'); // wants: a table that the program itself makes
-  return {...asked(x, up, typed, own, parts), ...(make && {make, ...(others.length && {also: others})}), ...(code && !leaf && !pen && {code}), ...((must || wants) && {must: true}), ...((leaf || pen && !pen[2] && pen[0] !== 'rewrite') && {leaf: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
+  return {...asked(x, up, typed, own, parts), ...(leaf ? {make: 'pdf', also: ['docx']} : make && {make, ...(others.length && {also: others})}), ...(code && !leaf && !pen && {code}), ...((must || wants) && {must: true}), ...((leaf || pen && !pen[2] && pen[0] !== 'rewrite') && {leaf: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
 const extended = (x, up, text, make, again) => { // see volume(). A long document that shall be different stays one
   if (make ? !/docx|pdf|md/.test(make) : !WRITTEN.test(text) || HOW.test(text) || /\?\s*$/.test(text) && !BEGS.test(text)) return null;
@@ -4062,7 +4062,7 @@ const aspage = text => {
   const m = WITHIN.exec(text), before = m && text.slice(0, m.index), verb = m && Math.max(...[ORDER, DEVELOPS].map(r => before.search(r)));
   return !!m && verb >= 0 && before.length - verb < 90 && !/[.?!\n]\s/.test(before.slice(verb)) && !HOW.test(text) && !ELSEWHERE.test(text) && !TURNED.test(before);
 };
-const GADGETS = /(?:^|[^\p{L}\d])(calcolatric[ei]|conta[- ]?(?:parole|caratteri|lettere|clic\p{L}*)|estrattor[ei]|pianoforte|(?:virtual )?piano(?: keyboard)|(?:dice|coin) (?:roller|flip(?:per)?)|(?:word|character|letter|click|tally) counter|(?:expense|habit|budget|calorie|water|mood|time|workout|weight) tracker|(?:random )?(?:name|colou?r|winner) picker|(?:spinning|spin(?: the)?) wheel|wheel of (?:fortune|names)|soundboard|drum machine|batteria (?:virtuale|elettronica)|calculators?|taschenrechner|calculatrice|calculadora|timer|temporizzator[ei]|cont[oi] alla rovescia|countdown|cronometr[oi]|stopwatch|stoppuhr|pomodoro|calcolator[ei]|contator[ei]|convertitor[ei]|(?:currency |unit |temperature )?converter|umrechner|(?:password|qr|color[ei]|palette) generators?|generator[ei] (?:di |of |casuale di )?(?:password|pin|numeri(?: casuali)?|color[ei]|nomi|frasi|palette|squadre|gruppi|scuse)|simulator[ei] (?:di |del(?:la)? |dei )?(?:lanci\w*|dad[oi]|monet[ae]|mutu[oi]|prestit[oi]|rat[ae]|risparmi\w*|investiment\w*)|dad[oi] (?:virtual[ei]|a (?:sei|venti|\d+) facce)|lanci[oa]? (?:de[il]|della) (?:dad[oi]|monet[ae])|testa o croce|blocc(?:o|hi)[- ]?(?:note|notes|appunti|da disegno)|blo(?:c|ck)[- ]?notes?|notepad|taccuino digitale|(?:text )?editor(?: di testo)?|paint|orologi[oi]? (?:digital\w*|analogic\w*|mondial\w*|a schermo|con (?:le lancette|i secondi))|(?:digital|analog|world) clock|fogli[oi] (?:bianc(?:o|hi) )?(?:su cui|per|dove) disegnar\w*|metronom[eo]|to[- ]?do(?:[- ]?(?:list|app))?|ruota della fortuna|lavagna|app(?:lic?azion[ei](?! (?:pratic|de(?:i|l|gli|lle?|lla) (?:princip|legg|teor|formul|regol|metod)))|lication)?|kanban)(?![\p{L}\d])/iu;
+const GADGETS = /(?:^|[^\p{L}\d])(calcolatric[ei]|conta[- ]?(?:parole|caratteri|lettere|clic\p{L}*)|estrattor[ei]|pianoforte|(?:virtual )?piano(?: keyboard)|(?:dice|coin) (?:roller|flip(?:per)?)|(?:word|character|letter|click|tally) counter|(?:expense|habit|budget|calorie|water|mood|time|workout|weight) tracker|(?:random )?(?:name|colou?r|winner) picker|(?:spinning|spin(?: the)?) wheel|wheel of (?:fortune|names)|soundboard|drum machine|batteria (?:virtuale|elettronica)|calculators?|taschenrechner|calculatrice|calculadora|timer|temporizzator[ei]|cont[oi] alla rovescia|countdown|cronometr[oi]|stopwatch|stoppuhr|pomodoro|calcolator[ei]|contator[ei]|convertitor[ei]|(?:currency |unit |temperature )?converter|umrechner|(?:password|qr|color[ei]|palette) generators?|generator[ei] (?:di |of |casuale di )?(?:password|pin|numeri(?: casuali)?|color[ei]|nomi|frasi|palette|squadre|gruppi|scuse)|simulator[ei] (?:di |del(?:la)? |dei )?(?:lanci\w*|dad[oi]|monet[ae]|mutu[oi]|prestit[oi]|rat[ae]|risparmi\w*|investiment\w*)|dad[oi] (?:virtual[ei]|a (?:sei|venti|\d+) facce)|lanci[oa]? (?:de[il]|della) (?:dad[oi]|monet[ae])|testa o croce|blocc(?:o|hi)[- ]?(?:note|notes|appunti|da disegno)|blo(?:c|ck)[- ]?notes?|notepad|taccuino digitale|(?:text )?editor(?: di testo)?|paint|orologi[oi]? (?:digital\w*|analogic\w*|mondial\w*|a schermo|con (?:le lancette|i secondi))|(?:digital|analog|world) clock|fogli[oi] (?:bianc(?:o|hi) )?(?:su cui|per|dove) disegnar\w*|metronom[eo]|(?:generator[ei]|gestional[ei]|software|programm(?:a|ino)|tool|strumento) (?:di |per )(?:(?:le|i|gli|il|la|l['’]|fare|creare|gestire|scrivere|mie|miei)\s*)*(?:fattur\p{L}*|preventiv\p{L}*|ricevut\p{L}*|curriculum|cv|etichett\p{L}*|contratt\p{L}*|invit[oi])|(?:invoice|quote|quotation|receipt|cv|résumé|resume|invitation|label) (?:generator|maker|builder|tool)|to[- ]?do(?:[- ]?(?:list|app))?|ruota della fortuna|lavagna|app(?:lic?azion[ei](?! (?:pratic|de(?:i|l|gli|lle?|lla) (?:princip|legg|teor|formul|regol|metod)))|lication)?|kanban)(?![\p{L}\d])/iu;
 const MAKES = /(?:^|[^\p{L}])(?:cre\p{L}+|f(?:ai|ammi|acci|are|ate)|scriv\p{L}*|realizz\p{L}*|svilupp\p{L}*|costru\p{L}*|progett\p{L}*|program\p{L}*|gener\p{L}*|make|build|create|write|develop|design|code|generate|erstell\p{L}*|bau\p{L}*|schreib\p{L}*|haz\p{L}*|desarroll\p{L}*|cré\p{L}+|fais|faça|desenvolv\p{L}*)(?!\p{L})/iu;
 const PHONES = /\b(?:android|ios|iphone|ipad|apple watch|xcode|play ?store|app ?store|flutter|react native)\b/i, FOREIGN = /\b(?:nativ[ao]|native|desktop|windows|macos|linux|word(?! (?:counter|search|game|cloud|list))|zapier|raspberry)\b/i;
 const LOOSE = /(?:^|[^\p{L}\d])(quiz\p{L}*|impiccato|hangman|calendari[oi]?|calendars?|agenda|blocc(?:o|hi)[- ]?(?:note|appunti)|notepad|lista della spesa|shopping list|orologi[oi]?|clock|sveglia|sondaggi[oi]?|disegn[oi]|drawing (?:app|board))(?![\p{L}\d])/iu; // in a normal chat a text can be meant
@@ -6317,7 +6317,7 @@ const SNAKELET = /^\W*(?:(?:un['’]?[oa]?|uno|a|an|ein[en]*|uma?|une)\s*)?(?:(?
 const LESSONS = /^\W*(?:(?:ciao|ehi|hey|ok|allora|per favore|please|puoi|potresti|can you|could you)[\s,]+)*(?:(?:mi\s+)?(?:cre[aio]\p{L}*|scriv\p{L}*|f(?:ai|are|ammi|acci|accia|ate|ammelo)|gener\p{L}*|prepar\p{L}*|realizz\p{L}*|vorrei|voglio|mi serv\p{L}*|ho bisogno di|dammi|trova\p{L}*|elenc\p{L}*|write|make|create|give me|generate|prepare|build|i (?:want|need)|schreib\p{L}*|escrib\p{L}*|écri\p{L}*|escrev\p{L}*)\s+)?(?:(?:me|mi|uno?|una|un['’]|il|lo|la|le|gli|i|l['’]|de[il]|dell[aeo]|degli|alcun[ei]|qualche|a|an|the|some|\d+|brev[ei]|piccol[oaie]|short|semplic[ei]|simple|complet[oaei]|complete|bel(?:la|lo)?|nuov[oaie]|python|quick|long|lung[oa]|dettagliat[oa])\s*)*(?:guid[ae]|articol\p{L}*|tutorial|cors[oi]|lezion\p{L}*|spiegazion\p{L}*|riassunt\p{L}*|appunti|dispens\p{L}*|eserciz\p{L}*|domande|differenz\p{L}*|confront[oi]|esempi\p{L}*|piano(?! di ammortamento)|percorso|libr[oi]|guides?|articles?|courses?|lessons?|summary|notes|exercises?|questions|explanations?|overview|cheat ?sheet|examples?|books?|e?-?mail|letter[ae]?|messaggi\p{L}*|post|testo|text|essay|saggi\p{L}*|relazion\p{L}*|tesin\p{L}*|tema|curriculum|cv|presentazion\p{L}*|presentation|slides?|pdf|document\p{L}*|tabella(?! in )|programm\p{L}* (?:di|per) (?:stud|lezion|allenament)\p{L}*)(?!\p{L})/iu;
 // "converti questo programma python in java". But "in excel" or "html" is what a program reads or writes
 const ELSEWISE = /(?:^|[^\p{L}])(?:in|to|into|a|en|nach)\s+(?:java|javascript|js|typescript|kotlin|swift|rust|golang|go|php|ruby|perl|lua|c|c\+\+|c#|matlab|scala|haskell|dart|bash|powershell|vba|visual basic)(?![\p{L}\d+#])/iu;
-const COMPUTES = /(?:^|[^\p{L}])(?:script\p{L}*|(?:programm(?:a|ino)|software|funzion[ei]|algoritm[oi]|codice|program|function|algorithm|code)\s+(?:\p{L}+\s+){0,2}?(?:che|per|in grado di|to|that|which|for)\s+(?:(?:mi|ti|ci|si|lo|la|li|le|i|a|automatically|can)\s+)*(?:calcol|convert|legg|stamp|gener|cont[ai]|ordin|cerc|rinomin|sommi?|gestis|gestire|verific|controll|chied|cifr|indovin|simul|estra|mescol|comput|print|read|sort|count|check|renam|ask|convers|generat|manag|calculat|encrypt|guess|simulat|extract)\p{L}*|(?:programm(?:a|ino)|script|program) (?:dove|in cui|where|in which))(?!\p{L})/iu;
+const COMPUTES = /(?:^|[^\p{L}])(?:script\p{L}*|(?:programm(?:a|ino)|software|funzion[ei]|algoritm[oi]|codice|program|function|algorithm|code)\s+(?:\p{L}+\s+){0,2}?(?:che|per|in grado di|to|that|which|for)\s+(?:(?:mi|ti|ci|si|lo|la|li|le|i|a|automatically|can)\s+)*(?:calcol|convert|legg|stamp|gener|cre[ai]|mand[aio]|invi[ai]|scriv|scaric|traduc|fa(?:ccia|cci)? (?:(?:le|i|gli|una?|delle|dei|degli) )?(?:fattur|preventiv|ricevut|invit|etichett|grafic|cont[oi](?!\p{L}))|cont[ai]|ordin|cerc|rinomin|sommi?|gestis|gestire|verific|controll|chied|cifr|indovin|simul|estra|mescol|comput|print|read|sort|count|check|renam|ask|convers|generat|manag|calculat|creat|mak(?:e|es|ing)|send|writ|download|translat|encrypt|guess|simulat|extract)\p{L}*|(?:programm(?:a|ino)|script|program) (?:dove|in cui|where|in which))(?!\p{L})/iu;
 const CRAFTS = /(?:^|[^\p{L}])(?:cre[aio]\p{L}*|scriv\p{L}*|f(?:ai|are|ammi|acci|accia|ate|ammelo)|realizz\p{L}*|svilupp\p{L}*|genera\p{L}*|costrui\p{L}*|prepar\p{L}*|vorrei|voglio|mi serve|ho bisogno di|dammi|write|create|make|build|develop|generate|give me|i (?:want|need)|crea\p{L}*|escrib\p{L}*|haz\p{L}*|schreib\p{L}*|erstell\p{L}*|écri\p{L}*|crée\p{L}*|crie|faça|escrev\p{L}*|simula)(?!\p{L})[^.?!\n]{0,90}?(?:^|[^\p{L}])(?:programm(?!ator|azion)\p{L}*|script\p{L}*|calcolatric\p{L}*|gioc\p{L}*|app|applicazion\p{L}*|software|funzion\p{L}*|class[ei]|codice|algoritm\p{L}*|convertitor\p{L}*|generator\p{L}*|rubrica|quiz|gestional\p{L}*|bot|programs?|calculator|games?|functions?|class|code|tool|algorithm|converter|programas?|juego|código|spiel|programme|jeu|jogo|[^.?!\n]{0,60}\bpython3?)(?![\p{L}\d])/iu;
 // Does it need the network? An address, or somebody who says that it is to be looked for there, or the weather or the news of today. "Come si usa Google Fogli?", an essay about the internet and df.info() do not.
 const LINKED = (() => {
@@ -11360,7 +11360,11 @@ ${{paper: `Its subject and its contents are only an example. What you know about
     deck: `Its subject is only an example. Every title says in a few words what its slide shows, every point has at most twelve words. As many slides as the user wants, else seven to nine. Only facts that you are sure of. A number that only the user can know, such as their sales, is a gap in square brackets with two words on what belongs there. Behind a number or a statement that somebody should look up before the talk stands [?]: the user gets the slides without these marks, and a list of what they stood behind.`}[kind]} Today is ${day()}.`;
 };
 const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form|flyer|brochure|notice|rules|press_release|invitation)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
-const formal = text => ORDER.test(text) && !HOW.test(text) && !/\?\s*$/.test(text.replace(BEGS, '')) && FORMAL.test(sampled('paper', text)?.[0] || '');
+const ABOUTIT = /(?:^|[^\p{L}])(?:consigl\p{L}*|suggeriment\p{L}*|ide[ae]|parer[ei]|opinion[ei]|dritt[ae]|trucch[oi]|domand[ae]|titol[oi]|error[ei]|differenz[ae]|advice|tips?|ideas?|hints?|feedback|questions?|titles?|mistakes?|programm(?:a|ino)|software|script|tool|strumento|generator[ei]?|gestional[ei]|programs?)(?!\p{L})/iu;
+const formal = text => { // "un consiglio per il curriculum" and "un programma che fa le fatture" are none
+  const hit = ORDER.test(text) && !HOW.test(text) && !/\?\s*$/.test(text.replace(BEGS, '')) && sampled('paper', text), beside = text.search(ABOUTIT);
+  return !!hit && FORMAL.test(hit[0]) && (beside < 0 || beside >= text.search(hit[1]));
+};
 const LEAF = `The user can save your answer as a Word document or a PDF with one click. So write the document itself, complete, in Markdown. Before it at most one short sentence, and after it at most one on what has to be filled in.`;
 // A mail, an essay, a story: a text to read, to copy or to keep, which needs no programs. bare: it has no gaps, since nothing in it has to be true.
 const PENS = '(?:fa(?:i|mmi|cci|rmi|re)?|cre\\p{L}*|(?:ri)?scriv\\p{L}*|prepar\\p{L}*|gener\\p{L}*|elabor\\p{L}*|redig\\p{L}*|compon\\p{L}*|realizz\\p{L}*|invent\\p{L}*|abbozz\\p{L}*|butta(?:mi)? giù|racconta(?:mi|ci)?|rispond\\p{L}*|(?:mi |ci )?serv(?:e|ono|irebbe)|vorrei|voglio|dammi|ho bisogno di|reply|answer|write|draft|compose|create|make|give me|i need|i want|schreib\\p{L}*|écri\\p{L}*|rédig\\p{L}*|escrib\\p{L}*|escrev\\p{L}*)';
@@ -13284,7 +13288,7 @@ async function compiled(x, up, n, me, way, stop) { // false: no plan has come of
 
 const remade = (x, up, n) => { // "l'azienda è la Fiat": nobody can see in it that the letter shall be another one. But an answer with most of its lines is the file anew
   const was = !up.make && !up.wants && !up.trial && !up.site && !up.files && !up.hidden && path(x, up.up).findLast(o => o.role === 'assistant' && asker(x, o)?.make), lines = s => [...new Set(s.split('\n').map(l => l.trim()).filter(l => l.length > 12))], had = was ? lines(was.text) : [], now = new Set(lines(n.text));
-  return had.length > 2 && had.filter(l => now.has(l)).length > .5 * had.length ? asker(x, was).make : null;
+  return had.length > 2 && had.filter(l => now.has(l)).length > .5 * had.length ? (({make, also}) => ({make, ...(also && {also})}))(asker(x, was)) : null;
 };
 async function answer(x, up, first, more) { // more: this answer goes on. up.must: it begins with a program
   const n = more || put(x, up.id, 'assistant', {model: engine?.model?.file, ...(up.must && {text: up.program ? '```run python\n' + up.program.trimEnd() + '\n```' : up.wants === 'zip' || /\bpython\b/i.test(up.text || '') ? '```run python\n' : '```run\n'})}), stop = new AbortController(), at = {begun: null}; // archives are for Python
@@ -13392,7 +13396,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     if (!n.text.trim() && !n.cut && !n.ran) throw new Error(t('muted'));
     if (!n.cut && !n.ran && !n.anew && !up.make && (me.odd = ignores(x, up, n))) return;
     const anew = remade(x, up, n);
-    if (anew) up.make = anew;
+    Object.assign(up, anew);
     if (up.trial === 'program') n.text = n.text.replace(/^```run[ \t]+python3?\b/gm, '```python'); // it is for the user
     if (up.trial || up.site) n.text = united(reframed(bareframe(n.text)));
     const named = /\bprompt\b/i.test(asker(x, n)?.text || ''), page = (up.trial || up.site && !named && /\bprompt\s*\(/.test(n.text)) && !n.cut && (up.trial === 'program' ? fenced(n.text).some(p => SNAKY.test(p.language)) : pageof(n.text));
@@ -13773,6 +13777,7 @@ const asis = (x, up) => { // the last answer, or the text of a file
   return (names.length ? names : ['']).map((name, i) => marked([name, rowsof(f, names.length ? i : undefined)])).join('\n\n');
 };
 const printout = r => h('div', {class: 'print'}, r.output && [h('p', {class: 'small'}, t('output')), h('pre', {}, r.output)], r.error && h('p', {class: 'problem'}, r.error), !r.output && !r.error && !r.asks && h('p', {class: 'small'}, t('silent')));
+const PAPERS = /^(?:docx|pdf|md|txt)$/; // kinds of file whose sheet is the text of the answer
 const saver = (x, n) => {
   const button = tool('save', t('saveas'), () => {
     const text = manuscript(wording(x, n)), name = headed(text, x, n), list = elements(text);
@@ -13805,7 +13810,11 @@ function message(x, n) {
     write(x);
   };
   const which = all.length > 1 && h('span', {class: 'which'}, tool('left', t('before'), go(place - 1), {disabled: !place}), `${place + 1}/${all.length}`, tool('right', t('next'), go(place + 1), {disabled: place === all.length - 1}));
-  const copier = tool('copy', t('copy'), () => n.role === 'user' ? copy(n.text, copier) : copy(textual(wording(x, n)), copier, formatted(wording(x, n))));
+  const copier = tool('copy', t('copy'), () => {
+    if (n.role === 'user') return copy(n.text, copier);
+    const text = wording(x, n), own = PAPERS.test(asker(x, n)?.make) ? manuscript(text) : text; // of a paper what its sheet shows
+    copy(textual(own), copier, formatted(own));
+  });
   if (n.role === 'user') {
     const some = n.task ? [] : (n.parts || []).filter(p => p.keys || p.partial || p.best), text = h('div', {class: 'said'}, n.text), box = h('article', {class: 'm user'},
       n.files && h('div', {class: 'files'}, n.files.map(chip)), n.text && text, some.length > 0 && given(some),
@@ -13817,9 +13826,9 @@ function message(x, n) {
   const work = h('span', {class: 'busy small', role: 'status'}, spin(), h('span')), speak = tool('voice', t('aloud'), () => aloud(body, speak));
   const from = origins(x, n), used = new Set(), below = h('div', {class: 'sources'});
   const form = up && asker(x, n)?.make; // the kind of file that this answer is
-  let state = '', details = null, touched = false, warning = null, result = null, prints = null, sheet = null, greeting = null, farewell = null, inside = null, crew = null, sign = '', surf = null, doubts = null, gaps = null;
+  let state = '', details = null, touched = false, warning = null, result = null, prints = null, sheet = null, greeting = null, farewell = null, outer = '\0', inside = null, crew = null, sign = '', surf = null, doubts = null, gaps = null;
   const fields = () => { // what the user has to fill in, in a document or a letter
-    const text = manuscript(wording(x, n, true)), leaf = up && !form && asker(x, n)?.leaf, size = (leaf || /^(?:docx|pdf|md|txt)$/.test(form)) && !n.problem && chain(x, n).length === 1 ? gapped(text) : 0;
+    const text = manuscript(wording(x, n, true)), leaf = up && !form && asker(x, n)?.leaf, size = (leaf || PAPERS.test(form)) && !n.problem && chain(x, n).length === 1 ? gapped(text) : 0;
     const all = size ? lacuna(body, n, size, () => {
       write(x);
       note();
@@ -13878,22 +13887,29 @@ function message(x, n) {
       before.querySelector('span').textContent = t('reading', number(done), number(total));
       before.querySelector('i').style.width = done / total * 100 + '%';
     } else if (state !== now) before.replaceChildren();
-    const text = unmarked(unfenced(me ? n.text.slice(0, size) : n.text, form), form);
+    const text = unmarked(unfenced(me ? n.text.slice(0, size) : n.text, form), form), grows = form && me && now === 'text' && (sheet || /^(#{1,3} \S.*|\|.*\|.*)\n/m.test(text) && !text.includes('```run'));
     if (goes && faulty(n) && surpassed(x, n)) { // a better one follows
       if (state !== 'old') body.replaceChildren(h('details', {class: 'code ran', ontoggle: e => e.target.open && !e.target.querySelector('code').firstChild && tint(e.target.querySelector('code'), pageof(n.text) || fenced(n.text).at(-1)?.text || '', n.tried.program ? 'py' : 'html')},
         h('summary', {}, icon('code'), h('span', {class: 'grow'}, t('mended'))), h('div', {class: 'print'}, h('p', {class: 'problem'}, flaw(n.tried))), h('div', {class: 'body'}, h('pre', {}, h('code')))));
     } else {
       // A paper shows what its file holds. What the model says to the user before and after it stands above and below the sheet.
-      const pure = form && !me && !goes && !n.problem && /^(?:docx|pdf|md|txt)$/.test(form) && !/^```run\b/m.test(text) ? manuscript(text) : text, from = text.indexOf(pure.slice(0, 80)), to = text.lastIndexOf(pure.slice(-80)) + pure.slice(-80).length;
-      render(body, pure, !!me);
-      [greeting, farewell].forEach(e => e?.remove());
-      [greeting, farewell] = (pure === text || from < 0 || to < from ? ['', ''] : [text.slice(0, from), text.slice(to)]).map(s => {
-        const own = s.trim() && h('div', {class: 'text'});
-        if (own) render(own, s.trim());
-        return own || null;
-      });
+      const pure = form && (me ? grows : !goes && !n.problem) && PAPERS.test(form) && !/^```run\b/m.test(text) ? manuscript(text) : text, from = text.indexOf(pure.slice(0, 80)), to = text.lastIndexOf(pure.slice(-80)) + pure.slice(-80).length;
+      const ends = pure === text || from < 0 || to < from ? ['', ''] : [text.slice(0, from), me ? '' : text.slice(to)].map(s => s.trim());
+      render(body, me ? text.slice(Math.max(0, from)) : pure, !!me);
+      if (ends.join('\0') !== outer) {
+        outer = ends.join('\0');
+        [greeting, farewell].forEach(e => e?.remove());
+        [greeting, farewell] = ends.map(s => {
+          const own = s && h('div', {class: 'text'});
+          if (own) render(own, s);
+          return own || null;
+        });
+      }
     }
-    if (form && me && now === 'text' && (sheet || /^(#{1,3} \S.*|\|.*\|.*)\n/m.test(text) && !text.includes('```run'))) paged(text, 0);
+    if (grows) {
+      paged(text, 0);
+      if (greeting) sheet.before(greeting);
+    }
     if (me?.book) {
       crew ||= staff(me);
       crew.update();
