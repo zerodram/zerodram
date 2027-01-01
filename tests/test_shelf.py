@@ -2,9 +2,11 @@
 program, and what a conversation has left there goes with it."""
 import contextlib
 import json
+import random
 import socket
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -236,6 +238,20 @@ class Shelf(unittest.TestCase):
             ask(text, user='chat')  # the next answer in a chat with this name stays
             ask('Hi.', store=False)
             self.assertEqual(len(list(Path(cache).iterdir())), 1)
+
+    def test_several_at_once_with_little_memory(self):
+        """Whoever finds no room waits for the others. What one that waits has from a file can be in the way of the one that goes on: then it is read again."""
+        with zd.Model(Path(self.folder.name) / 'hybrid.zdram', 1, 0, 1) as m:
+            least = m.stats()['least'] // 1_000_000 + 11
+            texts = [line * (n // len(m.encode(line))) for line in (LINE, 'And then he went home. ', 'The game has a field. ', 'It was cold. ') for n in (300, 900, 2600)]
+        with tempfile.TemporaryDirectory() as cache, self.server('hybrid', cache, '--memory', str(least), '--readings', '6', '--tied') as ask:
+            def talk(who):
+                some = random.Random(who)
+                for _ in range(40):
+                    ask(some.choice(texts) + 'Why ' + 'so ' * some.randrange(60) + '?', user=f'chat {some.randrange(9)}')
+                return True
+            with ThreadPoolExecutor(3) as pool:
+                self.assertEqual(list(pool.map(talk, range(3))), [True] * 3)
 
     def test_beginnings_are_few(self):
         """So many of them stay, those that were used last, and the texts of conversations are none of them."""

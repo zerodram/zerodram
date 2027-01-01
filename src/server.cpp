@@ -1248,6 +1248,7 @@ private:
         const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji"), *foreign = j.get("foreign"), *store = j.get("store");
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
+        o.settle = yes(j.get("settle"));
         o.keep = !store || store->type != Json::BOOL || store->yes;
         o.always = !o.limit && store && store->type == Json::TEXT && store->text == "always";
         if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
@@ -1308,12 +1309,12 @@ private:
         const auto count = [&] {
             const auto& n = a->numbers;
             zd_stats(m, after);
-            char own[256];
+            char own[320];
             std::snprintf(own, sizeof own,
                           ",\"zerodram\":{\"first_ms\":%.1f,\"total_ms\":%.1f,\"passes\":%d,\"experts\":%lld,"
-                          "\"experts_read\":%lld,\"bytes_read\":%lld%s}",
+                          "\"experts_read\":%lld,\"bytes_read\":%lld,\"tries\":%d%s%s}",
                           n.first * 1e3, n.total * 1e3, n.passes, (long long)(after[8] - before[8]),
-                          (long long)(after[9] - before[9]), (long long)(zd_moved(m) - moved), n.round ? ",\"round\":true" : "");
+                          (long long)(after[9] - before[9]), (long long)(zd_moved(m) - moved), n.tries, n.settled ? ",\"settled\":true" : "", n.round ? ",\"round\":true" : "");
             return "\"usage\":{\"prompt_tokens\":" + std::to_string(n.prompt) +
                    ",\"completion_tokens\":" + std::to_string(n.written) +
                    ",\"total_tokens\":" + std::to_string(n.prompt + n.written) +

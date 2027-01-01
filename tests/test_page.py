@@ -957,6 +957,27 @@ class Page(unittest.TestCase):
         self.assertEqual(got, [sums.replace('=SOMMA(B2:B3)', '730,50 €'), lesson])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_circles_are_taken_out(self):
+        """What is left of an answer that went round: one turn of it at most. An answer without circles stays as it is."""
+        step = 'So A is a knight.\n\nWait, if A is a knight, then B lies.\n\nIf B lies, then C is a knight.\n\nBut C says that A lies.\n\n'
+        rows = '\n'.join(f'- {n}: {n * n}' for n in range(2, 40))
+        cases = {
+            'letters': '# Result\n\nThe number is ' + '142857' * 60,
+            'lines': 'Let us look at the three.\n\n' + step * 6 + 'So A is a kn',
+            'mixed': 'First try.\n\n' + ''.join(f'Try {a} with {b}.\nThis does not work.\nLet me look once more.\n' for a, b in [(1, 2), (2, 1), (1, 2), (2, 1), (2, 1), (1, 2), (1, 2), (2, 1)]),
+            'table': '| n | square |\n|---|---|\n' + rows, 'short': 'Yes.', 'none': '', 'song': 'Row, row, row your boat\nGently down the stream\nRow, row, row your boat\nLife is but a dream',
+        }
+        out = self.run_script("const all = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(Object.fromEntries(Object.entries(all).map(([k, s]) => [k, unwound(s)]))));", cases, True)
+        for same in 'table', 'short', 'none', 'song':
+            self.assertEqual(out[same], cases[same], same)
+        self.assertTrue(out['letters'].startswith('# Result\n\nThe number is 142857'))
+        self.assertLess(len(out['letters']), 60)
+        self.assertEqual(out['lines'].count('But C says that A lies.'), 1)
+        self.assertTrue(out['lines'].startswith('Let us look at the three.\n\nSo A is a knight.'))
+        self.assertEqual(out['mixed'].count('Try 1 with 2.'), 1)
+        self.assertEqual(out['mixed'].count('Try 2 with 1.'), 1)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_slides_that_are_too_full(self):
         """What does not fit on a slide goes on on the next one, and a long table has the names of its columns on each."""
         slides = self.made('# Report\n\n## Text\n\n' + '\n\n'.join(f'Paragraph {i}. ' + 'It has some words. ' * 20 for i in range(6)) + '\n\n## Table\n\n| Number | Name |\n|---|---|\n' + '\n'.join(f'| {i} | name {i} |' for i in range(1, 31)), 'pptx')

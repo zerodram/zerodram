@@ -4,6 +4,7 @@
 #include "shelf.hpp"
 #include <bitset>
 #include <chrono>
+#include <climits>
 #include <cstdio>
 #include <cstring>
 
@@ -31,6 +32,9 @@ constexpr int SPAN = 4096;   // and forgets a longer answer, a file with fewer p
 constexpr double BOLD = .5;  // it is less sure of a token than the model, so it draws with this part of the temperature
 constexpr double FREE = .8;  // the same for a network that guesses several tokens at once
 constexpr int BEST = 16;     // both choose among so many tokens
+constexpr int ASKED = 64;    // tokens of thoughts between two questions what the answer would be now
+constexpr int HELD = 48;     // so many after such a question its answer counts
+constexpr int AGREED = 3;    // so many times the same answer: the thoughts bring nothing new
 constexpr double NEXT = .75; // chance that another guess of the scout is right after good ones, before it is asked
 
 uint64_t mix(uint64_t seed, uint64_t n) {
@@ -132,6 +136,14 @@ size_t Echo::find(const std::vector<int64_t>& all, const int64_t* end, int count
     const size_t at = t[hash(end, count) & (t.size() - 1)];
     return at >= size_t(count) && at < all.size() && std::equal(end - count, end, all.data() + at - count) ? at : 0;
 }
+
+// Does a text end with a line, or if that takes too long with a sentence?
+static bool pauses(const std::string& x, bool sentence) {
+    const size_t n = x.size();
+    return n && (x[n - 1] == '\n' || (sentence && n > 1 && std::strchr(".!?", x[n - 1]) && !std::isdigit(uint8_t(x[n - 2]))));
+}
+
+int Answer::left() const { return trial ? std::max(0, tried + HELD - mused) : INT_MAX; }
 
 double Scheduler::Seat::chance(int kind, double p) const { return 1 / (1 + std::exp(-odds(p) - ease[kind])); }
 
@@ -267,6 +279,7 @@ void Scheduler::work() {
 }
 
 void Scheduler::admit() {
+    std::erase_if(seat, [](auto& s) { return s->brief && !s->answer; });
     for (int64_t turn = 0;;) {
         std::shared_ptr<Answer> a;
         {
@@ -313,7 +326,8 @@ void Scheduler::admit() {
             continue;
         }
         // All are busy.
-        bool room = seat.size() < size_t(limits.sessions);
+        const bool brief = a->beside;
+        bool room = brief || std::count_if(seat.begin(), seat.end(), [](auto& x) { return !x->brief; }) < limits.sessions;
         if (!room && !old) return;
         {
             std::lock_guard<std::mutex> g(lock);
@@ -350,7 +364,7 @@ void Scheduler::admit() {
         const bool owes = best && (best->owes || saved < kept);
         // Go on in the same session if little of it would be lost. Otherwise copy the common beginning: both share its
         // memory.
-        if (best && !best->answer && (best->fed - same <= 64 || (!room && old == best)))
+        if (best && !best->answer && !brief && (best->fed - same <= 64 || (!room && old == best)))
             s = best;
         else {
             if (!copy && best && same >= R) copy = zd_fork(best->session);
@@ -369,6 +383,7 @@ void Scheduler::admit() {
             s->aided = aided;
             s->session = copy ? copy : zd_session_open(m, limits.context);
             s->whose.clear();
+            s->brief = brief;
         }
         const bool ok = s->session && !zd_truncate(s->session, int(same));
         if (ok) s->session->mark = int(a->tokens.size());
@@ -837,7 +852,7 @@ void Scheduler::pass() {
     bool busy = false;
     for (auto& s : seat)
         if (s->answer) {
-            busy |= !s->waits;
+            busy |= !s->waits && s->answer->left();
             if (s->waits && (!turn || s->answer->start < turn->answer->start)) turn = s.get();
         }
     if (turn && !busy) turn->waits = false;
@@ -848,7 +863,7 @@ void Scheduler::pass() {
                 finish(*s, Answer::CANCELLED);
                 continue;
             }
-            if (s->waits) continue;
+            if (s->waits || !s->answer->left()) continue;
             if (!s->due())
                 finish(*s, Answer::LENGTH);
             else
@@ -915,7 +930,7 @@ void Scheduler::pass() {
         const int room = m->feed && !others && writers.size() < size_t(FEW) ? FEW : ROWS;
         for (Seat* s : writers) {
             // A guess needs a row and, if it is right, a place in the answer.
-            const int deep = std::min(DEEP, s->answer->o.limit - s->answer->numbers.written - 1),
+            const int deep = std::min({DEEP, s->answer->o.limit - s->answer->numbers.written - 1, s->answer->left() - 1}),
                       back = m->shape ? s->session->past->back() : TREE, // some conversations cannot take many rows back
                       most = !s->answer->o.guess || deep < 1
                                  ? 0
@@ -1224,6 +1239,7 @@ void Scheduler::add(Seat& s, int64_t t) {
         (a.musing ? a.mused : a.told)++;
         if (a.musing) {
             if ((!a.o.thoughts || a.mused < a.o.thoughts) && (a.haste.load(std::memory_order_relaxed) || circles(s.tokens, a.mused, 200, 3))) a.o.thoughts = a.mused;
+            if (a.o.settle && a.mused >= a.tried + ASKED && (!a.o.thoughts || a.mused < a.o.thoughts) && pauses(a.text, a.mused - a.tried >= ASKED + 24)) attempt(s);
         } else if (circles(s.tokens, a.told, 400, 8)) {
             // A program may well have a table of zeros, so it needs much more of the same.
             size_t marks = 0;
@@ -1260,11 +1276,53 @@ void Scheduler::add(Seat& s, int64_t t) {
             a.spoken = a.text.size();
         }
     }
+    if (!a.musing && a.trial) std::exchange(a.trial, nullptr)->cancel();
     if (a.numbers.written >= a.o.limit || s.tokens.size() >= size_t(limits.context)) {
         finish(s, Answer::LENGTH);
         return;
     }
     publish(a, false);
+}
+
+// What would the answer be if the thoughts ended with this line? A copy of the conversation writes a short one. It costs little, because its tokens
+// go through the weights together with those of the thoughts. Its result counts HELD tokens later, so the company of others never changes an answer.
+void Scheduler::attempt(Seat& s) {
+    Answer& a = *s.answer;
+    const auto t = std::make_shared<Answer>();
+    t->tokens = s.tokens;
+    t->tokens.insert(t->tokens.end(), m->text.finish().begin(), m->text.finish().end());
+    m->text.encode("Final answer:", false, t->tokens);
+    a.tried = a.mused;
+    if (t->tokens.size() + 32 >= size_t(limits.context)) return;
+    t->numbers.prompt = int(t->tokens.size());
+    t->place = m->text.place(t->tokens);
+    t->o.temperature = 0;
+    t->o.limit = 24;
+    t->o.stop = {"\n"};
+    t->o.keep = false;
+    t->owner = a.owner;
+    t->name = a.name;
+    t->start = now();
+    t->of = s.answer;
+    t->beside = true;
+    a.trial = t;
+    a.numbers.tries++;
+    std::lock_guard<std::mutex> g(lock);
+    queue.push_front(t);
+}
+
+void Scheduler::settle(Answer& a, Answer& trial, bool good) {
+    a.trial = nullptr;
+    std::string says; // without spaces and signs
+    for (char c : trial.text)
+        if (std::isalnum(uint8_t(c)) || c & 0x80 || c == '-' || c == '.' || c == ',' || c == '/') says += char(std::tolower(uint8_t(c)));
+    while (!says.empty() && std::strchr(".,-/", says.back())) says.pop_back();
+    if (!good || says.empty()) return;
+    a.same = says == a.would ? a.same + 1 : 1;
+    a.would = says;
+    if (a.same < AGREED || (a.o.thoughts && a.o.thoughts <= a.tried + HELD + 1)) return;
+    a.o.thoughts = a.tried + HELD + 1;
+    a.numbers.settled = true;
 }
 
 void Scheduler::publish(Answer& a, bool all) {
@@ -1311,7 +1369,12 @@ void Scheduler::finish(Seat& s, Answer::State state, const char* error) {
     s.used = ++clock;
     a->numbers.total = now() - a->start;
     publish(*a, true);
-    if (state == Answer::FAILED) restart(s);
+    if (state == Answer::FAILED && !s.brief) restart(s);
+    if (a->trial) a->trial->cancel();
+    if (s.brief) {
+        if (const auto of = a->of.lock(); of && of->trial == a) settle(*of, *a, state == Answer::STOP || state == Answer::LENGTH);
+        return;
+    }
     {
         std::lock_guard<std::mutex> g(lock);
         sum.answers++;

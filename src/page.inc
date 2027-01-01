@@ -11392,6 +11392,37 @@ ${[...r.errors.map(e => `${e.text}${e.code ? `, in the line \`${e.code}\`` : ''}
 
 Find the cause, correct it and write all of the page anew in one \`\`\`html block, from <!DOCTYPE html> to </html>. Keep the rest as it is. Before the block one short sentence ${lang ? `in ${lang} ` : ''}for the user, in plain words: what you have corrected. After the block nothing at all.`;
 
+// An answer that went round in circles, without the circles: one turn of them stays if it says something, and the rest goes.
+const unwound = text => {
+  const end = text.trimEnd(), tail = end.slice(-6000), n = tail.length;
+  for (let p = 1; p <= n / 3; p++) { // the same again and again, letter by letter
+    let i = n - 1;
+    while (i >= p && tail[i] === tail[i - p]) i--;
+    const many = n - 1 - i;
+    if (many >= Math.max(2 * p, 80)) { // so many letters are the same as those one turn before
+      const from = end.length - many, line = end.indexOf('\n', from); // the first turn ends here, or a few letters later with its line
+      return tidyend(end.slice(0, line >= 0 && line - from < Math.min(p, 40) ? line : from));
+    }
+  }
+  const lines = end.split('\n'), known = new Map(), plain = l => l.toLowerCase().replace(/[^\p{L}\p{N}=+*\/<>-]+/gu, ' ').trim(); // whole lines come back, in another order or with small changes
+  lines.forEach((l, i) => plain(l) && !known.has(plain(l)) && known.set(plain(l), i));
+  let from = lines.length, fresh = 0, seen = 0;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const s = plain(lines[i]);
+    if (!s) continue;
+    if (known.get(s) < i) seen++; else if (++fresh > 1 + seen / 8) break; else continue;
+    from = i;
+  }
+  return seen > 3 ? tidyend(lines.slice(0, from).join('\n')) : text;
+};
+const tidyend = s => s.replace(/[ \t]+$/, '').replace(/\n*(?:^|\n)[ \t]*(?:#{1,6}[^\n]*|[-*+]|\d+[.)])$/, ''); // no heading and no mark of a list at the end
+// What it is told then. There is always another way: the program that tries everything, the result of what is there already, or an honest no.
+const diverted = (lang, programs) => `You have begun to repeat yourself, so the app has stopped you and taken the repetitions out. What you have written before is right above. Do not take the same way once more.
+
+${programs ? 'If something has to be found, counted or calculated, write now a program in a \`\`\`run block that tries all possibilities and prints every solution. Otherwise give' : 'Give'} the result that follows from what you have, in a few sentences. If nothing certain follows, say openly what is known and what is missing.
+
+The user does not see this message. ${lang ? `Write in ${lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`;
+
 // ---------------------------------------------------------------------------------------------------------- programs
 // Instead of guessing, a model can write a program. It runs in a frame that belongs to nobody, see /view, and there in a thread of its own: it has neither the
 // network nor anything of this page, and it ends with its frame. The model gets what it prints, and goes on with its answer.
@@ -12064,11 +12095,12 @@ const misses = failed => { // those that nearly fit say the most
 const THEIRS = 'This program waits for somebody to type, so it is a program for the user: it is in your answer as an ordinary ```python block, and nothing has run. If you want, try its functions once with a few example values in a ```run python block that uses no input(). Else finish the answer, and say in a few words how to run the program.';
 const report = (r, o = {}) => !r.theirs ? reported(r, o) : [o.last ? 'No more programs can run for this question. Finish the answer with what you know now, and say in a few words how to run the program.' : THEIRS,
   `The user does not see this message. ${o.lang ? `Write in ${o.lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].join('\n\n');
-const reported = (r, {last, wants, chart, papered, lost, apiece, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : !r.error && !r.files.length && !r.charts.length && !r.tables.length && 'It printed nothing. Only what you give to print(...) comes here.',
+const fruitless = r => !r.error && !r.output && !r.files.length && !r.charts.length && !r.tables.length;
+const reported = (r, {last, wants, chart, papered, lost, apiece, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : fruitless(r) && 'It printed nothing, so it has a mistake. Only what you give to print(...) comes here. If it looks for something, one of its conditions lets nothing through: compare every one of them with the question.',
   r.odd && `Something is wrong. ${r.odd.join('. ')}. Maybe a name in the program is misspelled.`, r.files.length > 0 && `The user has got ${r.files.map(f => f.name).join(', ')}.${r.files.some(f => /\.xlsx$/i.test(f.name)) ? ' An Excel file holds the values and formulas that you gave and nothing else: no colours or other formats, no other sheets of an older file, and no chart, which stands only in the chat. If the user wanted one of these, say in one sentence that it is missing.' : ''}`, r.charts.length > 0 && 'The user sees the chart.', !lost?.must && r.tables.map(x => `${papered ? 'This table comes at the end of the document' : 'The user sees this table with all rows'}, so do not write it once more: ${JSON.stringify(x.title || x.rows[0])}, ${x.rows.length - 1} rows.`).join('\n\n'),
   lost && `It has found nothing in ${r.lost.length} of the files, because it is written there in another way${lost.must ? ', so the result is not complete, and the user has not got it' : ', or because it is not there'}. ${lost.text}${misses(r.failed || [])}`,
   !lost && r.lost?.length > 0 && `Tell the user in a few words that nothing was found in ${r.lost.slice(0, 5).join(', ')}${r.lost.length > 5 ? ` and ${r.lost.length - 5} other files` : ''}${apiece?.length ? `, and what is in there instead: ${apiece.map(f => `${f.name} begins with ${JSON.stringify(f.list.map(x => x[1]).join(' ').slice(0, 160))}`).join('; ')}` : ''}.`,
-  last ? 'No more programs can run for this question. Finish the answer with what you know now.' : lost ? `${lost.must ? 'Now write' : 'If it is there, write'} the program again so that it goes through all files and finds both ways of writing.${lost.must ? '' : ' If not, go on with your answer.'}` : wants ? `The user still waits for ${ORDERS[wants][0]}: make it now with a \`\`\`run block that calls saveFile.` : chart ? 'The user still waits for the chart: make it now with a ```run block that calls showChart.' : r.odd ? 'Correct the program in another ```run block, which gives all of it once more.' : r.error ? 'Correct it with another ```run block, or answer without it.' : asked ? `If all that is needed for ${JSON.stringify(asked)} has been printed, write the answer now. If a number or a name is missing, do not guess: begin with another complete \`\`\`run block that prints it. It knows nothing of the earlier ones.` : 'Go on with your answer.',
+  last ? 'No more programs can run for this question. Finish the answer with what you know now.' : lost ? `${lost.must ? 'Now write' : 'If it is there, write'} the program again so that it goes through all files and finds both ways of writing.${lost.must ? '' : ' If not, go on with your answer.'}` : wants ? `The user still waits for ${ORDERS[wants][0]}: make it now with a \`\`\`run block that calls saveFile.` : chart ? 'The user still waits for the chart: make it now with a ```run block that calls showChart.' : r.odd || fruitless(r) ? 'Correct the program in another ```run block, which gives all of it once more.' : r.error ? 'Correct it with another ```run block, or answer without it.' : asked ? `If all that is needed for ${JSON.stringify(asked)} has been printed, write the answer now. If a number or a name is missing, do not guess: begin with another complete \`\`\`run block that prints it. It knows nothing of the earlier ones.` : 'Go on with your answer.',
   `The user does not see this message. ${lang ? `Write in ${lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].filter(Boolean).join('\n\n').replaceAll('```run block', r.python ? '```run python block' : '```run block');
 const TABLE = /\.(xlsx?|xlsm|csv|tsv|ods|numbers)$/i, tabular = f => TABLE.test(f.name) || f.list?.some(p => p && (p[0].startsWith('sheet ') || f.files && TABLE.test(p[0])));
 const PLOT = /\b(grafic[oi](?: a (?:barre|linee|torta|dispersione))?|istogramm[ai]|diagramm[ai] a (?:barre|torta|linee)|charts?|plots?|histograms?|bar graph|line graph|scatter)\b/i;
@@ -13279,7 +13311,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     poll();
     if (n.ran && (!more || me.ran) && !n.problem && !n.halt) return proceed(x, up, n); // also when its program has run in the part that went on
     if (faulty(n) && !n.problem && !n.halt && !lines.get(x)?.length && chain(x, n).filter(faulty).length <= TRIES) return correct(x, up, n); // a message that waits goes first
-    if (n.problem || next(x) || n.halt) return;
+    if (n.problem || next(x) || n.halt || circled(x, n) && unroll(x, up, n)) return;
     if (!n.cut && up.code && /^```run\b/m.test(n.text) && !runblock(n.text) && (n.resumed = (n.resumed || 0) + 1) <= 2) return answer(x, up, true, n); // it ended in the middle of its program: it goes on from there
     const go = up.up && spilt(n) && settings.press;
     if (!go && !n.cut && onward(x, up, n)) return;
@@ -13299,7 +13331,7 @@ function proceed(x, up, n) { // with what the program has printed
   const apiece = own.reads && !lost ? all.filter(f => r.lost?.includes(f.name) && f.list?.length).slice(0, 3) : [];
   if (must) Object.assign(r, {files: [], charts: [], tables: []}); // the next program makes them again
   const chart = !last && !wants && plots(own.text) && !chain(x, n).some(o => o.ran?.charts.length);
-  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, wants, chart, lost, apiece, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || r.odd && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
+  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, wants, chart, lost, apiece, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || (r.odd || fruitless(r)) && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
   if (at !== n.id) (x.at = at, talk === x && draw()); // somebody looks at another version
 }
 function preserve(x, n, me) { // the program may be closed at any moment: then the chat has what was written so far, and "Go on"
@@ -13343,6 +13375,15 @@ function correct(x, up, n) { // the page has been tried, and something is wrong 
   const at = x.at;
   answer(x, put(x, n.id, 'user', {hidden: true, text: complaint(n.tried, LANGUAGES[tongue(asker(x, n).text, '')]), ...(up.trial !== 'program' && {site: true}), trial: up.trial || 'tool'}));
   if (at !== n.id) (x.at = at, talk === x && draw());
+}
+const circled = (x, n) => !!n.cut && !!n.use?.round && chain(x, n).filter(o => o.unwound).length < 2; // it went round, and may try another way
+function unroll(x, up, n) { // returns whether it does. A page or a program that is not finished cannot go on below itself
+  const text = unwound(n.text), own = asker(x, n), at = x.at, code = !!(up.code || own.code);
+  if ((text.match(/^ *(?:`{3,}|~{3,})/gm) || []).length % 2 || own.site || !text.trim()) return false;
+  Object.assign(n, {text, cut: undefined, unwound: true});
+  answer(x, put(x, n.id, 'user', {hidden: true, text: diverted(LANGUAGES[tongue(own.text, '')], code), ...(code && {code}), ...(up.task && {task: up.task})}));
+  if (at !== n.id) (x.at = at, talk === x && draw());
+  return true;
 }
 const spilt = n => n.cut && engine?.settings && n.use?.total_tokens >= engine.settings.context - 1; // the answer has filled the conversation
 async function further(x, up, n) { // it goes on after the old messages have made room

@@ -1076,6 +1076,17 @@ return JSON.stringify(out);""", python=True)
         got = told(again, again, 'There are 4.')
         self.assertIn('No more programs can run for this question', got['asked'][2])
 
+    def test_an_answer_that_goes_round(self):
+        """What it repeats is taken out, and the model takes another way by itself, with a program if it likes. After two of them nothing more happens."""
+        turn = 'So A is a knight.\n\nThen B lies.\n\nIf B lies, C is a knight.\n\nBut C says that A lies.\n\n'
+        round_ = lambda text: LINES.replace("join('') + 'data: [DONE]", "join('') + (said[asked.length - 1].includes('Then B lies.') ? `data: ${JSON.stringify({choices: [{delta: {}, finish_reason: 'length'}], usage: {total_tokens: 900}, zerodram: {round: true}})}\\n\\n` : '') + 'data: [DONE]") % (json.dumps(text), '[]', json.dumps('Who of the three is a knight?'))
+        got = self.script(round_(['We try.\n\n' + turn * 5, 'A is the knight.']))
+        self.assertEqual([p[:2] for p in got['path']][1::2], [['assistant', 'We try.\n\n' + turn.rstrip()], ['assistant', 'A is the knight.']])
+        self.assertIn('Do not take the same way once more', got['asked'][1])
+        self.assertIn('```run block that tries all possibilities', got['asked'][1])
+        got = self.script(round_(['One.\n\n' + turn * 5, 'Two.\n\n' + turn * 5, 'Three.\n\n' + turn * 5]))
+        self.assertEqual([p[1].count('Then B lies.') for p in got['path']][1::2], [1, 1, 5])  # the third stays, with a note
+
     def test_program_that_goes_on(self):
         """A program can use the names of the earlier ones for the same question, which run again before it, silently. And who wants a chart gets one."""
         first = "const sums = {A: 3, B: 4}, rows = [['Kind', 'Sum'], ['A', 3], ['B', 4]];\nprint('ready');\nshowTable(rows, 'Sums');\n```"
@@ -1105,6 +1116,15 @@ const gone = !down;
 tall(), log.onscroll();
 return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got, [True] * 5)
+
+    def test_a_program_without_a_result(self):
+        """A program that looks for something and prints nothing has a mistake. The model hears that, and its next answer begins with another program."""
+        got = self.script(LINES % (json.dumps(['```run\nfor (const x of [1, 2, 3]) if (x > 5) print(x);\n```', 'for (const x of [1, 2, 3]) if (x > 1) print(x);\n```', 'They are 2 and 3.']), '[]', json.dumps('Which of the numbers 1, 2 and 3 are greater than one?')))
+        self.assertEqual([n[2].get('output') for n in got['path'] if n[2]], ['', '2\n3'])
+        self.assertIn('It printed nothing, so it has a mistake.', got['asked'][1])
+        self.assertIn('Correct the program in another ```run block', got['asked'][1])
+        self.assertNotIn('mistake', got['asked'][2])
+        self.assertIn('Go on with your answer.', got['asked'][2])
 
     def test_internet(self):
         with tempfile.TemporaryDirectory() as d:
