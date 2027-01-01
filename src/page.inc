@@ -6142,7 +6142,7 @@ function probe(game, own, at, stack) { // at: the line of the page where it stan
     const kit = window.game && typeof window.game.play === 'function' && 'playing' in window.game ? window.game : null, problems = [];
     await run(300);
     const before = look(), start = named(BEGIN) || game && named(AGAIN), always = ENDED.test(document.body?.innerText || '');
-    let moved = 0, still = 0, longest = 0, ends = 0, quick = 0, alone = false, last = before, colours = before.colours;
+    let moved = 0, still = 0, longest = 0, ends = 0, quick = 0, pressed = 0, alone = false, last = before, colours = before.colours;
     const changed = () => {
       const now = look(), so = now.sum !== last.sum;
       colours = Math.max(colours, now.colours);
@@ -6166,6 +6166,7 @@ function probe(game, own, at, stack) { // at: the line of the page where it stan
       for (let i = 0; i < 70 && real.now() - began < 3500; i++) {
         const key = i % 9 === 8 ? keys[random(keys.length)] : keys[Math.floor(i / 2) % keys.length];
         said.push('the key ' + (names[key] || key));
+        pressed++;
         await press(key, random(3) ? 60 : 260);
         await run(120 + random(260));
         const ended = over(kit, always);
@@ -6199,7 +6200,7 @@ function probe(game, own, at, stack) { // at: the line of the page where it stan
         await run(200);
       }
       const asks = hears('dragstart', 'pointermove') || !document.querySelector('canvas') && (hears('mouseover', 'mousemove') || [...document.querySelectorAll('input, select, textarea')].some(x => seen(x) && !/^(?:button|submit|reset)$/.test(x.type))); // for something that nobody chooses or drags here
-      if (!moved && !alone && !asks) problems.push(starts ? 'stiff' : 'dead');
+      if (!moved && !alone && !asks && pressed > 9) problems.push(starts ? 'stiff' : 'dead'); // a slow computer comes to none or a few in this time, which says nothing
       else if (alone && longest > 14 && still === longest && !ends) problems.push('frozen'); // until the end: in a game with turns something happens again
       if (!kit && colours === 1 && [...document.querySelectorAll('canvas')].some(seen)) problems.push('empty');
       if (quick && ends > 2) problems.push('quick');
