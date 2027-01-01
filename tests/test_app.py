@@ -1079,7 +1079,7 @@ return JSON.stringify(out);""", python=True)
     def test_an_answer_that_goes_round(self):
         """What it repeats is taken out, and the model takes another way by itself, with a program if it likes. After two of them nothing more happens."""
         turn = 'So A is a knight.\n\nThen B lies.\n\nIf B lies, C is a knight.\n\nBut C says that A lies.\n\n'
-        round_ = lambda text: LINES.replace("join('') + 'data: [DONE]", "join('') + (said[asked.length - 1].includes('Then B lies.') ? `data: ${JSON.stringify({choices: [{delta: {}, finish_reason: 'length'}], usage: {total_tokens: 900}, zerodram: {round: true}})}\\n\\n` : '') + 'data: [DONE]") % (json.dumps(text), '[]', json.dumps('Who of the three is a knight?'))
+        round_ = lambda text: LINES.replace("join('') + 'data: [DONE]", "join('') + (said[asked.length - 1].includes('Then B lies.') ? `data: ${JSON.stringify({choices: [{delta: {}, finish_reason: 'length'}], usage: {prompt_tokens: 100, completion_tokens: 800, total_tokens: 900}, zerodram: {round: true}})}\\n\\n` : '') + 'data: [DONE]") % (json.dumps(text), '[]', json.dumps('Who of the three is a knight?'))
         got = self.script(round_(['We try.\n\n' + turn * 5, 'A is the knight.']))
         self.assertEqual([p[:2] for p in got['path']][1::2], [['assistant', 'We try.\n\n' + turn.rstrip()], ['assistant', 'A is the knight.']])
         self.assertIn('Do not take the same way once more', got['asked'][1])
