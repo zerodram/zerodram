@@ -696,12 +696,14 @@ class Page(unittest.TestCase):
             story='scrivi un racconto breve su un faro|write a short story about a lighthouse keeper|racconta una storia di pirati', tale='scrivi una favola con un lupo e una bambina|inventa una storia della buonanotte per mia figlia',
             poem='scrivi una poesia sul mare|can you write a poem about the sea?', speech='scrivi un discorso per il matrimonio di mia sorella|potresti scrivere un discorso per la laurea di mio fratello?',
             essay="scrivi un tema sull'amicizia|scrivi un saggio breve sul lavoro minorile|write an essay about climate change", study='scrivi una relazione sulla fotosintesi per la terza media|fammi una ricerca sui vulcani',
-            article='scrivi un articolo di blog sui benefici della camminata', summary='fammi un riassunto della rivoluzione francese|fammi un riassunto della storia di Roma', post='scrivi un post instagram per la mia pizzeria',
+            article='scrivi un articolo di blog sui benefici della camminata', summary='fammi un riassunto della rivoluzione francese|fammi un riassunto della storia di Roma|sistema solare: fammi un riassunto per la quinta elementare', post='scrivi un post instagram per la mia pizzeria',
             message='scrivi un messaggio di auguri per il compleanno di mio nonno', personal="scrivi una lettera d'amore|vorrei scrivere una lettera d'amore alla mia ragazza", review='scrivi una recensione positiva per un idraulico',
             rewrite='riscrivi meglio questo testo: ieri siamo andati al mare e era bello|rendi più formale questo messaggio: ciao prof, domani non vengo', bio='scrivi una bio per linkedin', text='scrivi una introduzione per la mia tesi',
             none="""raccontami la storia di Roma|come si scrive una mail formale?|leggi questa mail e dimmi se va bene|che cos'è un saggio breve?|scrivi una funzione che legge un articolo|consigliami un articolo|voglio imparare a scrivere racconti
                 quante parole ha un tema?|dammi tre idee per un tema|dammi il testo della canzone Azzurro|mi serve un messaggio di errore più chiaro nel codice|mi fai la sintesi proteica?|scrivi un programma che manda una mail|voglio cambiare tema scuro
-                crea un gioco con una storia|scrivi una query sql per la tabella articoli|write a function that parses an email address|crea un'app per i messaggi|fammi una lista di poesie famose|scrivi 5 titoli per un articolo""")
+                crea un gioco con una storia|scrivi una query sql per la tabella articoli|write a function that parses an email address|crea un'app per i messaggi|fammi una lista di poesie famose|scrivi 5 titoli per un articolo
+                risolvi il sistema: 2x + 3y = 12 e x - y = 1|aiutami a sistemare i conti: entrate 1800, affitto 600, spesa 400|voglio migliorare in matematica: ho 5 e studio due ore al giorno
+                fammi un toast con prosciutto e formaggio|crea un itinerario a Brindisi|fammi un esempio di discorso diretto e indiretto""")
         kinds = {k: [s.strip() for line in v.split('\n') for s in line.split('|')] for k, v in kinds.items()}
         script = """
           engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
@@ -716,6 +718,36 @@ class Page(unittest.TestCase):
                     got, code, last, told, leaf = next(out)
                     self.assertEqual((got, last), (kind, True))
                     if kind != 'none': self.assertEqual((code, told, leaf), (False, kind in ('speech', 'rewrite'), kind in ('mail', 'speech', 'post', 'message', 'personal', 'review', 'bio', 'text')))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_texts_with_sums(self):
+        """A message with a sum in it may be calculated by a program, a story with two dates needs none."""
+        sums = 'scrivi un messaggio al gruppo con quanto deve pagare ognuno: 7 persone, cena 243,60 euro, regalo 58 euro|scrivi una mail al cliente con il totale: 3 porte a 245 euro, 2 finestre a 318,50, iva 22%|scrivi un messaggio con la media dei voti: 7, 8 e 6,5'.split('|')
+        plain = "scrivi una mail a Marco: ci vediamo il 15 marzo alle 18|scrivi un messaggio a mio fratello: il 15 marzo compie 12 anni|scrivi una lettera d'amore".split('|')
+        script = """engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => !!question(fresh(), 0, s, []).leaf)));"""
+        self.assertEqual(self.run_script(script, sums + plain, True), [False] * len(sums) + [True] * len(plain))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_language_of_a_request(self):
+        """Small words that two languages share do not make an Italian request an English one, and a speech in another language is not told to be Italian."""
+        own = dict(it='racconta una storia in cui un cane va a vivere in città|rispondi a questo messaggio in modo simpatico|prepara una lettera a mia figlia in partenza|prepara un invito a una festa a sorpresa in pdf',
+                   en='tell me a story in which a dog moves to a city|write a letter to my daughter|what is in a battery?', pt='escreve uma carta a minha filha em Lisboa|conta uma história de um cão', es='escribe una carta a mi hija en Madrid', fr='écris une lettre à ma fille', de='schreib einen Brief an meine Tochter in Berlin')
+        script = "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => tongue(s, ''))));"
+        for lang, asked in own.items():
+            self.assertEqual(self.run_script(script, asked.split('|'), True), [lang] * len(asked.split('|')), asked)
+        told = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => question(fresh(), 0, s, []).order || '')));", ['scrivi un discorso in inglese per la scuola sul clima'], True)[0]
+        self.assertIn('or in the language that the user names', told)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_small_words_that_are_right(self):
+        """Names, kings, numbers, letters of mathematics and the nei of the skin are no mistakes."""
+        right = ["""Nello guardò il cane e sorrise. Nonno Nello camminava piano.""", 'I nei irregolari e asimmetrici vanno mostrati al medico.', "Intorno all'8000 a.C. nacque l'agricoltura.", 'Kim Jong Un sta al governo.', 'Carlo I Stuart fu giustiziato.', 'Ti manda un sms.',
+                 'Se a aumenta, la parabola diventa più stretta.', 'Quando a appartiene ai numeri reali, dove e è il numero di Nepero.', 'Il servizio europeo Copernicus misura la temperatura.', 'Alien: Romulus è un film del 2024.', "L'aragosta alla Thermidor si serve calda.",
+                 'Il brasiliano Socrates giocò nella Fiorentina.', 'Bashar al Assad lasciò il paese.']
+        wrong = {'Andò nel ufficio del zio.': "Andò nell'ufficio dello zio.", 'Secondo Aristote, e anche secondo Platon, il filosofo è libero.': 'Secondo Aristotele, e anche secondo Platone, il filosofo è libero.', "L'impero romano visse nel XI secolo.": "L'impero romano visse nell'XI secolo."}
+        script = "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => replaced(s, agreed(s)))));"
+        self.assertEqual(self.run_script(script, right + list(wrong), 'writing'), right + list(wrong.values()))
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_a_text_is_read_again(self):

@@ -2533,7 +2533,7 @@ const question = (x, up, typed, own, parts) => {
   const q = questioned(x, up, typed, own, parts);
   return q.order && !q.long ? {...q, leads: true} : q;
 };
-const PIECE = /^[^\p{L}]*(?:(?:ora|adesso|poi|ed?|ok|va bene|puoi|potresti|mi|now|and|then|can you|could you|please)[ ,]+)*(?:aggiun|mett|inseri|togl|elimin|cancell|rimuov|spost|cambi|sostitu|modific|accorc|allung|add|insert|put|remove|delete|move|replace|change|shorten)\p{L}*(?:[ ,]+[\p{L}\d]+){0,3}?[ ,'’]+(?:slides?|diapositiv[ae]|righe|riga|colonn[ae]|fogli[o]?|pagin[ae]|capitol[oi]|sezion[ei]|paragraf[oi]|tabell[ae]|grafic[oi]|rows?|columns?|sheets?|pages?|chapters?|sections?|paragraphs?|tables?|charts?)(?!\p{L})/iu; // a part of the file that is there
+const PIECE = /^[^\p{L}]*(?:(?:ora|adesso|poi|ed?|ok|va bene|puoi|potresti|mi|now|and|then|can you|could you|please)[ ,]+)*(?:aggiun|mett|inseri|togl|elimin|cancell|rimuov|spost|cambi|sostitu|modific|accorc|allung|add|insert|put|remove|delete|move|replace|change|shorten)\p{L}*(?! in(?:to)? (?:(?:un[ao]?|one|an?|\d+|due|tre|quattro|cinque|sei|sette|otto|nove|dieci) (?:\p{L}+ )?)?(?:excel|xlsx?|word|docx?|pdf|power ?point|pptx?)(?!\p{L})| in(?:to)? (?:\d+|due|tre|quattro|cinque|sei|sette|otto|nove|dieci) (?:slides?|diapositive))(?:[ ,]+[\p{L}\d]+){0,3}?[ ,'’]+(?:slides?|diapositiv[ae]|righe|riga|colonn[ae]|fogli[o]?|pagin[ae]|capitol[oi]|sezion[ei]|paragraf[oi]|tabell[ae]|grafic[oi]|rows?|columns?|sheets?|pages?|chapters?|sections?|paragraphs?|tables?|charts?)(?!\p{L})/iu; // a part of the file that is there
 const questioned = (x, up, typed, own, parts) => {
   const text = mended(typed), way = path(x, up), last = text && way.findLast(o => o.role === 'user' && !o.hidden && !THANKS.test(o.text)), latest = way.findLast(o => o.role === 'assistant' && o.text), words = unrun(latest?.text || ''), plain = !/^ *(?:`{3}|~{3})(?!md|markdown|csv)/m.test(words); // plain: no program and no page
   const again = !own.length && last && (PIECE.test(text) && [last.make, last.wants].includes(wished(text)) || (!wished(text) || ITS.test(text)) && changes(text)) && (last.make || last.wants); // a file that was made here shall be another one
@@ -2556,7 +2556,7 @@ const questioned = (x, up, typed, own, parts) => {
   if (program) return {...unsought(), ...(ASKING.test(program) ? {order: `Your program asks the user with input(), so nobody can run it for them. Below it there is a button "${t('run')}": it runs the program here, and the answers are typed there. Say this in one or two sentences, and do not repeat the program.`} : {code: true, must: true, program})};
   const page = had && PAGED.test(had.text), perhaps = once && !own.length && had && !before && (page || fenced(had.text).some(p => SNAKY.test(p.language))) && path(x, up).slice(-5).includes(had) && maybe(text);
   if (perhaps) return {...unsought(), ...(page && {site: true}), ...((!page || !KITTED.test(had.text)) && {trial: !page ? 'program' : GAMING.test(had.text) ? 'game' : 'tool'}), order: page ? PERHAPS('page', 'html', ', from <!DOCTYPE html> to </html>', ' Its link to game.js, tool.css or kit.css stays: that is there.') : PERHAPS('program', 'python', '', '')};
-  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, long = engine?.model && !must && !wants && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), leaf = !kind && !must && !long && once && !own.length && !x.code && formal(text), pen = !kind && !leaf && !must && !long && once && !x.code && !own.some(tabular) && genre(text), order = [!settings.web && engine?.model && !engine.fixed && LINKED.test(text) && OUTSIDE, leaf && [LEAF, exemplary('paper', text, tongue(text, ''))].join('\n\n'), pen && HAND(pen, tongue(text, '')), make && make !== 'pptx' && own.some(f => f.picture) && NOPICTURES, text && own.some(f => /\.pdf$/i.test(f.name)) && (JOINS.test(text) && /pdf|file|document/i.test(text) || CUTS.test(text)) && UNJOINED, /docx|pdf|md/.test(make) && others.some(k => /xlsx|csv/.test(k)) && TABLETOO, noted(x, up, own, make, code && !leaf && !pen, wants, reads && tongue(text, 'en'), again, !long && text)].filter(Boolean).join('\n\n'); // wants: a table that the program itself makes
+  const {code, must, reads} = codes(x, up, text, own, kind), wants = code && /xlsx|csv/.test(kind) ? kind : code && !kind && zipped(text) ? 'zip' : null, make = wants ? null : kind, long = engine?.model && !must && !wants && !own.length && !books(x, up).length && !(settings.web && !engine.fixed) && !settings.max_tokens && extended(x, up, text, make, again), leaf = !kind && !must && !long && once && !own.length && !x.code && formal(text), pen = !kind && !leaf && !must && !long && once && !x.code && !own.some(tabular) && !(text.match(/\d+(?:[.,]\d+)*/g)?.length > 1 && /total|quant[oi]|calcol|medi[ae]\b|somm[ae]|percentual|\biva\b|\bdevo\b|ognuno|a testa|spes[ae]|how much|average|\bvat\b/i.test(text)) && genre(text), order = [!settings.web && engine?.model && !engine.fixed && LINKED.test(text) && OUTSIDE, leaf && [LEAF, exemplary('paper', text, tongue(text, ''))].join('\n\n'), pen && HAND(pen, tongue(text, '')), make && make !== 'pptx' && own.some(f => f.picture) && NOPICTURES, text && own.some(f => /\.pdf$/i.test(f.name)) && (JOINS.test(text) && /pdf|file|document/i.test(text) || CUTS.test(text)) && UNJOINED, /docx|pdf|md/.test(make) && others.some(k => /xlsx|csv/.test(k)) && TABLETOO, noted(x, up, own, make, code && !leaf && !pen, wants, reads && tongue(text, 'en'), again, !long && text)].filter(Boolean).join('\n\n'); // wants: a table that the program itself makes
   return {...asked(x, up, typed, own, parts), ...(make && {make, ...(others.length && {also: others})}), ...(code && !leaf && !pen && {code}), ...((must || wants) && {must: true}), ...((leaf || pen && !pen[2] && pen[0] !== 'rewrite') && {leaf: true}), ...(long && {long}), ...(reads && {reads}), ...(wants && {wants}), ...(order && {order})};
 };
 const extended = (x, up, text, make, again) => { // see volume(). A long document that shall be different stays one
@@ -2872,12 +2872,12 @@ const formatted = text => { // the same for Word and Mail: only what they know, 
 const cellsof = table => [...table.rows].map(r => [...r.cells]);
 const worded = x => [...x.childNodes].map(c => c.nodeType === 3 ? c.data : c.localName === 'br' ? '\n' : worded(c)).join('');
 const COMMON = Object.fromEntries(Object.entries({
-  en: 'the and of to is that with for you are a in it this what how why which who when where can does i my write make give tell hello',
-  it: 'il che di è per una sono con non la un lo i gli del della dei nel da si mi ho hai come cosa cos perché quale quali quanto quanti chi quando dove ciao scrivi fammi dammi spiegami spiega crea puoi',
-  fr: 'le et est les des que pour une dans vous la un du au je ce pas sur comment quoi quel quelle qui quand où pourquoi bonjour écris fais donne explique peux',
-  de: 'der und die das ist nicht mit ein zu sie eine im den dem auf für ich wie was warum welche wer wann wo hallo schreibe mach gib erkläre kannst',
-  es: 'el que los es por una con para las más la un lo del en se mi cómo qué cuál cuáles quién cuándo dónde hola escribe haz hazme dame explica explícame puedes',
-  pt: 'o que não uma os é com para mais são a um do da no na em se como qual quais quem quando onde olá escreva faça dê explique pode você'}).map(([k, v]) => [k, new Set(v.split(' '))]));
+  en: 'the and of to is that with for you are in an on it this what how why which who when where can does i my write make give tell hello',
+  it: 'il che di è per una sono con non la un lo i gli del della dei nel da si mi ho hai in cui questo questa mio mia alla sul sulla sull nella degli delle dell come cosa cos perché quale quali quanto quanti chi quando dove ciao scrivi fammi dammi spiegami spiega crea puoi',
+  fr: 'le et est les des que pour une dans en avec mon ma mes vous la un du au je ce pas sur comment quoi quel quelle qui quand où pourquoi bonjour écris fais donne explique peux',
+  de: 'der und die das ist nicht mit ein zu sie eine einen einem einer im in an den dem auf für über von ich mir mein meine meinen meiner wie was warum welche wer wann wo hallo schreib schreibe mach gib erkläre erklär erstelle kannst',
+  es: 'el que los es por una con para las más la un lo del en se mi sobre y al cómo qué cuál cuáles quién cuándo dónde hola escribe haz hazme dame explica explícame puedes',
+  pt: 'o que não uma os é com para mais são um do da no na em se minha meu sobre como qual quais quem quando onde olá escreva faça dê explique pode você'}).map(([k, v]) => [k, new Set(v.split(' '))]));
 const tongue = (text, other = LANG) => { // the language of a text
   const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.has(w)).length, k]).sort((a, b) => b[0] - a[0] || (b[1] === other) - (a[1] === other) || (b[1] === LANG) - (a[1] === LANG));
   return often[0][0] ? often[0][1] : other;
@@ -11210,7 +11210,7 @@ const sampled = (kind, text, as) => { // as: the kind of the file
 };
 const exemplary = (kind, text, lang, as) => { // the same for a document, a table or slides
   const known = sampled(kind, text, as), name = LANGUAGES[lang];
-  return known && `This is a good one of its kind. Take over how it is built and about how long it is, ${name ? `in ${name}` : 'in the language of the user'}, with what the user wants:
+  return known && `This is a good one of its kind. Take over how it is built and about how long it is, ${name ? `in ${name}, or in the language that the user names` : 'in the language of the user'}, with what the user wants:
 
 ~~~markdown
 ${known[3]}
@@ -11225,14 +11225,14 @@ const formal = text => ORDER.test(text) && !HOW.test(text) && !/\?\s*$/.test(tex
 const LEAF = `The user can save your answer as a Word document or a PDF with one click. So write the document itself, complete, in Markdown. Before it at most one short sentence, and after it at most one on what has to be filled in.`;
 // A mail, an essay, a story: a text to read, to copy or to keep, which needs no programs. bare: it has no gaps, since nothing in it has to be true.
 const PENS = '(?:fa(?:i|mmi|cci|rmi|re)?|cre\\p{L}*|(?:ri)?scriv\\p{L}*|prepar\\p{L}*|gener\\p{L}*|elabor\\p{L}*|redig\\p{L}*|compon\\p{L}*|realizz\\p{L}*|invent\\p{L}*|abbozz\\p{L}*|butta(?:mi)? giù|racconta(?:mi|ci)?|rispond\\p{L}*|(?:mi |ci )?serv(?:e|ono|irebbe)|vorrei|voglio|dammi|ho bisogno di|reply|answer|write|draft|compose|create|make|give me|i need|i want|schreib\\p{L}*|écri\\p{L}*|rédig\\p{L}*|escrib\\p{L}*|escrev\\p{L}*)';
-const penning = nouns => new RegExp(`(?:^|[^\\p{L}])${PENS}(?:[ ,]+(?:un[ao]? |il |a |the |l['’])?(?:bozza|testo|inizio|esempio|modello|draft|beginning|example) (?:di|per|of|for|d['’](?=\\p{L})))?(?:[ ,]+(?:per favore|(?!(?:che|per|su\\p{L}*|con|d[ie]|d[ae]l\\p{L}*|dei|degli|all?\\p{L}{0,2}|in|nel\\p{L}*|da|which|that|for|about|on|with|of|to|from|my help|programm\\p{L}*|funzion\\p{L}*|functions?|quer(?:y|ies)|scripts?|codice|code|sito|app|gioco|help|\\p{L}+(?:[aei]re|rre|ando|endo))(?![\\p{L}]))[\\p{L}\\d]+))*?[ ,]+(?:[\\p{L}]+['’])?(?:${nouns})(?![\\p{L}])`, 'iu');
+const penning = nouns => new RegExp(`(?:^|[^\\p{L}])${PENS}(?:[ ,]+(?:un[ao]? |il |a |the |l['’])?(?:bozza|testo|inizio|esempio|modello|draft|beginning|example) (?:di|per|of|for|d['’](?=\\p{L})))?(?:[ ,]+(?:per favore|(?!(?:che|per|su\\p{L}*|con|d[ie]|d[ae]l\\p{L}*|dei|degli|all?\\p{L}{0,2}|in|nel\\p{L}*|da|which|that|for|about|on|with|of|to|from|my help|programm\\p{L}*|funzion\\p{L}*|functions?|quer(?:y|ies)|scripts?|codice|code|sito|app|gioco|help|a(?= brindisi)|\\p{L}+(?:[aei]re|rre|ando|endo))(?![\\p{L}]))[\\p{L}\\d]+))*?[ ,]+(?:[\\p{L}]+['’])?(?:${nouns})(?![\\p{L}])`, 'iu');
 const GENRES = [
-  ['rewrite', /(?:^|[^\p{L}])(?:riscriv\p{L}*|riformul\p{L}*|rielabor\p{L}*|parafras\p{L}*|miglior\p{L}*|perfezion\p{L}*|sistem[ai]\p{L}*|rend\p{L}* (?:più |meglio |migliore )|rewrite|rephrase|reword|improve|polish|umformulier\p{L}*|reformul\p{L}*)[^:\n]{0,80}(?::|\n)\s*\S[\s\S]{20,}/iu],
+  ['rewrite', /(?:^|[^\p{L}])(?:riscriv\p{L}*|riformul\p{L}*|parafrasa\p{L}*|rend(?:i|il[oaie]|ere) (?:più |meglio |migliore )|rewrite|rephrase|reword|umformulier\p{L}*|reformul\p{L}*|(?:migliora|perfeziona)(?= ?:)|(?:rielabora|migliora|perfeziona|sistema|improve|polish)(?:re|mi)?(?=[^:\n]{0,80}[^\p{L}:\n](?:test[oi]|fras[ei]|(?:e-?)?mails?|messaggi[oi]|tem[ai]|letter[ae]|articol[oi]|paragraf[oi]|raccont[oi]|riassunt[oi]|discors[oi]|descrizion[ei]|introduzion[ei]|conclusion[ei]|relazion[ei]|curriculum|cv|annunci[oi]|recension[ei]|post|texts?|sentences?|paragraphs?|letters?|essays?|messages?)(?!\p{L})))(?![^:\n]{0,80}(?:programm|codice|script|funzion|code))[^:\n]{0,80}(?::|\n)\s*\S[\s\S]{20,}/iu],
   ['mail', penning('e-?mails?|mails?|pec|correo|courriel')],
   ['tale', penning('fiab[ae]|favol[ae]|filastrocc\\p{L}*|stori[ae] (?:della buonanotte|per (?:bambin|bimb|mi[ao] figli|mi[ao] nipot)\\p{L}*)|fairy ?tales?|bedtime story|märchen|conte de fées'), 'bare'],
   ['story', penning("raccont[oi]|raccontin[oi]|novell[ae]|storiell[ae]|(?:un['’]?altra|una|delle|due|tre|qualche)(?: (?!breve)\\p{L}+)? stori[ae](?! (?:della buonanotte|per (?:bambin|bimb|mi[ao] figli|mi[ao] nipot)))|una breve storia(?! d(?:i|el|ella|ello|ei|elle|ell['’]) ?(?!un))|short stor(?:y|ies)|stor(?:y|ies)|kurzgeschichten?|geschichten?|nouvelles?|cuentos?|contos?"), 'bare'],
   ['poem', penning('poesi[ae]|poema|sonett[oi]|haiku|poems?|sonnets?|gedichte?|poèmes?'), 'bare'],
-  ['speech', penning('discors[oi]|brindisi|orazion[ei]|speech(?:es)?|toasts?|eulogy|rede|discours|discurso')],
+  ['speech', penning('discors[oi](?! (?:dirett|indirett|liber))|brindisi|orazion[ei]|speech(?:es)?|toasts?(?= (?:for|to|at) )|eulogy|rede|discours|discurso')],
   ['post', penning('post|didascali[ae]|caption|tweet|thread|storia instagram|annunci[oi] (?:per|su|di) (?:instagram|facebook|linkedin|i social)')],
   ['message', penning("messaggi[oi](?! (?:di |d['’])?(?:error|sistem|log|benvenut))|messaggin[oi]|sms|whatsapp|auguri|bigliett(?:o|ino) (?:di|per|d)|condoglianze|(?:text )?messages?|greetings?|birthday card|nachricht|mensaje|mensagem")],
   ['personal', penning("letter[ae] (?:d['’] ?amore|d['’] ?amicizia|d['’] ?addio|di (?:scuse|ringraziamento|perdono|addio)|(?:a|per) (?:un[ao']? |il |la |i |le |l['’]|mi[ao] |mio |mia |al |alla |ai )*(?:amic|mamma|madre|papà|padre|nonn|figli|fidanzat|ragazz|marit|moglie|sorell|fratell|babbo natale))\\p{L}*|love letters?|letter to my (?:mum|mom|mother|dad|father|friend|wife|husband|son|daughter|grand\\p{L}+)|liebesbriefe?|lettre d['’]amour|carta de amor")],
@@ -11253,7 +11253,7 @@ const genre = text => { // the one that is named first: "un riassunto della stor
 // Two of them are told how. For the others eight ways were compared, and the judges did not know which text came from which: a small model writes best when nobody
 // tells it about style, see docs/results.md.
 const HAND = ([kind], lang) => kind === 'rewrite' ? `The user wants this text to be written better. Write only the new text, without a word before or after it. It says the same, in the same person and tense, and nothing is added to it. Repair grammar, spelling and punctuation, say once what stands there twice, put exact verbs in the place of fillers, join what belongs together, and let long and short sentences take turns. It still sounds like the one who wrote it.`
-  : kind === 'speech' ? `Write nothing but the text itself, ${LANGUAGES[lang] ? `in ${LANGUAGES[lang]}, ` : ''}as people speak and write every day: common words, short main clauses, at most one comparison in the whole text. If you are not sure that a word exists, take a simpler one${lang === 'en' ? '' : ', and none from English'}. No quotations. What only the user can know, such as names, dates, reasons or memories, stays a gap in square brackets, at most four of them, each named in two or three words: never invent it. If the user says how long it shall be, or how, that counts.` : '';
+  : kind === 'speech' ? `Write nothing but the text itself, ${LANGUAGES[lang] ? `in ${LANGUAGES[lang]}, or in the language that the user names, ` : ''}as people speak and write every day: common words, short main clauses, at most one comparison in the whole text. If you are not sure that a word exists, take a simpler one${lang === 'en' ? '' : ', and none of another language'}. No quotations. What only the user can know, such as names, dates, reasons or memories, stays a gap in square brackets, at most four of them, each named in two or three words: never invent it. If the user says how long it shall be, or how, that counts.` : '';
 const fenced = text => { // the blocks of code in it
   const lines = text.split('\n'), out = [];
   for (let i = 0; i < lines.length; i++) {
@@ -12547,30 +12547,31 @@ const FITS = {
   soft: {dello: 'del', allo: 'al', nello: 'nel', sullo: 'sul', degli: 'dei', agli: 'ai', negli: 'nei', sugli: 'sui'},
   vowel: {il: "l'", del: "dell'", al: "all'", dal: "dall'", nel: "nell'", sul: "sull'", quel: "quell'", bel: "bell'", i: 'gli ', dei: 'degli ', ai: 'agli ', nei: 'negli ', sui: 'sugli ', quei: 'quegli ', bei: 'begli '},
   whole: {l: 'il ', dell: 'del ', all: 'al ', dall: 'dal ', nell: 'nel ', sull: 'sul '}};
-const CLUSTER = /^(?:s[bcdfghklmnpqrtvwz]|z|gn|ps[aeiou]|x)/, SINGLE = /^(?:[bcdfglmnpqrtvs][aeiouàèéìòù]|[bcdfgpt][rl][aeiouàèéìòù])/, EIGHTY = /^(?:8|11|8\d|8\d\d)$/, LETTERED = /^(?:coefficient[ei]|lat[oi]|punt[oi]|vettor[ei]|variabil[ei]|parametr[oi]|costant[ei]|rett[ae]|termin[ei]|letter[ae]|vitamin[ae]|grupp[oi]|tip[oi]|class[ei]|serie|pian[oi]|cas[oi]|opzion[ei]|soluzion[ei]|rispost[ae]|numer[oi]|bas[ei]|esponent[ei]|valor[ei]|angol[oi]|insiem[ei]|allegat[oi]|part[ei]|sezion[ei]|fas[ei]|modell[oi]|epatite|categori[ae]|scal[ae]|squadr[ae]|formul[ae]|vocal[ei]|not[ae])$/; // what may have a or e as its name
+const CLUSTER = /^(?:s[bcdfghklmnpqrtvwz]|z|gn|ps[aeiou]|x)/, SINGLE = /^(?:[bcdfglmnpqrtvs][aeiouàèéìòù]|[bcdfgpt][rl][aeiouàèéìòù])/, EIGHTY = /^(?:8\d*|11|11\d{3})$/, LETTERED = /^(?:coefficient[ei]|lat[oi]|punt[oi]|vettor[ei]|variabil[ei]|parametr[oi]|costant[ei]|rett[ae]|termin[ei]|letter[ae]|vitamin[ae]|grupp[oi]|tip[oi]|class[ei]|serie|pian[oi]|cas[oi]|opzion[ei]|soluzion[ei]|rispost[ae]|numer[oi]|bas[ei]|esponent[ei]|valor[ei]|angol[oi]|insiem[ei]|allegat[oi]|part[ei]|sezion[ei]|fas[ei]|modell[oi]|epatite|categori[ae]|scal[ae]|squadr[ae]|formul[ae]|vocal[ei]|not[ae])$/; // what may have a or e as its name
 const CALLED = new Map(`Aristotele: Aristote Aristotle, Platone: Platon Plato, Socrate: Socrates, Omero: Homère, Virgilio: Virgile, Ovidio: Ovide, Cicerone: Cicéron, Seneca: Sénèque, Epicuro: Épicure Epicurus, Epitteto: Épictète Epictetus, Plutarco: Plutarque
   Plutarch, Erodoto: Hérodote Herodotus, Tucidide: Thucydide Thucydides, Sofocle: Sophocle Sophocles, Euripide: Euripides, Eschilo: Eschyle Aeschylus, Pitagora: Pythagore Pythagoras, Archimede: Archimède Archimedes, Ippocrate: Hippocrate Hippocrates,
-  Tolomeo: Ptolémée Ptolemy, Copernico: Copernic Copernicus, Romolo: Romulus Romulo, Adriano: Hadrien Hadrian Hadriano, Traiano: Trajan, Gallieno: Gallien Gallienus, Diocleziano: Dioclétien Diocletian, Giustiniano: Justinien Justinian, Termidoro: Termidor
-  Thermidor, Carlo Magno: Charlemagne, Costituente: Constituante`.split(/,\s+/).flatMap(l => l.split(': ')[1].split(/\s+/).map(w => [w, l.split(': ')[0]]))); // names of old times that models leave as they are in French or English
+  Tolomeo: Ptolémée Ptolemy, Copernico: Copernic, Adriano: Hadrien Hadrian Hadriano, Gallieno: Gallien Gallienus, Diocleziano: Dioclétien Diocletian, Giustiniano: Justinien Justinian, Termidoro: Termidor,
+  Carlo Magno: Charlemagne, Costituente: Constituante`.split(/,\s+/).flatMap(l => l.split(': ')[1].split(/\s+/).map(w => [w, l.split(': ')[0]]))); // names of old times that models leave as they are in French or English
 const ALWAYS = [[/(?:giuramento|promessa|sala) della pall(?:ata|acotta)(?!\p{L})/giu, s => s.replace(/\S+$/, 'Pallacorda')], [/(?:^|[^\p{L}])[TtVv]i promesso(?= (?:che|di|d['’]|il|la|lo|le|i|gli|un)(?!\p{L}))/gu, s => s.replace('promesso', 'prometto')]]; // never right
 const agreed = (text, literal) => { // [place, length, what belongs there]
   const s = prosaic(text, literal), all = [...s.matchAll(/[\p{L}\d]+/gu)], out = [], gods = /\bd[eè]i (?:greci|romani|pagani|egizi|antichi)|(?:gli|degli|agli|di|due|altri|molti) d[eè]i(?!\p{L})|divinit|mitolog|pante/iu.test(s);
   all.forEach((m, k) => {
     const a = m[0], low = a.toLowerCase(), from = m.index, end = from + a.length, next = all[k + 1], last = all[k - 1]?.[0].toLowerCase();
-    if (!next || /[\p{L}\d'’*_-]/u.test(s[from - 1] || ' ') || a.length > 1 && a === a.toUpperCase()) return;
+    if (!next || /[\p{L}\d'’*_-]/u.test(s[from - 1] || ' ') || a.length > 1 && a === a.toUpperCase() || a !== low && /[\p{L}\d,] $/u.test(s.slice(Math.max(0, from - 2), from))) return; // a name or a number: Kim Jong Un, Carlo I Stuart
     const gap = s.slice(end, next.index), b = next[0], to = b.toLowerCase(), upper = a[0] !== low[0], many = /^(?:i|dei|ai|nei|sui|quei|bei)$/.test(low), figure = parseInt(b, 10) >= 0;
     const put = word => { out.push([from, next.index - from, upper ? word[0].toUpperCase() + word.slice(1) : word]); };
     if (gap === ' ' && /^(?:VIII|XI)$/.test(b)) { // ottavo, undicesimo
       if (FITS.vowel[low] && !many && !/^(?:quel|bel)$/.test(low)) put(FITS.vowel[low]);
     } else if (gap === ' ' && /^[ae]$/.test(low)) {
-      if (s[from - 1] !== '/' && !LETTERED.test(last || '') && !(upper && /[\p{L}\d,;]\s*$/u.test(s.slice(Math.max(0, from - 4), from))) && (low === 'e' ? to === 'è' || /^e(?![daiy]|cc$|tc$|mail$|book$)\p{L}{2}/u.test(to) : /^a(?!d|lfa$|n[dy]$|ir$)\p{L}{2}/u.test(b))) put(low + 'd ');
+      if (s[from - 1] !== '/' && !LETTERED.test(last || '') && !/^(?:se|quando|dove|che|mentre|poich[eé]|finch[eé]|di|con|per|in|da|il|la|una?|siano?|non|[b-df-xyz]|caric[ah]e?|fattor[ei]|suon[oi]|segment[oi]|mass[ae]|accelerazion[ei]|percors[oi]|campion[ei]|elle|voy|vamos|ayudas|aprender)$/.test(last || '') && !(upper && /[\p{L}\d,;]\s*$/u.test(s.slice(Math.max(0, from - 4), from))) && (low === 'e' ? to === 'è' || /^e(?![daiy]|cc$|tc$|mail$|book$)\p{L}{2}/u.test(to) : /^a(?!d|lfa$|n[dy]$|ir$)\p{L}{2}/u.test(b))) put(low + 'd ');
     } else if (gap === ' ' && !figure) {
-      if (/^\p{Lu}{2}/u.test(b) || to.length < 3 || upper && /^\p{Lu}/u.test(b) && /^(?:al|del|dal|bel|nello|dei)$/.test(low) || low === 'dei' && gods || low === 'al' && last === 'et') return;
-      if (many && !/i$/.test(to) && !/[^aeiouàèéìòù]$/.test(to) || low === 'i' && /^(?:non|per|con|in)$/.test(to)) return; // i may be the name of a number: "i scorre", "i assume"
-      const she = /(?:[^m]a|t[àa]|[zs]ione|trice|enza)$/.test(to) && !/(?:ista|eta|iatra|sosia|cida|iarca)$/.test(to);
+      if (/^\p{Lu}{2}/u.test(b) || to.length < 3 || !/[aeiouyàèéìòù]/.test(to) || upper && (low === 'nello' || /^\p{Lu}/u.test(b) && /^(?:al|del|dal|bel|dello|dei)$/.test(low)) || low === 'dei' && gods || low === 'al' && last === 'et' || low === 'nei' && /^(?:i|due|tre|molti|pochi|alcuni|questi|tuoi|suoi|miei|\d+)$/.test(last)) return; // an sms; Nello; the nei of the skin
+      if (/^(?:al|del)$/.test(low) && /^\p{Lu}/u.test(b) && (/^\p{Lu}/u.test(all[k - 1]?.[0] || '') || low === 'al' && /^(?:di|da|in|e)$/.test(last))) return; // Bashar al Assad, Punta del Este
+      if (many && !/i$/.test(to) && (a === 'I' || !/[^aeiouàèéìòù]$/.test(to)) || low === 'i' && /^(?:non|per|con|in)$/.test(to)) return; // i may be the name of a number: "i scorre", "i assume"
+      const she = /(?:[^m]a|t[àa]|[zs]ione|trice|enza)$/.test(to) && !/(?:ista|eta|iatra|sosia|cida|iarca|euta|stratega|scriba|pasta|lingua)$/.test(to);
       if (FITS.hard[low] && CLUSTER.test(to)) put((low === 'un' && she ? 'una' : FITS.hard[low]) + ' ');
       else if (FITS.soft[low] && SINGLE.test(to) && !/^d[eè]i$/.test(to) && last !== 'gli') put(FITS.soft[low] + ' ');
-      else if (FITS.vowel[low] && /^[aeiouàèéìòù]/.test(to) && !/^(?:i[aeou]|anche$|ancora$|oppure$|one$|era)/.test(to)) put(FITS.vowel[low]);
+      else if (FITS.vowel[low] && /^[aeiouàèéìòù]/.test(to) && !/^(?:i[aeou]|[àéê]|anche$|ancora$|oppure$|one$|era|est$|aim|aeropuerto$|autobús$)/.test(to)) put(FITS.vowel[low]);
     } else if (gap === ' ') {
       if (FITS.vowel[low] && !many && EIGHTY.test(b) && !/^(?:quel|bel)$/.test(low) && !/^[.,:]?\d|^\p{L}/u.test(s.slice(next.index + b.length))) put(FITS.vowel[low]);
     } else if (/^['’] ?$/.test(gap)) {
@@ -12580,7 +12581,7 @@ const agreed = (text, literal) => { // [place, length, what belongs there]
       else if (gap.length > 1 && /^[aeiouàèéìòùh]./.test(to) && /^(?:l|un|dell|all|dall|nell|sull|quell|d|c)$/.test(low)) put(low + gap[0]);
     }
   });
-  for (const m of all) if (CALLED.has(m[0]) && !/[*_]$/.test(s.slice(Math.max(0, m.index - 1), m.index))) out.push([m.index, m[0].length, CALLED.get(m[0])]);
+  for (const m of all) if (CALLED.has(m[0]) && (!/^(?:Socrates|Platon|Charlemagne)$/.test(m[0]) || /filosof|Aristot|Atene|imperator|medioev|franchi/i.test(s)) && !/[*_]$/.test(s.slice(Math.max(0, m.index - 1), m.index))) out.push([m.index, m[0].length, CALLED.get(m[0])]);
   for (const [found, to] of ALWAYS) for (const m of s.matchAll(found)) out.push([m.index, m[0].length, to(m[0])]);
   for (const m of s.matchAll(/(\p{Ll}{3})\((?=\p{Ll}[\p{L}'’]* )/gu)) out.push([m.index + 3, 0, ' ']);
   if (/(?:^|\s)\[\p{L}/u.test(s)) for (const m of s.matchAll(/(\p{L}{2})\[(?=\p{L}[\p{L} '’/:,]*\])/gu)) out.push([m.index + 2, 0, ' ']); // a gap to fill in
@@ -12608,7 +12609,7 @@ const TALKS = /^(?:mail|tale|story|speech|post|message|personal|product|review|b
 async function respell(x, up, n, me, signal) {
   const speaks = tongue(n.text, ''), asked = path(x, up.id).filter(o => o.role === 'user' && !o.hidden).map(o => o.text || '');
   const quoted = !TALKS.test(genre(up.text || '')?.[0]);
-  if (!OTHERS[speaks] || x.code || up.site || up.trial || n.ran || n.text.length < 60 || [personal(), ...asked].some(s => TONGUES.test(s) || GRAMMAR.test(s) || /ingl[eéê]s|english|englisch|anglais/i.test(s)) || GRAMMAR.test(n.text)) return;
+  if (!OTHERS[speaks] || x.code || up.site || up.trial || n.ran || n.text.length < 60 || [personal(), ...asked].some(s => TONGUES.test(s) || GRAMMAR.test(s) || /ingl[eéê]s|english|englisch|anglais|sbagli|\berror[ei]\b|da correggere|quando si usa|articol[oi] (?:il|lo|la|gli|un|det|indet)/i.test(s)) || GRAMMAR.test(n.text)) return;
   const read = [...asked, ...books(x, up.id).map(f => sections(f).slice(0, 30).map(p => p[1]).join('\n').slice(0, 20000)), ...path(x, up.id).flatMap(o => o.found?.sources.map(s => s.text) || [])].join('\n').toLowerCase(), theirs = new Set(read.match(/[\p{L}\p{M}]+/gu)), done = [], own = new AbortController(), foreign = new Set([...STRAYS, ...SLIPS, ...OTHERS[speaks]]), named = w => w !== w.toLowerCase();
   signal.addEventListener('abort', () => own.abort());
   const lookup = async (words, language = speaks) => new Map((await (await call('/read/words', {language, words}, own.signal)).json()).unknown.map(([w, ...others]) => [w, others]));
@@ -12641,11 +12642,12 @@ async function respell(x, up, n, me, signal) {
       for (const [w, to] of said) if (!to.split(/[ '-]+/).some(v => wrong.has(v))) done.push([w, to]);
     }
   } catch (e) {
-    if (e.name !== 'AbortError') wordless.add(speaks); // there is none, or the engine is gone
+    if (/dictionary|without a reader/.test(e.message)) wordless.add(speaks); // there is none
   }
   const now = places();
   n.text = replaced(n.text, done.flatMap(([w, to]) => (now.get(w) || []).map(at => [at, w.length, w[0] !== w[0].toLowerCase() && /(?:^|[.!?:…«“"])[\s*#-]*$/.test(n.text.slice(Math.max(0, at - 8), at)) ? to[0].toUpperCase() + to.slice(1) : to])));
   if (speaks === 'it') {
+    for (const [w, to] of done) if (CLUSTER.test(w.toLowerCase()) && SINGLE.test(to.toLowerCase()) && /^[\p{L} '’-]+$/u.test(to)) n.text = n.text.replace(new RegExp(`(^|[^\\p{L}'’])(l|L|un|Un)o (?=${to}(?!\\p{L}))`, 'gu'), (_, a, b) => a + {l: 'il', L: 'Il', un: 'un', Un: 'Un'}[b] + ' '); // lo shelter, il rifugio
     const after = ([at, size]) => /^[\p{L}\d]+/u.exec(n.text.slice(at + size))?.[0] || '', small = agreed(n.text, quoted).filter(m => !m[1] || !read.includes((n.text.slice(m[0], m[0] + m[1]) + after(m)).toLowerCase()));
     done.push(...small.filter(m => m[1]).map(m => [n.text.slice(m[0], m[0] + m[1]) + after(m), m[2] + after(m)].map(s => s.trim())));
     n.text = replaced(n.text, small);
@@ -12763,7 +12765,7 @@ async function count(x, at = x.at) {
 // the words so far ask for. So the answer begins at once, whenever the question comes.
 // What many first questions begin with, how the answers shall sound and what is to be done, is a request of its own. The engine keeps it on the disk, so
 // it is read once and never again, however short it is. Nothing that belongs to a chat may be in it, nor what only one of several users has written.
-const pinned = new Set(), pinning = messages => engine.model.file + JSON.stringify(messages);
+const pinned = new Set(), pinning = messages => engine.model?.file + JSON.stringify(messages);
 const common = (x, up) => settings.shelf && !x.temporary && !path(x, up).length && (!personal() || engine.settings.alone);
 const pins = (x, up) => common(x, up.up) && led(up) && said(up).startsWith(led(up)) ? [...history(x, up.up, up.text), {role: 'user', content: led(up)}] : null; // before this question
 async function pin(x, up, me, n) { // unless it was read while the question was written
@@ -13125,6 +13127,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
       const done = compiled(x, up, n, me, way, stop.signal);
       if (await done) {
         delete me.book;
+        write(x);
         return respell(x, up, n, me, stop.signal);
       }
     }
@@ -13169,7 +13172,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
       n.tried = await (up.trial === 'program' ? tested(n.text, stop.signal) : trial(page, up.trial === 'game', stop.signal)) || undefined;
       me.tries = false;
     }
-    if (!n.cut) await respell(x, up, n, me, stop.signal);
+    if (!n.cut) (write(x), await respell(x, up, n, me, stop.signal)); // who closes the window now has all of it
     const u = n.use, old = settings.rates?.[n.model];
     if (u?.completion_tokens > 40 && settings.count < 2 && live.size < 2) (settings.rates = {...settings.rates, [n.model]: old ? .7 * old + .3 * rate(u) : rate(u)}, keep());
   })().catch(e => {

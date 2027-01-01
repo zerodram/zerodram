@@ -20,8 +20,8 @@ format with a message.
 * **An answer begins at once.** The model reads your words while you type them, and now it also reads what the app tells it to do with them: how to write a letter, a game or a table. What many questions have in common is kept on the disk, up to
   2 GB, so it is there the next day, too. On a MacBook Air with 8 GB for the model, typing six letters per second, the first word of a new chat came 0.2 to 0.3 seconds after Enter instead of 1.5 to 2.6; with a text that is pasted
   and sent at once, 0.5 to 1.2 seconds instead of 1.6 to 2.5 ([results](docs/results.md#from-enter-to-the-first-word)).
-* **A finished text is read once more.** A compressed model now and then makes up a word. When an answer in Italian, French, German, Spanish or Portuguese is ready, the app asks the spelling dictionary of your system which words it does not know,
-  asks the model what they were meant to be, and changes only those for which it gets a word that exists. In a test it mended 35 of 52 wrong words and spoiled 3 of 38 right ones. In Italian it also puts small words right, "un studio" becomes "uno
+* **A finished text is read once more.** A compressed model now and then makes up a word. When an answer in Italian is ready, the app asks the spelling dictionary of your system which words it does not know,
+  asks the model what they were meant to be, and changes only those for which it gets a word that exists. In a test it mended 35 of 52 wrong words and spoiled 3 of 38 right ones. It also puts small words right, "un studio" becomes "uno
   studio" and "nel VIII secolo" "nell'VIII secolo"; in 1.5 million words of good Italian these rules were never wrong. *Words corrected* below the answer shows what has changed. Names, quotations, programs, dialects and what you have written yourself stay as they are. On Linux it
   needs `hunspell`. Other programs can ask the dictionary with [`POST /read/words`](docs/server.md).
 * **Fewer English words in other languages.** The list of words that come only if the model is nearly certain of them has grown from a few hundred to 3,200 for Italian and 2,500 for German, French, Spanish and Portuguese.
