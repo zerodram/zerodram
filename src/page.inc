@@ -2596,7 +2596,7 @@ const diverts = (x, up, text) => { // "mettilo in uno zip", "mettilo sul mio tel
 const solid = (x, o, q = o.role === 'assistant' && asker(x, o)?.text || '') => o.role === 'assistant' && o.text && (o.text.length > 300 || /^(?:#{1,3} |[-*] |\d+[.)] |\s*\|.*\|)/m.test(o.text) || o.text.length > 40 && ORDER.test(q) && !ABLE.test(q) && !/\?\W*$/.test(o.text)); // "Prego!" and "È morto nel 1882." are nothing for a file
 const questioned = (x, up, typed, own, parts) => {
   const text = mended(typed), way = path(x, up), last = text && way.findLast(o => o.role === 'user' && !o.hidden && (o.make || o.wants || !THANKS.test(o.text))), latest = way.findLast(o => o.role === 'assistant' && o.text && (solid(x, o) || !THANKS.test(asker(x, o)?.text || ''))), words = unrun(latest?.text || ''), plain = !/^ *(?:`{3}|~{3})(?!md|markdown|csv)/m.test(words); // plain: no program and no page
-  const again = !own.length && last && (PIECE.test(text) && [last.make, last.wants].includes(wished(text)) || (!wished(text) || ITS.test(text)) && changes(text)) && (last.make || last.wants); // a file that was made here shall be another one
+  const again = !own.length && last && (PIECE.test(text) && [last.make, last.wants].includes(wished(text)) || (!wished(text) || ITS.test(text) && !ASFILE.test(text)) && changes(text)) && (last.make || last.wants); // a file that was made here shall be another one
   const sought = typed === t('reread') && last?.make || (own.length === 1 && MERE.test(text) || !own.length && plain && ASFILE.test(text)) && lastly(text) || wished(text) || own.length && own.every(f => f.picture) && JOINS.test(text) && /\bpdf\b/i.test(text) && 'pdf' || plain && hinted(text, own, last?.make) || again || last?.blank && text.length < 1500 && !/^\W*(?:no|niente|nulla|lascia\p{L}*|nothing|never mind)(?!\p{L})/iu.test(text) && !HOW.test(text) && last.blank || null, [kind, theirs] = also(text, sought), others = theirs.length || !again || kind !== again ? theirs : last.also || [];
   if (kind && !own.length && !latest && ASFILE.test(text)) return {...asked(x, up, typed, own, parts), blank: kind, order: BLANK(kind)}; // "fammi un pdf"
   const flat = /^(xlsx|csv)$/.test(kind), [file] = own, copied = !kind || kind === 'pptx' || again || CODED.test(insects(text)) ? null : !own.length ? latest && solid(x, latest) && plain && (!/\b(?:tabell|table)/i.test(text) || /^\s*\|.*\|/m.test(latest.text)) && !latest.cut && !latest.halt && !latest.problem && ASFILE.test(text) && (!flat || /^\s*\|.*\|\s*$/m.test(words)) && 'last'
@@ -3776,8 +3776,8 @@ const GAP = /\[(?![ xX?]\]|\^)(?=[^\]\n]*\p{L})([^[\]\n]{2,160})\](?!\()/gu;
 const filledin = (s, typed) => { // typed: {the number of a gap: what stands there now}
   if (!typed) return s;
   let k = -1;
-  const bare = s.replace(/```[\s\S]*?```|`[^`\n]*`/g, m => '\0'.repeat(m.length)); // a program has none
-  return s.replace(GAP, (m, _, at) => bare[at] === '[' && typed[++k] ? typed[k].replace(/[\\`*_[\]|~$<>]/g, '\\$&') : m);
+  const bare = s.replace(/```[\s\S]*?```|`[^`\n]*`/g, m => '\0'.repeat(m.length)), from = s.indexOf(manuscript(s).slice(0, 80)); // a program has none, and those in the words above the sheet do not count: "Compila i campi tra [parentesi quadre]"
+  return s.replace(GAP, (m, _, at) => at >= from && bare[at] === '[' && typed[++k] ? typed[k].replace(/[\\`*_[\]|~$<>]/g, '\\$&') : m);
 };
 const gapped = s => (s.replace(/```[\s\S]*?```|`[^`\n]*`/g, '').match(GAP) || []).length;
 function lacuna(box, n, size, done) { // makes fields of the gaps in a drawn text, if there are as many as in the file. -> the fields
@@ -3822,16 +3822,39 @@ const parcel = (name, content) => h('button', {type: 'button', class: 'file made
 const manuscript = s => {
   s = unrun(s).trim();
   s = /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n([\s\S]*?)\n``` *(?:\n+[^\n]{0,300})?$/.exec(s)?.[1] || s;
-  const at = s.search(/^# /m), own = at > 0 && at < 400 && !/^#|\||```|\S *\n *\S/m.test(s.slice(0, at)) ? s.slice(at) : s, bare = own.replace(OPENING, '').replace(CLOSING, '$1');
+  const at = s.search(/^# /m), own = at > 0 && at < 400 && !/^#|\||```|\S *\n *\S/m.test(s.slice(0, at)) ? s.slice(at) : s;
+  let bare = own.replace(OPENING, '').replace(CLOSING, (m, dot, at, all) => itsown(all.slice(0, at), m) ? m : dot || ''), gaps = o => o.search(GAP) >= 0;
+  bare = bare.replace(/^([^\n]{1,300})\n+(?:-{3,} *\n+)?/, (m, l, at, all) => BLANKS.test(l) && gaps(all.slice(m.length)) ? '' : m).replace(/\n+(?:-{3,} *\n+)?([^\n]{1,300})$/, (m, l, at, all) => BLANKS.test(l) && gaps(all.slice(0, at)) ? '' : m);
+  bare = bare.replace(/\n+(?:-{3,} *\n+)?([^\n]{1,300})$/, (m, l, at, all) => LEAVES.test(l) && !FRIENDLY.test(all.slice(0, at).replace(GAP, ' ')) ? '' : m);
   return bare.trim() ? bare : own;
 };
+// The same in other languages, and what only a model says: "Mandami i dati e completo la fattura."
+const RECASTS = '(?:anpass|änder|ergänz|kürz|übersetz|umformulier|adapt|modif|raccourc|rallong|ajout|tradu|reformul|complét|acort|alarg|añad|cambi|complet|encurt|along|acrescent|alter|preench)';
+const LEAVES = new RegExp(`^\\W*(?:se vuoi,? |if you want,? )?(?:(?:buona fortuna|in bocca al lupo|good luck|viel (?:glück|erfolg)|bonne chance|(?:buena|mucha) suerte|boa sorte)(?=[^\\n]{0,60}$)|nota:? (?:che )?ho (?:calcolat|mess|indicat|inserit|usat|lasciat|ipotizzat|suppost|aggiunt)|(?:wenn (?:du|sie) (?:möchte|willst|wollen)|si (?:vous (?:voulez|souhaitez)|tu (?:veux|souhaites))|si quieres|si lo desea[s]?|se (?:quiser|desejar))[^\\n]*${RECASTS}|(?:sag|sagen sie|gib) (?:mir )?(?:einfach )?(?:bescheid|wenn)[^\\n]*(?:änder|anpass|etwas|${RECASTS})|n['’]hésite[sz]?(?: pas|-pas)?[^\\n]*(?:dire|demander|${RECASTS})|(?:avísame|dime|diga-me|me avise|avise-me) (?:si|se)[^\\n]*${RECASTS}|(?:dimmi|mandami|inviami|dammi|scrivimi|send me|give me|tell me) (?:i|il|le|the|your) [^\\n]{3,80} (?:e|and) (?:(?:l[oaie]|ti|te l[oaie]|i(?:['’]ll| will| can)) )?(?:complet|inser|aggiung|aggiorn|sistem|prepar|fill|add|update|finish)|se (?:sei|hai|non sei) [^\\n]{3,80}(?:dimmelo|fammelo sapere|fammi sapere) e )[^\\n]{0,200}$`, 'iu');
+// "Posso accorciare pantaloni" in a flyer or "Se vuoi portare qualcosa, fammi sapere" in an invitation: that says the document itself. What a model offers is about the text, or about nothing
+// certain, and then it counts whether the document, too, speaks to a friend.
+// "Compila i campi tra parentesi quadre", "Da completare: il nome e la data": the model was asked for this sentence, and it is for the user
+const BLANKS = /^(?!\W*(?:\||\d+[.)] ))(?:.*(?:parentesi quadr|(?:campi|dati|parti|spazi|voci|sezioni|informazioni) (?:\p{L}+ ){0,2}(?:tra|fra|in) (?:le )?\[?parentesi|segnaposto|(?:square|in|the|between|inside) \[?brackets|bracketed|placeholders?|eckigen? \[?Klammer|Platzhalter|entre \[?(?:crochets|corchetes|colchetes|par[eê]nteses ret))|\W*(?:da|bisogna|rest(?:a|ano)(?: da)?|mancano(?: da)?|(?:still )?to|noch zu|à|por|a)\s+(?:complet|riemp|compil|inser|fill|be filled|ergänz|ausfüll|rempl|rellen|preench)\p{L}*[^\n:]{0,30}:|\W*va(?:nno)? (?:ancora )?(?:riempit|compilat|completat|inserit)[oaie] |\W*(?:ti )?(?:rest(?:a|ano)|manca(?:no)?) (?:solo |ancora )?(?:da (?:inserire|compilare|completare|aggiungere)|(?:(?:il|la|i|gli|le) |l['’])[^\n]{0,60}(?:numer[oi]|dat[aie]|nom[ei]|import[oi]|firm[ae]|indirizz[oi]))|\W*(?:please |just |you(?:['’]ll| will| only| just)* (?:just )?need to )*(?:fill in|insert) (?:the|your) )/iu;
+const ABOUTTEXT = /(?:\p{L}{2}r(?:te)?(?:l[oaie]|ne)|(?:versione|testo|lettera|documento|file|tono|formato|stile|bozza|curriculum|cv|fattura|preventivo|contratto|discorso|racconto|poesia|articolo|tema|volantino|invito|paragraf[oi]|sezion[ei]|dettagli|esempi|parti|campi|modific(?:a|he)|cambiament[oi]|quiz|schem[ai]|riassunt[oi]|mapp[ae]|tabell[ae]|domande|esercizi)(?! (?:del|dei|delle|della) (?:tu|mi|vost|nost)\p{L}+)|altr[oi] (?:aspett|argoment|punt)\p{L}*|più (?:formal|brev|lung|cort|semplic|dettagliat|cordial|dirett|approfondit)\p{L}*|it|this|them|text|letter|document|version|draft|tone|format|section|shorter|longer|details?|changes?|examples?|quiz|summary)(?!\p{L})/iu;
+const SHALLI = /^(?:[^\n]{0,80}! )?vuoi che (?:io |ti |ne |l[oaie] |te l[oaie] )*(?:aggiung|adatt|modific|prepar|rend|accorc|allung|traduc|scriv|facci|cre|cambi|personalizz|inser|corregg|trasform|mett|tolg)\p{L}*a?(?!\p{L})/iu;
+const FRIENDLY = /(?:^|[^\p{L}])(?:tu|ti|te|tuo|tua|tuoi|tue|hai|sei|ciao|car[oaie]|vieni|vien[ei]te|passa(?:te)? a|chiama(?:mi|ci|te\p{L}*)|scriv(?:i|ete)(?:mi|ci)|contatta(?:mi|ci|te\p{L}*)|prenota|iscriviti|benvenut[oaie]|you|your|dear)(?!\p{L})/iu;
+const itsown = (before, last) => { // does this last sentence belong to the document?
+  const text = before.replace(GAP, ' '), offer = last.replace(/^[\s\-*_]+/, '');
+  if (/:\s*$/.test(before) || /(?:scriv|chiam|telefon|contatt|cerc)(?:i|a)(?:mi|ci)(?!\p{L})|nei commenti|posso (?:anche )?(?:invi|mand|sped|port|ven|pass|lasci|prest|aspett|accompagn)\p{L}*(?!\p{L})/iu.test(offer)) return true;
+  if (ABOUTTEXT.test(offer) || SHALLI.test(offer) || /parentesi|segnaposto|brackets|placeholder/i.test(offer)) return false;
+  return /^(?:[^\n]{0,80}! )?(?:posso|se (?:vuoi|desideri|preferisci)(?!,)|dimmi se vuoi|fammi sapere se vuoi|vuoi )/i.test(offer) && !/^se (?:vuoi|desideri|preferisci) (?:altr[oi]|qualcos['’]altro)/i.test(offer) || FRIENDLY.test(text);
+};
 // "Ecco la lettera:" before it and "Se vuoi, posso adattarla" after it: words of the model to the user, which nobody wants in a file.
-const OPENING = /^(?:[*_]*(?:(?:certo|certamente|assolutamente|ok|va bene|perfetto|volentieri|fatto|sure|certainly|of course)(?!\p{L})[!.,]*(?: *(?=\n)| ))?(?:(?:ecco(?:ti)?|di seguito|qui sotto|(?:ti )?ho (?:preparato|(?:ri)?scritto|creato)|here(?:['’]s| is| are)|below is)(?!\p{L})[^\n:]{0,160}[^\p{L}\n:](?:document[oi]?|letter[ae]?|e?-?mail|riassunto|sintesi|tabella|testo|relazione|tema|tesina|saggio|ricerca|presentazione|versione|bozza|esempio|curriculum|invito|articolo|guida|preventivo|contratto|verbale|modello|file|discorso|racconto|poesia|schema|traduzione|summary|draft|version|text|essay|report|example|table|invitation|speech|story)(?!\p{L})[^\n:]{0,120}:|(?:ecco(?: a te| qui)?|here(?:['’]s| is)) (?:il|la|una?|the|your|an?) (?:documento|lettera|riassunto|tabella|testo|relazione|tema|presentazione|document|letter|summary)(?!\p{L})[^\n:]{0,80}[.!]|(?:ecco(?:l[oaie]| qui| qua| fatto)?|here (?:you go|it is))[:.!])?[*_]* *\n+)+(?:-{3,} *\n+)?/iu;
+const OPENING = /^(?:[*_]*(?:(?:certo|certamente|assolutamente|ok|va bene|perfetto|volentieri|fatto|sure|certainly|of course)(?!\p{L})[!.,]*(?: *(?=\n)| ))?(?:(?:ecco(?:ti)?|di seguito|qui sotto|(?:ti )?ho (?:preparato|(?:ri)?scritto|creato)|here(?:['’]s| is| are)|below is)(?!\p{L})[^\n:]{0,160}[^\p{L}\n:](?:document[oi]?|letter[ae]?|e?-?mail|riassunto|sintesi|tabella|testo|relazione|tema|tesina|saggio|ricerca|presentazione|versione|bozza|esempio|curriculum|invito|articolo|guida|preventivo|contratto|verbale|modello|file|discorso|racconto|poesia|schema|traduzione|fattur[ae]|ricevut[ae]|delega|disdetta|reclamo|volantino|locandina|brochure|avviso|cartello|regolamento|modulo|autocertificazione|dichiarazione|attestato|certificato|comunicato|cv|summary|draft|version|text|essay|report|example|table|invitation|speech|story|invoice|receipt|quote|resume|résumé|contract|agreement|flyer|notice|certificate|form)(?!\p{L})[^\n:]{0,120}:|(?:hier (?:ist|sind|kommt)|voici|aqu[ií] (?:tienes?|est[áa]|tem))(?!\p{L})[^\n:]{0,160}[^\n:]*(?:schreiben|brief|rechnung|lebenslauf|vertrag|einladung|flyer|quittung|angebot|lettre|facture|cv|contrat|invitation|devis|reçu|carta|factura|contrato|curr[ií]cul(?:um|o)|invitación|recibo|presupuesto|fatura|convite|orçamento)(?!\p{L})[^\n:]{0,120}:|(?:(?:ecco(?: a te| qui)?|di seguito (?:trov[ia]|ecco)|qui sotto (?:trov[ia]|c['’]è)|(?:ti )?ho preparato|quest[oa] è|here(?:['’]s| is)|this is) (?:(?:il|la|una?|the|your|an?) |(?:l|un)['’])(?:(?:tu[ao]|su[ao]|vostr[ao]|semplice|breve|possibile|complet[ao]|cover|resignation|short|simple|complete) ){0,2}|hier ist (?:dein|ihr|das|der|die|ein)\p{L}* |voici (?:la |le |ta |ton |votre |une? |l['’])|aquí (?:tienes|está) (?:la |el |tu |una? )|aqui está (?:a |o |uma? |(?:a sua|o seu|a tua|o teu) ))(?:documento|lettera|riassunto|tabella|testo|relazione|tema|presentazione|curriculum|cv|preventivo|contratto|verbale|fattura|ricevuta|disdetta|delega|reclamo|diffida|autorizzazione|autocertificazione|dichiarazione|attestato|certificato|accordo|avviso|comunicato|locandina|volantino|invito|regolamento|modulo|document|letter|summary|invoice|receipt|quote|contract|agreement|resum[eé]|certificate|notice|flyer|invitation|\p{L}*(?:brief|schreiben|rechnung|vertrag|lebenslauf|einladung)|lettre|facture|contrat|carta|factura|contrato|fatura)(?!\p{L})[^\n:]{0,80}[.!]|(?:ecco(?:l[oaie]| qui| qua| fatto)?|here (?:you go|it is))[:.!])?[*_]* *\n+)+(?:-{3,} *\n+)?/iu;
 const CLOSING = /(?:\n+(?:-{3,} *\n+)?[*_]*(?:[^\n]{0,80}! )?|([.!?]) (?=se |if ))(?:(?:nota|note|n\.?b\.?)[:*_\s]+)?(?:(?:(?:ricorda(?:ti)?|non dimenticare|assicurati) di |sostituisci |inserisci |compila )(?=[^\n]*(?:(?:dati|parti|campi|nomi) [^\n]*parentesi|parentesi quadre|segnaposto))|(?:(?:remember|make sure) to|(?:please )?replace) (?=[^\n]*(?:brackets|placeholder))|(?:se (?:vuoi|desideri|preferisci|hai (?:bisogno|domande|dubbi|altr\p{L}+)|(?:ti )?serv\p{L}+)(?=[^\n]*(?:posso|potrei|fam+(?:i|elo) sapere|dimm(?:i|elo)|chiedi(?:mi|mel[oa]| pure)|sono qui))|(?:fammi sapere|dimmi)(?: pure)? se (?:vuoi|devo|posso|preferisci|desideri|hai (?:bisogno|altr\p{L}+|domande)|ti serv|va bene)|(?:fammi sapere|dimmi) pure[.!]? *$|posso (?:anche )?(?!\p{L}+mi |aggiungere che)(?=adatt|aggiung|modific|prepar|render|accorc|allung|tradur)|spero (?:che )?(?:ti |vi )(?:sia|possa)|spero (?:che )?(?:sia|possa)|spero che (?:questa |questo |la |il )(?:lettera|documento|testo|relazione|file) |vuoi che (?:l[oaie] |ne |ti |io )*(?=[^\n]*\?[*_]*\s*$)|(?:ti serve|vuoi) una versione (?=[^\n]*\?[*_]*\s*$)|let me know if (?:you(?:['’]d| would)? (?:want|need|like|have)|i should)|if you(?:['’]d| would)? (?:want|need|like|have)(?=[^\n]*(?:i can|i could|let me know|feel free))|would you like (?:me to|a )(?=[^\n]*\?[*_]*\s*$)|i hope this|feel free)(?=[^\n]*(?:modific|adatt|aggiung|personalizz|version|tono|dettagl|sezion|document|lettera|testo|cambi|formato|integr|approfond|accorci|allung|utile|aiut|esempi|tradu|formal|brev|lung|(?:serv\p{L}+|bisogno di) altr| di altr[oa]|inserisc|cos[iì]|adapt|tailor|translat|expand|adjust|chang|edit|add|version|tone|help|section|custom|shorter|longer|format|else|domand|informazion|quiz|schema|riassunt|mappa|ripass|spieg|continu|question|chiedi(?:mi)? pure[.!]? *$)))[^\n]{0,300}\s*$/iu;
 // In slides a model marks with [?] what somebody has to look up. The file comes without the marks, and a list below it says what they stood behind.
 const DOUBTS = /[ \t]*\[(?:\?|sources?|fonti?|quellen?|fuentes?|citation needed)\]/gi;
 const unmarked = (s, kind) => kind === 'pptx' ? s.replace(DOUBTS, '') : s;
 const doubtful = s => s.split('\n').filter(x => x.search(DOUBTS) >= 0).map(x => x.replace(DOUBTS, '').replace(/^\s*(?:#+|[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+const rimmed = (s, kind) => { // what stands before and behind such a block
+  const begins = kind && /^(?:([^\n]{0,300})\n+)?```(?:markdown|md) *\n/.exec(s);
+  return [begins?.[1] || '', begins && /\n``` *\n+([^\n]{1,300})$/.exec(s.slice(begins[0].length))?.[1] || ''];
+};
 const unfenced = (s, kind) => { // some models write a whole file as a block of code. Then it is shown as what it is, also while it grows
   const begins = kind && /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n/.exec(s);
   return begins ? s.slice(begins[0].length).replace(/\n`{1,3} *(?:\n+[^\n]{0,300})?$/, '') : s;
@@ -3842,26 +3865,27 @@ const matter = s => {
   const whole = mended(s).replace(/(?:[\s.?!,;:]+|\s(?:per favore|grazie|please|thanks))+$/i, ''), rest = whole.replace(BIDS, '');
   return rest !== whole && rest.length > 2 && ORDER.test(whole) ? rest[0].toUpperCase() + rest.slice(1) : s;
 };
-const wishless = s => s.replace(/^\W*(?:(?:mi|ci|per favore|puoi|potresti|ciao|ok|allora|please|can you|could you)\s+)*(?:scriv\p{L}*|fa(?:i|mmi|cci|r\p{L}*)|cre\p{L}*|prepar\p{L}*|gener\p{L}*|dam+i|vo(?:glio|rrei)|mi serv\p{L}*|write|make|create|prepare|give me|i (?:want|need))\s+/iu, '').replace(/\s*,?\s*(?:^|\s)(?:e|and)\s+(?:dam+elo|mettil[oa]|salval[oa]|ridam+elo|mandamel[oa]|give it)(?!\p{L})[^]*$/iu, '')
+const wishless = s => s.replace(/^\W*(?:(?:mi|ci|per favore|puoi|potresti|ciao|ok|allora|ora|adesso|poi|e|bene|grazie|aiutami a|please|can you|could you|now|then|and|thanks|help me(?: to)?)[\s,.!]+)*(?:scriv\p{L}*|fa(?:i|mmi|cci|r\p{L}*)|cre\p{L}*|prepar\p{L}*|gener\p{L}*|dam+i|vo(?:glio|rrei)|mi serv\p{L}*|ho bisogno di|(?:write|make|create|prepare)(?: me| us)?|give me|i (?:want|need)|(?:schreibe?|mache?|erstelle?)(?: mir| uns)?|(?:haz|escribe)(?:me|nos)?)\s+/iu, '').replace(/\s*,?\s*(?:^|\s)(?:e|and)\s+(?:dam+elo|mettil[oa]|salval[oa]|ridam+elo|mandamel[oa]|give it)(?!\p{L})[^]*$/iu, '')
   .replace(/(?:\b(?:documento|file|foglio|document)\s+)?(?:\b(?:in|come|as)\s+)?(?:formato\s+|un\s+|a\s+)?\b(?:word|pdf|excel|docx?|xlsx?|pptx?|power ?point|csv)\b/gi, ' ').replace(/^(?:\s*(?:un[oa]?\s|un['’]|il\s|la\s|lo\s|i\s|gli\s|le\s|delle\s|dei\s|su(?:l|i|lla|lle|gli)?\s|sull['’]|con\s|di\s|per\s|an?\s|the\s|about\s))+\s*/i, '').replace(/[\s.?!,;:]+/g, m => m.trim() ? m : ' ').replace(/^[\s.?!,;:]+|(?:[\s.?!,;:]+|\s(?:per favore|grazie|please|thanks))+$/gi, '');
 const headed = (text, x, n) => { // its heading, what a letter is about, or what somebody has asked for
-  const up = n && x.nodes ? asker(x, n) : null, title = /^#{1,3} +(.*?) *#*$/m.exec(text.replace(/^```[\s\S]*?^```/gm, ''))?.[1] || /^\W*(?:oggetto|subject|betreff|objet|asunto)\W+([^\n]{3,60}?)\W*$/im.exec(text)?.[1];
+  const up = n && x.nodes ? asker(x, n) : null, title = /^#{1,3} +(.*?) *#*$/m.exec(text.replace(/^```[\s\S]*?^```/gm, ''))?.[1] || /^\W*(?:oggetto|subject|betreff|objet|asunto|assunto)\P{L}+?([\p{L}\p{N}[][^\n]{2,90}?)[^\p{L}\p{N}\])]*$/imu.exec(text)?.[1];
   if (up?.copied === 'file') return up.files[0].name.replace(/\.\w{1,5}$/, '').slice(0, 60);
   const asks = [up, ...(up ? path(x, up.up).filter(o => o.role === 'user' && !o.hidden && o.make).reverse() : [])].filter(Boolean).map(o => o.text || '').filter(s => !changes(s) && !ASFILE.test(s)), made = [...asks, x.title || ''].map(s => {
     const own = matter(s);
     if (own !== s) return own;
     const rest = ORDER.test(mended(s)) && s.length < 200 ? wishless(mended(s)) : '';
-    return rest.length > 2 ? rest[0].toUpperCase() + rest.slice(1) : '';
+    return rest.length > 1 ? (rest[0].toUpperCase() + rest.slice(1)).replace(/^Cv(?!\p{L})/u, 'CV') : ''; // "Cv"
   }).find(Boolean);
-  return worded(h('p', {}, inline(unbracketed(title || made || x.title || t('file'))))).replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 60).trim();
+  return worded(h('p', {}, inline(title && unbracketed(title) || unbracketed(made || '') || x.title || t('file')))).replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 60).trim();
 };
-const DANGLING = /[\s,:;.\/(–-]+(?:(?:n|nr|no|num|numero|number|del(?:la)?|d[iael]|al?|per|con|tra|fra|il|la|lo|ed?|of|for|to|by|the|and|between|from|dated|data)[.°]?)?$/iu;
+const DANGLING = /[\s,:;.\/(#–-]+(?:(?:n|nr|no|num|numero|number|(?:art|n)\.?|d[iaeu]|d[ae](?:l(?:l[aoe]|l['’])?|i|gli)|a(?:l(?:l[aoe]|l['’])?|i|gli|u)?|per|con|tra|fra|il|la|lo|ed?|of|for|to|by|the|and|between|from|dated|data|vom|von|zum|zur|zwischen|für|und|des|à|pour|entre|et|y|para|em)[.°º:]*)?$/iu;
 const unbracketed = s => { // "Invoice no. [number]" becomes "Invoice", as long as nobody has filled in the field
   const at = s.search(GAP);
   if (at < 0) return s;
   let bare = s.slice(0, at);
   for (let old = ''; old !== bare;) bare = (old = bare).replace(DANGLING, '');
-  return bare.replace(/[*_]+$/, '').length > 2 ? bare.replace(/[*_]+$/, '') : s;
+  bare = bare.replace(/[*_]+$/, '');
+  return bare.length > 2 && !/^(?:al(?:l[aoe])?|da(?:l(?:l[ao])?)?|del(?:l[ao])?|nel(?:l[ao])?|dei|una?|the|for|from|with|von|für|les?|des|los|las|dos|das)$/i.test(bare) ? bare : ''; // "[First and last name]" says nothing
 };
 
 // Does somebody want a file, and which one? "in Word", "un foglio Excel", "slides about". But not "riassumi il PDF", which is there already.
@@ -3898,7 +3922,7 @@ const slipped = (s, word) => {
 };
 const slips = new Map(); // of the words that were there already
 const mended = text => text.length > 1500 || /^(?:de|fr|es|pt)$/.test(tongue(text, '')) ? text : // it knows only Italian and English: "Programm" is right
-  text.replace(/\p{L}{3,}/gu, w => {
+  text.replace(/(\p{L}) x (?=(?:un[oa]?|il|la|lo|l['’]\p{L}+|i|gli|le|mi[oa]|me|te|favore|fare|casa)(?!\p{L}))/giu, '$1 per ').replace(/\p{L}{3,}/gu, w => {
   const s = w.toLowerCase();
   if (!slips.has(s)) slips.set(s, UNLIKE.has(s) || MEANT.includes(s) ? '' : MEANT.find(m => slipped(s, m)) || '');
   return slips.get(s) || w;
@@ -3933,7 +3957,7 @@ const inquires = text => BUYS.test(text) || ABLE.test(text) || ABOUT.test(text) 
 const GIVES = /(?:^|[^\p{L}])(?:(?:ri)?dam+(?:i|el[oaie])|(?:ri)?dai|(?:ri)?mandam\p{L}*|inviam\p{L}*|passam\p{L}*|vo(?:glio|rrei)|scaric\p{L}*|salv[aei]\p{L}*|esport\p{L}*|(?:posso|si può|potrei) (?:aver|scaric)\p{L}*|mi (?:serv\p{L}+|occorr\p{L}+)|give me|send me|i (?:want|need)|i(?:['’]d| would) (?:like|love)|(?:can|could|may) i (?:have|get)|(?:what|how) about|is it possible to (?:have|get)|(?:è|e['’]) possibile avere|che ne dici di|mi piacerebbe(?: avere)?|download|save|export|fam+i (?:anche )?il)(?!\p{L})/iu;
 const THINGS = /(?:^|[^\p{L}])(?:ricerc\p{L}+|tem[ai]|relazion\p{L}+|letter[ae]|riassunt\p{L}|ricett\p{L}+|curriculum|cv|tabell\p{L}|list[ae]|elenc\p{L}+|calendari\p{L}*|orari\p{L}?|volantin\p{L}|men[uù]|appunti|schem[ai]|sagg\p{L}+|tesina|articolo|raccont\p{L}|contratto|verbale|preventivo|fattura|bilancio|budget|spese|piano|programma|presentazion\p{L}|quiz|verific\p{L}+|eserciz\p{L}+|test[oi]|invit[oi]|report|essay|letter|summary|table|list|calendar|schedule|invoice|plan)(?!\p{L})/iu;
 const LEARNS = /(?:^|[^\p{L}])(?:impar\p{L}*|sap(?:ere|er)|cap(?:ire|ito|isco)|dic(?:e|ono)|contiene|parla|usare|corso|formula|funzion\p{L}*|cos['’]?è|differenz\p{L}*|apr(?:e|ire|irlo)|errore|perso|ho|legg\p{L}*|learn|course|error)(?!\p{L})/iu;
-const INTRODUCES = /(?:letter[ae]|e?-?mail|messaggio|discors[oi]|bigliett\p{L}+|testo|fras[ei]|letter|speech|note) (?:di|of) $/iu; // "una lettera di presentazione" is a letter
+const INTRODUCES = /(?:(?:letter[ae]|e?-?mail|messaggio|discors[oi]|bigliett\p{L}+|testo|fras[ei]|letter|speech|note) (?:di|of)|(?:cartas?|lettres?) de) $/iu; // "una lettera di presentazione" is a letter
 const topical = (kind, lead, rest) => kind === 'pptx' && /^\W*(?:(?:per (?:la |il |l['’])?(?:scuola|lavoro|esame|università|classe|ufficio)|dev[oei] (?:fare|preparare|creare|consegnare|portare|presentare|mandare))\W+)?(?:(?:un[ao]?|delle|alcune|le|an?|some|\d+)\s+)?$/iu.test(lead) && /^\W*\p{L}+\s+(?:su|sul|sull[ao]|sui|sugli|sulle|di(?! (?:me|te|s[eé])(?!\p{L}))|about(?! m[ey])|on)\s+\p{L}/iu.test(rest); // "slide su Napoleone", "devo portare 10 slide su Pompei"
 const hinted = (text, own, made) => {
   if (HOW.test(text) || CODED.test(insects(text)) || LEARNS.test(text) || FAILS.test(text) || text.length > 200 || inquires(text)) return null;
@@ -11361,10 +11385,21 @@ ${{paper: `Its subject and its contents are only an example. What you know about
 };
 const FORMAL = /^(?:letter|resignation|complaint|cancellation|authorisation|self_declaration|cv|cover_letter|invoice|receipt|quotation|contract|certificate|minutes|form|flyer|brochure|notice|rules|press_release|invitation)$/; // documents with a form that everybody expects, also when nobody says which file it shall be
 const ABOUTIT = /(?:^|[^\p{L}])(?:(?:come|cosa|quando|quanto|perch[eé]|how|what|when|why) (?:si|va|vanno|ci|dev|serv|contien|posso|scriv|compil|fa|fare|funzion|mett|to|do|does|should|is|are|can)\p{L}*|consigl\p{L}*|suggeriment\p{L}*|ide[ae]|parer[ei]|opinion[ei]|dritt[ae]|trucch[oi]|domand[ae]|titol[oi]|error[ei]|differenz[ae]|advice|tips?|ideas?|hints?|feedback|questions?|titles?|mistakes?|programm(?:a|ino)|software|script|tool|strumento|generator[ei]?|gestional[ei]|programs?)(?!\p{L})/iu;
+// The paper itself is ordered, and nothing beside it: no "frase per il volantino", no "mail di dimissioni", no "il capo non mi fa il contratto". \0 stands for the paper.
+const BESPOKE = /(?:^|[.,;:!?\n(]|(?:^|[^\p{L}])(?:e|ed|ma|poi|quindi|and|so|but|und|et|y)(?=\s))\s*(?:(?:e|ed|ok\p{L}*|ciao|salve|hey|ehi|buon\p{L}*|ora|adesso|allora|poi|quindi|per favore|per piacere|mi|ci|me l[ao]|dev[oi]|dovrei|dobbiamo|puoi|potresti|può|potrebbe|riesci a|sapresti|vorrei|voglio|ho bisogno (?:che|di)|(?:mi |ci )?aiut\p{L}* a|help me(?: to)?|please|hi|hello|now|can|could|would|will|you|i (?:want|need|have)(?: you)? to|i['’]d like(?: you)? to|kannst|könntest|können|könnten|du|sie|mir|bitte|ich (?:muss|möchte|will)|peux|pourrais|pouvez|pourriez|tu|vous|je (?:veux|voudrais|dois)|il faut|s['’]il te pla[iî]t|puedes|podr[ií]as|puede|quiero|necesito|tengo que|por favor|podes|pode|poderia|você|preciso de|quero|tenho de|me)[\s,-]+)*(?:fa(?:i|te|mmi|mi|cci|rmi|rci|re|temi|resti)?(?= |\n)|(?:fa|scrive|prepara|crea|genera)(?:r?[mc]i|re)(?!\p{L})|(?:cre|scriv|prepar|gener|elabor|redig|compil|realizz|stil|compon|abbozz|impost|disegn|progett)\p{L}*|butta\p{L}* giù|dam+i|dai|darmi|(?:mi |ci )?(?:serv(?:e|ono|irebbe\p{L}*)|occorr\p{L}*)|(?:ho|avrei|abbiamo) bisogno di|posso avere|(?:vorrei|voglio|i want|i need|i['’]d like|quiero|quero|je veux|je voudrais|ich möchte|ich will)(?= (?:un|il|la|lo|l['’]|una|uno|a|an|the|my|some|une?|ma|mon|eine?n?|um|uma|el|\0)(?!\p{L}))|we need|write|make|create|draft|prepare|generate|build|design|compose|give me|get me|can i have|schreib\p{L}*|erstell\p{L}*|mach\p{L}*|verfass\p{L}*|entwirf|(?:ich|wir) (?:brauchen?|benötigen?)|gib mir|écri\p{L}*|rédig\p{L}*|fai(?:s|tes|re)|cré\p{L}*|prépar\p{L}*|génèr\p{L}*|(?:j['’]ai|on a) besoin d(?:e|['’]une?)|il me faut|donne\p{L}*|escr[ií]b\p{L}*|haz\p{L}*|hac\p{L}*|redact\p{L}*|necesito|dame|escrev\p{L}*|faz\p{L}*|faça\p{L}*|cri[ae]\p{L}*|ger[ae]\p{L}*|preciso de|redij\p{L}*)(?:[ ,-]+(?:(?:letter[ae]|modul[oi]|bozz[ae]|modell[oi]|esempi[oi]?|fac[- ]?simile|format|document[oi]|(?:template|sample|example|draft|letter|form|document|model)|(?:muster|vorlage|entwurf|schreiben|brief)|(?:lettre|mod[eè]le|exemple|brouillon|carta|modelo|ejemplo|plantilla|borrador|exemplo|minuta|rascunho))(?: (?!testo)\p{L}+)?[ ]+(?:di|d['’]|per|of|for|für|einer?|de|pour|para|por)|(?!(?:che|per(?! (?:favore|piacere))|su\p{L}{0,3}|sull['’]\p{L}+|con|d[ie]|d[ae]l\p{L}*|dei|degli|all?\p{L}{0,2}|in|nel\p{L}*|da|non|quest\p{L}*|which|that|for|about|on|with|of|to|from|this|these|für|von|zu|zum|zur|über|mit|aus|dass|de|du|des|pour|sur|avec|que|por|para|sobre|con|do|help|aiuto|una mano|programm\p{L}*|funzion\p{L}*|scripts?|codice|code|sito|app|gioco|software|tool|strumento|gestional\p{L}*|generator\p{L}*|\p{L}{2,}(?:[aei]re|rre|ando|endo))(?!\p{L}))(?!fare)[\p{L}\d]+)){0,6}?[ ,-]+(?:\p{L}{1,4}['’]\s?)?(?:\0|letter[ae]|letters?|brief|lettre|carta)(?!\p{L})(?! (?:(?:via |per |by |as an? )?(?:e-?)?mail|(?:su |per |via |on )?whatsapp|(?:via |per )?sms|text message|objective|headline|summary)(?!\p{L}))/iu;
+// "volantino per smarrimento gatto", and not "contratto a termine quanto dura"
+const CURT = /^\W*(?:(?:e|ora|adesso|ok|ciao|poi|invece|per favore|please|now|and|then)[\s,]+)*(?:(?:un[oa]?|il|la|an?|the|eine?n?|une?|uma?)\s+|un['’]|l['’])?\0(?: (?!(?:per|a|al|con|è|ha)(?!\p{L}))[\p{L}'’]+){0,3} (?:per|a|al|all[aeo]|agli|ai|all['’]\p{L}+|for|to|für|pour|para) /iu;
+const UNSURE = /(?:^|[^\p{L}])(?:quand\p{L}*|quant[oaie]|come|cos[ae]|cos['’]è|perch[eé]|chi|qual[ei]?|dove|obbligator\p{L}*|durat\p{L}*|scaden\p{L}*|scad[eo]n?o?|cost[oia]|prezz[oi]|signific\p{L}*|valid\p{L}*|differenz[ae]|requisit[oi]|normativ[ae]|legge|legal[ei]|serve|è|ha|sono|si può|when|how|what|why|which|who|where|cost|is|are|does|valid)(?!\p{L})/iu;
+const THEREFORE = /[,.;:] ?(?:me l[ao] (?:scriv|prepar|fa|cre|gener)\p{L}*|(?:scriv|prepar|cre|gener)i(?:me)?l[ao]|falla|fallo|fammel[ao]|(?:scriv|prepar)i (?:la lettera|il testo)|(?:please )?write (?:it|the letter|one)(?: for me)?)(?: tu| per me)?\W*$/iu;
+const DOUBTFUL = /^\W*(?:posso|si può|potrei) (?:avere|chiedere|fare|firmare|usare|mandare|inviare)(?!\p{L})|^\W*(?:dev[oi]|vo(?:glio|rrei)|posso|si può|mi serve|ho)(?!\p{L})(?![^]*(?:chied|dire|dico|spieg|scriv)\p{L}*[^]*(?:quant|quando|come|cosa|dove))[^]*(?:,| entro| e) ?(?:entro )?(?:quant[oaie]|quando|come (?:si|faccio|posso)|cosa (?:dev|serv|mi)|dove|mi conviene|è (?:obbligatori|legale|possibile))/iu;
+const CLICKED = /(?:^|[^\p{L}])(?:interattiv\p{L}*|interactive|animat[oaie]|animated|(?:modul[oi]|form) (?:\p{L}+ )?(?:di contatto|contact\p{L}*|web|online|html))(?!\p{L})/iu;
+const ALONE = /^\W*(?:(?:e|ora|adesso|ok|ciao|per favore|now|and|then|please)[\s,]+)*(?:un[oa]? |un['’]|la |il |l['’]|an? |the )?(?:fattura(?! elettronica)|curriculum(?: vitae)?|cv|preventivo|volantino|lettera (?:di |per |d['’])?(?:dimissioni|presentazione|motivazion\p{L}*|raccomandazione|referenz\p{L}*|disdett\p{L}*|disdire|recesso|reclamo|sollecito)|disdetta|autocertificazione|delega|scrittura privata|contratto (?:di )?(?:affitto|locazione|comodato)|verbale (?:di |della )?(?:riunione|assemblea)|ricevuta (?:per|di) (?:prestazion|pagament|affitt)\p{L}*|modulo (?:di |d['’])iscrizione|regole della casa|(?:cover|resignation) letter|resignation|invoice|resume)(?: [\p{L}\d'’€]+){0,6}[\s.!]*$/iu;
+const VERBLAST = /(?:^|[^\p{L}])(?:(?:kannst|könntest|würdest) du|(?:können|könnten|würden) sie) (?:\p{L}+ ){0,3}\0(?: [\p{L}\d]+){0,8}? (?:schreiben|erstellen|machen|aufsetzen|verfassen|entwerfen|vorbereiten)(?!\p{L})|^\W*(?:scusa(?:mi)?|senti|ciao|salve)[ ,!]+(?:mi|ci) (?:prepar|scriv|f|cre|gener)\p{L}* (?:\p{L}+ |\p{L}+['’])?\0|(?:^|[.,;:!?\n])\s*(?:facciamo|prepariamo|scriviamo|creiamo|rifa(?:i|mmi|ccio|cciamo)|riscriv(?:i|imi)) (?:\p{L}+ |\p{L}+['’]){0,2}\0/iu;
+const bespoken = (s, text) => BESPOKE.test(s) || VERBLAST.test(s) || ALONE.test(text) && !UNSURE.test(text) || (THEREFORE.test(text) || text.length < 160 && CURT.test(s)) && !UNSURE.test(s);
 const formal = text => { // "un consiglio per il curriculum" and "un programma che fa le fatture" are none, "mi fai una fattura?" is one
   const asks = !BEGS.test(text) && (/\?\s*$/.test(text) || /\?\s*$/.test(text.split('\n')[0]));
-  const hit = ORDER.test(text) && !HOW.test(text) && !asks && !inquires(text) && sampled('paper', text), beside = text.search(ABOUTIT);
-  return !!hit && FORMAL.test(hit[0]) && (beside < 0 || beside >= text.search(hit[1]));
+  const hit = !HOW.test(text) && !asks && !CLICKED.test(text) && !DOUBTFUL.test(text) && sampled('paper', text), beside = text.search(ABOUTIT);
+  return !!hit && FORMAL.test(hit[0]) && (beside < 0 || beside >= text.search(hit[1])) && bespoken(text.replace(new RegExp(hit[1].source, 'giu'), m => /^\W*(?:cancel|terminat|resign |request|ask|authori[sz]e|k[uü]ndigen|darme|anular|pedir)|(?:[aei]re|r[ms]i|mi dimetto|autorizzo)$/iu.test(m) ? m : / avviso$/i.test(m) ? m.replace(/avviso$/i, '\0') : ' \0'), text);
 };
 const LEAF = `The user can save your answer as a Word document or a PDF with one click. So write the document itself, complete, in Markdown. Before it at most one short sentence, and after it at most one on what has to be filled in.`;
 // A mail, an essay, a story: a text to read, to copy or to keep, which needs no programs. bare: it has no gaps, since nothing in it has to be true.
@@ -11537,10 +11572,10 @@ const runblock = text => { // the first program of a text, as RegExp.exec gives 
 };
 // Now and then a model only shows the program that is to find the answer, and then makes up what it prints. So the first one of an answer runs as
 // well, unless the chat is about programs. -> the text in which it is one of those that run, or nothing
-const TECHNICAL = /(?:^|[^\p{L}])(?:codic[ei]|cod(?:e|ing)|script\p{L}*|programm\p{L}*|programs?|python|javascript|typescript|java|sql|html|css|bash|shell|regex|api|librer\p{L}+|librar\p{L}+|algorit\p{L}*|funzion[ei]|functions?|debug\p{L}*|bugs?|compil\p{L}*|sintassi|syntax|loops?|arrays?|snippets?)(?!\p{L})/iu;
+const TECHNICAL = /(?:^|[^\p{L}])(?:codic[ei]|cod(?:e|ing)|script\p{L}*|programm\p{L}*|programs?|python|javascript|typescript|java|sql|html|css|bash|shell|regex|api|librer\p{L}+|librar\p{L}+|algorit\p{L}*|funzion[ei]|functions?|debug\p{L}*|bugs?|compil\p{L}*|sintassi|syntax|loops?|arrays?|snippets?|informatic\p{L}*|computer science|cicl[oi] (?:for|while|do)|ricorsi\p{L}*|recursi\p{L}*|stringh[ae]|dizionari|(?:bubble|merge|quick|insertion|selection) ?sort|csv|json)(?!\p{L})/iu;
 const borrowed = (x, up, n) => {
   const m = /^```(py(?:thon3?)?|js|javascript)[ \t]*\n/im.exec(n.text);
-  if (!m || /^```/m.test(n.text.slice(0, m.index)) || x.code || up.trial || up.site || up.make || up.leaf || chain(x, n).some(o => o !== n && o.ran) || path(x, up.id).some(o => o.role === 'user' && !o.hidden && TECHNICAL.test(o.text))) return '';
+  if (!m || /^```|`[^`\n]+`|(?:^|[^\p{L}])(?:esempi[oa]?|examples?|beispiel\p{L}*|exemples?|ejemplos?|exemplos?)(?!\p{L})/imu.test(n.text.slice(0, m.index)) || x.code || up.trial || up.site || up.make || up.leaf || chain(x, n).some(o => o !== n && o.ran) || path(x, up.id).some(o => o.role === 'user' && !o.hidden && TECHNICAL.test(o.text))) return '';
   const text = `${n.text.slice(0, m.index)}\`\`\`run${/^p/i.test(m[1]) ? ' python' : ''}\n${n.text.slice(m.index + m[0].length)}`, code = runblock(text)?.[1];
   return code && /\b(?:print|console\.log)\s*\(/.test(code) && !ASKING.test(code) ? text : '';
 };
@@ -12179,7 +12214,7 @@ const report = (r, o = {}) => !r.theirs ? reported(r, o) : [o.last ? 'No more pr
   `The user does not see this message. ${o.lang ? `Write in ${o.lang}, the language of the question` : 'Use the language of the question'}, say what matters, and do not repeat what you have written already.`].join('\n\n');
 const fruitless = r => !r.error && !r.output && !r.files.length && !r.charts.length && !r.tables.length;
 // A search that has found nothing prints inf, None or [].
-const HOLLOW = /^(?:[^\n:=]*[:=]\s*)?(?:[-+]?(?:None|null|undefined|NaN|inf(?:inity)?|\[\s*\]|\{\s*\}|\(\s*\)|set\(\))(?!\p{L})|(?:nessun[ao]?|no) (?:soluzion|combinazion|risultat|solution|combination|result)\p{L}*)[^\n\d]*$/iu;
+const HOLLOW = /^(?:[^\n:=]*[:=]\s*)?(?:[(\[]?[-+]?(?:None|null|undefined|NaN|inf(?:inity)?|\[\s*\]|\{\s*\}|\(\s*\)|set\(\))(?!\p{L})|(?:\p{L}+ ){0,2}(?:nessun[ao]?|no[nt]?|keine?|nicht|aucune?|pas|ning[uú]na?|sin|nenhuma?|não|sem)(?: \p{L}+){0,3} (?:solu|[ck]ombina|risultat|result|ergebnis|résultat|lösung|trovat|found|gefunden|trouvé|encontr)\p{L}*|(?:nessun[ao]?|no|keine?|aucune?|ning[uú]na?|nenhuma?)(?: \p{L}+)? (?:numer|number|zahl|nombre|númer|copp|pair|paar)\p{L}*)[^\n\d]*$/iu;
 const hollow = r => !r.error && !!r.output?.trim() && !r.files.length && !r.charts.length && !r.tables.length && r.output.trim().split('\n').every(l => HOLLOW.test(l.trim()));
 // The numbers of a text, each one in every way in which it can be read: [value, one unit in its last place].
 const readings = s => {
@@ -12188,16 +12223,26 @@ const readings = s => {
   if (m && !m[1].includes(m[2])) out.push([Number(`${m[1].replace(/[.,]/g, '')}.${m[3]}`), 10 ** -m[3].length]);
   return out;
 };
-const numerals = text => [...text.matchAll(/(?:^|[^\p{L}\d.,_])(\d+(?:[ \u00a0\u202f'’]\d{3}(?!\d))*(?:[.,]\d+)*)/gu)].flatMap(([, s]) => [s, ...(/[^\d.,]/.test(s) ? s.split(/[^\d.,]/) : [])]).map(text => ({text, all: readings(text)})).filter(n => n.all.length);
-const SCALES = [1, 100, .01, 60, 1 / 60, 3600, 1 / 3600, 1000, .001, 24, 1 / 24, 1440, 1 / 1440, 1e6, 1e-6]; // 0.82 is 82 %, and 5400 seconds are 90 minutes
-const rounds = (a, b) => a.all.some(([x, u]) => b.all.some(([y]) => SCALES.some(k => { const off = Math.abs(x - y * k), size = Math.abs(y * k); return off <= 1e-9 * size || off <= (u || .5) * 1.001 && off <= .05 * size; }))); // a is b, maybe rounded
+const numerals = text => [...text.replace(/\{([.,])\}/g, '$1').replace(/\\[,;: ]/g, ' ').matchAll(/(?:^|[^\p{L}\d.,_])(\d+(?:[ \u00a0\u202f'’]\d{3}(?!\d))*(?:[.,]\d+)*)(?= ?(?:e|(?:[×x·⋅*]|\\times|\\cdot) ?10(?:\^\{?|(?=[⁺⁻⁰¹²³⁴-⁹])))([-−+⁺⁻]?[\d⁰¹²³⁴-⁹]+)|)/gu)].flatMap(([, s, e]) => [[s, e], ...(/[^\d.,]/.test(s) ? s.split(/[^\d.,]/) : []).map(s => [s])]).map(([text, e]) => ({text, all: readings(text).flatMap(([v, u]) => e ? [[v, u], [v, u || 1].map(y => y * 10 ** e.normalize('NFKC').replace('−', '-'))] : [[v, u]])})).filter(n => n.all.length);
+const SCALES = [1, 100, .01, 60, 1 / 60, 3600, 1 / 3600, 1000, .001, 24, 1 / 24, 1440, 1 / 1440, 1e6, 1e-6, 1e9, 1e-9, 12, 1 / 12, 3.6, 1 / 3.6]; // 0.82 is 82 %, and 5400 seconds are 90 minutes
+const rounds = (a, b, scales = SCALES) => a.all.some(([x, u]) => b.all.some(([y]) => scales.some(k => { const off = Math.abs(x - y * k), size = Math.abs(y * k); return off <= 1e-9 * size || off <= (u || Math.max(.5, 10 ** /0*$/.exec(x)[0].length / 2)) * 1.001 && off <= .05 * size || k === 1 && !u && y > 5 && off < 1; }))); // a is b, maybe rounded, also up, and to tens or thousands
 // Small models now and then leave aside what their program has printed, and work it out once more in their heads. That can be seen: of the numbers that only the program knows not
 // one is in the answer, but there are others that nobody knows. known: all that was said before. -> one of these, or nothing
+const ONES = /(^|[^\p{L}])(?:una?|uno|one|ein[es]?|une|uma?) (?=(?:su|in|zu|auf|sur|en|em|out of) \d)/giu, LENGTHS = /(?:\d|\s)(?:[mcd]m|[mc]?m[²³23]|[cd]l|hg|ha|ettar[oi]|hectares?|hektar)(?![\p{L}\d])/u;
+const quotients = s => s.replace(/(\d+)(?: ?\/ ?| (?:su|in|zu|auf|sur|en|em|out of) |\}\{)(\d[\d.,]*)/g, (all, a, b) => `${all} ${(a / (b.replace(/[.,]/g, '') || 1) || 0).toPrecision(3)}`); // 1 su 36 is 0.0278
+const inwords = s => quotients(s.replace(/(^|[^\d.,])(\d{1,2})\.(\d{1,2})\.(\d{4})?(?!\d)/g, '$& $2 $3 $4').replace(ONES, (_, lead) => lead + '1 ')) // 28.03.2027
+  .replace(/(\d+)\** ?([:.°'′]|\p{L}+)\.?,?(?: (?:e|and|und|et|y))? ?\**(\d{1,3})(?![.,]?\d)/gu, (all, a, unit, b) => { // 3 hours and 20 minutes are 200 minutes, 2 kg and 780 g are 2780 g
+    const k = /^(?:[:.°'′h]|or|st|min)/i.test(unit) ? 60 : /^(?:an|añ|ye|ja)/i.test(unit) ? 12 : /^(?:g|da|d[ií]|t|j)/i.test(unit) ? 24 : /^[kl]/i.test(unit) ? 1000 : 100;
+    return b < k ? `${all} ${a * k + +b}` : all;
+  });
 const disregards = (outputs, known, text, before = '') => {
   const plain = s => s.replace(/^ *(`{3,}|~{3,})[\s\S]*?(?:^ *\1.*$|$(?![\s\S]))/gm, ''), same = (a, b) => a.all.some(([v]) => b.all.some(([w]) => Math.abs(v - w) <= 1e-9 * Math.abs(v))), telling = n => n.all.some(([v, u]) => u || v > 12);
-  const old = numerals(known), printed = outputs.flatMap(numerals), own = printed.filter(p => telling(p) && !old.some(a => same(a, p)));
-  if (!own.length || numerals(plain(before + '\n' + text)).some(s => own.some(p => rounds(s, p)))) return '';
-  return numerals(plain(text)).find(s => telling(s) && !old.some(a => same(a, s)) && !printed.some(p => rounds(s, p)))?.text || '';
+  const old = numerals(known), printed = outputs.flatMap(o => numerals(quotients(o))), own = printed.filter(p => telling(p) && !old.some(a => same(a, p))), said = plain(before + '\n' + text);
+  if (!own.length || /[π√]|\\(?:pi|sqrt)(?![a-z])/.test(text)) return '';
+  const scales = [...SCALES, ...(LENGTHS.test(said) ? [10, .1, 1e4, 1e-4] : []), ...(/\d ?°|grad|degree/i.test(said) ? [180 / Math.PI] : [])], beside = (a, b) => ({all: [[Math.abs(a - b), 0]]}), value = p => p.all.at(-1)[0];
+  const more = /\d ?%/.test(said) ? own.filter(p => value(p) < 3).map(p => beside(100 * value(p), 100)) : []; // 1.15 is 15 % more
+  if (numerals(inwords(said)).some(s => own.some(p => rounds(s, p, old.some(a => same(a, s)) ? [1] : scales)) || more.some(p => rounds(s, p, [1])))) return '';
+  return numerals(plain(text)).find(s => telling(s) && !old.some(a => same(a, s)) && ![...printed, ...printed.slice(1).map((p, i) => beside(value(p), value(printed[i])))].some(p => rounds(s, p)))?.text || '';
 };
 const reported = (r, {last, same, wants, chart, papered, lost, apiece, lang, asked} = {}) => [r.error && `The program stopped with an error: ${r.error}. The language is ${r.python ? 'Python' : 'JavaScript'}.`, r.output ? `It printed:\n\n\`\`\`\n${middle(r.output, 6000)}\n\`\`\`` : fruitless(r) && 'It printed nothing, so it has a mistake. Only what you give to print(...) comes here. If it looks for something, one of its conditions lets nothing through: compare every one of them with the question.',
   hollow(r) && !last && 'So it has found nothing. Most of the time one of its conditions lets nothing through, or it ends too early: compare every one of them with the question.',
@@ -13416,6 +13461,8 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     if (e.name === 'AbortError') n.halt = true;
     else n.problem = e.code === 'context_length_exceeded' && !path(x, up.up).length ? t('outsized') : reason(e);
   }).finally(() => {
+    if (n.former && !n.ran && (n.halt || n.problem || !n.text.trim())) Object.assign(n, n.former, {anew: undefined, halt: undefined, problem: undefined}); // the second version has not come: the first one was whole
+    delete n.former;
     at.begun();
     live.delete(n);
     awake();
@@ -13449,23 +13496,23 @@ function proceed(x, up, n) { // with what the program has printed
   const apiece = own.reads && !lost ? all.filter(f => r.lost?.includes(f.name) && f.list?.length).slice(0, 3) : [];
   if (must) Object.assign(r, {files: [], charts: [], tables: []}); // the next program makes them again
   const chart = !last && !wants && plots(own.text) && !chain(x, n).some(o => o.ran?.charts.length);
-  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, same: same && !hollow(r), wants, chart, lost, apiece, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || (r.odd || fruitless(r)) && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
+  answer(x, put(x, n.id, 'user', {hidden: true, text: report(r, {last, same: same && !hollow(r), wants, chart, lost, apiece, papered: !!own.make, lang: LANGUAGES[tongue(own.text, '')], asked: own.must && !own.make && own.text.length < 500 && own.text}), ...(!last && {code: true}), ...(wants && {wants}), ...((wants || must || chart || (r.odd || fruitless(r) && !r.theirs) && !last && count < 2) && {must: count < 4}), ...(up.task && {task: up.task})}));
   if (at !== n.id) (x.at = at, talk === x && draw()); // somebody looks at another version
 }
 const RESULTS = {it: 'Il risultato', en: 'The result', de: 'Das Ergebnis', fr: 'Le résultat', es: 'El resultado', pt: 'O resultado'};
 function concluded(x, n, goes) { // an answer with a program that cannot run any more: what stands before it, and a beginning that leads to the result. goes: the model goes on from there
   const parts = n.text.slice(0, n.text.search(/^```run\b/m)).trim().split(/\n\s*\n/), last = chain(x, n).findLast(o => o.ran && !o.ran.error && o.ran.output)?.ran.output.trim().split('\n').at(-1) || '';
-  if (/[:：]$/.test(parts.at(-1))) parts.pop(); // "I correct it:"
+  while (/[:：]$/.test(parts.at(-1)) || Object.values(RESULTS).includes(parts.at(-1))) parts.pop(); // "I correct it:", or the beginning that it got the last time
   return [...parts, goes ? RESULTS[tongue(asker(x, n).text, '')] || last : parts.some(p => p) ? '' : last].filter(p => p).join('\n\n');
 }
 const ignores = (x, up, n) => { // what its programs have printed, see disregards(). Files and the internet may know other numbers
   const all = chain(x, n), ran = all.filter(o => o.ran).map(o => o.ran), old = path(x, all[0].up);
-  if (!up.hidden || !ran.length || ran.some(r => r.theirs || r.files.length || r.charts.length || r.tables.length) || books(x, n.id).length || old.some(o => o.found)) return '';
+  if (!up.hidden || !ran.length || ran.some(r => r.theirs || r.files.length || r.charts.length || r.tables.length) || books(x, n.id).length || old.some(o => o.found) || all.some(o => /^ *(?:`{3,}|~{3,})/m.test(unrun(o.text)))) return '';
   return disregards(ran.filter(r => !r.error).map(r => r.output || ''), old.map(o => o.text).join('\n'), n.text, all.slice(0, -1).map(o => o.text).join('\n'));
 };
 function rewrite(x, up, n, odd) { // the same answer once more, and the model hears why
   up.text += `\n\nYour first answer has been thrown away. It says ${odd}, which no program has printed, and nothing of what stands above. Take the numbers from there.${up.code ? ' If something is missing there, another complete ```run block can calculate it.' : ''}`;
-  Object.assign(n, {text: '', anew: true, use: undefined});
+  Object.assign(n, {former: {text: n.text, use: n.use}, text: '', anew: true, use: undefined});
   answer(x, up, true, n);
 }
 function preserve(x, n, me) { // the program may be closed at any moment: then the chat has what was written so far, and "Go on"
@@ -13507,10 +13554,10 @@ function correct(x, up, n) { // the page has been tried, and something is wrong 
   answer(x, put(x, n.id, 'user', {hidden: true, text: complaint(n.tried, LANGUAGES[tongue(asker(x, n).text, '')]), ...(up.trial !== 'program' && {site: true}), trial: up.trial || 'tool'}));
   if (at !== n.id) (x.at = at, talk === x && draw());
 }
-const circled = (x, n) => !!n.cut && !!n.use?.round && chain(x, n).filter(o => o.unwound).length < 2; // it went round, and may try another way
+const circled = (x, n) => !!n.cut && !!n.use?.round && !/(?:\d{2,}|dieci|venti|trenta|cinquanta|cento|mille|ten|twenty|fifty|(?:a )?hundred|(?:a )?thousand) (?:volte|times|mal|fois|veces|vezes)(?!\p{L})|(?:^|[^\p{L}])(?:ripet\p{L}*|repeat\p{L}*)(?!\p{L})/iu.test(asker(x, n)?.text || '') && chain(x, n).filter(o => o.unwound).length < 2; // it went round, and may try another way
 function unroll(x, up, n) { // returns whether it does. A page or a program that is not finished cannot go on below itself
   const text = unwound(n.text), own = asker(x, n), at = x.at, code = !!(up.code || own.code);
-  if ((text.match(/^ *(?:`{3,}|~{3,})/gm) || []).length % 2 || own.site || !text.trim()) return false;
+  if ((text.match(/^ *(?:`{3,}|~{3,})/gm) || []).length % 2 || own.site || own.make || !text.trim()) return false;
   Object.assign(n, {text, cut: undefined, unwound: true});
   answer(x, put(x, n.id, 'user', {hidden: true, text: diverted(LANGUAGES[tongue(own.text, '')], code), ...(code && {code}), ...(up.task && {task: up.task})}));
   if (at !== n.id) (x.at = at, talk === x && draw());
@@ -13894,8 +13941,8 @@ function message(x, n) {
         h('summary', {}, icon('code'), h('span', {class: 'grow'}, t('mended'))), h('div', {class: 'print'}, h('p', {class: 'problem'}, flaw(n.tried))), h('div', {class: 'body'}, h('pre', {}, h('code')))));
     } else {
       // A paper shows what its file holds. What the model says to the user before and after it stands above and below the sheet.
-      const pure = form && (me ? grows : !goes && !n.problem) && PAPERS.test(form) && !/^```run\b/m.test(text) ? manuscript(text) : text, from = text.indexOf(pure.slice(0, 80)), to = text.lastIndexOf(pure.slice(-80)) + pure.slice(-80).length;
-      const ends = pure === text || from < 0 || to < from ? ['', ''] : [text.slice(0, from), me ? '' : text.slice(to)].map(s => s.trim());
+      const pure = form && (me ? grows : !goes) && PAPERS.test(form) && !/^```run\b/m.test(text) ? manuscript(text) : text, from = text.indexOf(pure.slice(0, 80)), to = text.lastIndexOf(pure.slice(-80)) + pure.slice(-80).length;
+      const rim = rimmed(me ? n.text.slice(0, size) : n.text, form), apart = pure === text || from < 0 || to < from ? ['', ''] : [text.slice(0, from), me ? '' : text.slice(to)], ends = [`${rim[0]}\n\n${apart[0]}`, `${apart[1]}\n\n${me ? '' : rim[1]}`].map(s => s.trim());
       render(body, me ? text.slice(Math.max(0, from)) : pure, !!me);
       if (ends.join('\0') !== outer) {
         outer = ends.join('\0');
@@ -13942,7 +13989,7 @@ function message(x, n) {
       if (n.tried && !n.tried.part && !faulty(n)) facts.push(t(n.tried.program ? 'triedcode' : 'triedwell'));
       if (n.respelt) facts.push(t('respelt', number(n.respelt.length)));
       if (n.anew) facts.push(t('reworked'));
-      if (form && !goes && !n.problem && n.text) paged(manuscript(wording(x, n)), 1);
+      if (form && !goes && n.text && !(PAPERS.test(form) && n.text.length < 600 && /\?[*_]*\s*$/.test(n.text) && !gapped(n.text) && !/\n\s*\n|^(?:#|\s*[-*|])/m.test(n.text.trim()))) paged(manuscript(wording(x, n)), 1);
       if (sheet && greeting) sheet.before(greeting);
       if (sheet && farewell) sheet.after(farewell);
       fields();

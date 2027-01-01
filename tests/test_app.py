@@ -1165,13 +1165,16 @@ return JSON.stringify(out);""", python=True)
     def test_an_answer_that_goes_round(self):
         """What it repeats is taken out, and the model takes another way by itself, with a program if it likes. After two of them nothing more happens."""
         turn = 'So A is a knight.\n\nThen B lies.\n\nIf B lies, C is a knight.\n\nBut C says that A lies.\n\n'
-        round_ = lambda text: LINES.replace("join('') + 'data: [DONE]", "join('') + (said[asked.length - 1].includes('Then B lies.') ? `data: ${JSON.stringify({choices: [{delta: {}, finish_reason: 'length'}], usage: {prompt_tokens: 100, completion_tokens: 800, total_tokens: 900}, zerodram: {round: true}})}\\n\\n` : '') + 'data: [DONE]") % (json.dumps(text), '[]', json.dumps('Who of the three is a knight?'))
+        round_ = lambda text: LINES.replace("join('') + 'data: {", "join('') + (said[asked.length - 1].includes('Then B lies.') ? `data: ${JSON.stringify({choices: [{delta: {}, finish_reason: 'length'}], usage: {prompt_tokens: 100, completion_tokens: 800, total_tokens: 900}, zerodram: {round: true}})}\\n\\n` : '') + 'data: {") % (json.dumps(text), '[]', json.dumps('Who of the three is a knight?'))
         got = self.script(round_(['We try.\n\n' + turn * 5, 'A is the knight.']))
         self.assertEqual([p[:2] for p in got['path']][1::2], [['assistant', 'We try.\n\n' + turn.rstrip()], ['assistant', 'A is the knight.']])
         self.assertIn('Do not take the same way once more', got['asked'][1])
         self.assertIn('```run block that tries all possibilities', got['asked'][1])
         got = self.script(round_(['One.\n\n' + turn * 5, 'Two.\n\n' + turn * 5, 'Three.\n\n' + turn * 5]))
         self.assertEqual([p[1].count('Then B lies.') for p in got['path']][1::2], [1, 1, 5])  # the third stays, with a note
+        for question in 'Make a rental contract for my flat', 'Write 100 times: So A is a knight.':  # a paper is one sheet, and who wants the same a hundred times gets it
+            got = self.script(round_(['One.\n\n' + turn * 5, 'In short, nothing.']).replace('Who of the three is a knight?', question))
+            self.assertEqual([p[1].count('Then B lies.') for p in got['path']][1::2], [5])
 
     def test_program_that_goes_on(self):
         """A program can use the names of the earlier ones for the same question, which run again before it, silently. And who wants a chart gets one."""
@@ -1229,6 +1232,8 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(([n[1] for n in got['path'] if n[0] == 'assistant'][-1], len(got['asked'])), ('They are 60 g.', 3))
         got = self.script(LINES % (json.dumps([said[0], 'They are about 63 g, for 3.5 times 18 are 63.']), '[]', question))
         self.assertEqual(len(got['asked']), 2)
+        got = self.script(LINES % (json.dumps(said[:2]), '[]', question))  # the engine fails while it is written once more: the first version was whole
+        self.assertEqual(([n[1] for n in got['path'] if n[0] == 'assistant'][-1], len(got['asked'])), (said[1], 3))
 
     def test_a_program_that_is_only_shown(self):
         """If it is to find the answer, it runs, and what the model has made up is never there. In a chat about programs it is an example."""
@@ -1367,6 +1372,10 @@ late.text = text;
 draw();
 shown.get(late).update();
 out.push([see(late), [...shown.get(late).box.querySelectorAll('figcaption .take')].map(b => b.textContent)]);
+// a question of the model is no paper, an error in the middle leaves the sheet, and the words around a block of Markdown are seen
+const give_ = (text, more) => { const up = put(talk, talk.at, 'user', question(talk, talk.at, 'Make an invoice for three hours at 50 euros', [])), n = put(talk, up.id, 'assistant', {text, ...more}); draw(); return n; };
+const asks = give_('Of course! What is your name, and who is the customer?'), broken = give_('Here is the contract.\n\n# Contract\n\nBetween [owner] and [tenant', {problem: 'No memory.'}), framed = give_('I have taken mean prices.\n\n```markdown\n# Quotation\n\nThree doors.\n```\n\nCheck the tax.');
+out.push([!!shown.get(asks).box.querySelector('figure.paged'), shown.get(asks).box.querySelector('.text').innerText.trim(), see(broken).slice(0, 2), shown.get(broken).box.querySelectorAll('figcaption .take').length, see(framed).slice(0, 4)]);
 copy = (s, button, more) => out.push([s, more]);
 shown.get(late).box.querySelector('[title="' + t('copy') + '"]').click();
 return JSON.stringify(out);""")
@@ -1374,7 +1383,8 @@ return JSON.stringify(out);""")
         self.assertEqual(got[1][1:3] + got[1][4:] + [got[2]], ['Note.pdf', ['Note', 'Back soon.'], '# Note\n\nBack soon.', 3])
         self.assertEqual(got[3], ['pdf', ['docx'], 'Fill in the fields in square brackets.', ['Invoice no. [number]', 'Three hours for [name].']])
         self.assertEqual(got[4], [got[0], ['Save', 'Word']])
-        self.assertEqual([got[5][0], 'Fill in' in got[5][1], 'adapt' in got[5][1]], ['Invoice no. [number]\n\nThree hours for [name].', False, False])
+        self.assertEqual(got[5], [False, 'Of course! What is your name, and who is the customer?', ['Here is the contract.', 'Contract.pdf'], 2, ['I have taken mean prices.', 'Quotation.pdf', ['Quotation', 'Three doors.'], 'Check the tax.']])
+        self.assertEqual([got[6][0], 'Fill in' in got[6][1], 'adapt' in got[6][1]], ['Invoice no. [number]\n\nThree hours for [name].', False, False])
 
     def test_a_heading_stays_with_its_text(self):
         """On paper a heading and the beginning of what follows are one piece: of a list the first point, and the list goes on counting. Nothing gets lost."""

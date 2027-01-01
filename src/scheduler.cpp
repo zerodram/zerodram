@@ -450,6 +450,11 @@ bool Scheduler::less() {
         if (full == seat.end()) return false;
         last = full->get();
     }
+    // A trial that has no room while nobody goes on will never have any, and the thoughts beside it would wait for it for ever.
+    if (last->brief && std::none_of(seat.begin(), seat.end(), [&](auto& s) { return s.get() != last && !s->waits && s->answer->left(); })) {
+        finish(*last, Answer::FAILED, zd_error());
+        return true;
+    }
     if (zd_truncate(last->session, 0)) return false;
     last->fed = 0;
     return last->waits = true;
