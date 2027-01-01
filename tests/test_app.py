@@ -1172,9 +1172,9 @@ return JSON.stringify(out);""", python=True)
         self.assertIn('```run block that tries all possibilities', got['asked'][1])
         got = self.script(round_(['One.\n\n' + turn * 5, 'Two.\n\n' + turn * 5, 'Three.\n\n' + turn * 5]))
         self.assertEqual([p[1].count('Then B lies.') for p in got['path']][1::2], [1, 1, 5])  # the third stays, with a note
-        for question in 'Make a rental contract for my flat', 'Write 100 times: So A is a knight.':  # a paper is one sheet, and who wants the same a hundred times gets it
-            got = self.script(round_(['One.\n\n' + turn * 5, 'In short, nothing.']).replace('Who of the three is a knight?', question))
-            self.assertEqual([p[1].count('Then B lies.') for p in got['path']][1::2], [5])
+        for question, times in ('Make a rental contract for my flat', 1), ('Write 100 times: So A is a knight.', 5):  # a paper stays one sheet, and who wants the same a hundred times gets it
+            got = self.script(round_(['One.\n\n' + turn * 5]).replace('Who of the three is a knight?', question))
+            self.assertEqual(([p[1].count('Then B lies.') for p in got['path']][1::2], len(got['asked'])), ([times], 1))
 
     def test_program_that_goes_on(self):
         """A program can use the names of the earlier ones for the same question, which run again before it, silently. And who wants a chart gets one."""
@@ -1234,6 +1234,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(len(got['asked']), 2)
         got = self.script(LINES % (json.dumps(said[:2]), '[]', question))  # the engine fails while it is written once more: the first version was whole
         self.assertEqual(([n[1] for n in got['path'] if n[0] == 'assistant'][-1], len(got['asked'])), (said[1], 3))
+        self.assertNotIn('thrown away', got['path'][-2][1])
 
     def test_a_program_that_is_only_shown(self):
         """If it is to find the answer, it runs, and what the model has made up is never there. In a chat about programs it is an example."""

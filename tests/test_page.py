@@ -31,6 +31,25 @@ const document = {createElement: t => new Node(t), createElementNS: (_, t) => ne
 const show = x => x.tag === 'svg' ? 'svg' : x instanceof Node ? x.tag + Object.entries(x.own).filter(([k]) => !/^(rel|target|type|title|aria-.*|stretchy|form|largeop|movablelimits)$/.test(k)).map(([k, v]) =>
   `.${k}=${v}`).join('') + '(' + x.children.map(show).join('') + ')' : String(x);
 '''
+# Every rule of the page with texts that could make it run for ever: first what collects those that are put together while the page starts.
+RULES = r'''const Rule_ = RegExp, made_ = [];
+globalThis.RegExp = new Proxy(Rule_, {construct(_, a) { const rule = new Rule_(...a); made_.push([rule.source, rule.flags, 0]); return rule; }});
+''', r'''
+const slow = [], signs = ['1', '1 ', '1,1', 'a', 'a ', 'ab ', ' ', '\n', '\n- ', '.', ', ', '-', '- ', '| ', '*', '[', '(', '/', '# a\n'];
+rules: for (const [body, flags, line] of [...JSON.parse(require('fs').readFileSync(0)), ...made_]) {
+  let rule;
+  try { rule = new Rule_(body, flags.replace(/[gy]/g, '')); } catch { continue; } // two divisions in one line
+  const plain = body.replace(/\\[pP]\{[^}]*\}|\\\w|\(\?[:=!<]+/g, ' '), own = new Set([...plain.matchAll(/[\p{L}\d'’]{1,16}/gu)].map(m => m[0]));
+  for (const [, a, b] of body.matchAll(/(\p{L}+)\[(\p{L}+)\]/gu)) for (const c of b) own.add(a + c);
+  for (const [, a] of body.matchAll(/(\p{L}{2,})\?/gu)) own.add(a.slice(0, -1));
+  const words = [...own], texts = new Set([...signs, ...words.flatMap(w => [w, w + ' '])]);
+  for (const front of ['', ...words.slice(0, /^(?:\(\?:)?\^/.test(body) ? 6 : 1).map(w => w + ' ')]) for (const text of texts) for (let k = 14, ms = 0; k <= 26; k += ms > 4 ? 1 : 6) {
+    const one = front + text.repeat(k) + ' x?', time = () => { const t = performance.now(); rule.test(one); return performance.now() - t; };
+    if ((ms = time()) > 250 && time() > 250) { slow.push([line, front + text, k, Math.round(ms), body.slice(0, 200)]); continue rules; }
+  }
+}
+console.log(JSON.stringify(slow));
+'''
 END = r'''
 const answers = JSON.parse(require('fs').readFileSync(0)).map(s => blocks(s.split('\n')).map(x => show(x[1]())).join(''));
 console.log(JSON.stringify({answers, words: Object.fromEntries(Object.entries(WORDS).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([k, x]) =>
@@ -515,6 +534,22 @@ class Page(unittest.TestCase):
         return json.loads(r.stdout)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_no_rule_takes_for_ever(self):
+        """A rule that can read the same words in two ways needs twice the time for every word more: in 4.1.1 a message that began with thirty digits stopped the window. So each rule
+        gets its own words, numbers and signs up to 26 times."""
+        literal = r'/((?:[^/\\\n\[*]|\\.|\[(?:[^\]\\\n]|\\.)*\])(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])*)/([dgimsuvy]*)'
+        rules = {m.groups(): n for n, line in enumerate(page().split('\n'), 1) for m in re.finditer(literal, line) if re.search(r'[+*{]', m[1])}
+        self.assertGreater(len(rules), 800)
+        script = re.search('<script>(.*)</script>', page(), re.S)[1]
+        whole = RULES[0] + AROUND + "const navigator = {language: 'en'};" + script[:script.index('// While somebody writes')] + RULES[1]
+        with tempfile.NamedTemporaryFile('w', suffix='.js', encoding='utf8') as f:
+            f.write(whole)
+            f.flush()
+            r = subprocess.run(['node', f.name], input=json.dumps([[*k, n] for k, n in rules.items()]), capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+        self.assertEqual(json.loads(r.stdout), [])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_numbers_that_no_program_has_printed(self):
         """An answer that says nothing of what was calculated, but something else. Whoever rounds, or writes another unit, says it."""
         question = 'A test finds 95% of the sick, and 4% of the healthy are positive. 0.8% are sick.'
@@ -526,15 +561,17 @@ class Page(unittest.TestCase):
         same = [('3.33333333333333', 'Ci metti 3 ore e 20 minuti.'), ('205', 'Dura 3 ore e 25 minuti.'), ('15.75', 'Arrivi alle 15:45.'), ('5.332', 'Devi correre a 5 minuti e 20 secondi al km.'), ('2.78', 'Pesa 2 kg e 780 g.'), ('1687.5', 'Spendi circa 1.700 euro.'),
                 ('8.26923076923077', 'Servono 9 pullman.'), ('2522880000', 'Sono circa 2,5 miliardi di secondi.'), ('25.0', 'Va a 90 km/h.'), ('0.0277777777777778', 'La probabilità è 1 su 36.'), ('0.0277777777777778', 'It is \\(\\frac{1}{36}\\).'), ('0.00274', 'Una su 365.'),
                 ('0.00044668', 'Sono 4,47 × 10⁻⁴ mol/L.'), ('45.596', 'Sono $45{,}6$ g.'), ('358.8\n299', 'Conviene quello annuale: risparmi 59,80 €.'), ('1.15', 'È salito del 15%.'), ('1/130', 'Circa lo 0,77%.'), ('45', 'Sono 4,5 cm.'), ('0.785398', "L'angolo è di 45 gradi."),
-                ('2027-03-28', 'Am 28.03.2027.'), ('78.5398', "L'area è 25π cm²."), ('14 settimane', 'Ci vogliono 98 giorni, cioè 14 settimane.')]
+                ('2027-03-28', 'Am 28.03.2027.'), ('78.5398', "L'area è 25π cm²."), ('14 settimane', 'Ci vogliono 98 giorni, cioè 14 settimane.'),
+                ('4554', 'Dura 1 ora, 15 minuti e 54 secondi.'), ('128', 'Mancano 18 settimane e 2 giorni.'), ('1.5', "Ci metti un'ora e mezza, quindi arrivi alle 16:30."), ('1.7526', 'È alto un metro e 75.'), ('0.0277777777777778', 'Hai una possibilità su 36.'), ('1200', 'Sono 100 euro al mese.')]
         other = [('3.33333333333333', 'Ci metti 3 ore e 33 minuti.', '33'), ('205', 'Dura 3 ore e 35 minuti.', '35'), ('2.75', 'Ci metti 2 ore e 75 minuti.', '75'), ('11592.74', 'Sono 11.500 euro.', '11.500'), ('14.2', 'Ci vogliono 20 anni.', '20'), ('0.1388888', 'La probabilità è 7/36.', '36'), ('51', 'Costano 54 euro.', '54')]
-        known = [('357.0', 'quanto è il 15% di 2380?', 'Il 15% di 2380 euro è 375 euro.', '375'), ('600', 'quanto guadagno con 25 ore a 24 euro?', '25 ore a 24 euro fanno 660 euro.', '660')]
+        known = [('357.0', 'quanto è il 15% di 2380?', 'Il 15% di 2380 euro è 375 euro.', '375'), ('600', 'quanto guadagno con 25 ore a 24 euro?', '25 ore a 24 euro fanno 660 euro.', '660'),
+                 ('4.716666666666667', 'quanto ci metto a fare 283 km a 60 km/h?', 'Per 283 km a 60 km/h ci metti 4 ore e 43 minuti.', ''), ('962.5', 'ho 1000 euro, quanto mi resta?', 'Dei tuoi 1.000 euro ti restano 926,50 euro.', '926,50')]
         cases = [[[o], '', a] for o, a in same] + [[[o], '', a] for o, a, _ in other] + [[[o], q, a] for o, q, a, _ in known]
         got = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(x => disregards(...x))));", cases, True)
         self.assertEqual([(a, g) for (_, a), g in zip(same, got) if g], [])
         self.assertEqual(got[len(same):], [w for *_, w in other + known])
-        empty = ['Keine Lösung gefunden', 'Aucune solution', 'Ninguna solución', 'Nenhuma solução', 'Nessun numero trovato', 'Non ci sono soluzioni', 'Not found', '(None, inf)', 'Errore: nessuna soluzione']
-        full = ['0', 'False', 'Non è un numero primo', 'Nessun resto', 'No', 'Trovato: 8']
+        empty = ['Keine Lösung gefunden', 'Aucune solution', 'Ninguna solución', 'Nenhuma solução', 'Nessun numero trovato', 'Non ci sono soluzioni', 'Not found', '(None, inf)', 'Errore: nessuna soluzione', "Non c'è soluzione", 'Nothing found', 'Nichts gefunden', "Il n'y a pas de solution"]
+        full = ['0', 'False', 'Non è un numero primo', 'Nessun resto', 'No', 'Trovato: 8', 'Non è una soluzione', 'Not a solution', 'x ist keine Lösung', 'Nessun errore trovato', 'No duplicates found', 'Keine Fehler gefunden']
         self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(output => hollow({output, files: [], charts: [], tables: []}))));", empty + full, True), [True] * len(empty) + [False] * len(full))
         found = ['8', 'Moves: 8', 'inf', 'Moves: inf minutes', '[]', 'Solutions: []\nNone', 'Informazioni: nessuna', 'Nessuna soluzione trovata', 'None of 12', '8\nNone', 'infine', 'x = 3\ny = None']
         self.assertEqual(self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(output => hollow({output, files: [], charts: [], tables: []}))));", found, True), [False, False, True, True, True, True, False, True, False, False, False, False])
@@ -954,9 +991,11 @@ class Page(unittest.TestCase):
         self.assertEqual(got[len(stay + go):], [f'{text}\n\n{both[0]}', first, letter, '# Torta\n\nDue uova.'])
         whole = ["# Ripetizioni di inglese\n\nLezioni per tutti i livelli.\n\nSe vuoi migliorare il tuo inglese, posso aiutarti!", '# Sartoria Rosa\n\nRiparazioni e abiti su misura.\n\nPosso accorciare pantaloni, adattare vestiti e creare tende.',
                  '# Sei invitato!\n\nSabato 12 giugno alle 16.\n\nSe vuoi portare qualcosa, fammi sapere: una torta aiuta sempre!', 'Caro Paolo,\n\nti mando il libro che cercavi. A presto, Marta\n\nSpero ti sia utile!', 'Ciao Marco,\n\nti mando il documento che mi hai chiesto.\n\nSe vuoi cambiare qualcosa, fammi sapere.',
-                 'Gentile Dott.ssa Neri,\n\nmi candido per il posto di grafico.\n\nSe serve, posso inviare altri esempi del mio lavoro.', '# Modulo\n\nCompila i campi e inserisci i dati richiesti.\n\nNome: ________', 'Ecco la primavera.\n\nIl vento canta piano.']
+                 'Gentile Dott.ssa Neri,\n\nmi candido per il posto di grafico.\n\nSe serve, posso inviare altri esempi del mio lavoro.', '# Modulo\n\nCompila i campi e inserisci i dati richiesti.\n\nNome: ________', 'Ecco la primavera.\n\nIl vento canta piano.',
+                 'Here is a quote I have always loved:\n\nImagination is free.', 'Di seguito trova il preventivo richiesto.\n\nPareti: 900 euro.', "# I moduli\n\nIl campo ha un nome.\n\nIl placeholder non sostituisce l'etichetta del campo.", '# Espressioni\n\n**Espressioni con parentesi quadre**\n\n[3 + 2] × 4',
+                 '# Domanda\n\n[Nome]\n\nDa compilare a cura della segreteria: numero di tessera [numero]']
         paper = '[Nome e cognome]\n[Indirizzo]\n\nSpett.le [azienda]\n\ncon la presente comunico le mie dimissioni dal [data].\n\nCordiali saluti\n\n[Firma]'
-        before = ['Ecco la disdetta:', 'Ecco la delega per il ritiro del pacco.', 'Ecco la lettera di dimissioni, da completare nei campi tra parentesi.', 'Compila i campi tra [parentesi quadre] con i tuoi dati.', 'Here is your cover letter.', 'Hier ist das Kündigungsschreiben:', 'Voici la lettre :', 'Aquí tienes la carta:']
+        before = ['Ecco la disdetta:', 'Ecco la delega per il ritiro del pacco.', 'Ecco la lettera di dimissioni, da completare nei campi tra parentesi.', 'Compila i campi tra [parentesi quadre] con i tuoi dati.', 'Here is your cover letter.', 'Hier ist das Kündigungsschreiben:', 'Voici la lettre :', 'Aquí tienes la carta:', 'Ecco le tue dimissioni.', 'Ecco un sollecito di pagamento.', 'Here is a short cover letter.']
         after = ['Completa i campi tra parentesi quadre con i tuoi dati.', 'Da completare: nome, indirizzo, azienda e data.', 'I campi tra parentesi quadre vanno completati prima di stampare.', 'Mancano il nome, la data e la firma.', 'Please fill in the fields in square brackets.', 'Mandami i dati mancanti e completo la lettera.',
                  'Wenn du möchtest, kann ich sie anpassen.', "Si vous voulez, je peux l'adapter.", 'Si quieres, puedo adaptarla.', 'Se quiser, posso adaptá-la.', 'Fammi sapere se vuoi un tono più formale.']
         got = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => manuscript(s).trim())));", whole + [f'{b}\n\n{paper}' for b in before] + [f'{paper}\n\n{a}' for a in after], 'files')
@@ -967,6 +1006,11 @@ class Page(unittest.TestCase):
         self.assertIn('Anna Verdi\n[Indirizzo]', filled)
         self.assertIn('dimissioni dal 1 marzo', filled)
         self.assertIn('tra [parentesi quadre]', filled)
+        # the sentence about them does not come back when all are filled in, and a question of the model is no document
+        asks = ['Certo! Per scriverlo mi servono alcuni dati: come ti chiami, che lavoro fai e quali scuole hai frequentato?', 'Volentieri. Per preparare la fattura mi servono:\n\n- il nome del cliente\n- la data', 'Sure! To write your resume I need a few details:\n\n- your name\n- your last job', 'Come si chiama il cliente?']
+        papers = ['Ho bisogno di una settimana di ferie dal 3 maggio.\n\nAnna Verdi', '# Invito\n\nSabato è la festa di Marco: ci sarai?', 'Gentile [nome],\n\npuò confermare la visita?', 'Per ricevuta di 150 euro da Marco Neri, per tre ore di lavoro.\n\nAnna Verdi']
+        got = self.run_script("const [asks, whole] = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify([asks.map(queries), manuscript(whole)]));", [asks + papers, '# Fattura n. 7\n\nTre ore per Rossi.\n\nCompleta i campi tra parentesi quadre con i tuoi dati.'], 'files')
+        self.assertEqual(got, [[True] * len(asks) + [False] * len(papers), '# Fattura n. 7\n\nTre ore per Rossi.'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_marks_of_a_document(self):
@@ -1107,9 +1151,10 @@ class Page(unittest.TestCase):
             ('', 'pdf, docx', """fammi una fattura|fammi una fattura per 3 ore di consulenza a 50 euro|scrivi una lettera di dimissioni|crea il mio curriculum|mi serve un contratto di affitto|mi serve una lettera di presentazione per un lavoro da cameriere
                 scrivi una lettera al consiglio d'istituto|crea un volantino per la festa di paese|scrivi il verbale dell'assemblea di condominio|write a cover letter|make an invoice
                 lettera di dimissioni|volantino per smarrimento gatto|disdetta contratto di affitto|curriculum|devo dare le dimissioni, scrivi la lettera|facciamo un volantino|fammi un preventivo x un sito web|Kannst du mir einen Lebenslauf schreiben?|escreva uma carta de apresentação
+                ho perso il lavoro fammi un curriculum|per la mia pizzeria crea un volantino|con questi dati fammi una fattura: Rossi, 3 ore, 150 euro|mi serve una fattura, mi aiuti?|grazie ora fammi una fattura|- fammi un curriculum|buongiorno, mi faresti un curriculum?
                 mi fai una fattura?|ciao! puoi farmi un curriculum?|scusa, mi prepari una lettera per disdire la palestra?|mi aiuti a scrivere un curriculum?|could you write me a cover letter?|Kannst du mir eine Rechnung schreiben?|écris une lettre de motivation|puedes hacerme una factura?"""), # papers with a form that everybody expects
             ('', 'program', "crea un programma che fa le fatture|make a program that creates invoices|crea un programma che manda gli inviti"), ('', 'tool', 'crea un generatore di fatture|crea un software per i preventivi|make an invoice generator'), ('', 'site', 'crea una brochure in html'),
-            ('invoice', 'pdf, docx anew', 'cambia il prezzo in 60 euro|aggiungi una riga per il sopralluogo'), ('invoice', 'docx as it is', 'mandamela in word|mettila in word|ora mettila in un file word|put it in word'), ('invoice', 'pdf as it is', 'mettila in pdf'), ('invoice', 'docx anew', 'mettila in word senza la data|mettila in word e cambia il prezzo a 70 euro'), ('invoice', '-', 'grazie|quando va pagata?'),
+            ('invoice', 'pdf, docx anew', 'cambia il prezzo in 60 euro|aggiungi una riga per il sopralluogo'), ('invoice', 'docx as it is', 'mandamela in word|mettila in word|ora mettila in un file word|put it in word'), ('invoice', 'pdf, docx as it is', 'mettila in un file'), ('invoice', 'pdf as it is', 'mettila in pdf'), ('invoice', 'docx anew', 'mettila in word senza la data|mettila in word e cambia il prezzo a 70 euro'), ('invoice', '-', 'grazie|quando va pagata?'),
             ('', 'pptx', "devo fare una presentazione sulla fotosintesi, me la fai?|I need a powerpoint about dogs|slide su Napoleone|per la scuola una presentazione sulle api|delle slide su Parigi|devo portare 10 slide su Pompei"),
             ('', 'docx', "devo consegnare una relazione su Pirandello in word, me la scrivi?|la ricerca su Garibaldi in word|mi fai una lettera di presentazione in word?"),
             ('', 'xlsx', 'le spese di casa in excel con i totali|I want an excel sheet with my expenses|i would like an excel file with my workouts|crea una tabella delle spese con le formule in excel'),
@@ -1228,7 +1273,9 @@ class Page(unittest.TestCase):
         self.assertEqual(names, ['Dimissioni volontarie', 'Lettera di dimissioni', 'Disdetta della palestra'])
         named = [('fammi una fattura', '# Fattura n. [numero] del [data]', 'Fattura'), ('fammi un cv', '# [Nome e cognome]', 'CV'), ('crea un curriculum per un cuoco', '# [Nome e cognome]', 'Curriculum per un cuoco'), ('fammi un cv', '# Anna Verdi', 'Anna Verdi'),
                  ('write me a cover letter', 'Dear [name],', 'Cover letter'), ('ora scrivimi una lettera di disdetta', 'Gentile [nome],', 'Lettera di disdetta'), ('scrivi il verbale', '# Verbale dell’assemblea del [data]', 'Verbale dell’assemblea'), ('make an invoice', '# Invoice #[number]', 'Invoice'),
-                 ('fammi un volantino per la mia pizzeria', '# Alla [Nome] si mangia bene', 'Volantino per la mia pizzeria')]
+                 ('fammi un volantino per la mia pizzeria', '# Alla [Nome] si mangia bene', 'Volantino per la mia pizzeria'),
+                 ('scrivi una lettera di reclamo', 'Oggetto: Richiesta di rimborso per il volo cancellato del 12 maggio 2026 da Roma a Milano', 'Richiesta di rimborso per il volo cancellato del 12 maggio'), ('fammi un contratto', '# Contratto di locazione ad uso abitativo tra Mario Rossi e la signora Anna Verdi', 'Contratto di locazione ad uso abitativo tra Mario Rossi'),
+                 ('Buongiorno, mi serve una fattura per tre ore di lavoro', '# [Nome]', 'Fattura per tre ore di lavoro'), ('avrei bisogno di una fattura', '# [Nome]', 'Fattura'), ('scrivi una lettera', 'Oggetto: richiesta di attività', 'richiesta di attività')]
         got = self.run_script("""document.createElement = tag => { const e = {localName: tag, nodeType: 1, childNodes: [], setAttribute() {}, append(...x) { e.childNodes.push(...x.map(y => typeof y === 'string' ? {nodeType: 3, data: y} : y)); }}; return e; };
           engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
           console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([ask, text]) => { const x = fresh(), up = put(x, 0, 'user', question(x, 0, ask, [])); return headed(text + '\\n\\nTesto.', x, put(x, up.id, 'assistant', {text: ''})); })));""", [n[:2] for n in named], True)
@@ -1238,17 +1285,17 @@ class Page(unittest.TestCase):
     def test_what_an_answer_may_be(self):
         """An example in a lesson is no program to run, lines that somebody wants a hundred times are no circle, the code of an answer is not judged by its numbers, and an answer that could run no program ends with what was printed."""
         script, cut = page(), lambda a, b: script[script.index(a):script.index(b, script.index(a))]
-        out = self.run_script(cut('const RESULTS = ', 'function rewrite(') + cut('const circled = ', 'function unroll(') + r"""engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
+        out = self.run_script(cut('const RESULTS = ', 'function rewrite(') + cut('const OFTEN = ', 'function unroll(') + r"""engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
           const F = '`'.repeat(3), make = (q, text, more) => { const x = fresh(), up = put(x, 0, 'user', question(x, 0, q, [])); return [x, up, put(x, up.id, 'assistant', {text, ...more})]; };
           const ran = output => ({output, files: [], charts: [], tables: [], error: null}), print = `\n\n${F}python\nprint(6 * 7)\n${F}\n`, program = `${F}run python\nprint(51)\n${F}`;
-          const lessons = [['spiegami il ciclo for', 'Il ciclo for ripete le istruzioni.'], ['mi spieghi la ricorsione?', 'Ecco un esempio:'], ['come si fa un if?', 'Si scrive `if` e la condizione:'], ['quanto fa 17% di 340', 'Calcolo:'], ['quante combinazioni ci sono con 5 cifre?', 'Proviamo tutte le possibilità.']].map(([q, lead]) => !!borrowed(...make(q, lead + print)));
-          const circles = ['scrivi 100 volte non devo parlare in classe', 'ripeti ciao 500 volte', 'Who of the three is a knight?', 'quante volte 7 sta in 100?'].map(q => { const [x, , n] = make(q, 'a', {cut: true, use: {round: true}}); return circled(x, n); });
+          const lessons = [['spiegami il ciclo for', 'Il ciclo for ripete le istruzioni.'], ['mi spieghi la ricorsione?', 'Ecco un esempio:'], ['come si fa un if?', 'Si scrive `if` e la condizione:'], ['erkläre mir Rekursion', 'Sie ruft sich selbst auf:'], ['differenza tra while e for', 'Ecco:'], ['quanto fa 17% di 340', 'Calcolo:'], ['ho 60 giorni per i ricorsi, quando scade?', 'Ad esempio, dal 3 marzo:'], ['quante combinazioni ci sono con 5 cifre?', 'Proviamo tutte le possibilità.']].map(([q, lead]) => !!borrowed(...make(q, lead + print)));
+          const circles = ['scrivi 100 volte non devo parlare in classe', 'ripeti ciao 500 volte', 'escribe cien veces no debo hablar', 'Who of the three is a knight?', 'quante volte 7 sta in 100?', 'lancio un dado 100 volte, qual è la probabilità di avere almeno un 6?', 'quanti numeri di 4 cifre senza ripetizioni ci sono?'].map(q => { const [x, , n] = make(q, 'a', {cut: true, use: {round: true}}); return circled(x, n); });
           const after = text => { const [x, , a] = make('quanto costano 17 biglietti da 3 euro?', program, {ran: ran('51')}), up = put(x, a.id, 'user', {hidden: true, text: '.'}), n = put(x, up.id, 'assistant', {text}); return [x, up, n]; };
-          const judged = ['Costano 54 euro.', `Costano 54 euro.${print}`].map(s => ignores(...after(s)));
+          const judged = ['Costano 54 euro.', `Costano 54 euro.${print}`, `${F}\n17 × 3 = 51\n${F}\n\nCostano 54 euro.`].map(s => ignores(...after(s)));
           const [x, , n] = after(program), ends = [];
           for (const goes of [true, true, false]) { n.text = concluded(x, n, goes); ends.push(n.text); if (goes) n.text += '\n\n' + program; }
           console.log(JSON.stringify([lessons, circles, judged, ends, rimmed(`Ecco:\n\n${F}markdown\n# Preventivo\n\nTesto\n${F}\n\nControlla i prezzi.`, 'pdf'), rimmed('# Preventivo\n\nTesto', 'pdf')]));""", None, 'writing')
-        self.assertEqual(out, [[False, False, False, True, True], [False, False, True, True], ['54', ''], ['Il risultato', 'Il risultato', '51'], ['Ecco:', 'Controlla i prezzi.'], ['', '']])
+        self.assertEqual(out, [[False] * 5 + [True] * 3, [False] * 3 + [True] * 4, ['54', '', '54'], ['Il risultato', 'Il risultato', '51'], ['Ecco:', 'Controlla i prezzi.'], ['', '']])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_names_of_sheets(self):

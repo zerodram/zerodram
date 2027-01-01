@@ -294,6 +294,7 @@ class Shelf(unittest.TestCase):
             with self.subTest(kind), tempfile.TemporaryDirectory() as cache, self.server(kind, cache, '--tied') as ask, ThreadPoolExecutor(1) as pool:
                 for i, wait in enumerate((.01, .03, .06, .1, .15, .2, .3)):
                     reads = pool.submit(ask, f'{i}. ' + self.long(kind, 1500), max_tokens=0, store='always')
+                    while not reads.done() and not any(ask.server.get('/health')['sessions'][k] for k in ('active', 'waiting')): pass  # until it has begun
                     time.sleep(wait)
                     ask.server.json(dict(all=True), '/engine/readings')
                     reads.result()
