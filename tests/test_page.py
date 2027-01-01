@@ -380,6 +380,8 @@ SOBER = r'''
 const plain = x => sober(x, x.at), one = s => { const x = fresh(); put(x, x.at, 'user', {text: s}); return x; }, more = one('hi');
 put(more, more.at, 'assistant', {text: '\u{1F600}'});
 put(more, more.at, 'user', {text: 'go on'});
+put(more, more.at, 'user', {hidden: true, text: 'It printed: \u{1F600} emoji. Write in Italian, the language of the question'}); // a note of the app is no word of theirs
+if (!latin(more, more.at)) throw new Error('a note counts');
 const all = JSON.parse(require('fs').readFileSync(0));
 console.log(JSON.stringify([...all.map(s => plain(one(s))), plain(more), ...all.map(s => { const x = one(s); return latin(x, x.at); })]));
 '''
