@@ -324,7 +324,7 @@ void Scheduler::admit() {
         Seat* s = nullptr;
         // A file has more of a long text.
         zd_session* copy = nullptr;
-        if (Shelf::Found f; shelf && (f = shelf->find(a->tokens, limits.alone ? nullptr : &a->name)).tokens >= int(same) + f.least) {
+        if (Shelf::Found f; shelf && (f = shelf->find(a->tokens, limits.alone ? nullptr : &a->name, int(same))).tokens >= int(same) + f.least) {
             const auto fetch = [&] {
                 copy = zd_session_open(m, limits.context);
                 const auto r = copy ? shelf->fetch(*copy, f) : Shelf::GONE;
@@ -344,8 +344,10 @@ void Scheduler::admit() {
             }
         }
         if (a->tokens.size() - same <= size_t(LONG)) Power::hurry(5); // a few words: somebody is writing, and will wait for the answer soon
-        const size_t saved = copy ? same : best ? std::min(best->saved, same) : 0;
-        const bool owes = best && best->owes;
+        // What was kept for the conversation that this one goes on from may have been deleted with it.
+        const size_t kept = best ? std::min(best->saved, same) : 0, left = shelf && kept ? size_t(shelf->find(a->tokens, limits.alone ? nullptr : &a->name).tokens) : 0;
+        const size_t saved = copy ? same : std::min(kept, left);
+        const bool owes = best && (best->owes || saved < kept);
         // Go on in the same session if little of it would be lost. Otherwise copy the common beginning: both share its
         // memory.
         if (best && !best->answer && (best->fed - same <= 64 || (!room && old == best)))
@@ -428,7 +430,12 @@ bool Scheduler::less() {
             active++;
             if (!last || s->answer->start > last->answer->start) last = s.get();
         }
-    if (active < 2 || zd_truncate(last->session, 0)) return false;
+    if (active < 2) { // one that waits can hold the memory, too: what it has from a file or from another conversation
+        const auto full = std::find_if(seat.begin(), seat.end(), [](auto& s) { return s->waits && s->fed; });
+        if (full == seat.end()) return false;
+        last = full->get();
+    }
+    if (zd_truncate(last->session, 0)) return false;
     last->fed = 0;
     return last->waits = true;
 }
@@ -1324,8 +1331,8 @@ void Scheduler::finish(Seat& s, Answer::State state, const char* error) {
         return;
     }
     s.owes |= read - a->numbers.reused >= Shelf::LEAST;
-    if (!a->o.keep || !s.owes || int(s.fed) < a->numbers.prompt || read - int(s.saved) < Shelf::LEAST) return;
-    if (!shelf->keep(*s.session, s.tokens, read, int(s.saved), &a->name)) return;
+    if (!a->o.keep || !s.owes || state == Answer::CANCELLED || int(s.fed) < a->numbers.prompt || read - int(s.saved) < Shelf::LEAST) return; // stopped: perhaps its chat is being deleted. The next answer keeps it
+    if (!shelf->keep(*s.session, s.tokens, read, int(s.saved), &a->name, a->start)) return;
     s.saved = size_t(read);
     s.owes = false;
 }

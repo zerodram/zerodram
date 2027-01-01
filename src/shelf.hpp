@@ -28,13 +28,13 @@ public:
     };
 
     // who: only texts from there and those that belong to nobody, or null.
-    Found find(const std::vector<int64_t>& token, const std::string* who);
+    Found find(const std::vector<int64_t>& token, const std::string* who, int same = 0);
     // A new conversation continues from there. Otherwise it cannot be used: the file is gone or damaged, or there is no memory.
     enum Result { DONE, GONE, NO_MEMORY };
     Result fetch(zd_session&, const Found&);
     // Keeps what a conversation knows after its first `count` tokens, or a few less. before: so many were kept the last time. who: the
     // name of the conversation, null: it belongs to none, and may be short. False: these are not enough more for so much writing.
-    bool keep(zd_session&, const std::vector<int64_t>& token, int count, int before, const std::string* who);
+    bool keep(zd_session&, const std::vector<int64_t>& token, int count, int before, const std::string* who, double start = 0); // start: of the answer, see now()
 
     // For all models: removes the texts that came from there, or all of them, and tells how many bytes there are.
     static void forget(const std::string& folder, const std::string* who);
