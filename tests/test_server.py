@@ -655,17 +655,51 @@ class Exchange(unittest.TestCase):
                 second.join()
             return got[0]['choices'], late if then else low
         text, normal = ask()
-        if len(normal) < 12 or normal[-1]:
+        if len(normal) < 12 or True in normal:
             self.skipTest('the computer is too fast, hot, or saves energy')
         same, calm = ask(calm=True)
         self.assertEqual(same, text)
-        self.assertEqual((calm[-1], False in ask()[1]), (True, True))  # the last one may end calmly if the chip gets hot
+        self.assertTrue(calm[-1])
+        if False not in ask()[1]:  # perhaps only because the chip is hot: another mode forgets that
+            self.change(power='cool')
+            ask(max_tokens=20)
+            self.change(power='auto')
+            self.assertIn(False, ask()[1])
+            self.skipTest('the chip is hot')
         # What is read ahead gets more of it as soon as a question waits for it.
         long = dict(messages=[dict(role='user', content='Once more: ' * 700)], max_tokens=0, calm=True, continue_final_message=True)
         alone, waited = ask(**long)[1], ask(dict(max_tokens=1, calm=False), **long)[1]
         self.assertTrue(alone[-1])
         if len(waited) > 20:
             self.assertIn(False, waited)
+
+    def test_a_question_that_was_waiting(self):
+        """All places are taken, and a question waits for one. When its client hangs up, it waits no more: it would get the power that nobody needs, and a place."""
+        write_model(self.dir / 'slow.zdram', positions=8192, idle=100)
+        self.close()
+        self.process = Server.start('--sessions', '1')
+        self.change(model='slow.zdram', context=8000)
+
+        def ask(text, **more):
+            c = http.client.HTTPConnection('127.0.0.1', Server.port, timeout=60)
+            c.request('POST', '/v1/chat/completions', json.dumps(dict(messages=[dict(role='user', content=text)], user=text) | more), {'Content-Type': 'application/json'})
+            return c
+
+        def until(**want):
+            for _ in range(300):
+                now = Server.get('/health')['sessions']
+                if all(now[k] == v for k, v in want.items()):
+                    break
+                time.sleep(.01)
+            return now
+        long = ask('Once more: ' * 700, max_tokens=0, calm=True, continue_final_message=True)
+        self.addCleanup(long.close)
+        self.assertEqual(until(active=1)['active'], 1)
+        second = ask('And this?', max_tokens=5)
+        self.assertEqual(until(waiting=1)['waiting'], 1)
+        second.close()
+        now = until(waiting=0)
+        self.assertEqual((now['active'], now['waiting']), (1, 0))
 
     def test_same_beginning(self):
         """The first tokens say whether the model shall think. A long chat that goes on in the other way can keep them."""

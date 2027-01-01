@@ -206,6 +206,21 @@ WRITTEN = r'''
   out.fits = [covers(all, {text: all}), covers(all, {text: JSON.stringify([{role: 'user', content: words[0]}])}), covers(all, {text: JSON.stringify([{role: 'user', content: 'Else'}])})];
   out.needed = [['What', []], ['Else', []], [undefined, []], ['What', [1]]].map(([draft, parts]) => needed(box.value, {draft, parts}, {parts: []}));
   clearTimeout(foresee.wait);
+  // The next message in the same chat.
+  out.asked = asked.slice();
+  const up = put(talk, talk.at, 'user', question(talk, talk.at, 'write a letter to my landlord', [], []));
+  talk.at = put(talk, up.id, 'assistant', {text: 'Dear Mr Hill,\n\nthe heating is broken.'}).id;
+  box.value = '';
+  asked.length = 0;
+  foresee();
+  await pause(3000);
+  out.early = asked.splice(0).map(([m]) => m.at(-1));
+  await type('make it ');
+  await pause(400);
+  out.later = asked.map(([m]) => m.at(-1));
+  out.lead = led(question(talk, talk.at, 'make it', [], []));
+  out.general = led(question(talk, talk.at, '', [], []));
+  clearTimeout(foresee.wait);
   console.log(JSON.stringify(out));
 })();
 '''
@@ -2104,6 +2119,10 @@ console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: ty
         self.assertEqual([open for *_, open, _ in asked].count(False), 2, asked)
         self.assertEqual(len({(t, a[2]) for t, a in zip(texts, asked)}), len(asked))
         self.assertEqual((out['fits'], out['needed']), ([True, True, False], [True, False, True, False]))
+        # In a chat that goes on: the answer, and what most questions are told, so that "why?" has its answer at once. After a letter a change is told something else.
+        self.assertEqual(out['early'], ['', out['general']])
+        self.assertNotEqual(out['lead'], out['general'])
+        self.assertTrue(out['later'] and all(m.startswith(out['lead']) for m in out['later']), out['later'])
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_what_is_told_while_it_is_written(self):

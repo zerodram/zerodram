@@ -877,12 +877,12 @@ private:
 
     // The first tokens of a prompt can say whether the model shall think. If that changes in the middle of a long chat, all of it would
     // have to be read again. With "reread": false it keeps the first tokens that it was read with.
-    static std::vector<int64_t> settled(Host& host, const Json& j, std::vector<int64_t> prompt) {
+    static std::vector<int64_t> settled(Host& host, const Json& j, std::vector<int64_t> prompt, bool calm) { // calm: nobody waits for it
         const Json *reread = j.get("reread"), *user = j.get("user");
         if (!reread || reread->type != Json::BOOL || reread->yes || prompt.size() < REREAD) return prompt;
         std::vector<int64_t> other = host.model->text.begun(prompt, thinks(j));
         const std::string who = user && user->type == Json::TEXT ? user->text : "";
-        if (other.empty() || host.scheduler->known(other, who) < host.scheduler->known(prompt, who) + int(REREAD)) return prompt;
+        if (other.empty() || host.scheduler->known(other, who, calm) < host.scheduler->known(prompt, who, calm) + int(REREAD)) return prompt;
         return other;
     }
 
@@ -892,7 +892,7 @@ private:
         std::string o = "{";
         if (j.get("messages")) {
             const Json *known = j.get("known"), *more = j.get("continue_final_message"), *user = j.get("user");
-            std::vector<int64_t> prompt = settled(host, j, t.prompt(conversation(host, j), thinks(j), more && more->yes, brief(j)));
+            std::vector<int64_t> prompt = settled(host, j, t.prompt(conversation(host, j), thinks(j), more && more->yes, brief(j)), true);
             o += "\"prompt_tokens\":" + std::to_string(prompt.size()) + ",";
             if (known && known->yes)
                 o += "\"known\":" + std::to_string(host.scheduler->known(std::move(prompt), user && user->type == Json::TEXT ? user->text : "")) + ",";
@@ -1277,7 +1277,7 @@ private:
             if (more) o.plain.past = talk.back().text;
             for (const Message& x : talk)
                 if (x.role != "assistant") o.plain.allow(x.text);
-            prompt = settled(host, j, m->text.prompt(talk, think, more, brief(j)));
+            prompt = settled(host, j, m->text.prompt(talk, think, more, brief(j)), o.calm || !o.limit);
         } else {
             const Json* p = j.get("prompt");
             if (!p || p->type != Json::TEXT || p->text.empty()) throw Refusal{400, "prompt must be text"};

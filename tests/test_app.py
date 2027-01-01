@@ -721,11 +721,27 @@ out.frames.push(frames() - before, nest.all.size);
 nest.end();
 out.frames.push(frames() - before);
 out.anew = await run('print("anew")');
+// A frame in which Python cannot begin, or that has not been loaded, is not kept for the next program, also if something else still waits in it.
+nest.end();
+const stays = nested({wasm: new ArrayBuffer(3)}, () => {});
+out.broken = [await run('print(1)'), await run('print(2)')];
+stays.end();
+nest.end();
+nested(await serpent(), () => {});
+[...document.querySelectorAll('iframe')].at(-1).src = 'about:blank';
+out.lost = [await run('print(1)'), await run('print(2)')];
+const gone = new AbortController();
+gone.abort();
+out.gone = await launch('print(3)', [], gone.signal, [], await serpent()).catch(e => e.name);
+out.fails = await execute('print(4)', [], undefined, [], true, {spare: {fails: new Error('no network')}}).then(r => [r.error, r.reason]);
 return JSON.stringify(out);""", python=True)
         self.assertEqual((got['first'], got['second']), ("7 ['a.txt']", 'False 1 []'))
         self.assertEqual((got['both'], got['endless']), (['499999500000', 'other'], 'AbortError'))
         self.assertEqual((got['early'], got['anew']), (['early', 'used', 'over'], 'anew'))
         self.assertEqual(got['frames'], [1, 1, 0, 0])  # one frame for all of them, nobody is left in it, and it can go
+        self.assertRegex(got['broken'][0], r'^Python could not begin here: .*\. Write the program in JavaScript instead$')
+        self.assertEqual((got['broken'][1], got['lost'], got['gone']), ('2', ['the program could not begin', '2'], 'AbortError'))
+        self.assertEqual(got['fails'], ['Python could not be loaded (no network). Write the program in JavaScript instead', 'no network'])
 
     @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
     def test_a_stopped_program_ends(self):
@@ -1148,6 +1164,16 @@ return JSON.stringify(out);""")
         self.assertEqual(got[0], {'problems': [], 'errors': []})
         self.assertEqual(['A loop in it never ends' in e['text'] for e in got[1]['errors']], [True])
         self.assertEqual(got[2:], [{'problems': [], 'errors': []}] * 2)
+
+    def test_a_sign_without_its_partner(self):
+        """Code that is still being written can end inside of a text, so everything after a single ` is one. In a finished program it is only a sign."""
+        got = self.script("""const code = '<script>\\nconst f = s => s.replace(/`([^`]+)`/g, "$1");\\n' + 'let total = 5;\\n'.repeat(100) + '</script>\\n';
+return JSON.stringify([true, false].map(open => {
+  const box = h('code');
+  tint(box, code, 'html', open);
+  return [box.textContent === code, Math.max(...[...box.querySelectorAll('.s')].map(e => e.textContent.length)) > 1000, box.querySelectorAll('.k').length];
+}));""")
+        self.assertEqual(got, [[True, True, 1], [True, False, 101]])
 
     def test_a_game_is_seen_whatever_its_colours(self):
         """White on the light field and black on the dark one get another colour or an edge, but not on something else. And every function of a game may draw."""

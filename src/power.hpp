@@ -71,8 +71,8 @@ public:
 
     // Somebody waits for the first words from now on, for so many seconds.
     static void hurry(int seconds);
-    // Does nobody wait for the next pass?
-    static void ahead(bool yes) { later.store(yes, std::memory_order_relaxed); }
+    // Does nobody wait for the next pass? Who says so looks again afterwards: somebody may have come, and called hurry() just before.
+    static void ahead(bool yes) { later.exchange(yes, std::memory_order_acq_rel); }
 
     // While there is one, the neural engine works for a pass.
     struct Neural {

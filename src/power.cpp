@@ -212,7 +212,7 @@ bool Power::works() { return CLASSES; }
 
 void Power::hurry(int seconds) {
     until.store(std::max(until.load(std::memory_order_relaxed), std::chrono::steady_clock::now() + std::chrono::seconds(seconds)), std::memory_order_relaxed);
-    later.store(false, std::memory_order_relaxed);
+    later.exchange(false, std::memory_order_acq_rel);
 }
 
 void Power::set(int mode) {

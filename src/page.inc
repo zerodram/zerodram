@@ -1093,18 +1093,18 @@ function colours(code, language, open) {
   return out;
 }
 // The same for a program that is being written: lines that are complete, outside of a text or a remark, keep their colours. Only the rest is made again.
-function tint(box, code, language) {
+function tint(box, code, language, open) { // open: more may come, so a text or a remark without an end goes on to the end of the code
   let from = 0, k = 0, end = 0, at = 0;
   for (let e; (e = box.children[k]) && e.whole && code.startsWith(e.whole, from); k++) from += e.whole.length;
   while (box.children.length > k) box.lastChild.remove();
   const rest = code.slice(from);
-  if (rest.length > 1000) for (const m of [...(PLAIN.test(language) ? [] : rest.matchAll(coloured(language, true))), {index: rest.length, 0: ''}]) {
+  if (rest.length > 1000) for (const m of [...(PLAIN.test(language) ? [] : rest.matchAll(coloured(language, open))), {index: rest.length, 0: ''}]) {
     const line = rest.lastIndexOf('\n', m.index - 1) + 1;
     if (line > at) end = line;
     at = m.index + m[0].length;
   }
   if (end) box.append(Object.assign(h('span', {class: 'lines'}, colours(rest.slice(0, end), language)), {whole: rest.slice(0, end)})); // a block of its own, else all of it is laid out again with every word
-  box.append(h('span', {}, colours(rest.slice(end), language, true)));
+  box.append(h('span', {}, colours(rest.slice(end), language, open)));
 }
 
 async function copy(text, button, html) { // html: the same with its formats
@@ -1810,7 +1810,7 @@ function webpage(text, {growing = false, tall = false, web = false, screen = glo
   const turn = on => { // to its text, or back
     [source.hidden, stage.hidden] = [!on, on];
     look.setAttribute('aria-pressed', on);
-    if (on) tint(code, growing ? text : furnished(text), 'html');
+    if (on) tint(code, growing ? text : furnished(text), 'html', growing);
     else if (!frame && !growing) load();
     fit();
   };
@@ -1854,7 +1854,7 @@ function webpage(text, {growing = false, tall = false, web = false, screen = glo
       load();
       turn(false);
     } else if (!source.hidden) {
-      tint(code, text, 'html');
+      tint(code, text, 'html', true);
       source.scrollTop = source.scrollHeight;
     }
     step();
@@ -1952,7 +1952,7 @@ function blocks(lines, more) {
           const n = text.split('\n').length;
           nums.hidden = n < 4;
           if (!nums.hidden && nums.lines !== n) nums.textContent = Array.from({length: nums.lines = n}, (_, i) => i + 1).join('\n');
-        }, tinted = () => (counted(), open ? tint(code, text, kind) : code.childNodes.length || code.append(...colours(text, kind))), codepane = h('div', {class: 'body'}, nums, shown);
+        }, tinted = () => (counted(), open ? tint(code, text, kind, true) : code.childNodes.length || code.append(...colours(text, kind))), codepane = h('div', {class: 'body'}, nums, shown);
         const wrap = !open && text.split('\n').some(s => s.length > 56) && tool('wrap', t('wrapping'), () => wrap.setAttribute('aria-pressed', box.classList.toggle('wrap')), {'aria-pressed': 'false'});
         const name = run || open ? '' : blockfile(lines, from, info, language, text), around = SNAKY.test(language) ? lines.join('\n') : '', misses = !run && !open && SNAKY.test(language) && lacking(text, around);
         const box = run ? h('details', {class: 'code ran', ontoggle: () => box.open && tinted()}, h('summary', {}, icon('code'), h('span', {class: 'grow'}, t(open ? 'writing' : 'ran')), button), codepane) // nobody sees it before it is opened
@@ -12736,14 +12736,14 @@ const begin = id => {
 onmessage = async e => {
   if (e.source !== parent) return;
   const {id, over, python, ...task} = e.data;
-  if (python) return void (built = WebAssembly.compile(python.wasm).then(wasm => ({...python, wasm})));
+  if (python) return void (built = (async () => ({...python, wasm: await WebAssembly.compile(python.wasm)}))()); // whoever waits for it hears of an error
   if (over) return void (threads.get(id)?.terminate(), threads.delete(id));
   const w = threads.get(id) || begin(id);
   try {
     const own = await built;
     if (threads.get(id) === w) w.postMessage({...task, python: own});
   } catch (e) {
-    parent.postMessage({id, data: {error: 'Python could not begin here: ' + e.message}}, '*');
+    parent.postMessage({id, data: {error: 'Python could not begin here: ' + e.message + '. Write the program in JavaScript instead'}}, '*');
   }
 };` : `const w = new Worker(source);
 w.onmessage = m => parent.postMessage(m.data, '*');
@@ -12790,6 +12790,7 @@ const execute = async (code, files = [], signal, before = [], python = false, mo
   if (!python) return launch(code, files, signal, before, null, [], more);
   try {
     if (!PYTHONIC) throw new Error('this computer is too old for it');
+    if (more.spare?.fails) throw more.spare.fails; // it has just been tried
     const raw = await uncooked(files);
     return launch(code, files, signal, before, await Promise.race([serpent(), new Promise((_, no) => signal?.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError'))))]), raw, more);
   } catch (e) {
@@ -12833,15 +12834,17 @@ const nested = (python, hears) => { // as stage()
   if (own.open) queueMicrotask(() => own.all.get(id)?.('ready'));
   return {post: data => own.box.post({...data, id}), end(broken) {
     if (!own.all.delete(id)) return;
-    own.box.post({id, over: true});
+    if (own.open) own.box.post({id, over: true});
+    if (nest === own && (broken || !own.open)) nest = null; // the next program tries it anew
     if (own.all.size) return;
     clearTimeout(own.late);
-    if (broken) own.end(); // the next program tries it anew
-    else own.late = setTimeout(own.end, LEISURE * 1000);
+    if (nest === own) own.late = setTimeout(own.end, LEISURE * 1000);
+    else own.end();
   }};
 };
 const SPARE = 120; // seconds that a thread waits for its program
 const poised = async files => { // Python begins while the user thinks about an answer, so that the program goes on at once -> {take, end}
+  if (!PYTHONIC) return null;
   const [python, raw] = await Promise.all([serpent(), uncooked(files)]);
   let hears = null, ready = false, over = false;
   const box = nested(python, data => {
@@ -12865,7 +12868,7 @@ const launch = (code, files, signal, before, python, raw = [], more = {}) => new
   const end = (r, fail) => {
     signal?.removeEventListener('abort', halt);
     clearTimeout(late);
-    box.end(/^Python could not begin/.test(r?.error));
+    box.end(!begun && r?.error);
     if (fail) return stopped(fail);
     let {output = '', error, files: all, charts, tables, lost, odd, failed, ms} = {...r, ...hints}; // it can be anything
     tables = (Array.isArray(tables) ? tables : []).slice(0, 8).map(x => ({title: String(x?.title ?? '').slice(0, 200), rows: (Array.isArray(x?.rows) ? x.rows : []).map(r => (Array.isArray(r) ? r : [r]).map(v => typeof v === 'number' || typeof v === 'boolean' ? v : String(v ?? '')))})).filter(x => x.rows.length && x.rows[0].length);
@@ -12879,12 +12882,12 @@ const launch = (code, files, signal, before, python, raw = [], more = {}) => new
     });
     done({output: String(output).trimEnd(), ...(r?.asks === true && {asks: true}), ...(error && {error: String(error).slice(0, 1000)}), ...(Array.isArray(odd) && odd.length && {odd: odd.slice(0, 5).map(x => String(x).slice(0, 300))}), files: (Array.isArray(all) ? all : []).map(f => ({name: filename(f?.name), content: f?.content ?? '', ...(python && f?.name !== filename(f?.name) && {own: String(f?.name)})})), charts, tables, lost: unmatched(String(output), Array.isArray(lost) ? lost : [], unboxed(files).map(f => f.name)), failed: (Array.isArray(failed) ? failed : []).slice(0, 12).map(x => [0, 1].map(i => String(x?.[i] ?? '').slice(0, 200))), ms: +ms || 0, python: !!python});
   };
-  let hints = null, result = null, partial = '';
+  let hints = null, result = null, partial = '', begun = false;
   const seconds = more.seconds || PATIENCE, tired = () => end({output: partial, error: `the program was stopped after ${seconds} seconds`});
   const hear = data => {
     if (data?.partial !== undefined) return (partial = String(data.partial), more.grows?.(partial));
     if (result) return (hints = {failed: data?.failed}, end(result));
-    if (data?.begun) return (clearTimeout(late), late = setTimeout(tired, seconds * 1000));
+    if (data?.begun) return (begun = true, clearTimeout(late), late = setTimeout(tired, seconds * 1000));
     if (data !== 'ready' && !data?.more) return end(data);
     clearTimeout(late);
     if (data !== 'ready') return (result = data, late = setTimeout(() => end(result), 1000));
@@ -12899,6 +12902,7 @@ const launch = (code, files, signal, before, python, raw = [], more = {}) => new
   let late = setTimeout(() => end({error: 'the program could not begin'}), 5000);
   const box = more.spare?.take(hear) || (python ? nested(python, hear) : stage(hear));
   signal?.addEventListener('abort', halt);
+  if (signal?.aborted) halt(); // while its files were read
 });
 // Models know notebooks, in which a program has the variables of the earlier ones. If it asks for one of them, those run again before it, silently.
 const LACKS = /^ReferenceError: (?:Can't find variable: )?([\p{L}$_][\p{L}\p{N}$_]*)/u, UNNAMED = /^NameError: name '([\p{L}_][\p{L}\p{N}_]*)' is not defined/u;
@@ -13923,14 +13927,18 @@ async function ahead(me, run, mine) { // decides what comes next, and has it rea
   if (draft || lead !== undefined) (me.draft = draft, me.ends = run.ends);
   me.read = me.again = true;
 }
+const spur = run => { // it reads calmly as long as nobody waits
+  if (!run?.name || run.hurried) return;
+  run.hurried = true;
+  call('/engine/hasten', {id: run.name}).catch(() => {});
+};
 async function catchUp(text, me, n) { // waits for the rest if the question begins like this
   early?.guess?.stop.abort(); // nobody needs it any more
   const run = early?.run;
   if (!run) return;
   if (!run.text || !covers(text, run)) return run.stop.abort();
   run.show = () => {
-    if (run.name && !run.hurried) call('/engine/hasten', {id: run.name}).catch(() => {}); // it reads calmly while nobody waits
-    run.hurried = !!run.name;
+    spur(run);
     me.progress = run.progress;
     paint(n);
   };
@@ -14110,6 +14118,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
       me.trail = null;
       if (talk === x) draw();
     }
+    spur(early?.run); // whatever it is reading now, the answer comes after that
     if (total(x, up.id) > .4 * engine?.settings?.context) await count(x, up.id).catch(() => {}); // near the end an estimate is not enough
     if (pressing || narrow(x, up)) await clear(x, up, me, n);
     if (up.seek) {
@@ -14127,7 +14136,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     const way = {...whose(x), temperature: chance(x, up.id), block_temperature: {run: .2}, top_p: settings.top_p, top_k: settings.top_k, thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && up.trial !== 'game' && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), min_p: settings.min_p, ...seed, ...effort(up)};
     const prepare = () => { // Python begins while the model still writes the program, so that it runs at once
       const all = books(x, up.id);
-      if (!me.python && up.code && PYTHONS.test(n.text) && !all.some(f => arriving.has(f))) me.python = poised(all).catch(() => null);
+      if (!me.python && up.code && PYTHONS.test(n.text) && !all.some(f => arriving.get(f)?.ready === false)) me.python = poised(all).catch(e => ({fails: e}));
     };
     const perform = async program => {
       n.text = n.text.slice(0, program.index + program[0].length);
@@ -14220,7 +14229,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
   }).finally(() => {
     if (n.former && !n.ran && (n.halt || n.problem || !n.text.trim())) (up.text = n.former.asked, Object.assign(n, n.former.own, {anew: undefined, halt: undefined, problem: undefined})); // the second version has not come: the first one was whole
     delete n.former;
-    me.python?.then(p => p?.end());
+    me.python?.then(p => p?.end?.());
     at.begun();
     live.delete(n);
     awake();

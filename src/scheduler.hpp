@@ -73,7 +73,7 @@ public:
 
 private:
     friend class Scheduler;
-    bool pressing() const { return (o.limit && !o.calm && !o.look) || haste.load(std::memory_order_relaxed); } // somebody waits for it
+    bool pressing() const { return (o.limit && !o.calm) || haste.load(std::memory_order_relaxed); } // somebody waits for it
     bool hurried() const { return !o.calm && haste.load(std::memory_order_relaxed); } // its thoughts shall end
     std::vector<int64_t> tokens;
     Sights sights; // its pictures stay as long as it needs them
@@ -157,7 +157,7 @@ public:
     // other's prompts, unless there is only one person.
     std::shared_ptr<Answer> ask(std::vector<int64_t> prompt, Options, std::string owner = {});
     // So many tokens of this prompt need not be read, because a conversation or a file knows them.
-    int known(std::vector<int64_t> prompt, std::string owner = {});
+    int known(std::vector<int64_t> prompt, std::string owner = {}, bool calm = true);
     Totals totals();
     // Cancels all answers. No others are possible afterwards.
     void end();

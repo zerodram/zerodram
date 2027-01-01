@@ -224,10 +224,11 @@ std::shared_ptr<Answer> Scheduler::ask(std::vector<int64_t> prompt, Options o, s
     return a;
 }
 
-int Scheduler::known(std::vector<int64_t> prompt, std::string owner) {
+int Scheduler::known(std::vector<int64_t> prompt, std::string owner, bool calm) {
     if (prompt.empty() || prompt.size() >= size_t(limits.context)) return 0;
     Options o;
     o.look = true;
+    o.calm = calm;
     const auto a = ask(std::move(prompt), o, std::move(owner));
     for (std::string text; a->read(text, 1000) == Answer::OPEN;) {}
     return a->numbers.reused;
@@ -283,6 +284,20 @@ void Scheduler::work() {
 
 void Scheduler::admit() {
     std::erase_if(seat, [](auto& s) { return s->brief && !s->answer; });
+    std::vector<std::shared_ptr<Answer>> gone; // nobody waits for these any more
+    {
+        std::lock_guard<std::mutex> g(lock);
+        std::erase_if(queue, [&](auto& a) {
+            const bool over = __atomic_load_n(&a->quit, __ATOMIC_RELAXED);
+            if (over) gone.push_back(a);
+            return over;
+        });
+    }
+    for (auto& a : gone) {
+        std::lock_guard<std::mutex> g(a->lock);
+        a->state = Answer::CANCELLED;
+        a->more.notify_all();
+    }
     for (int64_t turn = 0;;) {
         std::shared_ptr<Answer> a;
         {
@@ -878,12 +893,17 @@ void Scheduler::pass() {
         }
     if (writers.empty() && readers.empty()) return;
     const double began = now();
-    bool pressed = std::any_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->pressing(); });
-    if (!pressed) { // an answer that has no seat yet may wait for what is read here
+    const auto pressed = [&] { // an answer that has no seat yet may wait for what is read here
+        if (std::any_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->pressing(); })) return true;
         std::lock_guard<std::mutex> g(lock);
-        pressed = std::any_of(queue.begin(), queue.end(), [](auto& a) { return a->pressing(); });
+        return std::any_of(queue.begin(), queue.end(), [](auto& a) { return a->pressing(); });
+    };
+    bool calm = !pressed();
+    if (calm) {
+        Power::ahead(true);
+        calm = !pressed();
     }
-    Power::ahead(!pressed);
+    if (!calm) Power::ahead(false);
     const size_t D = size_t(m->h.dim);
     std::vector<int64_t> feed;
     std::vector<Share> piece;
@@ -1322,7 +1342,7 @@ void Scheduler::attempt(Seat& s) {
     t->o.limit = 24;
     t->o.stop = {"\n"};
     t->o.keep = false;
-    t->o.calm = !a.pressing();
+    t->o.calm = true; // the answer itself says whether somebody waits
     t->owner = a.owner;
     t->name = a.name;
     t->start = now();
