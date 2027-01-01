@@ -832,9 +832,10 @@ class Page(unittest.TestCase):
         self.assertEqual(out[1][:2], [text.replace('quaratadue', 'quarantadue'), [['quaratadue', 'quarantadue']]])  # one is unknown, too, and one is a sentence
         self.assertEqual(out[2][1], [['beam', 'luce']])
         self.assertNotIn('beam', out[3][2][0][1])  # the user has written it
-        self.assertEqual([r[2] for r in out[4:7]] + [out[8][2]], [[]] * 4)
+        self.assertEqual([r[2] for r in out[4:6]], [[]] * 2)
+        self.assertEqual([[q[0] for q in out[i][2]] for i in (6, 8)], [['it']] * 2)  # a message waits, or the model always thinks: only the dictionary is asked, for a dialect stays what it is
         self.assertEqual([r[0] for r in out[4:12]], [r['text'] for r in jobs[4:12]])
-        self.assertEqual([len(r[2]) for r in out[7:12]], [2, 0, 1, 1, 0])  # ended in the middle; a model that always thinks; a dialect; no dictionary, which it remembers
+        self.assertEqual([len(r[2]) for r in out[7:12]], [2, 1, 1, 1, 0])  # ended in the middle; a model that always thinks; a dialect; no dictionary, which it remembers
         self.assertEqual(out[12][0], 'Uno studio del 2012 dice che nel 753 lo stato degli schiavi era quello di uno straniero. Anche gli studenti, nell\'800, sull\'isolato: una prigione, un altro uomo, l\'11 e l\'8 marzo. Dopo i venti c\'era una scadenza.')
         self.assertEqual(out[12][1][:3], [['Un studio', 'Uno studio'], ["nell'753", 'nel 753'], ['il stato', 'lo stato']])
         self.assertEqual(out[15][0], 'Il vecchio disse: «Ho quarantadue anni e uno stivale solo.» Poi guardò il mare, e non disse più niente.')  # in a story quotations are its own
@@ -914,7 +915,7 @@ class Page(unittest.TestCase):
         text = ('# Delega\n\nnato il __/__/____, genitore di ______________________________\n\n__Importante__: classe _____\n\n_______________________\n\n<center>**Tesina di Italiano**</center>\n\n<div style="page-break-after: always;"></div>\n\n'
                 'Dante andò in esilio[^1].\n\n[^1]: Dal 1302.')
         plain, word = self.made(text, 'txt', 'docx')
-        for s in 'il __/__/____, genitore di ______________________________\n', 'Importante: classe _____\n', '\n_______________________\n', '\nTesina di Italiano\n', 'esilio1.':
+        for s in 'il __/__/____, genitore di ______________________________\n', 'Importante: classe _____\n', '\n_______________________\n', '\nTesina di Italiano\n', 'esilio¹.':
             self.assertIn(s, plain)
         self.assertNotRegex(plain, r'[<>^]|\*\*|page-break')
         w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
@@ -1071,15 +1072,17 @@ class Page(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_a_chapter_by_its_number(self):
         """All of the chapter that is asked for reaches the model, however its number is written, also if the book has a list of its chapters at the beginning."""
-        asked = ['riassumi il capitolo 3', 'riassumi il terzo capitolo', 'riassumi il capitolo III', 'riassumi il cap 3', 'fammi 10 domande sul capitolo tre in word']
+        asked = ['riassumi il capitolo 3', 'riassumi il terzo capitolo', 'riassumi il capitolo III', 'riassumi il cap 3', 'fammi 10 domande sul capitolo tre in word',
+                 'riassumi i capitoli 2 e 3', 'riassumi i capitoli 2-3', 'schema dal capitolo 2 al capitolo 3', 'summarise chapters 2 and 3', 'riassumi i cap. 2, 3']
         out = self.run_script("""const names = ['', 'Le premesse', 'I moti', 'La prima guerra', 'Il governo'], part = (k, i) => `[${k}-${i}] ` + 'Il testo del paragrafo parla di molte cose e continua con parole comuni di ogni giorno. '.repeat(6);
           const text = 'Indice\\n\\n' + [1, 2, 3, 4].map(k => `Capitolo ${k}: ${names[k]} ........ ${k * 10}`).join('\\n') + '\\n\\n' + [1, 2, 3, 4].map(k => `Capitolo ${k}: ${names[k]}\\n\\n` + Array.from({length: 12}, (_, i) => part(k, i + 1)).join('\\n\\n')).join('\\n\\n');
           call = async () => ({json: async () => ({choices: [{message: {content: 'capitolo, testo'}}]})});
           engine = {settings: {context: 8192, eyes: false}, model: {file: 'a', thoughts: 'choice'}};
           (async () => { const got = [];
-            for (const q of JSON.parse(require('fs').readFileSync(0))) { const x = fresh(), n = put(x, 0, 'user', question(x, 0, q, [{name: 'libro.txt', text, pages: 1, list: [['', text]], ready: true, whole: false}])); await seek(x, n, new AbortController().signal); got.push(new Set(said(n).match(/\\[3-\\d+\\]/g)).size); }
+            for (const q of JSON.parse(require('fs').readFileSync(0))) { const x = fresh(), n = put(x, 0, 'user', question(x, 0, q, [{name: 'libro.txt', text, pages: 1, list: [['', text]], ready: true, whole: false}])); await seek(x, n, new AbortController().signal); got.push([2, 3].map(k => new Set(said(n).match(RegExp(`\\\\[${k}-\\\\d+\\\\]`, 'g'))).size)); }
             console.log(JSON.stringify(got)); })();""", asked, True)
-        self.assertEqual(out, [12] * len(asked))
+        self.assertEqual([c for _, c in out], [12] * len(asked))
+        self.assertEqual([b for b, _ in out[5:]], [12] * 5)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_words_around_a_document(self):

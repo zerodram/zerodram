@@ -2713,7 +2713,7 @@ async function synonyms(x, n, all, least, signal, me) { // least: fewer words ar
 // A chapter that is named goes as a whole: from its heading to the next one of its kind.
 const NTH = ['prim[oa]|uno|first|one|i', 'second[oa]|due|two|ii', 'terz[oa]|tre|third|three|iii', 'quart[oa]|quattro|fourth|four|iv', 'quint[oa]|cinque|fifth|five|v', 'sest[oa]|sei|sixth|six|vi', 'settim[oa]|sette|seventh|seven|vii', 'ottav[oa]|otto|eighth|eight|viii', 'non[oa]|nove|ninth|nine|ix', 'decim[oa]|dieci|tenth|ten|x'].map((s, i) => `${s}|${i + 1}`), NUMBER = `(?:${NTH.join('|')}|\\d+|[ivxlc]+)(?![\\p{L}\\d])`, UNITS = 'capitolo|cap\\.?|chapter|unità|unit|lezione|lesson|sezione|section|paragrafo|modulo|canto|parte|part|kapitel|chapitre|capítulo';
 const NAMED = new RegExp(`(?:^|[^\\p{L}])(?:(${UNITS})(?:\\s+|(?=\\d))(${NUMBER})|(${NTH.join('|')})[°ºª]?\\s+(${UNITS})(?!\\p{L}))`, 'iu');
-const chapter = (all, text) => {
+const onechapter = (all, text) => {
   const m = NAMED.exec(text), found = [], no = m?.[2] || m?.[3], same = NTH.find(s => RegExp(`^(?:${s})$`, 'i').test(no)) || no; // "il terzo capitolo", "cap 3" and "capitolo III" are the same one
   if (m) for (const f of all) {
     const list = passages(f), at = p => p.text.slice(p.a, p.b), head = `(?:^|\\n)[ #*]*${(m[1] || m[4]).replace(/^cap(?:itolo|\.)?$|^chapter$/i, '(?:cap(?:itolo|\\.)?|chapter)')}\\s+`, own = new RegExp(`${head}(?:${same})(?![\\p{L}\\d])`, 'iu'), next = new RegExp(`${head}(?!(?:${same})(?![\\p{L}\\d]))${NUMBER}`, 'iu');
@@ -2724,6 +2724,13 @@ const chapter = (all, text) => {
     }
   }
   return found.sort((a, b) => b.ids.length - a.ids.length).slice(0, 1).filter(p => load([p]) <= 1e4);
+};
+const SEVERAL = /(?:^|[^\p{L}])(capitol|cap\.?|chapter|unità|unit|lezion|lesson|sezion|section|paragraf|modul|cant|part|kapitel|chapitre|capítulo)(?:[oie]|s)?\s+(\d{1,2})(?:\s*(?:-|–|al?|to|bis)\s*(?:(?:capitolo|cap\.?|chapter)\s+)?(\d{1,2})|((?:\s*(?:,|ed?|and|und|et|y)\s*\d{1,2})+))(?![\d%])/iu; // "i capitoli 2 e 3", "dal capitolo 2 al 4"
+const chapter = (all, text) => {
+  const m = SEVERAL.exec(text), from = +m?.[2], to = +m?.[3] || from, unit = UNITS.split('|').find(u => u.startsWith(m?.[1].toLowerCase().replace('.', '')));
+  if (!m || to < from) return onechapter(all, text);
+  const numbers = m[4] ? [from, ...m[4].match(/\d+/g).map(Number)] : Array.from({length: to - from + 1}, (_, i) => from + i), got = numbers.slice(0, 20).flatMap(k => onechapter(all, `${unit} ${k}`)), file = got[0]?.file;
+  return file ? [{file, ids: [...new Set(got.filter(p => p.file === file).flatMap(p => p.ids))].sort((a, b) => a - b)}].filter(p => load([p]) <= 1e4) : [];
 };
 async function seek(x, n, signal) { // what else of the files and of the old messages goes with a question
   if (n.look) { // the pages of an earlier question
