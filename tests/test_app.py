@@ -1131,8 +1131,8 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual([n[2].get('output') for n in got['path'] if n[2]], ['', '2\n3'])
         self.assertIn('It printed nothing, so it has a mistake.', got['asked'][1])
         self.assertIn('Correct the program in another ```run block', got['asked'][1])
-        self.assertNotIn('mistake', got['asked'][2])
-        self.assertIn('Go on with your answer.', got['asked'][2])
+        self.assertNotIn('has a mistake', got['asked'][2])
+        self.assertIn('This is calculated correctly: take it as it stands', got['asked'][2])
 
     def test_internet(self):
         with tempfile.TemporaryDirectory() as d:
