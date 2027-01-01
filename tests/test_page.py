@@ -716,14 +716,14 @@ class Page(unittest.TestCase):
             story='scrivi un racconto breve su un faro|write a short story about a lighthouse keeper|racconta una storia di pirati', tale='scrivi una favola con un lupo e una bambina|inventa una storia della buonanotte per mia figlia',
             poem='scrivi una poesia sul mare|can you write a poem about the sea?', speech='scrivi un discorso per il matrimonio di mia sorella|potresti scrivere un discorso per la laurea di mio fratello?',
             essay="scrivi un tema sull'amicizia|scrivi un saggio breve sul lavoro minorile|write an essay about climate change", study='scrivi una relazione sulla fotosintesi per la terza media|fammi una ricerca sui vulcani',
-            article='scrivi un articolo di blog sui benefici della camminata', summary='fammi un riassunto della rivoluzione francese|fammi un riassunto della storia di Roma|sistema solare: fammi un riassunto per la quinta elementare', post='scrivi un post instagram per la mia pizzeria',
+            article='scrivi un articolo di blog sui benefici della camminata|scrivi un articolo 300 parole sul clima|scrivi un articolo 2000 battute sul carnevale', summary='fammi un riassunto della rivoluzione francese|fammi un riassunto della storia di Roma|sistema solare: fammi un riassunto per la quinta elementare', post='scrivi un post instagram per la mia pizzeria',
             message='scrivi un messaggio di auguri per il compleanno di mio nonno', personal="scrivi una lettera d'amore|vorrei scrivere una lettera d'amore alla mia ragazza", review='scrivi una recensione positiva per un idraulico',
             rewrite='riscrivi meglio questo testo: ieri siamo andati al mare e era bello|rendi più formale questo messaggio: ciao prof, domani non vengo', bio='scrivi una bio per linkedin', text='scrivi una introduzione per la mia tesi',
             none="""raccontami la storia di Roma|come si scrive una mail formale?|leggi questa mail e dimmi se va bene|che cos'è un saggio breve?|scrivi una funzione che legge un articolo|consigliami un articolo|voglio imparare a scrivere racconti
                 quante parole ha un tema?|dammi tre idee per un tema|dammi il testo della canzone Azzurro|mi serve un messaggio di errore più chiaro nel codice|mi fai la sintesi proteica?|scrivi un programma che manda una mail|voglio cambiare tema scuro
                 crea un gioco con una storia|scrivi una query sql per la tabella articoli|write a function that parses an email address|crea un'app per i messaggi|fammi una lista di poesie famose|scrivi 5 titoli per un articolo
                 risolvi il sistema: 2x + 3y = 12 e x - y = 1|aiutami a sistemare i conti: entrate 1800, affitto 600, spesa 400|voglio migliorare in matematica: ho 5 e studio due ore al giorno
-                fammi un toast con prosciutto e formaggio|crea un itinerario a Brindisi|fammi un esempio di discorso diretto e indiretto""")
+                scrivi l'articolo 3 della Costituzione|scrivi gli articoli determinativi|fammi un toast con prosciutto e formaggio|crea un itinerario a Brindisi|fammi un esempio di discorso diretto e indiretto""")
         kinds = {k: [s.strip() for line in v.split('\n') for s in line.split('|')] for k, v in kinds.items()}
         script = """
           engine = {settings: {context: 32768}, model: {file: 'a', thoughts: 'choice'}};
@@ -939,6 +939,44 @@ class Page(unittest.TestCase):
         self.assertNotRegex(plain, r'[<>^]|\*\*|page-break')
         w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
         self.assertEqual([b.get(w + 'type') for b in word['word/document.xml'].iter(w + 'br') if b.get(w + 'type')], ['page'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_lines_of_html(self):
+        """Marks that only say where something stands are left out of a letter. A program without a fence keeps all of its lines."""
+        letter = '<div style="text-align: right;">\nMario Rossi  \nVia Roma 5\n</div>\n<br>\n\nGentile signora,\n\nla ringrazio.'
+        school = '# Relazione\n\n<div align="center">\n<b>LICEO GALILEI</b>\n</div>\n\nTesto.'
+        card = '<div class="scheda">\n<p>Ciao</p>\n</div>'
+        root = '<div id="root"></div>\n<script src="app.js"></script>'
+        page = '<header>\n  <h1>Bar</h1>\n</header>\n\n<main>\n  <p id="demo"></p>\n</main>'
+        got = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => textual(s))));", [letter, school, f'Ecco:\n\n{card}\n\nPoi aggiungi il CSS.', root, page, 'Il tag `<p>` va chiuso.\n\n<header> contiene **il titolo**'], 'files')
+        for s in got[:2]: self.assertNotRegex(s, '[<>]')
+        self.assertEqual([s for s in ('Mario Rossi', 'Via Roma 5', 'Gentile signora,', 'la ringrazio.') if s not in got[0]] + [s for s in ('LICEO GALILEI', 'Testo.') if s not in got[1]], [])
+        for text, whole in zip(got[2:5], (card, root, page)):
+            self.assertEqual([l for l in whole.split('\n') if l.strip() and l.strip() not in text], [])
+        self.assertIn('il titolo', got[5])
+        self.assertNotIn('**', got[5])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_questions_for_the_internet(self):
+        """Who asks for something that only the internet knows is told that it is off. A question about Google, a lesson about the web or a file called df.info is none."""
+        wants = ['cerca su internet chi ha vinto ieri', 'cerca nel web notizie su Marte', 'apri il sito del comune di Lucca', 'guarda il sito della Juventus', 'riassumi https://example.com/a', 'che tempo fa a Roma?', 'previsioni meteo per domani a Milano', 'le ultime notizie su Marte',
+                 'search web for cheap hotels in Rome', 'cosa dice Wikipedia su Garibaldi?', 'vai su repubblica.it e dimmi i titoli', 'look online for a good recipe', "what is the weather in London today?", 'puoi cercare online il prezzo di una bici?']
+        not_ = ['Come si usa Google Classroom?', 'Cosa fa df.info() in pandas?', 'Scrivi un avviso da pubblicare sul sito della scuola', 'Google Drive non sincronizza più i file, che posso fare?', 'Scrivi una mail al prof.De Luca per chiedere un rinvio', 'Scrivi una circolare: domani scuola chiusa per allerta meteo',
+                'dammi 5 consigli per trovare casa online', "scrivi un tema sui pericoli di internet", 'crea un pdf su come trovare lavoro online', 'come faccio a cercare su google?', 'che cosa è il meteo spaziale?', 'scrivi una mail a mario.rossi@example.com', 'How does the web work?']
+        got = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => LINKED.test(s))));", wants + not_, True)
+        self.assertEqual([s for s, x in zip(wants + not_, got) if x != (s in wants)], [])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_an_order_that_is_over(self):
+        """That the internet is off is said only as long as it is, also if an older version has written it into the conversation."""
+        old = 'You cannot open links or search the internet now, because the user has it switched off: the globe below the field turns it on. Say so in one sentence. Do not guess what is behind a link, and give no weather, news or prices of today.'
+        got = self.run_script("""
+          {
+            const before = JSON.parse(require('fs').readFileSync(0)), list = '\\n\\nWrite it as a list.';
+            console.log(JSON.stringify([false, true].map(web => (settings.web = web, [OUTSIDE, before, OUTSIDE + list, before + list].map(order => led({leads: true, order}))))));
+          }""", old, True)
+        self.assertTrue(all('You cannot open links' in s for s in got[0]))
+        self.assertEqual(got[1], ['', ''] + ['(Write it as a list.)\n\nThe user writes:\n\n'] * 2)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_formulas_that_excel_can_read(self):
@@ -1903,6 +1941,8 @@ console.log(JSON.stringify({asm: asmed, load: loadered, wrong: wrongly, made: ty
                  lambda: '| a | b |\n|---|---:|\n' + '\n'.join(f'| {said(2)} | {rng.random():.2f} |' for _ in range(5)), lambda: '```python\n' + '\n'.join(f'def f{i}(x):  # {i}\n    return "a" * {i}' for i in range(rng.choice([2, 150]))) + '\n```',
                  lambda: '> ' + said(9) + '\n> - ' + said(3), lambda: '$$\n\\frac{a}{b}\n$$', lambda: '---', lambda: '```run\nprint(1)\n```', lambda: 'a:\n```\nplain\n```\nb', lambda: '- x\n  ```js\n  let a = 1;\n  ```\n- y']
         texts = ['\n\n'.join(rng.choice(parts)() for _ in range(14)) for _ in range(12)] + ['```html\n<p>a</p>', 'a\n\n```js\nconst a = `b', '| a | b |\n|---|---|\n| 1 |', '- a\n\n\n\n- b']
+        marks = ['<div class="card">', '</div>', '<p>Ciao</p>', '<br>', '<div align="center">', '<b>Title</b>', '<div id="root"></div>', '<ul>', '<li>one</li>', '</ul>', '<script>', 'let a = 1;', '</script>', '<center>Menu</center>', 'Just **words**.', '', '', '- a point', '<header> contains **the title**']
+        texts += ['\n'.join(rng.choice(marks) for _ in range(rng.randrange(3, 16))) for _ in range(150)]  # HTML without a fence, and what stands around it
         script = """
           Object.assign(Node.prototype, {
             append(...x) { for (const e of x) (e instanceof Node && (e.box = this), this.children.push(e)); }, remove() { this.box.children.splice(this.box.children.indexOf(this), 1); },

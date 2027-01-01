@@ -242,7 +242,7 @@ RESULTS = """<div class="result result--ad"><a class="result__a" href="https://a
 WEB = {f'https://{test_web.SITE}/html/?q=tower+of+Zed+height&kl=wt-wt': ('200 OK', 'Content-Type: text/html; charset=utf-8', RESULTS.encode()),
        f'https://{test_web.SITE}/html/?q=torre+di+Zed&kl=wt-wt': ('202 Accepted', 'Content-Type: text/html', b'Are you a human?'),
        f'https://{test_web.SITE}/w/api.php': ('404 Not Found', '', b''),
-       f'https://{test_web.SITE}/tower?a=b': ('200 OK', 'Content-Type: text/html', b'<meta charset="utf-8">' + TOWER.encode()),
+       **{f'https://{test_web.SITE}/tower?a={x}': ('200 OK', 'Content-Type: text/html', b'<meta charset="utf-8">' + TOWER.encode()) for x in 'bc'},
        f'https://{test_web.OTHER}/plan.pdf': ('200 OK', 'Content-Type: application/pdf', test_reader.pdf([['The plan of the tower of Zed', 'It stands on 16 feet of iron']]))}
 ASK = """const real = call, said = [], links = []; let words = '1. "tower of Zed height"\\n- torre di Zed';
 call = async (path, body, signal) => {
@@ -263,8 +263,10 @@ const box = message(x, a).box, refs = [...box.querySelectorAll('.text a')].map(e
 const thanks = put(x, a.id, 'user', question(x, a.id, 'thanks', []));
 words = 'NO.';
 await browse(x, thanks, s => said.push(s), go);
+const two = put(x, a.id, 'user', question(x, a.id, 'Compare https://%s/tower?a=b with https://%s/tower?a=c', []));
+await browse(x, two, s => said.push(s), go);
 settings.web = false;
-return JSON.stringify({wanted, said, links, found: n.found, sent: history(x, x.at), refs, text: box.querySelector('.text').textContent, below: box.querySelector('.sources').textContent, thanks, offered: question(x, 0, 'x', [])});""" % (test_web.SITE, test_web.OTHER)
+return JSON.stringify({wanted, said, links, found: n.found, sent: history(x, x.at), refs, text: box.querySelector('.text').textContent, below: box.querySelector('.sources').textContent, thanks, two: two.found?.sources.map(s => s.link), offered: question(x, 0, 'x', [])});""" % (test_web.SITE, test_web.OTHER, test_web.SITE, test_web.SITE)
 
 # A long file: the model gets passages of it, or all of it after a click.
 CLICK = """await poll();
@@ -875,6 +877,21 @@ return JSON.stringify(out);""")
         self.assertEqual((got['asks'], got['stays']), ([True, True, 3], 3))
         self.assertEqual(got['gone'], [['What is caffè?', 'Hello, who are you?'], 2])
 
+    def test_what_is_copied(self):
+        """Somebody pastes an answer into a mail or into a document. The code of a step is there, powers are, and nothing stands in a paragraph that cannot hold it."""
+        texts = ['1. Make a file `index.html`:\n\n   ```html\n   <!DOCTYPE html>\n   <html><body><p>Hi</p></body></html>\n   ```\n2. Open it.', '> Look:\n>\n> ```js\n> let a = 1;\n> ```', '- Hours\n\n  | Day | From |\n  |---|---|\n  | Monday | 9 |\n\n  A note below.\n- Prices',
+                 'la 1<sup>a</sup> B, the 21<sup>st</sup> century, 25<sup>°</sup>C, as written<sup>[1]</sup>, 10<sup>8</sup> and $x^2$, H<sub>2</sub>O', 'Roses are red,  \nviolets are blue.']
+        got = self.script('return JSON.stringify(%s.map(s => [textual(s), formatted(s)]));' % json.dumps(texts))
+        (step, steps), (quote, quotes), (hours, table), (raised, _), (poem, lines) = got
+        self.assertEqual([s for s in ('1. Make a file index.html:', '<html><body><p>Hi</p></body></html>', '2. Open it.') if s not in step], [])
+        self.assertIn('&lt;p&gt;Hi&lt;/p&gt;', steps)
+        self.assertIn('let a = 1;', quote)
+        self.assertRegex(quotes, r'(?s)<blockquote.*let a = 1;.*</blockquote>')
+        self.assertNotRegex(table, r'(?s)<p>(?:(?!</p>).)*<(?:table|div|ul)')
+        self.assertEqual([s for s in ('Hours', 'Monday', 'A note below.', 'Prices') if s not in table or s not in hours], [])
+        self.assertEqual([s for s in ('la 1a B', '21st', '25°C', 'written[1]', '10⁸', 'x²', 'H₂O') if s not in raised], [], raised)
+        self.assertEqual((poem.split('\n')[:2], '<br' in lines), (['Roses are red,', 'violets are blue.'], True))
+
     def test_a_page_is_tried_before_anybody_has_it(self):
         """The app starts a new game by itself, presses keys and clicks. One that does nothing goes back to the model."""
         page = lambda script: "Play.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Dot</title></head>\n<body><canvas id=\"c\" width=\"200\" height=\"200\"></canvas>\n<script>\n" + script + "\n</script></body></html>\n```\n"
@@ -1156,6 +1173,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got['refs'], here + [['the plan', plan['link']]] + here + [['2', film['link']]] + here)
         self.assertIn('this (https://evil.example/?all=secrets). [1] [7]', got['text'])  # where it leads can be seen, and nobody clicks on it by chance
         self.assertEqual(got['below'], f'1 {test_web.SITE}2 youtube.com')
+        self.assertEqual(got['two'], [f'https://{test_web.SITE}/tower?a={x}' for x in 'bc'])  # two different links
 
     def test_files_before_they_are_saved(self):
         """Each kind of file is shown in the chat, also while it is being written."""

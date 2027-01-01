@@ -999,8 +999,35 @@ const INLINE = new RegExp([
   /<(?<tag>sub|sup|u|b|i|em|strong|mark|kbd|small|ins|del)>((?:(?!<\/?\k<tag>>)[\s\S])*)<\/\k<tag>>/, /&(nbsp|lt|gt|amp|quot|apos|[lr]arr|[ud]arr|harr|rArr|euro|deg|times|divide|middot|hellip|mdash|ndash|laquo|raquo|le|ge|ne|plusmn|frac12|frac14|frac34|sup2|sup3|micro|infin|#\d{2,5});/, /\[\^(\d{1,3})\](?:: ?)?/,
 ].map(r => r.source).join('|'), 'g');
 const ENTITIES = {nbsp: '\u00a0', lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", larr: '←', rarr: '→', uarr: '↑', darr: '↓', harr: '↔', rArr: '⇒', euro: '€', deg: '°', times: '×', divide: '÷', middot: '·', hellip: '…', mdash: '—', ndash: '–', laquo: '«', raquo: '»', le: '≤', ge: '≥', ne: '≠', plusmn: '±', frac12: '½', frac14: '¼', frac34: '¾', sup2: '²', sup3: '³', micro: 'µ', infin: '∞'};
-const TAGS = /^\s*(?:<\/?(?:details|center)(?:\s[^<>]*)?>|<(?:div|p|span|section|article|figure|font)\s[^<>]*>|<\/(?:div|p|span|section|article|figure|font)>|<!--.*-->)\s*$/i; // a line of nothing but such marks is left out, unless HTML stands beside it: then it is a program without a fence
-const WRAPPED = /^\s*<(div|p|center|font)(?:\s[^<>]*)?>([^<>]*(?:<(?!\/?\1\b)[^<>]*>[^<>]*)*)<\/\1>\s*$/i, BESIDE = /^\s*<(?!\/?(?:details|summary|center)\b)\/?[a-z][^<>]*>/i;
+const TAGS = /^\s*(?:<\/?(?:details|center)(?:\s[^<>]*)?>|<(?:div|p|span|section|article|figure|font)\s[^<>]*>|<\/(?:div|p|span|section|article|figure|font)>|<!--.*-->)\s*$/i; // a line of nothing but such marks is left out, unless it belongs to a program without a fence
+const WRAPPED = /^\s*<(div|p|center|font)(?:\s[^<>]*)?>([^<>]*(?:<(?!\/?\1\b)[^<>]*>[^<>]*)*)<\/\1>\s*$/i;
+// Lines of HTML without a fence are a program if they have what no letter needs (BUILT), or at least two plain marks (SOLID), no Markdown and no mark that only says how something looks (LOOKS). "<header> contiene il titolo" is a sentence about one (SAID).
+const TAGGED = /^\s*<(?:!--|[!\/]?[a-z][a-z\d]*(?:[\s>]|\/>|$))/i, SOLID = /^\s*<(?:!--|\/?(?:div|p|span|section|article|figure|h[1-6]|a|pre)(?![\w-]))/i;
+const BUILT = /<(?:!doctype|html|head|body|title|meta|link|script|style|header|footer|main|nav|aside|form|fieldset|input|label|button|select|textarea|[uod]l|li|table|t[rdh]|canvas|svg|iframe|video|audio)(?![\w-])/i;
+const LOOKS = /<(?:center|font|details|summary)(?![\w-])|<\w+\s[^<>]*\b(?:align|style)\s*=/i;
+const SAID = /^\s*<(?:([a-z][a-z\d]*)>(?!.*<\/\1>)(?:[:,;.)]|[ \t]+[^\s<])|(?!script|style).*>[^<>]*(?:\*\*[^\s*][^*<>]*\*\*|`[^`<>]+`)[^<>]*$)/i;
+function fenceless(lines, i, more) { // such lines from line i on: where they end, and whether they are a program. That one goes on over empty lines as long as marks follow
+  let to = i, end = i, program = false, looks = false; // end: up to here a line that is still to come could change it
+  for (let next = i; next < lines.length && TAGGED.test(lines[next]);) {
+    const from = next, last = to;
+    while (to = ++next, next < lines.length && lines[next].trim() && !FENCE.test(lines[next]));
+    const part = lines.slice(from, to), text = part.join('\n'), open = /<(script|style)(?![\w-])(?![^]*<\/\1>)/i.exec(text)?.[1], said = part.every(l => SAID.test(l) || !TAGGED.test(l));
+    if (said && from > i) {
+      to = last;
+      break;
+    }
+    end = to;
+    looks ||= LOOKS.test(text);
+    program ||= !said && (BUILT.test(text) || !looks && part.filter(l => SOLID.test(l)).length > 1 && !/\*\*\S|^\s*(?:#{1,6}|[-*+]|\d+\.) /m.test(text));
+    if (!program && (from > i || to > i + 1 || !TAGS.test(text) || /^\s*<\//.test(text))) break; // one <div class="menu"> alone: what comes below it says what it is
+    if (open) { // its end comes later, or is not written yet
+      const shut = lines.findIndex((l, k) => k >= to && l.toLowerCase().includes('</' + open.toLowerCase()));
+      end = to = shut >= 0 ? shut + 1 : more ? lines.length : to;
+    } else while (!/[<>]/.test(lines[to - 1])) to--; // what is said right below it
+    for (next = to; next < lines.length && !lines[next].trim();) next++;
+  }
+  return {from: i, to, end, program};
+}
 const NEWPAGE = /^\s*(?:<(div|p|span)\s[^<>]*page-?break[^<>]*>\s*<\/\1>|<br\s[^<>]*page-?break[^<>]*>|\\(?:newpage|pagebreak|clearpage)|<!--\s*(?:new ?page|page-?break)\s*-->)\s*$/i, MIDDLE = /^\s*<(center|div|p|span|font)(?:\s[^<>]*)?>(.*\S.*)<\/\1>\s*$/i;
 const link = (url, ...inner) => {
   let ok = false;
@@ -1858,7 +1885,7 @@ function webpage(text, {growing = false, tall = false, web = false, screen = glo
 
 const ITEM = /^( *)([-*+•]|\d{1,9}[.)])( +|$)(.*)$/, FENCE = /^( *)(`{3,}|~{3,}) *([^\s`]*).*$/, LINE = /^ *(?:([-*])( *\1){2,}|_( *_){2,4}) *$/;
 const lead = s => s.match(/^ */)[0].length;
-const begins = s => TAGS.test(s) || WRAPPED.test(s) || NEWPAGE.test(s) || /^\s*(?:<details[^<>]*>\s*)?<summary>/i.test(s) || ITEM.test(s) || FENCE.test(s) || LINE.test(s) || /^ {0,3}(#{1,6} |>)|^\s*(\\\[|\$\$)/.test(s);
+const begins = s => TAGS.test(s) || WRAPPED.test(s) || TAGGED.test(s) && BUILT.test(s) && !SAID.test(s) || NEWPAGE.test(s) || /^\s*(?:<details[^<>]*>\s*)?<summary>/i.test(s) || ITEM.test(s) || FENCE.test(s) || LINE.test(s) || /^ {0,3}(#{1,6} |>)|^\s*(\\\[|\$\$)/.test(s);
 // Whether a table starts at line i: its names, then a line of dashes. Models often write it right below a line of text.
 const grid = (lines, i) => lines[i].includes('|') && /^[\s|:-]*-[\s|:-]*$/.test(lines[i + 1] || '') && lines[i + 1].includes('|');
 const formulaic = s => { // "=B2*C2*D2" in a cell is no Markdown
@@ -1889,17 +1916,21 @@ function compose(box, sources, make, from = 0) {
 // more: the text is still being written. Else a program without an end is complete, too.
 function blocks(lines, more) {
   const out = [];
-  let i = 0;
-  const add = (from, make, mark = '') => out.push([lines.slice(from, i).join('\n') + mark, make, from]);
+  let i = 0, html = {from: 0, to: 0, end: 0}; // the lines of HTML without a fence in which it is: they are judged together, see render()
+  const add = (from, make, mark = '') => out.push([lines.slice(from, i).join('\n') + mark, make, from < html.end ? html.from : from]);
   while (i < lines.length) {
     const from = i, l = lines[i];
     let m;
-    if (NEWPAGE.test(l)) {
+    if (i >= html.to && TAGGED.test(l) && !NEWPAGE.test(l)) html = fenceless(lines, i, more);
+    if (i < html.to && html.program) {
+      const text = lines.slice(from, i = html.to).join('\n');
+      add(from, () => h('p', {}, text));
+    } else if (NEWPAGE.test(l)) {
       i++;
       add(from, () => h('hr', {class: 'newpage'}));
-    } else if (!l.trim() || TAGS.test(l) && ![lines[i - 1], lines[i + 1]].some(s => BESIDE.test(s || ''))) {
+    } else if (!l.trim() || TAGS.test(l)) {
       i++;
-    } else if ((m = WRAPPED.exec(l)) && ![lines[i - 1], lines[i + 1]].some(s => BESIDE.test(s || ''))) { // <div align="center">Title</div>
+    } else if ((m = WRAPPED.exec(l)) && (m[2].trim() || LOOKS.test(l))) { // <div align="center">Title</div>
       i++;
       add(from, () => blocks([m[2].trim()], more)[0]?.[1]() || h('p'));
     } else if ((m = /^\s*(?:<details[^<>]*>\s*)?<summary>(.*?)<\/summary>\s*$/i.exec(l))) {
@@ -1949,7 +1980,7 @@ function blocks(lines, more) {
     } else if (/^ {0,3}>/.test(l)) {
       const body = [];
       for (; i < lines.length && lines[i].trim() && (/^ {0,3}>/.test(lines[i]) || !begins(lines[i]) && !grid(lines, i)); i++) body.push(lines[i].replace(/^ {0,3}> ?/, ''));
-      add(from, () => h('blockquote', {}, blocks(body, more).map(x => x[1]())));
+      add(from, () => h('blockquote', {}, blocks(body, more).map(([source, make]) => Object.assign(make(), {source}))));
     } else if (grid(lines, i)) {
       const split = (s, wide) => [s, s.replace(/(`+)(?!`)(.*?[^`])\1(?!`)/g, m => m.replace(/\\?\|/g, '\\|')), s.replace(/\\?\|\\?\|/g, '\\|\\|')].map(cells).find(r => r.length <= wide) || cells(s); // `a || b` is one cell
       const head = split(l, cells(lines[i + 1]).length), side = cells(lines[i + 1]).map(x => /^:-+:$/.test(x) ? 'center' : /-:$/.test(x) ? 'right' : null), body = [];
@@ -1984,8 +2015,8 @@ function blocks(lines, more) {
       const start = ordered ? parseInt(l.trim()) : 0;
       add(from, old => compose(old?.first === start && old.localName === (ordered ? 'ol' : 'ul') ? old : Object.assign(h(ordered ? 'ol' : 'ul', ordered ? {start} : {}), {first: start}), items.map(x => x.join('\n')), n => {
         const inner = blocks(items[n], more);
-        return h('li', /^[☐☑] /.test(items[n][0]) ? {class: 'tick'} : {}, inner.map(([s, make], k) => {
-          const e = make();
+        return h('li', /^[☐☑] /.test(items[n][0]) ? {class: 'tick'} : {}, inner.map(([source, make], k) => {
+          const e = Object.assign(make(), {source}); // see pagetext()
           return e.tagName === 'P' && (k === 0 || inner.length === 1) ? [...e.childNodes] : e;
         }));
       }));
@@ -2052,7 +2083,9 @@ function growing(s) {
 // quickly as the first one.
 function render(box, text, open) {
   const past = box.past && text.startsWith(box.past.text) ? box.past : {text: '', count: 0}, rest = text.slice(past.text.length);
-  const list = blocks((open ? growing(rest) : rest).replace(/\t/g, '    ').split('\n'), open), sure = list.length - 2;
+  const list = blocks((open ? growing(rest) : rest).replace(/\t/g, '    ').split('\n'), open);
+  let sure = list.length - 2;
+  while (sure > 0 && list[sure][2] === list[sure - 1][2]) sure--; // not in the middle of lines that are judged together
   compose(box, list.map(x => x[0]), (i, old) => list[i][1](old), past.count);
   box.past = !open || sure < 3 ? past : {text: text.slice(0, past.text.length + rest.split('\n', list[sure][2]).join('\n').length + 1), count: past.count + sure};
 }
@@ -2409,7 +2442,7 @@ const filed = n => papered(n) + surfed(n);
 // order: about a file to make, and programs. It stands before the words, so the model can read it while these are being typed (leads. Older messages have it behind
 // them). note: which part of a long text it is about
 const led = n => {
-  const order = settings.web ? n?.order?.replace(OUTSIDE, '').trim() : n?.order; // the globe is on by now
+  const order = settings.web ? n?.order?.replace(/^You cannot open links or search the internet now.*$/m, '').trim() : n?.order; // the globe is on by now: OUTSIDE goes, also in the words of an older version
   return n?.leads && order ? `(${order})\n\nThe user writes:\n\n` : '';
 };
 const said = n => papered(n) + led(n) + surfed(n) + (n.told || n.text) + (!n.leads && n.order || n.note ? `\n\n(${[!n.leads && n.order, n.note].filter(Boolean).join('\n\n')})` : '');
@@ -2878,7 +2911,7 @@ function equation(list) {
 
 const elements = text => blocks(text.split('\n')).map(([source, make]) => Object.assign(make(), {source}));
 const textual = text => { // without marks: headings, points and tables as people type them
-  const raised = x => lineal({localName: 'm' + x.localName, children: [{children: [], textContent: ''}, {children: [], textContent: x.textContent.replace(/−/g, '-')}]});
+  const raised = x => /^(?:[°ºª®™*†]+|TM|\[[^\]]*\])$/.test(x.textContent) || /\d$/.test(x.previousSibling?.data || '') && /^(?:[ao]|st|nd|rd|th|er?)$/.test(x.textContent) ? x.textContent : lineal({localName: 'm' + x.localName, children: [{children: [], textContent: ''}, {children: [], textContent: x.textContent.replace(/−/g, '-')}]});
   const plain = x => x.nodeType === 3 ? x.data : x.localName === 'br' ? '\n' : x.localName === 'math' ? lineal(x) : /^su[bp]$/.test(x.localName) ? raised(x) : [...x.childNodes].map(plain).join('');
   const inner = x => { // its blocks, and what stands between them in one line
     const out = [];
@@ -2908,8 +2941,8 @@ const formatted = text => { // the same for Word and Mail: only what they know, 
   box.querySelectorAll('button').forEach(e => e.remove());
   box.querySelectorAll('p, li, p *, li *').forEach(e => [...e.childNodes].forEach(c => c.nodeType === 3 && c.data.includes('\n') && !e.closest('pre') && c.replaceWith(...c.data.split('\n').flatMap((s, i) => i ? [h('br'), s] : [s])))); // the lines of a poem, of a signature
   box.querySelectorAll('li').forEach(e => { // Pages puts what comes after the first line of a point right behind it, if that is no paragraph
-    const at = [...e.childNodes].findIndex(c => /^(?:p|pre|blockquote)$/.test(c.localName));
-    if (at > 0) e.prepend(h('p', {}, [...e.childNodes].slice(0, at)));
+    const all = [...e.childNodes], at = all.findIndex(c => /^(?:p|pre|blockquote|[uo]l|div|h\d|hr)$/.test(c.localName)); // a list or a table in a <p> would leave an empty one
+    if (at > 0 && all.some(c => /^(?:p|pre|blockquote)$/.test(c.localName))) e.prepend(h('p', {}, all.slice(0, at)));
   });
   box.querySelectorAll('table').forEach(e => {
     for (const [k, v] of [['border', 1], ['cellspacing', 0], ['cellpadding', 5]]) e.setAttribute(k, v);
@@ -6265,7 +6298,20 @@ const LESSONS = /^\W*(?:(?:ciao|ehi|hey|ok|allora|per favore|please|puoi|potrest
 const ELSEWISE = /(?:^|[^\p{L}])(?:in|to|into|a|en|nach)\s+(?:java|javascript|js|typescript|kotlin|swift|rust|golang|go|php|ruby|perl|lua|c|c\+\+|c#|matlab|scala|haskell|dart|bash|powershell|vba|visual basic)(?![\p{L}\d+#])/iu;
 const COMPUTES = /(?:^|[^\p{L}])(?:script\p{L}*|(?:programm(?:a|ino)|software|funzion[ei]|algoritm[oi]|codice|program|function|algorithm|code)\s+(?:\p{L}+\s+){0,2}?(?:che|per|in grado di|to|that|which|for)\s+(?:(?:mi|ti|ci|si|lo|la|li|le|i|a|automatically|can)\s+)*(?:calcol|convert|legg|stamp|gener|cont[ai]|ordin|cerc|rinomin|sommi?|gestis|gestire|verific|controll|chied|cifr|indovin|simul|estra|mescol|comput|print|read|sort|count|check|renam|ask|convers|generat|manag|calculat|encrypt|guess|simulat|extract)\p{L}*|(?:programm(?:a|ino)|script|program) (?:dove|in cui|where|in which))(?!\p{L})/iu;
 const CRAFTS = /(?:^|[^\p{L}])(?:cre[aio]\p{L}*|scriv\p{L}*|f(?:ai|are|ammi|acci|accia|ate|ammelo)|realizz\p{L}*|svilupp\p{L}*|genera\p{L}*|costrui\p{L}*|prepar\p{L}*|vorrei|voglio|mi serve|ho bisogno di|dammi|write|create|make|build|develop|generate|give me|i (?:want|need)|crea\p{L}*|escrib\p{L}*|haz\p{L}*|schreib\p{L}*|erstell\p{L}*|écri\p{L}*|crée\p{L}*|crie|faça|escrev\p{L}*|simula)(?!\p{L})[^.?!\n]{0,90}?(?:^|[^\p{L}])(?:programm(?!ator|azion)\p{L}*|script\p{L}*|calcolatric\p{L}*|gioc\p{L}*|app|applicazion\p{L}*|software|funzion\p{L}*|class[ei]|codice|algoritm\p{L}*|convertitor\p{L}*|generator\p{L}*|rubrica|quiz|gestional\p{L}*|bot|programs?|calculator|games?|functions?|class|code|tool|algorithm|converter|programas?|juego|código|spiel|programme|jeu|jogo|[^.?!\n]{0,60}\bpython3?)(?![\p{L}\d])/iu;
-const LINKED = /https?:\/\/|\bwww\.\p{L}|(?:^|[^\p{L}\d@._\/-])(?:[a-z\d][a-z\d-]+\.)+(?:it|com|org|net|eu|gov|edu|info|tv|de|fr|es|ch|uk)(?![\p{L}\d@-]|\.\p{L})|(?:^|[^\p{L}])(?:cerca\p{L}*|(?:ri)?cerch\p{L}*|ricerc\p{L}*|guard\p{L}*|occhiata|controll\p{L}*|trov\p{L}*|verific\p{L}*|vedi|vedere|vai|andare|entra|apri|leggi|usa(?:re|ndo)?|search\p{L}*|look|check|find|browse|open|use|such\p{L}*)(?!\p{L})[^.!?\n]{0,40}[^\p{L}](?:internet|online|google|wikipedia|(?:sul|the) web|in rete)(?!\p{L})|^\W*google (?=\p{L})|(?:^|[^\p{L}])(?:web search|sul sito d\p{L}+|che tempo (?:fa|farà)(?! ch)|previsioni (?:del tempo|meteo)|meteo|ultim(?:e|issime) notizie|notizie (?:di|del) (?:oggi|giorno)|weather (?:in|today|tomorrow|forecast)|(?:latest|today['’]s) news)(?!\p{L})/iu; // it cannot be answered without the network
+// Does it need the network? An address, or somebody who says that it is to be looked for there, or the weather or the news of today. "Come si usa Google Fogli?", an essay about the internet and df.info() do not.
+const LINKED = (() => {
+  const end = '(?![\\p{L}\\d])', no = '[^\\p{L}\\d.!?:;\\n]{1,20}', stem = '(?:(?:ri)?cerc|guard|controll|verific|trov|consult|visit|navig)', him = '(?:mi|ci|ne|l[oaie]|[mt]el[oaie])';
+  const at = '(?:^|[.!?;,(\\n] *|(?:^|[^\\p{L}])(?:ed?|poi|ora|adesso|prima|ok|ciao|anche|per ?favore|please|and|then|now|first|also|you|you to|let[\'’]s)\\s+)'; // where somebody begins to say what is to be done
+  const ask = `(?:${at}(?:${stem}a${him}?|cercate|vedi|vai|apri|leggi|entra|(?:fai|fammi|fate) (?:\\p{L}+ ){0,3}?ricerc\\p{L}+|(?:dai|dammi|date) un['’ ]?occhiata|search|look|check|find|browse|go|open(?! source)|visit|read|suche?|schau|cherche|regarde|busca(?:me)?|procura|pesquisa)|(?:^|[^\\p{L}])(?:puoi|potresti|potete|riesci a|sai|prova a|devi)(?: \\p{L}+)? (?:${stem}ar(?:e|${him})|vedere|andare|aprire|leggere|entrare|(?:fare|farmi|dare) un[a'’ ]* ?(?:\\p{L}+ )?(?:ricerca|occhiata))|(?:^|[^\\p{L}])(?:mi|ci|me l[oaie]) ${stem}h?i)(?! di )${end}`;
+  // What may stand between: not a text that somebody has written about it, and not a name for an "online shop"
+  const gap = `(?:${no}(?!(?:testi?|testo|fras[ei]|tem[ai]|error[ei]|soggett[oi]|verb[oi]|sinonim[oi]|raccont[oi]|dialog[oi]|mi[oa]|miei?|texts?|sentences?|essays?|mistakes?|synonyms?|story|my|our)${end}|(?:un[oa]?|dei|delle|alcun[ie]|due|tre|quattro|cinque|dieci|an?|some|two|three|four|five|ten|\\d+)${no}(?:nom[ei]|slogan|titol[oi]|ide[ae]|mod[oi]|names?|ideas?|ways?|titles?)${end})[\\p{L}\\d]+){0,12}?${no}`;
+  const net = `(?:(?:(?:su|sul|in|nel|con|da|dal|on|from|via|through|with|using|im|auf|sur|en|na)(?: the)? (?:internet|web|google|wikipedia)|online|the (?:\\p{L}+ )?(?:web ?)?site of|(?:il|sul|al|nel|dal) sito (?:\\p{L}+ ){0,2}?d(?:i|el|ell[aeo]|ei|egli))${end}|(?:il|sul|al|nel|dal) sito (?:\\p{L}+ ){0,2}?dell?['’])`;
+  const home = '(?:[a-z\\d][a-z\\d-]*\\.)+(?:it|com|org|net|eu|gov|edu|info|tv|de|fr|es|ch|uk)', near = '(?:(?:il|lo|la|l[\'’]|i|le|su|sul|sulla|a|al|alla|in|nel|nella|da|dal|di|del|della|quest[oa]|sito|pagina|articolo|home|page|to|the|this|site|website|article|at|on|of|from) ?){0,5}';
+  return new RegExp(['https?:\\/\\/', '\\bwww\\.\\p{L}', `(?:^|[^\\p{L}\\d@._\\/"'\`-])${home}\\/[\\p{L}\\d]`, `^\\s*${home}\\W*$`, `(?:${ask}|(?:^|[^\\p{L}])(?:riassumi|cosa (?:dice|c['’]è)|summari[sz]e)) ${near}${home}(?![\\p{L}\\d@(-]|\\.\\p{L})`,
+    `${ask}${gap}${net}`, `${ask}(?: \\p{L}+)? in rete${end}`, `(?:${ask}|${at}(?:usa|use)) (?:the )?(?:internet|web|google|wikipedia)(?= (?:for|to|if|about|su|per|e|se)${end}|\\W*$)`, `(?:^|[^\\p{L}])(?:cosa dic(?:e|ono)(?: su)? (?:internet|wikipedia)|(?:do|run|make) an? (?:\\p{L}+ )?(?:web|internet|online|google) search|(?:^\\W*|you )google (?:it|that|this|the|for|what|who|when|where|how|if|quanto|chi|dove|quando))${end}`,
+    `(?:^|[^\\p{L}"“«'‘])(?:che tempo (?:fa|far[àa])(?! ch| in ingl)|previsioni (?:del tempo|meteo)|(?:il|che|bollettino) meteo (?:di|a|per|oggi|domani|dopodomani)|ultim(?:e|issime) notizie|notizie (?:di|del) (?:oggi|giorno)|weather (?:today|tomorrow|forecast)|what(?:['’]?s| is| will)(?: the)? weather(?: be)?(?: like)? (?:in|at|for|on \\p{L}+day)|(?:latest|today['’]s) news)${end}`, '^\\W*(?:meteo|weather in) \\p{L}',
+  ].join('|'), 'iu');
+})();
 const OUTSIDE = 'You cannot open links or search the internet now, because the user has it switched off: the globe below the text field turns it on. If the message needs something from there, say so in one sentence, do not guess what is behind a link, and give no weather, news or prices of today. If it does not, answer as usual and do not mention this.';
 const LOOKUP = /https?:\/\/|\b(?:cerca\w*|ricerc\w*|internet|online|informati|aggiornat\w*|search|look (?:it )?up|research|latest)\b/i;
 const BREAKS = /(?:^|[^\p{L}])(?:non (?:mi |si |ti |ci |c['’])?(?:funzion\p{L}*|part[eo]\p{L}*|va\b|vanno|muov\p{L}*|ved\p{L}*|apr\p{L}*|rispond\p{L}*|carica\p{L}*|esegu\p{L}*|avvi\p{L}*|succede|gira|esce)|(?:d[àa]|c['’]è|esce|dice|dà|ho|ottengo|ricevo) (?:\p{L}+ )?(?:un |questo |l['’])?(?:error\p{L}*|bug)|si (?:blocca|ferma|chiude)|crash\p{L}*|(?:does|do|is|did)n['’]?t (?:work|start|move|open|run|respond)|not work\p{L}*|(?:get|got|gives?) (?:an? |this )?error|broken|freez\p{L}*|\p{L}*Error:)(?!\p{L})/iu;
@@ -11308,7 +11354,7 @@ const GENRES = [
   ['post', penning('post(?!-)|didascali[ae]|caption|tweet|thread|storia instagram|annunci[oi] (?:per|su|di) (?:instagram|facebook|linkedin|i social)')],
   ['message', penning("messaggi[oi](?! (?:di |d['’])?(?:error|sistem|log|benvenut))|messaggin[oi]|sms|whatsapp|auguri|bigliett(?:o|ino) (?:di|per|d)|condoglianze|(?:text )?messages?|greetings?|birthday card|nachricht|mensaje|mensagem")],
   ['personal', penning("letter[ae] (?:d['’] ?amore|d['’] ?amicizia|d['’] ?addio|di (?:scuse|ringraziamento|perdono|addio)|(?:a|per) (?:un[ao']? |il |la |i |le |l['’]|mi[ao] |mio |mia |al |alla |ai )*(?:amic|mamma|madre|papà|padre|nonn|figli|fidanzat|ragazz|marit|moglie|sorell|fratell|babbo natale))\\p{L}*|love letters?|letter to my (?:mum|mom|mother|dad|father|friend|wife|husband|son|daughter|grand\\p{L}+)|liebesbriefe?|lettre d['’]amour|carta de amor")],
-  ['article', penning('articol[oi](?! (?:[0-9]|(?:in)?determinativ|partitiv))|blog ?post|post (?:per|di|del|sul) (?:il |un |mio )*blog|articles?|artikel|artículos?|artigos?|newsletter|editoriale'), 'bare'],
+  ['article', penning('articol[oi](?! (?:[0-9]+(?![0-9. ]*(?:parol|battut|caratter|righ|pagin|paragraf|word))|(?:in)?determinativ|partitiv))|blog ?post|post (?:per|di|del|sul) (?:il |un |mio )*blog|articles?|artikel|artículos?|artigos?|newsletter|editoriale'), 'bare'],
   ['essay', penning("tem[ai]|test[oi] (?:argomentativ[oi]|espositiv[oi]|descrittiv[oi]|narrativ[oi])|sagg[io]o? (?:brev[ei]|su|sul\\p{L}*|di)|sagg(?:io|i)|componiment[oi]|composizion[ei]|riflession[ei]|essays?|compositions?|aufsatz|dissertation|rédaction|ensayos?|redacción|redação"), 'bare'],
   ['study', penning("relazion[ei] (?:su\\p{L}*|di (?:scienz|stori|geograf|chimic|biolog|fisic|italian|tecnolog)\\p{L}*)|ricerc(?:a|he|hina) (?:su\\p{L}*|di|per)|tesin[ae]|approfondiment[oi]|reports? (?:on|about)|referat|exposés? sur"), 'bare'],
   ['summary', penning("riassunt[oi]|sintesi(?! (?:prote|cloro|chimic|organic|ma?teri))|sunto|summar(?:y|ies)|zusammenfassung|résumés?|resumen|resumo"), 'bare'],
@@ -12322,7 +12368,7 @@ async function browse(x, n, say, signal, track = () => {}) { // what the interne
   signal.throwIfAborted();
   for (let i = 0; i < 10; i++) for (const s of lists.map(l => l[i])) { // the best of every search first
     const key = s && s.link.replace(/^https?:\/\/(www\.)?|[#?].*$|\/$/g, ''), host = s && home(s.link);
-    if (!s || seen.has(key) || (often.get(host) || 0) > 1 && !links.length) continue;
+    if (!s || !links.length && (seen.has(key) || (often.get(host) || 0) > 1)) continue; // links that somebody has written are different ones, perhaps only behind the ?
     seen.add(key);
     often.set(host, (often.get(host) || 0) + 1);
     found.push(s);
