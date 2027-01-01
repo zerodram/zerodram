@@ -877,6 +877,69 @@ return JSON.stringify(out);""")
         self.assertEqual((got['asks'], got['stays']), ([True, True, 3], 3))
         self.assertEqual(got['gone'], [['What is caffè?', 'Hello, who are you?'], 2])
 
+    def test_a_message_that_waits(self):
+        """What somebody sends while an answer is written is on the disk at once, with its photo, and the answer counts as broken off until it is whole. "Go on" is said to an answer that has broken off, also if a message waits below it.
+        A question that waits for its file stays in the field if its chat is gone."""
+        got = self.script(ANSWERS % json.dumps(['One day it was winter. ', 'And then it was spring.', 'Yes.']) + r"""
+const soon = ms => new Promise(f => { const end = performance.now() + ms, c = new MessageChannel(); c.port1.onmessage = () => performance.now() >= end ? f() : c.port2.postMessage(0); c.port2.postMessage(0); });
+const all = async (name, db = store) => { db = await db; return new Promise(f => db.transaction(name).objectStore(name).getAll().onsuccess = e => f(e.target.result)); }, until = async test => { for (let i = 0; i < 300 && !test(); i++) await soon(30); };
+const disk = async () => ({nodes: (await all('talks')).flatMap(x => Object.values(x.nodes).filter(n => n.role === 'assistant').map(n => [n.text, !!n.halt])), waits: (await all('talks')).flatMap(x => (x.waits || []).map(m => [m.text, m.own.length])), photos: (await all('pictures', kept)).length});
+const quick = call; // an answer stops in the middle until go() is called
+let go, wait = new Promise(f => go = f), slow = 0;
+call = async (path, body, signal, ...more) => {
+  if (path === '/see') return {json: async () => ({name: 'one', fine: false})};
+  if (path.startsWith('/read') && slow) await soon(slow);
+  if (path !== '/v1/chat/completions' || !body.stream || body.max_tokens === 0) return quick(path, body, signal, ...more);
+  const r = (await quick(path, body, signal, ...more)).body.getReader(), first = await r.read();
+  return {body: new ReadableStream({async start(c) {
+    signal?.addEventListener('abort', () => c.error(new DOMException('', 'AbortError')));
+    c.enqueue(first.value);
+    await wait;
+    try { for (let x; !(x = await r.read()).done;) c.enqueue(x.value); c.close(); } catch {}
+  }})};
+};
+const photo = async name => { const c = document.createElement('canvas'); c.width = c.height = 300; c.getContext('2d').fillRect(0, 0, 200, 90); return new File([await new Promise(f => c.toBlob(f))], name); }, type = text => { $('text').value = text; $('text').oninput?.(); send(); };
+engine.settings.eyes = true;
+type('Tell me a story');
+await soon(400);
+take([await photo('sea.png')]);
+await until(() => files.length && files.every(f => f.ready));
+type('What is in the photo?');
+await soon(300);
+out.waiting = await disk();
+[...log.querySelectorAll('button')].find(b => b.textContent === t('remove') || b.title === t('remove')).click();
+await soon(300);
+out.removed = await disk();
+stopping();
+await soon(300);
+out.stopped = await disk();
+lines.set(talk, [{text: 'And in summer?', own: [], at: talk.at, parts: []}]); // as it is when the program starts again
+go();
+type('go on');
+await until(() => out.asked.length > 2 && !live.size);
+await soon(300);
+out.path = path(talk, talk.at).filter(n => !n.hidden).map(n => n.text);
+out.whole = await disk();
+select(fresh());
+$('ghost').click();
+engine.settings.eyes = false; // then the words in a photo are read, and that takes its time
+slow = 600;
+take([await photo('work.png')]);
+await soon(60);
+const count = out.asked.length;
+type('What is my homework?');
+await soon(60);
+$('new').click();
+await soon(1500);
+out.left = [out.asked.length - count, $('text').value, files.map(f => f.name)];
+return JSON.stringify(out);""")
+        self.assertEqual(got['waiting'], dict(nodes=[['One day it was winter. ', True]], waits=[['What is in the photo?', 1]], photos=1))
+        self.assertEqual(got['removed'], dict(nodes=[['One day it was winter. ', True]], waits=[], photos=0))
+        self.assertEqual(got['stopped'], dict(nodes=[['One day it was winter. ', True]], waits=[], photos=0))
+        self.assertEqual(got['path'], ['Tell me a story', 'One day it was winter. And then it was spring.', 'And in summer?', 'Yes.'])
+        self.assertEqual(got['whole'], dict(nodes=[['One day it was winter. And then it was spring.', False], ['Yes.', False]], waits=[], photos=0))
+        self.assertEqual(got['left'], [0, 'What is my homework?', ['work.png']])
+
     def test_what_is_copied(self):
         """Somebody pastes an answer into a mail or into a document. The code of a step is there, powers are, and nothing stands in a paragraph that cannot hold it."""
         texts = ['1. Make a file `index.html`:\n\n   ```html\n   <!DOCTYPE html>\n   <html><body><p>Hi</p></body></html>\n   ```\n2. Open it.', '> Look:\n>\n> ```js\n> let a = 1;\n> ```', '- Hours\n\n  | Day | From |\n  |---|---|\n  | Monday | 9 |\n\n  A note below.\n- Prices',

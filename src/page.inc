@@ -2345,7 +2345,7 @@ const photo = async id => photos.get(id) || await kept.then(db => db && new Prom
   r.onsuccess = () => done(r.result && new Blob([r.result.bytes], {type: r.result.type}));
   r.onerror = () => done(null);
 }));
-const pictures = x => [...new Set(Object.values(x.nodes).flatMap(n => n.files || []))].filter(f => f.photo);
+const pictures = x => [...new Set([...Object.values(x.nodes).flatMap(n => n.files || []), ...(x.waits || []).flatMap(m => m.own)])].filter(f => f.photo); // also those of the messages that wait
 let looking = Promise.resolve();
 const present = (f, picture, signal) => looking = looking.catch(() => {}).then(async () => { // shows a picture to the model, one after the other
   if (!eyes() || !picture || signal?.aborted) return;
@@ -2404,7 +2404,10 @@ const opened = new Promise(done => {
 const shelf = () => store.transaction('talks', 'readwrite').objectStore('talks');
 const write = x => {
   if (!store || x.temporary || !Object.keys(x.nodes).length) return;
-  shelf().put(x);
+  const open = writing(x).filter(n => !n.halt && !live.get(n).ended); // if the program is closed now, they end here: then "Go on" stands below them
+  open.forEach(n => n.halt = true);
+  shelf().put(x); // it is copied at once
+  open.forEach(n => n.halt = undefined);
   for (const {photo: id} of pictures(x)) if (photos.has(id) && !stored.has(id)) {
     const picture = photos.get(id);
     stored.add(id);
@@ -13303,6 +13306,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
       const done = compiled(x, up, n, me, way, stop.signal);
       if (await done) {
         delete me.book;
+        me.ended = true;
         write(x);
         return respell(x, up, n, me, stop.signal);
       }
@@ -13369,7 +13373,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     poll();
     if (n.ran && (!more || me.ran) && !n.problem && !n.halt) return proceed(x, up, n); // also when its program has run in the part that went on
     if (faulty(n) && !n.problem && !n.halt && !lines.get(x)?.length && chain(x, n).filter(faulty).length <= TRIES) return correct(x, up, n); // a message that waits goes first
-    if (n.problem || next(x) || n.halt || circled(x, n) && unroll(x, up, n)) return;
+    if (n.problem || next(x) || n.halt || stop.signal.aborted || circled(x, n) && unroll(x, up, n)) return; // aborted: while its words were being checked. It is whole then, but nothing follows it
     if (!n.cut && up.code && /^```run\b/m.test(n.text) && !runblock(n.text) && (n.resumed = (n.resumed || 0) + 1) <= 2) return answer(x, up, true, n); // it ended in the middle of its program: it goes on from there
     const go = up.up && spilt(n) && settings.press;
     if (!go && !n.cut && onward(x, up, n)) return;
@@ -13395,10 +13399,7 @@ function proceed(x, up, n) { // with what the program has printed
 function preserve(x, n, me) { // the program may be closed at any moment: then the chat has what was written so far, and "Go on"
   if (performance.now() - (me.kept || 0) < 3000 || !n.text && !n.book) return;
   me.kept = performance.now();
-  const all = writing(x); // perhaps there are two
-  all.forEach(o => o.halt = true);
-  write(x); // it is copied at once
-  all.forEach(o => o.halt = undefined);
+  write(x);
 }
 // Small slips around a right page or program: no marks around it, marks in the middle of a line, or another language or none behind them.
 const bareframe = text => {
@@ -13449,9 +13450,9 @@ async function further(x, up, n) { // it goes on after the old messages have mad
 }
 
 async function ask(x, up) { // as many answers as wanted. The others start when the first one has read the text
-  const count = settings.count;
-  await answer(x, up, true);
-  for (let i = 1; i < count; i++) answer(x, up);
+  const count = settings.count, one = answer(x, up, true), first = x.nodes[x.at];
+  await one;
+  for (let i = 1; i < count && !first.halt; i++) answer(x, up); // it may have been stopped while it read
   const all = versions(x, x.nodes[x.at]);
   x.at = all.at(-count)?.id ?? x.at;
   if (talk === x) draw();
@@ -13511,7 +13512,8 @@ function send() {
   size();
   chosen();
   down = true;
-  lines.set(talk, [...(lines.get(talk) || []), m]); // behind one that still waits because an answer has broken off
+  const all = lines.get(talk) || [], on = !m.own.length && ONWARDS.test(m.text) && !writing(talk).length; // "continua" is said to the answer that has broken off
+  lines.set(talk, on ? [m, ...all] : [...all, m]); // behind one that still waits because an answer has broken off
   if (!writing(talk).length) return next(talk);
   writing(talk).forEach(n => live.get(n)?.respells?.abort());
   draw();
@@ -13524,6 +13526,7 @@ const second = text => { // "una presentazione su Leonardo e un riassunto in pdf
 };
 function sendoff() { // what was waiting, in the chat in which it was typed: perhaps another one is open by now
   const here = talk, x = send.soon;
+  if (x !== here && x.temporary) return void (send.soon = false, buttons()); // it has been deleted, or nobody can come back to it: the question stays in the field
   if (x !== here) select(x);
   send();
   if (x !== here) select(here);
@@ -13551,6 +13554,7 @@ function next(x) { // the first one that waits. Returns whether there is one
 function queued(x, m) {
   const out = back => () => {
     lines.set(x, lines.get(x).filter(o => o !== m));
+    for (const {photo: id} of m.own) if (id) photo(id).then(p => (back && p && photos.set(id, p), stored.delete(id), frame(id))); // no chat has them any more. If the message comes again, they are kept again
     if (back) {
       $('text').value = [m.text, $('text').value].filter(Boolean).join('\n');
       files = [...files, ...m.own.map(f => ({...f, ready: true, stop: new AbortController()}))];
@@ -13659,7 +13663,7 @@ function aloud(body, button) {
 }
 
 const wording = (x, n, empty) => { // an answer without its programs, but with the tables that they show, and without pages that did not work
-  const kind = asker(x, n).make, parts = chain(x, n).filter(o => o === n || !faulty(o)).map(o => [filledin(unmarked(unrun(o.text), kind), !empty && o.filled).trim(), ...(o.ran?.tables || []).map(({title, rows}) => marked([title, rows]))]);
+  const kind = asker(x, n).make, broken = n.halt || n.problem || n.cut, parts = chain(x, n).filter(o => o === n || !faulty(o) || broken && !surpassed(x, o)).map(o => [filledin(unmarked(unrun(o.text), kind), !empty && o.filled).trim(), ...(o.ran?.tables || []).map(({title, rows}) => marked([title, rows]))]);
   return (kind ? [...parts.map(p => p[0]), ...parts.flatMap(p => p.slice(1))] : parts.flat()).filter(Boolean).join('\n\n');
 };
 const CODEFILE = /\.(?:py|js|ts|jsx|tsx|java|kt|c|h|cpp|hpp|cs|css|html?|json|xml|ya?ml|sh|sql|rb|go|rs|swift|php|ipynb|lua|r|m)$/i;
@@ -14248,7 +14252,7 @@ function select(x, words = []) { // words: what was searched for. It shows the p
   while (walk.nextNode()) if (words.some(w => w.test(walk.currentNode.data))) all.push(walk.currentNode);
   const spot = all.find(e => words.every(w => w.test(e.parentNode.closest('p, li, tr, h1, h2, h3, h4, .said')?.textContent || ''))) || all[0];
   spot?.parentNode.closest('.clipped')?.classList.add('all');
-  if (spot) at.setStart(spot, bared(spot.data).indexOf(words.find(w => w.test(spot.data)).bare)), at.setEnd(spot, at.startOffset + 1);
+  if (spot) at.setStart(spot, Math.min(bared(spot.data).indexOf(words.find(w => w.test(spot.data)).bare), spot.data.length - 1)), at.setEnd(spot, at.startOffset + 1); // a Korean letter has several parts there
   const place = at.getBoundingClientRect();
   if (spot && place.height) log.scrollTop += place.top - log.getBoundingClientRect().top - log.clientHeight / 2; // the word itself, for an answer may be longer than the window
   else box.scrollIntoView({block: 'center'});
@@ -14260,7 +14264,7 @@ const spelt = word => { // "citta" finds "città"
   const bare = bared(word);
   return {bare, test: s => bared(s).includes(bare)};
 };
-const leaving = go => talk.temporary && path(talk).length ? certain(t('remove'), t('leaving'), () => (lines.set(talk, []), stopping(), go())) : go(); // the page has promised not to keep it
+const leaving = go => talk.temporary && path(talk).length ? certain(t('remove'), t('leaving'), () => (lines.set(talk, []), stopping(), pressing?.talk === talk && pressing.stop.abort(), go())) : go(); // the page has promised not to keep it
 const certain = (title, text, then) => show(title, h('div', {class: 'in'}, h('p', {}, text), h('div', {class: 'acts'}, plain(t('close'), () => $('box').close()), plain(t('remove'), () => ($('box').close(), then()), true))));
 function list() {
   if (rename.field?.isConnected) return; // somebody is typing a name
@@ -14275,12 +14279,12 @@ function list() {
     if (g !== group) out.push(h('h2', {}, t(group = g)));
     const name = h('button', {type: 'button', title: x.code ? `${x.title} · ${t('coder')}` : x.title, onclick: () => leaving(() => select(x, words)), ondblclick: () => rename(x, name)}, ...(x.code ? [icon('code')] : []), x.title);
     out.push(h('div', {class: 'talk' + (x === talk && !shopping() ? ' now' : '')}, name, tool('edit', t('rename'), () => rename(x, name)), tool('save', t('saveas'), e => save(x, e.currentTarget)), tool('bin', t('remove'), () => certain(t('wipeone'), x.title, () => {
+      for (const f of pictures(x)) frame(f.photo);
       lines.set(x, []);
       writing(x).forEach(n => live.get(n).stop.abort());
       if (pressing?.talk === x) pressing.stop.abort();
       talks.delete(x.id);
       if (store) shelf().delete(x.id);
-      for (const f of pictures(x)) frame(f.photo);
       forget({user: x.id});
       x.temporary = true;
       x === talk ? select(fresh()) : list();
@@ -15066,7 +15070,7 @@ async function watch(file, f) { // a picture. The model looks at it if it can, a
 function handed(f) { // more of a file is known that is in a message already
   if (!f.copy) return;
   f.copy.pages = f.pages;
-  talks.forEach(x => Object.values(x.nodes).some(n => n.files?.includes(f.copy)) && write(x));
+  talks.forEach(x => [...Object.values(x.nodes).map(n => n.files), ...(x.waits || []).map(m => m.own)].some(all => all?.includes(f.copy)) && write(x));
 }
 async function read(file, f) {
   if (file.holds) return gather(f, await file.holds);
@@ -15565,7 +15569,8 @@ $('text').onkeydown = e => {
     send();
   } else if (e.key === 'ArrowUp' && !e.target.value) {
     const mine = path(talk).findLast(n => n.role === 'user' && !n.hidden);
-    if (mine) (e.preventDefault(), edit(talk, mine, shown.get(mine).box));
+    const box = mine && shown.get(mine)?.box;
+    if (box) (e.preventDefault(), box.classList.contains('editing') ? box.querySelector('textarea').focus() : edit(talk, mine, box)); // it may be there from before, with what was typed
   }
 };
 $('text').onpaste = e => e.clipboardData.files.length && (e.preventDefault(), take(e.clipboardData.files));
