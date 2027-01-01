@@ -1117,6 +1117,14 @@ tall(), log.onscroll();
 return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got, [True] * 5)
 
+    def test_a_program_that_is_only_shown(self):
+        """If it is to find the answer, it runs, and what the model has made up is never there. In a chat about programs it is an example."""
+        said = ['We try all.\n\n```python\nprint(6 * 7)\n```\n\nIt prints 41, so it is 41.', 'It is 42.']
+        got = self.script(LINES % (json.dumps(said), '[]', json.dumps('How many eggs are in seven boxes of six?')))
+        self.assertEqual([(n[1], (n[2] or {}).get('output')) for n in got['path'] if n[0] == 'assistant'], [('We try all.\n\n```run python\nprint(6 * 7)\n```', '42'), ('It is 42.', None)])
+        got = self.script(LINES % (json.dumps(said[:1]), '[]', json.dumps('How does one multiply two numbers in Python?')))
+        self.assertEqual([n[1:] for n in got['path'] if n[0] == 'assistant'], [[said[0], None]])
+
     def test_a_program_without_a_result(self):
         """A program that looks for something and prints nothing has a mistake. The model hears that, and its next answer begins with another program."""
         got = self.script(LINES % (json.dumps(['```run\nfor (const x of [1, 2, 3]) if (x > 5) print(x);\n```', 'for (const x of [1, 2, 3]) if (x > 1) print(x);\n```', 'They are 2 and 3.']), '[]', json.dumps('Which of the numbers 1, 2 and 3 are greater than one?')))

@@ -11463,6 +11463,15 @@ const runblock = text => { // the first program of a text, as RegExp.exec gives 
   }
   return null;
 };
+// Now and then a model only shows the program that is to find the answer, and then makes up what it prints. So the first one of an answer runs as
+// well, unless the chat is about programs. -> the text in which it is one of those that run, or nothing
+const TECHNICAL = /(?:^|[^\p{L}])(?:codic[ei]|cod(?:e|ing)|script\p{L}*|programm\p{L}*|programs?|python|javascript|typescript|java|sql|html|css|bash|shell|regex|api|librer\p{L}+|librar\p{L}+|algorit\p{L}*|funzion[ei]|functions?|debug\p{L}*|bugs?|compil\p{L}*|sintassi|syntax|loops?|arrays?|snippets?)(?!\p{L})/iu;
+const borrowed = (x, up, n) => {
+  const m = /^```(py(?:thon3?)?|js|javascript)[ \t]*\n/im.exec(n.text);
+  if (!m || /^```/m.test(n.text.slice(0, m.index)) || x.code || up.trial || up.site || up.make || up.leaf || chain(x, n).some(o => o !== n && o.ran) || path(x, up.id).some(o => o.role === 'user' && !o.hidden && TECHNICAL.test(o.text))) return '';
+  const text = `${n.text.slice(0, m.index)}\`\`\`run${/^p/i.test(m[1]) ? ' python' : ''}\n${n.text.slice(m.index + m[0].length)}`, code = runblock(text)?.[1];
+  return code && /\b(?:print|console\.log)\s*\(/.test(code) && !ASKING.test(code) ? text : '';
+};
 const unrun = text => { // without its programs
   for (let p; (p = runblock(text));) text = text.slice(0, p.index) + text.slice(p.index + p[0].length).replace(/^\n/, '');
   return text;
@@ -13270,7 +13279,9 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
       }
       if (delta?.content || delta?.reasoning_content) at.begun();
       preserve(x, n, me);
-      const program = up.code && delta?.content?.includes('`') && runblock(n.text);
+      const closes = up.code && delta?.content?.includes('`');
+      if (closes && !runblock(n.text)) n.text = borrowed(x, up, n) || n.text;
+      const program = closes && runblock(n.text);
       if (program) { // nothing that comes after it can know what it prints
         own.abort();
         await perform(program);
