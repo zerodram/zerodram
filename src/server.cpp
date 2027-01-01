@@ -5,7 +5,7 @@
 //                         Only for servers that other computers cannot reach
 //   GET  /engine/models   the weight files of the folder
 //   GET  /engine/experts  a byte for every expert, see Store::map
-//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text, or what is read ahead is read faster
+//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text. What nobody waited for goes on faster
 //   GET  /library         the models that can be downloaded, and how far the downloads are
 //   POST /read            the text of the document or picture in the body, whose name is in the header X-Name (encoded as in
 //                         an address). The answer has a line of JSON for every page as soon as it is read, see reader.mm

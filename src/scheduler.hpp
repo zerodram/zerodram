@@ -73,7 +73,8 @@ public:
 
 private:
     friend class Scheduler;
-    bool pressing() const { return (o.limit && !o.calm) || haste.load(std::memory_order_relaxed); } // somebody waits for it
+    bool pressing() const { return (o.limit && !o.calm && !o.look) || haste.load(std::memory_order_relaxed); } // somebody waits for it
+    bool hurried() const { return !o.calm && haste.load(std::memory_order_relaxed); } // its thoughts shall end
     std::vector<int64_t> tokens;
     Sights sights; // its pictures stay as long as it needs them
     Options o;

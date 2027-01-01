@@ -1067,10 +1067,10 @@ const KEYS = new Set(('and as assert async await auto bool boolean break case ca
   'typeof undefined union unsigned use using var virtual void volatile where while with yield then fi done echo local select insert update delete create ' +
   'table from where join on group by order having limit values into set and or not null primary key').split(' '));
 const PLAIN = /^(|text|txt|plain|plaintext|output|console|markdown|md|csv|log)$/i;
-const coloured = language => { // what gets a colour: remarks, texts, numbers, words
-  const hash = /^(py|python|sh|bash|zsh|shell|ruby|rb|yaml|yml|toml|r|perl|make|makefile|dockerfile|ini)$/i.test(language);
-  return new RegExp((hash ? '(#[^\\n]*' : '(//[^\\n]*|/\\*[\\s\\S]*?\\*/|<!--[\\s\\S]*?-->' + (/sql|lua|haskell/i.test(language) ? '|--[^\\n]*' : '')) +
-    ')|("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`)|\\b(\\d[\\w.]*)|([A-Za-z_$][\\w$]*)', 'g');
+const coloured = (language, open) => { // what gets a colour: remarks, texts, numbers, words. open: one that has no end yet goes on to the end of the code
+  const hash = /^(py|python|sh|bash|zsh|shell|ruby|rb|yaml|yml|toml|r|perl|make|makefile|dockerfile|ini)$/i.test(language), till = s => open ? `(?:${s}|$)` : s;
+  return new RegExp((hash ? '(#[^\\n]*' : '(//[^\\n]*|/\\*[\\s\\S]*?' + till('\\*/') + '|<!--[\\s\\S]*?' + till('-->') + (/sql|lua|haskell/i.test(language) ? '|--[^\\n]*' : '')) +
+    ')|("""[\\s\\S]*?' + till('"""') + '|\'\'\'[\\s\\S]*?' + till('\'\'\'') + '|"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*' + till('`') + ')|\\b(\\d[\\w.]*)|([A-Za-z_$][\\w$]*)', 'g');
 };
 const CODENAMES = {py: 'Python', python: 'Python', python3: 'Python', js: 'JavaScript', javascript: 'JavaScript', mjs: 'JavaScript', jsx: 'JSX', ts: 'TypeScript', typescript: 'TypeScript', tsx: 'TSX',
   sh: 'Shell', shell: 'Shell', bash: 'Bash', zsh: 'Zsh', console: 'Terminal', powershell: 'PowerShell', ps1: 'PowerShell', bat: 'Batch', cmd: 'Batch', json: 'JSON', html: 'HTML', xml: 'XML', svg: 'SVG',
@@ -1078,11 +1078,11 @@ const CODENAMES = {py: 'Python', python: 'Python', python3: 'Python', js: 'JavaS
   rs: 'Rust', rb: 'Ruby', ruby: 'Ruby', php: 'PHP', r: 'R', matlab: 'MATLAB', lua: 'Lua', dart: 'Dart', scala: 'Scala', yaml: 'YAML', yml: 'YAML', toml: 'TOML', ini: 'INI', md: 'Markdown',
   markdown: 'Markdown', tex: 'LaTeX', latex: 'LaTeX', dockerfile: 'Dockerfile', makefile: 'Makefile', diff: 'Diff', csv: 'CSV'};
 const codename = language => /^(?:|text|txt|plain|plaintext)$/i.test(language || '') ? t('codetext') : CODENAMES[language.toLowerCase()] || language; // above a block of code
-function colours(code, language) {
+function colours(code, language, open) {
   if (PLAIN.test(language)) return [code];
   const out = [], sql = /sql/i.test(language);
   let at = 0;
-  for (const m of code.matchAll(coloured(language))) {
+  for (const m of code.matchAll(coloured(language, open))) {
     const kind = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : KEYS.has(sql ? m[4].toLowerCase() : m[4]) ? 'k' : m[4] && code[m.index + m[0].length] === '(' ? 'f' : ''; // f: a function
     if (!kind) continue;
     if (m.index > at) out.push(code.slice(at, m.index));
@@ -1098,13 +1098,13 @@ function tint(box, code, language) {
   for (let e; (e = box.children[k]) && e.whole && code.startsWith(e.whole, from); k++) from += e.whole.length;
   while (box.children.length > k) box.lastChild.remove();
   const rest = code.slice(from);
-  if (rest.length > 1000) for (const m of [...(PLAIN.test(language) ? [] : rest.matchAll(coloured(language))), {index: rest.length, 0: ''}]) {
+  if (rest.length > 1000) for (const m of [...(PLAIN.test(language) ? [] : rest.matchAll(coloured(language, true))), {index: rest.length, 0: ''}]) {
     const line = rest.lastIndexOf('\n', m.index - 1) + 1;
     if (line > at) end = line;
     at = m.index + m[0].length;
   }
   if (end) box.append(Object.assign(h('span', {class: 'lines'}, colours(rest.slice(0, end), language)), {whole: rest.slice(0, end)})); // a block of its own, else all of it is laid out again with every word
-  box.append(h('span', {}, colours(rest.slice(end), language)));
+  box.append(h('span', {}, colours(rest.slice(end), language, true)));
 }
 
 async function copy(text, button, html) { // html: the same with its formats
@@ -1157,7 +1157,7 @@ function framed(text) {
 
 // A program in JavaScript or Python that needs nothing of a page can be tried out, see execute().
 const ENDINGS = {javascript: 'js', typescript: 'ts', python: 'py', python3: 'py', markdown: 'md', bash: 'txt', sh: 'txt', shell: 'txt', text: 'txt', 'c++': 'cpp', 'c#': 'cs', csharp: 'cs', rust: 'rs', ruby: 'rb', kotlin: 'kt', latex: 'tex', yml: 'yaml', matlab: 'm', golang: 'go'};
-const SNAKY = /^(?:py|python3?)$/i, PYTHON = /^ *(?:`{3,}|~{3,}) *run[ \t]+(?:python3?|py)\b/i; // a code block, and a program
+const SNAKY = /^(?:py|python3?)$/i, PYTHON = /^ *(?:`{3,}|~{3,}) *run[ \t]+(?:python3?|py)\b/i, PYTHONS = new RegExp(PYTHON.source, 'im'); // a code block, and a program
 // The modules that the Python here has, and that work in it: no windows, no network, no other threads.
 const STANDARD = new Set(`__future__ abc argparse array ast asyncio atexit base64 binascii bisect builtins bz2 cProfile calendar cmath cmd code codecs collections colorama colorsys compression configparser contextlib contextvars copy csv
   dataclasses datetime decimal difflib dis doctest email enum errno filecmp fileinput fnmatch fractions functools gc getopt getpass gettext glob graphlib gzip hashlib heapq hmac html importlib inspect io ipaddress itertools json keyword linecache
@@ -2732,7 +2732,7 @@ async function synonyms(x, n, all, least, signal, me) { // least: fewer words ar
     at.guess?.stop.abort();
     const last = path(x, n.up).filter(o => o.role === 'user' && !o.hidden).at(-1)?.text, own = at.guess = {words, stop: new AbortController()};
     own.more = call('/v1/chat/completions', {messages: [{role: 'user', content: `A text begins like this:\n"""\n${entire(all[0]).slice(0, 600)}\n"""\n\n${last ? `A question about it was: ${last.slice(0, 300)}\n\nThe next question` : 'A question about it'
-      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, calm: !!me, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.stop.signal)
+      }: ${n.text.slice(0, 1000)}\n\nWrite up to 12 single words that a passage with the answer probably contains, in the language of the text. Only the words, separated by commas.`}], max_tokens: 60, temperature: 0, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.stop.signal)
       .then(async r => ' ' + (await r.json()).choices[0].message.content).catch(() => {
         if (at.guess === own) at.guess = null;
         return '';
@@ -12486,13 +12486,13 @@ async def _go(code):
   let begun = null, asked = null, wants = () => {}; // begun: Python, if it has begun ahead of its program. asked: what a program had printed when it asked for something, and what happens then
   const python = async ({loader, asm, wasm, stdlib, lock}, files, raw = []) => {
     for (const s of [loader, asm]) (0, eval)(s);
-    const own = {'pyodide.asm.wasm': [wasm, 'application/wasm'], 'python_stdlib.zip': [stdlib, 'application/zip']};
+    const own = {'pyodide.asm.wasm': ['', 'application/wasm'], 'python_stdlib.zip': [stdlib, 'application/zip']};
     self.fetch = async url => { // it has no network, only these
       const [body, type] = own[String(url).split('/').pop()] || [];
-      if (!body) throw new TypeError('there is no network here');
+      if (!type) throw new TypeError('there is no network here');
       return new Response(body, {headers: {'Content-Type': type}});
     };
-    WebAssembly.instantiateStreaming = async (r, imports) => WebAssembly.instantiate(await (await r).arrayBuffer(), imports);
+    WebAssembly.instantiateStreaming = async (r, imports) => ({module: wasm, instance: await WebAssembly.instantiate(wasm, imports)}); // the frame has compiled it, see nested()
     const names = new Set(), py = await self.loadPyodide({indexURL: 'file:///python/', createPyodideModule: self._createPyodideModule, lockFileContents: JSON.parse(lock), env: {HOME: '/home/pyodide', PYTHONHASHSEED: '0'}, stdin: () => null,
       fsInit: FS => {
         for (const f of files) {
@@ -12504,6 +12504,12 @@ async def _go(code):
           if (name && !names.has(name) && r.bytes instanceof ArrayBuffer) (names.add(name), FS.writeFile(name, new Uint8Array(r.bytes)));
         }
       }});
+    // WebKit ends a thread only while JavaScript runs in it. A loop without an end would go on for ever, with a whole core, also after its frame is gone.
+    // Python looks here after every few steps, whether it should stop.
+    py.setInterruptBuffer({get 0() {
+      for (let k = 0; k < 2; k++); // a loop has a place at which the thread can end
+      return 0;
+    }, set 0(x) {}});
     const letters = new TextDecoder();
     let again = false; // the next letters come over this line, as in a bar that grows
     const write = b => {
@@ -12717,10 +12723,32 @@ async def _go(code):
     }
   };
 }
-const shuttle = () => `<scr${'ipt'}>const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(`const NUMERAL = ${NUMERAL};\n${figured}\n${rowsof}\n(${apart})();`).replace(/</g, '\\u003c')}], {type: 'text/javascript'})));
+const shuttle = many => `<scr${'ipt'}>const source = URL.createObjectURL(new Blob([${JSON.stringify(`const NUMERAL = ${NUMERAL};\n${figured}\n${rowsof}\n(${apart})();`).replace(/</g, '\\u003c')}], {type: 'text/javascript'}));
+${many ? `const threads = new Map();
+let built;
+const begin = id => {
+  const w = new Worker(source), tell = data => threads.get(id) === w && parent.postMessage({id, data}, '*');
+  threads.set(id, w);
+  w.onmessage = m => tell(m.data);
+  w.onerror = m => tell({error: m.message || 'the program could not begin'});
+  return w;
+};
+onmessage = async e => {
+  if (e.source !== parent) return;
+  const {id, over, python, ...task} = e.data;
+  if (python) return void (built = WebAssembly.compile(python.wasm).then(wasm => ({...python, wasm})));
+  if (over) return void (threads.get(id)?.terminate(), threads.delete(id));
+  const w = threads.get(id) || begin(id);
+  try {
+    const own = await built;
+    if (threads.get(id) === w) w.postMessage({...task, python: own});
+  } catch (e) {
+    parent.postMessage({id, data: {error: 'Python could not begin here: ' + e.message}}, '*');
+  }
+};` : `const w = new Worker(source);
 w.onmessage = m => parent.postMessage(m.data, '*');
 w.onerror = m => parent.postMessage({error: m.message || 'the program could not begin'}, '*');
-onmessage = e => e.source === parent && w.postMessage(e.data);
+onmessage = e => e.source === parent && w.postMessage(e.data);`}
 parent.postMessage('ready', '*');</scr` + 'ipt>';
 // The files in which a program has not found what it looked for. Some print them instead of calling notFound.
 const LOST = /(?:^|[^\p{L}])(?:missing|(?:not|nothing) found|no match|skipped|failed|mancant\p{L}*|non trovat\p{L}*|saltat\p{L}*)(?!\p{L})[^\n]*/giu;
@@ -12769,34 +12797,75 @@ const execute = async (code, files = [], signal, before = [], python = false, mo
     return {output: '', error: `Python could not be loaded (${e.message}). Write the program in JavaScript instead`, reason: e.message, files: [], charts: [], tables: [], lost: [], failed: [], ms: 0, python: true};
   }
 };
-const stage = () => { // a frame for a program
+const stage = (hears, many) => { // a frame for a program, which runs in a thread there. hears(data): what comes from it, 'ready' first -> {post, end}
   const box = h('iframe', {src: '/view', sandbox: 'allow-scripts', hidden: true, title: t('programs'), onload: () => {
     box.onload = null;
-    box.contentWindow.postMessage(shuttle(), '*');
-  }});
-  document.body.append(box);
-  return box;
-};
-const SPARE = 120; // seconds that a frame waits for the next answer
-const poised = async files => { // Python begins while the user thinks about an answer, so that the program goes on at once
-  const [python, raw] = await Promise.all([serpent(), uncooked(files)]), box = stage(), it = {box, ready: false}, hear = e => {
-    if (e.source !== box.contentWindow || e.data !== 'ready') return;
-    removeEventListener('message', hear);
-    it.ready = true;
-    box.contentWindow.postMessage({files: unboxed(files), raw, python}, '*');
-  };
+    box.contentWindow.postMessage(shuttle(many), '*');
+  }}), hear = e => e.source === box.contentWindow && hears(e.data);
   addEventListener('message', hear);
-  setTimeout(() => it.used || box.remove(), SPARE * 1000);
-  return it;
+  document.body.append(box);
+  return {post: data => box.contentWindow?.postMessage(data, '*'), end() {
+    removeEventListener('message', hear);
+    box.remove(); // the thread ends with it
+  }};
+};
+// Python has one frame for all of its programs, which compiles it only once: that is most of the work. Every program has a thread of its own there and
+// finds nothing of the others. LEISURE: seconds after the last one until the frame goes, and its memory with it.
+const LEISURE = 300;
+let nest = null, guests = 0;
+const nested = (python, hears) => { // as stage()
+  const own = nest ||= (() => {
+    const it = {all: new Map(), open: false, late: 0, end() {
+      clearTimeout(it.late);
+      it.box.end();
+      if (nest === it) nest = null;
+    }};
+    it.box = stage(data => {
+      if (data !== 'ready') return it.all.get(data?.id)?.(data.data);
+      it.open = true;
+      it.box.post({python});
+      for (const hears of [...it.all.values()]) hears('ready');
+    }, true);
+    return it;
+  })(), id = ++guests;
+  clearTimeout(own.late);
+  own.all.set(id, hears);
+  if (own.open) queueMicrotask(() => own.all.get(id)?.('ready'));
+  return {post: data => own.box.post({...data, id}), end(broken) {
+    if (!own.all.delete(id)) return;
+    own.box.post({id, over: true});
+    if (own.all.size) return;
+    clearTimeout(own.late);
+    if (broken) own.end(); // the next program tries it anew
+    else own.late = setTimeout(own.end, LEISURE * 1000);
+  }};
+};
+const SPARE = 120; // seconds that a thread waits for its program
+const poised = async files => { // Python begins while the user thinks about an answer, so that the program goes on at once -> {take, end}
+  const [python, raw] = await Promise.all([serpent(), uncooked(files)]);
+  let hears = null, ready = false, over = false;
+  const box = nested(python, data => {
+    if (hears) return hears(data);
+    if (data !== 'ready') return;
+    ready = true;
+    box.post({files: unboxed(files), raw});
+  }), end = () => {
+    clearTimeout(late);
+    if (!hears) [over] = [true, box.end()];
+  }, late = setTimeout(end, SPARE * 1000);
+  return {end, take(f) {
+    if (over || hears) return null;
+    clearTimeout(late);
+    hears = f;
+    if (ready) queueMicrotask(() => f('ready'));
+    return box;
+  }};
 };
 const launch = (code, files, signal, before, python, raw = [], more = {}) => new Promise((done, stopped) => {
-  const spare = more.spare?.box.isConnected && more.spare, box = spare ? spare.box : stage();
-  if (spare) spare.used = true;
   const end = (r, fail) => {
-    removeEventListener('message', hear);
     signal?.removeEventListener('abort', halt);
     clearTimeout(late);
-    box.remove(); // the thread ends with it
+    box.end(/^Python could not begin/.test(r?.error));
     if (fail) return stopped(fail);
     let {output = '', error, files: all, charts, tables, lost, odd, failed, ms} = {...r, ...hints}; // it can be anything
     tables = (Array.isArray(tables) ? tables : []).slice(0, 8).map(x => ({title: String(x?.title ?? '').slice(0, 200), rows: (Array.isArray(x?.rows) ? x.rows : []).map(r => (Array.isArray(r) ? r : [r]).map(v => typeof v === 'number' || typeof v === 'boolean' ? v : String(v ?? '')))})).filter(x => x.rows.length && x.rows[0].length);
@@ -12812,26 +12881,24 @@ const launch = (code, files, signal, before, python, raw = [], more = {}) => new
   };
   let hints = null, result = null, partial = '';
   const seconds = more.seconds || PATIENCE, tired = () => end({output: partial, error: `the program was stopped after ${seconds} seconds`});
-  const hear = e => {
-    if (e.source !== box.contentWindow) return;
-    if (e.data?.partial !== undefined) return (partial = String(e.data.partial), more.grows?.(partial));
-    if (result) return (hints = {failed: e.data?.failed}, end(result));
-    if (e.data?.begun) return (clearTimeout(late), late = setTimeout(tired, seconds * 1000));
-    if (e.data !== 'ready' && !e.data?.more) return end(e.data);
+  const hear = data => {
+    if (data?.partial !== undefined) return (partial = String(data.partial), more.grows?.(partial));
+    if (result) return (hints = {failed: data?.failed}, end(result));
+    if (data?.begun) return (clearTimeout(late), late = setTimeout(tired, seconds * 1000));
+    if (data !== 'ready' && !data?.more) return end(data);
     clearTimeout(late);
-    if (e.data !== 'ready') return (result = e.data, late = setTimeout(() => end(result), 1000));
+    if (data !== 'ready') return (result = data, late = setTimeout(() => end(result), 1000));
     begin();
   };
   const begin = () => {
     clearTimeout(late);
     late = setTimeout(() => python ? end({error: `Python could not begin in ${BOOT} seconds`}) : tired(), (python ? BOOT : seconds) * 1000);
-    box.contentWindow.postMessage({code, before, files: unboxed(files), raw, comma: LANG !== 'en' && !american(), python, played: more.played}, '*');
+    box.post({code, before, files: unboxed(files), raw, comma: LANG !== 'en' && !american(), played: more.played});
   };
   const halt = () => end(null, new DOMException('stopped', 'AbortError'));
   let late = setTimeout(() => end({error: 'the program could not begin'}), 5000);
-  addEventListener('message', hear);
+  const box = more.spare?.take(hear) || (python ? nested(python, hear) : stage(hear));
   signal?.addEventListener('abort', halt);
-  if (spare?.ready) begin();
 });
 // Models know notebooks, in which a program has the variables of the earlier ones. If it asks for one of them, those run again before it, silently.
 const LACKS = /^ReferenceError: (?:Can't find variable: )?([\p{L}$_][\p{L}\p{N}$_]*)/u, UNNAMED = /^NameError: name '([\p{L}_][\p{L}\p{N}_]*)' is not defined/u;
@@ -13573,7 +13640,7 @@ async function respell(x, up, n, me, signal) {
         return n.text.slice(from, to).replace(from && n.text[from - 1] !== '\n' ? /^\S*\s/ : /^/, '').replace(to < n.text.length && n.text[to] !== '\n' ? /\s\S*$/ : /$/, '').replace(/[*"]/g, '');
       };
       const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `A spelling checker does not know these words of a text in ${LANGUAGES[speaks]}. Some of them are right: technical terms, rare words, names. Others are slips: words that do not exist, or words of another language. Give for each the word that belongs in its place in ${LANGUAGES[speaks]}, in the form that its sentence needs. A word that is right stays as it is.\n\n${
-        some.map((w, k) => `${k + 1}. ${w}: "${near(w)}"`).join('\n')}\n\nAnswer with one line for each and nothing else, like this:\n1. word → word`}], max_tokens: 40 + 24 * some.length, temperature: 0, calm: !asker(x, n)?.make, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.signal);
+        some.map((w, k) => `${k + 1}. ${w}: "${near(w)}"`).join('\n')}\n\nAnswer with one line for each and nothing else, like this:\n1. word → word`}], max_tokens: 40 + 24 * some.length, temperature: 0, calm: !asker(x, n)?.make && !up.task, ...whose(x), store: false, ...(engine.model.thoughts && {reasoning_effort: 'none'})}, own.signal);
       const said = [...(await r.json()).choices[0].message.content.matchAll(/^\s*(\d+)\.\s*.*?(?:→|->)\s*["“«*]*(\p{L}[\p{L}\p{M} '’-]{0,40}?)["”».*]*\s*$/gmu)].map(m => [some[m[1] - 1], m[2].replace(/’/g, "'").trim()]).filter(([w, to]) => w && (speaks === 'de' ? to !== w : to.toLowerCase() !== w.toLowerCase()) && to.split(' ').length < 4 && (!named(w) || alone(w) || similar(w, to)));
       const parts = to => to.replace(/\p{L}+'(?=\p{L})/gu, '').split(/[ '-]+/).filter(v => v.length > 1); // not every dictionary knows the dell of dell'isola
       const wrong = said.length ? await lookup([...new Set(said.flatMap(([, to]) => parts(to)))]) : new Map();
@@ -13632,7 +13699,8 @@ function press(x, up = x.at, calm = false) { // resolves to whether there is les
   }
   const me = pressing = {talk: x, stop: new AbortController(), words: 0, calm, rush() {
     me.calm = false;
-    if (me.name) call('/engine/hasten', {id: me.name}).catch(() => {});
+    if (me.slow && me.name) call('/engine/hasten', {id: me.name}).catch(() => {}); // any other would only lose its thoughts
+    if (me.name) me.slow = false;
   }};
   early?.run?.stop.abort();
   me.end = (async () => {
@@ -13645,15 +13713,17 @@ function press(x, up = x.at, calm = false) { // resolves to whether there is les
       const i = whole ? done && before < .5 * most ? 0 : border(way, most) : way.findLastIndex(o => o.role === 'assistant' && total(x, o.id) + space <= most) + 1, cut = way[i - 1];
       if (!cut) return done;
       const at = whole ? up : cut.id, words = Math.round(Math.max(150, Math.min(900, total(x, at) / 10)));
-      const own = new AbortController(), slow = me.calm;
+      const own = new AbortController();
+      me.slow = me.calm;
+      me.name = null;
       me.stop.signal.addEventListener('abort', () => own.abort());
       const r = await remembered(x, at, own.signal, () => call('/v1/chat/completions', {messages: [...history(x, at), {role: 'user', content: BRIEF.replace('{0}', words)}], max_tokens: Math.floor(most - total(x, at) - task),
-        temperature: 0, stream: true, calm: slow, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none', reread: false})}, own.signal));
+        temperature: 0, stream: true, stream_options: {include_progress: true}, calm: me.slow, ...whose(x), ...(engine.model.thoughts === 'choice' && {reasoning_effort: 'none', reread: false})}, own.signal)); // with its progress the name comes at once, see rush()
       let text = '';
       for await (const j of events(r)) {
-        if (me.name !== j.id) (me.name = j.id, slow && !me.calm && me.rush());
+        if (me.name !== j.id) (me.name = j.id, me.calm || me.rush());
         text += j.choices?.[0]?.delta?.content || '';
-        me.words = text.split(/\s+/).length;
+        me.words = text ? text.split(/\s+/).length : 0;
         if (text.length > 24 * words) { // it does not find an end
           own.abort();
           break;
@@ -13875,7 +13945,7 @@ async function catchUp(text, me, n) { // waits for the rest if the question begi
 const narrow = (x, up) => settings.press && crowded(x, up.up, tokens(up.text) + tokens(filed(up)) + (up.seek ? PASSAGES : 0));
 async function clear(x, up, me, n) { // before an answer
   const need = () => narrow(x, up), left = () => pressing?.stop.abort();
-  if (pressing && (pressing.talk !== x || !need())) left(); // there is. The notes can wait
+  if (pressing) pressing.talk !== x || !need() ? left() : pressing.rush(); // with enough room the notes can wait, else somebody waits for them now
   me.stop.signal.addEventListener('abort', left);
   me.clears = !!need();
   paint(n);
@@ -14055,6 +14125,10 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
     const own = new AbortController();
     stop.signal.addEventListener('abort', () => own.abort());
     const way = {...whose(x), temperature: chance(x, up.id), block_temperature: {run: .2}, top_p: settings.top_p, top_k: settings.top_k, thinking_budget: !settings.deep ? THOUGHTS.brief : up.site ? THOUGHTS.page : THOUGHTS.deep, ...(sober(x, up.id) && up.trial !== 'game' && {emoji: false}), ...(latin(x, up.id) && {foreign: false}), avoid: avoided(x, up.id), min_p: settings.min_p, ...seed, ...effort(up)};
+    const prepare = () => { // Python begins while the model still writes the program, so that it runs at once
+      const all = books(x, up.id);
+      if (!me.python && up.code && PYTHONS.test(n.text) && !all.some(f => arriving.has(f))) me.python = poised(all).catch(() => null);
+    };
     const perform = async program => {
       n.text = n.text.slice(0, program.index + program[0].length);
       if (PYTHON.test(program[0]) && ASKING.test(program[1])) { // it waits for somebody to type, so it is a program for the user, see report()
@@ -14064,10 +14138,9 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
       }
       me.runs = me.ran = true;
       paint(n);
-      const all = books(x, up.id);
-      await Promise.race([Promise.all(all.map(f => arriving.get(f)?.end)), new Promise((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason)))]); // it reads all pages
-      const snaky = PYTHON.test(program[0]);
-      n.ran = await resume(program[1], all, stop.signal, [...chain(x, n).filter(o => o.ran && !o.ran.error && !o.ran.theirs && PYTHON.test(runblock(o.text)[0]) === snaky).map(o => runblock(o.text)[1]), ...snaky ? theirs(chain(x, n), true) : []], snaky);
+      const all = books(x, up.id), snaky = PYTHON.test(program[0]);
+      const [python] = await Promise.race([Promise.all([snaky ? me.python : null, ...all.map(f => arriving.get(f)?.end)]), new Promise((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason)))]); // it reads all pages
+      n.ran = await resume(program[1], all, stop.signal, [...chain(x, n).filter(o => o.ran && !o.ran.error && !o.ran.theirs && PYTHON.test(runblock(o.text)[0]) === snaky).map(o => runblock(o.text)[1]), ...snaky ? theirs(chain(x, n), true) : []], snaky, {spare: python});
       me.runs = false;
     };
     if (up.program && !more) {
@@ -14083,6 +14156,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
         return respell(x, up, n, me, stop.signal);
       }
     }
+    prepare();
     const r = await remembered(x, up.id, stop.signal, () => call('/v1/chat/completions', {
       messages: [...history(x, up.id), ...(n.text ? [{role: 'assistant', content: n.text}] : [])], continue_final_message: !!n.text,
       stream: true, stream_options: {include_usage: true, include_progress: true}, ...(settings.max_tokens && {max_tokens: settings.max_tokens}), ...way,
@@ -14106,6 +14180,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
         me.barred = true;
         break;
       }
+      if (delta?.content?.includes('\n')) prepare();
       const closes = up.code && delta?.content?.includes('`');
       if (closes && !runblock(n.text)) n.text = borrowed(x, up, n) || n.text;
       const program = closes && runblock(n.text);
@@ -14145,6 +14220,7 @@ async function answer(x, up, first, more) { // more: this answer goes on. up.mus
   }).finally(() => {
     if (n.former && !n.ran && (n.halt || n.problem || !n.text.trim())) (up.text = n.former.asked, Object.assign(n, n.former.own, {anew: undefined, halt: undefined, problem: undefined})); // the second version has not come: the first one was whole
     delete n.former;
+    me.python?.then(p => p?.end());
     at.begun();
     live.delete(n);
     awake();

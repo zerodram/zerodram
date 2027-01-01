@@ -126,7 +126,7 @@ a reading: a question about everything that is *not* in a file needs the whole t
 **It reads the question, too, while you write it.** First comes what the model is told for such a question: what makes a good letter, the example of an invoice, the kit for a game. The first words already say which of them
 it is, "write a letter ..." or "make a game ...", so the model has read that long before the question is complete, and it reads something else as soon as the words say something else. Then it reads the question, some words at a
 time, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the internet. If you pause at its end, the model reads the last words and all that stands before an answer,
-and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model has read since then is put aside. On a Mac all of this runs with the low clock of the cores, which takes half of the energy, and
+and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model has read since then is put aside. On a Mac all of this runs with the low clock of the cores, which takes 40 percent less energy, and
 with all of the power from the moment in which you press Enter.
 
 What many questions begin with is read only once: what the page tells every model about writing, the kit for games, what makes a good letter. The state of the model after it stays on the disk, about 40 MB for Qwen4, at most 48 of
@@ -324,8 +324,11 @@ ask for Python. It runs in the same closed place: without the network, without y
 without numpy or pandas. It has the same functions for tables, charts and files, also as `read_rows`, `show_table` and so on, and it opens
 the attached text and CSV files with `open()`. Its five files, 13.5 MB, come the first time that a program needs them, from
 [jsDelivr](https://cdn.jsdelivr.net/npm/pyodide@314.0.8/), where its makers put them. The server takes them only with the sizes and
-checksums that it knows, keeps them in a folder `.python-314.0.8` beside the models, and needs no network for them afterwards. A program in
-Python begins about a second later than one in JavaScript.
+checksums that it knows, keeps them in a folder `.python-314.0.8` beside the models, and needs no network for them afterwards. Python takes
+about 0.6 seconds to begin. It does so while the model still writes the program, which then runs as soon as it is complete. All programs share
+the frame that has compiled Python, for as long as the last one is not older than five minutes, but each has a thread of its own and finds
+nothing of the others. A program that is stopped, or that takes too long, ends at once, also in the middle of a loop. Only a single step that
+takes long by itself, such as `sum(range(10 ** 11))`, ends when it is done.
 
 **Programs for you.** When you ask for a program of your own, the model writes it whole, in Python if you name no other language, in an ordinary block of code with the button *Run*. When it asks with `input()`, a field below it takes your
 answer. *Run* also knows what the blocks above it define, so a second block may use a function of the first one. "Run the program" in the chat runs it, too. The model begins with a program of the same kind that works, one of 25 from
@@ -395,7 +398,7 @@ To remove ZeroDRAM, delete these. A Mac keeps some small files for every app bes
 | `min_p` | 0 to 1, usually 0: a token needs at least this share of the best one's chance, both without the temperature. The chat uses .1, which no sentence misses, and which keeps out most words that begin wrongly |
 | `steady` | 0 to 1, usually 0: inside of a word or a number that has begun, a piece needs at least this share of the best one's chance. Between the words nothing changes. In 16 Italian texts of Qwen4 35B, .5 changed a choice inside a word five times: once it made *clacson* of *clissoni*, once *deflusione* of *deflusso*. So the chat does not use it |
 | `block_temperature` | a map like `{"run": 0.2}`: inside of code blocks with this name the temperature is at most this one, but at least 0.01. An answer may choose its words with some chance, but a program that calculates something is better without. The chat sends it with every question |
-| `calm` | `true`: nobody waits for this answer. With automatic power on a Mac it never gets more than the low clock of the cores: about half of the energy and twice the time. `POST /engine/hasten` ends that. The text is the same |
+| `calm` | `true`: nobody waits for this answer. With automatic power on a Mac it never gets more than the low clock of the cores, 40 percent less energy in a little more than twice the time, as long as no other request waits. `POST /engine/hasten` ends that and nothing else. The text is the same |
 | `avoid` | up to 5000 words, for example English ones when somebody writes Italian: they come only where the model is nearly certain of them (.8 of all chances), and freely in programs, names, quotations and titles. A sentence may begin with a name: with a capital letter there only those are held back that are in the list like this, such as `However` |
 | `foreign` | `false`: letters of a script that the messages do not have, for example a Chinese word in an English sentence, come only where the model is sure of them: if such letters have more than half of all chances together |
 | `content` of a message | a text, or a list of `{"type": "text", "text": "…"}` and `{"type": "image_url", "image_url": {"url": "data:image/png;base64,…"}}`, for a model that sees. With `"detail": "low"` in `image_url` the picture has at most 256 tokens. Instead of the data the address can be a name from `POST /see`. Addresses in the internet are refused |

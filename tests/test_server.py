@@ -637,25 +637,35 @@ class Exchange(unittest.TestCase):
         self.addCleanup(self.change, power=Server.get('/engine')['settings']['power'])
         self.change(model='slow.zdram', context=8000, power='auto')
 
-        def ask(**more):
-            """The answer, and the last thing that the engine has said about its power meanwhile: is it lower?"""
+        def ask(then=None, **more):
+            """The answer, and what the engine has said about its power meanwhile: is it lower? then: another question, as soon as it is so."""
             body = dict(messages=[dict(role='user', content='Once more: ' * 200)], temperature=2, top_k=1000, top_p=1, seed=7, max_tokens=6000, user=str(time.monotonic())) | more
-            got, low = [], []
-            t = threading.Thread(target=lambda: got.append(Server.json(body)))
+            got, low, late = [], [], []
+            t, second = threading.Thread(target=lambda: got.append(Server.json(body))), threading.Thread(target=lambda: Server.json(body | then))
             t.start()
             while t.is_alive():
                 now = Server.get('/engine')
                 if now['sessions']['active']:
-                    low.append(now['settings']['cool'])
-                time.sleep(.02)
+                    (late if now['sessions']['waiting'] else low).append(now['settings']['cool'])
+                if then and True in low[-1:] and not second.ident:
+                    second.start()
+                time.sleep(.01)
             t.join()
-            return got[0]['choices'], low
+            if second.ident:
+                second.join()
+            return got[0]['choices'], late if then else low
         text, normal = ask()
         if len(normal) < 12 or normal[-1]:
             self.skipTest('the computer is too fast, hot, or saves energy')
         same, calm = ask(calm=True)
         self.assertEqual(same, text)
-        self.assertEqual((calm[-1], ask()[1][-1]), (True, False))
+        self.assertEqual((calm[-1], False in ask()[1]), (True, True))  # the last one may end calmly if the chip gets hot
+        # What is read ahead gets more of it as soon as a question waits for it.
+        long = dict(messages=[dict(role='user', content='Once more: ' * 700)], max_tokens=0, calm=True, continue_final_message=True)
+        alone, waited = ask(**long)[1], ask(dict(max_tokens=1, calm=False), **long)[1]
+        self.assertTrue(alone[-1])
+        if len(waited) > 20:
+            self.assertIn(False, waited)
 
     def test_same_beginning(self):
         """The first tokens say whether the model shall think. A long chat that goes on in the other way can keep them."""
@@ -752,9 +762,9 @@ class Exchange(unittest.TestCase):
         self.change(model='d.zdram', context=8192)
         body = dict(messages=[dict(role='user', content='hi')], temperature=0, reasoning_effort='high', max_tokens=7000, stream=True, stream_options=dict(include_usage=True))
 
-        def thoughts(hasten):
+        def thoughts(hasten, **more):
             c, got, name = http.client.HTTPConnection('127.0.0.1', Server.port, timeout=60), [], None
-            c.request('POST', '/v1/chat/completions', json.dumps(body), {'Content-Type': 'application/json'})
+            c.request('POST', '/v1/chat/completions', json.dumps(body | more), {'Content-Type': 'application/json'})
             for line in c.getresponse():
                 if line.startswith(b'data: {'):
                     got.append(json.loads(line[6:]))
@@ -769,6 +779,7 @@ class Exchange(unittest.TestCase):
         long, short = thoughts(False)[0], [thoughts(True) for _ in range(5)]
         self.assertGreater(long, 2000)  # until it is noticed that they go round
         self.assertLess(min(n for n, _ in short), long / 4)
+        self.assertEqual(thoughts(True, calm=True)[0], long)  # nobody has waited for this one. It gets more power, but keeps its thoughts
         for b, want in (dict(id=short[0][1]), 404), (dict(id='x'), 404), (dict(id=5), 400), ({}, 400):  # it is over, or was never there
             self.assertEqual(Server.call(b, '/engine/hasten')[0], want)
         self.assertEqual(Server.call(None, '/engine/hasten', 'GET')[0], 405)

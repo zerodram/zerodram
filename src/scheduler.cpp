@@ -219,6 +219,7 @@ std::shared_ptr<Answer> Scheduler::ask(std::vector<int64_t> prompt, Options o, s
         if (queue.size() >= size_t(limits.queue)) fail("too many waiting requests");
         queue.push_back(a);
     }
+    if (a->pressing()) Power::hurry(10); // also for the pass that is running
     wake.notify_all();
     return a;
 }
@@ -877,7 +878,12 @@ void Scheduler::pass() {
         }
     if (writers.empty() && readers.empty()) return;
     const double began = now();
-    Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->pressing(); }));
+    bool pressed = std::any_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->pressing(); });
+    if (!pressed) { // an answer that has no seat yet may wait for what is read here
+        std::lock_guard<std::mutex> g(lock);
+        pressed = std::any_of(queue.begin(), queue.end(), [](auto& a) { return a->pressing(); });
+    }
+    Power::ahead(!pressed);
     const size_t D = size_t(m->h.dim);
     std::vector<int64_t> feed;
     std::vector<Share> piece;
@@ -1254,7 +1260,7 @@ void Scheduler::add(Seat& s, int64_t t) {
         if (!a.musing) a.heed(std::string_view(a.text).substr(std::max(before, a.spoken)));
         (a.musing ? a.mused : a.told)++;
         if (a.musing) {
-            if ((!a.o.thoughts || a.mused < a.o.thoughts) && (a.haste.load(std::memory_order_relaxed) || circles(s.tokens, a.mused, 200, 3))) a.o.thoughts = a.mused;
+            if ((!a.o.thoughts || a.mused < a.o.thoughts) && (a.hurried() || circles(s.tokens, a.mused, 200, 3))) a.o.thoughts = a.mused;
             if (a.o.settle && a.mused >= a.tried + ASKED && (!a.o.thoughts || a.mused < a.o.thoughts) && pauses(a.text, a.mused - a.tried >= ASKED + 24)) attempt(s);
         } else if (circles(s.tokens, a.told, 400, 8)) {
             // A program may well have a table of zeros, so it needs much more of the same.
@@ -1273,7 +1279,7 @@ void Scheduler::add(Seat& s, int64_t t) {
         const std::string& x = a.text;
         const size_t n = x.size();
         const bool line = n && x[n - 1] == '\n', full = n > 1 && std::strchr(".!?", x[n - 1]) && !std::isdigit(uint8_t(x[n - 2]));
-        const bool haste = a.haste.load(std::memory_order_relaxed);
+        const bool haste = a.hurried();
         const int late = a.mused - most;
         if (end || line || (full && late >= (haste ? 0 : most / 16 + 16)) || late >= (haste ? 32 : most / 8 + 32)) {
             const auto write = [&](const std::vector<int64_t>& v) {
@@ -1316,6 +1322,7 @@ void Scheduler::attempt(Seat& s) {
     t->o.limit = 24;
     t->o.stop = {"\n"};
     t->o.keep = false;
+    t->o.calm = !a.pressing();
     t->owner = a.owner;
     t->name = a.name;
     t->start = now();

@@ -803,10 +803,11 @@ class Engine(Tools):
             whole = rests(1 << 40)
             tell(-size // 10)
             began = time.monotonic()
-            less = work()  # one look, or as many more as a slow computer has time for meanwhile
-            self.assertGreater(whole - less, .07)
-            self.assertLess(whole - less, .13 + (time.monotonic() - began) // .1 * .1)
+            work()
             tell(1 << 40)
+            less = work()  # what one look gave back, or two, because the readers look, too, or more if the computer is slow
+            self.assertGreater(whole - less, .07)
+            self.assertLess(whole - less, .25 + (time.monotonic() - began) // .1 * .1)
             self.assertEqual(work(), less)  # it waits for some seconds
             press(0, 3100)
             self.assertAlmostEqual(rests(1 << 40), whole, delta=.01)

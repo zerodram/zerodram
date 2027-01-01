@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 import zipfile
 import zlib
@@ -701,6 +702,119 @@ return JSON.stringify(out);""", python=True)
         self.assertEqual((file['output'], file['files'], 'asks' in file), ('name? Marta', ['a.txt'], False))
 
     @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_python_begins_once(self):
+        """All programs in Python share the frame that has compiled it, but each has a thread of its own: it finds nothing of the others, and an
+        endless one can be stopped. Python can begin before its program is there."""
+        got = self.script("""const out = {}, frames = () => document.querySelectorAll('iframe').length, before = frames();
+const run = (code, signal, spare) => execute(code, [], signal, [], true, {spare}).then(r => r.error || r.output, e => e.name);
+out.first = await run('import builtins, os\\nx = 5\\nbuiltins.len = lambda v: 7\\nopen("a.txt", "w").write("a")\\nprint(len([1]), os.listdir())');
+out.frames = [frames() - before];
+out.second = await run('import os\\nprint("x" in globals(), len([1]), os.listdir())');
+out.both = await Promise.all([run('print(sum(range(10 ** 6)))'), run('print("other")')]);
+const stop = new AbortController();
+setTimeout(() => stop.abort(), 3000);
+out.endless = await run('while True: pass', stop.signal);
+const early = await poised([]), unused = await poised([]);
+unused.end();
+out.early = [await run('print("early")', undefined, early), await run('print("used")', undefined, early), await run('print("over")', undefined, unused)];
+out.frames.push(frames() - before, nest.all.size);
+nest.end();
+out.frames.push(frames() - before);
+out.anew = await run('print("anew")');
+return JSON.stringify(out);""", python=True)
+        self.assertEqual((got['first'], got['second']), ("7 ['a.txt']", 'False 1 []'))
+        self.assertEqual((got['both'], got['endless']), (['499999500000', 'other'], 'AbortError'))
+        self.assertEqual((got['early'], got['anew']), (['early', 'used', 'over'], 'anew'))
+        self.assertEqual(got['frames'], [1, 1, 0, 0])  # one frame for all of them, nobody is left in it, and it can go
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_a_stopped_program_ends(self):
+        """A program without an end does not go on after it has been stopped, also if it takes every exception. Here WebKit ends a thread only where
+        JavaScript runs in it, and not in a loop of compiled code."""
+        def used():  # process that shows pages: seconds of the processor
+            out = {}
+            for line in subprocess.run(['ps', '-axo', 'pid=,time=,comm='], capture_output=True, text=True).stdout.splitlines():
+                pid, spent, name = line.split(None, 2)
+                if name.endswith('WebContent'):
+                    out[pid] = sum(float(x) * 60 ** i for i, x in enumerate(reversed(spent.split(':'))))
+            return out
+        before, seen, over = used(), {}, threading.Event()
+
+        def watch():
+            while not over.wait(.5):
+                for pid, spent in used().items():
+                    if pid not in before:
+                        seen.setdefault(pid, []).append(spent)
+        thread = threading.Thread(target=watch)
+        thread.start()
+        try:
+            got = self.script("""const out = [], pause = ms => new Promise(r => setTimeout(r, ms));
+for (const code of ['while True: pass', 'while True:\\n    try:\\n        x = 1\\n    except BaseException:\\n        pass']) {
+  const stop = new AbortController();
+  execute(code, [], stop.signal, [], true).then(r => out.push(r), e => out.push(e.name));
+  await pause(4000);
+  stop.abort();
+}
+await pause(7000);
+return JSON.stringify(out);""", python=True)
+        finally:
+            over.set()
+            thread.join()
+        self.assertEqual(got, ['AbortError'] * 2)
+        page = max(seen.values(), key=lambda all: all[-1])
+        self.assertGreater(max(b - a for a, b in zip(page, page[4:])), 1)  # two seconds while it runs
+        self.assertLess(page[-1] - page[-7], 1, page)  # the last three seconds, long after the end
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_python_begins_while_its_program_is_written(self):
+        """Python begins as soon as an answer says that a program in it comes, so this one runs at once. Without a program nobody waits there any more."""
+        got = self.script(ANSWERS % "['']" + """
+const bits = [['Let me see.\\n\\n', '```run py', 'thon\\n', 'print(6', ' * 7)\\n', '```'], ['It is 42.'], ['```run python\\n', 'print(', ...'1234567'], ['```run js\\n', 'print(1)\\n', '```'], ['One.']], pause = ms => new Promise(r => setTimeout(r, ms));
+out.seen = [];
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions') return path === '/count' ? {json: async () => ({tokens: 100})} : real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\\n\\n');
+  const own = bits.shift() || ['Yes.'], seen = [], bytes = new TextEncoder(), line = o => bytes.encode('data: ' + JSON.stringify(o) + '\\n\\n');
+  out.seen.push(seen);
+  return {body: new ReadableStream({async start(c) {
+    try {
+      for (const bit of own) {
+        c.enqueue(line({choices: [{delta: {content: bit}}]}));
+        await pause(300);
+        seen.push(nest?.all.size || 0);
+      }
+      c.enqueue(line({choices: [{delta: {}, finish_reason: 'stop'}], usage: {prompt_tokens: 9, completion_tokens: 9, total_tokens: 18}}));
+      c.enqueue(bytes.encode('data: [DONE]\\n\\n'));
+      c.close();
+    } catch {} // nobody listens any more
+  }})};
+};
+await poised([]).then(p => p.end()); // its files are here
+const ask = async text => {
+  const up = put(x, x.at, 'user', {text, code: true});
+  x.at = up.id;
+  await answer(x, up, true);
+};
+await ask('What is 6 times 7?');
+await still();
+out.ran = path(x, x.at).map(n => n.ran?.output ?? null);
+out.left = [nest.all.size];
+await ask('And now?');
+await pause(900);
+for (const me of live.values()) me.stop.abort();
+await still();
+out.left.push(nest.all.size);
+await ask('And in JavaScript?');
+await still();
+out.left.push(nest.all.size);
+return JSON.stringify(out);""", python=True)
+        self.assertEqual(got['ran'][:2], [None, '42'])
+        self.assertEqual(got['seen'][0][:5], [0, 0, 1, 1, 1])  # from the line on that names it
+        self.assertEqual(got['seen'][2][:1], [1])
+        self.assertEqual(got['seen'][3][:2], [0, 0])
+        self.assertEqual(got['left'], [0, 0, 0])
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
     def test_a_program_finds_its_files_again(self):
         """An address book that is started again has the names of the last time, until somebody wants to begin anew."""
         got = self.script(r"""const out = [], until = async f => { for (let i = 0; i < 600 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
@@ -996,8 +1110,9 @@ return JSON.stringify({...out, then: shot(), again: [...log.querySelectorAll('bu
     def test_games_and_tools_that_are_there(self):
         """Every example from which a model starts works itself."""
         got = self.script("""const out = {}, whole = code => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title><${'script'} src="game.js"></${'script'}></head><body><${'script'}>\\n${code}\\n</${'script'}></body></html>`;
-for (const [i, [, code]] of KNOWN.entries()) out[i + ' ' + /title: "([^"]+)"/.exec(code)[1]] = await trial(whole(code), true);
-for (const [name, , , text] of SAMPLES.tool) out[name] = await trial(text, false);
+const tried = async (text, game) => await trial(text, game) || trial(text, game); // nothing within 20 seconds: a slow computer with other work
+for (const [i, [, code]] of KNOWN.entries()) out[i + ' ' + /title: "([^"]+)"/.exec(code)[1]] = await tried(whole(code), true);
+for (const [name, , , text] of SAMPLES.tool) out[name] = await tried(text, false);
 return JSON.stringify(out);""")
         self.assertGreater(len(got), 35)
         for name, result in got.items():

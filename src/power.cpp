@@ -197,6 +197,7 @@ void Power::steer() {
         if (past < 1) level = std::clamp(level + GAIN * (may - watts) * past, 0., top);
         if (rested && (news || t <= 0) && !gentle && free > .5) level = top;
     }
+    level = std::min(level, top);
     if (news || t <= 0) rested = false;
     before.store(m, std::memory_order_relaxed);
     used = all;

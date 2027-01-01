@@ -98,9 +98,17 @@ int unknown(NSData* data, NSString* language) {
     NSString* const text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     if (!one || !text) return refuse(@"there is no dictionary of this language");
     c.automaticallyIdentifiesLanguages = NO;
-    const auto known = [&](NSString* w) { return [c checkSpellingOfString:w startingAt:0 language:one wrap:NO inSpellDocumentWithTag:0 wordCount:nullptr].length == 0; };
-    // The service with the dictionary starts with the first question, and as long as it does not answer every word counts as right.
-    for (int i = 0; i < 60 && known(@"qwzxkvj"); i++) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    const auto known = [&](NSString* w) {
+        for (int i = 0;; i++) {
+            const auto start = std::chrono::steady_clock::now();
+            if ([c checkSpellingOfString:w startingAt:0 language:one wrap:NO inSpellDocumentWithTag:0 wordCount:nullptr].length) return false;
+            if (i == 2 || std::chrono::steady_clock::now() - start < std::chrono::milliseconds(200)) return true; // else the service was perhaps too late
+        }
+    };
+    // The service with the dictionary starts with the first question. As long as it does not answer every word counts as right, and on a slow computer it
+    // first knows only which letters do not go together.
+    const auto asleep = [&] { return known(@"qwzxkvj") || known(@"hoouse") || known(@"blemmonade"); };
+    for (int i = 0; i < 60 && asleep(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(50));
     for (NSString* const w in [text componentsSeparatedByString:@"\n"])
         if (w.length && !known(w)) {
             fputs(w.UTF8String, out);

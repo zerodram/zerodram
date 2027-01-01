@@ -543,7 +543,7 @@ Chemistry and physics, chance, counting, puzzles, dates, money, and small progra
 | | 4.1.1 | 4.1.2 |
 | --- | --- | --- |
 | right | 36 of 40 | **38 of 40** |
-| tokens that it writes for it, mean | 190 | **133** |
+| tokens of the text after the calculation, mean | 190 | 133 |
 | seconds until the answer is complete, mean | 26 | 26 |
 | median | 22 | 21 |
 | longest | 60 | 80 |
