@@ -5942,9 +5942,9 @@ const REPAGE = 'This is about the page that you have made. Write all of it anew,
 // A page that does something is tried before anybody has it: in a frame that is not to be seen, with a clock that runs much faster. What goes wrong
 // there goes back to the model, see tried().
 function probe(game, own, at, stack) { // at: the line of the page where it stands. stack: what the browser says about that
-  const real = {now: performance.now.bind(performance), later: setTimeout.bind(window)}, began = real.now(), EPOCH = Date.now(), jobs = new Map(), errors = new Map(), listens = new Map(), said = [];
+  const real = {now: performance.now.bind(performance), later: setTimeout.bind(window)}, EPOCH = Date.now(), jobs = new Map(), errors = new Map(), listens = new Map(), said = [];
   const within = at > 1 && Number(/:(\d+):\d+\)?\s*$/m.exec(stack)?.[1]) === 1; // some browsers count the lines of every program from its own beginning
-  let clock = 0, count = 1, seed = 7;
+  let clock = 0, count = 1, seed = 7, began = real.now();
   if (window.turn_) turn_.most = 3000; // nobody can do anything until then
   const random = n => (seed = seed * 16807 % 2147483647) % n;
   const note = (e, line, part) => { // line: where, if e does not tell. part: the program that has this line, else the page
@@ -6194,9 +6194,19 @@ function probe(game, own, at, stack) { // at: the line of the page where it stan
     }
     return {problems, errors: [...errors.values()].slice(0, 3), within, moved, alone, longest, ends, quick, colours, kit: !!kit, took: Math.round(real.now() - began)};
   };
-  const tell = () => real.later(() => play().then(r => own(r), e => own({problems: [], errors: [...errors.values()], within, failed: String(e.stack || e)})), 30);
+  let told = false;
+  const tell = () => { // after everything that the page itself does when it is there. Without a timer, for these come late while nobody sees the window
+    if (told) return;
+    told = true;
+    const c = new MessageChannel();
+    c.port1.onmessage = () => {
+      began = real.now();
+      play().then(r => own(r), e => own({problems: [], errors: [...errors.values()], within, failed: String(e.stack || e)}));
+    };
+    c.port2.postMessage(0);
+  };
   document.readyState === 'complete' ? tell() : addEventListener('load', tell, {once: true});
-  real.later(() => own({problems: ['endless'], errors: [...errors.values()], within}), 9000);
+  real.later(tell, 4000); // something that the page waits for does not come
 }
 const TRIES = 2; // so often a page is corrected
 const INTERPRET = f => `(0, eval)(${JSON.stringify(`(${f})`).replace(/<\//g, '<\\/').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16))})`; // a function in one line, so that the lines of the page keep their numbers
@@ -6212,7 +6222,7 @@ function trial(text, game, signal) { // -> {problems: [their names], errors: [{t
       signal?.removeEventListener('abort', stop);
       frame.remove();
       done(r && {problems: r.problems, errors: r.errors.map(e => ({text: e.text, after: e.after, code: written(e, r.within).replace(/ if \(globalThis\.turn_\?\.\(\)\); else |globalThis\.turn_\?\.\(\)(?:, |;)/g, '')}))});
-    }, stop = () => end(null), hear = e => e.source === frame.contentWindow && e.data?.tried && end(e.data.tried), late = setTimeout(stop, 12000);
+    }, stop = () => end(null), hear = e => e.source === frame.contentWindow && e.data?.tried && end(e.data.tried), late = setTimeout(stop, 20000); // then it could not be tried, which says nothing about the page
     let sent = false;
     frame.onload = () => {
       if (!sent) frame.contentWindow.postMessage({first: true, last: true, text: dressed(whole, tinge(text)), stands: []}, '*');

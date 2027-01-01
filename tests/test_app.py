@@ -921,7 +921,7 @@ return JSON.stringify(out);""")
             with self.subTest(name): self.assertEqual(result, {'problems': [], 'errors': []})
 
     def test_a_slow_computer(self):
-        """A game in which every picture takes long is no game with an endless loop, and a loop that never ends is still found."""
+        """A game in which every picture takes long is no game with an endless loop, and a loop that never ends is still found. Nor does it say anything about a game if it is tried late, because nobody sees the window."""
         got = self.script(r"""const page = (slow, more) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title></head><body><canvas id="c" width="300" height="300"></canvas><${'script'}>
 const c = document.getElementById('c').getContext('2d');
 let x = 150, went = 0;
@@ -941,9 +941,15 @@ draw();
 const time = n => { const from = performance.now(); let sum = 0; for (let i = 0; i < n; i++) sum += Math.sqrt(i); return [performance.now() - from, sum][0]; };
 time(1e6);
 const slow = Math.round(25e6 / Math.max(.5, time(1e6))); // 25 ms for every picture, and there are some hundred
-return JSON.stringify([await trial(page(slow, ''), true), await trial(page(10, 'while (x > 0) went++;'), true)]);""")
+const out = [await trial(page(slow, ''), true), await trial(page(10, 'while (x > 0) went++;'), true)], before = probe;
+probe = {toString: () => `(...all) => { const later = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...more) => later(f, 1500, ...more); (${before})(...all); }`}; // nobody sees the window: its timers come late, and all at once
+out.push(await trial(page(10, ''), true));
+probe = {toString: () => `(...all) => { const add = window.addEventListener.bind(window); window.addEventListener = (type, ...more) => type === 'load' || add(type, ...more); (${before})(...all); }`}; // and a page that never says that it is there
+out.push(await trial(page(10, ''), true));
+return JSON.stringify(out);""")
         self.assertEqual(got[0], {'problems': [], 'errors': []})
         self.assertEqual(['A loop in it never ends' in e['text'] for e in got[1]['errors']], [True])
+        self.assertEqual(got[2:], [{'problems': [], 'errors': []}] * 2)
 
     def test_a_game_is_seen_whatever_its_colours(self):
         """White on the light field and black on the dark one get another colour or an edge, but not on something else. And every function of a game may draw."""
