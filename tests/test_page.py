@@ -746,7 +746,7 @@ class Page(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_kept_beginnings_have_no_date(self):
         """What a question begins with stays on the disk, and tomorrow it is still the same: the date comes after it."""
-        asked = 'crea un pdf sui vulcani|fammi un cv|scrivi una lettera al padrone di casa|crea una fattura in excel|crea una presentazione su roma|scrivi una mail al professore|crea il gioco snake|chi era Dante?|write a letter to my landlord'.split('|')
+        asked = 'crea un pdf sui vulcani|fammi un cv|scrivi una lettera al padrone di casa|crea una fattura in excel|crea una presentazione su roma|tabella delle spese in excel|crea il gioco snake|chi era Dante?|write a letter to my landlord'.split('|')
         script = r"""
             {
               const Now = Date, texts = JSON.parse(require('fs').readFileSync(0)), at = (...when) => { const t = Now.UTC(...when); globalThis.Date = class extends Now { constructor(...a) { a.length ? super(...a) : super(t); } static now() { return t; } }; };
