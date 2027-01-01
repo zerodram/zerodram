@@ -192,7 +192,7 @@ class Library(unittest.TestCase):
         return next(m for m in self.get('/library')['models'] if m['id'] == way)
 
     def until(self, way, *states):
-        for _ in range(400):
+        for _ in range(3000):
             if self.state(way)['state'] in states:
                 return self.state(way)
             time.sleep(.02)

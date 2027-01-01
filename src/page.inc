@@ -3821,8 +3821,9 @@ const parcel = (name, content) => h('button', {type: 'button', class: 'file made
 // What belongs into the file: nothing of the programs, and no words around it.
 const manuscript = s => {
   s = unrun(s).trim();
-  s = /^(?:[^\n]{0,300}\n+)?(```|~~~)(?:markdown|md) *\n([\s\S]*?)\n\1 *(?:\n+[^\n]{0,300})?$/.exec(s)?.[2] || s;
-  const at = s.search(/^(?:# |\|[ |]*\|\n\|[-:| ]*\|\n\| *\*\*)/m), led = s.slice(0, at), own = at > 0 && at < 400 && !/^#|\||```|\S *\n *\S/m.test(led) && (s[at] === '#' || /(?:\S+\s+){7}[^\n]*[.:!…]\s*$/.test(led)) ? s.slice(at) : s; // a letter begins with who writes to whom, and not with a sentence
+  s = /^(?:[^\n]{0,500}\n+){0,2}?(```|~~~)(?:markdown|md) *\n([\s\S]*?)\n\1 *(?:\n+[^\n]{0,500}){0,2}$/.exec(s)?.[2] || s;
+  s = s.replace(/^<example> *\n|\n<\/example> *$/gm, '');
+  const at = s.search(/^(?:# |\|[ |]*\|\n\|[-:| ]*\|\n\| *\*\*)/m), led = s.slice(0, at), own = at > 0 && at < (s.split(/^# /m).length === 2 ? 700 : 400) && !/^#|\||```|\S *\n *\S/m.test(led) && (s[at] === '#' || /(?:\S+\s+){7}[^\n]*[.:!…]\s*$/.test(led)) ? s.slice(at) : s; // a letter begins with who writes to whom, and not with a sentence
   let bare = own.replace(OPENING, '').replace(CLOSING, (m, dot, at, all) => itsown(all.slice(0, at), m) ? m : dot || ''), gaps = o => o.search(GAP) >= 0;
   bare = bare.replace(/^([^\n]{1,300})\n+(?:-{3,} *\n+)?/, (m, l, at, all) => BLANKS.test(l) && gaps(all.slice(m.length)) ? '' : m).replace(/\n+(?:-{3,} *\n+)?([^\n]{1,300})$/, (m, l, at, all) => BLANKS.test(l) && gaps(all.slice(0, at)) ? '' : m);
   bare = bare.replace(/\n+(?:-{3,} *\n+)?([^\n]{1,300})$/, (m, l, at, all) => LEAVES.test(l) && !FRIENDLY.test(all.slice(0, at).replace(GAP, ' ')) ? '' : m);
@@ -3858,12 +3859,12 @@ const DOUBTS = /[ \t]*\[(?:\?|sources?|fonti?|quellen?|fuentes?|citation needed)
 const unmarked = (s, kind) => kind === 'pptx' ? s.replace(DOUBTS, '') : s;
 const doubtful = s => s.split('\n').filter(x => x.search(DOUBTS) >= 0).map(x => x.replace(DOUBTS, '').replace(/^\s*(?:#+|[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
 const rimmed = (s, kind) => { // what stands before and behind such a block
-  const begins = kind && /^(?:([^\n]{0,300})\n+)?(?:```|~~~)(?:markdown|md) *\n/.exec(s);
-  return [begins?.[1] || '', begins && /\n(?:```|~~~) *\n+([^\n]{1,300})$/.exec(s.slice(begins[0].length))?.[1] || ''];
+  const begins = kind && /^((?:[^\n]{0,500}\n+){0,2}?)(?:```|~~~)(?:markdown|md) *\n/.exec(s);
+  return [begins?.[1].trim() || '', begins && /\n(?:```|~~~) *((?:\n+[^\n]{1,500}){1,2})$/.exec(s.slice(begins[0].length))?.[1].trim() || ''];
 };
 const unfenced = (s, kind) => { // some models write a whole file as a block of code. Then it is shown as what it is, also while it grows
-  const begins = kind && /^(?:[^\n]{0,300}\n+)?(?:```|~~~)(?:markdown|md) *\n/.exec(s);
-  return begins ? s.slice(begins[0].length).replace(/\n(?:`{1,3}|~{1,3}) *(?:\n+[^\n]{0,300})?$/, '') : s;
+  const begins = kind && /^(?:[^\n]{0,500}\n+){0,2}?(?:```|~~~)(?:markdown|md) *\n/.exec(s);
+  return begins ? s.slice(begins[0].length).replace(/\n(?:`{1,3}|~{1,3}) *(?:\n+[^\n]{0,500}){0,2}$/, '') : s;
 };
 // "Create an excel with the expenses of the month" -> "Expenses of the month"
 const BIDS = /^\W*(?:(?:ciao|hey|ehi|ok|allora|per favore|please|puoi|potresti|riesci a|vorrei|voglio|mi serv(?:e|irebbe)|ho bisogno di|can you|could you|i (?:want|need)|i['’]d like)[\s,]+)*(?:(?:mi\s+)?(?:cre[aio]\p{L}*|f(?:ai|are|am+i|ate|acci|arm\p{L}*)|gener\p{L}*|prepar\p{L}*|scriv\p{L}*|realizz\p{L}*|produ[cr]\p{L}*|dam+i|make|create|write|generate|prepare|build|give me)\s+)?(?:(?:mi|me|un[ao]?|il|lo|la|dei|delle|an?|the|some|nuov[oa]|new|bel|bella|semplice|simple)\s+)*(?:(?:file|documento|document|foglio|tabella|table|sheet|spreadsheet|presentazione|presentation|slides?)\s+(?:di\s+|in\s+)?)*(?:(?:excel|xlsx?|word|docx?|pdf|csv|power ?point|pptx?|calcolo|testo|text|file|sheet|document|table)\s+)*(?:con|di|del(?:l[oa])?|dei|degli|delle|per|su(?:l(?:l[oaei])?|i|gli)?|with|of|for|about|on)\s+(?:(?:il|lo|la|i|gli|le|un[ao]?|the|an?|my|mi[oea]|miei)\s+|l['’]\s*)*/iu;
@@ -11974,11 +11975,11 @@ const exemplary = (kind, text, lang, as) => { // the same for a document, a tabl
   const known = sampled(kind, text, as), name = LANGUAGES[lang], to = aimed(text.slice(0, 2000), lang), own = kind === 'paper' && known && NATIVE[to]?.[known[0]];
   return known && `This is a good one of its kind. Take over how it is built and about how long it is, ${name ? `in ${name}, or in the language that the user names` : 'in the language of the user'}, with what the user wants:
 
-~~~markdown
+<example>
 ${own || known[3]}
-~~~
+</example>
 ${own || !to || to === 'en' ? '' : '\nIt is in English only because it is an example. Not a word of it stays in English: translate its title, its labels, the names of its columns and its last line, too.\n'}
-${{paper: `Its subject and its contents are only an example. What you know about the subject of the user you write yourself, concretely and only if you are sure of it. What only the user can know and has not said, such as names, addresses, numbers, dates and prices, stays a gap in square brackets with two or three words on what belongs there, as above: never invent it. If the user has said quantities and prices, calculate every amount, the tax and the total, and write the numbers in place of these gaps. A gap that begins with "In Italy only" stays away in other countries.${name && lang !== 'en' ? ` Numbers as people write them there: ${(1234.5).toLocaleString(lang, {minimumFractionDigits: 2})}.` : ''}`,
+${{paper: `Its subject and its contents are only an example. What you know about the subject of the user you write yourself, concretely and only if you are sure of it. What only the user can know and has not said, such as names, addresses, numbers, dates and prices, stays a gap in square brackets with two or three words on what belongs there, as above: never invent it. A letter, an invoice or another paper of today bears the date of today. If the user has said quantities and prices, calculate every amount, the tax and the total, and write the numbers in place of these gaps. A gap that begins with "In Italy only" stays away in other countries.${name && lang !== 'en' ? ` Numbers as people write them there: ${(1234.5).toLocaleString(lang, {minimumFractionDigits: 2})}.` : ''}`,
     sheet: `Its rows are only an example. Put what the user has said in their place, and if that is nothing, five to ten plausible rows that show how it is meant. Whatever can be calculated is a formula, and it names the right columns and rows: the first row below the names is row 2. With more rows than above, the references to the total move, too. A word in quotes inside a formula is exactly the word in the cells. A plan has a row for every month or year that is asked for.`,
     deck: `Its subject is only an example. Every title says in a few words what its slide shows, every point has at most twelve words. As many slides as the user wants, else seven to nine. Only facts that you are sure of. A number that only the user can know, such as their sales, is a gap in square brackets with two words on what belongs there. Behind a number or a statement that somebody should look up before the talk stands [?]: the user gets the slides without these marks, and a list of what they stood behind.`}[kind]} Today is ${day()}.${weekdays(text)}`;
 };

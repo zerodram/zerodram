@@ -323,7 +323,7 @@ class Light(unittest.TestCase):
             return next(m for m in self.get('/library')['models'] if m['id'] == 'large')
 
         def until(copy):
-            for _ in range(600):
+            for _ in range(6000):  # a machine with much to do gets 37 MB in half a minute
                 if (m := now())['state'] == 'here' and ('copy' in m) == copy:
                     return m
                 self.assertNotEqual(m['state'], 'failed', m)
@@ -356,7 +356,7 @@ class Light(unittest.TestCase):
         # What has arrived of a download is used up.
         self.json(dict(remove='large.zdram'), '/library')
         self.json(dict(get='large', disk=int(self.size('large', .8) * 1e6)), '/library')
-        for _ in range(600):
+        for _ in range(6000):
             if (m := now())['state'] == 'part' and m['ready']:
                 break
             time.sleep(.02)
