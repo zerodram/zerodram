@@ -7,6 +7,7 @@ R"page(<!doctype html>
 <title>ZeroDRAM</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%2322604a'/%3E%3Cpath fill='%23f0c25c' d='M3 3h2.600v2.600H3zM6.700 6.700h2.600v2.600H6.700zM10.400 3H13v2.600h-2.600zM3 10.400h2.600V13H3z'/%3E%3Cpath fill='%235d8f7c' d='M6.700 3h2.600v2.600H6.700zM3 6.700h2.600v2.600H3zM10.400 6.700H13v2.600h-2.600zM6.700 10.400h2.600V13H6.700zM10.400 10.400H13V13h-2.600z'/%3E%3C/svg%3E">
 <style>
+@font-face { font-family: Small; src: local('STIX Two Text'), local('Georgia'); unicode-range: U+2070, U+2074-208E; } /* New York has no small numbers but ¹²³, and the Mac takes broad Chinese ones for them */
 :root {
   color-scheme: light;
   --board: #faf8f3; --panel: #f4f1e9; --box: #ffffff; --chip: #ebe7dc; --line: #dfd9cb; --ink: #24221d; --dim: #6b665a;
@@ -15,7 +16,7 @@ R"page(<!doctype html>
   --rules: #8a8474; --brief: #c08a2b; --papers: #3a72b0; --yours: #22604a; --theirs: #7fb79f; --thoughts: #9a5f9e;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
-  --serif: ui-serif, "New York", "Iowan Old Style", Charter, "Source Serif 4", "Noto Serif", Georgia, serif;
+  --serif: Small, ui-serif, "New York", "Iowan Old Style", Charter, "Source Serif 4", "Noto Serif", Georgia, serif;
   --size: 16.5px; --face: var(--serif); --column: 740px; --chosen: var(--box);
 }
 :root[data-face=sans] { --face: var(--sans); } :root[data-column=wide] { --column: 1000px; }
@@ -451,14 +452,14 @@ dialog.centre { width: min(860px, calc(100vw - 32px)); height: min(650px, calc(1
 #paper { display: none; }
 @media print {
   @page { margin: 18mm 17mm 20mm; @bottom-center { content: counter(page); font: 9pt sans-serif; color: #888; } }
-  :root.paper { color-scheme: light; --ink: #1c1b18; --dim: #55514a; --line: #cfcac0; --chip: #f1efea; --box: #fff; --board: #fff; --accent: #22604a; --good: #8a4b12; --lit: #2f4f86; }
+  :root.paper { -webkit-print-color-adjust: exact; print-color-adjust: exact; color-scheme: light; --ink: #1c1b18; --dim: #55514a; --line: #cfcac0; --chip: #f1efea; --box: #fff; --board: #fff; --accent: #22604a; --good: #8a4b12; --lit: #2f4f86; }
   :root.paper, .paper body { height: auto; overflow: visible; background: #fff; }
   .paper body > :not(#paper) { display: none !important; }
   .paper #paper { display: block; font-size: 11.5pt; line-height: 1.5; }
   #paper h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 9pt; padding-bottom: 7pt; border-bottom: 1.6pt solid var(--accent); } #paper h2 { font-size: 14pt; color: var(--accent); margin: 17pt 0 5pt; } #paper h3 { font-size: 11.8pt; margin: 11pt 0 3pt; }
-  #paper table { font-size: 10pt; width: 100%; } #paper .scroll { overflow: visible; } #paper th { background: #eef3f0; border-bottom: 1pt solid var(--accent); } #paper th, #paper td { padding: 5pt 7pt; } #paper td { border-bottom: .5pt solid var(--line); }
+  #paper table { font-size: 10pt; width: 100%; } #paper .scroll { overflow: visible; } #paper th { background: #eef3f0; border-bottom: 1pt solid var(--accent); } #paper th, #paper td { padding: .5em .7em; } #paper td { border-bottom: .5pt solid var(--line); }
   #paper .beside td { border: 0; padding: 0 16pt 0 0; } #paper .even { table-layout: fixed; } #paper .rowed, #paper .rowed thead, #paper .rowed tbody { display: block; } #paper .rowed tr { display: flex; } #paper .rowed th, #paper .rowed td { box-sizing: border-box; flex: none; } #paper :is(.rowed, .even) :is(th, td) { overflow-wrap: anywhere; min-width: 0; } #paper .sum td { border-top: 1pt solid var(--accent); border-bottom: 1pt solid var(--accent); font-weight: 650; } #paper hr { border: 0; border-top: .5pt solid var(--line); }
-  #paper h1, #paper h2, #paper h3, #paper h4 { break-after: avoid; } #paper .coupled { break-inside: avoid; } #paper .coupled:first-child > :first-child { margin-top: 0; } #paper .goeson { margin-bottom: 0; } #paper .coupled:has(> .goeson) + * { margin-top: 0; } #paper .annex { break-before: page; } #paper tr, #paper .code, #paper blockquote, #paper math { break-inside: avoid; } #paper thead { display: table-header-group; }
+  #paper .newpage { break-after: page; border: 0; margin: 0; } #paper h1, #paper h2, #paper h3, #paper h4 { break-after: avoid; } #paper .coupled { break-inside: avoid; } #paper .coupled:first-child > :first-child { margin-top: 0; } #paper .goeson { margin-bottom: 0; } #paper .coupled:has(> .goeson) + * { margin-top: 0; } #paper .annex { break-before: page; } #paper tr, #paper .code, #paper blockquote, #paper math { break-inside: avoid; } #paper thead { display: table-header-group; }
   #paper .code > div:not(.body), #paper .code .nums { display: none; }
   #paper.photos div { break-inside: avoid; } #paper.photos div + div { break-before: page; } #paper.photos img { display: block; max-width: 100%; max-height: 238mm; margin: 0 auto; } #paper .code pre { white-space: pre-wrap; padding: 9px 12px; font-size: 9pt; } #paper p, #paper li { orphans: 2; widows: 2; }
 }
@@ -968,7 +969,11 @@ function formula(source, display, open, part) {
         }
         const over = base.limits || display && /^[∑∏∐⋃⋂⨁⨂⨀⋁⋀⨆⨄]$|^(lim( ?sup| ?inf)?|max|min|sup|inf|arg ?max|arg ?min)$/.test(base.textContent), k = (part._ ? 1 : 0) + (part['^'] ? 2 : 0);
         out.push(mm((over ? [, 'munder', 'mover', 'munderover'] : [, 'msub', 'msup', 'msubsup'])[k], {}, base, ...(part._ ? [part._] : []), ...(part['^'] ? [part['^']] : [])));
-      } else out.push(atom());
+      } else {
+        const next = atom(), before = out.at(-1); // the sign of a number, as in "= −3" and "(−3)", stands close to it
+        if (/^[−+±∓]$/.test(next?.textContent) && before?.localName === 'mo' && !/^[)\]}|!′]$/.test(before.textContent)) (next.setAttribute('lspace', '0'), next.setAttribute('rspace', '0'));
+        out.push(next);
+      }
     }
   }
   const inner = mm('mrow', {}, ...many([]));
@@ -988,13 +993,14 @@ const maths = (source, display) => {
 // Everything becomes elements and text, never HTML: what a model writes cannot do anything on this page.
 const INLINE = new RegExp([
   /(`+)([\s\S]*?[^`])\1(?!`)/, /\\\(([\s\S]+?)\\\)/, /\\\[([\s\S]+?)\\\]/, /\$\$([^$]+)\$\$/, /\$([^\s$](?:[^$\n]*[^\s$\\])?)\$(?![\d\w])/,
-  /!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+"[^"]*")?\s*\)/, /\*\*(?=\S)([\s\S]*?\S)\*\*(?!\*)/, /\b__(?=\S)([\s\S]*?\S)__\b/,
+  /!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+"[^"]*")?\s*\)/, /\*\*(?=\S)([\s\S]*?\S)\*\*(?!\*)/, /\b__(?=[^\s_/])([\s\S]*?[^\s_])__\b/,
   /\*(?=[^\s*])((?:\*\*|[^*])*?[^\s*])\*(?!\*)/, /\b_(?=[^\s_])([^_]*?[^\s_])_\b/, /~~(?=\S)([\s\S]*?\S)~~/, /\\([\\`*_{}[\]()#+\-.!|~$<>])/,
   /(https?:\/\/(?:[^\s<>"'`()]|\([^\s<>"'`()]*\))*(?:\([^\s<>"'`()]*\)|[^\s<>"'`().,;:!?\]}*]))/, /(<br\s*\/?>)/,
-  /<(?<tag>sub|sup|u|b|i|em|strong|mark|kbd|small|ins|del)>((?:(?!<\/?\k<tag>>)[\s\S])*)<\/\k<tag>>/, /&(nbsp|lt|gt|amp|quot|apos|[lr]arr|[ud]arr|harr|rArr|euro|deg|times|divide|middot|hellip|mdash|ndash|laquo|raquo|le|ge|ne|plusmn|frac12|frac14|frac34|sup2|sup3|micro|infin|#\d{2,5});/,
+  /<(?<tag>sub|sup|u|b|i|em|strong|mark|kbd|small|ins|del)>((?:(?!<\/?\k<tag>>)[\s\S])*)<\/\k<tag>>/, /&(nbsp|lt|gt|amp|quot|apos|[lr]arr|[ud]arr|harr|rArr|euro|deg|times|divide|middot|hellip|mdash|ndash|laquo|raquo|le|ge|ne|plusmn|frac12|frac14|frac34|sup2|sup3|micro|infin|#\d{2,5});/, /\[\^(\d{1,3})\](?:: ?)?/,
 ].map(r => r.source).join('|'), 'g');
 const ENTITIES = {nbsp: '\u00a0', lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", larr: '←', rarr: '→', uarr: '↑', darr: '↓', harr: '↔', rArr: '⇒', euro: '€', deg: '°', times: '×', divide: '÷', middot: '·', hellip: '…', mdash: '—', ndash: '–', laquo: '«', raquo: '»', le: '≤', ge: '≥', ne: '≠', plusmn: '±', frac12: '½', frac14: '¼', frac34: '¾', sup2: '²', sup3: '³', micro: 'µ', infin: '∞'};
 const TAGS = /^\s*(?:<\/?(?:details|div|p|center|span|section|article|figure|font)(?:\s[^<>]*)?>|<!--.*-->)\s*$/i; // a line of nothing but such marks is left out
+const NEWPAGE = /^\s*(?:<(div|p|span)\s[^<>]*page-?break[^<>]*>\s*<\/\1>|<br\s[^<>]*page-?break[^<>]*>|\\(?:newpage|pagebreak|clearpage)|<!--\s*(?:new ?page|page-?break)\s*-->)\s*$/i, MIDDLE = /^\s*<(center|div|p|span|font)(?:\s[^<>]*)?>(.*\S.*)<\/\1>\s*$/i;
 const link = (url, ...inner) => {
   let ok = false;
   try {
@@ -1008,7 +1014,7 @@ function inline(s) {
   for (const m of s.matchAll(INLINE)) {
     if (m.index > at) out.push(s.slice(at, m.index));
     at = m.index + m[0].length;
-    const [, , code, a, b, c, d, label, url, bold, bold2, slant, slant2, gone, plain, address, , tag, within, sign] = m;
+    const [, , code, a, b, c, d, label, url, bold, bold2, slant, slant2, gone, plain, address, , tag, within, sign, note] = m;
     if (code) out.push(h('code', {}, /^ .*[^ ].* $/s.test(code) ? code.slice(1, -1) : code));
     else if (a || b || c || d) out.push(maths(a || b || c || d, !!(b || c)));
     else if (url) out.push(link(url, label ? inline(label) : url));
@@ -1018,6 +1024,7 @@ function inline(s) {
     else if (plain) out.push(plain);
     else if (address) out.push(link(address, address));
     else if (tag) out.push(h({b: 'strong', i: 'em', del: 's', ins: 'u'}[tag] || tag, {}, inline(within)));
+    else if (note) out.push(h('sup', {}, note), m[0].endsWith(' ') ? ' ' : '');
     else if (sign) out.push(sign[0] === '#' ? String.fromCodePoint(+sign.slice(1)) : ENTITIES[sign]);
     else out.push(h('br'));
   }
@@ -1845,14 +1852,15 @@ function webpage(text, {growing = false, tall = false, web = false, screen = glo
   return box;
 }
 
-const ITEM = /^( *)([-*+•]|\d{1,9}[.)])( +|$)(.*)$/, FENCE = /^( *)(`{3,}|~{3,}) *([^\s`]*).*$/, LINE = /^ *([-*_])( *\1){2,} *$/;
+const ITEM = /^( *)([-*+•]|\d{1,9}[.)])( +|$)(.*)$/, FENCE = /^( *)(`{3,}|~{3,}) *([^\s`]*).*$/, LINE = /^ *(?:([-*])( *\1){2,}|_( *_){2,4}) *$/;
 const lead = s => s.match(/^ */)[0].length;
-const begins = s => TAGS.test(s) || /^\s*(?:<details[^<>]*>\s*)?<summary>/i.test(s) || ITEM.test(s) || FENCE.test(s) || LINE.test(s) || /^ {0,3}(#{1,6} |>)|^\s*(\\\[|\$\$)/.test(s);
+const begins = s => TAGS.test(s) || NEWPAGE.test(s) || /^\s*(?:<details[^<>]*>\s*)?<summary>/i.test(s) || ITEM.test(s) || FENCE.test(s) || LINE.test(s) || /^ {0,3}(#{1,6} |>)|^\s*(\\\[|\$\$)/.test(s);
 // Whether a table starts at line i: its names, then a line of dashes. Models often write it right below a line of text.
 const grid = (lines, i) => lines[i].includes('|') && /^[\s|:-]*-[\s|:-]*$/.test(lines[i + 1] || '') && lines[i + 1].includes('|');
 const formulaic = s => { // "=B2*C2*D2" in a cell is no Markdown
   const m = /^(\*\*|__|)(=[^=\s][^]*)\1$/.exec(s);
-  return m && (m[1] ? [h('strong', {}, m[2])] : [m[2]]);
+  const own = m?.[2].replace(/\\(?=[*_<>~|])/g, ''); // models write \* so that it is no mark
+  return m && (m[1] ? [h('strong', {}, own)] : [own]);
 };
 const LASTROW = /^\**(?:total\p{L}*|somma|saldo|gesamt\p{L}*|summe|suma|soma)(?!\p{L})(?! \p{L}+ \p{L}+ \p{L})/iu; // the last row of an invoice
 const cells = s => s.trim().replace(/\\\|/g, '\0').replace(/^\||\|$/g, '').split('|').map(x => x.trim().replace(/\0/g, '|'));
@@ -1882,7 +1890,10 @@ function blocks(lines, more) {
   while (i < lines.length) {
     const from = i, l = lines[i];
     let m;
-    if (!l.trim() || TAGS.test(l)) {
+    if (NEWPAGE.test(l)) {
+      i++;
+      add(from, () => h('hr', {class: 'newpage'}));
+    } else if (!l.trim() || TAGS.test(l)) {
       i++;
     } else if ((m = /^\s*(?:<details[^<>]*>\s*)?<summary>(.*?)<\/summary>\s*$/i.exec(l))) {
       i++;
@@ -1973,7 +1984,7 @@ function blocks(lines, more) {
     } else {
       const body = [];
       do body.push(lines[i++]); while (i < lines.length && lines[i].trim() && !begins(lines[i]) && !grid(lines, i));
-      add(from, () => h('p', {}, inline(body.join('\n').replace(/(?: {2,}|\\)\n/g, '<br>'))));
+      add(from, () => h('p', {}, inline(body.map(s => MIDDLE.exec(s)?.[2] ?? s).join('\n').replace(/(?: {2,}|\\)\n/g, '<br>'))));
     }
   }
   return out;
@@ -2789,7 +2800,7 @@ const relations = list => `${XML}<Relationships xmlns="${OFFICE}package/2006/rel
 // main: [name, type]. parts: {name: [type, text]}, or only a text for what says how others belong together
 const bound = (kind, main, parts) => archive({
   '[Content_Types].xml': `${XML}<Types xmlns="${OFFICE}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${
-    Object.entries(parts).filter(([, x]) => Array.isArray(x)).map(([name, [type]]) => `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.${type.includes('.') ? '' : kind + '.'}${type}+xml"/>`).join('')}</Types>`,
+    Object.entries(parts).filter(([, x]) => Array.isArray(x)).map(([name, [type]]) => `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.${type === 'theme' ? '' : kind + '.'}${type}+xml"/>`).join('')}</Types>`,
   '_rels/.rels': relations([['main', 'officeDocument', main]]), ...Object.fromEntries(Object.entries(parts).map(([name, x]) => [name, Array.isArray(x) ? x[1] : x])),
 });
 
@@ -2836,10 +2847,10 @@ const elements = text => blocks(text.split('\n')).map(([source, make]) => Object
 const textual = text => { // without marks: headings, points and tables as people type them
   const lines = (list, deep) => [...list.children].flatMap((li, i) => {
     const own = [...li.childNodes].filter(c => !/^(?:ul|ol)$/.test(c.localName)), inner = [...li.children].filter(c => /^(?:ul|ol)$/.test(c.localName));
-    return [deep + (li.className === 'tick' ? '' : list.localName === 'ol' ? `${(+list.start || 1) + i}. ` : '- ') + own.map(c => c.nodeType === 3 ? c.data : spokenof(c)).join('').trim(), ...inner.flatMap(l => lines(l, deep + '   '))];
+    return [deep + (li.className === 'tick' ? '' : list.localName === 'ol' ? `${(+list.start || 1) + i}. ` : '- ') + own.map(spokenof).join('').trim(), ...inner.flatMap(l => lines(l, deep + '   '))];
   });
-  const spokenof = x => x.localName === 'math' ? lineal(x) : x.localName === 'br' ? '\n' : x.nodeType === 3 ? x.data : [...x.childNodes].map(spokenof).join('');
-  return elements(text).map(x => x.querySelector('pre') ? x.querySelector('pre').textContent : x.querySelector('table') ? cellsof(x.querySelector('table')).map(r => r.map(spokenof).join('\t')).join('\n') : /^(?:ul|ol)$/.test(x.localName) ? lines(x, '').join('\n') : x.localName === 'hr' ? '' : spokenof(x)).filter(Boolean).join('\n\n');
+  const spokenof = x => x.localName === 'math' ? lineal(x) : x.localName === 'br' ? '\n' : x.nodeType === 3 ? x.data : (x.previousSibling && /^(?:p|div|details|blockquote|li)$/.test(x.localName) ? '\n' : '') + (/^(?:div|details)$/.test(x.localName) && x.querySelector('pre') ? x.querySelector('pre').textContent : x.localName === 'table' ? cellsof(x).map(r => r.map(spokenof).join('\t')).join('\n') : [...x.childNodes].map(spokenof).join(''));
+  return elements(text).map(x => /^(?:ul|ol)$/.test(x.localName) ? lines(x, '').join('\n') : x.localName === 'hr' ? '' : spokenof(x)).filter(Boolean).join('\n\n');
 };
 const lineal = x => { // a formula in one line: E = mc², (a+b)/2, √(x+1)
   const [a, b, c] = [...x.children].map(e => e.children.length ? lineal(e) : e.textContent), tight = s => /^[\p{L}\d.,]*$/u.test(s) ? s : `(${s})`, high = s => /^[\d+-]+$/.test(s) ? [...s].map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻'['0123456789+-'.indexOf(d)]).join('') : '^' + tight(s), low = s => /^\d+$/.test(s) ? [...s].map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join('') : '_' + tight(s), n = x.localName;
@@ -2876,9 +2887,10 @@ const american = () => /-(US|CA|MX|PH)$/.test(navigator.language); // where pape
 // How wide the columns of a table are, together 1. About 88 letters stand beside each other: no word is cut, what is short stays on one line, and the rest goes to the long ones.
 const widths = rows => {
   const all = rows[0].map((_, k) => rows.map((r, i) => (r[k] ? worded(r[k]) : '').split('\n').map(s => [s.trim(), i ? 1 : 1.12])).flat()), most = f => all.map(c => Math.min(60, Math.max(3, ...c.map(([s, bold]) => bold * f(s))) + 3)); // and the margins of a cell
-  const words = most(s => Math.max(0, ...s.split(/[\s\u00a0]+/).map(x => x.length))), whole = most(s => s.length), wish = most(s => Math.min(s.length, 14 + s.length / 4)), sum = l => l.reduce((a, b) => a + b, 0);
+  const broad = s => [...s].reduce((n, c) => n + (/[mwMW%@]/.test(c) ? 1.65 : /\p{Lu}/u.test(c) ? 1.35 : /[\d€]/.test(c) ? 1.25 : /[\s.,:;'’!|()[\]/ijlrtf-]/.test(c) ? .65 : 1.08), 0); // capitals, digits and m are broader than an i
+  const words = most(s => Math.max(0, ...s.split(/[\s\u00a0]+/).map(broad))), whole = most(broad), wish = most(s => Math.min(s.length, 14 + s.length / 4)), sum = l => l.reduce((a, b) => a + b, 0);
   const short = whole.map((w, k) => w <= 24 ? w : words[k]), least = sum(short) <= 62 ? short : words, room = 88 - sum(least);
-  if (room <= 0 || sum(whole) <= 88) { const l = room <= 0 ? least : whole; return l.map(w => w / sum(l)); }
+  if (room <= 0 || sum(whole) <= 88) { const l = room <= 0 ? least : whole; return Object.assign(l.map(w => w / sum(l)), {over: sum(l) / 88}); } // over: how much smaller the letters have to be
   const more = wish.map((w, k) => Math.max(0, whole[k] - least[k]) && w); // these have to break, and share what is left
   return least.map((w, k) => (w + room * more[k] / (sum(more) || 1)) / (sum(more) ? 88 : sum(least)));
 };
@@ -2925,6 +2937,7 @@ function letter(text) { // Word
           out += flow([...li.childNodes], `${style('ListParagraph')}<w:tabs><w:tab w:val="left" w:pos="${360 * (level + 1) + 60}"/></w:tabs><w:ind w:left="${360 * (level + 1) + 60}" w:hanging="360"/>`, style('ListParagraph') + side, level + 1);
         } else out += flow([...li.childNodes], `${style('ListParagraph')}<w:numPr><w:ilvl w:val="${Math.min(8, level)}"/><w:numId w:val="${id}"/></w:numPr>`, style('ListParagraph') + side, level + 1);
       } else if (n === 'blockquote') out += flow([...c.childNodes], style('Quote'), undefined, level);
+      else if (c.className === 'newpage') out += p('<w:r><w:br w:type="page"/></w:r>');
       else if (n === 'hr') out += p('', '<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="BFBFBF"/></w:pBdr>');
       else if (c.querySelector('pre')) out += p(inline([document.createTextNode(c.querySelector('pre').textContent)]), style('Code'));
       else if (c.querySelector('table')) out += table(c.querySelector('table'));
@@ -2975,12 +2988,16 @@ function figured(rows, comma) { // texts -> {v: number, as: how Excel writes it}
 const column = k => (k > 25 ? column(Math.floor(k / 26) - 1) : '') + String.fromCharCode(65 + k % 26);
 const TERMS = {SOMMA: 'SUM', MEDIA: 'AVERAGE', SE: 'IF', MASSIMO: 'MAX', MINIMO: 'MIN', ARROTONDA: 'ROUND', 'CONTA.SE': 'COUNTIF', 'SOMMA.SE': 'SUMIF', 'CONTA.NUMERI': 'COUNT', 'CONTA.VALORI': 'COUNTA', MITTELWERT: 'AVERAGE', SUMME: 'SUM', WENN: 'IF', SOMME: 'SUM', MOYENNE: 'AVERAGE', SI: 'IF', SUMA: 'SUM', PROMEDIO: 'AVERAGE', SOMA: 'SUM', 'SE.ERRORE': 'IFERROR', WENNFEHLER: 'IFERROR', SIERREUR: 'IFERROR', OGGI: 'TODAY', HEUTE: 'TODAY', AUJOURDHUI: 'TODAY', HOY: 'TODAY', HOJE: 'TODAY', RATA: 'PMT', 'ARROTONDA.PER.ECC': 'ROUNDUP',
   'ARROTONDA.PER.DIF': 'ROUNDDOWN', RUNDEN: 'ROUND', ARRONDI: 'ROUND', REDONDEAR: 'ROUND', RESTO: 'MOD', POTENZA: 'POWER', MEDIANA: 'MEDIAN', 'MATR.SOMMA.PRODOTTO': 'SUMPRODUCT', 'MEDIA.SE': 'AVERAGEIF', 'CERCA.VERT': 'VLOOKUP', SVERWEIS: 'VLOOKUP', RECHERCHEV: 'VLOOKUP', BUSCARV: 'VLOOKUP',
-  ANNO: 'YEAR', MESE: 'MONTH', GIORNO: 'DAY', DATA: 'DATE', 'CONTA.VUOTE': 'COUNTBLANK', E: 'AND', O: 'OR', NON: 'NOT', ASS: 'ABS', RADQ: 'SQRT', PRODOTTO: 'PRODUCT', ZÄHLENWENN: 'COUNTIF', SUMMEWENN: 'SUMIF', ANZAHL: 'COUNT', ANZAHL2: 'COUNTA', 'CERCA.X': 'XLOOKUP', 'CERCA.ORIZZ': 'HLOOKUP', INDICE: 'INDEX', CONFRONTA: 'MATCH', 'SOMMA.PIÙ.SE': 'SUMIFS', 'CONTA.PIÙ.SE': 'COUNTIFS', 'MEDIA.PIÙ.SE': 'AVERAGEIFS', INTERO: 'INT', ADESSO: 'NOW', 'GIORNO.SETTIMANA': 'WEEKDAY', CONCATENA: 'CONCATENATE', SINISTRA: 'LEFT', DESTRA: 'RIGHT', LUNGHEZZA: 'LEN', TESTO: 'TEXT', MAIUSC: 'UPPER', MINUSC: 'LOWER', GIORNI: 'DAYS', GRANDE: 'LARGE', PICCOLO: 'SMALL', RANGO: 'RANK'}; // a file has the English ones
+  ANNO: 'YEAR', MESE: 'MONTH', GIORNO: 'DAY', DATA: 'DATE', 'CONTA.VUOTE': 'COUNTBLANK', E: 'AND', O: 'OR', NON: 'NOT', ASS: 'ABS', RADQ: 'SQRT', PRODOTTO: 'PRODUCT', ZÄHLENWENN: 'COUNTIF', SUMMEWENN: 'SUMIF', ANZAHL: 'COUNT', ANZAHL2: 'COUNTA', 'CERCA.X': 'XLOOKUP', 'CERCA.ORIZZ': 'HLOOKUP', INDICE: 'INDEX', CONFRONTA: 'MATCH', 'SOMMA.PIÙ.SE': 'SUMIFS', 'CONTA.PIÙ.SE': 'COUNTIFS', 'MEDIA.PIÙ.SE': 'AVERAGEIFS', INTERO: 'INT', ADESSO: 'NOW', 'GIORNO.SETTIMANA': 'WEEKDAY', CONCATENA: 'CONCATENATE', SINISTRA: 'LEFT', DESTRA: 'RIGHT', LUNGHEZZA: 'LEN', TESTO: 'TEXT', MAIUSC: 'UPPER', MINUSC: 'LOWER', GIORNI: 'DAYS', GRANDE: 'LARGE', PICCOLO: 'SMALL', RANGO: 'RANK', 'DATA.DIFF': 'DATEDIF', 'STRINGA.ESTRAI': 'MID', 'DEV.ST': 'STDEV', TRONCA: 'TRUNC', CASUALE: 'RAND', 'CASUALE.TRA': 'RANDBETWEEN', 'VAL.VUOTO': 'ISBLANK', 'VAL.NUMERO': 'ISNUMBER', 'VAL.ERRORE': 'ISERROR', SUBTOTALE: 'SUBTOTAL', 'PI.GRECO': 'PI', 'FINE.MESE': 'EOMONTH', 'DATA.MESE': 'EDATE', 'GIORNI.LAVORATIVI.TOT': 'NETWORKDAYS', INTERESSI: 'IPMT', 'P.RATA': 'PPMT', 'VAL.FUT': 'FV', SCARTO: 'OFFSET', CERCA: 'LOOKUP', SOSTITUISCI: 'SUBSTITUTE', 'ANNULLA.SPAZI': 'TRIM', VALORE: 'VALUE', ORA: 'HOUR', MINUTO: 'MINUTE', SEN: 'SIN', MCD: 'GCD', MCM: 'LCM', FATTORIALE: 'FACT', COMBINAZIONE: 'COMBIN', MODA: 'MODE', SCEGLI: 'CHOOSE'}; // a file has the English ones
 const pointed = s => { // "=(B3*C3)*1,22": this comma is that of a number, since it is not within the brackets of a function
   const deep = [];
   return s.replace(/"[^"]*"|(\p{L}[\p{L}\d.]*)?\(|\)|(\d),(?=\d)/gu, (m, name, digit) => digit ? deep.includes(true) ? m : digit + '.' : (m === ')' ? deep.pop() : m[0] !== '"' && deep.push(!!name), m));
 };
-const FORMULA = /^=[^=\s]/, english = s => (s.includes(';') || !s.includes('(') ? s.replace(/(\d),(\d)/g, '$1.$2') : pointed(s)).slice(1).replace(/;/g, ',').replace(/(^|[^\p{L}\d.])(\p{Lu}[\p{Lu}\d.]*)(?=\()/gu, (_, before, n) => before + (TERMS[n] || n));
+const FORMULA = /^=[^=\s]/, english = s => { // the texts in it stay as they are
+  const said = [], bare = s.replace(/"[^"]*"/g, x => `"${said.push(x) - 1}"`);
+  return (bare.includes(';') || !bare.includes('(') ? bare.replace(/(\d),(\d)/g, '$1.$2') : pointed(bare)).slice(1).replace(/;/g, ',').replace(/(^|[^\p{L}\d.])(\p{Lu}[\p{Lu}\d.]*)(?=\()/gu, (_, before, n) => before + (TERMS[n] || n))
+    .replace(/(^|[^\p{L}\d.!'$])(VERO|FALSO)(?![\p{L}\d.!(])/gu, (_, before, n) => before + (n === 'VERO' ? 'TRUE' : 'FALSE')).replace(/"(\d+)"/g, (_, i) => said[i]);
+};
 const cleared = sheets => sheets.map(([name, rows]) => [name, figured(rows.map(r => r.map(x => x instanceof Date ? x.toISOString().slice(0, 10) : x ?? '')), LANG !== 'en' && !american())]);
 // The sums and products of a table, and the usual functions. value(sheet, row, column) throws what it does not know, or what goes round in a circle.
 const TERM = /\s*(?:(\d+(?:\.\d+)?(?:e[-+]?\d+)?)|"((?:[^"]|"")*)"|(?:(?:'([^']+)'|([\p{L}_][\p{L}\d_. ]*))!)?\$?([a-z]{1,3})\$?(\d+)(?::\$?([a-z]{1,3})\$?(\d+))?(?![\p{L}\d_(])|(\p{L}[\p{L}\d.]*)|(<=|>=|<>|[-+*/^&=<>(),%]))/iuy;
@@ -3119,13 +3136,13 @@ function reckon(sheets) { // [[name, rows of figured()]]
   };
   return Object.assign(value, {look});
 }
-const shownas = (v, as) => { // a number as Excel shows it with this format
+const shownas = (v, as, lang = LANG) => { // a number as Excel shows it with this format
   if (/y/.test(as)) {
     const [y, m, d] = new Date((v - 25569) * 864e5).toISOString().slice(0, 10).split('-');
     return as.replace('yyyy', y).replace('mm', m).replace('dd', d);
   }
   const [, before = '', group, digits = '', after = ''] = /^("[^"]*" ?)?(#,##)?0(?:\.(0+))?(%| ?"[^"]*")?$/.exec(as) || [], n = digits.length;
-  return before.replace(/"/g, '') + (after === '%' ? +(v * 100).toPrecision(15) : v).toLocaleString(LANG, {minimumFractionDigits: n, maximumFractionDigits: n, useGrouping: !!group}) + after.replace(/"/g, '');
+  return before.replace(/"/g, '') + (after === '%' ? +(v * 100).toPrecision(15) : v).toLocaleString(lang, {minimumFractionDigits: n, maximumFractionDigits: n, useGrouping: !!group}) + after.replace(/"/g, '');
 };
 const calculated = sheets => { // the first of them, with results in place of formulas
   const known = cleared(sheets), value = reckon(known);
@@ -3149,6 +3166,10 @@ const sheetnames = sheets => { // Excel allows 31 letters and no / in the name o
   });
   const follow = v => typeof v === 'string' && FORMULA.test(v) ? sheets.reduce((s, [name], i) => name && name !== names[i] ? s.replaceAll(`'${name}'!`, `'${names[i]}'!`).replaceAll(`'${name.replace(/'/g, "''")}'!`, `'${names[i]}'!`) : s, v) : v;
   return sheets.map(([, rows], i) => [names[i], rows.map(r => r.map(follow))]);
+};
+const readable = s => { // With a single formula that Excel cannot read, such as "SUM(B2:B9) €", it calls the whole file damaged
+  const bare = s.replace(/"[^"]*"/g, '1').replace(/'[^']*'!/g, '');
+  return bare.split('(').length === bare.split(')').length && !/[^\p{L}\d\s+\-*\/^&=<>(),:.!$%{}#_?[\]]|[\p{L}\d)%]\s+[\p{L}\d(]|[-+*\/^&(][*\/^&]|^[*\/^&=<>,:)%]|[-+*\/^&=<>,:(]\s*$/u.test(bare);
 };
 function book(sheets) { // Excel. [[name, rows]]: a row has texts, numbers, true or false, dates. A text that begins with = is a formula
   sheets = sheetnames(sheets);
@@ -3177,7 +3198,7 @@ function book(sheets) { // Excel. [[name, rows]]: a row has texts, numbers, true
       if (v === '') return '';
       if (typeof v === 'number') return Number.isFinite(v) ? `<c ${at}${s}><v>${v}</v></c>` : '';
       if (typeof v === 'boolean') return `<c ${at}${s} t="b"><v>${+v}</v></c>`;
-      if (FORMULA.test(v)) return `<c ${at}${s}><f>${clean(english(v))}</f>${result(n, i, k)}</c>`;
+      if (FORMULA.test(v) && readable(english(v))) return `<c ${at}${s}><f>${clean(english(v))}</f>${result(n, i, k)}</c>`;
       return `<c ${at}${s} t="inlineStr"><is><t${/^\s|\s$|\n/.test(v) ? ' xml:space="preserve"' : ''}>${clean(v)}</t></is></c>`;
     }).join('')}</row>`).join('');
     return [name, `${XML}<worksheet xmlns="${OFFICE}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">${head ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : ''}</sheetView></sheetViews><cols>${
@@ -3212,10 +3233,35 @@ const parted = list => { // a slide for every heading of the first two kinds, or
     else if (/^h[12]$/.test(n)) out.push(now = {head: x, body: []});
     else (now || (out.push(now = {head: null, body: []}), now)).body.push(x);
   }
-  return out.length ? out : [{head: null, body: []}];
+  return out.length ? out.flatMap(spread) : [{head: null, body: []}];
+};
+const spread = ({head, body}) => { // what does not fit on a slide goes on on the next one, a long table with the names of its columns
+  const out = [];
+  let room = 0;
+  for (const x of body.flatMap(x => {
+    const rows = x.querySelectorAll('tr').length;
+    return rows > 12 && !x.querySelector('li') ? Array.from({length: Math.ceil((rows - 1) / 9)}, (_, i) => {
+      const part = x.cloneNode(true);
+      [...part.querySelectorAll('tr')].forEach((r, k) => k && Math.ceil(k / 9) !== i + 1 && r.remove());
+      return part;
+    }) : [x];
+  })) {
+    const rows = x.querySelectorAll('tr').length, points = x.querySelectorAll('li').length, need = (rows && 110 * rows + 100) + (rows && !points ? 0 : worded(x).length + 70 * (points || 1)), last = out.at(-1)?.body;
+    if (!last || room < need && last.length) {
+      out.push({head: last ? head?.cloneNode(true) : head, body: last?.length > 1 && /^h\d$/.test(last.at(-1).localName) ? [last.pop()] : []}); // no heading alone at the foot
+      room = 1150;
+    }
+    out.at(-1).body.push(x);
+    room -= need;
+  }
+  return out.length ? out : [{head, body}];
 };
 const laid = ({head, body}, first) => { // what is on a slide, and how large, in hundredths of points. The first one with nothing but a few words is the title
-  const tables = body.flatMap(x => x.localName === 'table' ? [x] : [...x.querySelectorAll('table')]), rest = body.filter(x => !x.querySelector('table')), said = rest.map(worded).join('\n'), opens = first && head && !tables.length && said.length < 300 && rest.every(x => x.localName === 'p' && !x.querySelector('math, code'));
+  const tables = body.flatMap(x => x.localName === 'table' ? [x] : [...x.querySelectorAll('table')]), rest = body.flatMap(x => {
+    const own = x.cloneNode(true); // a list may have a table in one of its points, the points are shown all the same
+    own.querySelectorAll('table').forEach(t => (t.parentNode.parentNode && t.parentNode.localName === 'div' ? t.parentNode : t).remove());
+    return own.localName !== 'table' && worded(own).trim() ? [own] : [];
+  }), said = rest.map(worded).join('\n'), opens = first && head && !tables.length && said.length < 300 && rest.every(x => x.localName === 'p' && !x.querySelector('math, code'));
   const told = rest.flatMap(x => x.querySelector('li') ? [...x.querySelectorAll('li')] : [x]).map(x => worded(x).split('\n')), high = size => told.reduce((n, l) => n + l.reduce((k, s) => k + Math.ceil(s.length * size / 156000 || 1), 0) * size * .012 + size * .0045, 0); // in points
   const all = 6858000 - 1600200 - 500000, much = rest.length ? tables.length ? Math.min(.6, 12700 * high(1800) / all + .02) : 1 : 0, size = opens ? 2000 : [2400, 2200, 2000, 1800, 1600, 1400].find(n => 12700 * high(n) < .95 * all * much) || 1200;
   const gap = Math.round(Math.max(.45 * size, Math.min(1.15 * size, .45 * size + 100 * (.78 * all * much / 12700 - high(size)) / Math.max(1, told.length)))); // before each point. Few of them stand further apart
@@ -3450,21 +3496,29 @@ const tidied = s => {
   return out.join('\n');
 };
 const resolved = text => { // a document has the results, not the formulas
-  if (!/\|\s*=[^=\s|]/.test(text)) return text;
-  const all = tables(text), value = reckon(cleared(all));
+  if (!/\|[\s*_]*=[^=\s|]/.test(text)) return text;
+  const all = tables(text), value = reckon(cleared(all)), own = all.map(([, rows]) => (s => /\d,\d\d?(?!\d)/.test(s) ? 'it' : /\d\.\d\d?(?!\d)/.test(s) ? 'en' : LANG)(rows.flat().join(' '))); // as the other numbers of the table
   const shown = (...at) => {
     try {
       const v = value(...at), as = value.look(...at);
-      return typeof v !== 'number' ? String(v) : !Number.isFinite(v) ? '' : as ? shownas(v, as) : v.toLocaleString(LANG, {maximumFractionDigits: 2, useGrouping: false});
+      return typeof v !== 'number' ? String(v) : !Number.isFinite(v) ? '' : as ? shownas(v, as, own[at[0]]) : v.toLocaleString(own[at[0]], {maximumFractionDigits: 2, useGrouping: false});
     } catch {
       return all[at[0]][1][at[1]][at[2]];
     }
   };
   let at = -1;
   return elements(text).map(x => {
-    if (x.localName !== 'table' && !x.querySelector('table')) return x.source;
-    const rows = all[++at]?.[1];
-    return !rows?.flat().some(c => FORMULA.test(c)) ? x.source : marked(['', rows.map((r, i) => r.map((c, k) => FORMULA.test(c) ? shown(at, i, k) : c))]);
+    let s = x.source, from = 0;
+    for (let n = x.localName === 'table' ? 1 : x.querySelectorAll('table').length; n; n--) {
+      const rows = all[++at][1];
+      if (rows.flat().some(c => /^[^\p{L}=]*\d[^\p{L}=]*$/u.test(c))) rows.forEach((r, i) => r.forEach((c, k) => { // without a number it is a list of formulas to read
+        const own = FORMULA.test(c) && new RegExp([...c].map(z => '\\\\?' + z.replace(/\W/, '\\$&')).join(''), 'g');
+        if (own) own.lastIndex = from;
+        const found = own && own.exec(s), v = found && shown(at, i, k).replace(/\|/g, '\\|');
+        if (found) (s = s.slice(0, found.index) + v + s.slice(own.lastIndex), from = found.index + v.length);
+      }));
+    }
+    return s;
   }).join('\n\n');
 };
 const marked = ([name, rows]) => (name ? `## ${name}\n\n` : '') + rows.map((r, i) => `| ${r.map(x => String(x ?? '').replace(/\|/g, '\\|').replace(/\n/g, '<br>')).join(' | ')} |${i ? '' : '\n|' + '---|'.repeat(r.length)}`).join('\n');
@@ -3487,8 +3541,14 @@ const coupled = box => { // a heading and the beginning of what follows it stay 
     const group = [first];
     while (/^h\d$/.test(group.at(-1).nextElementSibling?.localName)) group.push(group.at(-1).nextElementSibling);
     let next = group.at(-1).nextElementSibling;
-    if (!next || next.querySelectorAll('tr').length > 9) continue;
-    if (/^[ou]l$/.test(next.localName) && next.children.length > 2) { // of a list the first point
+    if (!next) continue;
+    if (next.querySelectorAll('tr').length > 9) { // of a long table the names of the columns and two rows
+      const rest = next;
+      rest.before(next = rest.cloneNode(true));
+      [...next.querySelectorAll('tr')].slice(3).forEach(r => r.remove());
+      [...rest.querySelectorAll('tr')].slice(0, 3).forEach(r => r.remove());
+      next.classList.add('goeson');
+    } else if (/^[ou]l$/.test(next.localName) && next.children.length > 2) { // of a list the first point
       const rest = next;
       next = rest.cloneNode(false);
       if (rest.localName === 'ol') rest.start += 1;
@@ -3505,12 +3565,13 @@ function paper(text, name) {
   onpaper = [h('div', {id: 'paper', class: 'text'}), document.title];
   render(onpaper[0], resolved(text));
   annex([...onpaper[0].children])?.classList.add('annex');
-  coupled(onpaper[0]);
   for (const x of onpaper[0].querySelectorAll('table:not(.beside)')) {
     const rows = cellsof(x), size = widths(rows);
     x.classList.add(app ? 'rowed' : 'even'); // WebKit cuts the row of a table where a page ends, but not a box
+    if (size.over > 1) x.style.fontSize = Math.max(6, 10 / size.over) + 'pt';
     for (const r of rows) r.forEach((c, k) => c.style.width = 100 * size[k] + '%');
   }
+  coupled(onpaper[0]);
   laidout(name);
 }
 function laidout(name) {
@@ -3673,12 +3734,12 @@ const parcel = (name, content) => h('button', {type: 'button', class: 'file made
 const manuscript = s => {
   s = unrun(s).trim();
   s = /^(?:[^\n]{0,300}\n+)?```(?:markdown|md) *\n([\s\S]*?)\n``` *(?:\n+[^\n]{0,300})?$/.exec(s)?.[1] || s;
-  const at = s.search(/^# /m), own = at > 0 && at < 400 && !/^#|\|/m.test(s.slice(0, at)) ? s.slice(at) : s, bare = own.replace(OPENING, '').replace(CLOSING, '');
+  const at = s.search(/^# /m), own = at > 0 && at < 400 && !/^#|\||```|\S *\n *\S/m.test(s.slice(0, at)) ? s.slice(at) : s, bare = own.replace(OPENING, '').replace(CLOSING, '$1');
   return bare.trim() ? bare : own;
 };
 // "Ecco la lettera:" before it and "Se vuoi, posso adattarla" after it: words of the model to the user, which nobody wants in a file.
 const OPENING = /^(?:(?:certo|certamente|ecco|va bene|perfetto|volentieri|sure|certainly|of course|here(?:['’]s| is| are))(?!\p{L})[^\n]{0,220}(?::|(?:^|[^\p{L}])(?:documento|lettera|riassunto|tabella|testo|relazione|tema|presentazione|document|letter|summary)(?!\p{L})[^\n]{0,80}[.!]) *\n+)+(?:-{3,} *\n+)?/iu;
-const CLOSING = /\n+(?:-{3,} *\n+)?(?:[^\n]{0,80}[.!] )?(?:se (?:vuoi|desideri|preferisci|hai bisogno)|fammi sapere|dimmi (?:se|pure)|posso (?:anche )?(?=adatt|aggiung|modific|prepar|render|accorc|allung)|spero (?:che )?(?:ti |vi )?(?:sia|possa)|vuoi che|let me know|if you(?:['’]d| would)? (?:want|need|like)|i hope this|feel free)(?=[^\n]*(?:modific|adatt|aggiung|personalizz|version|tono|dettagl|sezion|document|lettera|testo|cambi|formato|integr|approfond|accorci|allung|utile|aiut|esempi|tradu|adjust|chang|edit|add|version|tone|help|section|custom|shorter|longer|format))[^\n]{0,300}\s*$/i;
+const CLOSING = /(?:\n+(?:-{3,} *\n+)?(?:[^\n]{0,80}! )?|([.!?]) (?=se |if ))(?:se (?:vuoi|desideri|preferisci|hai (?:bisogno|domande|dubbi))(?=[^\n]*(?:posso|potrei|fammi sapere|dimmi|chied))|fammi sapere|dimmi (?:se|pure)|posso (?:anche )?(?=adatt|aggiung|modific|prepar|render|accorc|allung)|spero (?:che )?(?:ti |vi )?(?:sia|possa)|vuoi che|let me know|if you(?:['’]d| would)? (?:want|need|like)(?=[^\n]*(?:i can|i could|let me know|feel free))|i hope this|feel free)(?=[^\n]*(?:modific|adatt|aggiung|personalizz|version|tono|dettagl|sezion|document|lettera|testo|cambi|formato|integr|approfond|accorci|allung|utile|aiut|esempi|tradu|adjust|chang|edit|add|version|tone|help|section|custom|shorter|longer|format|domand|informazion|bisogno di altro|quiz|schema|riassunt|mappa|ripass|spieg|continu|question|chiedi(?:mi)? pure[.!]? *$))[^\n]{0,300}\s*$/i;
 // In slides a model marks with [?] what somebody has to look up. The file comes without the marks, and a list below it says what they stood behind.
 const DOUBTS = /[ \t]*\[(?:\?|sources?|fonti?|quellen?|fuentes?|citation needed)\]/gi;
 const unmarked = (s, kind) => kind === 'pptx' ? s.replace(DOUBTS, '') : s;

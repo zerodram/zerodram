@@ -477,6 +477,8 @@ class Page(unittest.TestCase):
         """The functions of the page that need no browser, then end. talks: with those for conversations, and 'writing': with what happens while
         somebody writes."""
         script, around = re.search('<script>(.*)</script>', page(), re.S)[1], AROUND if talks else BEGIN
+        if talks == 'files':
+            around = (FILE.parent.parent / 'tests' / 'dom.js').read_text() + AROUND.replace('document = {documentElement: {}}', 'document = nodocument')
         last = script.index('async function answer(') if talks == 'chapters' else script.index('// While somebody writes') if talks else script.index('// ---', script.index('function extracts('))
         if talks == 'chapters':
             around = around.replace('[foresee, awake, folded] = Array(3)', '[awake, folded, tell] = Array(3)').replace('let early = null;', '')
@@ -789,6 +791,108 @@ class Page(unittest.TestCase):
         self.assertEqual(out[19][0], "Nell'VIII secolo i Latini ed Etruschi, ed Elvira, stavano vicini (anche troppo vicini) fino ad allora. Il lato a attraversa il campo, la serie A arriva, è stato/a aggiunto il XII secolo dall'XI. Ti prometto che il giuramento della Pallacorda resta.")
         self.assertEqual(out[20][0], 'Cara [nome della sorella], ti vedo [un aggettivo] e ad alta voce lo dico, e edera e email restano come sono, ed ecco tutto.')
         self.assertEqual(out[20][1], [['a alta', 'ad alta'], ['e ecco', 'ed ecco']])  # a space is no word
+
+    def made(self, text, *kinds):
+        """What "Save as" makes of an answer: {kind: {name of a part: tree}}, or the text."""
+        got = self.run_script('''(async () => {
+          const [text, kinds] = JSON.parse(require('fs').readFileSync(0)), out = {};
+          for (const k of kinds) out[k] = Buffer.from(await (await produce(k, unmarked(manuscript(text), k))).arrayBuffer()).toString('base64');
+          console.log(JSON.stringify(out));
+        })();''', [text, kinds], 'files')
+        out = []
+        for k in kinds:
+            data = base64.b64decode(got[k])
+            if k in ('txt', 'csv'):
+                out.append(data.decode().replace('\r\n', '\n'))
+                continue
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                out.append({n: ElementTree.fromstring(z.read(n)) for n in z.namelist()})
+        return out if len(out) > 1 else out[0]
+
+    def words(self, tree):  # the paragraphs of a document or of a slide
+        return [s for s in (''.join(t.text or '' for t in p.iter() if t.tag.endswith('}t')) for p in tree.iter() if p.tag.endswith('}p')) if s.strip()]
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_types_of_the_parts(self):
+        """Office programs open a file only if every part says what it is with the name from the standard (ECMA-376)."""
+        main = 'application/vnd.openxmlformats-officedocument.'
+        right = {'word/document.xml': 'wordprocessingml.document.main', 'word/styles.xml': 'wordprocessingml.styles', 'word/numbering.xml': 'wordprocessingml.numbering', r'word/footer\d\.xml': 'wordprocessingml.footer', 'xl/workbook.xml': 'spreadsheetml.sheet.main',
+                 r'xl/worksheets/sheet\d+\.xml': 'spreadsheetml.worksheet', 'xl/styles.xml': 'spreadsheetml.styles', 'ppt/presentation.xml': 'presentationml.presentation.main', r'ppt/slides/slide\d+\.xml': 'presentationml.slide',
+                 r'ppt/slideLayouts/slideLayout\d+\.xml': 'presentationml.slideLayout', r'ppt/slideMasters/slideMaster\d+\.xml': 'presentationml.slideMaster', r'ppt/theme/theme\d+\.xml': 'theme'}
+        for book in self.made('# Costs\n\n- one\n- two\n\n| Part | Price |\n|---|---:|\n| Lamp | 3 |\n| Sum | =SUM(B2:B2) |', 'docx', 'xlsx', 'pptx'):
+            said = {x.get('PartName')[1:]: x.get('ContentType') for x in book['[Content_Types].xml'] if x.get('PartName')}
+            self.assertEqual(said, {n: f'{main}{next((t for k, t in right.items() if re.fullmatch(k, n)), "?")}+xml' for n in book if not n.endswith('.rels') and n != '[Content_Types].xml'})
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_steps_with_a_program_or_a_table(self):
+        """A list keeps its points if one of them has a program or a table, in every kind of file, and a table in it is calculated."""
+        text = ('# Trip\n\n1. Book the bus.\n\n   It costs 600 €.\n2. Install the program:\n\n   ```bash\n   pip install flask\n   ```\n3. Collect the money:\n\n   | Who | Sum |\n   |---|---:|\n   | Ann | 20,50 € |\n   | Bob | 30,50 € |\n   | All | =SUM(B2:B3) |\n\n'
+                '4. Order the cake.\n\nThat is all.')
+        plain, word, slides = self.made(text, 'txt', 'docx', 'pptx')
+        for s in 'Book the bus.\n', 'It costs 600', 'Install the program:', 'pip install flask', 'Collect the money:', 'Ann\t20,50', '51,00', 'Order the cake.', 'That is all.':
+            self.assertIn(s, plain)
+        self.assertEqual([s for s in ('Book the bus.', 'pip install flask', 'Collect the money:', '51,00 €', 'Order the cake.', 'That is all.') if s not in self.words(word['word/document.xml'])], [])
+        shown = [s for n, t in slides.items() if re.fullmatch(r'ppt/slides/slide\d+\.xml', n) for s in self.words(t)]
+        self.assertEqual([s for s in ('Book the bus.', 'Collect the money:', 'Ann', '51,00 €', 'Order the cake.') if s not in shown], [])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_where_a_document_begins_and_ends(self):
+        """A sentence of the document that begins like an offer of the model stays, the offers go. And a remark in a program is no title."""
+        text = '# Cake\n\nA first paragraph.\n\n- one\n- two'
+        stay = ['''Se vuoi una versione più leggera, sostituisci il burro con 80 ml di olio di semi.''', "Se vuoi, puoi aggiungere le noci all'impasto.", 'Conserva la torta sotto una campana. Se preferisci, puoi aggiungere una pallina di gelato.',
+                'Se hai bisogno di aiuto, chiama lo sportello del consumatore: 06 1234567.', 'Se vuoi cambiare il formato della data, apri Impostazioni e scegli Lingua.', 'If you want a longer walk, add the path along the river.', 'If you need help, call the front desk.',
+                'La somma degli angoli è 180°. Se hai dubbi, rileggi la dimostrazione e aggiungi un disegno.']
+        go = ['Se vuoi, posso prepararti uno schema o qualche domanda per esercitarti.', 'Fammi sapere se hai bisogno di altro!', 'Spero che ti sia utile!', "Vuoi che ti prepari anche un riassunto?", 'Se hai domande, chiedi pure!', 'Let me know if you have any questions!',
+              '---\n\nSe vuoi, posso adattare il tono della lettera.', "If you'd like, I can make it shorter."]
+        both = 'Il totale è 1.250,00 €.', ' Se preferisci, posso cambiare il formato della tabella.'
+        first = 'Un ciclo ripete i comandi.\n\n```python\n# stampa i numeri\nfor i in range(3):\n    print(i)\n```\n\n## Esercizi\n\nProva da solo.'
+        letter = 'Anna Bianchi\nVia Roma 1\n\nSpett.le Palestra\n\n# Disdetta\n\nCon la presente.'
+        got = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => manuscript(s))));", [f'{text}\n\n{s}' for s in stay + go + [''.join(both)]] + [first, letter, 'Ecco la torta!\n\n# Torta\n\nDue uova.'], 'files')
+        self.assertEqual(got[:len(stay)], [f'{text}\n\n{s}' for s in stay])
+        self.assertEqual(got[len(stay):len(stay + go)], [text] * len(go))
+        self.assertEqual(got[len(stay + go):], [f'{text}\n\n{both[0]}', first, letter, '# Torta\n\nDue uova.'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_marks_of_a_document(self):
+        """Lines to sign stay as long as they are, a new page is a new page, and what stands in the middle or is a footnote has no signs around it."""
+        text = ('# Delega\n\nnato il __/__/____, genitore di ______________________________\n\n__Importante__: classe _____\n\n_______________________\n\n<center>**Tesina di Italiano**</center>\n\n<div style="page-break-after: always;"></div>\n\n'
+                'Dante andò in esilio[^1].\n\n[^1]: Dal 1302.')
+        plain, word = self.made(text, 'txt', 'docx')
+        for s in 'il __/__/____, genitore di ______________________________\n', 'Importante: classe _____\n', '\n_______________________\n', '\nTesina di Italiano\n', 'esilio1.':
+            self.assertIn(s, plain)
+        self.assertNotRegex(plain, r'[<>^]|\*\*|page-break')
+        w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+        self.assertEqual([b.get(w + 'type') for b in word['word/document.xml'].iter(w + 'br') if b.get(w + 'type')], ['page'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_formulas_that_excel_can_read(self):
+        """A single formula with a slip makes a whole file unreadable: it is a text then. Names of functions are English in the file, and texts in a formula stay as they are."""
+        cells = {'=SOMMA(B2:B3) €': None, '=SOMMA(B2:B3': None, '=B2×C2': None, '=> vedi nota': None, r'=B2\*C2': 'B2*C2', '=CERCA.VERT(A2;A2:B3;2;FALSO)': 'VLOOKUP(A2,A2:B3,2,FALSE)', '=SE(VAL.VUOTO(B2);"";B2)': 'IF(ISBLANK(B2),"",B2)',
+                 '=SE(B2>=2;"sì; certo";"no")': 'IF(B2>=2,"sì; certo","no")', '=TESTO(B2;"0,00 €")': 'TEXT(B2,"0,00 €")', "=SUM('My costs'!B2:B3)*1,5": "SUM('My costs'!B2:B3)*1.5"}
+        x = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+        book = self.made('| Cosa | B | C |\n|---|---:|---:|\n' + '\n'.join(f'| {c} | 3 | 4 |' for c in cells), 'xlsx')
+        got = [c.findtext(x + 'f') for c in book['xl/worksheets/sheet1.xml'].iter(x + 'c') if re.fullmatch(r'A\d+', c.get('r'))][1:]
+        self.assertEqual(dict(zip(cells, got)), cells)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_a_table_that_calculates_stays_as_it_is(self):
+        """Only the formula becomes its result: the sides of the columns, bold and links stay. A table that explains formulas is for reading."""
+        sums = '| Voce | Importo |\n|:---|---:|\n| [Affitto](https://example.com) | 650,00 € |\n| Luce | 80,50 € |\n| **Totale** | **=SOMMA(B2:B3)** |'
+        lesson = '| Formula | Cosa fa |\n|---|---|\n| `=SOMMA(A1:A10)` | somma le celle |\n| =MEDIA(B2:B20) | fa la media |'
+        got = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => resolved(s))));", [sums, lesson], 'files')
+        self.assertEqual(got, [sums.replace('=SOMMA(B2:B3)', '730,50 €'), lesson])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is missing')
+    def test_slides_that_are_too_full(self):
+        """What does not fit on a slide goes on on the next one, and a long table has the names of its columns on each."""
+        slides = self.made('# Report\n\n## Text\n\n' + '\n\n'.join(f'Paragraph {i}. ' + 'It has some words. ' * 20 for i in range(6)) + '\n\n## Table\n\n| Number | Name |\n|---|---|\n' + '\n'.join(f'| {i} | name {i} |' for i in range(1, 31)), 'pptx')
+        pages = [self.words(t) for n, t in sorted(((n, t) for n, t in slides.items() if re.fullmatch(r'ppt/slides/slide\d+\.xml', n)), key=lambda x: int(re.search(r'\d+', x[0])[0]))]
+        self.assertTrue(all(sum(map(len, p)) < 1400 for p in pages), [sum(map(len, p)) for p in pages])
+        tables = [p for p in pages if 'Number' in p]
+        self.assertEqual([p[0] for p in tables], ['Table'] * 4)
+        self.assertEqual([s for p in tables for s in p if s.startswith('name ')], [f'name {i}' for i in range(1, 31)])
+        few = self.made('# Talk\n\n## One\n\n- a\n- b\n\n## Two\n\n- c', 'pptx')
+        self.assertEqual(len([n for n in few if re.fullmatch(r'ppt/slides/slide\d+\.xml', n)]), 3)
 
     @unittest.skipUnless(shutil.which('node'), 'node is missing')
     def test_widths_of_columns(self):

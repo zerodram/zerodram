@@ -454,6 +454,7 @@ int icon(NSString* folder) {
         info.horizontallyCentered = info.verticallyCentered = NO;
         NSPrintOperation* const o = [view printOperationWithPrintInfo:info];
         o.showsPrintPanel = o.showsProgressPanel = NO;
+        o.jobTitle = name.stringByDeletingPathExtension; // the title of the PDF, else it is the name of the app
         o.view.frame = NSMakeRect(0, 0, info.paperSize.width, info.paperSize.height); // else it has no size, and the pages are empty
         [o runOperationModalForWindow:window delegate:self didRunSelector:@selector(printed:ok:context:) contextInfo:nil];
     };
