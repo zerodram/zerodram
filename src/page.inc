@@ -12233,7 +12233,7 @@ async function results(words, signal) { // {title, link, text} of the pages that
   return encyclopedia(words, signal); // the search engine does not want to, or there is nothing
 }
 async function wanted(x, n, signal) { // what to look for. Nothing: there is no need to
-  const own = flat(n.text).slice(0, 200), before = path(x, n.up).filter(o => o.text).slice(-3).map(o => `${o.role === 'user' ? 'They asked' : 'The answer was'}: """${o.text.slice(0, 500)}"""\n`).join('');
+  const own = flat(n.text).slice(0, 200), before = path(x, n.up).filter(o => o.text && !o.hidden).slice(-3).map(o => `${o.role === 'user' ? 'They asked' : 'The answer was'}: """${o.text.slice(0, 500)}"""\n`).join('');
   if (engine.model.thoughts === 'own') return [own]; // it cannot answer without thinking at length
   const r = await call('/v1/chat/completions', {messages: [{role: 'user', content: `${(n.files || []).filter(sees).slice(0, 2).map(f => `\0${f.sight.name}\0\n`).join('')}Today is ${day()}. Somebody wants to know something, and you can look it up with a search engine.\n\n${before}${before ? 'Now they ask' : 'They ask'}: """${n.text.slice(0, 2000)}"""${
     n.files ? `\n(They have added: ${n.files.map(f => f.name).join(', ')})` : ''}\n\nWrite what you type into the search engine: one to three different searches, each on its own line, with the few words that matter, names and years included. Use the language of the question, and add one in English if the best pages are English. No quotation marks, no numbers in front, no explanation. If nothing has to be looked up, because it is only a greeting, a thank you, or something to do with a text that is already here, write only NO.`}],
@@ -12395,9 +12395,9 @@ const history = (x, up, draft) => {
 const effort = n => engine?.model?.thoughts && {reasoning_effort: engine.model.thoughts === 'choice' && (!settings.think || n?.task && !settings.deep) ? 'none' : settings.deep ? 'high' : 'low', reread: false};
 const THOUGHTS = {brief: 500, page: 1000, deep: 8000}; // after so many tokens of thoughts the answer begins. For a page it would write all of the page there first
 const ASKS = /emoji|emoticon|faccin[ae]|smil(ey|ie)/i, REFUSES = /\b(non?|senza|niente|togli|without|never|not|don.?t|remove)\b[^.!?\n]{0,30}(emoji|emoticon|faccin|smil)/i;
-const sober = (x, up) => !settings.emoji && ![personal(), ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
+const sober = (x, up) => !settings.emoji && ![personal(), ...path(x, up).filter(o => o.role === 'user' && !o.hidden).map(o => o.text)].some(s => ASKS.test(s) && !REFUSES.test(s)); // no emojis, except for those that somebody wrote
 const TONGUES = /alfabet|alphabet|cirillic|cyrillic|ideogra|kanji|hanzi|hiragana|katakana|hangul|cines|giappones|corean|mandarin|russ[oaie]\b|ucrain|bulgar|serb|arab|persian|ebraic|hindi|thailand|armen|georgian|tibet|chinese|japanese|korean|russian|ukrain|hebrew|thai\b|lingu[ae]|language|tradu[cz]|translat|etimolog|etymolog|unicode/i;
-const latin = (x, up) => ![personal(), ...path(x, up).filter(o => o.role === 'user').map(o => o.text)].some(s => TONGUES.test(s)); // nobody speaks of other scripts: then one of their letters is a slip, unless the model is sure of it
+const latin = (x, up) => ![personal(), ...path(x, up).filter(o => o.role === 'user' && !o.hidden).map(o => o.text)].some(s => TONGUES.test(s)); // nobody speaks of other scripts: then one of their letters is a slip, unless the model is sure of it
 // Compressed models sometimes go on in English in the middle of an Italian sentence, about once in a thousand words. These words are held back when
 // nobody has written English. No word of the other languages here begins with one of them, and none is said in English there, too, like team or budget.
 const STRAYS = `about according across again against almost along already although among another any anyway around because become becomes been before began behind below
