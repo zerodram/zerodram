@@ -7,7 +7,8 @@ format with a message.
 
 * **Games that work.** Ask for Tetris, for chess against the computer or for a game in which a hen crosses the road, and you get one that can be played at once. The app now brings what all games have in common, the field, the clock, keys,
   swipes, points, pause and the end, and the model writes only the rules, beginning with one of 34 games that we have tried. Then **the app plays the new game itself before you have it**: an error, an empty field or a game that is over at
-  once goes back to the model, up to twice. @@GAMES@@ The name of the game is enough, with or without the word "game".
+  once goes back to the model, up to twice. Of 23 games that Qwen4 35B wrote for our tests 21 passed this at once and the other two after one correction, with 4.1.0 it was 2 of 4; gpt-oss 20B passed with 8 of 8.
+  The name of the game is enough, with or without the word "game".
 * **Programs and tools that are tried as well.** The same for programs in Python and for small tools such as a timer or a converter: the model begins with one of 25 programs and 18 tools that work, and the app runs the new one by itself,
   also with wrong answers typed in. What is still wrong stands below the answer, with a button for another attempt. Programs are written with little chance, because a single wrong sign is enough to stop one.
 * **Files again, and good ones.** "Create a pdf ..." with a slip in it, or with words such as *Python* or *code*, was taken for something else and gave only text. Now it gives the file, called after its subject, and so do "I need a powerpoint about dogs" and "the
@@ -37,7 +38,7 @@ format with a message.
 * **Repaired after we had used it like a stranger for a day**, 56 things in all. The most important ones: an answer is saved every three seconds while it is written, so closing the window loses nothing; *Copy* gives formatted text to Word and
   Mail; a link in your message, or "search the internet", counts although the globe is off; a program without an end no longer stops the app; when you ask for a change in a page or a program, the first version stays until a whole new one is
   there; a second message about a file gives a new file, and another task after a game or a program is not taken for a change of it; "summarise chapter 3" reads all of it; the search finds words without their accents and in every script; a chat is not deleted without a question; a question that you ask while the model
-  is still being opened waits for it.
+  is still being opened waits for it; the fields for a new name of a chat and for the place of a file of weights take letters, every key was lost there until now.
 
 ## 4.1.0
 

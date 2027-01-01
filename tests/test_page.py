@@ -454,6 +454,7 @@ class Page(unittest.TestCase):
         self.assertEqual(re.findall(r'.{9}\beval\b', script[:script.index('function probe(')] + script[script.index('const WRONG = '):script.index('function apart()')] + script[script.index('const shuttle = '):]), [])  # nothing but the closed frame runs programs
         self.assertNotRegex(script, r'(inner|outer)HTML|insertAdjacent|document\.write|\beval\(|new Function|set\w*\(.style')
         self.assertNotRegex(script, r'\(\?<[=!]')  # macOS 12 does not know these, and then nothing of the page would run
+        self.assertNotRegex(script, r'onkey(?:down|press)(?:: | = )\(?\w*\)? => (?!\{)')  # a handler whose value is false takes the key away: nobody could type in the field
         names = collections.Counter(re.findall(r'^(?:(?:async )?function\*? |const |let |class )(\w+)', script[:script.index('const STARS = ')] + script[script.index('const PLAY = '):script.index('const SAMPLES = ')] + script[script.index('const sampled = '):], re.M))  # without the examples
         self.assertGreater(len(names), 400)
         self.assertEqual([x for x, n in names.items() if n > 1], [])  # the last function of a name would take the place of the others, without a word
@@ -736,6 +737,9 @@ class Page(unittest.TestCase):
         script = "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => tongue(s, ''))));"
         for lang, asked in own.items():
             self.assertEqual(self.run_script(script, asked.split('|'), True), [lang] * len(asked.split('|')), asked)
+        # nothing tells the language: then it is the one of the page. The letters of an address do not tell it
+        self.assertEqual(self.run_script(script, ['giochiamo a tris', 'lettera a Babbo Natale', 'play a game', 'https://www.example.it/a/in/the'], True), [''] * 4)
+        self.assertEqual(self.run_script(script, ['riassumi questo articolo https://www.example.com/the-and-of', 'explain this page to me: https://www.example.it/il-di-che'], True), ['it', 'en'])
         told = self.run_script("console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(s => question(fresh(), 0, s, []).order || '')));", ['scrivi un discorso in inglese per la scuola sul clima'], True)[0]
         self.assertIn('or in the language that the user names', told)
 

@@ -2897,7 +2897,7 @@ const COMMON = Object.fromEntries(Object.entries({
   es: 'el que los es por una con para las más la un lo del en se mi sobre y al cómo qué cuál cuáles quién cuándo dónde hola escribe haz hazme dame explica explícame puedes',
   pt: 'o que não uma os é com para mais são um do da no na em se minha meu sobre como qual quais quem quando onde olá escreva faça dê explique pode você'}).map(([k, v]) => [k, new Set(v.split(' '))]));
 const tongue = (text, other = LANG) => { // the language of a text
-  const words = text.toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.has(w)).length, k]).sort((a, b) => b[0] - a[0] || (b[1] === other) - (a[1] === other) || (b[1] === LANG) - (a[1] === LANG));
+  const words = text.replace(/(?:https?:\/\/|www\.)\S+|\S+@\S+/gi, ' ').toLowerCase().split(/[^\p{L}]+/u).slice(0, 5000), often = Object.entries(COMMON).map(([k, v]) => [words.filter(w => v.has(w)).length, k]).sort((a, b) => b[0] - a[0] || (b[1] === other) - (a[1] === other) || (b[1] === LANG) - (a[1] === LANG));
   return often[0][0] ? often[0][1] : other;
 };
 const COUNTRIES = {en: 'US', it: 'IT', fr: 'FR', de: 'DE', es: 'ES', pt: 'BR'}, LANGUAGES = {en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', pt: 'Portuguese'};
@@ -13343,7 +13343,7 @@ async function enough(f, text, {end, key}, seconds, signal) {
 }
 const lines = new Map(); // conversation -> messages that wait for the end of the answer that is being written
 function send() {
-  send.soon = !ready() && (engine?.model ? files.some(f => !f.ready) : opening() && !!$('text').value.trim()); // it goes when they are there, or the model is
+  send.soon = !ready() && (engine?.model ? files.some(f => !f.ready) : opening() && !!$('text').value.trim()) && talk; // it goes when they are there, or the model is
   if (send.soon) buttons();
   if (!ready()) return;
   const same = new Map(files.filter(usable).map(f => [f, (({name, list, pages, files, picture, thumb, whole, sight, photo}) => ({name, list, pages, files, picture, thumb, whole, sight, photo}))(f)])), run = early?.run;
@@ -13379,6 +13379,12 @@ const second = text => { // "una presentazione su Leonardo e un riassunto in pdf
   const m = text.length < 600 && !HOW.test(text) && /^([^?\n]*?)(?:\s+(?:ed?|and|poi|più)|\s*[,+&])\s+((?:(?:anche|poi|also)\s+)*(?:un[ao]?|il|la|le|delle|the|an?|some)\s+(?!(?:su|di|per|on|about)(?!\p{L}))[^?\n]+)\??\s*$/iu.exec(text), two = m && (ASFILE.test(m[1]) ? ['fammi ' + m[2], m[1]] : [m[1], 'fammi ' + m[2]]), kinds = two && two.map(wished);
   return kinds && kinds[0] && kinds[1] && kinds[0] !== kinds[1] && kinds.includes('pptx') ? two : null;
 };
+function sendoff() { // what was waiting, in the chat in which it was typed: perhaps another one is open by now
+  const here = talk, x = send.soon;
+  if (x !== here) select(x);
+  send();
+  if (x !== here) select(here);
+}
 function submit(x, {text, own, at, parts, look}) {
   const two = !look && second(text);
   if (two) (text = two[0], lines.set(x, [{text: two[1], own: [], at: -1, parts: []}, ...(lines.get(x) || [])]));
@@ -13780,7 +13786,7 @@ function edit(x, n, box) {
   };
   field.onkeydown = e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) (e.preventDefault(), done());
-    if (e.key === 'Escape') over();
+    if (e.key === 'Escape') (e.stopPropagation(), over()); // else it would stop the answer, too
   };
   steady.delete(n);
   box.classList.add('editing');
@@ -13818,7 +13824,7 @@ function draw() {
       else if (m && m[0].every((v, k) => v === sign[k])) m = m[1];
       else if (n.role !== 'user' && fits(had.get(n))) (m = had.get(n)).update();
       else m = Object.assign(message(talk, n), {frame});
-      old ? steady.set(n, [sign, m]) : steady.delete(n);
+      old && !m.box.classList.contains('editing') ? steady.set(n, [sign, m]) : steady.delete(n);
       shown.set(n, m);
       return [m.box];
     }).concat((lines.get(talk) || []).map(m => queued(talk, m)));
@@ -13964,7 +13970,9 @@ async function adopt(path) { // a GGUF file that lies somewhere on this computer
 }
 function guest() { // which one? A page never learns where a file lies, the app does
   if (app) return app.postMessage('gguf');
-  const field = h('input', {type: 'text', placeholder: '/…/….gguf', 'aria-label': t('where'), spellcheck: false, onkeydown: e => e.key === 'Enter' && on()}), on = () => {
+  const field = h('input', {type: 'text', placeholder: '/…/….gguf', 'aria-label': t('where'), spellcheck: false, onkeydown: e => {
+    if (e.key === 'Enter') on(); // no value: false would take the key away
+  }}), on = () => {
     const path = field.value.trim().replace(/^(['"])(.*)\1$/, '$2'); // as it was copied
     if (path) ($('box').close(), adopt(path));
   };
@@ -14138,7 +14146,10 @@ function rename(x, name) {
     named();
   };
   field.onblur = done;
-  field.onkeydown = e => e.key === 'Enter' ? field.blur() : e.key === 'Escape' && (rename.field = null, list());
+  field.onkeydown = e => { // a handler that returns false takes the key away
+    if (e.key === 'Enter') field.blur();
+    if (e.key === 'Escape') (rename.field = null, list());
+  };
   rename.field = field;
   name.replaceWith(field);
   field.select();
@@ -14205,7 +14216,7 @@ async function poll() {
       keep();
       if (view === 'models' || !path(talk).length) draw();
       restock();
-      if (send.soon && ready()) send(); // written while it was being opened
+      if (send.soon && ready()) sendoff(); // written while it was being opened
     }
   } catch {
     if (engine) {
@@ -14987,10 +14998,11 @@ function noticed() { // is another model open, which sees pictures, or does not?
 }
 function settled(f) {
   f.ready = true;
+  if (f.error) send.soon = false; // it says why it cannot be read, and the question does not go without it
   foresee();
   chosen();
   buttons();
-  if (send.soon && ready()) send();
+  if (send.soon && ready()) sendoff();
 }
 function take(from) {
   if (GGUF.test(from[0]?.name)) return guest(); // a model is nothing to read
