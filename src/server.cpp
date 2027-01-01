@@ -5,10 +5,12 @@
 //                         Only for servers that other computers cannot reach
 //   GET  /engine/models   the weight files of the folder
 //   GET  /engine/experts  a byte for every expert, see Store::map
-//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text
+//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text, or what is read ahead is read faster
 //   GET  /library         the models that can be downloaded, and how far the downloads are
 //   POST /read            the text of the document or picture in the body, whose name is in the header X-Name (encoded as in
 //                         an address). The answer has a line of JSON for every page as soon as it is read, see reader.mm
+//   POST /read/words      {"language": "it", "words": [..]}: {"unknown": [[word, other, ..], ..]} has those that the spelling checker of the
+//                         system does not know, each with up to five others that it proposes. An error 400 if it has no such dictionary
 //   POST /see             shows the picture in the body to the model, before somebody asks about it. The answer has its name: in a message
 //                         {"type": "image_url", "image_url": {"url": name}} stands for it, as long as the model remembers it. After that
 //                         a question with this name ends with the error unknown_picture, and somebody must show it again. Formats:
@@ -363,6 +365,32 @@ constexpr std::string_view VIEW_HTML = R"(<!doctype html><meta charset="utf-8"><
       Object.defineProperty(window, name, {configurable: true, value: {getItem: text, setItem: (k, v) => void all.set(String(k), String(v)), removeItem: k => void all.delete(String(k)), clear: () => all.clear(), key: i => [...all.keys()][i] ?? null, get length() { return all.size; }}});
     }
   }
+  let turns = 0, since = 0; // every loop of a page calls turn_(), see guarded() in the page: one that never ends would stop the whole app
+  const clock = performance.now.bind(performance), pause = new MessageChannel();
+  pause.port1.onmessage = () => since = 0;
+  window.turn_ = () => {
+    if (++turns & 255) return;
+    const now = clock();
+    if (!since) (since = now, pause.port2.postMessage(0)); // it comes back as soon as the page has a rest
+    else if (now - since > turn_.most) {
+      [since, turn_.most] = [0, 500];
+      throw new Error('A loop in it never ends');
+    }
+  };
+  turn_.most = 8000; // milliseconds
+  turn_.rest = () => since = 0; // a trial shows many pictures one after the other, and each of them has this time, also on a slow computer
+  let told = null;
+  window.alert = text => { // such a frame has no dialogs, so what they would say is written on the page for a while
+    told?.remove();
+    const box = told = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(88vw,420px);padding:13px 20px;border-radius:12px;background:#24221e;color:#fff;font:15px/1.4 system-ui,sans-serif;text-align:center;white-space:pre-wrap;cursor:pointer;box-shadow:0 10px 30px -8px #0008';
+    box.textContent = text;
+    box.onclick = () => box.remove();
+    setTimeout(() => box.remove(), 6000);
+    (document.body || document.documentElement).append(box);
+  };
+  window.confirm = () => true;
   const press = e => { // links lead to places on the page and nowhere else
     const a = e.target.closest?.('a[href], area[href]'), to = a?.getAttribute('href');
     if (!a) return;
@@ -696,6 +724,7 @@ private:
             const Json j = body(r), *id = j.get("id");
             if (!id || id->type != Json::TEXT) throw Refusal{400, "id must be text"};
             if (!house.hasten(id->text)) throw Refusal{404, "no such answer is being written"};
+            Power::hurry(10);
             return json("{}");
         }
         if (at == "/library" && (get || post)) {
@@ -707,6 +736,7 @@ private:
         if (at == "/read" && post) return read(r);
         if (at == "/read/first" && post) return first(body(r)), json("{}");
         if (at == "/read/page" && post) return sheet(r, keep);
+        if (at == "/read/words" && post) return json(unknown(body(r)));
         if (at == "/web" && post) return web(body(r), keep);
         if (at == "/update" && (get || post)) {
             if (post) renew(body(r));
@@ -722,7 +752,7 @@ private:
         }
 #endif
         const bool tokens = at == "/engine/tokens", see = at == "/see";
-        if (at == "/" || view || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/engine/hasten" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/web" || at == "/update" ||
+        if (at == "/" || view || at == "/engine" || at == "/engine/models" || at == "/engine/readings" || at == "/engine/hasten" || at == "/library" || at == "/read" || at == "/read/first" || at == "/read/page" || at == "/read/words" || at == "/web" || at == "/update" ||
             (at == "/health" || at == "/v1/models" || at == "/engine/experts" ? !get : (chat || text || tokens || see || at == "/engine/mode") && !post))
             throw Refusal{405, get ? "use POST" : "use GET"};
         if (!chat && !text && !tokens && !see && at != "/health" && at != "/v1/models" && at != "/engine/experts" && at != "/engine/mode")
@@ -904,7 +934,7 @@ private:
                ",\"power\":" + quote(Power::works() ? POWER_NAME[Power::mode()] : "") + ",\"cool\":" + yes(Power::low()) +
                "," + n("context", h ? h->scheduler->context() : s.limits.context) + "," +
                n("longest", h ? h->scheduler->longest() : 0) + "," + n("sessions", s.limits.sessions) +
-               "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) +
+               "," + n("readings", std::max<int64_t>(0, s.limits.shelf)) + ",\"alone\":" + yes(s.limits.alone) +
                ",\"gpu\":" + yes(h ? bool(h->model->card) : s.gpu >= 0) + ",\"draft\":" + yes(!s.draft.empty()) + ",\"scout\":" +
                yes(h && ((h->draft && h->draft->guide) || h->model->flare)) + ",\"sieve\":" + yes(h && h->model->quick()) + ",\"eyes\":" + yes(h && h->model->eye) + ",\"kernels\":" +
                quote(h ? h->model->isa->name : "") + "}," + n("readings", s.limits.shelf > 0 ? Shelf::size(s.limits.folder) : 0) + "," + (some ? n("here", part.done) + "," : "") + "\"model\":" +
@@ -1058,6 +1088,34 @@ private:
         return line.reply(200, "image/jpeg", o, keep);
     }
 
+    // Of some words those that no dictionary of the system has.
+    std::string unknown(const Json& j) {
+        if (house.reader.empty()) throw Refusal{501, "this program was built without a reader for documents"};
+        const Json *language = j.get("language"), *words = j.get("words");
+        if (!language || language->type != Json::TEXT || language->text.empty() || language->text.size() > 3 || language->text.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != std::string::npos)
+            throw Refusal{400, "which language?"};
+        if (!words || words->type != Json::LIST || words->list.size() > 20000) throw Refusal{400, "which words?"};
+        Paper paper;
+        std::string some = "\n";
+        for (const Json& w : words->list) {
+            if (w.type != Json::TEXT || w.text.empty() || w.text.size() > 200 || w.text.find_first_of("\r\n\t") != std::string::npos) throw Refusal{400, "these are no words"};
+            some += w.text + "\n";
+        }
+        paper.add(some);
+        const std::string all = made(house.reader, {"--words", language->text}, paper, 8 << 20, [&] { return line.gone(); });
+        std::string o;
+        for (size_t a = 0, b; a < all.size(); a = b + 1) { // a word in every line, and after tabs what is proposed in its place
+            b = std::min(all.find('\n', a), all.size());
+            std::string one;
+            for (size_t c = a, d; c < b; c = d + 1) {
+                d = std::min(all.find('\t', c), b);
+                if (d > c) one += (one.empty() ? "" : ",") + quote(std::string_view(all).substr(c, d - c));
+            }
+            if (!one.empty()) o += (o.empty() ? "[" : ",[") + one + "]";
+        }
+        return "{\"unknown\":[" + o + "]}";
+    }
+
     // Some pages of the document that is being read are needed before the others.
     void first(const Json& j) {
         const Json *name = j.get("read"), *pages = j.get("pages");
@@ -1191,11 +1249,12 @@ private:
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
         o.keep = !store || store->type != Json::BOOL || store->yes;
+        o.always = !o.limit && store && store->type == Json::TEXT && store->text == "always";
         if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
         o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
         o.plain.steady = number(j, "steady", 0, 0, 1);
         if (const Json* v = j.get("avoid"); v && v->type != Json::NONE) {
-            if (v->type != Json::LIST || v->list.size() > 1000) throw Refusal{400, "avoid must be a list of up to 1000 words"};
+            if (v->type != Json::LIST || v->list.size() > 5000) throw Refusal{400, "avoid must be a list of up to 5000 words"};
             for (const Json& x : v->list) {
                 if (x.type != Json::TEXT || x.text.empty() || x.text.size() > 64) throw Refusal{400, "avoid must be a list of words"};
                 o.plain.words.push_back(x.text);

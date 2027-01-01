@@ -5,6 +5,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import struct
 import subprocess
 import sys
@@ -63,6 +64,26 @@ def excel():
     })
 
 
+def exercises():  # a test at school: numbered questions with an equation
+    w = f'xmlns:w="{OFFICE}wordprocessingml/2006/main" xmlns:m="{OFFICE}officeDocument/2006/math"'
+    r = lambda text: f'<m:r><m:t>{text}</m:t></m:r>'
+    p = lambda inner, level=0: f'<w:p><w:pPr><w:numPr><w:ilvl w:val="{level}"/><w:numId w:val="1"/></w:numPr></w:pPr>{inner}</w:p>'
+    t = lambda text: f'<w:r><w:t xml:space="preserve">{text}</w:t></w:r>'
+    root = f'<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>{r("x")}</m:e></m:rad>'
+    return pack({'word/document.xml': f'''<w:document {w}><w:body>{p(t('Name three rivers.'))}{p(t('Solve ') + '<m:oMath><m:f><m:num>' + r('x+1') + '</m:num><m:den>' + r('2') + '</m:den></m:f>' + r('=')
+        + '<m:sSup><m:e>' + r('x') + '</m:e><m:sup>' + r('2') + '</m:sup></m:sSup>' + '</m:oMath>')}{p(t('in the real numbers'), 1)}{p(t('What is ') + '<m:oMath>' + root + '</m:oMath>' + t('?'))}</w:body></w:document>''',
+        'word/numbering.xml': f'''<w:numbering {w}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>
+        <w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%2)"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>'''})
+
+
+def hours():  # what somebody has worked
+    m = f'xmlns="{OFFICE}spreadsheetml/2006/main" xmlns:r="{LINKS}"'
+    return pack({
+        'xl/workbook.xml': f'<workbook {m}><sheets><sheet name="Hours" sheetId="1" r:id="rId1"/></sheets></workbook>', 'xl/_rels/workbook.xml.rels': links('worksheets/sheet1.xml'),
+        'xl/styles.xml': f'<styleSheet {m}><numFmts><numFmt numFmtId="170" formatCode="[h]:mm"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="20"/><xf numFmtId="170"/><xf numFmtId="9"/></cellXfs></styleSheet>',
+        'xl/worksheets/sheet1.xml': f'''<worksheet {m}><sheetData><row r="1"><c r="A1" s="1"><v>0.354166666666667</v></c><c r="B1" s="1"><v>0.75</v></c><c r="C1" s="2"><v>1.60416666666667</v></c><c r="D1" s="3"><v>0.22</v></c></row></sheetData></worksheet>'''})
+
+
 def slides():
     m = f'xmlns:p="{OFFICE}presentationml/2006/main" xmlns:a="{OFFICE}drawingml/2006/main" xmlns:r="{LINKS}"'
     slide = lambda *lines: f'<p:sld {m}><p:cSld><p:spTree><p:sp><p:txBody>' + ''.join(f'<a:p><a:r><a:t>{x}</a:t></a:r></a:p>' for x in lines) + '</p:txBody></p:sp></p:spTree></p:cSld></p:sld>'
@@ -79,6 +100,8 @@ def open_document(kind, inner):
 FILES = [
     ('contract.docx', word(), 1, '# Rent\nPaid monthly\t640 €\nby bank\n- keys\nkept\nName | Sum\nZoë & Co | 1.920'),
     ('costs.xlsx', excel(), 2, '[sheet Costs 2026]\nDay\t\tAmount\n2026-12-24\t2026-12-25\t0.3\t4.5\n2026-12-24 18:00\tin line\tTRUE' + '\t' * 24 + 'far'),
+    ('test.docx', exercises(), 1, '1. Name three rivers.\n2. Solve (x+1)/2=x^2\na) in the real numbers\n3. What is √x?'),
+    ('hours.xlsx', hours(), 1, '8:30\t18:00\t38:30\t0.22'),
     ('talk.pptx', slides(), 2, '[page 1]\nFirst\nTwo lines\n\n[page 2]\nSecond\nEnds here'),
     ('letter.odt', open_document('text', '<text:h text:outline-level="2">Dear  \n Zoë</text:h><text:p>two<text:s text:c="3"/>gaps<text:line-break/><text:span>and a line</text:span></text:p>'), 1,
      '## Dear Zoë\ntwo   gaps\nand a line'),
@@ -87,6 +110,7 @@ FILES = [
     ('talk.odp', open_document('presentation', '<draw:page><text:p>One</text:p></draw:page><draw:page><text:p>Two</text:p></draw:page>'), 2, '[page 1]\nOne\n\n[page 2]\nTwo'),
     ('note.txt', 'più caffè\n'.encode('utf-8'), None, 'più caffè'),
     ('old.csv', 'città;età\r\n'.encode('windows-1252'), None, 'città;età'),
+    ('bank.csv', 'Date;Text;Sum\r\n03/12/2026;Supermarket;-12,50 €\r\n'.encode('windows-1252'), None, 'Date;Text;Sum\r\n03/12/2026;Supermarket;-12,50 €'),
     ('broken.docx', b'PK\x03\x04 nothing', None, None),
     ('hollow.docx', pack({'word/document.xml': f'<w:document xmlns:w="{OFFICE}wordprocessingml/2006/main"/>'}), None, None),
 ]
@@ -367,6 +391,7 @@ clearTimeout(poll.timer);
 poll = async () => {};
 call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\\n\\n'); // it only reads ahead
   asked.push(body.messages.map(m => m.content));
   return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
 };
@@ -383,6 +408,46 @@ await silence(5);
 out.file = {asked: asked.slice(2).map(m => m.slice(all.length)), files: path(talk, talk.at).filter(n => n.ran).map(n => n.ran.files.map(f => f.name)), cards: [...document.querySelectorAll('.exhibit figcaption b, .file.made b')].map(b => b.textContent), last: talk.nodes[talk.at].text};
 return JSON.stringify(out);"""
 
+# A model that gives these answers, one after the other, to what a user says. shot(): what is there afterwards.
+ANSWERS = r"""const answers = %s, out = {asked: []}, real = call;
+await poll();
+clearTimeout(poll.timer);
+poll = async () => {};
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions') return path === '/count' ? {json: async () => ({tokens: 100})} : real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\n\n'); // it only reads ahead
+  out.asked.push(body.messages.at(-1).content);
+  const text = answers[Math.min(out.asked.length, answers.length) - 1], bytes = new TextEncoder(), line = o => bytes.encode('data: ' + JSON.stringify(o) + '\n\n');
+  return {body: new ReadableStream({start(c) {
+    for (const bit of text.match(/[\s\S]{1,300}/g)) c.enqueue(line({choices: [{delta: {content: bit}}]}));
+    c.enqueue(line({choices: [{delta: {}, finish_reason: 'stop'}], usage: {prompt_tokens: 100, completion_tokens: 100, total_tokens: 200}}));
+    c.enqueue(bytes.encode('data: [DONE]\n\n'));
+    c.close();
+  }})};
+};
+engine = {...engine, model: {file: 'x', thoughts: 'choice', weights: 1e9, bytes: 1e9}, memory: {process: 1e9}, sessions: {open: 1, active: 0, waiting: 0}, settings: {...engine.settings, context: 65536}};
+const x = fresh();
+talks.set(x.id, x);
+talk = x;
+draw();
+const still = () => new Promise(done => { // nothing has happened for half a second
+  let seen = '', since = performance.now();
+  const look = () => {
+    const now = JSON.stringify(path(x, x.at).map(n => [n.id, n.text.length, !!n.tried, !!n.ran])) + live.size;
+    if (now !== seen) [seen, since] = [now, performance.now()];
+    if (!live.size && performance.now() - since > 500) return done();
+    const c = new MessageChannel();
+    c.port1.onmessage = look;
+    setTimeout(() => c.port2.postMessage(0), 50);
+  };
+  look();
+});
+const said = async text => {
+  submit(x, {text, own: [], at: x.at, parts: []});
+  await still();
+};
+const shot = () => ({nodes: path(x, x.at).map(n => [n.role, !!n.hidden, n.text, n.tried && {problems: n.tried.problems, errors: n.tried.errors}]), seen: log.innerText});
+"""
 # A model that gives the answers of this list, one after the other.
 LINES = """const asked = [], real = call, said = %s;
 await poll();
@@ -390,6 +455,7 @@ clearTimeout(poll.timer);
 poll = async () => {};
 call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\\n\\n'); // it only reads ahead
   asked.push(body.messages.map(m => m.content));
   return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
 };
@@ -419,7 +485,7 @@ saveFile('long.md', '# Long\\\\n\\\\n' + 'Many words. '.repeat(3000)); saveFile(
 const out = {}, texts = (e, q) => [...e.querySelectorAll(q)].map(x => x.textContent), later = ms => new Promise(f => setTimeout(f, ms)), r = await execute(code, []);
 talk = fresh(true);
 const say = (make, text, more) => { const up = put(talk, talk.at, 'user', {text: 'Please', ...(make && {make})}); return put(talk, up.id, 'assistant', {text, ...more}); };
-const ran = say(null, 'Done.', {ran: r}), doc = '# Whales\\n\\nThey are **large**.\\n\\n## Food\\n\\n- krill\\n- fish\\n', word = say('docx', doc), slides = say('pptx', doc + '\\n## Table\\n\\n| a | b |\\n|---|---|\\n| 1 | 2 |'), sheet = say('xlsx', '# Sums\\n\\n| n | twice |\\n|---|---|\\n| 4 | =A2*2 |');
+const ran = say(null, 'Done.', {ran: r}), doc = '# Whales\\n\\nThey are **large**.\\n\\n## Food\\n\\n- krill\\n- fish\\n', word = say('docx', doc), slides = say('pptx', doc.replace('krill', 'krill, up to **four** tons a day [?]').replace('fish', 'fish [source]') + '\\n## Table\\n\\n| a | b |\\n|---|---|\\n| 1 | 2 |'), sheet = say('xlsx', '# Sums\\n\\n| n | twice |\\n|---|---|\\n| 4 | =A2*2 |');
 const site = say(null, 'Here:\\n\\n```html\\n<!doctype html><p>Hi</p>\\n```');
 draw();
 await later(400);
@@ -439,7 +505,7 @@ out.long = [before < 9100, long.textContent.length > 35000, long.offsetHeight > 
 button.click();
 out.short = long.offsetHeight;
 out.word = [texts(box(word), 'figcaption b'), texts(box(word), '.leaf h1, .leaf h2, .leaf li'), box(word).querySelectorAll('.take').length];
-out.slides = [texts(box(slides), 'figcaption b'), texts(box(slides), '.slide h2'), box(slides).querySelectorAll('.slide td').length, box(slides).querySelector('.leaf').hidden];
+out.slides = [texts(box(slides), 'figcaption b'), texts(box(slides), '.slide h2'), box(slides).querySelectorAll('.slide td').length, box(slides).querySelector('.leaf').hidden, texts(box(slides), '.slide li'), texts(box(slides), '.doubts summary, .doubts li')];
 out.sheet = texts(box(sheet), '.sheet td');
 out.site = [box(site).querySelector('.site > pre').hidden, box(site).querySelectorAll('.site .glass').length];
 site.text = site.text.replace('Hi', 'Hello'); // written while somebody looks: the same in the end
@@ -473,11 +539,12 @@ clearTimeout(poll.timer);
 poll = async () => {};
 call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\n\n'); // it only reads ahead
   asked.push(body.messages.map(m => m.content));
   return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\n\n`).join('') + 'data: [DONE]\n\n');
 };
 engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
-$('text').value = 'Make an Excel file with the costs of two months';
+$('text').value = 'Make an Excel file with the costs of two months and 200 random numbers';
 send();
 for (let quiet = 0, begin = performance.now(); quiet < 10 && performance.now() - begin < 20000; await new Promise(r => setTimeout(r, 30))) quiet = asked.length >= 3 && !live.size ? quiet + 1 : 0;
 const seen = () => [...document.querySelectorAll('.outcome > *')].map(e => [e.making, e.hidden]), cells = () => [...document.querySelectorAll('.outcome > :not([hidden]) .sheet td')].map(e => e.textContent);
@@ -569,7 +636,7 @@ class App(unittest.TestCase):
         self.assertIn('[sheet Costs]\nPart\tPrice\tShare\nIron & stone\t1234.5\t0.25\nLamp\t-3\t0.05', table)
         self.assertIn('[sheet More costs]\nDay\tSeats\n2026-12-30\t007', table)
         self.assertTrue(talk.startswith('[page 1]\nThe cost of the tower & its lamp\n') and '[page 3]\nMore costs' in talk, talk)
-        self.assertEqual(base64.b64decode(got['csv']).decode(), '\ufeffPart,Price,Share\r\nIron & stone,"1,234.50",25%\r\nLamp,-3,5%\r\nSum,=SUM(B2:B3),\r\n')
+        self.assertEqual(base64.b64decode(got['csv']).decode(), '\ufeffPart,Price,Share\r\nIron & stone,"1,234.50",25%\r\nLamp,-3,5%\r\nSum,1231.5,\r\n')  # with the result: a program of another language would not know the formula
         self.assertIn('Part\tPrice\tShare\nIron & stone', got['txt'])
 
     def test_programs(self):
@@ -612,13 +679,17 @@ class App(unittest.TestCase):
         got = self.script("""const out = {}, ask = 'import random\\na = input("a? ")\\nb = input("b? ")\\nprint(int(a) + int(b), random.randint(1, 10 ** 9))';
 out.plain = await execute('print(2 + 2)', [], undefined, [], true);
 out.none = await execute(ask, [], undefined, [], true);
-out.one = await execute(ask, [], undefined, [], true, {answers: ['2'], seed: 7});
-out.two = await execute(ask, [], undefined, [], true, {answers: ['2', '3'], seed: 7});
-out.again = await execute(ask, [], undefined, [], true, {answers: ['2', '3'], seed: 7});
-out.file = await execute('open("a.txt", "w").write(input("name? "))', [], undefined, [], true, {answers: ['Marta']});
+out.meant = await execute('import operator\\n\\nprint(operator.floor_div(7, 2))', [], undefined, [], true);
+out.name = await execute('length = 3\\nprint(lenght)', [], undefined, [], true);
+const play = (...answers) => ({played: {key: 'k', answers, moments: answers.map((_, i) => i + 1)}});
+out.one = await execute(ask, [], undefined, [], true, play('2'));
+out.two = await execute(ask, [], undefined, [], true, play('2', '3'));
+out.again = await execute(ask, [], undefined, [], true, play('2', '3'));
+out.file = await execute('open("a.txt", "w").write(input("name? "))', [], undefined, [], true, play('Marta'));
 out.file.files = out.file.files.map(f => f.name);
 return JSON.stringify(out);""", python=True)
         self.assertEqual(got['plain']['output'], '4')
+        self.assertEqual([got[k]['error'] for k in ('meant', 'name')], ["AttributeError: module 'operator' has no attribute 'floor_div'. Did you mean: 'floordiv'? (line 3)", "NameError: name 'lenght' is not defined. Did you mean: 'length'? (line 2)"])
         none, one, two, again, file = (got[k] for k in ('none', 'one', 'two', 'again', 'file'))
         self.assertEqual((none['output'], none.get('asks')), ('a?', True))
         self.assertTrue(none['error'].startswith('EOFError: input() gets nothing here'), none['error'])  # what a model is told, as before
@@ -626,6 +697,342 @@ return JSON.stringify(out);""", python=True)
         self.assertTrue(two['output'].startswith('a? 2\nb? 3\n5 '), two['output'])
         self.assertEqual(('asks' in two, 'error' in two, again['output']), (False, False, two['output']))
         self.assertEqual((file['output'], file['files'], 'asks' in file), ('name? Marta', ['a.txt'], False))
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_a_program_finds_its_files_again(self):
+        """An address book that is started again has the names of the last time, until somebody wants to begin anew."""
+        got = self.script(r"""const out = [], until = async f => { for (let i = 0; i < 600 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
+talk = fresh(true);
+const n = put(talk, put(talk, talk.at, 'user', {text: 'Names'}).id, 'assistant', {text: `\`\`\`python
+import json
+from pathlib import Path
+FILE, RAW = Path("names.json"), Path("count.bin")
+names = json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else []
+count = RAW.read_bytes() if RAW.exists() else b""
+names.append(input("Name: "))
+FILE.write_text(json.dumps(names), encoding="utf8")
+RAW.write_bytes(count + bytes([255, 0]))
+print(", ".join(names), len(count))
+\`\`\``});
+draw();
+const box = shown.get(n).box, own = () => box.querySelector('.printed'), last = () => own()?.querySelector('p.small > .link');
+const say = async (name, click) => {
+  click();
+  const field = await until(() => own()?.querySelector('.answer:not([readonly])'));
+  field.value = name;
+  field.form.requestSubmit();
+  await until(last);
+  out.push(own().querySelector('pre').textContent.trim());
+};
+const start = () => [...box.querySelectorAll('button.view')].find(b => b.textContent === t('run')).click();
+await say('Ada', start);
+await say('Bob', start);
+await say('Eve', () => last().click());
+await say('Zoe', start);
+return JSON.stringify(out);""", python=True)
+        self.assertEqual(got, ['Name: Ada\nAda 0', 'Name: Bob\nAda, Bob 2', 'Name: Eve\nEve 0', 'Name: Zoe\nEve, Zoe 2'])
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_python_as_people_write_it(self):
+        """What people and models write runs as in a console: loops that go on whatever happens, pauses, clocks, colours, passwords, lines that are written over."""
+        cases = {
+            'eof': ("while True:\n    try:\n        s = input('>>> ')\n    except (EOFError, KeyboardInterrupt):\n        print('Bye')\n        break\n    print(eval(s))\n", ['2+3', '4*5']),
+            'bare': ("while True:\n    try:\n        print(int(input('Number: ')) * 2)\n    except:\n        print('No number')\n", ['4', 'z']),
+            'sleep': ("import time\nfor i in range(9):\n    x = input('Round? ')\n    time.sleep(1.5)\n    print('done', x)\n", ['a', 'b', 'c', 'd']),
+            'clock': ("import time\na = time.time()\ninput('Press Enter: ')\nprint(round(time.time() - a, 1), 'seconds')\ninput('Again: ')\n", ['']),
+            'lines': ("import sys\nfor i in range(3): print(f'\\rLoading {i}', end='')\nprint()\nprint('\\033[92mRight!\\033[0m')\nsys.exit('Goodbye!')\n", []),
+            'secret': ("import getpass, sys\np = getpass.getpass('Password: ')\nprint(len(p))\nprint(repr(sys.stdin.readline()))\n", ['secret', 'x']),
+            'long': ("for i in range(60000): print('line', i)\nprint('THE END')\n", []),
+            'names': ("def _print(*x): print('>>', *x)\n_print(__name__, 0.1 + 0.2)\n", []),
+            'window': ("import tkinter\ntkinter.Tk()\n", []),
+        }
+        got = self.script("""const out = {};
+for (const [k, [code, answers]] of Object.entries(%s)) {
+  const began = performance.now();
+  out[k] = await execute(code, [], undefined, [], true, {seconds: 20, played: {key: 'k', answers, moments: answers.map((_, i) => 1.5 * (i + 1))}});
+  out[k].took = performance.now() - began;
+}
+out.lacks = ['import tkinter', 'import numpy as np', 'from collections import Counter', 'import json, math', 'try:\\n    import colorama\\nexcept ImportError:\\n    pass'].map(s => lacking(s, ''));
+return JSON.stringify(out);""" % json.dumps(cases), python=True)
+        text = {k: v['output'] for k, v in got.items() if k in cases}
+        self.assertEqual((text['eof'], got['eof'].get('asks')), ('>>> 2+3\n5\n>>> 4*5\n20\n>>>', True))
+        self.assertEqual((text['bare'], got['bare'].get('asks')), ('Number: 4\n8\nNumber: z\nNo number\nNumber:', True))
+        self.assertEqual((text['sleep'].count('done'), got['sleep'].get('asks'), got['sleep']['took'] < 5500), (4, True, True), got['sleep'])  # it pauses once and not for every answer from the beginning
+        self.assertIn('1.5 seconds', text['clock'])
+        self.assertEqual((text['lines'], got['lines'].get('error')), ('Loading 2\nRight!\nGoodbye!', None))
+        self.assertEqual((text['secret'].split('\n')[-3:], 'secret' in text['secret']), (['6', 'x', "'x\\n'"], False), text['secret'])
+        self.assertTrue(text['long'].startswith('line 0\nline 1\n') and text['long'].endswith('THE END') and len(text['long']) < 250000)
+        self.assertEqual(text['names'], '>> __main__ 0.30000000000000004')
+        self.assertIn('tkinter', got['window']['error'])
+        self.assertEqual(got['lacks'][:2] + [bool(x) for x in got['lacks'][2:4]], ['tkinter', 'numpy', False, False])
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_a_program_is_tried_before_anybody_has_it(self):
+        """The app runs a new program by itself, also with answers. What goes wrong goes back to the model, and the user sees the program that works."""
+        bad = "Here it is.\n\n```python\nnames = []\nwhile True:\n    choice = input('1 add, 2 end: ')\n    if choice == '1':\n        names.append(input('Name: '))\n        print('Saved', nme)\n    elif choice == '2':\n        break\n```\n"
+        good = bad.replace('nme', 'names[-1]').replace('Here it is.', 'Names are saved now.')
+        got = self.script(ANSWERS % json.dumps([bad, good, 'Press Run.']) + """
+await said('write a program in python that keeps a list of names');
+const first = shot();
+out.tried = {files: await tested('```python:tools.py\\ndef double(x):\\n    return 2 * x\\n```\\n\\n```python\\nfrom tools import double\\nprint(double(4))\\n```'), window: await tested('```python\\nimport tkinter\\ntkinter.Tk()\\n```'), wrong: await tested('```python\\nimport tkinter\\nif True\\n    pass\\n```'),
+  soft: await tested('```python\\nprint(open("there is none.txt").read())\\n```'), none: await tested('No program.')};
+await said('run the program');
+return JSON.stringify({...out, first, then: shot()});""", python=True)
+        nodes = got['first']['nodes']
+        self.assertEqual([(n[0], n[1]) for n in nodes], [('user', False), ('assistant', False), ('user', True), ('assistant', False)])
+        self.assertIn('The app has run your program by itself', nodes[2][2])
+        self.assertIn("NameError: name 'nme' is not defined", nodes[2][2])
+        self.assertIn("print('Saved', nme)", nodes[2][2])
+        self.assertEqual((nodes[1][3]['errors'][0]['code'], nodes[3][3]['errors']), ("print('Saved', nme)", []))
+        self.assertIn('An attempt that did not work', got['first']['seen'])
+        self.assertIn('Tried: it runs without errors', got['first']['seen'])
+        self.assertNotIn('nme', got['first']['seen'])  # it is folded away
+        self.assertIn('input() and print()', got['asked'][0])
+        tried = got['tried']
+        self.assertEqual(({k: len(v['errors']) for k, v in tried.items() if v}, tried['none']), ({'files': 0, 'window': 0, 'wrong': 1, 'soft': 0}, None), tried)
+        self.assertIn('there is a button "Run"', got['asked'][2])  # nobody can type for them
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_running_the_program_that_is_there(self):
+        """"Run the program" runs the one of the last answer at once. The model does not write it again."""
+        got = self.script(ANSWERS % json.dumps(['It adds.\n\n```python\nprint(2 + 3)\n```\n', 'It gives 5.']) + """
+await said('write a python program that adds two and three');
+await said('run it');
+return JSON.stringify({...out, then: shot()});""", python=True)
+        nodes = got['then']['nodes']
+        self.assertEqual(nodes[3][2], '```run python\nprint(2 + 3)\n```')
+        self.assertIn('It printed:\n\n```\n5\n```', nodes[4][2])
+        self.assertEqual((nodes[5][2], len(got['asked'])), ('It gives 5.', 2))  # it was asked only to say what came out
+
+    def test_a_chat_as_people_use_it(self):
+        """The first question waits until the model is open. What is being written is on the disk already. A chat is found without its accents and deleted only after a question, and what is copied has formats instead of signs."""
+        got = self.script(ANSWERS % json.dumps(['Hello.', '# Caffè\n\nIt is **strong** and costs `2 €`, H~2~O\n\n- hot\n- black\n', 'One day it was winter. ', 'You are welcome.']) + r"""
+const soon = ms => new Promise(f => { const end = performance.now() + ms, c = new MessageChannel(); c.port1.onmessage = () => performance.now() >= end ? f() : c.port2.postMessage(0); c.port2.postMessage(0); }), type = text => { $('text').value = text; $('text').oninput?.(); send(); };
+const kept = () => new Promise(f => store.transaction('talks').objectStore('talks').getAll().onsuccess = e => f(e.target.result)), names = () => [...$('talks').querySelectorAll('.talk > button:first-child')].map(b => b.textContent), entry = name => [...$('talks').querySelectorAll('.talk')].find(e => e.textContent.includes(name));
+const open = engine, copied = [];
+engine = {...open, model: null, opening: true, file: 'x'};
+settings.model = 'x';
+draw();
+type('Hello, who are you?');
+await soon(100);
+out.early = [out.asked.length, $('text').value];
+engine = open;
+buttons();
+draw();
+if (send.soon) send();
+await still();
+out.then = [out.asked.length, path(talk, talk.at).map(n => n.text)];
+select(fresh());
+type('What is caffè?');
+await still();
+const n = talk.nodes[talk.at];
+navigator.clipboard.write = async ([x]) => copied.push(await (await x.getType('text/plain')).text(), await (await x.getType('text/html')).text());
+[...shown.get(n).box.querySelectorAll('button')].find(b => b.title === t('copy') && !b.closest('.code')).click();
+await soon(300);
+out.copied = copied;
+const quick = call; // the next answer stops in the middle until go() is called
+let go;
+const wait = new Promise(f => go = f);
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions' || !body.stream) return quick(path, body, ...more);
+  const r = (await quick(path, body, ...more)).body.getReader(), first = await r.read();
+  return {body: new ReadableStream({async start(c) { c.enqueue(first.value); await wait; for (let x; !(x = await r.read()).done;) c.enqueue(x.value); c.close(); }})};
+};
+select(fresh());
+while (performance.now() < 3200) await soon(100);
+type('Tell me a story');
+await soon(700);
+out.kept = (await kept()).find(x => x.title === 'Tell me a story')?.nodes;
+out.kept = Object.values(out.kept || {}).map(n => [n.role, n.text, !!n.halt]);
+go();
+await still();
+out.whole = Object.values((await kept()).find(x => x.title === 'Tell me a story').nodes).map(n => [n.role, n.text, !!n.halt]);
+out.names = names();
+for (const words of ['caffe', 'STRONG  caffè', 'tea']) { $('find').value = words; list(); (out.found ||= []).push(names()); }
+out.vain = $('talks').textContent;
+$('find').value = '';
+list();
+const bin = () => [...entry('Tell me a story').querySelectorAll('button')].find(b => b.title === t('remove')).click(), press = label => [...$('box').querySelectorAll('button')].find(b => b.textContent === t(label)).click();
+bin();
+out.asks = [$('box').open, $('box').textContent.includes(t('wipeone')), names().length];
+press('close');
+out.stays = names().length;
+bin();
+press('remove');
+await soon(300);
+out.gone = [names(), (await kept()).length];
+return JSON.stringify(out);""")
+        self.assertEqual(got['early'], [0, 'Hello, who are you?'])  # it waits in its field
+        self.assertEqual(got['then'], [1, ['Hello, who are you?', 'Hello.']])
+        plain, html = got['copied']
+        self.assertEqual((re.findall(r'[#*`]', plain), 'Caffè' in plain, 'strong' in plain), ([], True, True), plain)
+        self.assertRegex(html, r'(?s)<h1.*Caffè.*<(strong|b)\b.*strong.*<li')
+        self.assertEqual(got['kept'], [['user', 'Tell me a story', False], ['assistant', 'One day it was winter. ', True]])
+        self.assertEqual(got['whole'], [['user', 'Tell me a story', False], ['assistant', 'One day it was winter. ', False]])
+        self.assertEqual(got['names'], ['Tell me a story', 'What is caffè?', 'Hello, who are you?'])
+        self.assertEqual(got['found'], [['What is caffè?'], ['What is caffè?'], []])
+        self.assertTrue(got['vain'])
+        self.assertEqual((got['asks'], got['stays']), ([True, True, 3], 3))
+        self.assertEqual(got['gone'], [['What is caffè?', 'Hello, who are you?'], 2])
+
+    def test_a_page_is_tried_before_anybody_has_it(self):
+        """The app starts a new game by itself, presses keys and clicks. One that does nothing goes back to the model."""
+        page = lambda script: "Play.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Dot</title></head>\n<body><canvas id=\"c\" width=\"200\" height=\"200\"></canvas>\n<script>\n" + script + "\n</script></body></html>\n```\n"
+        draw = "const c = document.getElementById('%s').getContext('2d');\nlet x = 90;\nfunction draw() {\n  c.fillStyle = '#fff';\n  c.fillRect(0, 0, 200, 200);\n  c.fillStyle = '#080';\n  c.fillRect(x, 90, 20, 20);\n}\ndocument.addEventListener('keydown', e => {\n  if (e.key === 'ArrowRight') x = (x + 10) %% 180;\n  if (e.key === 'ArrowLeft') x = (x + 170) %% 180;\n  draw();\n});\ndraw();"
+        got = self.script(ANSWERS % json.dumps([page(draw % 'field'), page(draw % 'c')]) + """
+await said('create a browser game with a dot that moves');
+return JSON.stringify({...out, first: shot(), frames: document.querySelectorAll('iframe.trial').length});""")
+        nodes = got['first']['nodes']
+        self.assertEqual([(n[0], n[1]) for n in nodes], [('user', False), ('assistant', False), ('user', True), ('assistant', False)])
+        self.assertIn("document.getElementById('field')", nodes[2][2])
+        self.assertEqual(nodes[3][3], {'problems': [], 'errors': []})
+        self.assertIn('Tried: it starts and reacts', got['first']['seen'])
+        self.assertEqual(got['frames'], 0)
+
+    def test_a_page_that_stays_wrong(self):
+        """After two corrections by itself the app says what is still wrong, and one click lets the model try once more."""
+        page = lambda line: "Play.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Dot</title></head>\n<body><button id=\"b\">0</button>\n<script>\nlet n = 0;\ndocument.getElementById('b').onclick = () => {\n  n++;\n  " + line + "\n};\n</script></body></html>\n```\n"
+        got = self.script(ANSWERS % json.dumps([page('first.textContent = n;'), page('second.textContent = n;'), page('third.textContent = n;'), page('document.getElementById("b").textContent = n;')]) + """
+await said('create a browser game: click the button as often as you can');
+out.first = shot();
+const link = [...log.querySelectorAll('button.link')].find(b => b.textContent === t('fixit'));
+out.link = !!link;
+link?.click();
+await still();
+return JSON.stringify({...out, then: shot(), again: [...log.querySelectorAll('button.link')].some(b => b.textContent === t('fixit'))});""")
+        nodes = got['first']['nodes']
+        self.assertEqual([n[0] for n in nodes], ['user', 'assistant'] * 3)
+        self.assertIn('third', nodes[5][3]['errors'][0]['text'])
+        self.assertIn('It still has a mistake: ', got['first']['seen'])
+        self.assertTrue(got['link'])
+        nodes = got['then']['nodes']
+        self.assertEqual(([n[0] for n in nodes], nodes[6][1], nodes[7][3]), (['user', 'assistant'] * 4, True, {'problems': [], 'errors': []}))
+        self.assertIn('third', nodes[6][2])
+        self.assertFalse(got['again'])
+
+    def test_games_and_tools_that_are_there(self):
+        """Every example from which a model starts works itself."""
+        got = self.script("""const out = {}, whole = code => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title><${'script'} src="game.js"></${'script'}></head><body><${'script'}>\\n${code}\\n</${'script'}></body></html>`;
+for (const [i, [, code]] of KNOWN.entries()) out[i + ' ' + /title: "([^"]+)"/.exec(code)[1]] = await trial(whole(code), true);
+for (const [name, , , text] of SAMPLES.tool) out[name] = await trial(text, false);
+return JSON.stringify(out);""")
+        self.assertGreater(len(got), 35)
+        for name, result in got.items():
+            with self.subTest(name): self.assertEqual(result, {'problems': [], 'errors': []})
+
+    def test_a_slow_computer(self):
+        """A game in which every picture takes long is no game with an endless loop, and a loop that never ends is still found. Nor does it say anything about a game if it is tried late, because nobody sees the window."""
+        got = self.script(r"""const page = (slow, more) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title></head><body><canvas id="c" width="300" height="300"></canvas><${'script'}>
+const c = document.getElementById('c').getContext('2d');
+let x = 150, went = 0;
+addEventListener('keydown', e => {
+  x += e.key === 'ArrowLeft' ? -9 : 9;
+  ${more}
+});
+function draw() {
+  for (let i = 0; i < ${slow}; i++) went += Math.sqrt(i);
+  c.clearRect(0, 0, 300, 300);
+  c.fillStyle = 'red';
+  c.fillRect((x + 3000) % 300, 100, 20, 20);
+  requestAnimationFrame(draw);
+}
+draw();
+</${'script'}></body></html>`;
+const time = n => { const from = performance.now(); let sum = 0; for (let i = 0; i < n; i++) sum += Math.sqrt(i); return [performance.now() - from, sum][0]; };
+time(1e6);
+const slow = Math.round(25e6 / Math.max(.5, time(1e6))); // 25 ms for every picture, and there are some hundred
+const out = [await trial(page(slow, ''), true), await trial(page(10, 'while (x > 0) went++;'), true)], before = probe;
+probe = {toString: () => `(...all) => { const later = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...more) => later(f, 1500, ...more); (${before})(...all); }`}; // nobody sees the window: its timers come late, and all at once
+out.push(await trial(page(10, ''), true));
+probe = {toString: () => `(...all) => { window.addEventListener = (type, ...more) => type === 'load' ? delete window.addEventListener : EventTarget.prototype.addEventListener.call(window, type, ...more); (${before})(...all); }`}; // and a page that never says that it is there
+out.push(await trial(page(10, ''), true));
+return JSON.stringify(out);""")
+        self.assertEqual(got[0], {'problems': [], 'errors': []})
+        self.assertEqual(['A loop in it never ends' in e['text'] for e in got[1]['errors']], [True])
+        self.assertEqual(got[2:], [{'problems': [], 'errors': []}] * 2)
+
+    def test_a_game_is_seen_whatever_its_colours(self):
+        """White on the light field and black on the dark one get another colour or an edge, but not on something else. And every function of a game may draw."""
+        got = self.script("""gamekit();
+const points = () => { const c = document.querySelector('.g-field canvas'), size = c.width / 8, all = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, out = [];
+  for (const [x, y] of [[0, 0], [2, 0], [4, 0], [6, 0], [0, 2]]) { // in every one of these places: the darkest and the lightest point
+    const l = [];
+    for (let i = Math.ceil((y + .1) * size); i < (y + .9) * size; i++) for (let k = Math.ceil((x - .2) * size); k < (x + 1.2) * size; k++) { const at = 4 * (i * c.width + Math.max(0, k)); if (all[at + 3] > 200) l.push(Math.round((all[at] + all[at + 1] + all[at + 2]) / 3)); }
+    out.push([Math.min(...l), Math.max(...l)]);
+  }
+  return out; };
+const extra = () => g.text('8', 4, 0, 'black');
+game.play({cols: 8, rows: 4, start() {}, draw(g) {
+  g.text('8', 0, 0, 'white');
+  g.box(1.8, 0, 1.4, 1, 'blue');
+  g.text('8', 2, 0, 'white');
+  extra();
+  g.box(5.8, 0, 1.4, 1, 'white');
+  g.text('8', 6, 0, 'black');
+  g.ball(0, 2, matchMedia('(prefers-color-scheme: dark)').matches ? 'black' : 'white');
+}});
+return JSON.stringify({dark: matchMedia('(prefers-color-scheme: dark)').matches, points: points(), title: document.querySelector('.g-field h2')?.textContent});""")
+        alone, on_blue, black, on_white, ball = got['points']
+        self.assertGreater(alone[0], 200) if got['dark'] else self.assertLess(alone[1], 90)  # the text itself: nothing else is there
+        self.assertGreater(on_blue[1], 240)
+        self.assertGreater(black[0], 200) if got['dark'] else self.assertLess(black[1], 90)
+        self.assertLess(on_white[0], 90)
+        self.assertGreater(on_white[1], 240)
+        self.assertGreater(ball[1] - ball[0], 80)  # with an edge
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_files_from_the_examples(self):
+        """Every example of a document, a table and slides becomes a whole file, and no formula names a wrong cell."""
+        got = self.script("""const out = {};
+for (const [name, , , text] of SAMPLES.sheet) {
+  const all = cleared(tables(text)), value = reckon(all), shown = v => typeof v === 'object' ? shown(v.v) : String(v);
+  out[name] = all.map(([, rows], s) => rows.map((r, i) => r.map((c, k) => { try { return shown(value(s, i, k)); } catch (e) { return '#' + e.message; } })));
+}
+const files = {};
+for (const [kind, ends] of [['paper', 'docx'], ['sheet', 'xlsx'], ['deck', 'pptx']]) for (const [name, , , text] of SAMPLES[kind]) files[kind + ' ' + name] = (await produce(ends, text)).size;
+return JSON.stringify([out, files]);""")
+        for name, sheets in got[0].items():
+            with self.subTest(name):
+                self.assertGreater(min(map(len, sheets)), 1)
+                self.assertEqual([c for rows in sheets for r in rows for c in r if re.search(r'^#|^=|NaN|undefined|Infinity|^null$', c)], [])
+        self.assertEqual([k for k, size in got[1].items() if size < 2000], [])
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_python_from_blocks_above(self):
+        """The button Run of a block that uses a function of a block above it in the same answer runs that block first, silently, as in a notebook,
+        also for a program that asks. A name that no block makes still gives its error."""
+        got = self.script("""const m = h('article', {class: 'm assistant'}), body = h('div', {class: 'text'});
+m.append(body);
+document.body.append(m);
+render(body, 'Here:\\n\\n```python\\ndef add(a, b):\\n    return a + b\\n\\nprint(add(1, 1))\\n```\\n\\nTo use it:\\n\\n```python\\nprint(add(2, 3))\\n```\\n\\nOne that asks:\\n\\n```python\\nx = input(\\"x? \\")\\nprint(add(int(x), 10))\\n```\\n\\nAnd a mistake:\\n\\n```python\\nprint(nothing_here)\\n```', false);
+const blocks = [...m.querySelectorAll('.code')], all = new Map(blocks.map(b => [b, [...b.querySelectorAll('button')].find(x => x.textContent === t('run'))])), run = b => all.get(b);
+const settled = async b => {
+  for (let i = 0; i < 600 && (!b.querySelector('.printed') || run(b).textContent !== t('run')); i++) await new Promise(r => setTimeout(r, 50));
+  return b.querySelector('.printed')?.textContent || '';
+};
+const out = {runs: blocks.map(b => !!run(b))};
+run(blocks[1]).click();
+out.use = await settled(blocks[1]);
+run(blocks[2]).click();
+out.asks = await settled(blocks[2]);
+const field = blocks[2].querySelector('.printed input');
+out.field = !!field;
+field.value = '5';
+blocks[2].querySelector('.printed form').requestSubmit();
+await new Promise(r => setTimeout(r, 300));
+out.answered = await settled(blocks[2]);
+run(blocks[3]).click();
+out.mistake = await settled(blocks[3]);
+return JSON.stringify(out);""", python=True)
+        self.assertEqual(got['runs'], [True, True, True, True])
+        self.assertIn('5', got['use'])
+        self.assertNotIn('Error', got['use'])  # add() comes from the block above
+        self.assertNotIn('2\n', got['use'].replace(' ', ''))  # what the block above prints stays silent
+        self.assertTrue(got['field'], got['asks'])
+        self.assertIn('x? 5', got['answered'])
+        self.assertIn('15', got['answered'])
+        self.assertNotIn('Error', got['answered'])
+        self.assertIn("NameError: name 'nothing_here' is not defined", got['mistake'])
 
     def test_programs_for_many_texts(self):
         """A program goes through every file as a whole, also through those of an archive. The tables that it shows are for the user."""
@@ -740,7 +1147,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got['lines'], [8, 2])
         self.assertLessEqual(got['short'], 400)
         self.assertEqual(got['word'], [['Whales.docx'], ['Whales', 'Food', 'krill', 'fish'], 1])
-        self.assertEqual(got['slides'], [['Whales.pptx'], ['Whales', 'Food', 'Table'], 2, True])
+        self.assertEqual(got['slides'], [['Whales.pptx'], ['Whales', 'Food', 'Table'], 2, True, ['krill, up to four tons a day', 'fish'], ['Look up before the talk: 2', 'krill, up to four tons a day', 'fish']])
         self.assertEqual(got['sheet'], ['n', 'twice', '4', '8'])
         self.assertEqual(got['fenced'], [['Bees', 'They fly.'], 0])
         self.assertEqual([got['site'], got['early'], got['grown']], [[True, 1], 0, [True, True, 1]])
@@ -756,7 +1163,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertIn('Something is wrong. costs.xlsx: the column "Rent" is undefined in 2 of 2 rows. costs.xlsx: the column "All" is NaN in 2 of 2 rows. ', got['told'])
         self.assertIn('Correct the program', got['told'])
         self.assertEqual(got['forced'], '```run\n')
-        both = [['charts: Costs', False], ['files: costs.xlsx', False]]
+        both = [['charts: Costs', False], ['files: costs.xlsx', False], ['files: costs.xlsx', False]]  # below the file stands that the chart is not in it
         self.assertEqual(got['seen'], [[x, True] for x, _ in both] + both)
         self.assertEqual(got['cells'], ['Month', 'Rent', 'All', 'May', '500', '800', 'June', '500', '820.5'])
         self.assertEqual([got['again'], got['last']], [[got['seen'], got['cells']], 'Here it is.'])
@@ -764,6 +1171,56 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
     def test_going_up(self):
         """Whoever goes up while an answer is written stays there, however slowly, until the button or the end."""
         self.assertEqual(self.script(UP), [[0, False, True, True, 0, True]] * 3)
+
+    def test_gaps_are_filled_in_where_they_stand(self):
+        """What only the user knows is typed into the document itself. The file, a copy and the model get it, and boxes to tick have no bullet beside them."""
+        got = self.script(r"""const out = {};
+talk = fresh(true);
+const text = '# Invoice no. [number]\n\n| | |\n|---|---|\n| **[Name]** | [Name] |\n\nUntil [date], see [this](https://example.com) and `[code]`.\n\n- [ ] paid\n- [x] sent [?]\n\n# Terms\n\nNone.';
+const up = put(talk, talk.at, 'user', {text: 'Please', make: 'docx'}), n = put(talk, up.id, 'assistant', {text}), leaf = put(talk, put(talk, talk.at, 'user', {text: 'A letter', leaf: true}).id, 'assistant', {text: 'Dear [name],\n\nbye.'});
+const plain = put(talk, put(talk, talk.at, 'user', {text: 'What is an index?'}).id, 'assistant', {text: 'You write [index] behind it.'});
+draw();
+const box = n => shown.get(n).box, all = () => [...box(n).querySelectorAll('.gap')], left = n => box(n).querySelector('.gaps')?.firstChild.data ?? null;
+const type = (e, s) => { e.focus(); e.textContent = s; e.dispatchEvent(new InputEvent('input', {bubbles: true})); e.blur(); };
+out.first = [all().map(e => e.dataset.name), left(n), left(leaf), left(plain), box(plain).querySelectorAll('.gap').length];
+type(all()[0], '7/2027');
+type(all()[1], ' Rossi | *Figli* ');
+out.name = box(n).querySelector('figcaption b').textContent;
+out.left = left(n);
+type(all()[2], 'x');
+type(all()[2], '');
+draw();
+out.again = [all().map(e => e.textContent), left(n)];
+out.text = manuscript(wording(talk, n));
+out.model = history(talk, plain.id).find(m => m.content.startsWith('# Invoice')).content === out.text;
+type(all()[2], 'Verdi');
+type(all()[3], '1 May');
+out.none = left(n);
+out.word = btoa(String.fromCharCode(...new Uint8Array(await (await produce('docx', manuscript(wording(talk, n)))).arrayBuffer())));
+out.ticks = box(n).querySelectorAll('li.tick').length;
+return JSON.stringify(out);""")
+        self.assertEqual(got['first'], [['number', 'Name', 'Name', 'date'], '4 gaps are still open.', 'One gap is still open.', None, 0])
+        self.assertEqual([got['name'], got['left']], ['Invoice no. 7 2027.docx', '2 gaps are still open.'])
+        self.assertEqual(got['again'], [['7/2027', 'Rossi | *Figli*', '', ''], '2 gaps are still open.'])
+        self.assertIn('# Invoice no. 7/2027\n', got['text'])
+        self.assertIn('| **Rossi \\| \\*Figli\\*** | [Name] |', got['text'])
+        self.assertIn('Until [date], see [this](https://example.com) and `[code]`.', got['text'])
+        self.assertEqual([got['model'], got['none'], got['ticks']], [True, None, 2])
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(got['word']))) as z:
+            document = z.read('word/document.xml').decode()
+        self.assertEqual([len(re.findall(p, document)) for p in ('<w:pageBreakBefore/>', '☐</w:t></w:r><w:r><w:tab/>', '☑</w:t></w:r><w:r><w:tab/>', '<w:numPr>', 'Verdi')], [1, 1, 1, 0, 1])
+
+    def test_a_heading_stays_with_its_text(self):
+        """On paper a heading and the beginning of what follows are one piece: of a list the first point, and the list goes on counting. Nothing gets lost."""
+        text = '# One\n\n## Two\n\nA.\n\n## Three\n\n1. a\n2. b\n3. c\n\n### Four\n\n- x\n- y\n- z\n\n## Five\n\n| a |\n|---|\n' + '| 1 |\n' * 12 + '\n# Six\n\nEnd.'
+        got = self.script("""const box = h('div', {class: 'text'}), text = %s;
+render(box, text);
+const before = box.textContent;
+annex([...box.children])?.classList.add('annex');
+coupled(box);
+return JSON.stringify({same: box.textContent === before, all: [...box.children].map(e => [e.className, e.localName, [...e.children].map(c => c.localName).join(' '), e.start])});""" % json.dumps(text))
+        self.assertTrue(got['same'])
+        self.assertEqual(got['all'], [['coupled', 'div', 'h1 h2 p', None], ['coupled', 'div', 'h2 ol', None], ['', 'ol', 'li li', 2], ['coupled', 'div', 'h3 ul', None], ['', 'ul', 'li li', None], ['coupled', 'div', 'h2 div', None], ['scroll', 'div', 'table', None], ['coupled annex', 'div', 'h1 p', None]])  # of a long table the first rows
 
     def test_whole_file(self):
         with tempfile.TemporaryDirectory() as d:

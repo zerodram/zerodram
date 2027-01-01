@@ -284,6 +284,26 @@ class Reader(unittest.TestCase):
         page, = self.read('letter.rtf', b'{\\rtf1 One\\par Two}')
         self.assertEqual(page['text'].split('\n')[:2], ['One', 'Two'])
 
+    def test_words(self):
+        """The words that the dictionary of the system does not know, each with others that look like it. Not every system has one."""
+        def ask(words, language='en'): return self.call(dict(language=language, words=words), '/read/words')
+        self.assertIn(b'no dictionary', ask(['house'], 'zz')[1])
+        for bad in dict(words=['a']), dict(language='en'), dict(language='../x', words=['a']), dict(language='-d', words=['a']), dict(language='en', words=['a\nb']), dict(language='en', words=[1]), dict(language='en', words='a'):
+            self.assertEqual(self.call(bad, '/read/words')[0], 400, bad)
+        self.assertEqual(self.call(method='GET', path='/read/words')[0], 405)
+        status, text = ask(['house', 'hoouse', 'water', 'qxzzyt', "didn't"])
+        if status == 400 and not MAC and not shutil.which('hunspell'):
+            self.assertIn(b'no dictionary', text)
+            self.skipTest('this system has no dictionary')
+        self.assertEqual(status, 200, text)
+        unknown = {w: others for w, *others in json.loads(text)['unknown']}
+        self.assertEqual(sorted(unknown), ['hoouse', 'qxzzyt'])
+        self.assertIn('house', unknown['hoouse'])
+        self.assertEqual(json.loads(ask([])[1]), dict(unknown=[]))
+        status, text = ask(['città', 'perché', 'quaratadue', "dell'acqua", 'però', "un'altra", "dell'aquua"], 'it')
+        if status == 200: self.assertEqual([w[0] for w in json.loads(text)['unknown']], ['quaratadue', "dell'aquua"])
+        else: self.assertIn(b'no dictionary', text)
+
     def test_wrong_files(self):
         for name, content in ('x.pdf', b'%PDF-1.4 nothing'), ('x.jpg', b'nothing'), ('x.docx', b'nothing'), ('x.pdf', b'\0' * 100), ('--help', b'x'), ('x.xyz', bytes(range(256))):
             self.assertIn('error', self.read(name, content)[-1], name)

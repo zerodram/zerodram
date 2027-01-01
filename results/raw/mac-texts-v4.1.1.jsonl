@@ -1,0 +1,432 @@
+{"round": 1, "judge": 1, "text": "blog article", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 8, "mistakes": 4}
+{"round": 1, "judge": 1, "text": "blog article", "seed": 1, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 4.5, "mistakes": 9}
+{"round": 1, "judge": 1, "text": "blog article", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 3, "mistakes": 10}
+{"round": 1, "judge": 1, "text": "blog article", "seed": 1, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 2.5, "mistakes": 12}
+{"round": 1, "judge": 2, "text": "blog article", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 7.5, "mistakes": 4}
+{"round": 1, "judge": 2, "text": "blog article", "seed": 1, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 5.5, "mistakes": 9}
+{"round": 1, "judge": 2, "text": "blog article", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 4, "mistakes": 11}
+{"round": 1, "judge": 2, "text": "blog article", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 4, "of": 4, "grade": 3.5, "mistakes": 11}
+{"round": 1, "judge": 3, "text": "blog article", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 7.5, "mistakes": 4}
+{"round": 1, "judge": 3, "text": "blog article", "seed": 1, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 5.5, "mistakes": 9}
+{"round": 1, "judge": 3, "text": "blog article", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 4.5, "mistakes": 11}
+{"round": 1, "judge": 3, "text": "blog article", "seed": 1, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 4, "mistakes": 11}
+{"round": 1, "judge": 1, "text": "blog article", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 6, "mistakes": 8}
+{"round": 1, "judge": 1, "text": "blog article", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 4, "mistakes": 9}
+{"round": 1, "judge": 1, "text": "blog article", "seed": 2, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 3.5, "mistakes": 10}
+{"round": 1, "judge": 1, "text": "blog article", "seed": 2, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 2, "mistakes": 12}
+{"round": 1, "judge": 2, "text": "blog article", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 6.5, "mistakes": 6}
+{"round": 1, "judge": 2, "text": "blog article", "seed": 2, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 4.5, "mistakes": 10}
+{"round": 1, "judge": 2, "text": "blog article", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 4, "mistakes": 10}
+{"round": 1, "judge": 2, "text": "blog article", "seed": 2, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 3, "mistakes": 12}
+{"round": 1, "judge": 3, "text": "blog article", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 7, "mistakes": 6}
+{"round": 1, "judge": 3, "text": "blog article", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 4.5, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "blog article", "seed": 2, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 4, "mistakes": 10}
+{"round": 1, "judge": 3, "text": "blog article", "seed": 2, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 3, "mistakes": 13}
+{"round": 1, "judge": 1, "text": "document about Rome", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 4, "mistakes": 17}
+{"round": 1, "judge": 1, "text": "document about Rome", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 3, "mistakes": 18}
+{"round": 1, "judge": 1, "text": "document about Rome", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 2, "mistakes": 21}
+{"round": 1, "judge": 1, "text": "document about Rome", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 1.5, "mistakes": 24}
+{"round": 1, "judge": 2, "text": "document about Rome", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 4.5, "mistakes": 13}
+{"round": 1, "judge": 2, "text": "document about Rome", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 4, "mistakes": 18}
+{"round": 1, "judge": 2, "text": "document about Rome", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 2.5, "mistakes": 18}
+{"round": 1, "judge": 2, "text": "document about Rome", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2, "mistakes": 19}
+{"round": 1, "judge": 3, "text": "document about Rome", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 5.5, "mistakes": 13}
+{"round": 1, "judge": 3, "text": "document about Rome", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 4, "mistakes": 20}
+{"round": 1, "judge": 3, "text": "document about Rome", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 3.5, "mistakes": 20}
+{"round": 1, "judge": 3, "text": "document about Rome", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 3, "mistakes": 22}
+{"round": 1, "judge": 1, "text": "document about Rome", "seed": 2, "way": "long advice, in Italian", "place": 1, "of": 4, "grade": 4, "mistakes": 13}
+{"round": 1, "judge": 1, "text": "document about Rome", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 4, "grade": 3, "mistakes": 15}
+{"round": 1, "judge": 1, "text": "document about Rome", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 1.5, "mistakes": 16}
+{"round": 1, "judge": 1, "text": "document about Rome", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 1, "mistakes": 24}
+{"round": 1, "judge": 2, "text": "document about Rome", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 5, "mistakes": 12}
+{"round": 1, "judge": 2, "text": "document about Rome", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 3.5, "mistakes": 15}
+{"round": 1, "judge": 2, "text": "document about Rome", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 3, "mistakes": 13}
+{"round": 1, "judge": 2, "text": "document about Rome", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2, "mistakes": 20}
+{"round": 1, "judge": 3, "text": "document about Rome", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 6, "mistakes": 14}
+{"round": 1, "judge": 3, "text": "document about Rome", "seed": 2, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 5.5, "mistakes": 13}
+{"round": 1, "judge": 3, "text": "document about Rome", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 3.5, "mistakes": 15}
+{"round": 1, "judge": 3, "text": "document about Rome", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2.5, "mistakes": 21}
+{"round": 1, "judge": 1, "text": "e-mail", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 9, "mistakes": 1}
+{"round": 1, "judge": 1, "text": "e-mail", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 7.5, "mistakes": 2}
+{"round": 1, "judge": 1, "text": "e-mail", "seed": 1, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 5, "mistakes": 4}
+{"round": 1, "judge": 1, "text": "e-mail", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 4, "of": 4, "grade": 4.5, "mistakes": 4}
+{"round": 1, "judge": 2, "text": "e-mail", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 9, "mistakes": 1}
+{"round": 1, "judge": 2, "text": "e-mail", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 7.5, "mistakes": 3}
+{"round": 1, "judge": 2, "text": "e-mail", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 5, "mistakes": 5}
+{"round": 1, "judge": 2, "text": "e-mail", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 4.5, "mistakes": 4}
+{"round": 1, "judge": 3, "text": "e-mail", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 9, "mistakes": 1}
+{"round": 1, "judge": 3, "text": "e-mail", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 6.5, "mistakes": 4}
+{"round": 1, "judge": 3, "text": "e-mail", "seed": 1, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 5.5, "mistakes": 4}
+{"round": 1, "judge": 3, "text": "e-mail", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 4, "of": 4, "grade": 4.5, "mistakes": 4}
+{"round": 1, "judge": 1, "text": "e-mail", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6.5, "mistakes": 2}
+{"round": 1, "judge": 1, "text": "e-mail", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 4, "grade": 6, "mistakes": 3}
+{"round": 1, "judge": 1, "text": "e-mail", "seed": 2, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 4, "mistakes": 4}
+{"round": 1, "judge": 1, "text": "e-mail", "seed": 2, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 3, "mistakes": 4}
+{"round": 1, "judge": 2, "text": "e-mail", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6.5, "mistakes": 3}
+{"round": 1, "judge": 2, "text": "e-mail", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 4, "grade": 6, "mistakes": 4}
+{"round": 1, "judge": 2, "text": "e-mail", "seed": 2, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 4.5, "mistakes": 4}
+{"round": 1, "judge": 2, "text": "e-mail", "seed": 2, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 3.5, "mistakes": 3}
+{"round": 1, "judge": 3, "text": "e-mail", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 6.5, "mistakes": 5}
+{"round": 1, "judge": 3, "text": "e-mail", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 6, "mistakes": 3}
+{"round": 1, "judge": 3, "text": "e-mail", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 5, "mistakes": 3}
+{"round": 1, "judge": 3, "text": "e-mail", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 4.5, "mistakes": 5}
+{"round": 1, "judge": 1, "text": "love letter", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 6, "mistakes": 5}
+{"round": 1, "judge": 1, "text": "love letter", "seed": 1, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 5, "mistakes": 5}
+{"round": 1, "judge": 1, "text": "love letter", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 4.5, "mistakes": 7}
+{"round": 1, "judge": 1, "text": "love letter", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 4, "of": 4, "grade": 2.5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "love letter", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 6.5, "mistakes": 4}
+{"round": 1, "judge": 2, "text": "love letter", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 6, "mistakes": 5}
+{"round": 1, "judge": 2, "text": "love letter", "seed": 1, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 5, "mistakes": 6}
+{"round": 1, "judge": 2, "text": "love letter", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 4, "of": 4, "grade": 2.5, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "love letter", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 7.5, "mistakes": 5}
+{"round": 1, "judge": 3, "text": "love letter", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 5, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "love letter", "seed": 1, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 4.5, "mistakes": 6}
+{"round": 1, "judge": 3, "text": "love letter", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 4, "of": 4, "grade": 3, "mistakes": 8}
+{"round": 1, "judge": 1, "text": "love letter", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 5.5, "mistakes": 7}
+{"round": 1, "judge": 1, "text": "love letter", "seed": 2, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 4.5, "mistakes": 6}
+{"round": 1, "judge": 1, "text": "love letter", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 4, "grade": 4, "mistakes": 7}
+{"round": 1, "judge": 1, "text": "love letter", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2.5, "mistakes": 6}
+{"round": 1, "judge": 2, "text": "love letter", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6.5, "mistakes": 6}
+{"round": 1, "judge": 2, "text": "love letter", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 4, "grade": 5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "love letter", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 4.5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "love letter", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2.5, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "love letter", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "love letter", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 4, "grade": 5, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "love letter", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 4, "mistakes": 8}
+{"round": 1, "judge": 3, "text": "love letter", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 3, "mistakes": 7}
+{"round": 1, "judge": 1, "text": "school essay", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6, "mistakes": 6}
+{"round": 1, "judge": 1, "text": "school essay", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 5.5, "mistakes": 8}
+{"round": 1, "judge": 1, "text": "school essay", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 4, "grade": 4.5, "mistakes": 6}
+{"round": 1, "judge": 1, "text": "school essay", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 3, "mistakes": 11}
+{"round": 1, "judge": 2, "text": "school essay", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 5.5, "mistakes": 5}
+{"round": 1, "judge": 2, "text": "school essay", "seed": 1, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 5, "mistakes": 9}
+{"round": 1, "judge": 2, "text": "school essay", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 4, "grade": 4.5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "school essay", "seed": 1, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 3.5, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "school essay", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6.5, "mistakes": 5}
+{"round": 1, "judge": 3, "text": "school essay", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 6, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "school essay", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 4, "grade": 5, "mistakes": 5}
+{"round": 1, "judge": 3, "text": "school essay", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 4.5, "mistakes": 9}
+{"round": 1, "judge": 1, "text": "school essay", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 5, "mistakes": 8}
+{"round": 1, "judge": 1, "text": "school essay", "seed": 2, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 4.5, "mistakes": 6}
+{"round": 1, "judge": 1, "text": "school essay", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 3.5, "mistakes": 9}
+{"round": 1, "judge": 1, "text": "school essay", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 3, "mistakes": 10}
+{"round": 1, "judge": 2, "text": "school essay", "seed": 2, "way": "long advice for the kind", "place": 1, "of": 4, "grade": 6, "mistakes": 6}
+{"round": 1, "judge": 2, "text": "school essay", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 5.5, "mistakes": 6}
+{"round": 1, "judge": 2, "text": "school essay", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 4.5, "mistakes": 9}
+{"round": 1, "judge": 2, "text": "school essay", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 4, "mistakes": 8}
+{"round": 1, "judge": 3, "text": "school essay", "seed": 2, "way": "long advice for the kind", "place": 1, "of": 4, "grade": 6.5, "mistakes": 6}
+{"round": 1, "judge": 3, "text": "school essay", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 6, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "school essay", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 5, "mistakes": 8}
+{"round": 1, "judge": 3, "text": "school essay", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 4.5, "mistakes": 8}
+{"round": 1, "judge": 1, "text": "short story", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 7.5, "mistakes": 6}
+{"round": 1, "judge": 1, "text": "short story", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 4, "mistakes": 11}
+{"round": 1, "judge": 1, "text": "short story", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 3.5, "mistakes": 11}
+{"round": 1, "judge": 1, "text": "short story", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2, "mistakes": 11}
+{"round": 1, "judge": 2, "text": "short story", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 8, "mistakes": 6}
+{"round": 1, "judge": 2, "text": "short story", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 6, "mistakes": 8}
+{"round": 1, "judge": 2, "text": "short story", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 5, "mistakes": 8}
+{"round": 1, "judge": 2, "text": "short story", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 3, "mistakes": 11}
+{"round": 1, "judge": 3, "text": "short story", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 8, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "short story", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 5, "mistakes": 9}
+{"round": 1, "judge": 3, "text": "short story", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 4.5, "mistakes": 11}
+{"round": 1, "judge": 3, "text": "short story", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2.5, "mistakes": 12}
+{"round": 1, "judge": 1, "text": "short story", "seed": 2, "way": "long advice, in Italian", "place": 1, "of": 4, "grade": 5, "mistakes": 8}
+{"round": 1, "judge": 1, "text": "short story", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 4, "mistakes": 9}
+{"round": 1, "judge": 1, "text": "short story", "seed": 2, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 3, "mistakes": 12}
+{"round": 1, "judge": 1, "text": "short story", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 2.5, "mistakes": 9}
+{"round": 1, "judge": 2, "text": "short story", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6.5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "short story", "seed": 2, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 6, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "short story", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 4, "grade": 3.5, "mistakes": 9}
+{"round": 1, "judge": 2, "text": "short story", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2.5, "mistakes": 9}
+{"round": 1, "judge": 3, "text": "short story", "seed": 2, "way": "long advice, in Italian", "place": 1, "of": 4, "grade": 6.5, "mistakes": 6}
+{"round": 1, "judge": 3, "text": "short story", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 5.5, "mistakes": 10}
+{"round": 1, "judge": 3, "text": "short story", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 4, "grade": 3.5, "mistakes": 11}
+{"round": 1, "judge": 3, "text": "short story", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 3, "mistakes": 11}
+{"round": 1, "judge": 1, "text": "summary", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 5, "mistakes": 7}
+{"round": 1, "judge": 1, "text": "summary", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 3.5, "mistakes": 8}
+{"round": 1, "judge": 1, "text": "summary", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 3, "mistakes": 9}
+{"round": 1, "judge": 1, "text": "summary", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2, "mistakes": 10}
+{"round": 1, "judge": 2, "text": "summary", "seed": 1, "way": "long advice for the kind", "place": 1, "of": 4, "grade": 5, "mistakes": 10}
+{"round": 1, "judge": 2, "text": "summary", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 5, "mistakes": 9}
+{"round": 1, "judge": 2, "text": "summary", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 3.5, "mistakes": 8}
+{"round": 1, "judge": 2, "text": "summary", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 3, "mistakes": 8}
+{"round": 1, "judge": 3, "text": "summary", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 4, "grade": 6, "mistakes": 8}
+{"round": 1, "judge": 3, "text": "summary", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 5, "mistakes": 10}
+{"round": 1, "judge": 3, "text": "summary", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 4, "mistakes": 8}
+{"round": 1, "judge": 3, "text": "summary", "seed": 1, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 3.5, "mistakes": 11}
+{"round": 1, "judge": 1, "text": "summary", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 4, "mistakes": 8}
+{"round": 1, "judge": 1, "text": "summary", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 4, "grade": 3.5, "mistakes": 10}
+{"round": 1, "judge": 1, "text": "summary", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 3, "mistakes": 9}
+{"round": 1, "judge": 1, "text": "summary", "seed": 2, "way": "long advice for the kind", "place": 4, "of": 4, "grade": 2.5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "summary", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 5.5, "mistakes": 6}
+{"round": 1, "judge": 2, "text": "summary", "seed": 2, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "summary", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 4.5, "mistakes": 9}
+{"round": 1, "judge": 2, "text": "summary", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 4, "mistakes": 10}
+{"round": 1, "judge": 3, "text": "summary", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6.5, "mistakes": 6}
+{"round": 1, "judge": 3, "text": "summary", "seed": 2, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 5.5, "mistakes": 9}
+{"round": 1, "judge": 3, "text": "summary", "seed": 2, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 5, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "summary", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 4, "mistakes": 9}
+{"round": 1, "judge": 1, "text": "wedding speech", "seed": 1, "way": "long advice for the kind", "place": 1, "of": 4, "grade": 5, "mistakes": 7}
+{"round": 1, "judge": 1, "text": "wedding speech", "seed": 1, "way": "long advice, in Italian", "place": 2, "of": 4, "grade": 4, "mistakes": 4}
+{"round": 1, "judge": 1, "text": "wedding speech", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 3, "of": 4, "grade": 3, "mistakes": 10}
+{"round": 1, "judge": 1, "text": "wedding speech", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 2, "mistakes": 5}
+{"round": 1, "judge": 2, "text": "wedding speech", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "wedding speech", "seed": 1, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 4.5, "mistakes": 8}
+{"round": 1, "judge": 2, "text": "wedding speech", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 3.5, "mistakes": 5}
+{"round": 1, "judge": 2, "text": "wedding speech", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 2.5, "mistakes": 4}
+{"round": 1, "judge": 3, "text": "wedding speech", "seed": 1, "way": "long advice for the kind", "place": 1, "of": 4, "grade": 5.5, "mistakes": 8}
+{"round": 1, "judge": 3, "text": "wedding speech", "seed": 1, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 4.5, "mistakes": 9}
+{"round": 1, "judge": 3, "text": "wedding speech", "seed": 1, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 3, "mistakes": 5}
+{"round": 1, "judge": 3, "text": "wedding speech", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 2, "mistakes": 4}
+{"round": 1, "judge": 1, "text": "wedding speech", "seed": 2, "way": "long advice for the kind", "place": 1, "of": 4, "grade": 6, "mistakes": 5}
+{"round": 1, "judge": 1, "text": "wedding speech", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 2, "of": 4, "grade": 5.5, "mistakes": 7}
+{"round": 1, "judge": 1, "text": "wedding speech", "seed": 2, "way": "long advice, in Italian", "place": 3, "of": 4, "grade": 4, "mistakes": 5}
+{"round": 1, "judge": 1, "text": "wedding speech", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 4, "grade": 3.5, "mistakes": 9}
+{"round": 1, "judge": 2, "text": "wedding speech", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6, "mistakes": 8}
+{"round": 1, "judge": 2, "text": "wedding speech", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 4, "grade": 5.5, "mistakes": 7}
+{"round": 1, "judge": 2, "text": "wedding speech", "seed": 2, "way": "long advice for the kind", "place": 3, "of": 4, "grade": 4.5, "mistakes": 5}
+{"round": 1, "judge": 2, "text": "wedding speech", "seed": 2, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 4, "mistakes": 6}
+{"round": 1, "judge": 3, "text": "wedding speech", "seed": 2, "way": "long advice, and only words that exist in Italian", "place": 1, "of": 4, "grade": 6.5, "mistakes": 7}
+{"round": 1, "judge": 3, "text": "wedding speech", "seed": 2, "way": "long advice for the kind", "place": 2, "of": 4, "grade": 6, "mistakes": 5}
+{"round": 1, "judge": 3, "text": "wedding speech", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 4, "grade": 5.5, "mistakes": 8}
+{"round": 1, "judge": 3, "text": "wedding speech", "seed": 2, "way": "long advice, in Italian", "place": 4, "of": 4, "grade": 4.5, "mistakes": 7}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 7.5, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 1, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 6, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 1, "way": "common rules only", "place": 3, "of": 5, "grade": 5.5, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 1, "way": "nothing", "place": 4, "of": 5, "grade": 4, "mistakes": 8}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 1, "way": "nothing, temperature 0.25", "place": 5, "of": 5, "grade": 2.5, "mistakes": 9}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 7.5, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 1, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 6, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 1, "way": "nothing", "place": 3, "of": 5, "grade": 5.5, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 1, "way": "common rules only", "place": 4, "of": 5, "grade": 5, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 1, "way": "nothing, temperature 0.25", "place": 5, "of": 5, "grade": 3.5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 1, "way": "one sentence for the kind and common rules", "place": 1, "of": 5, "grade": 7.5, "mistakes": 2}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 5, "grade": 7, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 1, "way": "common rules only", "place": 3, "of": 5, "grade": 5.5, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 1, "way": "nothing", "place": 4, "of": 5, "grade": 3, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 1, "way": "nothing, temperature 0.25", "place": 5, "of": 5, "grade": 2, "mistakes": 7}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 6.5, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 2, "way": "nothing", "place": 2, "of": 5, "grade": 5, "mistakes": 7}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 2, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 4, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 2, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 4, "mistakes": 8}
+{"round": 2, "judge": 1, "text": "blog article", "seed": 2, "way": "common rules only", "place": 5, "of": 5, "grade": 3, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 7, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 2, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 6, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 2, "way": "nothing", "place": 3, "of": 5, "grade": 5, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 4, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "blog article", "seed": 2, "way": "common rules only", "place": 5, "of": 5, "grade": 3.5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 7, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 2, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 6, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 2, "way": "nothing", "place": 3, "of": 5, "grade": 4, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 3.5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "blog article", "seed": 2, "way": "common rules only", "place": 5, "of": 5, "grade": 3, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 1, "way": "common rules only", "place": 1, "of": 5, "grade": 6, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 1, "way": "nothing", "place": 2, "of": 5, "grade": 5.5, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 1, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 4.5, "mistakes": 11}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 3, "mistakes": 15}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 2, "mistakes": 14}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 1, "way": "nothing", "place": 1, "of": 5, "grade": 7, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 1, "way": "common rules only", "place": 2, "of": 5, "grade": 6, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 1, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 5.5, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 4.5, "mistakes": 11}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 3, "mistakes": 11}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 1, "way": "nothing", "place": 1, "of": 5, "grade": 7, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 1, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 6, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 1, "way": "common rules only", "place": 3, "of": 5, "grade": 5.5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 4, "mistakes": 10}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 2.5, "mistakes": 10}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 2, "way": "nothing, temperature 0.25", "place": 1, "of": 5, "grade": 5, "mistakes": 10}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 2, "way": "nothing", "place": 2, "of": 5, "grade": 4.5, "mistakes": 12}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 2, "way": "common rules only", "place": 3, "of": 5, "grade": 4, "mistakes": 10}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 2, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 3, "mistakes": 11}
+{"round": 2, "judge": 1, "text": "document about Rome", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 2.5, "mistakes": 14}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 2, "way": "nothing", "place": 1, "of": 5, "grade": 6.5, "mistakes": 10}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 5, "grade": 5.5, "mistakes": 12}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 2, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 5, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 2, "way": "common rules only", "place": 4, "of": 5, "grade": 4.5, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "document about Rome", "seed": 2, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 3.5, "mistakes": 10}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 2, "way": "nothing", "place": 1, "of": 5, "grade": 5.5, "mistakes": 11}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 2, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 5, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 2, "way": "common rules only", "place": 3, "of": 5, "grade": 4.5, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 3.5, "mistakes": 13}
+{"round": 2, "judge": 3, "text": "document about Rome", "seed": 2, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 2.5, "mistakes": 8}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 8.5, "mistakes": 2}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 1, "way": "nothing", "place": 2, "of": 5, "grade": 6.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 1, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 6, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 1, "way": "common rules only", "place": 4, "of": 5, "grade": 5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 4.5, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 8.5, "mistakes": 2}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 1, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 7.5, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 1, "way": "nothing", "place": 3, "of": 5, "grade": 6, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 1, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 5, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 1, "way": "common rules only", "place": 5, "of": 5, "grade": 4, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 9, "mistakes": 1}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 1, "way": "nothing", "place": 2, "of": 5, "grade": 7, "mistakes": 2}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 1, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 6.5, "mistakes": 2}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 1, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 5, "mistakes": 4}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 1, "way": "common rules only", "place": 5, "of": 5, "grade": 4.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 2, "way": "nothing", "place": 1, "of": 5, "grade": 7.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 2, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 7, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 2, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 6, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "e-mail", "seed": 2, "way": "common rules only", "place": 5, "of": 5, "grade": 4.5, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 2, "way": "nothing", "place": 1, "of": 5, "grade": 8, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 2, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 7.5, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 5, "grade": 6, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 2, "way": "common rules only", "place": 4, "of": 5, "grade": 5.5, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "e-mail", "seed": 2, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 2, "way": "nothing", "place": 1, "of": 5, "grade": 8.5, "mistakes": 1}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 2, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 8, "mistakes": 2}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 2, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 6, "mistakes": 4}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 2, "way": "common rules only", "place": 4, "of": 5, "grade": 5.5, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "e-mail", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 5, "mistakes": 3}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 1, "way": "nothing, temperature 0.25", "place": 1, "of": 5, "grade": 5.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 5, "grade": 5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 1, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 4.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 1, "way": "nothing", "place": 4, "of": 5, "grade": 4, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 1, "way": "common rules only", "place": 5, "of": 5, "grade": 2.5, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 7, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 1, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 6.5, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 1, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 6, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 1, "way": "nothing", "place": 4, "of": 5, "grade": 5.5, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 1, "way": "common rules only", "place": 5, "of": 5, "grade": 5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 6.5, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 1, "way": "nothing", "place": 2, "of": 5, "grade": 5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 1, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 4.5, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 1, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 3.5, "mistakes": 4}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 1, "way": "common rules only", "place": 5, "of": 5, "grade": 2.5, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 2, "way": "common rules only", "place": 1, "of": 5, "grade": 7, "mistakes": 3}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 2, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 6, "mistakes": 3}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 2, "way": "nothing", "place": 3, "of": 5, "grade": 5, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 4.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "love letter", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 3, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 2, "way": "common rules only", "place": 1, "of": 5, "grade": 8, "mistakes": 2}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 2, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 7.5, "mistakes": 2}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 2, "way": "nothing", "place": 3, "of": 5, "grade": 7, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 6.5, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "love letter", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 5.5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 2, "way": "nothing", "place": 1, "of": 5, "grade": 6.5, "mistakes": 4}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 2, "way": "common rules only", "place": 2, "of": 5, "grade": 6, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 2, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 5.5, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 5, "mistakes": 4}
+{"round": 2, "judge": 3, "text": "love letter", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 3, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 1, "way": "common rules only", "place": 1, "of": 5, "grade": 6.5, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 1, "way": "nothing", "place": 2, "of": 5, "grade": 5.5, "mistakes": 8}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 5, "grade": 4.5, "mistakes": 8}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 1, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 4, "mistakes": 7}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 1, "way": "nothing, temperature 0.25", "place": 5, "of": 5, "grade": 3, "mistakes": 10}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 1, "way": "nothing", "place": 1, "of": 5, "grade": 7.5, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 1, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 6, "mistakes": 9}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 1, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 5.5, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 5, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 1, "way": "common rules only", "place": 5, "of": 5, "grade": 4.5, "mistakes": 4}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 1, "way": "nothing", "place": 1, "of": 5, "grade": 6.5, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 1, "way": "common rules only", "place": 2, "of": 5, "grade": 6, "mistakes": 4}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 5, "grade": 5.5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 1, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 4.5, "mistakes": 8}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 4, "mistakes": 3}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 2, "way": "one sentence for the kind and common rules", "place": 1, "of": 5, "grade": 6.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 2, "way": "common rules only", "place": 2, "of": 5, "grade": 5.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 2, "way": "nothing", "place": 3, "of": 5, "grade": 5, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 4.5, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "school essay", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 3, "mistakes": 9}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 2, "way": "nothing", "place": 1, "of": 5, "grade": 7, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 2, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 6.5, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 2, "way": "common rules only", "place": 3, "of": 5, "grade": 6, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 5.5, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "school essay", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 4, "mistakes": 8}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 2, "way": "one sentence for the kind and common rules", "place": 1, "of": 5, "grade": 7, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 2, "way": "common rules only", "place": 2, "of": 5, "grade": 6.5, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 2, "way": "nothing", "place": 3, "of": 5, "grade": 5.5, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "school essay", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 3, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "short story", "seed": 1, "way": "one sentence for the kind and common rules", "place": 1, "of": 5, "grade": 7, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "short story", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 5, "grade": 6.5, "mistakes": 7}
+{"round": 2, "judge": 1, "text": "short story", "seed": 1, "way": "nothing", "place": 3, "of": 5, "grade": 4.5, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "short story", "seed": 1, "way": "common rules only", "place": 4, "of": 5, "grade": 4.5, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "short story", "seed": 1, "way": "nothing, temperature 0.25", "place": 5, "of": 5, "grade": 4, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "short story", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 8.5, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "short story", "seed": 1, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 8, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "short story", "seed": 1, "way": "common rules only", "place": 3, "of": 5, "grade": 6.5, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "short story", "seed": 1, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 6, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "short story", "seed": 1, "way": "nothing", "place": 5, "of": 5, "grade": 5, "mistakes": 9}
+{"round": 2, "judge": 3, "text": "short story", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 1, "of": 5, "grade": 7.5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "short story", "seed": 1, "way": "one sentence for the kind and common rules", "place": 2, "of": 5, "grade": 7, "mistakes": 2}
+{"round": 2, "judge": 3, "text": "short story", "seed": 1, "way": "common rules only", "place": 3, "of": 5, "grade": 6, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "short story", "seed": 1, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 4.5, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "short story", "seed": 1, "way": "nothing", "place": 5, "of": 5, "grade": 3.5, "mistakes": 8}
+{"round": 2, "judge": 1, "text": "short story", "seed": 2, "way": "common rules only", "place": 1, "of": 5, "grade": 6.5, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "short story", "seed": 2, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 6, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "short story", "seed": 2, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 4, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "short story", "seed": 2, "way": "nothing", "place": 4, "of": 5, "grade": 3.5, "mistakes": 8}
+{"round": 2, "judge": 1, "text": "short story", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 2.5, "mistakes": 9}
+{"round": 2, "judge": 2, "text": "short story", "seed": 2, "way": "nothing, temperature 0.25", "place": 1, "of": 5, "grade": 8, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "short story", "seed": 2, "way": "nothing", "place": 2, "of": 5, "grade": 6.5, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "short story", "seed": 2, "way": "common rules only", "place": 3, "of": 5, "grade": 6, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "short story", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 4.5, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "short story", "seed": 2, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 4, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "short story", "seed": 2, "way": "nothing, temperature 0.25", "place": 1, "of": 5, "grade": 7, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "short story", "seed": 2, "way": "common rules only", "place": 2, "of": 5, "grade": 6, "mistakes": 2}
+{"round": 2, "judge": 3, "text": "short story", "seed": 2, "way": "nothing", "place": 3, "of": 5, "grade": 4.5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "short story", "seed": 2, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 3.5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "short story", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 3, "mistakes": 7}
+{"round": 2, "judge": 1, "text": "summary", "seed": 1, "way": "common rules only", "place": 1, "of": 5, "grade": 6, "mistakes": 4}
+{"round": 2, "judge": 1, "text": "summary", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 5, "grade": 5, "mistakes": 8}
+{"round": 2, "judge": 1, "text": "summary", "seed": 1, "way": "nothing", "place": 3, "of": 5, "grade": 4.5, "mistakes": 10}
+{"round": 2, "judge": 1, "text": "summary", "seed": 1, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 4, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "summary", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 3, "mistakes": 10}
+{"round": 2, "judge": 2, "text": "summary", "seed": 1, "way": "nothing, temperature 0.25", "place": 1, "of": 5, "grade": 7, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "summary", "seed": 1, "way": "nothing", "place": 2, "of": 5, "grade": 6.5, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "summary", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 3, "of": 5, "grade": 5.5, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "summary", "seed": 1, "way": "common rules only", "place": 4, "of": 5, "grade": 5, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "summary", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 4, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "summary", "seed": 1, "way": "common rules only", "place": 1, "of": 5, "grade": 6, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "summary", "seed": 1, "way": "nothing, temperature 0.25", "place": 2, "of": 5, "grade": 5.5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "summary", "seed": 1, "way": "nothing", "place": 3, "of": 5, "grade": 5, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "summary", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 4.5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "summary", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 4, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "summary", "seed": 2, "way": "common rules only", "place": 1, "of": 5, "grade": 6.5, "mistakes": 3}
+{"round": 2, "judge": 1, "text": "summary", "seed": 2, "way": "nothing", "place": 2, "of": 5, "grade": 6, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "summary", "seed": 2, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 4, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "summary", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 3.5, "mistakes": 11}
+{"round": 2, "judge": 1, "text": "summary", "seed": 2, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 1.5, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "summary", "seed": 2, "way": "nothing", "place": 1, "of": 5, "grade": 7, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "summary", "seed": 2, "way": "common rules only", "place": 2, "of": 5, "grade": 6, "mistakes": 2}
+{"round": 2, "judge": 2, "text": "summary", "seed": 2, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 5.5, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "summary", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 5, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "summary", "seed": 2, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 3, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "summary", "seed": 2, "way": "common rules only", "place": 1, "of": 5, "grade": 7, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "summary", "seed": 2, "way": "nothing", "place": 2, "of": 5, "grade": 6.5, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "summary", "seed": 2, "way": "nothing, temperature 0.25", "place": 3, "of": 5, "grade": 4.5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "summary", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 4, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "summary", "seed": 2, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 1.5, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 1, "way": "nothing, temperature 0.25", "place": 1, "of": 5, "grade": 6.5, "mistakes": 5}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 1, "way": "common rules only", "place": 2, "of": 5, "grade": 4, "mistakes": 7}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 1, "way": "nothing", "place": 3, "of": 5, "grade": 3.5, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 4, "of": 5, "grade": 3, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 1, "way": "one sentence for the kind and common rules", "place": 5, "of": 5, "grade": 2, "mistakes": 10}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 1, "way": "nothing, temperature 0.25", "place": 1, "of": 5, "grade": 7, "mistakes": 3}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 1, "way": "nothing", "place": 2, "of": 5, "grade": 5.5, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 1, "way": "common rules only", "place": 3, "of": 5, "grade": 4.5, "mistakes": 5}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 1, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 4, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 2, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 1, "way": "nothing, temperature 0.25", "place": 1, "of": 5, "grade": 6.5, "mistakes": 4}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 1, "way": "nothing", "place": 2, "of": 5, "grade": 5.5, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 1, "way": "common rules only", "place": 3, "of": 5, "grade": 3.5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 1, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 3, "mistakes": 9}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 1, "way": "as in 4.1.0: how programs and files work", "place": 5, "of": 5, "grade": 2, "mistakes": 3}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 2, "way": "common rules only", "place": 1, "of": 5, "grade": 6.5, "mistakes": 3}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 5, "grade": 5, "mistakes": 9}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 2, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 4.5, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 2, "way": "nothing, temperature 0.25", "place": 4, "of": 5, "grade": 4, "mistakes": 6}
+{"round": 2, "judge": 1, "text": "wedding speech", "seed": 2, "way": "nothing", "place": 5, "of": 5, "grade": 3.5, "mistakes": 8}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 2, "way": "common rules only", "place": 1, "of": 5, "grade": 7, "mistakes": 4}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 5, "grade": 6, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 2, "way": "one sentence for the kind and common rules", "place": 3, "of": 5, "grade": 5, "mistakes": 6}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 2, "way": "nothing", "place": 4, "of": 5, "grade": 4.5, "mistakes": 7}
+{"round": 2, "judge": 2, "text": "wedding speech", "seed": 2, "way": "nothing, temperature 0.25", "place": 5, "of": 5, "grade": 4, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 2, "way": "common rules only", "place": 1, "of": 5, "grade": 7, "mistakes": 3}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 2, "way": "as in 4.1.0: how programs and files work", "place": 2, "of": 5, "grade": 6, "mistakes": 7}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 2, "way": "nothing", "place": 3, "of": 5, "grade": 5, "mistakes": 6}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 2, "way": "one sentence for the kind and common rules", "place": 4, "of": 5, "grade": 4.5, "mistakes": 5}
+{"round": 2, "judge": 3, "text": "wedding speech", "seed": 2, "way": "nothing, temperature 0.25", "place": 5, "of": 5, "grade": 3, "mistakes": 5}

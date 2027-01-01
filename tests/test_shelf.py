@@ -158,6 +158,84 @@ class Shelf(unittest.TestCase):
                 self.assertEqual(ask.server.call({}, '/engine/readings')[0], 400)
                 self.assertGreaterEqual(ask('Less. ' + begin + '.', user='two', store=False)[1], 0)  # the file is gone
 
+    def test_beginnings(self):
+        """A short text that many requests begin with stays, too, if one says so. It belongs to no conversation, and the answers after it are the same."""
+        for kind in 'compact', 'large', 'deep', 'hybrid':
+            with self.subTest(kind), tempfile.TemporaryDirectory() as cache:
+                begin, always = self.long(kind, 300) + '\n\n', dict(max_tokens=0, store='always')
+
+                def files(ask):
+                    ask('Hi.', store=False)  # then the file of the request before is finished
+                    return sorted(p.name for p in Path(cache).iterdir())
+                with self.server(kind, cache, '--readings', '0') as ask:
+                    want = [ask(begin + e)[0] for e in ('Why?', 'Go on.')]
+                    ask(begin, **always)
+                    self.assertEqual(files(ask), [])
+                with self.server(kind, cache) as ask:
+                    ask(begin, max_tokens=0)
+                    self.assertEqual(files(ask), [])  # nobody has said so
+                    ask(begin, **always)  # it is in the memory already
+                    one = files(ask)
+                    self.assertEqual([Path(name).suffix for name in one], ['.read'])
+                    ask(begin, **always)
+                    ask('Hi.', **always)  # too short
+                    self.assertEqual(files(ask), one)
+                with self.server(kind, cache) as ask:
+                    whole = ask.server.json(dict(prompt=begin, **always), '/v1/completions')['usage']
+                    least = whole['prompt_tokens'] - 33  # a state is there for every 32nd token, and the last one is computed
+                    self.assertGreaterEqual(whole['prompt_tokens_details']['cached_tokens'], least)
+                    self.assertEqual(files(ask), one)
+                    for text, w in zip(('Why?', 'Go on.'), want):
+                        for who in 'one', 'two':
+                            got, cached = ask(begin + text, user=who, store=False)
+                            self.assertEqual(got, w)
+                            self.assertGreaterEqual(cached, least)
+                    ask.server.json(dict(user='one'), '/engine/readings')
+                    self.assertEqual(files(ask), one)
+                    ask.server.json(dict(all=True), '/engine/readings')
+                    self.assertEqual(files(ask), [])
+
+    def test_a_deleted_chat_leaves_nothing(self):
+        """Chats go on from a beginning that stays. Their records are in files of their own, which go with them, and the beginning is still known."""
+        begin, texts = self.long('long', 1250) + '\n\n', [self.long('long', 9000) + '?', 'Other. ' + self.long('long', 9000) + '?']
+        with tempfile.TemporaryDirectory() as cache, zd.Model(Path(self.folder.name) / 'long.zdram', 1, 0, 1) as m:
+            options = '--memory', str(m.stats()['least'] // 1_000_000 + 40), '--tied'  # as the app starts it: all chats are those of one person
+
+            def size(ask):
+                ask('Hi.', store=False)  # then the file of the request before is finished
+                return sum(p.stat().st_size for p in Path(cache).iterdir())
+            with self.server('long', cache, *options) as ask:
+                ask(begin, max_tokens=0, store='always')
+                alone = size(ask)
+                for i, text in enumerate(texts):
+                    ask(begin + text, user=f'chat {i}')
+                self.assertGreater(size(ask), 5 * alone)
+                for i in range(len(texts)):
+                    ask.server.json(dict(user=f'chat {i}'), '/engine/readings')
+                self.assertEqual(size(ask), alone)
+            with self.server('long', cache, *options) as ask:
+                self.assertGreater(ask(begin + 'Why?', store=False)[1], 1000)
+
+    def test_beginnings_are_few(self):
+        """So many of them stay, those that were used last, and the texts of conversations are none of them."""
+        begin = self.long('compact', 200)
+        with tempfile.TemporaryDirectory() as cache:
+            with self.server('compact', cache) as ask:
+                def files():
+                    ask('Hi.', store=False)
+                    return {p.name for p in Path(cache).iterdir()}
+                ask(self.long('compact') + '?', user='one')
+                talk = files()
+                ask('0. ' + begin, max_tokens=0, store='always')
+                first = files() - talk
+                self.assertEqual((len(talk), len(first)), (1, 1))
+                for i in range(1, 50):
+                    ask(f'{i}. {begin}', max_tokens=0, store='always')
+                now = files()
+                self.assertEqual(len(now), 49)
+                self.assertTrue(talk < now)
+                self.assertFalse(first & now)
+
     def test_damaged(self):
         """A damaged file is not used, and does not stay."""
         begin = self.long('hybrid')

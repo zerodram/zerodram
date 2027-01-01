@@ -15,8 +15,9 @@ public:
     bool letters = false;  // letters of a script that is new in the conversation, too, if the model is not sure of them. Models that
                            // know many languages sometimes draw one of them in the middle of a sentence
 
-    std::vector<std::string> words; // sorted, small letters: words of another language. Models that know many languages sometimes go on in one of
-                                    // them in the middle of a sentence. In plain sentences they come only if the model is nearly certain
+    std::vector<std::string> words; // sorted: words of another language. Models that know many languages sometimes go on in one of them in the middle
+                                    // of a sentence. In plain sentences they come only if the model is nearly certain. With a capital letter at the
+                                    // beginning of a sentence, where a name may stand, only those that are here with it
     std::string past;               // what the answer goes on with, if it does
 
     double steady = 0; // inside of words and numbers another piece than the best one needs so much of its chance. What is rarer there is no other
@@ -45,9 +46,8 @@ public:
         const bool space = next.starts_with(' ');
         const std::string_view near = before.empty() ? past : before;
         if (next.size() < 3 || (!space && !near.empty() && !std::strchr(" \n", near.back()))) return false;
-        std::string word(next.substr(space));
+        const std::string word(next.substr(space));
         const bool capital = word[0] >= 'A' && word[0] <= 'Z';
-        if (capital) word[0] = char(word[0] + 32);
         if (!listed(word)) return false;
         const auto count = [](std::string_view text, std::string_view x) {
             size_t n = 0;
@@ -123,14 +123,45 @@ public:
         });
     }
 
-    // Does this text have a letter of a script that is new? A letter of which only the beginning is there counts if most others with
-    // this beginning do.
+    // Does this text have a letter of a script that is new?
     bool strange(std::string_view text) const {
-        return !each(text, [&](std::string_view s, bool whole) {
-            const uint8_t c = uint8_t(s[0]);
-            const int k = whole ? script(code(s)) : c >= 0xE3 && c < 0xEA ? 11 : c >= 0xEB && c < 0xEE ? 10 : c >= 0xD0 && c < 0xD4 ? 1 : 0;
-            return !(k && !(scripts >> k & 1));
+        return !each(text, [&](std::string_view s, bool whole) { return !stranger(s, whole); });
+    }
+
+    // So much of all chances the first such letter of `next` needs after `before`. Behind another letter of its script it only goes on with a name or a
+    // sentence. At the beginning of a line, behind a bracket, a quotation mark, a colon or a dash something may have its name in its own language. In the
+    // middle of a sentence a model that knows many languages has slipped, also when it is rather sure of the letter.
+    double needs(std::string_view before, std::string_view next) const {
+        constexpr double SOME = .5, NEARLY_ALL = .97;
+        std::string near(before.substr(before.size() - std::min<size_t>(before.size(), 40)));
+        int kind = 0;
+        each(next, [&](std::string_view s, bool whole) {
+            if ((kind = stranger(s, whole))) return false;
+            near += s;
+            return true;
         });
+        bool first = true, space = false; // nothing but spaces so far, and is there one?
+        for (size_t end = near.size(), at; end; end = at) {
+            for (at = end - 1; at && (uint8_t(near[at]) & 0xC0) == 0x80;) at--;
+            const std::string_view s = std::string_view(near).substr(at, end - at);
+            const auto one_of = [&](std::string_view signs) { return signs.find(s) != signs.npos; };
+            if (s == "\n") return SOME;
+            if (one_of(" \t")) {
+                space = true;
+                continue;
+            }
+            if (length(s[0]) != s.size()) return NEARLY_ALL; // only a part of a character
+            if (script(code(s)) == kind) return 0;
+            if (sort(s, false) == DIGIT && !first) { // 1. at the beginning of a line
+                const size_t line = near.find_last_of("\n", at) + 1, from = near.find_first_not_of(" *#", line);
+                if ((line || before.size() <= 40) && near.find_first_not_of("0123456789", from) > at) return SOME;
+            }
+            if (sort(s, false) != NONE) return NEARLY_ALL;
+            const bool elided = s == "'" && at && sort(std::string_view(near).substr(0, at), true) != NONE; // dell'
+            if (first && (one_of(":=|>#-\u2013\u2014") || (!space && !elided && one_of("([{<\"'`*_/~\u2018\u201C\u201E\u00AB\u2039")))) return SOME;
+            first = false;
+        }
+        return before.size() > 40 ? NEARLY_ALL : SOME;
     }
 
     // Can `next` follow after a text that ends with `before`? The last character of both can be incomplete.
@@ -155,6 +186,13 @@ private:
     static size_t length(char first) {
         const uint8_t c = uint8_t(first);
         return c < 0xC0 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+    }
+
+    // The script of this character if it is new, else 0. One of which only the beginning is there counts if most others with this beginning do.
+    int stranger(std::string_view s, bool whole) const {
+        const uint8_t c = uint8_t(s[0]);
+        const int k = whole ? script(code(s)) : c >= 0xE3 && c < 0xEA ? 11 : c >= 0xEB && c < 0xEE ? 10 : c >= 0xD0 && c < 0xD4 ? 1 : 0;
+        return scripts >> k & 1 ? 0 : k;
     }
 
     static uint32_t code(std::string_view s) {

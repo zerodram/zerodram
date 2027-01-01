@@ -64,7 +64,7 @@ class Server(unittest.TestCase):
             s.bind(('127.0.0.1', 0))
             cls.port = s.getsockname()[1]
         options = [cls.model if o == 'itself' else o for o in cls.options]
-        p = subprocess.Popen([PROGRAM, 'serve', cls.model, '--port', str(cls.port), '--threads', '2', *options, *args],
+        p = subprocess.Popen([PROGRAM, 'serve', cls.model, '--port', str(cls.port), '--threads', '2', *options, *args], stdin=subprocess.PIPE if '--tied' in args else None,  # it ends with this pipe
                              stderr=subprocess.PIPE, env=dict(os.environ, **env or {}))
         for _ in range(400):
             try:
@@ -737,6 +737,28 @@ class Exchange(unittest.TestCase):
         for k in (dict(temperature=0), dict(temperature=.5, seed=1)):  # it is sure
             self.assertEqual(answer(count=9, foreign=False, **k), 'xyabc' + ''.join(han[:4]))
 
+    @unittest.skipUnless(shutil.which(os.environ.get('CXX', 'c++')), 'a compiler is missing')
+    def test_where_letters_belong(self):
+        """How sure it has to be: half is enough at the beginning of a line, behind a bracket, a colon or a dash, but not in the middle of a sentence. What has
+        begun may go on."""
+        half = ('il sushi', ' (寿'), ('il sushi (', '寿'), ('in russo: ', 'Лев'), ("dice '", '即'), ('', '即'), ('Uno\n', '即'), ('- ', '寿'), ('**', '寿'), ('casa – ', '家'), ('| ', '寿司'), \
+            ('a = "', '你'), ('x\n1. ', '寿'), ('x\n  12) ', '寿'), ('1. **', '寿')
+        nearly = ('Cuoci la pasta e', ' 即'), ('Cuoci la pasta e ', '即'), ("dell'", '即'), ('**pasta** ', '即'), ('è pronta. ', '即'), ('ci sono 5 ', '斤'), ('perché', '即'), ('nel 12. ', '即'), ('x\n12 ', '即'), \
+            ('Questo testo ha più di quaranta caratteri, davvero', ' 即'), ('la « ', '即')
+        begun = ('il sushi (寿', '司'), ('(寿司), ', '天'), ('in russo: Лев', ' Николай')
+        (self.dir / 'letters.cpp').write_text('''#include "plain.hpp"
+            #include <iostream>
+            int main() {
+                zd::Plain p;
+                p.allow("ciao");
+                for (std::string before, next; std::getline(std::cin, before, '|') && std::getline(std::cin, next, '|');) std::cout << p.needs(before, next) << ' ' << p.strange(next) << '\\n';
+            }''')
+        subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++20', '-I', Path(__file__).resolve().parents[1] / 'src', self.dir / 'letters.cpp', '-o', self.dir / 'letters'], check=True)
+        for cases, wanted in (half, '0.5 1'), (nearly, '0.97 1'), (begun, '0 1'):
+            text = ''.join(x.replace('|', '=') + '|' for case in cases for x in case)
+            out = subprocess.run([self.dir / 'letters'], input=text.encode(), capture_output=True, check=True).stdout.decode().splitlines()
+            self.assertEqual(list(zip(cases, out)), [(case, wanted) for case in cases])
+
     def test_steady(self):
         """Inside of words and numbers only what the model is sure of. Between them it is as free as before."""
         words, talk = [' ' + a + b for a in 'bdfgl' for b in 'aeiou'], [dict(role='user', content='hi')]
@@ -779,8 +801,20 @@ class Exchange(unittest.TestCase):
             self.assertGreater(some(past), 1, past)
         for k in dict(temperature=0), dict(temperature=.5, seed=1):  # it is certain
             self.assertEqual(answer(count=6, **k), 'xyabc ' + words[0])
-        for bad in 'the', [1], [''], ['x' * 65], ['x'] * 1001:
+        for bad in 'the', [1], [''], ['x' * 65], ['x'] * 5001:
             self.assertEqual(Server.call(dict(messages=talk, avoid=bad))[0], 400)
+        # A sentence may begin with a name: with a capital letter only those are held back that are in the list like this.
+        names = [w.capitalize() for w in words]
+        synthetic.harmonic(self.dir / 'n.zdram', np.random.default_rng(1), more=[*'abc', *(' ' + w for w in names)])
+        self.change(model='n.zdram')
+
+        def named(past, avoid, first=True):
+            out = [answer(past, temperature=2, top_k=1000, top_p=1, seed=seed, avoid=avoid).split('c')[0] for seed in range(40)]
+            return sum(any((x.find(' ' + w) == 0) if first else ' ' + w in x for w in names) for x in out)
+        for past in 'He said this.', 'x!', '1.':
+            self.assertGreater(named(past, words, False), 1, past)
+            self.assertEqual(named(past, names), 0, past)
+        self.assertGreater(sum(named(past, names, False) for past in ('He said', 'x y and', 'one of')), 2)  # and in the middle of a sentence it is one
 
     def test_experts(self):
         about = self.change(model='c.zdram')['model']

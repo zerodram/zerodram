@@ -3,6 +3,44 @@
 Weight files of an older version have to be made again: every version up to 1.0 changed the format. The engine refuses files of another
 format with a message.
 
+## 4.1.1
+
+* **Games that work.** Ask for Tetris, for chess against the computer or for a game in which a hen crosses the road, and you get one that can be played at once. The app now brings what all games have in common, the field, the clock, keys,
+  swipes, points, pause and the end, and the model writes only the rules, beginning with one of 34 games that we have tried. Then **the app plays the new game itself before you have it**: an error, an empty field or a game that is over at
+  once goes back to the model, up to twice. Of 23 games that Qwen4 35B wrote for our tests 21 passed this at once and the other two after one correction, with 4.1.0 it was 2 of 4; gpt-oss 20B passed with 8 of 8.
+  The name of the game is enough, with or without the word "game".
+* **Programs and tools that are tried as well.** The same for programs in Python and for small tools such as a timer or a converter: the model begins with one of 25 programs and 18 tools that work, and the app runs the new one by itself,
+  also with wrong answers typed in. What is still wrong stands below the answer, with a button for another attempt. Programs are written with little chance, because a single wrong sign is enough to stop one.
+* **Files again, and good ones.** "Create a pdf ..." with a slip in it, or with words such as *Python* or *code*, was taken for something else and gave only text. Now it gives the file, called after its subject, and so do "I need a powerpoint about dogs" and "the
+  costs of the house in excel", while a question about Excel or Word gets its answer and no file. For letters, CVs, invoices,
+  contracts, flyers, budgets, slides and 50 more kinds the model begins with a good example, and its formulas name the right cells. Tables with every day of a month or with hundreds of numbers come from a program, which calculates them.
+  In an Excel file the result of a formula looks like what it is made of, euros with cents and days as dates, a CSV file has the results, and in a PDF a heading no longer stands alone at the end of a page.
+* **Gaps to fill in.** What only you know, such as names, dates and prices, is not invented any more: it stays a gap. Type it into the document right in the chat, and the PDF or the Word file has it. Below slides a list says what
+  should be looked up before the talk.
+* **Python in the chat.** *Run* also knows the blocks above it, programs that ask one question after the other work to the end, "run the program" runs it, and a program that keeps a file, such as an address book, finds it again when it is
+  started once more. A game that moves needs a window, so the model writes it for your computer and says how to start it. With an error the model gets the name that Python thinks was meant.
+* **An answer begins at once.** The model reads your words while you type them, and now it also reads what the app tells it to do with them: how to write a letter, a game or a table. What many questions have in common is kept on the disk, up to
+  2 GB, so it is there the next day, too. On a MacBook Air with 8 GB for the model, typing six letters per second, the first word of a new chat came 0.2 to 0.3 seconds after Enter instead of 1.5 to 2.6; with a text that is pasted
+  and sent at once, 0.5 to 1.2 seconds instead of 1.6 to 2.5 ([results](docs/results.md#from-enter-to-the-first-word)).
+* **A finished text is read once more.** A compressed model now and then makes up a word. When an answer in Italian is ready, the app asks the spelling dictionary of your system which words it does not know,
+  asks the model what they were meant to be, and changes only those for which it gets a word that exists. In a test it mended 35 of 52 wrong words and spoiled 3 of 38 right ones. It also puts small words right, "un studio" becomes "uno
+  studio" and "nel VIII secolo" "nell'VIII secolo"; in 1.5 million words of good Italian these rules were never wrong. *Words corrected* below the answer shows what has changed. Names, quotations, programs, dialects and what you have written yourself stay as they are. On Linux it
+  needs `hunspell`. Other programs can ask the dictionary with [`POST /read/words`](docs/server.md).
+* **Fewer English words in other languages.** The list of words that come only if the model is nearly certain of them has grown from a few hundred to 3,200 for Italian and 2,500 for German, French, Spanish and Portuguese.
+* **Letters, essays, speeches and other texts** are recognised as such, 17 kinds, and the model gets such a request as it is, without what stood beside it until now about programs and files. We compared eight ways of telling it how to write, on 128 texts: the less it is told,
+  the better it writes ([results](docs/results.md#with-and-without-advice)). Only a speech is told to leave gaps.
+* **Word, Excel and PowerPoint files that open everywhere.** Their main parts had carried a wrong name for their type since 4.0.0: the preview of macOS did not open an Excel file at all, and an office program may call such a file damaged. They have the names of
+  the standard now. A formula with a slip, which makes a whole workbook unreadable, stays a text, and 31 more Italian functions have their English name in the file. What does not fit on a slide goes on on the next one.
+* **PDF files** have page numbers and their own title, a row of a table is no longer cut in two between pages, and the columns are as wide as what stands in them, so a date or a tax code stays in one piece. Lines to sign keep their length, and small
+  numbers as in CO₂ stand close. Several photos become one PDF.
+* **Square controls.** The sliders and switches, and the choices of power, colour, appearance and models are square, like the rest of the page.
+* **No foreign letters in the middle of a sentence.** Qwen sometimes slipped a Chinese word into an Italian answer. Letters of another script now come only if you, or a file, have used them.
+* **Repaired after we had used it like a stranger for a day**, 56 things in all. The most important ones: an answer is saved every three seconds while it is written, so closing the window loses nothing; *Copy* gives formatted text to Word and
+  Mail; a link in your message, or "search the internet", counts although the globe is off; a program without an end no longer stops the app; when you ask for a change in a page or a program, the first version stays until a whole new one is
+  there; a second message about a file gives a new file, and another task after a game or a program is not taken for a change of it; "summarise chapter 3" reads all of it; the search finds words without their accents and in every script; a chat is not deleted without a question; a question that you ask while the model
+  is still being opened waits for it; the fields for a new name of a chat and for the place of a file of weights take letters, every key was lost there until now; what a
+  deleted chat had left on the disk goes with it in every case.
+
 ## 4.1.0
 
 * **The engine knows two more kinds of models**: Muse Glimmer 1.5 (30 billion weights, all of them needed for every token, a window of 2,048 tokens in three of four layers) and MiniCPM5 (15 billion weights, 2.5 billion for a token). Both can have the network

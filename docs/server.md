@@ -123,9 +123,14 @@ for the words of the question. If the file has none of them, the model proposes 
 answer in an English document. The line below the question says how many passages and which pages these are; click on it to read them. This is a search, not
 a reading: a question about everything that is *not* in a file needs the whole text. *Read all of it* gives it to the model, if the conversation has room for it.
 
-**It reads the question, too, while you write it**, one word after the other, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the
-internet. If you pause at its end, the model reads the last word and all that stands before an answer, and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model
-has read since then is put aside.
+**It reads the question, too, while you write it.** First comes what the model is told for such a question: what makes a good letter, the example of an invoice, the kit for a game. The first words already say which of them
+it is, "write a letter ..." or "make a game ...", so the model has read that long before the question is complete, and it reads something else as soon as the words say something else. Then it reads the question, one word after the
+other, as soon as nothing can come before it any more: no file that is still being read, no passage, no result of a search in the internet. If you pause at its end, the model reads the last word and all that stands before an answer,
+and then only the answer is missing. Whoever goes on writing or changes a word loses nothing. What the model has read since then is put aside.
+
+What many questions begin with is read only once: what the page tells every model about writing, the kit for games, what makes a good letter. The state of the model after it stays on the disk, about 40 MB for Qwen4, at most 48 of
+them, and the next question of this kind finds it there, also tomorrow. Your question is not in it. Instructions of your own are, if you have written some in [your profile](#your-profile), but only on a server that is yours alone, as the
+app starts it. A temporary chat leaves none. The switch for [readings](#read-once) turns this off as well, and *delete all* deletes it.
 
 **What concerns the whole text is done bit by bit**: a summary with 8,000 tokens of the text at a time, a translation with 2,500. The first part begins at once,
 and the others follow by themselves. A short summary ("in five points") or a quiz cannot be divided like that. If more than 10,000 tokens are left, the model gets what it has read
@@ -199,7 +204,13 @@ can reach the server (`--host`), it opens none.
 * **Sites.** "Make a site for my bakery" gives a whole page, and you watch it grow while the model writes. It looks as in a browser window on a computer, only smaller; buttons show it whole on a tablet (820 × 1180) or a telephone (390 × 844), in a frame like theirs, with its size and how much it is reduced below. On a telephone the page fills the width. Further buttons show it large, as
   code, or save it. Say what you want to be different, and the whole page is written anew. The model gets an instruction of its own for this, in place of the one for programs and of a search on the internet, unless you ask for one.
   It writes the contents. The style comes with ZeroDRAM: eight sets of colours, four kinds of letters, a layout for computers and telephones, and small drawings that fit what a picture is said to show. Models of this size are
-  not good at that. The file that you save or copy has all of it inside and needs nothing else. Games and tools get a style by the model.
+  not good at that. The file that you save or copy has all of it inside and needs nothing else.
+* **Games and tools.** "Create Tetris", "a game in which a hen crosses the road", "a timer for the kitchen". A model of this size knows the rules of a game, but a whole page from nothing has a few small mistakes, and one of them is
+  enough for an empty field. So ZeroDRAM brings what all games have in common: the field, the clock, keys, swipes and buttons for a finger, points and record, start, pause and the end. The model writes only the rules, and it begins
+  with a game of the same kind that works, one of 34 from Snake to chess. For tools there are 18, from a calculator to a calendar, and one style for all.
+  **The app tries every game and every tool before you have it.** In a closed frame that nobody sees it starts the page, presses keys and clicks. An error, a field that stays empty or a game that is over at once goes back to the
+  model, up to twice, with the line where it happened. What is still wrong then stands below the answer, with a button for another attempt. For games, tools and programs the temperature is at most 0.2: one wrong sign in two thousand,
+  and nothing starts.
 * **Preview.** Such a page, other HTML and pictures in SVG run in a frame without a network, without the conversations and without access to the rest of the page. If a page wants pictures or fonts from the internet, drawings
   in its colours and fonts of your computer stand in for them. A line below names where they would come from, and loads them if you click on it. [Files](#documents) have a preview, too.
 * **ZeroDRAM Code.** Below *New chat* in the list is a place only for programming. Its chats are marked *Only for code*, the model is told
@@ -212,6 +223,10 @@ can reach the server (`--host`), it opens none.
 * **Branches.** Another answer or an edited question starts a new branch, and the old one stays. The engine keeps what both have in common.
 * **Reading ahead.** As soon as a file is there, or somebody begins to write, the model reads the file and the chat. So the answer to a document
   of 4,116 tokens began after 0.3 seconds instead of 13.6 (Qwen3-30B-A3B, MacBook Air M4), because writing the question took longer than reading.
+* **A finished text is read once more.** Small and compressed models invent a word now and then, or take an English one, above all in other languages than English. When an answer in Italian is
+  ready, the page asks the dictionary of your system which words it does not know (`POST /read/words`), and the model which word each of them should have been. It changes a word only if the dictionary has the new one. It also puts articles and
+  prepositions right that the next word does not allow ("un studio", "del uomo"). *Words corrected* below the answer names each pair. Programs, formulas, addresses, names, quotations, poems and words that you have used stay, and so does a
+  text of which the dictionary knows too little, such as one in a dialect. A question that waits comes first. The words do not leave your computer. Other languages will follow once it is measured what it changes there. [What it finds](results.md#words-that-do-not-exist).
 * An answer can be as long as the conversation has room. In your profile, under *Answers*, you can set a longest length. An answer that has reached it, or that was stopped, can go on.
 * **Messages wait in line.** What is sent while an answer is being written waits below it and goes to the model afterwards.
 * Thoughts of models that always think, such as gpt-oss, are folded above the answer, and they are brief. *Answer now* ends them, and the model writes with what it has thought so far. Since 4.0.7 nobody turns thoughts on for
@@ -225,7 +240,7 @@ can reach the server (`--host`), it opens none.
 
 Your name below the chats opens it. Every change counts at once.
 
-* **Profile and instructions.** Your picture: a click on the round face chooses one, or drop one on it; it is cut to a square of 192 pixels and stays on this computer. How the model shall call you, what you do, what else it shall know. How you want the answers: short or in depth, in simple words, step by step, without lists, formal or friendly, frank. And instructions in your own
+* **Profile and instructions.** Your picture: a click on the face chooses one, or drop one on it; it is cut to a square of 192 pixels and stays on this computer. How the model shall call you, what you do, what else it shall know. How you want the answers: short or in depth, in simple words, step by step, without lists, formal or friendly, frank. And instructions in your own
   words. The model gets all of it at the beginning of every chat, from the next question on, in those that are there already, too. *What the model gets* shows it word for word. A switch turns the profile off without deleting it.
 * **Appearance.** Light or dark, six colours, the size of the letters, with or without serifs, and the width of the text.
 * **Answers.** Several at once, a longest length, and for experts temperature, top p, top k and the seed.
@@ -287,6 +302,10 @@ and formulas that can be edited there. Excel gets a sheet for every table, with 
 `=SUM(B2:B9)`, and with the results of the usual ones for programs that do not calculate. PowerPoint gets a title, and a slide with points or a table for every heading. A PDF is printed by the browser: the app for
 the Mac asks only where to put it, elsewhere choose "Save as PDF" in the window that opens.
 
+For what people often need the model begins with a good one of its kind, of 29 documents (a letter, a CV, an invoice, a contract, minutes, a recipe ...), 20 tables with formulas that are right (expenses, a budget, marks, a loan
+...) and 6 presentations. It takes over how they are built and writes your contents. What only you can know, such as a name or a price, stays a gap, in place of an invented one: click on it in the
+document and type, *Enter* goes to the next one, and the file, a copy and the model get what you have typed. Below slides a list says what somebody should look up before the talk.
+
 The arrow below an answer saves any answer in one of these formats, whether somebody asked for a file or not. The arrow above a block of
 code saves the code.
 
@@ -304,11 +323,14 @@ without numpy or pandas. It has the same functions for tables, charts and files,
 the attached text and CSV files with `open()`. Its five files, 13.5 MB, come the first time that a program needs them, from
 [jsDelivr](https://cdn.jsdelivr.net/npm/pyodide@314.0.8/), where its makers put them. The server takes them only with the sizes and
 checksums that it knows, keeps them in a folder `.python-314.0.8` beside the models, and needs no network for them afterwards. A program in
-Python begins about a second later than one in JavaScript. Code blocks in Python in an answer get the button *Run* as well.
+Python begins about a second later than one in JavaScript.
 
-**Programs for you.** When you ask for a program of your own, a calculator, a game or a tool, the model writes it in an ordinary block of code, for you to run. Then it tries its functions once with a few examples, in a
-program of its own that knows what the blocks of the answer define, and it finishes the answer after it has seen the result. A program in that closed place cannot wait for somebody to type: one that calls
-`input()` does not run there, it becomes an ordinary block for you, and the model is told so. If the same error or the same program comes back, no more programs run for that question: the model finishes with
+**Programs for you.** When you ask for a program of your own, the model writes it whole, in Python if you name no other language, in an ordinary block of code with the button *Run*. When it asks with `input()`, a field below it takes your
+answer. *Run* also knows what the blocks above it define, so a second block may use a function of the first one. "Run the program" in the chat runs it, too. The model begins with a program of the same kind that works, one of 25 from
+a calculator to an address book. **The app runs every new program before you have it**, without answers and with several kinds of them, right and wrong ones. If it stops with an error of its own, the message and its line go back to the
+model, up to twice, and what did not work is folded away above the program that does. Files that the program writes are there again when it is started once more, until you click on *Begin anew* or reload the page. What needs windows or packages (`tkinter`, `numpy`) cannot run here: the answer says how to start it on your computer.
+
+For other languages the model tries its functions once with a few examples, in a program of its own that knows what the blocks of the answer define, and it finishes the answer after it has seen the result. If the same error or the same program comes back, no more programs run for that question: the model finishes with
 what it knows. Who asks for a project "as a zip" gets the archive from a program, and the model is reminded of it until it is there.
 
 **Files from programs.** `saveFile(name, content)` gives you a file: rows or `{sheet: rows}` for `.xlsx` and `.csv`, Markdown for `.docx`, `.pptx` and `.pdf`, `{path: text}` for the `.zip` of a project, and text or bytes
@@ -369,13 +391,13 @@ To remove ZeroDRAM, delete these. A Mac keeps some small files for every app bes
 | `reread` | `false`: a chat that goes on with another `reasoning_effort` is not read again. The first tokens tell some models whether they shall think, so without this field all of the chat is new to them. With it they keep the first tokens that the chat was read with, if at least 4,000 tokens more are known then. The chat page sends it |
 | `min_p` | 0 to 1, usually 0: a token needs at least this share of the best one's chance, both without the temperature. The chat uses .1, which no sentence misses, and which keeps out most words that begin wrongly |
 | `steady` | 0 to 1, usually 0: inside of a word or a number that has begun, a piece needs at least this share of the best one's chance. Between the words nothing changes. In 16 Italian texts of Qwen4 35B, .5 changed a choice inside a word five times: once it made *clacson* of *clissoni*, once *deflusione* of *deflusso*. So the chat does not use it |
-| `avoid` | up to 1000 words in small letters, for example English ones when somebody writes Italian: they come only where the model is nearly certain of them (.8 of all chances), and freely in programs, names, quotations and titles |
+| `avoid` | up to 5000 words, for example English ones when somebody writes Italian: they come only where the model is nearly certain of them (.8 of all chances), and freely in programs, names, quotations and titles. A sentence may begin with a name: with a capital letter there only those are held back that are in the list like this, such as `However` |
 | `foreign` | `false`: letters of a script that the messages do not have, for example a Chinese word in an English sentence, come only where the model is sure of them: if such letters have more than half of all chances together |
 | `content` of a message | a text, or a list of `{"type": "text", "text": "…"}` and `{"type": "image_url", "image_url": {"url": "data:image/png;base64,…"}}`, for a model that sees. With `"detail": "low"` in `image_url` the picture has at most 256 tokens. Instead of the data the address can be a name from `POST /see`. Addresses in the internet are refused |
 | `stream_options.include_progress` | while a prompt is read: pieces with `"progress": {"done": 512, "total": 2048}` in tokens |
 | `stream_options.include_usage` | the last piece has `usage`, and `zerodram` with the time to the first token and in total, passes, experts used and read, and bytes read. `round: true`: the answer kept repeating itself and was ended for that, with `finish_reason` `length` |
 | `user` | only requests with the same value use each other's cache |
-| `store` | `false`: what is read for this request does not stay on the disk |
+| `store` | `false`: what is read for this request does not stay on the disk. `"always"`, only together with `max_tokens: 0`: these messages are what many conversations begin with, and nothing in them is about somebody. So the state after them stays on the disk however short they are, from 96 tokens on, and is there for every `user`. At most 48 of them are kept, and those that nobody has needed for longest go first |
 | `mode` | `code` for a conversation about code, `chat` for the others: the engine remembers the experts of each apart and keeps those of the last one in memory, see `POST /engine/mode`. Without it nothing changes |
 
 And there is the engine itself:
@@ -383,7 +405,7 @@ And there is the engine itself:
 | address | meaning |
 | --- | --- |
 | `GET /health` | memory, sessions and work of the engine. In `memory`, `process` is what the process takes now, `besides` how much of the weight file it holds on top of the limit while nobody else needs that memory ([how](large.md)), and `returned` what the engine has given back of its buffer because other programs needed it |
-| `GET /engine` | the same, with the model and the settings. `context`: the longest conversation in tokens, `longest`: the longest that the model and the memory allow |
+| `GET /engine` | the same, with the model and the settings. `context`: the longest conversation in tokens, `longest`: the longest that the model and the memory allow, `alone`: it was started with `--tied`, so it belongs to one program |
 | `POST /engine` | changes any of `model` (a file of the folder), `memory` in bytes (0: automatic), `prefer`, `skip`, `threads`, `context`, `power` (`full`, `auto`, `cool`). The answer is that of `GET /engine` |
 | `GET /engine/models` | the weight files in the folder |
 | `GET /library` | the models that can be downloaded, the folder, its free space, and how far the downloads are. `copy`: this is a lighter copy with so many bytes, and `kinds` is what it is for |
@@ -395,8 +417,9 @@ And there is the engine itself:
 | `POST /web` | opens a public page: `{"link": "https://…", "language": "it", "seconds": 8}`. The answer is what the site has sent, unchanged, with its status, type and final address in `X-Status`, `X-Type` and `X-Link` |
 | `GET /update` | is there a newer version of the program, as far as is known? `version`, `newest`, `newer`, `state` (empty, `loading`, `ready` or `placed`), `done` of `bytes`, `error`, and `obstacle` if it cannot be exchanged from here. This asks nobody |
 | `POST /update` | `{"do": "look"}` asks GitHub for the newest version, `load` downloads, checks and tries it, `stop` ends that, and `place` puts it in the place of this one. Then the program starts again by itself, unless another one has started it (`again`). [More](terminal.md#newer-versions) |
+| `POST /read/words` | `{"language": "it", "words": ["quaratadue", "mare"]}`: those that the spelling checker of the system does not know, each with up to five others that look like it: `{"unknown": [["quaratadue", "quarantadue"]]}`. macOS and Windows have dictionaries of the languages that they are set up for. Linux needs the program hunspell and a dictionary (packages `hunspell`, `hunspell-it`, …). Without one the answer is an error 400 |
 | `POST /read/first` | `{"read": "…", "pages": [12, 13]}`: these pages are needed before the others |
-| `POST /engine/hasten` | `{"id": "chatcmpl-…"}`: the answer with this id, which is being written, ends its thoughts with the next line or sentence, and its text begins |
+| `POST /engine/hasten` | `{"id": "chatcmpl-…"}`: the answer with this id, which is being written, ends its thoughts with the next line or sentence, and its text begins. If its prompt is still being read, that goes on with all the speed that there is, because somebody is waiting for it |
 | `POST /engine/readings` | deletes the readings of a chat and what was recognised in its files, `{"user": "…"}`, or all, `{"all": true}` |
 | `POST /engine/tokens` | how many tokens texts have: `{"texts": ["…", "…"]}` gives `{"tokens": [12, 7]}`. With `messages`, as for a chat, also `prompt_tokens`, the whole conversation as the model gets it, and with `"known": true` how many of these it has read already |
 | `GET /engine/experts` | one byte for each expert, layer by layer. The highest bit: in memory. The others: how many passes used it, modulo 128 |

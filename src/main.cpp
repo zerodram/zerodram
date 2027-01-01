@@ -817,7 +817,7 @@ int server(Arguments& a) {
     if (is_folder(path) || path == Library::usual_folder()) {
         folder = path;
         const auto all = weight_files(path);
-        path = all.size() == 1 && !clicked ? path + "/" + all[0].file : ""; // after a double click the page comes first, and opens it
+        path = all.size() == 1 && !clicked && !a.tied ? path + "/" + all[0].file : ""; // in the app, and after a double click, the page comes first and opens it
     } else {
         const size_t slash = path.rfind('/');
         folder = slash == path.npos ? "." : slash ? path.substr(0, slash) : "/";

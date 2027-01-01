@@ -201,7 +201,9 @@ Flare::Flare(const char* path, const zd_model& m, Pool& pool) : matrix(usable())
     std::memcpy(&h, head.data(), sizeof h);
     const bool second = !std::memcmp(h.magic, "ZDFLARE2", 8);
     need(second || !std::memcmp(h.magic, "ZDFLARE1", 8), "this file does not guess words");
-    more = {.head = 64, .eps = 1e-5f};
+    more = {};
+    more.head = 64;
+    more.eps = 1e-5f;
     if (second) std::memcpy(&more, head.data() + sizeof h, sizeof more);
     std::memset(head.data() + offsetof(FlareFile, digest), 0, sizeof h.digest);
     uint8_t digest[32];

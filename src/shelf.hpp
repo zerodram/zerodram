@@ -15,6 +15,8 @@ namespace zd {
 class Shelf {
 public:
     static constexpr int LEAST = 2048; // shorter texts are read again
+    static constexpr int BRIEF = 96;   // but not those that many requests begin with, such as instructions. They belong to nobody
+    static constexpr int MANY = 48;    // so many of these stay, the last ones that were used
 
     // bytes: for all files in the folder, those of other models too.
     Shelf(zd_model&, std::string folder, int64_t bytes);
@@ -22,16 +24,17 @@ public:
     struct Found {
         int tokens = 0; // so many of the first ones need not be read
         size_t text = 0;
+        int least = LEAST; // it is worth it if so many more than those in memory need not be read
     };
 
-    // who: only texts from there, or null.
+    // who: only texts from there and those that belong to nobody, or null.
     Found find(const std::vector<int64_t>& token, const std::string* who);
     // A new conversation continues from there. Otherwise it cannot be used: the file is gone or damaged, or there is no memory.
     enum Result { DONE, GONE, NO_MEMORY };
     Result fetch(zd_session&, const Found&);
     // Keeps what a conversation knows after its first `count` tokens, or a few less. before: so many were kept the last time. who: the
-    // name of the conversation. False: these are not enough more for so much writing.
-    bool keep(zd_session&, const std::vector<int64_t>& token, int count, int before, const std::string& who);
+    // name of the conversation, null: it belongs to none, and may be short. False: these are not enough more for so much writing.
+    bool keep(zd_session&, const std::vector<int64_t>& token, int count, int before, const std::string* who);
 
     // For all models: removes the texts that came from there, or all of them, and tells how many bytes there are.
     static void forget(const std::string& folder, const std::string* who);

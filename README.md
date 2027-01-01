@@ -86,7 +86,9 @@ git clone https://github.com/zerodram/zerodram && cd zerodram && ./build.sh && p
 
 * **Ask about your files.** Drop PDFs, scans, photos, ZIP files or whole folders on the page. The model reads while you write the question. A PDF with 2,000 pages is ready after 5 seconds, and what the model has understood of a file stays on the disk, so it reads it only once.
 * **Get exact numbers.** "What is the total of these 300 invoices?" The model writes a small program that goes through all of them, runs it in a closed frame, and answers with what it prints. In our test the total was right to the cent.
-* **Get documents.** A Word file, an Excel table, a presentation, a PDF, a chart. Every answer can also be saved as one. For a book or twenty pages the model first makes a plan, and then several chapters grow at the same time.
+* **Get documents.** A Word file, an Excel table, a presentation, a PDF, a chart. Every answer can also be saved as one. What only you know, such as a date or a price, stays a gap that you fill in right there. For a book or twenty pages the model first makes a plan, and then several chapters grow at the same time.
+* **Have it write in your language.** Letters, e-mails, essays, speeches, stories. The answer begins right after Enter, because the model reads while you type. When a text in Italian is ready, the dictionary of your system finds words that do not exist, and the model says what was meant.
+* **Play what you ask for.** "Create Tetris", "a game in which a hen crosses the road", "a timer for the kitchen", "a quiz in Python". It runs right in the chat, and the app tries it before you have it: what does not work goes back to the model.
 * **Program in ZeroDRAM Code.** A place only for code, below *New chat*. The engine keeps the experts in memory that code uses, and the answers stay the same. The model tries its programs before it hands them over.
 * **Show it pictures.** Qwen4 sees photos, charts, drawings, handwriting and the figures in a PDF.
 * **Let it look something up.** Only if you switch on the globe below the text, and the answer names its sources.

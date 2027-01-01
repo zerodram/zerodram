@@ -324,7 +324,7 @@ void Scheduler::admit() {
         Seat* s = nullptr;
         // A file has more of a long text.
         zd_session* copy = nullptr;
-        if (Shelf::Found f; shelf && (f = shelf->find(a->tokens, limits.alone ? nullptr : &a->name)).tokens >= int(same) + Shelf::LEAST) {
+        if (Shelf::Found f; shelf && (f = shelf->find(a->tokens, limits.alone ? nullptr : &a->name)).tokens >= int(same) + f.least) {
             const auto fetch = [&] {
                 copy = zd_session_open(m, limits.context);
                 const auto r = copy ? shelf->fetch(*copy, f) : Shelf::GONE;
@@ -343,6 +343,7 @@ void Scheduler::admit() {
                 best = nullptr;
             }
         }
+        if (a->tokens.size() - same <= size_t(LONG)) Power::hurry(5); // a few words: somebody is writing, and will wait for the answer soon
         const size_t saved = copy ? same : best ? std::min(best->saved, same) : 0;
         const bool owes = best && best->owes;
         // Go on in the same session if little of it would be lost. Otherwise copy the common beginning: both share its
@@ -365,9 +366,15 @@ void Scheduler::admit() {
             s->aid = aid;
             s->aided = aided;
             s->session = copy ? copy : zd_session_open(m, limits.context);
+            s->whose.clear();
         }
         const bool ok = s->session && !zd_truncate(s->session, int(same));
         if (ok) s->session->mark = int(a->tokens.size());
+        // Its records go into a file that is deleted with this conversation and with no other.
+        if (const std::string whose = a->o.always ? "\n\n" : a->name + "\n"; s->whose != whose) {
+            if (ok && s->session->past) s->session->past->apart();
+            s->whose = whose;
+        }
         s->owner = a->owner;
         s->saved = saved;
         s->owes = owes;
@@ -842,7 +849,7 @@ void Scheduler::pass() {
         }
     if (writers.empty() && readers.empty()) return;
     const double began = now();
-    Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && s->answer->o.limit; }));
+    Power::ahead(std::none_of(seat.begin(), seat.end(), [](auto& s) { return s->answer && (s->answer->o.limit || s->answer->haste); }));
     const size_t D = size_t(m->h.dim);
     std::vector<int64_t> feed;
     std::vector<Share> piece;
@@ -1130,9 +1137,13 @@ int64_t Scheduler::next(const Seat& s, const float* x, const uint32_t* id, const
                 else
                     slip[size_t(i)] = words && plain.slips(said, text);
             }
-            if (some <= .5 * all) odd |= strange; // else it is sure of them: more than half of all chances
-            for (int i = 0; i < std::min(count, k); i++)
+            for (int i = 0; i < std::min(count, k); i++) {
                 if (slip[size_t(i)] && chance(i) < .8 * all) odd[size_t(i)] = true; // a word of another language needs nearly all of them
+                if (!strange[size_t(i)]) continue;
+                text.clear();
+                m->text.decode(v[i], text);
+                if (some < plain.needs(a.text.empty() ? plain.past : a.text, text) * all) odd[size_t(i)] = true; // else it is sure of them
+            }
         }
         for (int i = n = 0; i < count && n < k; i++) {
             if (odd[size_t(i)]) continue;
@@ -1191,7 +1202,6 @@ void Scheduler::add(Seat& s, int64_t t) {
         return;
     }
     if (!end) {
-        if (a.o.plain.letters && a.text.size() > before) a.o.plain.allow(std::string_view(a.text).substr(before - std::min<size_t>(before, 3))); // it was sure of them
         s.push(t);
         size_t longest = 0, cut = std::string::npos;
         for (auto& x : a.o.stop) longest = std::max(longest, x.size());
@@ -1309,9 +1319,13 @@ void Scheduler::finish(Seat& s, Answer::State state, const char* error) {
     // A long text goes to a file when it has been read, bit by bit perhaps.
     const int read = std::min(int(s.fed), a->numbers.prompt);
     if (!shelf || state == Answer::FAILED) return;
+    if (a->o.always) { // The last token of what is only read is not computed
+        if (read + 1 >= a->numbers.prompt && read <= 4 * Shelf::LEAST) shelf->keep(*s.session, s.tokens, read, 0, nullptr);
+        return;
+    }
     s.owes |= read - a->numbers.reused >= Shelf::LEAST;
     if (!a->o.keep || !s.owes || int(s.fed) < a->numbers.prompt || read - int(s.saved) < Shelf::LEAST) return;
-    if (!shelf->keep(*s.session, s.tokens, read, int(s.saved), a->name)) return;
+    if (!shelf->keep(*s.session, s.tokens, read, int(s.saved), &a->name)) return;
     s.saved = size_t(read);
     s.owes = false;
 }
