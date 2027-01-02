@@ -685,13 +685,13 @@ class Exchange(unittest.TestCase):
             c.request('POST', '/v1/chat/completions', json.dumps(dict(messages=[dict(role='user', content=text)], user=text) | more), {'Content-Type': 'application/json'})
             return c
 
-        def until(**want):
-            for _ in range(300):
+        def until(**want):  # a pass may take seconds where every step is checked
+            end = time.monotonic() + 60
+            while True:
                 now = Server.get('/health')['sessions']
-                if all(now[k] == v for k, v in want.items()):
-                    break
+                if all(now[k] == v for k, v in want.items()) or time.monotonic() > end:
+                    return now
                 time.sleep(.01)
-            return now
         long = ask('Once more: ' * 700, max_tokens=0, calm=True, continue_final_message=True)
         self.addCleanup(long.close)
         self.assertEqual(until(active=1)['active'], 1)
