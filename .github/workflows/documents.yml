@@ -1,0 +1,44 @@
+name: documents
+# Documents about a subject, written by the real model in several ways: do they repeat themselves, do they come to an end? Everything that this downloads is public, and no
+# step gets a token or another secret.
+on:
+  push:
+    branches: [exam]
+permissions:
+  contents: read
+concurrency:
+  group: documents
+  cancel-in-progress: true
+jobs:
+  write:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    env:
+      ZERODRAM_FOLDER: ${{ github.workspace }}/models
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: nproc; free -g; df -h .; lscpu | head -24
+      - run: ./build.sh python/zerodram
+      - name: The model
+        run: time python/zerodram/zerodram get swift-qwen4-35b > get.log 2>&1; tail -c 600 get.log; ls -l models; df -h .
+      - name: Documents
+        run: |
+          mkfifo in
+          (sleep 100000 > in &)
+          nohup python/zerodram/zerodram serve models/swift-qwen4-35b.zdram --port 47612 < in > serve.log 2>&1 &
+          for i in $(seq 180); do curl -s http://127.0.0.1:47612/health | grep -q '"model"' && break; sleep 1; done
+          python3 exam/documents.py http://127.0.0.1:47612 exam/wishes.json out-${{ matrix.part }}.jsonl --part ${{ matrix.part }}/8 $(cat exam/options)
+      - if: always()
+        run: tail -n 20 serve.log | cut -c1-300
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: documents-${{ matrix.part }}
+          path: out-*.jsonl
