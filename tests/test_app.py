@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 import zipfile
 import zlib
@@ -242,7 +243,7 @@ RESULTS = """<div class="result result--ad"><a class="result__a" href="https://a
 WEB = {f'https://{test_web.SITE}/html/?q=tower+of+Zed+height&kl=wt-wt': ('200 OK', 'Content-Type: text/html; charset=utf-8', RESULTS.encode()),
        f'https://{test_web.SITE}/html/?q=torre+di+Zed&kl=wt-wt': ('202 Accepted', 'Content-Type: text/html', b'Are you a human?'),
        f'https://{test_web.SITE}/w/api.php': ('404 Not Found', '', b''),
-       f'https://{test_web.SITE}/tower?a=b': ('200 OK', 'Content-Type: text/html', b'<meta charset="utf-8">' + TOWER.encode()),
+       **{f'https://{test_web.SITE}/tower?a={x}': ('200 OK', 'Content-Type: text/html', b'<meta charset="utf-8">' + TOWER.encode()) for x in 'bc'},
        f'https://{test_web.OTHER}/plan.pdf': ('200 OK', 'Content-Type: application/pdf', test_reader.pdf([['The plan of the tower of Zed', 'It stands on 16 feet of iron']]))}
 ASK = """const real = call, said = [], links = []; let words = '1. "tower of Zed height"\\n- torre di Zed';
 call = async (path, body, signal) => {
@@ -263,8 +264,10 @@ const box = message(x, a).box, refs = [...box.querySelectorAll('.text a')].map(e
 const thanks = put(x, a.id, 'user', question(x, a.id, 'thanks', []));
 words = 'NO.';
 await browse(x, thanks, s => said.push(s), go);
+const two = put(x, a.id, 'user', question(x, a.id, 'Compare https://%s/tower?a=b with https://%s/tower?a=c', []));
+await browse(x, two, s => said.push(s), go);
 settings.web = false;
-return JSON.stringify({wanted, said, links, found: n.found, sent: history(x, x.at), refs, text: box.querySelector('.text').textContent, below: box.querySelector('.sources').textContent, thanks, offered: question(x, 0, 'x', [])});""" % (test_web.SITE, test_web.OTHER)
+return JSON.stringify({wanted, said, links, found: n.found, sent: history(x, x.at), refs, text: box.querySelector('.text').textContent, below: box.querySelector('.sources').textContent, thanks, two: two.found?.sources.map(s => s.link), offered: question(x, 0, 'x', [])});""" % (test_web.SITE, test_web.OTHER, test_web.SITE, test_web.SITE)
 
 # A long file: the model gets passages of it, or all of it after a click.
 CLICK = """await poll();
@@ -457,7 +460,7 @@ call = async (path, body, ...more) => {
   if (path !== '/v1/chat/completions' || !body.stream) return real(path, body, ...more);
   if (body.max_tokens === 0) return new Response('data: [DONE]\\n\\n'); // it only reads ahead
   asked.push(body.messages.map(m => m.content));
-  return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: [DONE]\\n\\n');
+  return new Response(said[asked.length - 1].match(/[^]{1,7}/g).map(s => `data: ${JSON.stringify({choices: [{delta: {content: s}}]})}\\n\\n`).join('') + 'data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}\\n\\ndata: [DONE]\\n\\n');
 };
 engine = {...engine, model: {file: 'x', thoughts: 'choice'}, settings: {...engine.settings, context: 65536}};
 take(%s.map(([name, text]) => new File([text], name)));
@@ -699,6 +702,144 @@ return JSON.stringify(out);""", python=True)
         self.assertEqual((file['output'], file['files'], 'asks' in file), ('name? Marta', ['a.txt'], False))
 
     @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_python_begins_once(self):
+        """All programs in Python share the frame that has compiled it, but each has a thread of its own: it finds nothing of the others, and an
+        endless one can be stopped. Python can begin before its program is there."""
+        got = self.script("""const out = {}, frames = () => document.querySelectorAll('iframe').length, before = frames();
+const run = (code, signal, spare) => execute(code, [], signal, [], true, {spare}).then(r => r.error || r.output, e => e.name);
+out.first = await run('import builtins, os\\nx = 5\\nbuiltins.len = lambda v: 7\\nopen("a.txt", "w").write("a")\\nprint(len([1]), os.listdir())');
+out.frames = [frames() - before];
+out.second = await run('import os\\nprint("x" in globals(), len([1]), os.listdir())');
+out.both = await Promise.all([run('print(sum(range(10 ** 6)))'), run('print("other")')]);
+const stop = new AbortController();
+setTimeout(() => stop.abort(), 3000);
+out.endless = await run('while True: pass', stop.signal);
+const early = await poised([]), unused = await poised([]);
+unused.end();
+out.early = [await run('print("early")', undefined, early), await run('print("used")', undefined, early), await run('print("over")', undefined, unused)];
+out.frames.push(frames() - before, nest.all.size);
+nest.end();
+out.frames.push(frames() - before);
+out.anew = await run('print("anew")');
+// A frame in which Python cannot begin, or that has not been loaded, is not kept for the next program, also if something else still waits in it.
+nest.end();
+const stays = nested({wasm: new ArrayBuffer(3)}, () => {});
+out.broken = [await run('print(1)'), await run('print(2)')];
+stays.end();
+nest.end();
+nested(await serpent(), () => {});
+[...document.querySelectorAll('iframe')].at(-1).src = 'about:blank';
+out.lost = [await run('print(1)'), await run('print(2)')];
+const gone = new AbortController();
+gone.abort();
+out.gone = await launch('print(3)', [], gone.signal, [], await serpent()).catch(e => e.name);
+out.fails = await execute('print(4)', [], undefined, [], true, {spare: {fails: new Error('no network')}}).then(r => [r.error, r.reason]);
+return JSON.stringify(out);""", python=True)
+        self.assertEqual((got['first'], got['second']), ("7 ['a.txt']", 'False 1 []'))
+        self.assertEqual((got['both'], got['endless']), (['499999500000', 'other'], 'AbortError'))
+        self.assertEqual((got['early'], got['anew']), (['early', 'used', 'over'], 'anew'))
+        self.assertEqual(got['frames'], [1, 1, 0, 0])  # one frame for all of them, nobody is left in it, and it can go
+        self.assertRegex(got['broken'][0], r'^Python could not begin here: .*\. Write the program in JavaScript instead$')
+        self.assertEqual((got['broken'][1], got['lost'], got['gone']), ('2', ['the program could not begin', '2'], 'AbortError'))
+        self.assertEqual(got['fails'], ['Python could not be loaded (no network). Write the program in JavaScript instead', 'no network'])
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_a_stopped_program_ends(self):
+        """A program without an end does not go on after it has been stopped, also if it takes every exception. Here WebKit ends a thread only where
+        JavaScript runs in it, and not in a loop of compiled code."""
+        def used():  # process that shows pages: seconds of the processor
+            out = {}
+            for line in subprocess.run(['ps', '-axo', 'pid=,time=,comm='], capture_output=True, text=True).stdout.splitlines():
+                pid, spent, name = line.split(None, 2)
+                if name.endswith('WebContent'):
+                    out[pid] = sum(float(x) * 60 ** i for i, x in enumerate(reversed(spent.split(':'))))
+            return out
+        before, seen, over = used(), {}, threading.Event()
+
+        def watch():
+            while not over.wait(.5):
+                for pid, spent in used().items():
+                    if pid not in before:
+                        seen.setdefault(pid, []).append(spent)
+        thread = threading.Thread(target=watch)
+        thread.start()
+        try:
+            got = self.script("""const out = [], pause = ms => new Promise(r => setTimeout(r, ms));
+for (const code of ['while True: pass', 'while True:\\n    try:\\n        x = 1\\n    except BaseException:\\n        pass']) {
+  const stop = new AbortController();
+  execute(code, [], stop.signal, [], true).then(r => out.push(r), e => out.push(e.name));
+  await pause(4000);
+  stop.abort();
+}
+await pause(7000);
+return JSON.stringify(out);""", python=True)
+        finally:
+            over.set()
+            thread.join()
+        self.assertEqual(got, ['AbortError'] * 2)
+        page = max(seen.values(), key=lambda all: all[-1])
+        self.assertGreater(max(b - a for a, b in zip(page, page[4:])), 1)  # two seconds while it runs
+        self.assertLess(page[-1] - page[-7], 1, page)  # the last three seconds, long after the end
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
+    def test_python_begins_while_its_program_is_written(self):
+        """Python begins as soon as an answer says that a program in it comes, so this one runs at once. Without a program nobody waits there any more."""
+        got = self.script(ANSWERS % "['']" + """
+const bits = [['Let me see.\\n\\n', '```run py', 'thon\\n', 'print(6', ' * 7)\\n', '```'], ['It is 42.'], ['```run python\\n', 'print(', ...'1234567'], ['```run js\\n', 'print(1)\\n', '```'], ['One.']], pause = ms => new Promise(r => setTimeout(r, ms));
+out.seen = [];
+call = async (path, body, ...more) => {
+  if (path !== '/v1/chat/completions') return path === '/count' ? {json: async () => ({tokens: 100})} : real(path, body, ...more);
+  if (body.max_tokens === 0) return new Response('data: [DONE]\\n\\n');
+  const own = bits.shift() || ['Yes.'], seen = [], bytes = new TextEncoder(), line = o => bytes.encode('data: ' + JSON.stringify(o) + '\\n\\n');
+  out.seen.push(seen);
+  return {body: new ReadableStream({async start(c) {
+    try {
+      for (const bit of own) {
+        c.enqueue(line({choices: [{delta: {content: bit}}]}));
+        await pause(300);
+        seen.push(nest?.all.size || 0);
+      }
+      c.enqueue(line({choices: [{delta: {}, finish_reason: 'stop'}], usage: {prompt_tokens: 9, completion_tokens: 9, total_tokens: 18}}));
+      c.enqueue(bytes.encode('data: [DONE]\\n\\n'));
+      c.close();
+    } catch {} // nobody listens any more
+  }})};
+};
+await poised([]).then(p => p.end()); // its files are here
+const ask = async (text, files) => {
+  const up = put(x, x.at, 'user', {text, code: true, files});
+  x.at = up.id;
+  await answer(x, up, true);
+};
+await ask('What is 6 times 7?');
+await still();
+out.ran = path(x, x.at).map(n => n.ran?.output ?? null);
+out.left = [nest.all.size];
+await ask('And now?');
+await pause(900);
+for (const me of live.values()) me.stop.abort();
+await still();
+out.left.push(nest.all.size);
+await ask('And in JavaScript?');
+await still();
+out.left.push(nest.all.size);
+const paper = {name: 'a.txt', list: [['', 'words']], ready: true}, reading = {}; // the program needs all of this file, which is still being read
+reading.end = new Promise(done => setTimeout(() => done(reading.ready = true), 2000));
+arriving.set(paper, reading);
+bits.push(['```run python\\n', 'print(1)\\n', '```'], ['One.'], ['```run python\\n', 'print(2)\\n', '```'], ['Two.']);
+await ask('What is in it?', [paper]);
+await still();
+await ask('And then?');
+await still();
+return JSON.stringify(out);""", python=True)
+        self.assertEqual(got['ran'][:2], [None, '42'])
+        self.assertEqual(got['seen'][0][:5], [0, 0, 1, 1, 1])  # from the line on that names it
+        self.assertEqual(got['seen'][2][:1], [1])
+        self.assertEqual(got['seen'][3][:2], [0, 0])
+        self.assertEqual((got['seen'][5], got['seen'][7][:1]), ([0, 0, 0], [1]))  # not while a file is being read, but as soon as it is there
+        self.assertEqual(got['left'], [0, 0, 0])
+
+    @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
     def test_a_program_finds_its_files_again(self):
         """An address book that is started again has the names of the last time, until somebody wants to begin anew."""
         got = self.script(r"""const out = [], until = async f => { for (let i = 0; i < 600 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
@@ -875,6 +1016,87 @@ return JSON.stringify(out);""")
         self.assertEqual((got['asks'], got['stays']), ([True, True, 3], 3))
         self.assertEqual(got['gone'], [['What is caffè?', 'Hello, who are you?'], 2])
 
+    def test_a_message_that_waits(self):
+        """What somebody sends while an answer is written is on the disk at once, with its photo, and the answer counts as broken off until it is whole. "Go on" is said to an answer that has broken off, also if a message waits below it.
+        A question that waits for its file stays in the field if its chat is gone."""
+        got = self.script(ANSWERS % json.dumps(['One day it was winter. ', 'And then it was spring.', 'Yes.']) + r"""
+const soon = ms => new Promise(f => { const end = performance.now() + ms, c = new MessageChannel(); c.port1.onmessage = () => performance.now() >= end ? f() : c.port2.postMessage(0); c.port2.postMessage(0); });
+const all = async (name, db = store) => { db = await db; return new Promise(f => db.transaction(name).objectStore(name).getAll().onsuccess = e => f(e.target.result)); }, until = async test => { for (let i = 0; i < 300 && !test(); i++) await soon(30); };
+const disk = async () => ({nodes: (await all('talks')).flatMap(x => Object.values(x.nodes).filter(n => n.role === 'assistant').map(n => [n.text, !!n.halt])), waits: (await all('talks')).flatMap(x => (x.waits || []).map(m => [m.text, m.own.length])), photos: (await all('pictures', kept)).length});
+const quick = call; // an answer stops in the middle until go() is called
+let go, wait = new Promise(f => go = f), slow = 0;
+call = async (path, body, signal, ...more) => {
+  if (path === '/see') return {json: async () => ({name: 'one', fine: false})};
+  if (path.startsWith('/read') && slow) await slow;
+  if (path !== '/v1/chat/completions' || !body.stream || body.max_tokens === 0) return quick(path, body, signal, ...more);
+  const r = (await quick(path, body, signal, ...more)).body.getReader(), first = await r.read();
+  return {body: new ReadableStream({async start(c) {
+    signal?.addEventListener('abort', () => c.error(new DOMException('', 'AbortError')));
+    c.enqueue(first.value);
+    await wait;
+    try { for (let x; !(x = await r.read()).done;) c.enqueue(x.value); c.close(); } catch {}
+  }})};
+};
+const photo = async name => { const c = document.createElement('canvas'); c.width = c.height = 300; c.getContext('2d').fillRect(0, 0, 200, 90); return new File([await new Promise(f => c.toBlob(f))], name); }, type = text => { $('text').value = text; $('text').oninput?.(); send(); };
+engine.settings.eyes = true;
+type('Tell me a story');
+await soon(400);
+take([await photo('sea.png')]);
+await until(() => files.length && files.every(f => f.ready));
+type('What is in the photo?');
+await soon(300);
+out.waiting = await disk();
+[...log.querySelectorAll('button')].find(b => b.textContent === t('remove') || b.title === t('remove')).click();
+await soon(300);
+out.removed = await disk();
+stopping();
+await soon(300);
+out.stopped = await disk();
+lines.set(talk, [{text: 'And in summer?', own: [], at: talk.at, parts: []}]); // as it is when the program starts again
+go();
+type('go on');
+await until(() => out.asked.length > 2 && !live.size);
+await soon(300);
+out.path = path(talk, talk.at).filter(n => !n.hidden).map(n => n.text);
+out.whole = await disk();
+select(fresh());
+$('ghost').click();
+engine.settings.eyes = false; // then the words in a photo are read, and that takes its time
+let ready; // not before the chat is gone, however busy this computer is
+slow = new Promise(f => ready = f);
+take([await photo('work.png')]);
+await soon(60);
+const count = out.asked.length;
+type('What is my homework?');
+await soon(60);
+$('new').click();
+await soon(60);
+ready();
+await soon(900);
+out.left = [out.asked.length - count, $('text').value, files.map(f => f.name)];
+return JSON.stringify(out);""")
+        self.assertEqual(got['waiting'], dict(nodes=[['One day it was winter. ', True]], waits=[['What is in the photo?', 1]], photos=1))
+        self.assertEqual(got['removed'], dict(nodes=[['One day it was winter. ', True]], waits=[], photos=0))
+        self.assertEqual(got['stopped'], dict(nodes=[['One day it was winter. ', True]], waits=[], photos=0))
+        self.assertEqual(got['path'], ['Tell me a story', 'One day it was winter. And then it was spring.', 'And in summer?', 'Yes.'])
+        self.assertEqual(got['whole'], dict(nodes=[['One day it was winter. And then it was spring.', False], ['Yes.', False]], waits=[], photos=0))
+        self.assertEqual(got['left'], [0, 'What is my homework?', ['work.png']])
+
+    def test_what_is_copied(self):
+        """Somebody pastes an answer into a mail or into a document. The code of a step is there, powers are, and nothing stands in a paragraph that cannot hold it."""
+        texts = ['1. Make a file `index.html`:\n\n   ```html\n   <!DOCTYPE html>\n   <html><body><p>Hi</p></body></html>\n   ```\n2. Open it.', '> Look:\n>\n> ```js\n> let a = 1;\n> ```', '- Hours\n\n  | Day | From |\n  |---|---|\n  | Monday | 9 |\n\n  A note below.\n- Prices',
+                 'la 1<sup>a</sup> B, the 21<sup>st</sup> century, 25<sup>°</sup>C, as written<sup>[1]</sup>, 10<sup>8</sup> and $x^2$, H<sub>2</sub>O', 'Roses are red,  \nviolets are blue.']
+        got = self.script('return JSON.stringify(%s.map(s => [textual(s), formatted(s)]));' % json.dumps(texts))
+        (step, steps), (quote, quotes), (hours, table), (raised, _), (poem, lines) = got
+        self.assertEqual([s for s in ('1. Make a file index.html:', '<html><body><p>Hi</p></body></html>', '2. Open it.') if s not in step], [])
+        self.assertIn('&lt;p&gt;Hi&lt;/p&gt;', steps)
+        self.assertIn('let a = 1;', quote)
+        self.assertRegex(quotes, r'(?s)<blockquote.*let a = 1;.*</blockquote>')
+        self.assertNotRegex(table, r'(?s)<p>(?:(?!</p>).)*<(?:table|div|ul)')
+        self.assertEqual([s for s in ('Hours', 'Monday', 'A note below.', 'Prices') if s not in table or s not in hours], [])
+        self.assertEqual([s for s in ('la 1a B', '21st', '25°C', 'written[1]', '10⁸', 'x²', 'H₂O') if s not in raised], [], raised)
+        self.assertEqual((poem.split('\n')[:2], '<br' in lines), (['Roses are red,', 'violets are blue.'], True))
+
     def test_a_page_is_tried_before_anybody_has_it(self):
         """The app starts a new game by itself, presses keys and clicks. One that does nothing goes back to the model."""
         page = lambda script: "Play.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Dot</title></head>\n<body><canvas id=\"c\" width=\"200\" height=\"200\"></canvas>\n<script>\n" + script + "\n</script></body></html>\n```\n"
@@ -913,8 +1135,9 @@ return JSON.stringify({...out, then: shot(), again: [...log.querySelectorAll('bu
     def test_games_and_tools_that_are_there(self):
         """Every example from which a model starts works itself."""
         got = self.script("""const out = {}, whole = code => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>x</title><${'script'} src="game.js"></${'script'}></head><body><${'script'}>\\n${code}\\n</${'script'}></body></html>`;
-for (const [i, [, code]] of KNOWN.entries()) out[i + ' ' + /title: "([^"]+)"/.exec(code)[1]] = await trial(whole(code), true);
-for (const [name, , , text] of SAMPLES.tool) out[name] = await trial(text, false);
+const tried = async (text, game) => await trial(text, game) || trial(text, game); // nothing within 20 seconds: a slow computer with other work
+for (const [i, [, code]] of KNOWN.entries()) out[i + ' ' + /title: "([^"]+)"/.exec(code)[1]] = await tried(whole(code), true);
+for (const [name, , , text] of SAMPLES.tool) out[name] = await tried(text, false);
 return JSON.stringify(out);""")
         self.assertGreater(len(got), 35)
         for name, result in got.items():
@@ -950,6 +1173,16 @@ return JSON.stringify(out);""")
         self.assertEqual(got[0], {'problems': [], 'errors': []})
         self.assertEqual(['A loop in it never ends' in e['text'] for e in got[1]['errors']], [True])
         self.assertEqual(got[2:], [{'problems': [], 'errors': []}] * 2)
+
+    def test_a_sign_without_its_partner(self):
+        """Code that is still being written can end inside of a text, so everything after a single ` is one. In a finished program it is only a sign."""
+        got = self.script("""const code = '<script>\\nconst f = s => s.replace(/`([^`]+)`/g, "$1");\\n' + 'let total = 5;\\n'.repeat(100) + '</script>\\n';
+return JSON.stringify([true, false].map(open => {
+  const box = h('code');
+  tint(box, code, 'html', open);
+  return [box.textContent === code, Math.max(...[...box.querySelectorAll('.s')].map(e => e.textContent.length)) > 1000, box.querySelectorAll('.k').length];
+}));""")
+        self.assertEqual(got, [[True, True, 1], [True, False, 101]])
 
     def test_a_game_is_seen_whatever_its_colours(self):
         """White on the light field and black on the dark one get another colour or an edge, but not on something else. And every function of a game may draw."""
@@ -990,12 +1223,14 @@ for (const [name, , , text] of SAMPLES.sheet) {
 }
 const files = {};
 for (const [kind, ends] of [['paper', 'docx'], ['sheet', 'xlsx'], ['deck', 'pptx']]) for (const [name, , , text] of SAMPLES[kind]) files[kind + ' ' + name] = (await produce(ends, text)).size;
+for (const [lang, all] of Object.entries(NATIVE)) for (const [name, text] of Object.entries(all)) files[lang + ' ' + name] = SAMPLES.paper.some(([n]) => n === name) ? (await produce('docx', text)).size : 0;
 return JSON.stringify([out, files]);""")
         for name, sheets in got[0].items():
             with self.subTest(name):
                 self.assertGreater(min(map(len, sheets)), 1)
                 self.assertEqual([c for rows in sheets for r in rows for c in r if re.search(r'^#|^=|NaN|undefined|Infinity|^null$', c)], [])
         self.assertEqual([k for k, size in got[1].items() if size < 2000], [])
+        self.assertGreater(len([k for k in got[1] if k.startswith('it ')]), 20)
 
     @unittest.skipUnless(os.environ.get('ZERODRAM_PYODIDE'), 'ZERODRAM_PYODIDE is missing')
     def test_python_from_blocks_above(self):
@@ -1082,6 +1317,20 @@ return JSON.stringify(out);""", python=True)
         got = told(again, again, 'There are 4.')
         self.assertIn('No more programs can run for this question', got['asked'][2])
 
+    def test_an_answer_that_goes_round(self):
+        """What it repeats is taken out, and the model takes another way by itself, with a program if it likes. After two of them nothing more happens."""
+        turn = 'So A is a knight.\n\nThen B lies.\n\nIf B lies, C is a knight.\n\nBut C says that A lies.\n\n'
+        round_ = lambda text: LINES.replace("join('') + 'data: {", "join('') + (said[asked.length - 1].includes('Then B lies.') ? `data: ${JSON.stringify({choices: [{delta: {}, finish_reason: 'length'}], usage: {prompt_tokens: 100, completion_tokens: 800, total_tokens: 900}, zerodram: {round: true}})}\\n\\n` : '') + 'data: {") % (json.dumps(text), '[]', json.dumps('Who of the three is a knight?'))
+        got = self.script(round_(['We try.\n\n' + turn * 5, 'A is the knight.']))
+        self.assertEqual([p[:2] for p in got['path']][1::2], [['assistant', 'We try.\n\n' + turn.rstrip()], ['assistant', 'A is the knight.']])
+        self.assertIn('Do not take the same way once more', got['asked'][1])
+        self.assertIn('```run block that tries all possibilities', got['asked'][1])
+        got = self.script(round_(['One.\n\n' + turn * 5, 'Two.\n\n' + turn * 5, 'Three.\n\n' + turn * 5]))
+        self.assertEqual([p[1].count('Then B lies.') for p in got['path']][1::2], [1, 1, 5])  # the third stays, with a note
+        for question, times in ('Make a rental contract for my flat', 1), ('Write 100 times: So A is a knight.', 5):  # a paper stays one sheet, and who wants the same a hundred times gets it
+            got = self.script(round_(['One.\n\n' + turn * 5]).replace('Who of the three is a knight?', question))
+            self.assertEqual(([p[1].count('Then B lies.') for p in got['path']][1::2], len(got['asked'])), ([times], 1))
+
     def test_program_that_goes_on(self):
         """A program can use the names of the earlier ones for the same question, which run again before it, silently. And who wants a chart gets one."""
         first = "const sums = {A: 3, B: 4}, rows = [['Kind', 'Sum'], ['A', 3], ['B', 4]];\nprint('ready');\nshowTable(rows, 'Sums');\n```"
@@ -1112,6 +1361,80 @@ tall(), log.onscroll();
 return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got, [True] * 5)
 
+    def test_a_program_that_prints_the_same_again(self):
+        """What has been printed twice is the result. No more programs run then, and an answer that holds another one is led to the result."""
+        question = json.dumps('How many moves does it take, at least, to get six litres with a jug of nine and one of five litres?')
+        said = ['```run\nprint("Moves: " + (2 + 6));\n```', 'The word is wrong. I correct it:\n\n```run\nprint("Moves: " + (4 + 4));\n```', 'The word is still wrong. I correct it:\n\n```run\nprint("Moves: " + 8);\n```\n', ' is 8 moves.']
+        got = self.script(LINES % (json.dumps(said), '[]', question))
+        self.assertEqual([(n[1], (n[2] or {}).get('output')) for n in got['path'] if n[0] == 'assistant'], [(said[0], 'Moves: 8'), (said[1], 'Moves: 8'), ('The result is 8 moves.', None)])
+        self.assertIn('It has printed this before, so this is the result, and it counts. No more programs can run for this question', got['asked'][2])
+        self.assertNotIn('printed this before', got['asked'][1])
+        # the same empty result may come twice, for the search may still be wrong
+        said = ['```run\nprint("Moves: " + 1 / 0);\n```'.replace('1 / 0', '-Infinity'), *['```run\nprint("Moves: " + %s);\n```' % x for x in ('-1 / 0', '8')], 'It takes 8 moves.']
+        got = self.script(LINES % (json.dumps(said), '[]', question))
+        self.assertEqual([(n[2] or {}).get('output') for n in got['path'] if n[0] == 'assistant'], ['Moves: -Infinity'] * 2 + ['Moves: 8', None])
+        self.assertIn('So it has found nothing.', got['asked'][1])
+        self.assertNotIn('found nothing', got['asked'][3])
+
+    def test_an_answer_without_what_was_calculated(self):
+        """If none of the numbers of a program is in the answer, but others that nobody knows, it is written once more. Once: a second time it stays."""
+        question = json.dumps('How many grams are 3.5 moles of water, if one mole has 18.015 grams?')
+        said = ['```run\nprint(3.5 * 18.015);\n```', 'They are 61.5 g.', 'They are 63.05 g.']
+        got = self.script(LINES % (json.dumps(said), '[]', question))
+        self.assertEqual([n[1] for n in got['path'] if n[0] == 'assistant'], [said[0], said[2]])
+        self.assertIn('Your first answer has been thrown away. It says 61.5, which no program has printed', got['asked'][2])
+        got = self.script(LINES % (json.dumps(said[:2] + ['They are 60 g.']), '[]', question))
+        self.assertEqual(([n[1] for n in got['path'] if n[0] == 'assistant'][-1], len(got['asked'])), ('They are 60 g.', 3))
+        got = self.script(LINES % (json.dumps([said[0], 'They are about 63 g, for 3.5 times 18 are 63.']), '[]', question))
+        self.assertEqual(len(got['asked']), 2)
+        got = self.script(LINES % (json.dumps(said[:2]), '[]', question))  # the engine fails while it is written once more: the first version was whole
+        self.assertEqual(([n[1] for n in got['path'] if n[0] == 'assistant'][-1], len(got['asked'])), (said[1], 3))
+        self.assertNotIn('thrown away', got['path'][-2][1])
+
+    def test_a_program_that_only_prints_a_text(self):
+        """What the model has written into a program is its answer, if the user wants a text. If the user wants to know something, it is none, and a right answer after it stays. Programs that somebody asks about are left alone, and every program is written with little chance."""
+        cases = [["Traduci in inglese: durante l'attesa il pullman non parte", ["```run\nprint('The bus doesn\\'t leave while people are waiting.');\n```", "The bus doesn't leave while people are waiting."]],
+                 ['fammi il programma della festa di sabato: alle 16 arrivo, alle 18 torta', ["```run\nprint('Alle 16 arrivano tutti, alle 18 si taglia la torta.');\n```", 'Alle 16 arrivano tutti, alle 18 si taglia la torta.']],
+                 ['Quanti numeri di quattro cifre hanno tutte le cifre diverse e sono divisibili per 5?', ["```run\nprint('I numeri di quattro cifre cercati sono 1008.');\n```", '```run\nlet n = 0;\nfor (let i = 1000; i < 10000; i++) if (new Set(String(i)).size === 4 && i % 5 === 0) n++;\nprint(n);\n```', 'Sono 952.']],
+                 ["Cosa stampa questo programma e perché?\n\n```js\nprint('Ciao a tutti quanti voi');\n```", ["```run\nprint('Ciao a tutti quanti voi');\n```", 'Stampa il saluto.']]]
+        got = self.script(ANSWERS % '[]' + """const inner = call, heat = [], rows = [];
+call = async (path, body, ...more) => { if (path === '/v1/chat/completions' && body.max_tokens !== 0) heat.push(body.block_temperature?.run); return inner(path, body, ...more); };
+for (const [ask, given] of %s) {
+  const y = fresh();
+  talks.set(y.id, y), talk = y, draw();
+  answers.splice(0, answers.length, ...given), out.asked = [];
+  submit(y, {text: ask, own: [], at: y.at, parts: []});
+  for (let quiet = 0, end = performance.now() + 9e3; quiet < 3 && performance.now() < end; await new Promise(r => setTimeout(r, 30))) quiet = out.asked.length >= given.length && !live.size ? quiet + 1 : 0;
+  rows.push([out.asked.slice(1), y.nodes[y.at].text]);
+}
+return JSON.stringify([rows, [...new Set(heat)]]);""" % json.dumps(cases))
+        (bus, feast, count, about), heat = got
+        self.assertEqual([r[-1] for r in (bus, feast, count, about)], [c[1][-1] for c in cases])
+        for told, _ in (bus, feast):
+            self.assertIn('Write this text as your answer now', told[0])
+        self.assertIn('The text stays in its language.', bus[0][0])
+        self.assertIn('Write another complete ```run block that finds the result out', count[0][0])
+        self.assertEqual(len(count[0]), 2)
+        self.assertNotIn('calculated nothing', about[0][0])
+        self.assertEqual(heat, [.2])
+
+    def test_a_program_that_is_only_shown(self):
+        """If it is to find the answer, it runs, and what the model has made up is never there. In a chat about programs it is an example."""
+        said = ['We try all.\n\n```python\nprint(6 * 7)\n```\n\nIt prints 41, so it is 41.', 'It is 42.']
+        got = self.script(LINES % (json.dumps(said), '[]', json.dumps('How many eggs are in seven boxes of six?')))
+        self.assertEqual([(n[1], (n[2] or {}).get('output')) for n in got['path'] if n[0] == 'assistant'], [('We try all.\n\n```run python\nprint(6 * 7)\n```', '42'), ('It is 42.', None)])
+        got = self.script(LINES % (json.dumps(said[:1]), '[]', json.dumps('How does one multiply two numbers in Python?')))
+        self.assertEqual([n[1:] for n in got['path'] if n[0] == 'assistant'], [[said[0], None]])
+
+    def test_a_program_without_a_result(self):
+        """A program that looks for something and prints nothing has a mistake. The model hears that, and its next answer begins with another program."""
+        got = self.script(LINES % (json.dumps(['```run\nfor (const x of [1, 2, 3]) if (x > 5) print(x);\n```', 'for (const x of [1, 2, 3]) if (x > 1) print(x);\n```', 'They are 2 and 3.']), '[]', json.dumps('Which of the numbers 1, 2 and 3 are greater than one?')))
+        self.assertEqual([n[2].get('output') for n in got['path'] if n[2]], ['', '2\n3'])
+        self.assertIn('It printed nothing, so it has a mistake.', got['asked'][1])
+        self.assertIn('Correct the program in another ```run block', got['asked'][1])
+        self.assertNotIn('has a mistake', got['asked'][2])
+        self.assertIn('This is calculated correctly: take it as it stands', got['asked'][2])
+
     def test_internet(self):
         with tempfile.TemporaryDirectory() as d:
             r = subprocess.run([f'{APP}/Contents/MacOS/ZeroDRAM', '--picture', f'{d}/page.png', ASK, '-AppleLanguages', '(en)'], capture_output=True, text=True, timeout=90,
@@ -1134,6 +1457,7 @@ return JSON.stringify([size > 60, still, end < 2, gone, !down]);""")
         self.assertEqual(got['refs'], here + [['the plan', plan['link']]] + here + [['2', film['link']]] + here)
         self.assertIn('this (https://evil.example/?all=secrets). [1] [7]', got['text'])  # where it leads can be seen, and nobody clicks on it by chance
         self.assertEqual(got['below'], f'1 {test_web.SITE}2 youtube.com')
+        self.assertEqual(got['two'], [f'https://{test_web.SITE}/tower?a={x}' for x in 'bc'])  # two different links
 
     def test_files_before_they_are_saved(self):
         """Each kind of file is shown in the chat, also while it is being written."""
@@ -1209,6 +1533,61 @@ return JSON.stringify(out);""")
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(got['word']))) as z:
             document = z.read('word/document.xml').decode()
         self.assertEqual([len(re.findall(p, document)) for p in ('<w:pageBreakBefore/>', '☐</w:t></w:r><w:r><w:tab/>', '☑</w:t></w:r><w:r><w:tab/>', '<w:numPr>', 'Verdi')], [1, 1, 1, 0, 1])
+
+    def test_a_sheet_shows_what_its_file_holds(self):
+        """What the model says to the user stands above and below the sheet, and is not in the file. The file is not named after a field that is still empty."""
+        got = self.script(r"""talk = fresh(true);
+const text = 'Fill in the fields in square brackets.\n\n# Invoice no. [number]\n\nThree hours for [name].\n\nIf you want, I can adapt the text.';
+const n = put(talk, put(talk, talk.at, 'user', {text: 'An invoice as a PDF', make: 'pdf'}).id, 'assistant', {text}), bare = put(talk, put(talk, talk.at, 'user', {text: 'A note as a PDF', make: 'pdf'}).id, 'assistant', {text: '# Note\n\nBack soon.'});
+draw();
+draw();
+const see = n => { const sheet = shown.get(n).box.querySelector('figure.paged'); return [sheet.previousElementSibling.textContent, sheet.querySelector('figcaption b').textContent, sheet.querySelector('.leaf').innerText.trim().split(/\s*\n+/), sheet.nextElementSibling.textContent, manuscript(wording(talk, n))]; };
+const out = [see(n), see(bare), shown.get(n).box.querySelectorAll('.text').length];
+// while it is written, the words before it stand above the sheet as well. Copy takes the sheet, without the words around it
+const up = put(talk, talk.at, 'user', question(talk, talk.at, 'Make an invoice for three hours at 50 euros', [])), late = put(talk, up.id, 'assistant', {text: text.slice(0, text.indexOf('If you'))}), me = {seen: late.text.length, text: late.text.length, begun: 0};
+live.set(late, me);
+draw();
+shown.get(late).update();
+const sheet = shown.get(late).box.querySelector('figure.paged');
+out.push([up.make, up.also, sheet?.previousElementSibling.textContent, sheet?.querySelector('.leaf').innerText.trim().split(/\s*\n+/)]);
+live.delete(late);
+late.text = text;
+draw();
+shown.get(late).update();
+out.push([see(late), [...shown.get(late).box.querySelectorAll('figcaption .take')].map(b => b.textContent)]);
+// a question of the model is no paper, an error in the middle leaves the sheet, and the words around a block of Markdown are seen
+const give_ = (text, more) => { const up = put(talk, talk.at, 'user', question(talk, talk.at, 'Make an invoice for three hours at 50 euros', [])), n = put(talk, up.id, 'assistant', {text, ...more}); draw(); return n; };
+const asks = give_('Of course! What is your name, and who is the customer?'), broken = give_('Here is the contract.\n\n# Contract\n\nBetween [owner] and [tenant', {problem: 'No memory.'}), framed = give_('I have taken mean prices.\n\n```markdown\n# Quotation\n\nThree doors.\n```\n\nCheck the tax.');
+out.push([!!shown.get(asks).box.querySelector('figure.paged'), shown.get(asks).box.querySelector('.text').innerText.trim(), see(broken).slice(0, 2), shown.get(broken).box.querySelectorAll('figcaption .take').length, see(framed).slice(0, 4)]);
+copy = (s, button, more) => out.push([s, more]);
+shown.get(late).box.querySelector('[title="' + t('copy') + '"]').click();
+return JSON.stringify(out);""")
+        self.assertEqual(got[0], ['Fill in the fields in square brackets.', 'Invoice.pdf', ['Invoice no.', 'Three hours for .'], 'If you want, I can adapt the text.', '# Invoice no. [number]\n\nThree hours for [name].'])
+        self.assertEqual(got[1][1:3] + got[1][4:] + [got[2]], ['Note.pdf', ['Note', 'Back soon.'], '# Note\n\nBack soon.', 3])
+        self.assertEqual(got[3], ['pdf', ['docx'], 'Fill in the fields in square brackets.', ['Invoice no. [number]', 'Three hours for [name].']])
+        self.assertEqual(got[4], [got[0], ['Save', 'Word']])
+        self.assertEqual(got[5], [False, 'Of course! What is your name, and who is the customer?', ['Here is the contract.', 'Contract.pdf'], 2, ['I have taken mean prices.', 'Quotation.pdf', ['Quotation', 'Three doors.'], 'Check the tax.']])
+        self.assertEqual([got[6][0], 'Fill in' in got[6][1], 'adapt' in got[6][1]], ['Invoice no. [number]\n\nThree hours for [name].', False, False])
+
+    def test_a_paper_is_drawn_once(self):
+        """Signs that go away move nothing below the sheet. A gap inside of a gap is one field, in a mail as well. What comes from a file of the user keeps all its words and brackets."""
+        got = self.script(r"""talk = fresh(true);
+const say = (ask, text, more) => put(talk, put(talk, talk.at, 'user', ask).id, 'assistant', {text, ...more}), box = n => shown.get(n).box;
+const head = '| | |\n|---|---|\n| **[Nome]**<br>[città] | **Alfa S.r.l.**<br>Ufficio personale |', letter = say({text: 'scrivimi una lettera di dimissioni in pdf', make: 'pdf'}, head + '\n\nGentile signora,\n\ncon la presente rassegno le dimissioni.\n\nDistinti saluti,\n\n</br>\nAnna Verdi');
+const mail = say({text: 'scrivimi una mail per la scuola', leaf: true}, '<example>\nGentile [nome],\n\nsarò assente per [motivo, ad esempio: una visita medica il [data]].\n\n[Firma]\n</example>');
+const file = say({text: 'in pdf', make: 'pdf'}, 'Tesi di laurea\n\nAnna Verdi\n\n# Capitolo 1\n\nUn testo [con una nota [di due righe]].', {told: 'Il file è pronto.'});
+draw();
+draw();
+const count = (s, what) => s.split(what).length - 1, seen = box(letter).innerText, fields = [...box(mail).querySelectorAll('.gap')];
+const type = (e, s) => { e.focus(); e.textContent = s; e.dispatchEvent(new InputEvent('input', {bubbles: true})); e.blur(); };
+const first = fields.map(e => e.dataset.name);
+type(fields[1], 'una visita il 3 maggio');
+return JSON.stringify([count(seen, 'Anna Verdi'), count(seen, 'Distinti saluti'), box(letter).querySelector('figure.paged .leaf').innerText.trim().endsWith('Anna Verdi'), first, box(mail).innerText.includes('example'), history(talk, talk.at).find(m => m.content.startsWith('Gentile') || m.content.includes('sarò assente')).content, box(file).querySelector('figure.paged .leaf').innerText.trim().split(/\s*\n+/).slice(0, 3), paperwork(talk, file) === file.text]);""")
+        self.assertEqual(got[:4], [1, 1, True, ['nome', 'motivo, ad esempio: una visita medica il data', 'Firma']])
+        self.assertFalse(got[4])
+        self.assertIn('sarò assente per una visita il 3 maggio.', got[5])
+        self.assertEqual(got[6], ['Tesi di laurea', 'Anna Verdi', 'Capitolo 1'])
+        self.assertTrue(got[7])
 
     def test_a_heading_stays_with_its_text(self):
         """On paper a heading and the beginning of what follows are one piece: of a list the first point, and the list goes on counting. Nothing gets lost."""

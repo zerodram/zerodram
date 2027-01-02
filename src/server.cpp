@@ -5,7 +5,7 @@
 //                         Only for servers that other computers cannot reach
 //   GET  /engine/models   the weight files of the folder
 //   GET  /engine/experts  a byte for every expert, see Store::map
-//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text, or what is read ahead is read faster
+//   POST /engine/hasten   {"id": id}: the answer with this id ends its thoughts now and begins with the text. What nobody waited for goes on faster
 //   GET  /library         the models that can be downloaded, and how far the downloads are
 //   POST /read            the text of the document or picture in the body, whose name is in the header X-Name (encoded as in
 //                         an address). The answer has a line of JSON for every page as soon as it is read, see reader.mm
@@ -877,12 +877,12 @@ private:
 
     // The first tokens of a prompt can say whether the model shall think. If that changes in the middle of a long chat, all of it would
     // have to be read again. With "reread": false it keeps the first tokens that it was read with.
-    static std::vector<int64_t> settled(Host& host, const Json& j, std::vector<int64_t> prompt) {
+    static std::vector<int64_t> settled(Host& host, const Json& j, std::vector<int64_t> prompt, bool calm) { // calm: nobody waits for it
         const Json *reread = j.get("reread"), *user = j.get("user");
         if (!reread || reread->type != Json::BOOL || reread->yes || prompt.size() < REREAD) return prompt;
         std::vector<int64_t> other = host.model->text.begun(prompt, thinks(j));
         const std::string who = user && user->type == Json::TEXT ? user->text : "";
-        if (other.empty() || host.scheduler->known(other, who) < host.scheduler->known(prompt, who) + int(REREAD)) return prompt;
+        if (other.empty() || host.scheduler->known(other, who, calm) < host.scheduler->known(prompt, who, calm) + int(REREAD)) return prompt;
         return other;
     }
 
@@ -892,7 +892,7 @@ private:
         std::string o = "{";
         if (j.get("messages")) {
             const Json *known = j.get("known"), *more = j.get("continue_final_message"), *user = j.get("user");
-            std::vector<int64_t> prompt = settled(host, j, t.prompt(conversation(host, j), thinks(j), more && more->yes, brief(j)));
+            std::vector<int64_t> prompt = settled(host, j, t.prompt(conversation(host, j), thinks(j), more && more->yes, brief(j)), true);
             o += "\"prompt_tokens\":" + std::to_string(prompt.size()) + ",";
             if (known && known->yes)
                 o += "\"known\":" + std::to_string(host.scheduler->known(std::move(prompt), user && user->type == Json::TEXT ? user->text : "")) + ",";
@@ -1248,11 +1248,17 @@ private:
         const Json *so = j.get("stream_options"), *user = j.get("user"), *emoji = j.get("emoji"), *foreign = j.get("foreign"), *store = j.get("store");
         const auto yes = [](const Json* v) { return v && v->yes; };
         o.thoughts = int(number(j, "thinking_budget", o.thoughts, 0, 1e9));
+        o.settle = yes(j.get("settle"));
+        o.calm = yes(j.get("calm"));
         o.keep = !store || store->type != Json::BOOL || store->yes;
         o.always = !o.limit && store && store->type == Json::TEXT && store->text == "always";
         if (emoji && emoji->type == Json::BOOL) o.plain.pictures = !emoji->yes;
         o.plain.letters = foreign && foreign->type == Json::BOOL && !foreign->yes;
         o.plain.steady = number(j, "steady", 0, 0, 1);
+        if (const Json* v = j.get("block_temperature")) {
+            if (v->type != Json::MAP || v->keys.size() > 16) throw Refusal{400, "block_temperature must be a map of up to 16 names and numbers"};
+            for (const std::string& name : v->keys) o.blocks.emplace_back(name, std::max(.01, number(*v, name.c_str(), 2, 0, 2))); // above 0, see Share::greedy
+        }
         if (const Json* v = j.get("avoid"); v && v->type != Json::NONE) {
             if (v->type != Json::LIST || v->list.size() > 5000) throw Refusal{400, "avoid must be a list of up to 5000 words"};
             for (const Json& x : v->list) {
@@ -1271,7 +1277,7 @@ private:
             if (more) o.plain.past = talk.back().text;
             for (const Message& x : talk)
                 if (x.role != "assistant") o.plain.allow(x.text);
-            prompt = settled(host, j, m->text.prompt(talk, think, more, brief(j)));
+            prompt = settled(host, j, m->text.prompt(talk, think, more, brief(j)), o.calm || !o.limit);
         } else {
             const Json* p = j.get("prompt");
             if (!p || p->type != Json::TEXT || p->text.empty()) throw Refusal{400, "prompt must be text"};
@@ -1308,12 +1314,12 @@ private:
         const auto count = [&] {
             const auto& n = a->numbers;
             zd_stats(m, after);
-            char own[256];
+            char own[320];
             std::snprintf(own, sizeof own,
                           ",\"zerodram\":{\"first_ms\":%.1f,\"total_ms\":%.1f,\"passes\":%d,\"experts\":%lld,"
-                          "\"experts_read\":%lld,\"bytes_read\":%lld%s}",
+                          "\"experts_read\":%lld,\"bytes_read\":%lld,\"tries\":%d%s%s}",
                           n.first * 1e3, n.total * 1e3, n.passes, (long long)(after[8] - before[8]),
-                          (long long)(after[9] - before[9]), (long long)(zd_moved(m) - moved), n.round ? ",\"round\":true" : "");
+                          (long long)(after[9] - before[9]), (long long)(zd_moved(m) - moved), n.tries, n.settled ? ",\"settled\":true" : "", n.round ? ",\"round\":true" : "");
             return "\"usage\":{\"prompt_tokens\":" + std::to_string(n.prompt) +
                    ",\"completion_tokens\":" + std::to_string(n.written) +
                    ",\"total_tokens\":" + std::to_string(n.prompt + n.written) +

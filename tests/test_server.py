@@ -8,6 +8,8 @@ import itertools
 import json
 import mmap
 import os
+import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -16,6 +18,7 @@ import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -374,13 +377,28 @@ class Thoughts(Server):
         cls.folder.cleanup()
 
     @staticmethod
-    def plain(m, ids, seed, most, budget=0):
+    def trial(m, ids):
+        """What the answer would be if the thoughts ended here: a short one, without spaces and signs."""
+        ids, out = [int(t) for t in ids] + m.encode('</think>\n\n', special=True).tolist() + m.encode('Final answer:').tolist(), []
+        with m.session(len(ids) + 30) as session:
+            h = session.append(ids)
+            while len(out) < 24 and '\n' not in m.decode(out):
+                t = int(m.select(h, 1)[0][0][0])
+                if 994 <= t < 997 or t > 1001:
+                    break
+                out.append(t)
+                h = session.append([t])
+        text = m.decode_bytes(out).split(b'\n')[0]
+        return bytes(c for c in text.lower() if c >= 128 or chr(c).isalnum() or chr(c) in '-.,/').rstrip(b'.,-/')
+
+    @staticmethod
+    def plain(m, ids, seed, most, budget=0, settle=False):
         """The text of an answer. When it stops inside of its thoughts, or when they have taken long enough, the answer itself follows. What
-        tells the model that is no part of the text."""
+        tells the model that is no part of the text. settle: they have taken long enough when three short answers beside them were the same."""
         last = lambda t: 994 <= t < 997 or t > 1001
         opens, closes = (int(m.encode(x, special=True)[0]) for x in ('<think>', '</think>'))
         over, hint = '</think>\n\n', 'Considering the limited time by the user, I have to give the solution based on the thinking directly now.\n'
-        ids, out, text, count, used = [int(t) for t in ids], [], '', 0, 0
+        ids, out, text, count, used, tried, same, would = [int(t) for t in ids], [], '', 0, 0, 0, 0, None
         musing = [t for t in ids if t in (opens, closes)][-1:] == [opens]
         session = m.session(len(ids) + most + 60)
         h, fed = session.append(ids), len(ids)
@@ -398,6 +416,12 @@ class Thoughts(Server):
                 used += musing
             so_far, late = text + m.decode(out), used - budget
             line, full = so_far.endswith('\n'), so_far[-1:] in ('.', '!', '?') and not so_far[-2:-1].isdigit()
+            if settle and musing and used >= tried + 64 and (not budget or used < budget) and (line or full and used >= tried + 88):
+                tried, says = used, Thoughts.trial(m, ids)
+                if says:
+                    same, would = same + 1 if says == would else 1, says
+                    if same >= 3 and not 0 < budget <= tried + 49:
+                        budget, late = tried + 49, -49
             if musing and (end or budget and late >= 0 and (line or full and late >= budget // 16 + 16 or late >= budget // 8 + 32)):
                 new = [] if line else m.encode('\n' if end else '\n\n').tolist()
                 new += ([] if end else m.encode(hint).tolist()) + m.encode(over, special=True).tolist()
@@ -420,6 +444,31 @@ class Thoughts(Server):
                     self.assertEqual((got.get('reasoning_content', ''), got['content']), (first, rest.lstrip('\n')), (effort, seed))
                     some += bool(got['content'])
         self.assertGreater(some, 6)
+
+    def test_settled_thoughts(self):
+        """Beside long thoughts short answers are written, and when three of them in a row are the same the thoughts end. This never depends on what others
+        ask at the same time."""
+        text = synthetic.tokenizer(np.random.default_rng(5), modern=True, frames=deepseek('<|im_start|>', '<|im_end|>'))
+        with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(4) as pool:
+            class Other(Server):  # with a model whose short answers are often the same
+                model = folder + '/settles.zdram'
+            synthetic.compact(Other.model, seed=2, kv=1, calm=True, text=text[0])
+            process = Other.start('--sessions', '6')
+            try:
+                ask = lambda seed: Other.json(dict(messages=[dict(role='user', content='A')], max_tokens=380, temperature=2, top_k=1000, top_p=1, reasoning_effort='high', settle=True, seed=seed))
+                alone = [ask(seed) for seed in range(40)]
+                self.assertEqual([x['choices'] for x in pool.map(ask, range(40))], [x['choices'] for x in alone])
+                tries, ends = ([x['zerodram'].get(name, 0) for x in alone] for name in ('tries', 'settled'))
+                self.assertGreater(sum(ends), 1)
+                with zd.Model(Other.model) as m:
+                    ids = m.encode('<|im_start|><｜User｜>A<｜Assistant｜><think>', special=True)
+                    for seed in sorted([i for i in range(40) if tries[i]], key=lambda i: -ends[i])[:7]:
+                        first, _, rest = self.plain(m, ids, seed, 380, 0, True).partition('</think>')
+                        message = alone[seed]['choices'][0]['message']
+                        self.assertEqual((message.get('reasoning_content', ''), message['content']), (first, rest.lstrip('\n')), seed)
+            finally:
+                process.terminate()
+                process.communicate(timeout=20)
 
     def test_thoughts(self):
         """The prompt, and the two parts of the answer, against a plain implementation."""
@@ -581,6 +630,77 @@ class Exchange(unittest.TestCase):
         self.assertGreater(got['usage']['prompt_tokens_details']['cached_tokens'], early[0]['usage']['prompt_tokens'] - 20)
         self.assertEqual(got['choices'], ask(text + TEXT[0], user='calm')['choices'])
 
+    @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64', 'only there the engine chooses how much power it needs')
+    def test_calm(self):
+        """Somebody waits for an answer, but not for one that says so: that never gets all of the power. The text is the same."""
+        write_model(self.dir / 'slow.zdram', positions=8192, idle=20)  # more layers that change no result
+        self.addCleanup(self.change, power=Server.get('/engine')['settings']['power'])
+        self.change(model='slow.zdram', context=8000, power='auto')
+
+        def ask(then=None, **more):
+            """The answer, and what the engine has said about its power meanwhile: is it lower? then: another question, as soon as it is so."""
+            body = dict(messages=[dict(role='user', content='Once more: ' * 200)], temperature=2, top_k=1000, top_p=1, seed=7, max_tokens=6000, user=str(time.monotonic())) | more
+            got, low, late = [], [], []
+            t, second = threading.Thread(target=lambda: got.append(Server.json(body))), threading.Thread(target=lambda: Server.json(body | then))
+            t.start()
+            while t.is_alive():
+                now = Server.get('/engine')
+                if now['sessions']['active']:
+                    (late if now['sessions']['waiting'] else low).append(now['settings']['cool'])
+                if then and True in low[-1:] and not second.ident:
+                    second.start()
+                time.sleep(.01)
+            t.join()
+            if second.ident:
+                second.join()
+            return got[0]['choices'], late if then else low
+        text, normal = ask()
+        if len(normal) < 12 or True in normal:
+            self.skipTest('the computer is too fast, hot, or saves energy')
+        same, calm = ask(calm=True)
+        self.assertEqual(same, text)
+        self.assertTrue(calm[-1])
+        if False not in ask()[1]:  # perhaps only because the chip is hot: another mode forgets that
+            self.change(power='cool')
+            ask(max_tokens=20)
+            self.change(power='auto')
+            self.assertIn(False, ask()[1])
+            self.skipTest('the chip is hot')
+        # What is read ahead gets more of it as soon as a question waits for it.
+        long = dict(messages=[dict(role='user', content='Once more: ' * 700)], max_tokens=0, calm=True, continue_final_message=True)
+        alone, waited = ask(**long)[1], ask(dict(max_tokens=1, calm=False), **long)[1]
+        self.assertTrue(alone[-1])
+        if len(waited) > 20:
+            self.assertIn(False, waited)
+
+    def test_a_question_that_was_waiting(self):
+        """All places are taken, and a question waits for one. When its client hangs up, it waits no more: it would get the power that nobody needs, and a place."""
+        write_model(self.dir / 'slow.zdram', positions=8192, idle=100)
+        self.close()
+        self.process = Server.start('--sessions', '1')
+        self.change(model='slow.zdram', context=8000)
+
+        def ask(text, **more):
+            c = http.client.HTTPConnection('127.0.0.1', Server.port, timeout=60)
+            c.request('POST', '/v1/chat/completions', json.dumps(dict(messages=[dict(role='user', content=text)], user=text) | more), {'Content-Type': 'application/json'})
+            return c
+
+        def until(**want):  # a pass may take seconds where every step is checked
+            end = time.monotonic() + 60
+            while True:
+                now = Server.get('/health')['sessions']
+                if all(now[k] == v for k, v in want.items()) or time.monotonic() > end:
+                    return now
+                time.sleep(.01)
+        long = ask('Once more: ' * 700, max_tokens=0, calm=True, continue_final_message=True)
+        self.addCleanup(long.close)
+        self.assertEqual(until(active=1)['active'], 1)
+        second = ask('And this?', max_tokens=5)
+        self.assertEqual(until(waiting=1)['waiting'], 1)
+        second.close()
+        now = until(waiting=0)
+        self.assertEqual((now['active'], now['waiting']), (1, 0))
+
     def test_same_beginning(self):
         """The first tokens say whether the model shall think. A long chat that goes on in the other way can keep them."""
         frames = (*deepseek('<|im_start|>', '<|im_end|>'), '<|im_end|><|im_end|>')
@@ -676,9 +796,9 @@ class Exchange(unittest.TestCase):
         self.change(model='d.zdram', context=8192)
         body = dict(messages=[dict(role='user', content='hi')], temperature=0, reasoning_effort='high', max_tokens=7000, stream=True, stream_options=dict(include_usage=True))
 
-        def thoughts(hasten):
+        def thoughts(hasten, **more):
             c, got, name = http.client.HTTPConnection('127.0.0.1', Server.port, timeout=60), [], None
-            c.request('POST', '/v1/chat/completions', json.dumps(body), {'Content-Type': 'application/json'})
+            c.request('POST', '/v1/chat/completions', json.dumps(body | more), {'Content-Type': 'application/json'})
             for line in c.getresponse():
                 if line.startswith(b'data: {'):
                     got.append(json.loads(line[6:]))
@@ -693,6 +813,7 @@ class Exchange(unittest.TestCase):
         long, short = thoughts(False)[0], [thoughts(True) for _ in range(5)]
         self.assertGreater(long, 2000)  # until it is noticed that they go round
         self.assertLess(min(n for n, _ in short), long / 4)
+        self.assertEqual(thoughts(True, calm=True)[0], long)  # nobody has waited for this one. It gets more power, but keeps its thoughts
         for b, want in (dict(id=short[0][1]), 404), (dict(id='x'), 404), (dict(id=5), 400), ({}, 400):  # it is over, or was never there
             self.assertEqual(Server.call(b, '/engine/hasten')[0], want)
         self.assertEqual(Server.call(None, '/engine/hasten', 'GET')[0], 405)
@@ -778,6 +899,53 @@ class Exchange(unittest.TestCase):
         self.assertEqual((answers('x', steady=.999), answers('x', steady=0)), (out, answers('x')))
         for bad in 2, -1, 'x':
             self.assertEqual(Server.call(dict(messages=talk, steady=bad))[0], 400)
+
+    def test_block_temperature(self):
+        """Inside of code blocks of one kind there is less chance, and nowhere else. The text is as if somebody had changed the temperature at the end of every line that begins
+        or ends such a block, whatever the engine has guessed."""
+        talk, drawn, other = [dict(role='user', content='hi')], [0, 0], 0
+        number = synthetic.harmonic(self.dir / 't.zdram', np.random.default_rng(1), more=[' ', '\n', '```', 'run', '`', *'abcdefg', '\n```', 'sh', '\n  ````\n', '\n```run\n', *'hijk', '```\n'], round='text')
+        words = {i for x, i in number.items() if not x.startswith('<|')}  # every other token ends the answer
+        self.change(model='t.zdram')
+
+        def inside(text):
+            marks, name = 0, ''
+            for line in text.split('\n')[:-1]:
+                found = re.fullmatch(r' *(`{3,}) *([^ `]*)([^`]*)', line)
+                if found and not marks:
+                    marks, name = len(found[1]), found[2]
+                elif found and len(found[1]) >= marks and not (found[2] + found[3]).strip():
+                    marks = 0
+            return marks > 0 and name == 'run'
+
+        def expected(m, past, seed, calm):
+            ids = np.concatenate([m.chat(talk), m.encode(past)]).tolist()
+            first = len(ids)
+            with m.session(first + 128) as s:
+                h = s.append(ids)
+                while len(ids) < first + 120:
+                    calmer = calm and inside(past + m.decode(ids[first:]))
+                    drawn[bool(calmer)] += 1
+                    ids.append(pick(m, h, len(ids), min(1.1, calm) if calmer else 1.1, seed, 1000, 1))
+                    if ids[-1] not in words:
+                        return m.decode(ids[first:-1])
+                    h = s.append(ids[-1:])
+            return m.decode(ids[first:])
+        with zd.Model(self.dir / 't.zdram') as m:
+            for past in 'x', '```run\na', '```run', '```sh\na', '````run\n```\n', '```run\na\n```\n', 'x ```run\na', '  ```  run python\n':
+                for seed in range(12):
+                    for calm in .05, 1.9:
+                        got = json.loads(Server.call(dict(messages=[*talk, dict(role='assistant', content=past)], continue_final_message=True, max_tokens=120, temperature=1.1, top_k=1000, top_p=1, seed=seed,
+                                                          block_temperature={'run': calm, 'other': .1}))[1])['choices'][0]['message']['content']
+                        with self.subTest(past=past, seed=seed, calm=calm):
+                            self.assertEqual(got, expected(m, past, seed, calm))
+                            other += got != expected(m, past, seed, None)
+                            if calm > 1.1:
+                                self.assertEqual(got, expected(m, past, seed, None))
+        self.assertGreater(min(drawn), 500)
+        self.assertGreater(other, 20)
+        for bad in 2, [1], {'run': 3}, {'run': 'x'}, {str(i): 1 for i in range(17)}:
+            self.assertEqual(Server.call(dict(messages=talk, max_tokens=1, block_temperature=bad))[0], 400)
 
     def test_avoided_words(self):
         """Words of another language come only if the model is nearly certain, but in programs, names, quotations and titles they are free."""

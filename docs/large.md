@@ -80,7 +80,8 @@ What is left is a buffer for experts.
   come back. On Linux the sign is that memory of the program was moved to the disk: then the buffer gives back four times as much.
 * **Between two answers the others come first.** When a program needs memory, macOS does not simply take the old pages of files. It also packs memory of
   other programs, which they have to unpack later: for a program that took 3 GB while the engine was waiting, it packed 5 GB. So three seconds after an answer the engine
-  begins to look four times a second whether the system packs something, and if so, gives back four times as much, at most half of the buffer. Now it is 1 GB. The next answer takes the memory again.
+  begins to look four times a second whether the system packs something, and if so, gives back four times as much, at most half of the buffer. Now it is 1 GB. What is free then, and half a minute after an answer in any case, stays
+  free for the others, and after five minutes half of the buffer leaves by itself, before somebody needs it. The next question takes the memory again, while you write it.
 * **A model that was closed leaves the memory at once.** The system cannot know that nobody wants its pages any more, so 9 GB of them stayed there, and
   the next model or any other program had to fight for them. Now they go when another model is opened and when the server ends, unless a program has
   the file open. [What that brings](results.md#other-programs).

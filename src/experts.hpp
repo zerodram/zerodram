@@ -281,6 +281,8 @@ private:
     std::chrono::seconds patience{QUIET};
     bool grown = false, busy = false;    // since then; a pass is running
     bool polite = false;                 // since the last pass, other programs have needed some of its memory
+    // Nobody waits for a pass: what is free now is for the others. But whoever has just opened a model will ask soon.
+    bool quiet(Clock::time_point now) const { return !busy && now - born > std::chrono::seconds(20) && (polite || now - ended > PAUSE); }
     Clock::time_point glance{};          // the next time for yield()
     int64_t packed = -1;                 // and Neighbours::packed at the last time, and `used`
     size_t had = 0;
@@ -289,7 +291,7 @@ private:
     Clock::time_point since{};
     static constexpr float FIRST = 4; // tokens: the usual uses count so much at the start
     static constexpr int QUIET = 10;
-    static constexpr std::chrono::seconds PAUSE{30}, REST{3};
+    static constexpr std::chrono::seconds PAUSE{30}, REST{3}, LONG{300};
     static constexpr size_t MODEST = 512 << 20;
     static constexpr uint32_t RECENT = 250; // ms: the system does not take pages that were used just now
     static constexpr size_t STRIDE = 1 << 20; // so much of a packed expert is read at once

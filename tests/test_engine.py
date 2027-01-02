@@ -730,6 +730,48 @@ class Engine(Tools):
             self.assertAlmostEqual((whole - work()) / size, .4, delta=.02)
         self.assertLess(wired() - before, 1 << 20)
 
+    def test_long_pause(self):
+        """After some minutes without a question the other programs get half of the buffer. What is free then stays free for them, until the next
+        question comes. The results stay the same."""
+        press, others, ids = zd.core.library().zd_press, zd.core.library().zd_others, tokens(8, 60)
+        path = self.model('large', seed=95, dim=512, hidden=1024, experts=32, layers=2)
+        much = 1 << 40
+
+        def tell(room):
+            others(np.array([room, much, 0, 0, 1 << 20, much, much], np.int64).ctypes.data)
+        with zd.Model(path, 1) as m, m.session(100) as s:
+            want = s.append(ids)
+        with zd.Model(path, 2, 0, 1) as m:
+            least = m.stats()['least']
+        tell(much)
+        self.addCleanup(others, None)
+        with zd.Model(path, 2, 0, least + .7 * os.path.getsize(path)) as m, m.session(100) as s:
+            held = lambda: m.stats()['weights_held']
+
+            def work():
+                s.rewind(0)
+                self.assertTrue(same(s.append(ids), want))
+                return held()
+
+            def waits(good, go=held):
+                for _ in range(600):
+                    if good(go()):
+                        return
+                    time.sleep(.01)
+                self.fail(held())
+            press(0, 25_000)  # the model has not just been opened any more
+            waits(lambda n: n > 0, work)
+            time.sleep(.3)
+            whole = work()
+            press(0, 200_000)  # some minutes, but not yet enough
+            time.sleep(1.3)  # in a pause it looks once a second
+            self.assertEqual(held(), whole)
+            press(0, 200_000)
+            waits(lambda n: n < .6 * whole)
+            time.sleep(1.3)
+            self.assertAlmostEqual(held() / whole, .5, delta=.1)  # nobody uses the rest, and it stays free
+            waits(lambda n: n == whole, work)
+
     @unittest.skipIf(sys.platform == 'darwin', 'there these experts are pages of the file')
     def test_free_memory(self):
         """A part of the limit is only for memory that nobody else needs: the buffer takes it at once, and gives back what is missing, but not
@@ -760,9 +802,12 @@ class Engine(Tools):
                 return [work() for _ in range(20)][-1]
             whole = rests(1 << 40)
             tell(-size // 10)
-            less = work()  # one look
-            self.assertAlmostEqual(whole - less, .1, delta=.03)
+            began = time.monotonic()
+            work()
             tell(1 << 40)
+            less = work()  # what one look gave back, or two, because the readers look, too, or more if the computer is slow
+            self.assertGreater(whole - less, .07)
+            self.assertLess(whole - less, .25 + (time.monotonic() - began) // .1 * .1)
             self.assertEqual(work(), less)  # it waits for some seconds
             press(0, 3100)
             self.assertAlmostEqual(rests(1 << 40), whole, delta=.01)

@@ -35,10 +35,13 @@ struct Options {
     std::vector<std::string> stop;
     bool guess = true; // false: one pass per token
     int thoughts = 0;  // most tokens of the thoughts, 0: no limit. Then the answer begins at the end of the line
+    bool settle = false; // and they end as soon as the answer does not change any more, see Scheduler::attempt
+    std::vector<std::pair<std::string, double>> blocks; // inside of a code block with this name the temperature is at most so high
     Plain plain;       // what the answer shall not have
     bool keep = true;           // a long text may stay in a file, see shelf.hpp
     bool always = false;        // a short one, too: many requests begin with it, and it belongs to no conversation
     bool look = false;          // nothing is read: only how much of the prompt is known already
+    bool calm = false;          // nobody waits for this answer, see Power::ahead
 };
 
 class Answer {
@@ -60,6 +63,8 @@ public:
         int prompt = 0, reused = 0, written = 0, passes = 0;
         double wait = 0, first = 0, total = 0; // seconds: in the queue, to the first token, all
         bool round = false; // the answer went round in circles and was ended for that
+        int tries = 0;        // so many short answers were written beside its thoughts
+        bool settled = false; // and the thoughts ended because these were the same
     };
 
     // Valid at the end.
@@ -68,6 +73,8 @@ public:
 
 private:
     friend class Scheduler;
+    bool pressing() const { return (o.limit && !o.calm) || haste.load(std::memory_order_relaxed); } // somebody waits for it
+    bool hurried() const { return !o.calm && haste.load(std::memory_order_relaxed); } // its thoughts shall end
     std::vector<int64_t> tokens;
     Sights sights; // its pictures stay as long as it needs them
     Options o;
@@ -78,6 +85,17 @@ private:
     int mused = 0;       // and these have so many tokens
     int told = 0;        // tokens of what comes after them
     size_t spoken = 0;   // where the answer begins in the text
+    Fence fence;         // the code block that it is in
+    double warm = 0;     // the temperature outside of them
+    // Beside long thoughts a short answer is written now and then: what would it be if they ended here?
+    std::shared_ptr<Answer> trial; // the one that is being written
+    std::weak_ptr<Answer> of;      // this one is a trial for that one
+    bool beside = false;           // it is a trial
+    int tried = 0, same = 0;       // after so many tokens of the thoughts the last one began, and so many in a row said the same
+    std::string would;             // what that was
+
+    int left() const; // so many tokens may come before its trial is over
+    void heed(std::string_view s); // this was written, and now the temperature may be another one
     int32_t quit = 0;
     std::atomic<bool> haste{false};
     std::atomic<int> fed{0};
@@ -139,7 +157,7 @@ public:
     // other's prompts, unless there is only one person.
     std::shared_ptr<Answer> ask(std::vector<int64_t> prompt, Options, std::string owner = {});
     // So many tokens of this prompt need not be read, because a conversation or a file knows them.
-    int known(std::vector<int64_t> prompt, std::string owner = {});
+    int known(std::vector<int64_t> prompt, std::string owner = {}, bool calm = true);
     Totals totals();
     // Cancels all answers. No others are possible afterwards.
     void end();
@@ -161,6 +179,7 @@ private:
         uint64_t used = 0;              // when it was used
         std::shared_ptr<Answer> answer; // the one that is being written, if any
         bool waits = false;             // until the others have finished, as there is no room beside them
+        bool brief = false;             // only for a trial, and gone with it
         zd_session* aid = nullptr;      // the session of the draft model or of the scout
         size_t aided = 0;               // and the tokens of the draft model
         // For the scout: the states after the tokens from number `seen` on, which it has not read yet. The guesses for the next
@@ -248,6 +267,8 @@ private:
     // The next token. x: the state that it comes from, id, score: the best ones.
     int64_t next(const Seat&, const float* x, const uint32_t* id, const float* score);
     void finish(Seat&, Answer::State, const char* error = "");
+    void attempt(Seat&);
+    void settle(Answer&, Answer& trial, bool good);
     void restart(Seat&);
     void publish(Answer&, bool all);
     void foresee(Plan&) const;

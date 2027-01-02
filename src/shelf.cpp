@@ -3,12 +3,14 @@
 #include "cache.hpp"
 #include "sha.hpp"
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
 #include <functional>
 #include <map>
+#include <mutex>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -43,6 +45,9 @@ struct Name {
     uint8_t key[sizeof(Cipher::key)];
 };
 constexpr int FILES = 1 << 12; // more than there can be
+
+std::mutex gate;                    // held while a text gets its name, and while texts go
+std::map<std::string, double> gone; // whose texts were deleted, and when. "": all
 
 struct File {
     int f;
@@ -225,7 +230,7 @@ size_t Shelf::state() const { return m.shape ? m.shape->state_bytes() : 0; }
 size_t Shelf::record() const { return m.shape ? m.shape->bytes : m.segment; }
 
 Shelf::Shelf(zd_model& model, std::string where, int64_t bytes) : m(model), folder(std::move(where)), limit(bytes) {
-    if (m.card || !m.compact || folder.empty() || !make_folder(folder)) limit = 0;
+    if (m.card || !m.compact || m.skip > m.h.share || folder.empty() || !make_folder(folder)) limit = 0; // with --skip the states are others
     if (!limit) return;
     for (const Entry& e : entries(folder)) {
         const File file(open(e.path.c_str(), O_RDONLY | O_CLOEXEC));
@@ -235,7 +240,7 @@ Shelf::Shelf(zd_model& model, std::string where, int64_t bytes) : m(model), fold
             continue;
         }
         const Head& h = o.h;
-        if (std::memcmp(h.model, m.self(), 32)) continue;
+        if (std::memcmp(h.model, m.self(), 32) || (!o.name.empty() && !m.feed)) continue; // without a limit of the memory nothing can be in other files
         Text t{e.path, std::vector<int32_t>(size_t(h.tokens)), {h.place, h.place + h.places}, std::string(reinterpret_cast<const char*>(h.who), 32)};
         const ssize_t n = ssize_t(t.token.size() * 4);
         if (pread(file.f, t.token.data(), size_t(n), off_t(o.tokens())) == n) text.push_back(std::move(t));
@@ -254,7 +259,8 @@ void Shelf::drop(const std::string& path) {
     std::erase_if(text, [&](const Text& t) { return t.path == path; });
 }
 
-Shelf::Found Shelf::find(const std::vector<int64_t>& token, const std::string* who) {
+Shelf::Found Shelf::find(const std::vector<int64_t>& token, const std::string* who, int same) {
+    std::erase_if(text, [](const Text& t) { struct stat s; return stat(t.path.c_str(), &s) != 0; }); // it was deleted
     Found best;
     const std::string from = who ? known_as(*who) : "";
     for (size_t i = 0; i < text.size(); i++) {
@@ -263,7 +269,7 @@ Shelf::Found Shelf::find(const std::vector<int64_t>& token, const std::string* w
         // The last token of a question is always computed.
         const size_t most = std::min(t.token.size(), token.size() - 1);
         const int n = until(t, int(std::mismatch(t.token.begin(), t.token.begin() + ptrdiff_t(most), token.begin()).first - t.token.begin()));
-        if (n > best.tokens) best = {n, i, t.who == nobody() ? BRIEF : LEAST};
+        if (const int least = t.who == nobody() ? BRIEF : LEAST; n > best.tokens && n >= same + least) best = {n, i, least};
     }
     return best;
 }
@@ -360,7 +366,7 @@ Shelf::Result Shelf::fetch(zd_session& s, const Found& found) {
     }
 }
 
-bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, int before, const std::string* who) {
+bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, int before, const std::string* who, double start) {
     if (!limit) return true;
     std::string path;
     try {
@@ -369,8 +375,12 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
         if (const size_t few = who ? 2 : 1; place.size() > few) place.erase(place.begin(), place.end() - ptrdiff_t(few));
         const int all = place.empty() ? 0 : place.back();
         if (all < (who ? LEAST : BRIEF) || since > all) return true;
+        if (who) { // an answer is stopped when its chat is deleted: then nothing has to be written
+            std::lock_guard<std::mutex> g(gate);
+            if (std::max(gone[known_as(*who)], gone[""]) > start) return true;
+        }
         for (const Text& t : text)
-            if (int(t.token.size()) >= all && std::equal(token.begin(), token.begin() + all, t.token.begin()) && until(t, all) == all) return true;
+            if ((who || t.who == nobody()) && int(t.token.size()) >= all && std::equal(token.begin(), token.begin() + all, t.token.begin()) && until(t, all) == all && !access(t.path.c_str(), F_OK)) return true;
         if (!s.past) place.clear();
         if (since) place = {since, all};
         const size_t one = state(), each = record(), parts = (one + PART - 1) / PART, records = size_t(all + R - 1) / R, less = since ? size_t(s.low(since)) : 0;
@@ -385,7 +395,7 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
         size_t first;
         {
             Lease z(&m);
-            if (s.past) other = s.past->elsewhere(all, m.feed ? m.store.get() : nullptr, z->pool);
+            if (s.past && who) other = s.past->elsewhere(all, m.feed ? m.store.get() : nullptr, z->pool);
             // What has no file of its own is written each time, so not for a few more tokens.
             const int own = all - other.tokens;
             if (own > 2 * Attic::SPAN && all - before < own / 4) return false;
@@ -468,7 +478,16 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
             }
             transfer(file.f, true, reinterpret_cast<uint8_t*>(&h), sizeof h, 0, "no room");
         }
-        need(!rename(path.c_str(), t.path.c_str()), "no file");
+        {
+            std::lock_guard<std::mutex> g(gate);
+            if (who && std::max(gone[t.who], gone[""]) > start) { // while the answer was written
+                for (const auto& f : other.file) // what only this text needs. A conversation that has it open can still read it
+                    if (!f->kept) unlink(f->path.c_str());
+                fail("deleted");
+            }
+            need(who || gone[""] <= start, "deleted"); // while the instructions were read
+            need(!rename(path.c_str(), t.path.c_str()), "no file");
+        }
         for (const auto& f : other.file) f->kept = true;
         std::erase_if(text, [&](const Text& i) { return i.path == t.path; });
         text.push_back(t);
@@ -499,6 +518,8 @@ bool Shelf::keep(zd_session& s, const std::vector<int64_t>& token, int count, in
 
 void Shelf::forget(const std::string& folder, const std::string* who) {
     const std::string from = who ? known_as(*who) : "";
+    std::lock_guard<std::mutex> g(gate);
+    gone[from] = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     Texts all(folder);
     for (size_t i = all.text.size(); i--;)
         if (!who || all.text[i].who == from) all.drop(i);

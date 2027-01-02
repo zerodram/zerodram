@@ -98,8 +98,19 @@ int unknown(NSData* data, NSString* language) {
     NSString* const text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     if (!one || !text) return refuse(@"there is no dictionary of this language");
     c.automaticallyIdentifiesLanguages = NO;
+    const auto known = [&](NSString* w) {
+        for (int i = 0;; i++) {
+            const auto start = std::chrono::steady_clock::now();
+            if ([c checkSpellingOfString:w startingAt:0 language:one wrap:NO inSpellDocumentWithTag:0 wordCount:nullptr].length) return false;
+            if (i == 2 || std::chrono::steady_clock::now() - start < std::chrono::milliseconds(200)) return true; // else the service was perhaps too late
+        }
+    };
+    // The service with the dictionary starts with the first question. As long as it does not answer every word counts as right, and on a slow computer it
+    // first knows only which letters do not go together.
+    const auto asleep = [&] { return known(@"qwzxkvj") || known(@"hoouse") || known(@"blemmonade"); };
+    for (int i = 0; i < 60 && asleep(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(50));
     for (NSString* const w in [text componentsSeparatedByString:@"\n"])
-        if (w.length && [c checkSpellingOfString:w startingAt:0 language:one wrap:NO inSpellDocumentWithTag:0 wordCount:nullptr].length) {
+        if (w.length && !known(w)) {
             fputs(w.UTF8String, out);
             NSArray<NSString*>* const others = [c guessesForWordRange:NSMakeRange(0, w.length) inString:w language:one inSpellDocumentWithTag:0];
             for (NSUInteger i = 0; i < MIN(others.count, 5u); i++) fprintf(out, "\t%s", others[i].UTF8String);
@@ -285,6 +296,7 @@ NSString* look(CGImageRef image, bool about) {
 // The system translates its recognition for the neural engine once for every version of this program, and stores that in the cache.
 // It takes half a minute. Two processes that do it at the same time get errors, and what one that ends too early has begun stays
 // there, and everything is done again the next time. So one does it, and the others wait. A file says that it has been done.
+// Who recognises something waits as well, and holds up who wants to do it until it ends: it may be another version of this program.
 NSString* cache;
 
 // Parts that a process has not finished. Those of processes that are gone are removed.
@@ -325,10 +337,10 @@ bool prepare() {
                                                       long(system.minorVersion), long(system.patchVersion)];
     NSString* const done = [cache stringByAppendingPathComponent:name];
     NSFileManager* const files = NSFileManager.defaultManager;
-    if ([files fileExistsAtPath:done]) return true;
     const int turn = open([cache stringByAppendingPathComponent:@"turn"].fileSystemRepresentation, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
     if (turn < 0) return false;
-    bool good = !flock(turn, LOCK_EX);
+    bool good = !flock(turn, LOCK_SH);
+    if (good && ![files fileExistsAtPath:done]) good = !flock(turn, LOCK_EX);
     if (good && ![files fileExistsAtPath:done]) @autoreleasepool {
             unfinished();
             // A whole page with lines of all sizes and lengths: the system prepares other parts for them than for a few words.
@@ -357,8 +369,7 @@ bool prepare() {
             good = mark >= 0;
             if (good) close(mark);
         }
-    close(turn);
-    return good;
+    return !flock(turn, LOCK_SH) && good; // it is open until this process ends
 }
 
 // What one of the pictures in a file says. Turned as the camera was held, and not larger than useful.

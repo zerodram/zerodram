@@ -282,8 +282,10 @@ struct Flow : History {
                 put(block[b]->sum.data(), block[b]->sum.size() * 4);
             }
         }
-        // Somebody may have removed a file.
-        if (std::all_of(o.file.begin(), o.file.end(), [](const auto& f) { return f->named(); })) o.tokens = int(pieces) * Shape::SPAN;
+        // Somebody may have removed a file. Then nothing is elsewhere, and all records come into the file of the text: places without
+        // tokens would leave a gap there, and nobody could read it.
+        if (!std::all_of(o.file.begin(), o.file.end(), [](const auto& f) { return f->named(); })) return {};
+        o.tokens = int(pieces) * Shape::SPAN;
         return o;
     }
 

@@ -8,6 +8,7 @@ How fast, how small and how exact the program is, and how that was measured. The
 | [Windows and Linux](#windows-and-linux) | also as a computer with 8 GB, and a small Mac |
 | [How close to the originals](#how-close-to-the-originals) | what the models lose when they are compressed |
 | [Qwen4 35B](#qwen4-35b), [gpt-oss 20B](#gpt-oss-20b), [Qwen3 30B](#large-models), [DeepSeek V4 Flash](#deepseek-v4-flash), [models with 8 billion weights](#models-with-8-billion-parameters-that-think) | speed, memory and quality of each one |
+| [Hard problems](#hard-problems) | 40 of them, with 4.1.1 and with 4.1.2 |
 | [Pictures](#pictures), [long texts](#long-texts), [shorter thoughts](#shorter-thoughts) | |
 | [Power and heat](#power-and-heat), [other programs](#other-programs), [beside a busy program](#beside-a-busy-program) | how it gets on with the rest of the computer |
 | [Small models](#small-models) | the engine alone, down to 6.6 MB |
@@ -533,6 +534,28 @@ text came from which way, put the texts of each request in an order and gave gra
 * The more advice, the worse the language: the model carries the wording of the advice into the text, or avoids a plain word and invents another one. So a request for a text now goes to the model as it is. Only a speech gets the few rules, 5.4 against 4.6 without them,
   since it needs gaps for names and memories.
 * The texts of a compact model are still far from those of somebody who writes well. Per 1,000 words the judges found about ten slips of language, and in texts about history several wrong dates or names. Read them before you send them.
+
+## Hard problems
+
+Chemistry and physics, chance, counting, puzzles, dates, money, and small programs to be read: 40 problems with one right answer, 36 in Italian and 4 in English. They were never used while we worked on 4.1.2, and a program has calculated the right answers. Swift Qwen4 35B with a limit of 8 GB on a MacBook Air M4 with 16 GB, in the app itself, a new chat for each problem, without thoughts, always with the same seed. Every question and every answer is in
+[mac-problems-v4.1.2.jsonl](../results/raw/mac-problems-v4.1.2.jsonl).
+
+| | 4.1.1 | 4.1.2 |
+| --- | --- | --- |
+| right | 36 of 40 | **38 of 40** |
+| tokens of the text after the calculation, mean | 190 | 133 |
+| seconds until the answer is complete, mean | 26 | 26 |
+| median | 22 | 21 |
+| longest | 60 | 80 |
+
+A fraction and a percentage count like the decimal number. Two more of 40 can also be chance, so look at the others, too:
+
+* On 40 other problems, which we had used all the time while we worked on it, it was 32 with 4.1.1 and 35 with a state of 4.1.2 shortly before its end, with 44 and 29 seconds on average.
+* What is different: the model is told to let the program decide, with *if* and loops, and to try all possibilities, where it used to write down by hand what it only supposed. And the app does not let it write the same program again and again.
+* Such a program is written at a temperature of 0.2, while the words around it keep the 0.6 of the settings. That comes from a comparison with everything at 0.2: on 14 of the hardest of the other problems, with four seeds each, the first program was right 34 times of 56 instead of 28, what had been calculated at the end 40 times instead of 35, and the answers had a quarter fewer tokens.
+* What is still wrong is mostly wrong in the first program already: a law of physics that is used in the wrong way, a sentence that is misunderstood. A second program, written independently, does not help much. On 20 of the problems with four seeds the right results went from 74 to 76 %, since
+  the same mistake comes again.
+* You can look at how something was calculated: a click on *Program* above the answer shows the program and what it has printed.
 
 ## Large models
 
